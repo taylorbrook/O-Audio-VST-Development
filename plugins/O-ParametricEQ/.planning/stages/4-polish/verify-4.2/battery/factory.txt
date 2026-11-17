@@ -1,0 +1,19 @@
+.bank-hash
+.factory-version
+Air Shelf.json
+De-Mud.json
+Default.json
+Gentle Master Tilt.json
+Hum Notch 50 Hz.json
+Hum Notch 60 Hz.json
+Kick Tighten.json
+L-R Pair Match.json
+Mono Low End.json
+Rumble Cut.json
+Side Air.json
+Telephone.json
+Vocal Presence.json
+bank-hash 2dca9fb8ba6a7172
+factory-version 0.11.0
+json       13
+factory before 99c5df8950bff46d after 99c5df8950bff46d; user before-install none after-validators none

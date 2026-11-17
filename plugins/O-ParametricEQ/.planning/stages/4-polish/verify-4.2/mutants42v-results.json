@@ -1,0 +1,226 @@
+[
+ {
+  "id": "control-h",
+  "desc": "no edit",
+  "targets": [],
+  "verdict": "control PASS",
+  "fails": [],
+  "evidence": {}
+ },
+ {
+  "id": "C1",
+  "desc": "Telephone loses auto gain",
+  "targets": [
+   "FC2"
+  ],
+  "verdict": "CAUGHT by FC2",
+  "fails": [
+   "FC1",
+   "FC2"
+  ],
+  "evidence": {
+   "FC2": "[FAIL] FC2    each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency features 15/16  e.g. Telephone: needs Low Cut + Band Pass + High Cut (cuts >= 48 dB/oct) and auto_gain on (13 / 13 presets); global 80/80",
+   "FC1": "[FAIL] FC1    the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit pin dc778e7b20220d2d, table 39bc8150009f9312"
+  }
+ },
+ {
+  "id": "C2",
+  "desc": "Hum Notch 60 Hz b03 180 -> 175 Hz (not a harmonic)",
+  "targets": [
+   "FC2"
+  ],
+  "verdict": "CAUGHT by FC2",
+  "fails": [
+   "FC1",
+   "FC2"
+  ],
+  "evidence": {
+   "FC2": "[FAIL] FC2    each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency features 15/16  e.g. Hum Notch 60 Hz: every band a Notch at an integer multiple of 60 Hz (13 / 13 presets); global 80/80",
+   "FC1": "[FAIL] FC1    the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit pin dc778e7b20220d2d, table 88295600b04034de"
+  }
+ },
+ {
+  "id": "C3",
+  "desc": "Air Shelf gain +3 -> -3 dB",
+  "targets": [
+   "FC2"
+  ],
+  "verdict": "CAUGHT by FC2",
+  "fails": [
+   "FC1",
+   "FC2"
+  ],
+  "evidence": {
+   "FC2": "[FAIL] FC2    each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency features 15/16  e.g. Air Shelf: no High Shelf >= 8 kHz with gain > 0 (13 / 13 presets); global 80/80",
+   "FC1": "[FAIL] FC1    the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit pin dc778e7b20220d2d, table 6939ed445c00f2fd"
+  }
+ },
+ {
+  "id": "C4",
+  "desc": "Mono Low End cut on Mid instead of Side",
+  "targets": [
+   "FC2",
+   "FP5m"
+  ],
+  "verdict": "PARTIAL FC2",
+  "fails": [
+   "FC1",
+   "FC2"
+  ],
+  "evidence": {
+   "FC2": "[FAIL] FC2    each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency features 15/16  e.g. Mono Low End: no Low Cut on Side (13 / 13 presets); global 80/80",
+   "FC1": "[FAIL] FC1    the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit pin dc778e7b20220d2d, table cc775f1c596fc87c",
+   "FP5m": "[PASS] FP5m   Mono Low End (C2): broadband level change (pink noise, 48 kHz, 512, last second) on mono is below stereo's by >= 0.16 dB (half the 4.1 gap 0.319); control: Air Shelf (Stereo) shows no such gap Mono Low End mono -0.7139 / stereo -0.3861 dB (gap -0.3279); Air Shelf gap 0.003706 dB"
+  }
+ },
+ {
+  "id": "C5",
+  "desc": "Gentle Master Tilt span 2 -> 4 dB (|g| <= 3)",
+  "targets": [
+   "FC2"
+  ],
+  "verdict": "CAUGHT by FC2",
+  "fails": [
+   "FC1",
+   "FC2"
+  ],
+  "evidence": {
+   "FC2": "[FAIL] FC2    each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency features 15/16  e.g. Gentle Master Tilt: no Tilt band with 0 < |gain| <= 3 dB (13 / 13 presets); global 80/80",
+   "FC1": "[FAIL] FC1    the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit pin dc778e7b20220d2d, table c67af4d238cb3b25"
+  }
+ },
+ {
+  "id": "C6",
+  "desc": "Vocal Presence b02 cut -> boost (gain-sign sequence)",
+  "targets": [
+   "FC2"
+  ],
+  "verdict": "CAUGHT by FC2",
+  "fails": [
+   "FC1",
+   "FC2"
+  ],
+  "evidence": {
+   "FC2": "[FAIL] FC2    each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency features 15/16  e.g. Vocal Presence: type / gain-sign sequence changed (13 / 13 presets); global 80/80",
+   "FC1": "[FAIL] FC1    the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit pin dc778e7b20220d2d, table cda86c59fe40c540"
+  }
+ },
+ {
+  "id": "S0",
+  "desc": "no edit (control)",
+  "targets": [],
+  "verdict": "control PASS 13/13",
+  "failing": [],
+  "lockedAfter": "0",
+  "evidence": {}
+ },
+ {
+  "id": "S1",
+  "desc": "Shift at the press ignored",
+  "targets": [
+   "(b) Shift-press on node 3, held, no movement: 2",
+   "(d) Shift-press: 2"
+  ],
+  "verdict": "CAUGHT by E-listen42 (2/13 checks fail)",
+  "failing": [
+   "(b) Shift-press on node 3, held, no movement: 2",
+   "(d) Shift-press: 2"
+  ],
+  "lockedAfter": "0",
+  "evidence": {
+   "(b) Shift-press on node 3, held, no movement: 2": "listenBand -1 (want 2)",
+   "(d) Shift-press: 2": "listenBand -1 (want 2)"
+  }
+ },
+ {
+  "id": "S2",
+  "desc": "keyup listener dropped",
+  "targets": [
+   "(c) Shift up while held: -1"
+  ],
+  "verdict": "CAUGHT by E-listen42 (1/13 checks fail)",
+  "failing": [
+   "(c) Shift up while held: -1"
+  ],
+  "lockedAfter": "0",
+  "evidence": {
+   "(c) Shift up while held: -1": "listenBand 2 (want -1)"
+  }
+ },
+ {
+  "id": "S3",
+  "desc": "keydown listener dropped",
+  "targets": [
+   "(c) Shift down while held: 2"
+  ],
+  "verdict": "CAUGHT by E-listen42 (2/13 checks fail)",
+  "failing": [
+   "(c) Shift down again: 2",
+   "(c) Shift down while held: 2"
+  ],
+  "lockedAfter": "0",
+  "evidence": {
+   "(c) Shift down again: 2": "listenBand -1 (want 2)",
+   "(c) Shift down while held: 2": "listenBand -1 (want 2)"
+  }
+ },
+ {
+  "id": "S4",
+  "desc": "moves ignore e.shiftKey",
+  "targets": [
+   "(d) a move with shiftKey false: -1"
+  ],
+  "verdict": "CAUGHT by E-listen42 (1/13 checks fail)",
+  "failing": [
+   "(d) a move with shiftKey false: -1"
+  ],
+  "lockedAfter": "0",
+  "evidence": {
+   "(d) a move with shiftKey false: -1": "listenBand 2 (want -1)"
+  }
+ },
+ {
+  "id": "S5",
+  "desc": "release leaves the drag listen on",
+  "targets": [
+   "(b) release: -1"
+  ],
+  "verdict": "CAUGHT by E-listen42 (4/13 checks fail)",
+  "failing": [
+   "(a) plain drag: 0 setListenBand writes, off after",
+   "(b) release: -1",
+   "(c) Shift up after the release: still -1",
+   "(c) release with Shift still down: -1"
+  ],
+  "lockedAfter": "0",
+  "evidence": {
+   "(a) plain drag: 0 setListenBand writes, off after": "writes 1, listenBand -1",
+   "(b) release: -1": "listenBand 2 (want -1)",
+   "(c) Shift up after the release: still -1": "listenBand 2 (want -1)",
+   "(c) release with Shift still down: -1": "listenBand 2 (want -1)"
+  }
+ },
+ {
+  "id": "S6",
+  "desc": "any held node solos (Shift ignored)",
+  "targets": [
+   "(a) plain drag band 3 past the threshold: listen off during"
+  ],
+  "verdict": "CAUGHT by E-listen42 (5/13 checks fail)",
+  "failing": [
+   "(a) plain drag band 3 past the threshold: listen off during",
+   "(a) plain drag: 0 setListenBand writes, off after",
+   "(c) Shift up while held: -1",
+   "(c) plain press + drag past the threshold: -1",
+   "(d) a move with shiftKey false: -1"
+  ],
+  "lockedAfter": "0",
+  "evidence": {
+   "(a) plain drag band 3 past the threshold: listen off during": 2,
+   "(a) plain drag: 0 setListenBand writes, off after": "writes 2, listenBand -1",
+   "(c) Shift up while held: -1": "listenBand 2 (want -1)",
+   "(c) plain press + drag past the threshold: -1": "listenBand 2 (want -1)",
+   "(d) a move with shiftKey false: -1": "listenBand 2 (want -1)"
+  }
+ }
+]

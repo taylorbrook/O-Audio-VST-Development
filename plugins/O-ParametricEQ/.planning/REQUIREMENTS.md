@@ -19,8 +19,8 @@ lastUpdated: 2026-11-15
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| FUNC-01 | Up to 24 independent bands, created and removed on demand | must | partial | stage-2 |
-| FUNC-02 | Eight filter types per band: Bell, Low Shelf, High Shelf, Low Cut, High Cut, Notch, Band Pass, Tilt Shelf | must | partial | stage-2 |
+| FUNC-01 | Up to 24 independent bands, created and removed on demand | must | complete | stage-2 |
+| FUNC-02 | Eight filter types per band: Bell, Low Shelf, High Shelf, Low Cut, High Cut, Notch, Band Pass, Tilt Shelf | must | complete | stage-2 |
 | FUNC-03 | Per-band placement: Stereo, Left, Right, Mid, Side | must | complete | stage-2 |
 | FUNC-04 | Per-band bypass and global click-free bypass | must | complete | stage-2 |
 | FUNC-05 | Output gain and gain scale | must | complete | stage-2 |
@@ -79,13 +79,13 @@ lastUpdated: 2026-11-15
 **Acceptance Criteria:**
 - [x] 24 bands can be enabled simultaneously and each affects the output independently
 - [x] Enabling or removing a band mid-playback produces no click (Phase 2.4)
-- [ ] Band state survives save / reload and preset recall
+- [x] Band state survives save / reload and preset recall (XR-lid sessions SHA-equal across builds, FP1 / FP3 preset read-back, Logic / Reaper session save + reopen at the 4.2 sitting; closed at verify 4.2)
 
 ### FUNC-02: Filter types
 
 **Acceptance Criteria:**
 - [x] Each of the eight types renders a measured response matching its design target
-- [ ] Changing type on a live band produces no click or level jump beyond the response change itself
+- [x] Changing type on a live band produces no click or level jump beyond the response change itself (same evidence as DSP-04 criterion 2: G3 step rows, XR-rest, XR-g3h; closed at verify 4.2)
 
 ### FUNC-03: Per-band placement
 
@@ -243,3 +243,5 @@ _Complete 2026-11-14 (`stages/2-dsp/VERIFICATION-2.3.md`): G7 as amended; residu
 *Phase 4.1 verify, 2026-11-16 (`stages/4-polish/VERIFICATION-4.1.md`): FUNC-07 and UI-05 partial. 13-preset factory bank built and gated (FP1 – FP5i, E16 / R2); fr / zh revised against the grown glossaries, five UI gates 0. Owed in 4.2: DAW loads, the listening pass (QUAL-01), the French spot read and fr flip. PERF-02 (binding `--g10`) and COMPAT-02 (Logic, Reaper, Windows CI) stay pending for 4.2.*
 
 *Phase 4.2 execute, 2026-11-16 (`stages/4-polish/SUMMARY-4.2.md`): FUNC-07, UI-05, PERF-02, COMPAT-02 and QUAL-01 complete on the binding battery (fresh rebuild, 0.11.0). Taylor's sitting all pass (Logic AU / Reaper VST3 mono + stereo, 13 presets kept, French read, comma kept); bank content gated (FC1 / FC2 / FP5m); `--g10` 5 / 0 first reading; Windows VST3 pluginval 10 green (CI run 44018086074). Shift-to-listen added at Taylor's request (E-listen42). Pending verify 4.2.*
+
+*Phase 4.2 verify, 2026-11-16 (`stages/4-polish/VERIFICATION-4.2.md`), Stage 4 closed: independent fresh-object battery all 28 steps rc 0 (render 186 / 0 default and `--long`, sessions 16 / 16 = 0.5.0, N1e `6274ff9b5b0e488a`, `--g10` 5 / 0 first reading G10a 3.081 % / G10b 5.652 %, bench ALL-PASS Release + Debug); verify mutants 12 / 12 caught. FUNC-07, UI-05, PERF-02, COMPAT-02, QUAL-01 confirmed complete. FUNC-01 (save / reload, preset recall) and FUNC-02 (type change click-free) closed on existing evidence. All 27 requirements complete.*
