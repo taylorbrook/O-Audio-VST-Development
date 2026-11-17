@@ -9,7 +9,7 @@
 
 ### Tooling Repair (TOOL)
 
-- [ ] **TOOL-01**: Index generator validates each doc independently, skips and reports invalid docs instead of aborting; the index regenerates with indexed count == indexable docs (fixes the 2026-08-20 freeze caused by `i18n-zh-hans-localization.md`).
+- [x] **TOOL-01**: Index generator validates each doc independently, skips and reports invalid docs instead of aborting; the index regenerates with indexed count == indexable docs (fixes the 2026-08-20 freeze caused by `i18n-zh-hans-localization.md`).
 - [ ] **TOOL-02**: `discover-resources.py` / `inject-context.py` never crash on missing optional fields; smoke test `inject-context.py --stage 2 --agent dsp-agent --plugin O-ParametricEQ` returns non-empty research with no "failed" message.
 - [x] **TOOL-03**: The frontmatter validator reads `.claude/resource-index.schema.json` as the single contract (no divergent type/keyword limits) and exits 2 so errors reach Claude; research hooks fire only on `<root>/research/` paths.
 - [x] **TOOL-04**: Schema 1.1.0 adds `status`, `superseded_by`, `stale_reason`, `plugins`, `promoted_from`, `last_verified`, `juce_version`, and extends `domain` with licensing, ci, testing, i18n, accessibility, host-quirks; generator passes the new fields through.
@@ -118,7 +118,7 @@ Deferred — tracked, not in this roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| TOOL-01 | Phase 26 | Pending |
+| TOOL-01 | Phase 26 | Complete |
 | TOOL-02 | Phase 26 | Pending |
 | TOOL-03 | Phase 26 | Complete |
 | TOOL-04 | Phase 26 | Complete |
