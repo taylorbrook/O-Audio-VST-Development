@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 26
 current_phase_name: Index & Discovery Repair
 status: executing
-stopped_at: Completed 26-01-PLAN.md
-last_updated: "2026-11-17T21:22:49.112Z"
+stopped_at: Completed 26-02-PLAN.md
+last_updated: "2026-11-17T21:27:35.595Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 26 execution started
-state_head: 76bfa99cb6a0d1110dbbdb205e8ee208acab5023
+state_head: b1753a51adabfd22946d9fdadcc8473e90071e9a
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 7
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 ## Current Position
 
 Phase: 26 (Index & Discovery Repair) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 Last activity: 2026-11-17 — Phase 26 execution started
 
@@ -93,6 +93,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 26 P01 | 5 min | 3 tasks | 7 files |
+| Phase 26 P02 | 3 min | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -131,6 +132,7 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 26]: 26-01: Schema 1.1.0 is the single research frontmatter contract; validator and generator both validate through .claude/scripts/research_frontmatter.entry_errors
 - [Phase 26]: 26-01: Validator CLI argv mode validates any .md path; only stdin hook mode is root-scoped to <root>/research/ (flagged assumption EDGE TOOL-03, needs human confirmation)
 - [Phase 26]: 26-01: superseded_by is an array of research/*.md paths, plugins match ^O-[A-Za-z][A-Za-z0-9]*$, promoted_from is path@sha, stale_reason 10-300 chars (flagged assumption EDGE TOOL-04)
+- [Phase 26]: 26-02: all 15 Category 1 audit rows re-verified confirmed by token count before flagging; 4 stale docs had status replaced in place (stale_reason kept)
 
 ### Pending Todos
 
@@ -241,8 +243,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-17T21:22:49.086Z
-Stopped at: Completed 26-01-PLAN.md
+Last session: 2026-11-17T21:27:35.570Z
+Stopped at: Completed 26-02-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
