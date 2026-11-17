@@ -1,1087 +1,171 @@
-# Technology Stack: Multi-Agent AI Workflows for Plugin Development
-
-**Project:** Plugin Freedom System Overhaul
-**Researched:** 2026-01-29
-**Dimension:** Stack/Framework for AI-assisted plugin development systems
-
-## Executive Summary
-
-GSD (Get Shit Done) is a context engineering framework that orchestrates Claude Code for spec-driven development. The core insight: **context rot is the enemy**. As conversations lengthen, LLMs "forget" previous decisions and generate inconsistent code. GSD solves this through phase-based isolation, atomic task execution in fresh 200k-token subagent contexts, and file-based state persistence.
-
-For multi-agent systems in 2026, the field is undergoing its "microservices revolution." Single all-purpose agents are being replaced by orchestrated teams of specialized agents. The key is **simplicity with constraints**--successful implementations use surprisingly few tools (10-20), delegate complexity to code execution, and treat context as a finite resource to be carefully managed.
-
-## GSD Framework Deep Dive
-
-### What GSD Actually Is
-
-**Confidence: HIGH** (Verified via GitHub repositories, multiple independent sources)
-
-GSD is a meta-prompting and context engineering system for Claude Code that provides:
-
-| Component | Purpose | How It Works |
-|-----------|---------|--------------|
-| Phase workflow | Structure work | discuss > research > plan > execute > verify |
-| Subagent isolation | Prevent context rot | Each task runs in fresh 200k token window |
-| File-based state | Cross-session persistence | PROJECT.md, ROADMAP.md, STATE.md track everything |
-| Atomic commits | Traceability | Every task = one revertable commit |
-| XML task format | Clear instructions | Structured `<task>` elements with verification steps |
-
-### GSD Phase Model
-
-```
-/gsd:discuss-phase [N]  -> Capture implementation preferences
-/gsd:plan-phase [N]     -> Research + create atomic tasks (max 3 per plan)
-/gsd:execute-phase [N]  -> Parallel execution, fresh contexts
-/gsd:verify-work [N]    -> Manual UAT + automated diagnostics
-```
-
-**Critical principle:** Plans contain maximum 3 tasks. Each task runs in isolation. This prevents the cascading confusion that occurs when Claude tries to track too much in one context window.
-
-### Why GSD Works
-
-**Confidence: HIGH** (Anthropic research confirms these patterns)
-
-1. **Context is finite**: LLMs have an "attention budget" where each token depletes capacity. Context engineering means "filling the context window with just the right information for the next step."
-
-2. **Isolation prevents pollution**: Subagents run with separate context windows, tools, and instructions. Only relevant summaries return to the orchestrator.
-
-3. **File-based state survives sessions**: Writing intermediate results, plans, and progress to files prevents information loss. Git history communicates progress across agent loops.
-
-4. **Atomicity enables rollback**: One task = one commit. Failed tasks can be reverted without unwinding unrelated work.
-
-## Multi-Agent Design Patterns for 2026
-
-### Recommended Patterns
-
-**Confidence: HIGH** (Google, Anthropic, LangChain all converge on these)
-
-| Pattern | When to Use | Your System's Application |
-|---------|-------------|---------------------------|
-| **Sequential Pipeline** | Linear, deterministic workflows | Stage progression (foundation > DSP > GUI > polish) |
-| **Coordinator/Dispatcher** | Route to specialists by intent | Phase commands dispatching to stage-specific agents |
-| **Parallel Fan-out/Gather** | Independent investigations | Research agents investigating stack, features, architecture in parallel |
-| **Generator/Critic** | Output reliability critical | Execute then verify pattern (DSP agent + validation agent) |
-| **Hierarchical Decomposition** | Complex goals needing breakdown | Main orchestrator > stage agents > task subagents |
-
-### Subagent Design Principles
-
-**Confidence: HIGH** (Claude Code official documentation)
-
-```yaml
-# Effective subagent frontmatter pattern
----
-name: dsp-implementer
-description: Expert DSP implementation for audio plugins. Use for Stage 2 work.
-tools: Read, Write, Edit, Bash, Grep, Glob
-model: inherit  # Use sonnet for analysis, inherit for implementation
-permissionMode: default
-skills:
-  - dsp-patterns
-  - juce-conventions
----
-
-Focused system prompt here. One clear responsibility.
-```
-
-**Key principles:**
-- **Preserve context** by keeping exploration and implementation out of main conversation
-- **Enforce constraints** by limiting which tools a subagent can use
-- **Specialize behavior** with focused system prompts for specific domains
-- **Control costs** by routing tasks to faster, cheaper models when appropriate
-
-### Tool Management
-
-**Confidence: HIGH** (Anthropic engineering blog)
-
-| Recommendation | Rationale |
-|----------------|-----------|
-| Use 10-20 tools maximum | More tools = context overload + model confusion |
-| Delegate to Bash/code | Complex operations via shell, not proliferating tools |
-| Progressive disclosure | Load tool definitions on-demand, not all upfront |
-| Cache strategically | Cache hit rate is the #1 production metric |
-
-**From Anthropic:** "Many popular general purpose agents use a surprisingly small number of tools. Claude Code uses around a dozen tools. Manus uses fewer than 20 tools."
-
-## What NOT To Do (Anti-Patterns)
-
-### Critical Anti-Patterns to Avoid
-
-**Confidence: HIGH** (Multiple enterprise case studies, 2025-2026)
-
-| Anti-Pattern | Why It Fails | What To Do Instead |
-|--------------|--------------|-------------------|
-| **Monolithic Agent** | Single agent with too many responsibilities degrades as complexity increases, hallucinations compound | Decompose into specialized agents with clear boundaries |
-| **Context Overload** | Dumping all context hoping LLM figures it out is like "dumping entire hard drive into RAM" | Curate context deliberately; use file-based storage |
-| **Premature Tool Proliferation** | Tool definitions consume tokens; overlapping tools confuse models | Start minimal; add tools only when needed |
-| **Ignoring Atomicity** | Partial failures leave inconsistent state | Treat atomicity as infrastructure requirement; implement rollback |
-| **Treating Agents as Drop-ins** | Agents are architectural components, not replacements for existing code | Redesign workflows around agent capabilities |
-| **Layering on Legacy** | Adding agents to old processes without redesign consistently fails to scale | Rethink workflows rather than automate existing friction |
-
-### Your System's Specific Risks
-
-Based on PROJECT.md known problems:
-
-| Risk | Current Symptom | Recommended Fix |
-|------|-----------------|-----------------|
-| Agent boundary confusion | "agents try to do too much or too little" | Define explicit contracts: inputs, outputs, success criteria |
-| Context loss between sessions | "state tracking breaks between sessions" | Strengthen file-based state; use GSD's STATE.md pattern |
-| Rework loops | "output quality requires many iteration cycles" | Add Generator/Critic pattern; verify before proceeding |
-| Unclear handoffs | "transitions aren't smooth" | Document handoff protocols with required artifacts |
-
-## Agent Design Best Practices
-
-### Contract-First Design
-
-**Confidence: HIGH** (Production multi-agent systems consensus)
-
-Every agent needs:
-
-```markdown
-## Agent Contract
-
-### Inputs (Required before invocation)
-- [Specific artifact, e.g., "parameter-spec.md exists"]
-- [Context file, e.g., "STATUS.md shows stage=2"]
-
-### Outputs (Guaranteed on success)
-- [Deliverable, e.g., "PluginProcessor.cpp with DSP implementation"]
-- [State update, e.g., "STATUS.md updated to stage=2, phase=verify"]
-
-### Success Criteria (How to verify completion)
-- [ ] [Testable condition, e.g., "ninja build succeeds"]
-- [ ] [Quality gate, e.g., "pluginval passes level 5"]
-```
-
-### Permission Modes by Agent Role
-
-| Role | Permission Mode | Tools | Rationale |
-|------|----------------|-------|-----------|
-| Researcher | `plan` (read-only) | Read, Grep, Glob, WebSearch | Exploration shouldn't modify |
-| Implementer | `default` | All | Needs write access with approval |
-| Verifier | `dontAsk` | Read, Bash (test commands) | Automated validation, no prompts |
-| Troubleshooter | `default` | All | May need investigative modifications |
-
-### Skill Injection vs. Dynamic Loading
-
-**Confidence: MEDIUM** (Emerging best practice)
-
-Use `skills` frontmatter to **preload** domain knowledge:
-```yaml
-skills:
-  - dsp-patterns
-  - juce-audio-threading
-```
-
-This injects full skill content at startup--agent doesn't need to discover and load during execution. Better for consistent behavior.
-
-## Production Readiness Checklist
-
-**Confidence: MEDIUM** (Based on 2026 enterprise patterns)
-
-| Requirement | Implementation |
-|-------------|----------------|
-| **Observability** | Log every user request, agent plan, tool call |
-| **Evaluation metrics** | Define success criteria per agent, track over time |
-| **Human-in-the-loop** | Gate risky operations; hooks suggest, humans approve |
-| **Graceful degradation** | When agents fail, preserve state for recovery |
-| **Atomicity** | Idempotent operations, checkpointing, safe rollbacks |
-| **Caching** | Cache hit rate is economically critical |
-
-## Recommended Stack for Your System
-
-### Core Framework
-
-| Technology | Purpose | Why |
-|------------|---------|-----|
-| GSD methodology | Workflow orchestration | Phase isolation prevents context rot; atomic tasks enable rollback |
-| Claude Code subagents | Agent execution | Native integration; fresh contexts per task |
-| File-based state (.planning/) | Persistence | Survives sessions; human-readable; version-controlled |
-| Git integration | Traceability | Every task = commit; enables bisect for debugging |
-
-### Agent Architecture
-
-| Layer | Components | Notes |
-|-------|------------|-------|
-| Orchestrator | Slash commands (plugin-*) | Routes to appropriate phase/stage |
-| Stage Agents | foundation, dsp, gui, polish | One clear responsibility each |
-| Support Agents | validation, troubleshoot, research | Cross-cutting concerns |
-| Skills | 20+ domain knowledge packages | Progressive disclosure; load when needed |
-
-### State Management
-
-| File | Purpose | Update Frequency |
-|------|---------|------------------|
-| PROJECT.md | Vision, scope, constraints | Rarely (init, major changes) |
-| ROADMAP.md | Phase structure, completion status | Per phase completion |
-| STATE.md | Current progress, blockers, decisions | Per task |
-| STATUS.md (per plugin) | Plugin-specific progress | Per stage transition |
-
-## Implications for Roadmap
-
-### Phase 1: Agent Contract Audit
-- Define explicit input/output contracts for all 9 agents
-- Identify missing agents (e.g., dedicated parameter validator?)
-- Document tool requirements and permission modes
-
-### Phase 2: State Management Hardening
-- Align with GSD's file-based state pattern
-- Add validation that state files exist before agent invocation
-- Implement recovery from corrupted state
-
-### Phase 3: Quality Gates
-- Add Generator/Critic pattern to DSP and GUI agents
-- Require verification before stage transitions
-- Implement pluginval integration at key checkpoints
-
-### Phase 4: Workflow Friction Reduction
-- Streamline handoff artifacts
-- Add resume capability from any state
-- Implement progress visibility
-
-## Confidence Assessment
-
-| Area | Confidence | Reason |
-|------|------------|--------|
-| GSD principles | HIGH | Multiple implementations, creator documentation, consistent patterns |
-| Multi-agent patterns | HIGH | Google, Anthropic, LangChain all converge |
-| Subagent design | HIGH | Official Claude Code documentation |
-| Production metrics | MEDIUM | Enterprise patterns emerging but not standardized |
-| Your system's specific risks | MEDIUM | Based on PROJECT.md; need validation with actual usage |
-
-## Gaps to Address
-
-1. **Evaluation framework**: How will you measure agent quality over time?
-2. **Caching strategy**: No mention in current system of cache management
-3. **Hooks infrastructure**: GSD uses hooks extensively; your system has hooks but integration unclear
-4. **Module system**: Listed as "unreliable" in PROJECT.md; research needed on root cause
-
-## Sources
-
-### Primary (HIGH Confidence)
-- [GSD GitHub (glittercowboy/get-shit-done)](https://github.com/glittercowboy/get-shit-done) - Original implementation
-- [GSD GitHub (b-r-a-n/gsd-claude)](https://github.com/b-r-a-n/gsd-claude) - Enhanced fork with phase-based planning
-- [Claude Code Subagents Documentation](https://code.claude.com/docs/en/sub-agents) - Official Anthropic guidance
-- [Anthropic: Building Effective Agents](https://www.anthropic.com/research/building-effective-agents) - Foundational principles
-
-### Secondary (MEDIUM Confidence)
-- [Google Developers: Multi-Agent Patterns in ADK](https://developers.googleblog.com/developers-guide-to-multi-agent-patterns-in-adk/) - Eight essential patterns
-- [Agent Design Patterns (rlancemartin)](https://rlancemartin.github.io/2026/01/09/agent_design/) - Production considerations
-- [Vellum: 2026 Guide to AI Agent Workflows](https://www.vellum.ai/blog/agentic-workflows-emerging-architectures-and-design-patterns) - Architectural vocabulary
-- [LangChain: Choosing Multi-Agent Architecture](https://www.blog.langchain.com/choosing-the-right-multi-agent-architecture/) - Pattern selection guidance
-
-### Supporting (LOW Confidence - Used for Context Only)
-- Various Medium articles on GSD adoption
-- Enterprise AI agent trend reports
-
----
-*Research conducted: 2026-01-29*
-*Next step: Roadmap creation using these findings*
+# Stack Research
+
+**Domain:** Research-corpus tooling for a JUCE 8 plugin suite (frontmatter schema, doc lint, generated coverage audit, version-accurate doc authoring)
+**Milestone:** v1.6 Research Corpus Refresh
+**Researched:** 2026-11-17
+**Confidence:** HIGH. Every claim about the existing tooling comes from reading or running the scripts in this repo. Upstream versions were checked on 2026-11-17 against GitHub release APIs and pinned-tag source.
 
 ---
 
-# v1.1 Stack Research: Repository Cleanup & Workflow Enhancement
+## Read This First: Three Defects in the Existing Tooling
 
-**Milestone:** v1.1 Improvements
-**Domain:** Git history cleanup, workflow phase insertion
-**Researched:** 2026-02-01
-**Overall confidence:** HIGH
+The new work stands on tooling that is broken today. Fix these first. They are the reason the corpus drifted without anyone noticing.
 
----
+| # | Defect | Evidence (reproduced 2026-11-17) | Consequence |
+|---|--------|----------------------------------|-------------|
+| D1 | **The index has been frozen since 2026-08-20.** One invalid doc aborts the whole manifest. | `generate-resource-index.py` validates the full manifest with `jsonschema.validate()` and calls `sys.exit(1)` on the first error. A dry run gives 87 valid docs and 2 schema errors, both in `research/i18n-zh-hans-localization.md` (created 2026-09-01): `summary` is 546 chars (limit 500) and keyword `zh-Hans` has uppercase. `regenerate-manifest.py` sends the generator's stdout and stderr to `DEVNULL` and always exits 0. | Since that doc landed, every research write has failed to reindex, with no message. This is the audit's "19 unindexed" and "3 valid but post-regen" finding. The audit blamed missing frontmatter; the real cause is this. |
+| D2 | **Context injection crashes for every stage agent.** | `discover-resources.py:124` reads `doc["stages"]`, `:129` reads `doc["agents"]` and `:207` reads `doc["summary"]` without a default, but the schema makes all three optional. 29 of the 84 indexed docs have no `summary`. `python3 .claude/scripts/inject-context.py --stage 2 --agent dsp-agent --plugin O-Comp` prints `Warning: Context injection failed: 'stages'`. | The keyword-matched discovery that `plugin-workflow`, `plugin-planning` and `improve-milestone` call returns nothing. New `status` and `superseded_by` fields would have no effect on agents until this is fixed. |
+| D3 | **Validator errors never reach Claude, the validator disagrees with the schema, and it runs on the wrong paths.** | `validate-research-frontmatter.py` exits **1**. For PostToolUse hooks, Claude Code shows stderr to Claude only on exit **2**; exit 1 is a non-blocking notice for the user (code.claude.com/docs/en/hooks, "Exit code 2 behavior per event"). The validator's `VALID_TYPES` has 4 values; the schema allows 7 (`deep-research`, `reference` and `research-synthesis` are already used by 6 docs). Keyword limits differ: 15 in the validator, 20 in the schema. The path check `"research" in parts` also matches `.planning/research/*.md` (GSD files like this one). | The zh-Hans doc was flagged when it was written, but only to the user, and only on the first stderr line. Valid docs of the three extra types are rejected. GSD research files get false errors. |
 
-## Git History Cleanup
-
-### Current State Analysis
-
-| Metric | Value | Notes |
-|--------|-------|-------|
-| `.git` directory | 584 MB | Measured via `du -sh .git` |
-| Pack size | 557 MB | From `git count-objects -v` |
-| Largest objects | 30-55 MB each | Static library archives (.a files) |
-| System git version | 2.50.1 | Exceeds git-filter-repo requirement (2.36.0+) |
-
-**Primary offenders identified:**
-- `build/plugins/*/lib*.a` - JUCE shared code archives (30-55 MB each)
-- `plugins/*/build/` - Local plugin build directories
-- `.o` files - Object files tracked in history
-- `.DS_Store` files - 40+ macOS metadata files
-
-### Recommended Tool: git-filter-repo
-
-**Version:** 2.47.0 (current stable via Homebrew)
-**Install:** `brew install git-filter-repo`
-**Requirements:** Python 3.6+, Git 2.36.0+ (both satisfied)
-
-**Why git-filter-repo over BFG Repo-Cleaner:**
-
-| Criterion | git-filter-repo | BFG Repo-Cleaner |
-|-----------|-----------------|------------------|
-| Path-based filtering | YES - full path support | NO - filename only |
-| Active maintenance | YES - actively developed | Less active |
-| Dependency | Python (already on macOS) | Java 11+ required |
-| Speed | Fast (seconds for this repo) | Faster for huge repos |
-| HEAD protection | Applies to all commits | Skips HEAD (confusing) |
-
-**Decision:** Use git-filter-repo because:
-1. We need path-based filtering (e.g., `build/plugins/*` vs just `*.a`)
-2. Python already available on macOS
-3. Consistent behavior - filters apply to HEAD too
-4. Better documentation and community support
-
-### Cleanup Approach
-
-**Phase 1: Pre-cleanup (Safety)**
-```bash
-# 1. Create full backup branch
-git branch backup-before-cleanup
-
-# 2. Ensure working directory is clean
-git status --porcelain  # must be empty
-
-# 3. Document current state
-git count-objects -v > pre-cleanup-stats.txt
-du -sh .git >> pre-cleanup-stats.txt
-
-# 4. Record current remotes (git-filter-repo deletes .git/config)
-git remote -v > remotes-backup.txt
-```
-
-**Phase 2: Install tool**
-```bash
-brew install git-filter-repo
-```
-
-**Phase 3: Execute cleanup**
-```bash
-# Remove build directories from history
-git filter-repo --invert-paths --path build/ --path-glob 'plugins/*/build/'
-
-# Remove object files from history
-git filter-repo --invert-paths --path-glob '**/*.o'
-
-# Remove .DS_Store files from history
-git filter-repo --invert-paths --path-glob '**/.DS_Store'
-
-# Remove backup directory from history (redundant with tags)
-git filter-repo --invert-paths --path backups/
-```
-
-**Phase 4: Post-cleanup**
-```bash
-# Re-add remote (git-filter-repo clears .git/config)
-git remote add origin <url-from-remotes-backup.txt>
-
-# Verify size reduction
-git count-objects -v > post-cleanup-stats.txt
-du -sh .git >> post-cleanup-stats.txt
-
-# Aggressive garbage collection
-git reflog expire --expire=now --all
-git gc --aggressive --prune=now
-
-# Force push (DESTRUCTIVE - coordinate with team first)
-git push origin --force --all
-git push origin --force --tags
-```
-
-### Integration Considerations
-
-**Impact on existing clones:**
-- ALL existing clones become incompatible (different commit hashes)
-- Team members MUST delete and re-clone
-- CI/CD pipelines MUST be updated to fresh clone
-
-**GitHub-specific notes:**
-- GitHub caches refs; size reduction may not appear immediately
-- Contact GitHub support if size doesn't decrease after 24 hours
-- Consider enabling branch protection rules after cleanup
-
-**Mitigation strategy:**
-1. Announce cleanup window to team (if any)
-2. Merge all open PRs before cleanup
-3. Create release tag at current HEAD before cleanup
-4. Execute cleanup
-5. Verify size reduction locally
-6. Force push
-7. Notify team to re-clone
-
-### Expected Results
-
-| Metric | Before | After (estimated) |
-|--------|--------|-------------------|
-| `.git` size | 584 MB | ~50-80 MB |
-| Clone time | ~60s | ~10s |
-| CI cache | Large | Minimal |
-
-**Confidence:** HIGH - based on identified objects (557 MB in packs, mostly build artifacts)
+**Also found:**
+- `O-Contrabass-bass-waveguide-stability.md` has keywords with spaces and uppercase (`digital waveguide`, `Thiran allpass`). Adding its missing `domain` field as-is would add another schema-invalid doc. Under today's generator, one bad doc freezes the whole index again.
+- `verify-freshness.py:37` hardcodes `DEFAULT_JUCE_VERSION = "8.0.4"`, and its `--all` mode stamps every doc as verified today. That is how 54 docs claim `juce_version: 8.0.4` and 29 claim `last_verified: 2026-02-*` without having been checked.
 
 ---
 
-## Workflow Enhancement: Planning Phase Insertion
+## Recommended Stack
 
-### Current plugin-improve Flow Analysis
+### Core Technologies (all already installed; nothing new)
 
-From `/Users/taylorbrook/Dev/VST-development/.claude/skills/plugin-improve/SKILL.md`:
+| Technology | Version (verified locally) | Purpose | Why |
+|------------|---------------------------|---------|-----|
+| Python | 3.14.2 (`/Library/Frameworks/.../3.14/bin/python3`, the `python3` that hooks resolve) | All research tooling | Every existing hook, validator and script is Python. Stay in one language. |
+| PyYAML | 6.0.3 | Frontmatter parsing, lint rules file, `modules/registry.yaml` | Already a hard dependency of the generator and validator. |
+| jsonschema | 4.26.0 (Draft 2020-12) | Single source of truth for the frontmatter and index-entry contract, including conditional rules (`if`/`then`) | Already an optional import in the generator and discovery script. Draft 2020-12 `if`/`then` can express "superseded requires superseded_by" without Python code. |
+| Python `re` + a fenced-code state machine | stdlib | Deprecated-pattern lint | Corpus fences: 875 `cpp`-tagged, about 1,100 untagged, plus cmake, python and js. Every rule is a regex over code or prose. No markdown AST is needed. |
+| `~/JUCE` release tree | 8.0.15 (`CMakeLists.txt:37` reads `project(JUCE VERSION 8.0.15)`; `juce_core/system/juce_StandardHeader.h:44` reads `JUCE_BUILDNUMBER 15`) | Authority for every JUCE API claim | This is the tree the build compiles (`CMakeLists.txt` → `add_subdirectory(/Users/taylorbrook/JUCE)` unless `$JUCE_DIR` is set). It is not a git checkout. |
+| `gh api` | (installed and authenticated) | Upstream release and tag facts, and reading third-party source **at the pinned tag** | Gives exact `?ref=<tag>` reads. Context7 indexes the default branch, which is now the wrong version for JUCE and ANIRA (see Version Compatibility). |
 
-```
-Phase 0: Specificity Detection
-  |
-Phase 0.3: Clarification Questions
-  |
-Phase 0.4: Decision Gate
-  |
-Phase 0.45: Research Detection (MANDATORY)
-  |
-Phase 0.5: Investigation (Tier 1/2/3)  <-- GAP: No planning for Tier 2/3
-  |
-Phase 0.9: Backup Verification
-  |
-Phase 1: Pre-Implementation
-  |
-Phase 3: Implementation
-```
+### New and Changed Files
 
-**Problem:** For complex (Tier 2/3) improvements, the workflow jumps directly from investigation findings to implementation without a planning phase to:
-- Decompose work into steps
-- Identify module dependencies
-- Estimate scope/risk
-- Get user approval on approach
+Keep everything under `.claude/` and `research/`, the milestone's commit scope.
 
-### Patterns for Phase Insertion
+| File | New / Change | Purpose |
+|------|-------------|---------|
+| `.claude/scripts/research_corpus.py` | **New** shared module. Use an underscore name so it imports normally; the existing hyphenated files need `importlib.util`. | One copy of: `RESEARCH_DIR`, a doc iterator (excludes `README.md` as today), a frontmatter parser that tolerates CRLF (returns `fm, body, body_first_line`), enums loaded from the schema, and `current_facts()`, which derives the facts listed below from repo sources. Today, parsing is copied in the generator, validator and freshness script, and their copies have drifted. |
+| `.claude/resource-index.schema.json` | **Change** | Add `status`, `superseded_by`, `stale_reason` and `plugins` to `$defs/DocumentEntry`, which has `additionalProperties: false` and would reject the new fields otherwise. Add `if`/`then` coupling rules. Bump `version` const `1.0.0` → `1.1.0` and change the generator in the same commit. |
+| `.claude/scripts/generate-resource-index.py` | **Change** | (a) Validate **each entry** against `$defs/DocumentEntry`, then skip invalid docs and list them in `frontmatter-issues.txt` instead of aborting (fixes D1). (b) Pass the new optional fields through; today `build_document_entry` hardcodes the field list, and the `OPTIONAL_FIELDS` constant is unused. (c) Exit non-zero only on I/O or schema-load failure. (d) Optional: skip the rewrite when `documents` is unchanged, so the `generated` timestamp doesn't churn the git diff. |
+| `.claude/hooks/regenerate-manifest.py` | **Change** | Capture generator stderr. On non-zero exit, or when docs were skipped, **exit 2** with a one-line summary, e.g. `resource-index: 2 docs skipped — see .claude/frontmatter-issues.txt`. Anchor the path match to `<root>/research/`. |
+| `.claude/hooks/validators/validate-research-frontmatter.py` | **Change** | Validate against the schema's `DocumentEntry` instead of hand-coded enums (normalise PyYAML `date` → ISO string and add `path` first). Keep the hand-coded checks only as a fallback when jsonschema is missing. Add cross-field Python checks: `superseded_by` targets exist; `plugins` entries exist in PLUGINS.md. Warn on unknown keys, so a typo like `superseeded_by` is caught. **Exit 2** on errors. Anchor to `<root>/research/`. Run the lint's error-tier rules on the written file (see Stack Patterns). |
+| `.claude/scripts/research-lint.py` | **New** | Deprecated-pattern, staleness, fact-drift and banner lint over `research/**/*.md`. CLI modes: full corpus, single file, `--json`, `--self-test`. |
+| `.claude/research-lint-rules.yaml` | **New** | Rules as data: `id`, `scope` (`code`/`prose`/`any`), `pattern`, optional `requires_nearby` (a caveat regex within ±N lines that downgrades or clears a hit), `severity`, `message`, `memory` (the memory file the rule cites), and **`bad:` / `good:` samples**. `--self-test` checks that every `bad` sample trips its rule and every `good` sample does not. |
+| `.claude/scripts/generate-coverage-audit.py` | **New** | Rebuilds the generated sections of `research/coverage-audit.md` from PLUGINS.md, `plugins/*/`, plugin-local research, frontmatter and lint JSON. Modes: `--write`, `--check` (exit 1 if the file would change, ignoring the date line). |
+| `.claude/scripts/verify-freshness.py` | **Change** | Read the JUCE version from `.github/juce-version.txt` instead of hardcoding `8.0.4`. **Remove `--all`**, or gate it behind `--i-verified-every-file`, since batch stamping fakes verification. Keep per-file stamping as the "I verified this doc today" action. Turn `--check` into a thin alias for `research-lint.py --only staleness`. |
+| `.claude/scripts/discover-resources.py` | **Change** (fixes D2) | Use `.get(..., [])` / `.get(..., "")` for `stages`, `agents` and `summary`. Exclude `status: superseded` and offer the `superseded_by` target instead. Multiply the score of `stale` and `historical` docs by 0.5. Return `status` so `inject-context.py` can label it, e.g. `[STALE: <stale_reason>]`. |
+| `.claude/scripts/inject-context.py` | **Small change** | Print the status label next to the title. Already reads `summary` with `.get`. |
 
-**Pattern 1: Conditional Middleware (Recommended)**
+### Extended Frontmatter Contract
 
-Insert a new phase that activates only when conditions are met, similar to existing Phase 5.5 (Regression Testing).
+| Field | Type | Required when | Rule |
+|-------|------|---------------|------|
+| `last_verified` | `YYYY-MM-DD` | `status: current` or `snapshot` | Set only by `verify-freshness.py <file>` after a human or agent has actually checked the doc. For `snapshot` docs it is the market data's as-of date. |
+| `juce_version` | `X.Y.Z` | The doc has any fenced code that uses `juce::` or a JUCE class (lint rule `juce-code-needs-juce_version`) | The version the code was checked against. If it is below the pin (`.github/juce-version.txt` = 8.0.15), the doc is version-stale. Pure-math DSP docs and market docs omit it. |
+| `status` | enum `current \| stale \| superseded \| historical \| snapshot` | Optional during the milestone. **Make it required in the final phase**, once all docs are stamped. A missing value is read as `current`. | `stale` is already used in 4 docs with `stale_reason`, so keep that spelling. `historical` covers pre-build briefs and plans kept for history (requires an `## As Built` section). `snapshot` covers market docs, which are dated and never age-stale. |
+| `superseded_by` | `research/…md` string or a list of them | `status: superseded` (schema `if`/`then`) | Every target must exist and must not be the doc itself. Checked in Python, since the schema can't test file existence. |
+| `stale_reason` | string (10–300 chars) | `status: stale` | Already in use. Formalise it in the schema. |
+| `plugins` | list of `O-…` names | Optional, but strongly recommended on any plugin-specific doc | **A fifth new field, recommended.** It is the deterministic join between a plugin and its docs for the coverage audit. Migrate the existing scalar `plugin:` (4 docs). Validated against PLUGINS.md names. Without it, coverage falls back to counting name mentions in doc bodies, which is noisy: `coverage-audit.md` itself mentions every plugin. |
 
-```
-Phase 0.5: Investigation (Tier 1/2/3)
-  |
-  +-- [Tier 1] --> Skip to Phase 0.9 (simple, no planning needed)
-  |
-  +-- [Tier 2/3] --> Phase 0.6: Planning (NEW)
-                       |
-                       v
-                     Phase 0.9: Backup Verification
-```
+Body contract the lint enforces: when `status ≠ current`, the first block after the H1 must be a blockquote banner of the form `> **Status: Superseded** — by [x](x.md). <one line>`. The status word must match the frontmatter. This makes "banner + as-built note" (the user's 2026-11-17 decision) checkable by machine.
 
-**Implementation approach:**
-```markdown
-## Phase 0.6: Implementation Planning (Conditional)
+### Lint Rule Set (seed)
 
-**GATE CONDITION:** Only runs for Tier 2 or Tier 3 investigations
+Severity: **error** = a deterministic defect in the doc. **warn** = needs a caveat or suppression. **info** = report only. Rules with `requires_nearby` clear when an explaining caveat sits within ±10 lines.
 
-**If Tier 1:** Skip to Phase 0.9 (simple fixes don't need plans)
+| Rule id | Scope | Pattern (sketch) | Sev | Evidence / memory |
+|---------|-------|------------------|-----|-------------------|
+| `latency-override` | code | `getLatencySamples\(\)\s*(const\s*)?(noexcept\s*)?override` | error | `juce_audio_processors_headless/processors/juce_AudioProcessor.h:846` is non-virtual `noexcept`. 14 hits in 5 files. |
+| `setlatency-outside-processor` | code | `setLatencySamples\s*\(` inside a class that doesn't derive from `AudioProcessor` (heuristic: nearest preceding `class|struct` line) | warn | dynamics-processing :819 |
+| `latency-int-cast` | code | `\(int\)\s*\w*[Oo]versampl\w*.*getLatencyInSamples` | warn | `critical_juce_oversampling_4x_fir_latency_is_fractional` |
+| `iir-default-ctor` | code | `IIR::Filter<[^>]+>\s+\w+\s*;` and `std::array<[^;]*IIR::Filter` | warn, `requires_nearby: (prepare|coefficients\s*=)` | `critical_iir_filter_default_ctor_is_first_order` (8 + 1 hits) |
+| `drywet-default-ctor` | code | `DryWetMixer<[^>]+>\s+\w+\s*;` | error | `juce_DryWetMixer.h:68` default ctor vs `:71` `explicit DryWetMixer(int maximumWetLatencyInSamples)`; `critical_default_drywetmixer_ignores_setwetlatency` |
+| `coeffs-make-rt` | code | `Coefficients(<[^>]*>)?::make\w+` | warn, `requires_nearby: (audio thread|allocat|prepare|message thread)` | 57 hits in 17 files. Must be caveated or it drowns the report. |
+| `stock-synthesiser` | code | `juce::Synthesiser\b` / `\bSynthesiser\s+\w+\s*;` | warn | `critical_juce_synthesiser_voice_steal_allocates` |
+| `oversampler-no-chunk` | code | `processSamplesUp\s*\(` with no `jmin`/chunk loop within ±15 lines | warn | `pattern_oversampler_overruns_on_oversized_host_block` |
+| `webview-no-backend` | code | `WebBrowserComponent::Options` with no `withBackend` in the same fence | error | `critical_webview2_runtime_gotchas_windows` |
+| `juce-version-mention` | prose | `JUCE\s*8\.0\.(\d+)` where the number < pin, and the line has no `(was|then|historic|upgraded|from)` | info | Version facts |
+| `juce-code-needs-juce_version` | file | Any fence containing `juce::`, with no `juce_version` in frontmatter | warn | Contract above |
+| `juce-version-stale` | file | `juce_version` < pin and `status: current` | warn | 54 docs at 8.0.4, 5 at 8.0.14, 1 at 8.0.9 |
+| `age-stale` | file | `last_verified` older than **180 days**, `status: current` | warn | Replaces the 90-day check in verify-freshness. Version drift is the main signal; 90 days across 116 docs produces constant churn. |
+| `fact-drift` | prose | Dependency or module version strings (`umappp v?X.Y.Z`, `anira`, `onnxruntime`, `nanoflann`, `note-expression X.Y.Z`, `\b\d+ plugins\b`) that differ from `current_facts()` | warn (current) / skip (historical, snapshot) | Category 2 of the audit |
+| `licence-pre-agpl` | prose | `iLok|activation server|VST3 SDK.*proprietary|avoid.*AGPL` | warn | Licensing is AGPL-3.0 since 2026-08-01 |
+| `banner-mismatch` | file | `status ≠ current` with no matching banner | error | Contract above |
+| `superseded-target-missing` | file | `superseded_by` path doesn't exist | error | Contract above |
+| `historical-needs-as-built` | file | `status: historical` with no `^## As Built` | warn | User decision 2026-11-17 |
 
-**If Tier 2/3:**
+**Suppression:** put `<!-- research-lint: allow <rule-id> — <reason> -->` on the line before a fence or line. It renders invisibly. It is needed because docs legitimately show wrong-then-right pairs; fft-artifact-prevention has the correct pattern at :648 after the wrong one at :599. A suppression without a reason is itself an error.
 
-1. **Decompose work:**
-   - Break investigation findings into discrete tasks
-   - Identify file touchpoints
-   - List module dependencies
+**Output:** `research/x.md:599: error latency-override getLatencySamples() is non-virtual in JUCE 8.0.15 (memory: critical_…)`. This greps cleanly and matches the repo's other gates.
 
-2. **Risk assessment:**
-   - Breaking change potential
-   - Regression risk areas
-   - Rollback complexity
+### Facts Derived Live by `current_facts()`
 
-3. **Present plan for approval:**
-   ## Implementation Plan
+Never hand-maintain a facts file; it would drift exactly the way the docs did.
 
-   ### Tasks
-   1. [Task 1] - [file(s)]
-   2. [Task 2] - [file(s)]
+| Fact | Source of truth | Value today |
+|------|-----------------|-------------|
+| JUCE pin | `.github/juce-version.txt` (also `vendored/JUCE-overrides/MANIFEST.txt` `juce_version`) | 8.0.15 |
+| ANIRA | `plugins/O-Texture/CMakeLists.txt` FetchContent `GIT_TAG` | v2.1.0 |
+| ONNX Runtime | `plugins/O-Texture/CMakeLists.txt` `set(ONNXRUNTIME_VERSION …)` | 1.19.2 |
+| umappp, nanoflann | `plugins/O-TextureForge/CMakeLists.txt` `GIT_TAG` | v3.3.2, 1.10.1 |
+| SAF | `git submodule status plugins/O-Orbit/libs/SAF` (describe) | v1.3.4 (b6fe1882) |
+| Module versions | `modules/registry.yaml` → `modules[].{name,version}` (do **not** trust `used_by`; see the eb-garamond memory) | e.g. note-expression 1.1.2 |
+| Plugin set, versions, types | `PLUGINS.md` rows `^\| O-`, **deduplicated** (union-merge duplicate rows; CLAUDE.md), cross-checked against `plugins/*/` dirs | 49 rows = 49 dirs |
+| pluginval in CI | regex over `.github/workflows/*.yml` | v1.0.3 |
 
-   ### Dependencies
-   - Requires: [module/component]
-   - Affects: [downstream components]
+Scan FetchContent generically (all `plugins/*/CMakeLists.txt` and `modules/**/CMakeLists.txt`) rather than by plugin name, so new dependencies appear without code changes.
 
-   ### Risk Assessment
-   - Breaking changes: [YES/NO]
-   - Regression areas: [list]
-   - Estimated complexity: [LOW/MEDIUM/HIGH]
+### Coverage-Audit Generator Design
 
-   Proceed with this plan? (y/n): _
-
-4. **On approval:** Continue to Phase 0.9
-5. **On rejection:** Return to Phase 0.5 with refinements
-```
-
-**Pattern 2: Hierarchical State Machine**
-
-For more complex workflows, use nested state machines where complex states expand into sub-workflows.
-
-```
-Investigation (Tier 3)
-  |
-  +-- Sub-workflow:
-        Research --> Planning --> Approval --> Return to parent
-```
-
-**Not recommended for v1.1** because:
-- Increases complexity significantly
-- Current workflow is linear and debuggable
-- Conditional phase insertion is sufficient
-
-**Pattern 3: Interceptor/Hook Pattern**
-
-Allow phases to register hooks that execute before/after other phases.
-
-```javascript
-workflow.registerHook('after:investigation', (context) => {
-  if (context.tier >= 2) {
-    return executePhase('planning', context);
-  }
-});
-```
-
-**Not recommended** because:
-- Requires workflow engine refactoring
-- Implicit control flow is harder to debug
-- Overkill for adding one phase
-
-### Recommended Implementation
-
-**1. Modify SKILL.md:**
-- Add Phase 0.6 definition after Phase 0.5
-- Update workflow diagram
-- Update progress checklist
-
-**2. Modify investigation-tiers.md:**
-- Add planning handoff at end of Tier 2/3 protocols
-
-**3. Create new reference file:**
-- `.claude/skills/plugin-improve/references/planning-protocol.md`
-- Contains plan template, risk matrix, approval flow
-
-**4. Update JSON schemas (optional):**
-- Add `planning_required: boolean` to output contract
-- Add `plan_approved: boolean` to track state
-
-### Why Conditional Middleware
-
-| Criterion | Conditional Phase | Hierarchical FSM | Hook Pattern |
-|-----------|-------------------|------------------|--------------|
-| Implementation effort | LOW | HIGH | MEDIUM |
-| Debugging ease | HIGH | MEDIUM | LOW |
-| Consistency with existing | HIGH | LOW | MEDIUM |
-| Future extensibility | MEDIUM | HIGH | HIGH |
-
-**Decision:** Use conditional middleware pattern because:
-1. Matches existing Phase 5.5 pattern (regression testing)
-2. Linear flow preserved - easy to trace
-3. Minimal changes to existing workflow
-4. Can evolve to hierarchical later if needed
+- **Inputs:** deduplicated PLUGINS.md rows (name, status, version, Type column as "core technique"); `plugins/*/` directories (report a row without a dir, or a dir without a row); top-level docs by `plugins:` frontmatter and by filename prefix `O-<Name>-`; plugin-local research `plugins/<Name>/.planning/**/RESEARCH*.md` and `plugins/<Name>/.ideas/**/*research*.md` (skip `build/`, `node_modules/`); frontmatter `domain` and `status` counts; lint JSON for the stale-docs section; body-mention counts as a secondary "mentioned in" column only.
+- **Classification per plugin:** `Covered` (at least one top-level doc with `status: current` listing the plugin), `Stale-only`, `Plugin-local only`, `None`. This produces the audit's "no research anywhere" list (O-DigiDelay, O-Comp, O-MultiBandCompressor, O-AnalogEQ, O-AnalogSaturation, O-Tremolo, O-Polystutter, O-Lyrica, O-Marimba, O-MicrotonalSampler) automatically.
+- **Output:** marker-fenced generated sections, `<!-- generated:begin plugin-coverage -->` … `<!-- generated:end plugin-coverage -->`, so the hand-written narrative (gap priorities, approvals) survives regeneration. Output is deterministic: sorted, no timestamps except one `Generated:` line that `--check` ignores. The script never touches the doc's own frontmatter except `last_verified`.
+- **Exclude `coverage-audit.md` from its own mention counts.**
+- After `--write`, call the index generator in-process. Script writes don't fire PostToolUse hooks, which only fire on Claude's Write/Edit.
 
 ---
 
-## Not Recommended
+## Authoring Version-Accurate Docs (requirement 4)
 
-### git filter-branch
+**JUCE API claims: use local source only.**
+1. Confirm the tree: run `grep -m1 "project(JUCE" ~/JUCE/CMakeLists.txt`, which must print 8.0.15, and check `echo $JUCE_DIR` is unset or points at the same tree.
+2. Overrides take precedence. For VST3 claims, read `vendored/JUCE-overrides/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp` and `.../juce_audio_processors_headless/utilities/juce_VST3ClientExtensions.h` **first**. `bash scripts/check-juce-overrides.sh --juce-root ~/JUCE` proves the overrides derive from 8.0.15.
+3. Watch the module split. Since 8.0.9, `AudioProcessor` lives in `juce_audio_processors_headless/processors/juce_AudioProcessor.h` (`getLatencySamples` :846, `setLatencySamples` :853). Docs that cite `juce_audio_processors/processors/juce_AudioProcessor.h` give a stale path.
+4. Version deltas for the 54 docs stamped 8.0.4: read `~/JUCE/BREAKING_CHANGES.md` (sections 8.0.7, 8.0.9, 8.0.11, 8.0.13) and `~/JUCE/CHANGE_LIST.md`. Examples: `createEditor()` made private, `Typeface::getStringWidth()` removed, the `Displays` `Point<int>` overloads deprecated, deep `var` equality for `DynamicObject`. These are candidate lint rules.
+5. Cite as `juce_DryWetMixer.h:71 (JUCE 8.0.15)`, then `verify-freshness.py <file>` to stamp the doc.
+6. Unverifiable claims, such as thread-safety of `emitEventIfBrowserIsVisible` (`juce_WebBrowserComponent.cpp:607`, no lock), are written as "unverified in 8.0.15 source", not asserted.
 
-**Why not:**
-- Deprecated by Git project itself
-- 10-100x slower than git-filter-repo
-- Memory issues on large repos
-- Confusing semantics
+**Do not use Context7, docs.juce.com or GitHub `master` for JUCE.** `juce-framework/JUCE` `master` is **9.0.5** (develop 9.0.6), so all three return JUCE 9 API.
 
-### BFG Repo-Cleaner
-
-**Why not for this project:**
-- Requires Java installation
-- Filename-only filtering (can't target `build/plugins/*` specifically)
-- Skips HEAD by default (confusing protection feature)
-- Less actively maintained
-
-### git gc alone
-
-**Why not:**
-- Only cleans unreferenced objects
-- Cannot remove objects still in history
-- Must use filter-repo first, then gc
-
-### Rewriting workflow as state machine library
-
-**Why not:**
-- Current linear workflow is working
-- Adding formal FSM adds cognitive overhead
-- Conditional phases achieve the goal with minimal change
-- Can evolve later if workflow becomes more complex
-
-### Adding planning to ALL improvements
-
-**Why not:**
-- Tier 1 fixes are simple (typos, cosmetic)
-- Planning overhead would slow down trivial changes
-- Conditional activation preserves fast path for simple fixes
+**Third-party dependencies: the pinned tag is the truth, Context7 shows what's new.**
+- For "what we use", read the source at the pin: `gh api "repos/anira-project/anira/contents/cmake/SetupOnnxRuntime.cmake?ref=v2.1.0"` shows `LIBONNXRUNTIME_VERSION 1.19.2`.
+- For "what's upstream", use `gh api repos/<o>/<r>/releases` or Context7 (`/anira-project/anira`, `/libscran/umappp`).
+- **Caveat: Context7's ANIRA index already shows v3 C-ABI material** (`anira_check_abi`, `ANIRA_ABI_MAJOR 3`). Don't paste ANIRA API from Context7 into a doc about the 2.1.0 pin.
+- For SAF, licence per module comes from the source headers in the submodule: core ISC, `saf_sofa_reader` ISC (`saf_sofa_reader.h:32`; this settles the audit's ISC-vs-GPLv2 conflict in favour of ISC), `saf_hades` and `saf_tracker` GPLv2-**or-later** (both disabled in `O-Orbit/CMakeLists.txt:9-10`).
 
 ---
 
-## v1.1 Sources
-
-### Git History Cleanup
-- [git-filter-repo GitHub](https://github.com/newren/git-filter-repo) - PRIMARY
-- [BFG vs git-filter-repo comparison](https://github.com/newren/git-filter-repo/blob/main/Documentation/converting-from-bfg-repo-cleaner.md)
-- [Remove large binaries - Azure DevOps](https://learn.microsoft.com/en-us/azure/devops/repos/git/remove-binaries?view=azure-devops)
-- [Git Tower - git-filter-repo guide](https://www.git-tower.com/learn/git/faq/git-filter-repo)
-
-### Workflow Patterns
-- [Google Multi-Agent Design Patterns](https://www.infoq.com/news/2026/01/multi-agent-design-patterns/)
-- [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/agent-framework-overview)
-- [Extensible State Machine Pattern (Springer)](https://link.springer.com/chapter/10.1007/978-3-540-70592-5_24)
-- [State Machine Design Pattern (LinkedIn)](https://www.linkedin.com/pulse/state-machine-design-pattern-concepts-examples-python-sajad-rahimi)
-
----
-
-*v1.1 Research conducted: 2026-02-01*
-*Confidence: HIGH for git cleanup (verified tool versions), HIGH for workflow (matches existing patterns)*
-
----
-
-# v1.2 Stack Research: Agent Intelligence & Resource Orchestration
-
-**Milestone:** v1.2 - Agent Intelligence & Resource Orchestration
-**Domain:** Resource discovery, context injection, usage accountability, hook-based orchestration
-**Researched:** 2026-02-04
-**Overall confidence:** HIGH
-
----
-
-## Executive Summary
-
-The Plugin Freedom System already has the right infrastructure bones: 6 hooks, 11 agents, 24 skills, 23 research documents, and JSON Schema contracts. This milestone adds intelligence on top of that infrastructure -- making agents automatically discover relevant resources, injecting those resources into agent context, tracking what was used, and validating usage through hooks.
-
-The key technical insight: **Claude Code's hook system already supports every integration point needed.** `SubagentStart` can inject `additionalContext` into spawned agents. `UserPromptSubmit` can inject context into the main conversation. `SubagentStop` can validate that agents used appropriate resources. No external services, vector databases, or runtime dependencies are needed. The entire system can be built with bash/Python scripts, JSON index files, and hook configuration.
-
-The recommended approach is a **keyword-based resource index** (a static JSON manifest mapping topics to file paths) combined with **hook-driven context injection** (SubagentStart reads the manifest, matches against the task description, and injects relevant file paths as additionalContext). This is pragmatic, debuggable, and fits the file-based communication pattern the system already uses.
-
----
-
-## v1.2 Recommended Stack
-
-### Core Technologies
-
-| Technology | Version | Purpose | Why Recommended |
-|------------|---------|---------|-----------------|
-| Python 3 | 3.9+ (already required) | Index builder, resource matcher, usage tracker | Already a dependency for validators; all hook scripts can leverage it. No new runtime required. |
-| JSON | N/A | Resource index format, usage logs, manifest files | Native to the existing system (schemas, contracts, registry all use JSON). Parseable by both bash (`jq`) and Python natively. |
-| Bash hooks | N/A | Hook entry points for SubagentStart, SubagentStop | Existing hook infrastructure is bash-based. Keeps consistency. Delegates to Python for complex logic. |
-| jq | 1.6+ (already required) | JSON parsing in hook scripts | Already validated by SessionStart hook. Used for extracting agent_type, prompt text from hook stdin. |
-
-### Supporting Libraries
-
-| Library | Version | Purpose | When to Use |
-|---------|---------|---------|-------------|
-| `bm25s` | 0.2+ | Lightweight BM25 keyword scoring for resource matching | Optional upgrade path if keyword matching needs sophistication beyond exact match. Pure Python, scipy-based sparse matrices, no database. Install only if simple keyword matching proves insufficient. |
-| `re` (stdlib) | N/A | Regex-based keyword extraction from agent prompts | Always -- extracting topic keywords from Task tool prompt text. |
-| `hashlib` (stdlib) | N/A | SHA256 checksums for resource index staleness detection | Detect when research documents change and index needs rebuilding. |
-| `pathlib` (stdlib) | N/A | Cross-platform path handling for resource discovery | Always -- scanning research/, skills/, templates/ directories. |
-| `json` (stdlib) | N/A | Reading/writing resource index and usage logs | Always -- core data format. |
-
-### New Scripts (to create)
-
-| Script | Purpose | Called By |
-|--------|---------|-----------|
-| `.claude/scripts/build-resource-index.py` | Rebuild the resource index from current files | SessionStart hook (if stale) or manually |
-| `.claude/scripts/match-resources.py` | Given agent type and context, return ranked resource matches | SubagentStart hook |
-| `.claude/scripts/track-usage.py` | Parse subagent transcript, log resource usage | SubagentStop hook |
-| `.claude/scripts/usage-report.py` | Generate accountability report from usage logs | Manual invocation or SessionEnd |
-
----
-
-## Architecture: How the Pieces Fit
-
-### Resource Index (Static JSON Manifest)
-
-The cornerstone is a **resource index file** at `.claude/resource-index.json`. This is a pre-built JSON file that maps keywords/topics to resource file paths. It is NOT a database -- it is a flat file regenerated whenever documents change.
-
-**Structure:**
-
-```json
-{
-  "version": 1,
-  "generated": "2026-02-04T12:00:00Z",
-  "checksum": "sha256:abc123...",
-  "resources": [
-    {
-      "path": "research/fft-processing-best-practices.md",
-      "type": "research",
-      "keywords": ["fft", "fourier", "spectral", "frequency", "stft", "windowing", "overlap-add"],
-      "title": "FFT Processing Best Practices in JUCE",
-      "summary": "Comprehensive guide to implementing high-quality FFT-based audio processing",
-      "size_lines": 753,
-      "domain": "dsp"
-    },
-    {
-      "path": "research/reverb-comprehensive-research.md",
-      "type": "research",
-      "keywords": ["reverb", "reverberation", "room", "convolution", "algorithmic", "diffusion"],
-      "title": "Reverb Comprehensive Research",
-      "summary": "Comprehensive reverb implementation techniques and algorithms",
-      "size_lines": 1580,
-      "domain": "dsp"
-    }
-  ],
-  "skills": [
-    {
-      "path": ".claude/skills/plugin-planning/",
-      "name": "plugin-planning",
-      "keywords": ["plan", "planning", "architecture", "roadmap", "stage-0", "research"],
-      "domain": "workflow"
-    }
-  ],
-  "agent_affinities": {
-    "dsp-agent": {
-      "domain": "dsp",
-      "always_include": ["troubleshooting/patterns/stage-2-patterns.md"],
-      "keyword_boost": ["processblock", "filter", "gain", "delay", "synthesis", "oscillator"]
-    },
-    "research-planning-agent": {
-      "domain": "dsp",
-      "always_include": ["troubleshooting/patterns/juce8-critical-patterns.md"],
-      "keyword_boost": ["architecture", "planning", "research", "complexity"]
-    },
-    "gui-agent": {
-      "domain": "ui",
-      "always_include": ["troubleshooting/patterns/stage-3-patterns.md"],
-      "keyword_boost": ["webview", "html", "javascript", "relay", "binding", "ui"]
-    },
-    "foundation-shell-agent": {
-      "domain": "build",
-      "always_include": ["troubleshooting/patterns/stage-1-patterns.md"],
-      "keyword_boost": ["cmake", "build", "apvts", "parameter", "foundation"]
-    }
-  }
-}
-```
-
-**Why this approach (not vector embeddings):**
-
-1. **Debuggability.** You can open `resource-index.json` and see exactly what will match. No black-box similarity scores.
-2. **Zero dependencies.** No vector database, no embedding model, no GPU. Just JSON + Python.
-3. **Fits Claude Code's model.** Claude Code agents communicate through files. A JSON index is a file. Hooks read files. This is consistent.
-4. **The corpus is small.** 23 research docs, 24 skills, 11 agents. BM25 or vector search adds complexity for a corpus that fits in a single grep. Keyword matching with a curated index is sufficient and more reliable for this scale.
-5. **Keyword extraction is reliable for this domain.** DSP topics have distinctive vocabulary: "FFT", "reverb", "delay", "microtonality", "physical modeling". These are not ambiguous terms that need semantic understanding.
-6. **Agent affinities are predictable.** dsp-agent always needs DSP resources. gui-agent always needs UI resources. This domain knowledge can be encoded directly rather than inferred.
-
-### Hook Integration Points
-
-**1. SubagentStart -- Resource Injection (PRIMARY)**
-
-This is the main integration point. When any subagent is spawned, the hook:
-- Reads the agent type (from `agent_type` field in stdin JSON)
-- Reads the main session transcript to extract the Task prompt
-- Matches keywords from the prompt against the resource index
-- Combines keyword matches with agent-type affinity (always_include + boosted keywords)
-- Returns `additionalContext` with relevant resource paths and summaries
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "SubagentStart",
-    "additionalContext": "RELEVANT RESOURCES (auto-discovered for dsp-agent):\n\nALWAYS READ:\n- troubleshooting/patterns/stage-2-patterns.md -- Stage 2 specific JUCE patterns\n\nTASK-RELEVANT (matched: fft, spectral, frequency):\n- research/fft-processing-best-practices.md -- FFT implementation guide (753 lines)\n- research/fft-artifact-prevention.md -- Artifact prevention techniques (788 lines)\n- research/custom-fft-implementations.md -- Custom FFT approaches (875 lines)\n\nYou SHOULD read the ALWAYS READ files. Read TASK-RELEVANT files if they match your work. Report which resources you used in your JSON output under resources_used."
-  }
-}
-```
-
-**Why SubagentStart, not UserPromptSubmit:**
-- SubagentStart fires when agents are spawned via Task tool, which is when resource context matters most
-- UserPromptSubmit fires on EVERY prompt (including casual questions). Over-injection wastes context tokens
-- SubagentStart has access to `agent_type`, enabling per-agent resource matching
-- The existing UserPromptSubmit hook already handles `/continue` context injection. Adding resource injection there creates conflicts
-- SubagentStart can inject `additionalContext` into the subagent's context (verified in official Claude Code docs)
-
-**2. SubagentStop -- Usage Validation (SECONDARY)**
-
-When a subagent finishes, the hook:
-- Reads the agent's transcript (from `agent_transcript_path` in stdin JSON)
-- Parses JSONL transcript for Read tool calls to identify files actually read
-- Compares against resources recommended in SubagentStart
-- Logs usage to `.claude/usage-logs/{session_id}.json`
-- Warns (stderr) if always_include resources were NOT read
-
-**Integration with existing SubagentStop.sh:**
-The existing SubagentStop.sh runs contract validators for foundation/dsp/gui agents. Resource tracking should be added as an ADDITIONAL step, not a replacement. The dispatch pattern:
+## Installation
 
 ```bash
-# In SubagentStop.sh, AFTER existing validation:
-
-# Resource usage tracking (non-blocking)
-python3 "$CLAUDE_PROJECT_DIR/.claude/scripts/track-usage.py" \
-  --agent-type "$AGENT_TYPE" \
-  --agent-id "$AGENT_ID" \
-  --transcript "$AGENT_TRANSCRIPT" \
-  --session "$SESSION_ID" 2>/dev/null || true
-# Non-blocking: exit 0 even if tracking fails (don't break workflow)
-```
-
-**3. SessionStart -- Index Freshness Check**
-
-On session start, check if the resource index is stale:
-- Compare file modification times in research/ and skills/ against index generation timestamp
-- If any source file is newer than the index, rebuild automatically
-- Report status to stdout (becomes session context)
-
-**Integration with existing SessionStart.sh:**
-Add after the existing dependency validation (python3, jq, cmake, etc.):
-
-```bash
-# Resource index freshness check
-if [ -f ".claude/resource-index.json" ]; then
-  STALE=$(python3 .claude/scripts/build-resource-index.py --check-only 2>/dev/null)
-  if [ "$STALE" = "stale" ]; then
-    echo "Rebuilding resource index..."
-    python3 .claude/scripts/build-resource-index.py
-    echo "Resource index rebuilt"
-  else
-    echo "Resource index up to date"
-  fi
-else
-  echo "Building initial resource index..."
-  python3 .claude/scripts/build-resource-index.py
-  echo "Resource index created"
-fi
-```
-
-**4. PreCompact -- Resource Context Preservation**
-
-Before compaction, output which resources have been referenced in the current conversation. This prevents resource awareness from being lost during context compaction.
-
-**Integration with existing PreCompact.sh:**
-Add after the existing contract preservation:
-
-```bash
-# Resource context preservation
-if [ -f ".claude/resource-index.json" ]; then
-  echo "=== Resource Context ==="
-  echo "Available resources: $(jq '.resources | length' .claude/resource-index.json) research docs"
-  echo "Resource index location: .claude/resource-index.json"
-  echo ""
-fi
-```
-
----
-
-## Keyword Extraction Strategy
-
-The matching algorithm does NOT need to be sophisticated. The domain vocabulary is specific enough that simple keyword overlap works.
-
-### Extraction from Agent Prompts
-
-When SubagentStart fires, extract keywords from the task prompt using:
-
-1. **Direct keyword matching** -- compare prompt words against index keywords (case-insensitive)
-2. **Agent type affinity** -- if agent_type is "dsp-agent", include `always_include` resources and boost DSP-domain keywords
-3. **Plugin name matching** -- if prompt contains a plugin name (e.g., "O-Spectral"), also check for that plugin's `.planning/research/ARCHITECTURE.md`
-
-```python
-import re
-import json
-from pathlib import Path
-
-AGENT_DOMAIN_MAP = {
-    "dsp-agent": "dsp",
-    "gui-agent": "ui",
-    "foundation-shell-agent": "build",
-    "research-planning-agent": "dsp",
-    "music-theory-agent": "dsp",
-    "aesthetics-agent": "ui",
-    "ui-design-agent": "ui",
-    "ui-finalization-agent": "ui",
-    "validation-agent": "workflow",
-    "troubleshoot-agent": "dsp",
-    "polish-agent": "workflow",
-}
-
-def match_resources(prompt_text: str, agent_type: str, index: dict) -> dict:
-    """Match resources against prompt keywords and agent type."""
-    prompt_words = set(re.findall(r'\b\w+\b', prompt_text.lower()))
-
-    # Get agent affinity config
-    affinity = index.get("agent_affinities", {}).get(agent_type, {})
-    always_include = affinity.get("always_include", [])
-    keyword_boost = set(k.lower() for k in affinity.get("keyword_boost", []))
-
-    scored = []
-    for resource in index.get("resources", []):
-        keywords = set(k.lower() for k in resource["keywords"])
-
-        # Base score: keyword overlap
-        overlap = len(prompt_words & keywords)
-
-        # Boost for agent-affinity keywords
-        boost_overlap = len(prompt_words & keyword_boost & keywords)
-        overlap += boost_overlap
-
-        # Domain match bonus
-        agent_domain = AGENT_DOMAIN_MAP.get(agent_type)
-        if agent_domain and resource.get("domain") == agent_domain:
-            overlap += 1
-
-        if overlap > 0:
-            scored.append((overlap, resource))
-
-    scored.sort(key=lambda x: x[0], reverse=True)
-    task_relevant = [r for _, r in scored[:5]]
-
-    return {
-        "always_read": always_include,
-        "task_relevant": task_relevant,
-    }
-```
-
-### Index Building from Documents
-
-The index builder scans each document and extracts keywords using:
-
-1. **Title extraction** -- parse first H1 heading from markdown
-2. **Header keywords** -- extract H2/H3 headings as secondary keywords
-3. **DSP vocabulary matching** -- check content against a curated domain vocabulary list
-4. **Manual overrides** -- a `resource-keywords-override.json` file can supplement auto-extracted keywords
-
-The domain vocabulary list covers standard audio/DSP terms:
-
-```python
-DSP_VOCABULARY = {
-    "fft", "fourier", "spectral", "frequency", "stft", "windowing",
-    "reverb", "reverberation", "convolution", "diffusion",
-    "delay", "echo", "feedback", "tap",
-    "filter", "lowpass", "highpass", "bandpass", "notch", "eq",
-    "compressor", "dynamics", "threshold", "ratio", "attack", "release",
-    "oscillator", "synthesis", "wavetable", "additive", "subtractive",
-    "distortion", "saturation", "waveshaper", "overdrive",
-    "modulation", "lfo", "envelope", "tremolo", "vibrato", "chorus",
-    "pitch", "detune", "harmonics", "overtone",
-    "microtonality", "tuning", "temperament", "scala",
-    "granular", "grain", "stochastic",
-    "physical", "modeling", "modal", "waveguide",
-    "circuit", "analog", "emulation",
-    # ... extended as needed
-}
-```
-
----
-
-## Usage Tracking Format
-
-Usage data is logged to `.claude/usage-logs/` as JSON files per session:
-
-```json
-{
-  "session_id": "abc123",
-  "date": "2026-02-04",
-  "agents": [
-    {
-      "agent_type": "dsp-agent",
-      "agent_id": "def456",
-      "timestamp": "2026-02-04T12:05:00Z",
-      "resources_recommended": {
-        "always_read": ["troubleshooting/patterns/stage-2-patterns.md"],
-        "task_relevant": [
-          "research/fft-processing-best-practices.md",
-          "research/fft-artifact-prevention.md",
-          "research/custom-fft-implementations.md"
-        ]
-      },
-      "resources_read": [
-        "research/fft-processing-best-practices.md",
-        "research/fft-artifact-prevention.md",
-        "troubleshooting/patterns/stage-2-patterns.md"
-      ],
-      "resources_ignored": [
-        "research/custom-fft-implementations.md"
-      ],
-      "always_read_compliance": true,
-      "task_relevant_coverage_pct": 66.7
-    }
-  ]
-}
-```
-
-### Transcript Parsing for Usage Detection
-
-The SubagentStop hook receives `agent_transcript_path`, which is a JSONL file. Each line is a JSON object representing a conversation turn. Read tool calls appear as tool_use events with `tool_name: "Read"` and `tool_input.file_path`.
-
-```python
-import json
-
-def extract_files_read(transcript_path: str) -> list:
-    """Parse subagent transcript JSONL to find all files Read by the agent."""
-    files_read = []
-    with open(transcript_path, 'r') as f:
-        for line in f:
-            try:
-                entry = json.loads(line)
-                # Look for tool_use entries with Read tool
-                if entry.get("type") == "tool_use" and entry.get("tool_name") == "Read":
-                    file_path = entry.get("tool_input", {}).get("file_path", "")
-                    if file_path:
-                        files_read.append(file_path)
-            except json.JSONDecodeError:
-                continue
-    return files_read
-```
-
-**Confidence note:** The exact transcript JSONL schema for subagents needs validation during implementation. The tool_use entry structure is inferred from Claude Code's general transcript format but may differ for subagent transcripts. This should be validated against an actual subagent transcript file early in implementation.
-
----
-
-## Schema Extensions
-
-### Subagent Report Schema
-
-The existing schema at `.claude/schemas/subagent-report.json` uses `additionalProperties: false`. To add resource tracking, the schema must be updated to include:
-
-```json
-{
-  "resources_used": {
-    "type": "array",
-    "items": {
-      "type": "object",
-      "properties": {
-        "path": { "type": "string", "description": "File path of the resource" },
-        "relevance": {
-          "type": "string",
-          "enum": ["high", "medium", "low"],
-          "description": "How relevant the resource was to the task"
-        },
-        "used_for": { "type": "string", "description": "What the resource was used for" }
-      },
-      "required": ["path"]
-    },
-    "description": "Resources read by the agent during execution (auto-tracked + self-reported)"
-  }
-}
-```
-
-### Agent Prompt Updates
-
-Each agent markdown file should include a section instructing agents to report resource usage:
-
-```markdown
-## Resource Reporting
-
-When you receive auto-discovered resource recommendations, include a `resources_used`
-field in your JSON report listing which resources you actually read and how they
-informed your work. This enables usage tracking and continuous improvement of
-resource recommendations.
-
-Example:
-"resources_used": [
-  {"path": "research/fft-processing-best-practices.md", "relevance": "high", "used_for": "STFT overlap-add pattern"},
-  {"path": "research/fft-artifact-prevention.md", "relevance": "medium", "used_for": "Windowing function selection"}
-]
+# Nothing to install. Verified present 2026-11-17:
+python3 --version                 # 3.14.2
+python3 -c "import yaml"          # PyYAML 6.0.3
+python3 -c "import jsonschema"    # 4.26.0 (Draft 2020-12, if/then supported)
+# Make jsonschema a HARD requirement of the validator and generator (fail loudly if missing).
+# Today a missing jsonschema silently skips validation, which is how invalid entries go unnoticed.
 ```
 
 ---
 
 ## Alternatives Considered
 
-| Recommended | Alternative | When to Use Alternative |
-|-------------|-------------|-------------------------|
-| Keyword matching (JSON index) | BM25 scoring (`bm25s` library) | If the resource collection grows beyond ~100 documents and keyword overlap becomes unreliable. BM25 adds TF-IDF-style weighting and document length normalization. Currently overkill for 23 docs. |
-| Static JSON manifest | SQLite FTS5 | If you need full-text search across document CONTENT, not just keywords. FTS5 is built into Python's sqlite3 module. Only needed if matching on document headers/keywords proves insufficient. |
-| SubagentStart hook injection | Agent frontmatter `skills` field | If resource needs are completely predictable per agent type. The skills field preloads content at startup. But it cannot adapt to task-specific context (e.g., "this specific DSP task needs FFT docs, not reverb docs"). |
-| File-based usage logs (JSON) | SQLite usage database | If you need to query usage patterns across many sessions (e.g., "which resources are most used?"). JSON files are simpler but harder to aggregate. Cross that bridge when the data justifies it. |
-| Python keyword matcher | LLM-based routing (`type: "prompt"` hook) | If keyword matching has too many false negatives. A prompt hook could ask a small model "which resources are relevant?" But adds latency (LLM call per agent spawn) and cost. Reserve for complex routing only. |
+| Recommended | Alternative | When to Use the Alternative |
+|-------------|-------------|-----------------------------|
+| Regex rules in a YAML file, with self-test samples | Vale (prose linter, Go binary) | Only if style and prose rules (terminology, AGPL wording) grow past about 30 rules. Vale can't express "inside a C++ fence with no `withBackend` in the same fence". |
+| Extend the JSON Schema and validate frontmatter against `$defs/DocumentEntry` | A separate `research-frontmatter.schema.json` | If frontmatter and index entries diverge substantially. Today they differ only by `path` and `stale_reason`, and two schemas would recreate the drift D3 already shows. |
+| Live-derived facts in `current_facts()` | A hand-maintained `research/facts.yaml` | Never. It drifts exactly like the docs did. |
+| Lint error tier in the validator hook (exit 2) plus a full-corpus CLI gate at phase verify | A git pre-commit hook | Not in this repo. The shared checkout is used by concurrent sessions (CLAUDE.md), so a pre-commit hook would block other sessions' unrelated commits. |
+| Full-corpus lint as a phase-verify gate | A GitHub Actions `research-lint.yml` | Later, if wanted. It is outside this milestone's commit scope (`research/`, `.claude/`), and research isn't part of the release CI. |
+| Regex line insertion for adding fields (the `verify-freshness.py` approach) | `ruamel.yaml` round-trip | Only for a bulk rewrite that must keep comments and order across all 116 docs. PyYAML `dump` reorders and reflows, which makes noisy diffs. |
 
 ---
 
@@ -1089,120 +173,51 @@ Example:
 
 | Avoid | Why | Use Instead |
 |-------|-----|-------------|
-| Vector databases (Chroma, Pinecone, Weaviate) | Massive overkill for 23 documents. Adds infrastructure, dependencies, and complexity that provide no benefit at this scale. The domain vocabulary is distinctive enough that keyword matching is more reliable than semantic similarity. | Static JSON keyword index |
-| Embedding models (OpenAI, sentence-transformers) | Requires API calls or local model loading. Adds latency, cost, and a dependency. Keyword matching is faster, free, and more predictable for a curated corpus. | Python keyword extraction from headers and domain vocabulary |
-| LangChain / LlamaIndex | Heavy frameworks designed for general-purpose RAG pipelines. The Plugin Freedom System has its own orchestration (hooks + agents). Adding a second orchestration layer creates conflicts and confusion. | Direct Python scripts called by hooks |
-| UserPromptSubmit for resource injection | Fires on EVERY prompt, not just agent spawning. Would inject research doc references when the user asks "how do I build?" Context pollution. The existing UserPromptSubmit already handles `/continue`. | SubagentStart hook (fires only when agents spawn) |
-| Automatic full-document injection | Injecting full document content into agent context wastes tokens. Research docs range from 425 to 2,336 lines. | Inject file PATHS and one-line summaries. Let the agent Read the files it needs. |
-| Complex NLP for keyword extraction | NLTK, spaCy for topic extraction from research docs. Over-engineering for a domain with clear vocabulary. "FFT", "reverb", "microtonality" do not need lemmatization. | Simple regex tokenization + curated DSP vocabulary list |
-| Real-time index rebuilding per SubagentStart | Rebuilding the index on every agent spawn adds latency. The research corpus changes rarely. | Rebuild on SessionStart if stale, or manually via script |
-| `type: "agent"` hooks for resource matching | Agent hooks spawn a full subagent (with multi-turn tool access) to make routing decisions. Extreme overkill for keyword matching. Adds seconds of latency. | `type: "command"` hooks running Python scripts (milliseconds) |
+| `verify-freshness.py --all` | It stamps every doc "verified today", which is how 29 docs got a February `last_verified` and 54 got `8.0.4` without review. | Per-file stamping after real verification. |
+| Whole-manifest `jsonschema.validate()` with abort | One bad doc freezes the index silently (D1). | Per-entry validation, skip, and report. |
+| Hook exit 1 for findings meant for Claude | Claude never sees it (D3). | Exit 2, with a terse one-line-per-finding stderr. |
+| Context7, docs.juce.com or JUCE `master` for API claims | They serve JUCE 9.0.5/9.0.6. | `~/JUCE` 8.0.15 plus the vendored overrides. |
+| Context7 ANIRA docs for the 2.1.0 pin | They index v3 alpha (C ABI). | `gh api …?ref=v2.1.0`. |
+| markdownlint, remark or other Node markdown linters | Style-only, a new toolchain, and they can't encode JUCE semantics. | `research-lint.py`. |
+| tree-sitter, clang or compiling doc snippets | Snippets aren't compilable units (fragments with elided members). High cost, low yield. | Regex rules plus `requires_nearby` caveats, plus suppressions with reasons. |
+| `python-frontmatter` library | Adds a dependency to do what the existing 2-line regex plus PyYAML does. | `research_corpus.parse_frontmatter` (make it CRLF-tolerant). |
+| Making `status` required on day 1 | All 116 docs would fail the validator at once, and edits during the milestone would get exit-2 noise. | Optional now, required in the final phase (one schema change plus a lint gate showing 0 missing). |
 
 ---
 
-## Integration with Existing Hooks
+## Stack Patterns by Variant
 
-The existing hook system has specific hooks that must NOT be disrupted:
+**Single-file edit (hook path):** The validator runs schema plus cross-field checks plus lint **error-tier rules only** on that file and exits 2 on any error. Warn and info findings stay out of the hook, because while a stale doc is being fixed piece by piece, warnings would spam every edit. Hook timeout is 5 s today; Python startup plus YAML parsing is about 150 ms per file. Lint is imported as a module, so no subprocess is spawned.
 
-| Hook | Current Function | Integration Strategy |
-|------|-----------------|---------------------|
-| `SessionStart.sh` | Environment validation (python3, jq, cmake, JUCE) | APPEND index freshness check at end (after existing validation). Non-blocking. |
-| `UserPromptSubmit.sh` | `/continue` context injection | DO NOT MODIFY. Resource injection happens in SubagentStart instead. |
-| `PostToolUse.sh` | Real-time safety validation, contract immutability | DO NOT MODIFY. No resource injection needed here. |
-| `SubagentStop.sh` | Contract validation (checksums, cross-contract, foundation, DSP, GUI) | APPEND usage tracking after existing validators. Non-blocking (exit 0 even if tracking fails). |
-| `Stop.sh` | Stage enforcement | DO NOT MODIFY. |
-| `PreCompact.sh` | Contract preservation | APPEND resource context note after existing contract output. |
+**Full corpus (phase verify / milestone gate):** `research-lint.py --json` gives the coverage generator its stale list. `research-lint.py --max-severity warn` exits 1 on errors only. Before trusting a zero result, run `--self-test` (memory: `pattern_new_lint_zero_must_agree_with_independent_scan`, and "stimulus below threshold = vacuous"). Then run `generate-coverage-audit.py --check`.
 
-**New hook to ADD in hooks.json:**
-
-```json
-{
-  "SubagentStart": [
-    {
-      "matcher": ".*",
-      "hooks": [
-        {
-          "type": "command",
-          "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/SubagentStart-resources.sh",
-          "timeout": 3,
-          "description": "Auto-discover and inject relevant resources for subagents"
-        }
-      ]
-    }
-  ]
-}
-```
-
-**Important:** The SubagentStart hook timeout should be short (3 seconds). The Python keyword matching script should complete in under 500ms for the current corpus size. If it exceeds timeout, the hook is silently skipped and the agent proceeds without resource injection (graceful degradation).
+**Docs with `status: historical` or `snapshot`:** Skip `fact-drift`, `age-stale` and `juce-version-stale`. Code rules still run, downgraded error → warn. Keep the banner rule at error.
 
 ---
 
 ## Version Compatibility
 
-| Component | Compatible With | Notes |
-|-----------|-----------------|-------|
-| Python 3.9+ | All existing validators | Already required by validate-checksums.py, validate-cross-contract.py |
-| jq 1.6+ | All existing hooks | Already required by SubagentStop.sh, PostToolUse.sh |
-| hooks.json SubagentStart | Claude Code v2.1+ | SubagentStart event and additionalContext verified in official docs |
-| agent_transcript_path | Claude Code v2.1.16+ | Required for usage tracking (reading which files the agent Read) |
-| additionalProperties: false schema | Existing subagent-report.json | Must be updated to include resources_used before agents can report |
+| Item | Project pin | Upstream latest (2026-11-17) | Notes for doc authors |
+|------|-------------|------------------------------|-----------------------|
+| JUCE | 8.0.15 | **8.0.17-security** (2026-11-02), 8.0.16-security (2026-10-13), **9.0.5** (2026-11-02) | Staying on JUCE 8 is in scope; the security releases are not applied. 8.0.17 hardens XmlDocument, ValueTree-from-stream depth, JSON depth and WAV/AIFF parsing. That matters for the preset/state infra doc and the JUCE 9/CLAP evaluation doc. Record it as a fact; no bump this milestone. |
+| ANIRA | v2.1.0 (only to fetch ORT) | v2.3.0 stable (2026-09-02); v3.0.0-alpha.3 (2026-11-06) | 2.3.0 is **not drop-in**: `SetupOnnxRuntime.cmake` is replaced by an `anira-project/backends` v2.4.0 prebuilt layout. O-Texture depends on `ANIRA_ONNXRUNTIME_SHARED_LIB_PATH`. |
+| ONNX Runtime | 1.19.2 | 1.32.0 (2026-11-13); ANIRA 2.3.0 pulls 1.26.0 | Pinned through ANIRA. Also fix the stale memory `critical_anira_dylib_distribution` (2.0.3 → 2.1.0). |
+| umappp | v3.3.2 | v3.3.2 | Current. Fixes the doc that claims 3.2.0. |
+| nanoflann | 1.10.1 | 2.0.2 (2026-11-14) | 2.0.0 is breaking (SO2/SO3 adaptors removed, `KDTreeEigenMatrixAdaptor` owns its index via `unique_ptr`). Docs pin 1.10.1. |
+| SAF | v1.3.4 (submodule) | v1.3.4 | Current. Licence facts are given above. |
+| pluginval | v1.0.3 (CI) | v1.0.4 stable; v2.0.0-beta3 | The docs' "1.0.4" claim is wrong about CI; that is an open item in repo-modernization-audit. |
+| Python / PyYAML / jsonschema | 3.14.2 / 6.0.3 / 4.26.0 | — | `jsonschema.__version__` is deprecated; use `importlib.metadata` if the version is reported. |
 
 ---
 
-## Installation
+## Sources
 
-No new packages to install. Everything uses existing dependencies:
-
-```bash
-# Verify existing dependencies (already checked by SessionStart.sh)
-python3 --version  # 3.9+
-jq --version       # 1.6+
-
-# Build the initial resource index
-python3 .claude/scripts/build-resource-index.py
-
-# Verify the index
-python3 -c "import json; d=json.load(open('.claude/resource-index.json')); print(f'{len(d[\"resources\"])} resources indexed')"
-# Expected: ~23 (one per research doc)
-```
-
-**Optional future upgrade (only if keyword matching proves insufficient):**
-```bash
-pip install "bm25s[full]"  # Lightweight BM25 scoring, no database
-```
+- **Local, HIGH:** `.claude/scripts/{generate-resource-index,verify-freshness,discover-resources,inject-context}.py`, `.claude/hooks/{regenerate-manifest.py,validators/validate-research-frontmatter.py}`, `.claude/settings.json` hooks, `.claude/resource-index.schema.json`. Dry runs reproduced D1 and D2.
+- **Local, HIGH:** `~/JUCE` 8.0.15 (`CMakeLists.txt:37`, `juce_StandardHeader.h:44`, `juce_AudioProcessor.h:846/853`, `juce_DryWetMixer.h:68/71`, `juce_IIRFilter_Impl.h:62-63`, `juce_WebBrowserComponent.cpp:607`, `BREAKING_CHANGES.md`); `vendored/JUCE-overrides/MANIFEST.txt`; `plugins/O-Orbit/libs/SAF` headers and `LICENSE.md`.
+- **code.claude.com/docs/en/hooks** (via Context7 `/websites/code_claude`), HIGH: PostToolUse exit-2 semantics.
+- **GitHub release APIs**, HIGH (primary source): juce-framework/JUCE, anira-project/anira (also `?ref=v2.1.0` / `v2.3.0` cmake), libscran/umappp, jlblancoc/nanoflann (2.0.0 notes), microsoft/onnxruntime, leomccormack/Spatial_Audio_Framework, Tracktion/pluginval.
+- **Context7 `/anira-project/anira`**, MEDIUM: confirmed its index reflects v3 alpha (C ABI), which is why it isn't used for the pinned version.
 
 ---
-
-## v1.2 Confidence Assessment
-
-| Area | Confidence | Reason |
-|------|------------|--------|
-| Hook integration points (SubagentStart, SubagentStop) | HIGH | Verified against official Claude Code docs. additionalContext injection confirmed. agent_transcript_path confirmed. |
-| Keyword matching approach | HIGH | Domain vocabulary is distinctive (DSP terms). Corpus is small (23 docs). No evidence that semantic search would outperform curated keywords at this scale. |
-| Usage tracking via transcript parsing | MEDIUM | Transcript JSONL format exists but exact schema for Read tool calls in subagent transcripts needs validation during implementation. |
-| Schema extension for resources_used | HIGH | Current schema uses additionalProperties: false, so change is required. The pattern is established (other optional fields already exist). |
-| Index freshness detection | HIGH | SHA256 and mtime checking is standard Python. Already used for contract checksums in existing validators. |
-| Python script performance (<500ms) | HIGH | 23 documents with keyword matching is trivially fast. json.load + set intersection on small data. |
-
----
-
-## v1.2 Sources
-
-### Primary (HIGH Confidence)
-- [Claude Code Hooks Reference](https://code.claude.com/docs/en/hooks) -- Official documentation for all hook events, input schemas, output formats. Verified SubagentStart additionalContext, SubagentStop agent_transcript_path.
-- [Claude Code Subagents Documentation](https://code.claude.com/docs/en/sub-agents) -- Official docs on subagent creation, frontmatter fields, tool restrictions, skills preloading, lifecycle.
-- Existing system analysis: `.claude/hooks/hooks.json`, `.claude/hooks/*.sh`, `.claude/agents/*.md`, `.claude/schemas/` -- Direct analysis of the current codebase.
-
-### Secondary (MEDIUM Confidence)
-- [Claude Code Hooks Mastery](https://github.com/disler/claude-code-hooks-mastery) -- Community patterns for hook-based agent orchestration
-- [bm25s Library](https://github.com/xhluca/bm25s) -- Lightweight Python BM25 implementation (verified library capabilities)
-- [Claude Code Context Optimization](https://gist.github.com/johnlindquist/849b813e76039a908d962b2f0923dc9a) -- 54% context reduction case study showing trigger-based routing
-- [DEV Community: Claude Code Context Injection](https://dev.to/sasha_podles/claude-code-using-hooks-for-guaranteed-context-injection-2jg) -- Practical patterns for guaranteed context injection
-- [Botpress: AI Agent Routing](https://botpress.com/blog/ai-agent-routing) -- Keyword-based routing patterns for multi-agent systems
-- [BM25 for Developers](https://medium.com/@kimdoil1211/bm25-for-developers-a-guide-to-smarter-keyword-search-e6d83e8c8c8c) -- BM25 algorithm explanation and comparison with TF-IDF
-- [DigitalOcean: RAG Without Embeddings](https://www.digitalocean.com/community/tutorials/beyond-vector-databases-rag-without-embeddings) -- Alternative retrieval approaches without vector databases
-
----
-
-*v1.2 Research conducted: 2026-02-04*
-*Confidence: HIGH for hook integration, HIGH for keyword matching, MEDIUM for transcript parsing*
+*Stack research for: v1.6 Research Corpus Refresh (research tooling)*
+*Researched: 2026-11-17*
