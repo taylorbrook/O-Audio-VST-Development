@@ -7,9 +7,21 @@ Run 2026-11-17, base HEAD `67150c1f` (the tree moved to `a7311da6` mid-run: anot
 ### Taylor calls
 
 - **S1 ≤1 ULP on skewed, 2026-11-17.** S1 is exact for linear floats, Bools and Choices. Skewed floats (freq, Q, attack, release, and any other skewed range) may differ by ≤ 1 ULP. Every miss is printed with the parameter ID, the expected and actual values, and the ULP distance. Control S1n must fail at 2 ULP.
-  - **Implemented** (`sameValuesUlp`, `normValuesOf`, `ulpDistance` in the render harness; S1n). **S1 is still red:** the observed miss is **2 ULP**, not 1. See "Correction" below. **A second call is needed before W2.**
+  - **Implemented** (`sameValuesUlp`, `normValuesOf`, `ulpDistance` in the render harness; S1n). S1 stayed red, because the observed miss was **2 ULP**, not 1 (see "Correction" below). Superseded by the next call.
+- **S1 ≤8 ULP on skewed, 2026-11-17 (supersedes ≤1 ULP).** Linear floats, Bools and Choices stay exact. Skewed floats may differ by ≤ 8 ULP (`kS1SkewUlp`); the replica's maximum is 6. Every miss is still printed.
+  - Control S1n: 9 ULP on a skewed float fails; 1 ULP on a linear float fails; 8 ULP on a skewed float passes.
+  - Results are in `w1-s1b/` (see "Status" below). **No escalation is open.**
 
-### Status: S1 escalation still open (PLAN-1 P13)
+### Status: S1 resolved by the ≤8 ULP call
+
+The history below is kept as written. Results under the ≤ 8 ULP call, on fresh objects (`w1-s1b/`):
+- render default **197 / 0** and `--long` **197 / 0**.
+- S1 PASS: 315 / 316 bit-equal, with 1 skewed value within 8 ULP (b08_dyn_release, 2 ULP, printed) and 0 failing.
+- S1n PASS: +9 ULP on a skewed float fails, +1 ULP on a linear float fails, +8 ULP on a skewed float passes.
+- designer 150 / 0 / 18.
+- I1 holds: sessions 16 / 16 against 0.5.0 (identical to the baseline), XR-lid 16 / 16, N1e HASH `6274ff9b5b0e488a`.
+
+Waves 0 and 1 are complete. Wave 2 has not started.
 
 The render harness first read **195 PASS / 1 FAIL**. After the call, with S1n added, it reads **196 PASS / 1 FAIL** (`w1-s1/`). The FAIL is S1, on one new parameter.
 

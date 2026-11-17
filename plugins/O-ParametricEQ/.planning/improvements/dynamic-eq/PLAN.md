@@ -87,7 +87,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 
 #### Task 1.3: stateVersion 2
 **Outcome:** `getStateInformation` writes `stateVersion` 2. `setStateInformation` is unchanged: absent params already default, and the reader keeps the version for future gates.
-**Verification:** [x] S6: a v1 blob loads with all 120 at defaults and the next save writes 2. [x] S6b: a 0.12.0 blob opened by the frozen 0.11.0 build (backup tree or a git-archive build in scratch, `pattern_git_archive_ui_tree_misses_gitignored_module_copies`) keeps the 120 children through its save. [ ] S1 round-trips all 316. (OPEN: 315 / 316, b08_dyn_release one ULP; P13 escalation, see execute/PROGRESS.md)
+**Verification:** [x] S6: a v1 blob loads with all 120 at defaults and the next save writes 2. [x] S6b: a 0.12.0 blob opened by the frozen 0.11.0 build (backup tree or a git-archive build in scratch, `pattern_git_archive_ui_tree_misses_gitignored_module_copies`) keeps the 120 children through its save. [x] S1 round-trips all 316 (Taylor call 2026-11-17: exact for linear / bool / choice, ≤ 8 ULP on skewed floats; S1n control).
 **Dependencies:** 1.1 · **Effort:** Small
 
 #### Task 1.4: Gates and spec for 316
@@ -96,7 +96,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - `check_spec.py` EXPECTED_TOTAL 316 plus KINDS rows.
 - `.planning/parameter-spec.md` "Full Registration Table (316)" and `.planning/params.tsv` updated.
 - The STATUS.md `parameter_spec` checksum refreshed.
-**Verification:** [ ] All rows pass (OPEN: S1 only, 195 / 1). [x] I1 holds: XR-lid 16 / 16, N1e hash. Params are registered but not read, so audio is untouched.
+**Verification:** [x] All rows pass (render 197 / 0 default and --long). [x] I1 holds: XR-lid 16 / 16, N1e hash. Params are registered but not read, so audio is untouched.
 **Dependencies:** 1.1 – 1.3 · **Effort:** Medium
 
 ---

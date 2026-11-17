@@ -53,8 +53,8 @@
            bNN_enabled off and bypass off after the draw (the engine now acts on
            an enabled band); the processBlockBypassed rows keep the full draw
       P1n  vacuity guard for P1: one flipped bit fails the comparator; input RMS > -20 dBFS
-      S1   state round trip: 316 getValue() bit-equal (skewed floats <= 1 ULP), UI members,
-           byte-equal re-save; S1n control (2 ULP skewed / 1 ULP linear must fail)
+      S1   state round trip: 316 getValue() bit-equal (skewed floats <= 8 ULP), UI members,
+           byte-equal re-save; S1n control (9 ULP skewed / 1 ULP linear must fail, 8 ULP skewed passes)
       S2   XML shape
       S3   two reopens with a UI change between them
       S4   unknown parameter loads and is saved back
@@ -67,14 +67,15 @@
       S7   wrong root tag / truncated / empty blob: nothing changes
       S8   UI values validated by type
 
-    S1 was exact by decision (plan P13). Amended by Taylor's call 2026-11-17
-    (dynamic-eq W1): bit-exact for linear floats, Bools and Choices; a float
-    with a skewed range (freq, Q, dyn_attack, dyn_release) may land <= 1 ULP
-    of the normalised value away (JUCE's skewed NormalisableRange does not
-    always return the same float on a reopen: about 1.6 - 2.0 % of draws on
-    every skewed range). Every miss is printed with its ULP distance. S1n:
-    the comparator fails at 2 ULP on a skewed float and at 1 ULP on a linear
-    one. Do not loosen it further.
+    S1 was exact by decision (plan P13). Amended by Taylor's calls 2026-11-17
+    (dynamic-eq W1; the second, <= 8 ULP, supersedes <= 1 ULP): bit-exact for
+    linear floats, Bools and Choices; a float with a skewed range (freq, Q,
+    dyn_attack, dyn_release) may land <= 8 ULP of the normalised value away.
+    JUCE's skewed NormalisableRange does not always return the same float on
+    a reopen: 1.6 - 2.0 % of draws on every skewed range, up to 6 ULP in a
+    10^6-draw replica. Every miss is printed with its ULP distance. S1n: 9 ULP
+    on a skewed float fails, 1 ULP on a linear float fails, 8 ULP on a skewed
+    float passes. Do not loosen it further.
 
     Stage 2, Phase 2.2 (PLAN-2.2 T7): the engine through the plugin's float
     output. Every closed-form reference is designed from the raw parameter
@@ -1662,14 +1663,15 @@ namespace
             for (const auto& v : va)
                 skewedCount += v.skewed ? 1 : 0;
 
-            const bool exact = sameValuesUlp (va, vb, "S1", 1, detail);
+            constexpr int kS1SkewUlp = 8;   // Taylor's call 2026-11-17 (supersedes 1)
+            const bool exact = sameValuesUlp (va, vb, "S1", kS1SkewUlp, detail);
             row (exact && nonDefault > kMinNonDefault && skewedCount == 4 * Processor::kNumBands,
-                 "S1 round trip, 316 getValue() in a fresh instance: bit-equal (linear / Bool / Choice), <= 1 ULP (96 skewed floats)",
+                 "S1 round trip, 316 getValue() in a fresh instance: bit-equal (linear / Bool / Choice), <= 8 ULP (96 skewed floats)",
                  detail + "  (" + juce::String (nonDefault) + " non-default in the source, " + juce::String (skewedCount) + " skewed)");
 
             // S1n: control. The same comparator on A against A with one value
-            // moved: 2 ULP on a skewed float must fail, 1 ULP on a linear float
-            // must fail, 1 ULP on a skewed float must pass.
+            // moved: 9 ULP on a skewed float must fail, 1 ULP on a linear float
+            // must fail, 8 ULP on a skewed float must pass.
             {
                 const auto nudged = [&va] (const juce::String& id, int ulps)
                 {
@@ -1681,16 +1683,16 @@ namespace
                     return v;
                 };
 
-                juce::String d2, dLin, d1;
-                const bool skew2 = sameValuesUlp (va, nudged ("b08_dyn_release", 2), "S1n", 1, d2, false);
-                const bool lin1  = sameValuesUlp (va, nudged ("b08_gain", 1), "S1n", 1, dLin, false);
-                const bool skew1 = sameValuesUlp (va, nudged ("b08_dyn_release", 1), "S1n", 1, d1, false);
+                juce::String d9, dLin, d8;
+                const bool skew9 = sameValuesUlp (va, nudged ("b08_dyn_release", 9), "S1n", kS1SkewUlp, d9, false);
+                const bool lin1  = sameValuesUlp (va, nudged ("b08_gain", 1), "S1n", kS1SkewUlp, dLin, false);
+                const bool skew8 = sameValuesUlp (va, nudged ("b08_dyn_release", 8), "S1n", kS1SkewUlp, d8, false);
 
-                row (! skew2 && ! lin1 && skew1,
-                     "S1n    control: 2 ULP on a skewed float FAILS, 1 ULP on a linear float FAILS, 1 ULP on a skewed float passes",
-                     juce::String ("b08_dyn_release +2 ULP ") + (skew2 ? "PASSED (control dead)" : "fails")
+                row (! skew9 && ! lin1 && skew8,
+                     "S1n    control: 9 ULP on a skewed float FAILS, 1 ULP on a linear float FAILS, 8 ULP on a skewed float passes",
+                     juce::String ("b08_dyn_release +9 ULP ") + (skew9 ? "PASSED (control dead)" : "fails")
                          + ", b08_gain +1 ULP " + (lin1 ? "PASSED (control dead)" : "fails")
-                         + ", b08_dyn_release +1 ULP " + (skew1 ? "passes" : "FAILS"));
+                         + ", b08_dyn_release +8 ULP " + (skew8 ? "passes" : "FAILS"));
             }
 
             const auto uiB = uiOf (*b);
