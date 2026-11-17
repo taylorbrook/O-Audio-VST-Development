@@ -25,6 +25,17 @@
 #     still writes the index, and leaves the fixture out of it.
 #   CHECK 5 (no-op regen): a second generator run one second later leaves the
 #     index and the issues file byte-identical (no timestamp churn).
+#   CHECK 6 (discovery smoke): inject-context.py --stage 2 --agent dsp-agent
+#     --plugin O-ParametricEQ exits 0, prints <research_context> with a
+#     MUST-READ tier, and puts no 'failed' text (any case) on stderr (D-12).
+#     discover-resources.py --stage 2 --role dsp exits 0 with a non-empty
+#     JSON list.
+#   CHECK 7 (status exclusion): all 20 stage (0-4) x role (dsp, ui, build,
+#     research) queries at --threshold 0 return no needs-fix or superseded
+#     doc, and each returns exactly indexed minus excluded results. The
+#     exclusion set is spelled out in this script, not imported.
+#   CHECK 8 (determinism): the CHECK 6 injection query and a plugin
+#     discovery query each run twice and must print byte-identical output.
 #
 # WHAT THIS GATE DOES NOT CLAIM
 #   * It says nothing about whether a doc's CONTENT is correct. Frontmatter
@@ -369,6 +380,163 @@ fi
 
 echo -e "${YELLOW}${TAG} CHECK 5: no-op regeneration compared byte for byte.${NC}"
 
+INJECT="$REPO_ROOT/.claude/scripts/inject-context.py"
+DISCOVER="$REPO_ROOT/.claude/scripts/discover-resources.py"
+
+# The smoke query of record (D-12, D-13). CHECK 8 re-runs it twice.
+run_smoke_inject() {
+    (cd "$REPO_ROOT" && python3 "$INJECT" --stage 2 --agent dsp-agent --plugin O-ParametricEQ < /dev/null > "$1" 2> "$2")
+}
+
+# Lines matching 'failed' (any case), indented, or nothing.
+failed_lines() {
+    grep -i 'failed' "$1" | sed 's/^/    /' || true
+}
+
+# ------------------------------------------------------------------------------
+# CHECK 6 (discovery smoke)
+# ------------------------------------------------------------------------------
+SMOKE_RC=0
+run_smoke_inject "$WORK/smoke.out" "$WORK/smoke.err" || SMOKE_RC=$?
+cat "$WORK/smoke.err" >&2
+if [ "$SMOKE_RC" -ne 0 ]; then
+    fail_check "CHECK 6 (discovery smoke): inject-context.py --stage 2 --agent dsp-agent --plugin O-ParametricEQ exited $SMOKE_RC, expected 0 (its stderr is shown above)."
+fi
+if ! grep -qF '<research_context>' "$WORK/smoke.out"; then
+    fail_check "CHECK 6 (discovery smoke): injection printed no <research_context> block ($(wc -c < "$WORK/smoke.out" | tr -d '[:space:]') bytes on stdout)."
+fi
+if ! grep -qF 'MUST-READ (Primary Tier)' "$WORK/smoke.out"; then
+    fail_check "CHECK 6 (discovery smoke): injection printed no 'MUST-READ (Primary Tier)' section."
+fi
+if grep -qi 'failed' "$WORK/smoke.err"; then
+    fail_check "CHECK 6 (discovery smoke): injection stderr reports a failure (D-12: any 'failed' text is red):
+$(failed_lines "$WORK/smoke.err")"
+fi
+
+DISC_RC=0
+(cd "$REPO_ROOT" && python3 "$DISCOVER" --stage 2 --role dsp < /dev/null > "$WORK/disc.out" 2> "$WORK/disc.err") || DISC_RC=$?
+if [ "$DISC_RC" -ne 0 ]; then
+    fail_check "CHECK 6 (discovery smoke): discover-resources.py --stage 2 --role dsp exited $DISC_RC, expected 0. Its stderr:
+$(sed 's/^/    /' "$WORK/disc.err")"
+fi
+if grep -qi 'failed' "$WORK/disc.err"; then
+    fail_check "CHECK 6 (discovery smoke): discover-resources.py stderr reports a failure:
+$(failed_lines "$WORK/disc.err")"
+fi
+if ! python3 - "$WORK/disc.out" > "$WORK/disc-json.out" 2>&1 <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        data = json.load(f)
+except Exception as e:
+    print(f"output is not JSON: {type(e).__name__}: {e}")
+    sys.exit(1)
+if not isinstance(data, list):
+    print(f"output is a {type(data).__name__}, expected a list")
+    sys.exit(1)
+if not data:
+    print("output is an empty list")
+    sys.exit(1)
+PY
+then
+    fail_check "CHECK 6 (discovery smoke): discover-resources.py --stage 2 --role dsp gave no results:
+$(sed 's/^/    /' "$WORK/disc-json.out")"
+fi
+
+echo -e "${YELLOW}${TAG} CHECK 6: injection and discovery smoke queries returned research.${NC}"
+
+# ------------------------------------------------------------------------------
+# CHECK 7 (status exclusion)
+# ------------------------------------------------------------------------------
+# The exclusion set is spelled out here, NOT imported from discover-resources.py,
+# so emptying the code's STATUS_EXCLUDE cannot also empty this expectation.
+SWEEP="$WORK/sweep"
+mkdir -p "$SWEEP"
+for S in 0 1 2 3 4; do
+    for R in dsp ui build research; do
+        RC=0
+        (cd "$REPO_ROOT" && python3 "$DISCOVER" --stage "$S" --role "$R" --threshold 0 --max-results 100000 \
+            < /dev/null > "$SWEEP/$S-$R.json" 2> "$SWEEP/$S-$R.err") || RC=$?
+        echo "$RC" > "$SWEEP/$S-$R.rc"
+    done
+done
+SWEEP_RC=0
+python3 - "$INDEX" "$SWEEP" > "$WORK/sweep.out" 2>&1 <<'PY' || SWEEP_RC=$?
+import json, os, sys
+EXCLUDE = {"needs-fix", "superseded"}
+index_path, sweep = sys.argv[1], sys.argv[2]
+with open(index_path, encoding="utf-8") as f:
+    docs = json.load(f)["documents"]
+excluded = {d.get("path") for d in docs if d.get("status") in EXCLUDE}
+expected = len(docs) - len(excluded)
+print(f"EXCLUDED {len(excluded)}")
+bad = 0
+for s in range(5):
+    for r in ("dsp", "ui", "build", "research"):
+        base = os.path.join(sweep, f"{s}-{r}")
+        pair = f"(stage {s}, role {r})"
+        with open(base + ".rc") as f:
+            rc = f.read().strip()
+        if rc != "0":
+            print(f"{pair}: discover exited {rc}")
+            bad += 1
+            continue
+        try:
+            with open(base + ".json", encoding="utf-8") as f:
+                results = json.load(f)
+        except Exception as e:
+            print(f"{pair}: output is not JSON: {type(e).__name__}: {e}")
+            bad += 1
+            continue
+        leaked = sorted(
+            str(x.get("path")) for x in results
+            if x.get("status") in EXCLUDE or x.get("path") in excluded
+        )
+        if leaked:
+            print(f"{pair}: {len(leaked)} needs-fix/superseded doc(s) returned: {', '.join(leaked[:5])}")
+            bad += 1
+        if len(results) != expected:
+            print(f"{pair}: {len(results)} results, expected {expected} ({len(docs)} indexed - {len(excluded)} excluded)")
+            bad += 1
+sys.exit(1 if bad else 0)
+PY
+EXCLUDED_COUNT="$(sed -n 's/^EXCLUDED //p' "$WORK/sweep.out")"
+if [ "$SWEEP_RC" -ne 0 ]; then
+    fail_check "CHECK 7 (status exclusion): the 20-query sweep at --threshold 0 failed:
+$(grep -v '^EXCLUDED ' "$WORK/sweep.out" | sed 's/^/    /')"
+fi
+
+echo -e "${YELLOW}${TAG} CHECK 7: 20 stage x role queries at threshold 0, ${EXCLUDED_COUNT:-?} needs-fix/superseded excluded.${NC}"
+
+# ------------------------------------------------------------------------------
+# CHECK 8 (determinism)
+# ------------------------------------------------------------------------------
+DET_RC1=0
+DET_RC2=0
+run_smoke_inject "$WORK/det-inject.1" "$WORK/det-inject.1.err" || DET_RC1=$?
+run_smoke_inject "$WORK/det-inject.2" "$WORK/det-inject.2.err" || DET_RC2=$?
+if [ "$DET_RC1" -ne 0 ] || [ "$DET_RC2" -ne 0 ]; then
+    fail_check "CHECK 8 (determinism): injection smoke query exited $DET_RC1 then $DET_RC2, expected 0 both times."
+fi
+if ! cmp -s "$WORK/det-inject.1" "$WORK/det-inject.2"; then
+    fail_check "CHECK 8 (determinism): two identical injection queries printed different output:
+$(diff "$WORK/det-inject.1" "$WORK/det-inject.2" | head -20 | sed 's/^/    /' || true)"
+fi
+
+DET_RC1=0
+DET_RC2=0
+(cd "$REPO_ROOT" && python3 "$DISCOVER" --stage 2 --role dsp --plugin O-ParametricEQ < /dev/null > "$WORK/det-disc.1" 2> /dev/null) || DET_RC1=$?
+(cd "$REPO_ROOT" && python3 "$DISCOVER" --stage 2 --role dsp --plugin O-ParametricEQ < /dev/null > "$WORK/det-disc.2" 2> /dev/null) || DET_RC2=$?
+if [ "$DET_RC1" -ne 0 ] || [ "$DET_RC2" -ne 0 ]; then
+    fail_check "CHECK 8 (determinism): discovery query exited $DET_RC1 then $DET_RC2, expected 0 both times."
+fi
+if ! cmp -s "$WORK/det-disc.1" "$WORK/det-disc.2"; then
+    fail_check "CHECK 8 (determinism): two identical discovery queries (--stage 2 --role dsp --plugin O-ParametricEQ) printed different output:
+$(diff "$WORK/det-disc.1" "$WORK/det-disc.2" | head -20 | sed 's/^/    /' || true)"
+fi
+
+echo -e "${YELLOW}${TAG} CHECK 8: injection and discovery each run twice, compared byte for byte.${NC}"
+
 # --- PHASE 27 LINT SLOT (report mode) ---
 # Phase 27 appends `python3 .claude/scripts/research-lint.py --report` here.
 
@@ -380,5 +548,5 @@ if [ "$FAILURES" -ne 0 ]; then
     exit 1
 fi
 
-echo -e "${GREEN}${TAG} PASS — $DISK_COUNT research docs, baseline $BASE_COUNT, $INDEXED indexed.${NC}"
+echo -e "${GREEN}${TAG} PASS — $DISK_COUNT research docs, baseline $BASE_COUNT, $INDEXED indexed, ${EXCLUDED_COUNT:-?} excluded.${NC}"
 exit 0
