@@ -53,7 +53,8 @@
            bNN_enabled off and bypass off after the draw (the engine now acts on
            an enabled band); the processBlockBypassed rows keep the full draw
       P1n  vacuity guard for P1: one flipped bit fails the comparator; input RMS > -20 dBFS
-      S1   state round trip: 316 getValue() bit-equal, UI members, byte-equal re-save
+      S1   state round trip: 316 getValue() bit-equal (skewed floats <= 1 ULP), UI members,
+           byte-equal re-save; S1n control (2 ULP skewed / 1 ULP linear must fail)
       S2   XML shape
       S3   two reopens with a UI change between them
       S4   unknown parameter loads and is saved back
@@ -66,8 +67,14 @@
       S7   wrong root tag / truncated / empty blob: nothing changes
       S8   UI values validated by type
 
-    S1 is exact by decision (plan P13). If it misses by one ULP on a skewed
-    float, the row prints every ID with both values: do not loosen it.
+    S1 was exact by decision (plan P13). Amended by Taylor's call 2026-11-17
+    (dynamic-eq W1): bit-exact for linear floats, Bools and Choices; a float
+    with a skewed range (freq, Q, dyn_attack, dyn_release) may land <= 1 ULP
+    of the normalised value away (JUCE's skewed NormalisableRange does not
+    always return the same float on a reopen: about 1.6 - 2.0 % of draws on
+    every skewed range). Every miss is printed with its ULP distance. S1n:
+    the comparator fails at 2 ULP on a skewed float and at 1 ULP on a linear
+    one. Do not loosen it further.
 
     Stage 2, Phase 2.2 (PLAN-2.2 T7): the engine through the plugin's float
     output. Every closed-form reference is designed from the raw parameter
@@ -1527,36 +1534,78 @@ namespace
     //==========================================================================
     // S. state codec
     //==========================================================================
-    // Bit-exact comparison of all 316 normalised values. Prints EVERY mismatch
-    // (plan P13 wants the IDs and the deltas, not a sample of them).
-    bool sameValuesExact (juce::AudioProcessor& a, juce::AudioProcessor& b, const char* rowId, juce::String& detail)
+    // S1's comparison of all 316 normalised values (Taylor's call 2026-11-17):
+    // bit-exact for linear floats, Bools and Choices; <= maxSkewUlp ULP for a
+    // float with a skewed range. Prints EVERY miss (id, expected, got, ULP
+    // distance), within tolerance or not (plan P13 wants the IDs and the deltas).
+    struct NormValue
     {
-        const auto pa = rangedParams (a);
-        const auto pb = rangedParams (b);
+        juce::String id;
+        float value = 0.0f;
+        bool skewed = false;
+    };
 
+    std::vector<NormValue> normValuesOf (juce::AudioProcessor& p)
+    {
+        std::vector<NormValue> out;
+
+        for (auto* r : rangedParams (p))
+        {
+            const auto* f = dynamic_cast<juce::AudioParameterFloat*> (r);
+            out.push_back ({ r->getParameterID(), r->getValue(),
+                             f != nullptr && f->getNormalisableRange().skew != 1.0f });
+        }
+
+        return out;
+    }
+
+    // Distance in representable floats (0 for equal bits; +0 / -0 count 0).
+    std::int64_t ulpDistance (float a, float b)
+    {
+        const auto ordered = [] (float x)
+        {
+            std::int32_t i = 0;
+            std::memcpy (&i, &x, sizeof (i));
+            return i < 0 ? (std::int64_t) std::numeric_limits<std::int32_t>::min() - (std::int64_t) i : (std::int64_t) i;
+        };
+
+        const auto d = ordered (a) - ordered (b);
+        return d < 0 ? -d : d;
+    }
+
+    bool sameValuesUlp (const std::vector<NormValue>& pa, const std::vector<NormValue>& pb, const char* rowId,
+                        int maxSkewUlp, juce::String& detail, bool print = true)
+    {
         if (pa.size() != pb.size())
         {
             detail = "parameter counts differ";
             return false;
         }
 
-        int bad = 0;
+        int bad = 0, skewedMisses = 0, exactCount = 0;
 
         for (size_t i = 0; i < pa.size(); ++i)
         {
-            const float va = pa[i]->getValue();
-            const float vb = pb[i]->getValue();
-
-            if (! sameBits (va, vb))
+            if (sameBits (pa[i].value, pb[i].value))
             {
-                ++bad;
-                std::printf ("      %s mismatch %-16s expected %s  got %s  delta %s\n", rowId,
-                             pa[i]->getParameterID().toRawUTF8(), fmt ((double) va).c_str(), fmt ((double) vb).c_str(),
-                             fmt ((double) vb - (double) va).c_str());
+                ++exactCount;
+                continue;
             }
+
+            const auto ulps = ulpDistance (pa[i].value, pb[i].value);
+            const bool ok = pa[i].skewed && ulps <= maxSkewUlp;
+
+            if (ok) ++skewedMisses; else ++bad;
+
+            if (print)
+                std::printf ("      %s miss %-18s expected %s  got %s  %lld ULP (%s, %s)\n", rowId,
+                             pa[i].id.toRawUTF8(), fmt ((double) pa[i].value).c_str(), fmt ((double) pb[i].value).c_str(),
+                             (long long) ulps, pa[i].skewed ? "skewed" : "exact range", ok ? "within" : "FAIL");
         }
 
-        detail = juce::String ((int) pa.size() - bad) + "/" + juce::String ((int) pa.size()) + " bit-equal";
+        detail = juce::String (exactCount) + "/" + juce::String ((int) pa.size()) + " bit-equal, "
+               + juce::String (skewedMisses) + " skewed within " + juce::String (maxSkewUlp) + " ULP, "
+               + juce::String (bad) + " failing";
         return bad == 0;
     }
 
@@ -1607,9 +1656,42 @@ namespace
             loadState (*b, blobA);
 
             juce::String detail;
-            const bool exact = sameValuesExact (*a, *b, "S1", detail);
-            row (exact && nonDefault > kMinNonDefault,"S1 round trip: 316 getValue() bit-equal in a fresh instance",
-                 detail + "  (" + juce::String (nonDefault) + " non-default in the source)");
+            const auto va = normValuesOf (*a);
+            const auto vb = normValuesOf (*b);
+            int skewedCount = 0;
+            for (const auto& v : va)
+                skewedCount += v.skewed ? 1 : 0;
+
+            const bool exact = sameValuesUlp (va, vb, "S1", 1, detail);
+            row (exact && nonDefault > kMinNonDefault && skewedCount == 4 * Processor::kNumBands,
+                 "S1 round trip, 316 getValue() in a fresh instance: bit-equal (linear / Bool / Choice), <= 1 ULP (96 skewed floats)",
+                 detail + "  (" + juce::String (nonDefault) + " non-default in the source, " + juce::String (skewedCount) + " skewed)");
+
+            // S1n: control. The same comparator on A against A with one value
+            // moved: 2 ULP on a skewed float must fail, 1 ULP on a linear float
+            // must fail, 1 ULP on a skewed float must pass.
+            {
+                const auto nudged = [&va] (const juce::String& id, int ulps)
+                {
+                    auto v = va;
+                    for (auto& x : v)
+                        if (x.id == id)
+                            for (int k = 0; k < ulps; ++k)
+                                x.value = std::nextafter (x.value, 2.0f);
+                    return v;
+                };
+
+                juce::String d2, dLin, d1;
+                const bool skew2 = sameValuesUlp (va, nudged ("b08_dyn_release", 2), "S1n", 1, d2, false);
+                const bool lin1  = sameValuesUlp (va, nudged ("b08_gain", 1), "S1n", 1, dLin, false);
+                const bool skew1 = sameValuesUlp (va, nudged ("b08_dyn_release", 1), "S1n", 1, d1, false);
+
+                row (! skew2 && ! lin1 && skew1,
+                     "S1n    control: 2 ULP on a skewed float FAILS, 1 ULP on a linear float FAILS, 1 ULP on a skewed float passes",
+                     juce::String ("b08_dyn_release +2 ULP ") + (skew2 ? "PASSED (control dead)" : "fails")
+                         + ", b08_gain +1 ULP " + (lin1 ? "PASSED (control dead)" : "fails")
+                         + ", b08_dyn_release +1 ULP " + (skew1 ? "passes" : "FAILS"));
+            }
 
             const auto uiB = uiOf (*b);
             row (uiB == uiA, "S1 UI members restored (mode 3, range 30, band 17, 1234 x 777, zh-Hans)", uiB.describe());

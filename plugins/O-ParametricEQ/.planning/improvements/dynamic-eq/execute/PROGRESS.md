@@ -4,9 +4,22 @@
 
 Run 2026-11-17, base HEAD `67150c1f` (the tree moved to `a7311da6` mid-run: another session's `.planning/research/` docs commit, no plugin path). Only Waves 0 and 1 were executed. No page or editor change.
 
-### Status: one escalation open (S1, PLAN-1 P13)
+### Taylor calls
 
-Render harness **195 PASS / 1 FAIL**. The FAIL is S1, by one ULP on one new parameter:
+- **S1 ≤1 ULP on skewed, 2026-11-17.** S1 is exact for linear floats, Bools and Choices. Skewed floats (freq, Q, attack, release, and any other skewed range) may differ by ≤ 1 ULP. Every miss is printed with the parameter ID, the expected and actual values, and the ULP distance. Control S1n must fail at 2 ULP.
+  - **Implemented** (`sameValuesUlp`, `normValuesOf`, `ulpDistance` in the render harness; S1n). **S1 is still red:** the observed miss is **2 ULP**, not 1. See "Correction" below. **A second call is needed before W2.**
+
+### Status: S1 escalation still open (PLAN-1 P13)
+
+The render harness first read **195 PASS / 1 FAIL**. After the call, with S1n added, it reads **196 PASS / 1 FAIL** (`w1-s1/`). The FAIL is S1, on one new parameter.
+
+After the call, on fresh objects (`w1-s1/`):
+- designer 150 / 0 / 18.
+- render default 196 / 1 and `--long` 196 / 1. The only FAIL in both is S1, which is b08_dyn_release at 2 ULP.
+- S1n control PASS: +2 ULP on a skewed float fails, +1 ULP on a linear float fails, +1 ULP on a skewed float passes.
+- I1 holds: sessions 16 / 16 against 0.5.0, the SHA list identical to the baseline; XR-lid 16 / 16; N1e HASH `6274ff9b5b0e488a`.
+
+The first-run record, kept as it was written:
 
 ```
 S1 mismatch b08_dyn_release  expected 0.159144998  got 0.159145027  delta 2.98023224e-08
@@ -22,7 +35,27 @@ What it is (evidence in `w1/s1-ulp-rate.{cpp,txt}`):
 - `setAllRandom` keeps every v1 draw identical to 0.11.0 (see the deviations). So the v1 values still round-trip bit-equal: 196 / 196.
 - The codec is right: "A → save" and "A → B → save" are byte-equal (14349 bytes), and the XML holds the same raw value.
 
-Options (recommendation first):
+**Correction (after the ≤1 ULP call was implemented).** The escalation above called this miss "one ULP". That was wrong: I read the absolute delta, not the float spacing. At 0.159 (in [0.125, 0.25)) one ULP is 1.49e-8, so the delta of 2.98e-8 is **2 ULP**. The new comparator prints:
+
+```
+S1 miss b08_dyn_release    expected 0.159144998  got 0.159145027  2 ULP (skewed, FAIL)
+```
+
+A 10⁶-draw histogram on the same replica (`w1-s1/s1-ulp-hist.{cpp,txt}`) shows how far misses go:
+
+| Range | Miss | 1 ULP | 2 ULP | 3 ULP | ≥ 4 ULP | Max |
+|---|---|---|---|---|---|---|
+| freq | 2.02 % | 1.86 % | 0.055 % | 0.066 % | 0.039 % | 6 |
+| Q | 1.59 % | 1.40 % | 0.18 % | 0.005 % | 0.0003 % | 4 |
+| attack | 1.76 % | 1.50 % | 0.26 % | 0.002 % | 0 | 3 |
+| release | 1.75 % | 1.60 % | 0.15 % | 0.005 % | 0.0005 % | 4 |
+
+A ≤ 1 ULP bound leaves about 0.1 – 0.3 % of skewed draws failing, freq included. Options for the second call:
+- **(a) Recommended:** keep S1 exact for linear and discrete parameters, and raise the skewed bound to **≤ 8 ULP**. The replica's maximum over 4 × 10⁶ draws is 6 ULP; 8 ULP is under 1e-6 relative on the normalised value. Every miss stays printed. S1n becomes: 9 ULP on a skewed float fails, 1 ULP on a linear float fails.
+- (b) Make it a codec gate instead: compare the denormalised XML values (already byte-equal, see the "A → save" row) and drop the normalised comparison for skewed floats. I checked a "second reopen is a fixed point" variant and rejected it: the replica still drifts on 0.05 – 0.10 % of draws, max 4 ULP.
+- (c) Option 2 below: draw the skewed values from fixed points of `from ∘ to`.
+
+The original options (recommendation first):
 1. **Recommended:** S1 stays bit-exact for linear and discrete parameters. Skewed floats are gated at ≤ 1 ULP of the normalised value, with every miss printed and counted. A control row (2 ULP must fail) is added. This matches what any host can restore.
 2. Keep S1 exact, but draw its skewed values from the fixed points of `from ∘ to` (one reopen applied before the save). The stimulus moves instead of the tolerance.
 3. Keep S1 as is and accept the red row. Not recommended: every later battery would carry a known FAIL.

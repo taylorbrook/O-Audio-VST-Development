@@ -1,0 +1,4 @@
+freq     miss 2.022 %  1 ULP 1.862 %  2 ULP 0.055 %  3 ULP 0.066 %  >=4 0.0391 %  max 6
+q        miss 1.587 %  1 ULP 1.404 %  2 ULP 0.178 %  3 ULP 0.005 %  >=4 0.0003 %  max 4
+attack   miss 1.757 %  1 ULP 1.495 %  2 ULP 0.260 %  3 ULP 0.002 %  >=4 0.0000 %  max 3
+release  miss 1.752 %  1 ULP 1.599 %  2 ULP 0.148 %  3 ULP 0.005 %  >=4 0.0005 %  max 4
