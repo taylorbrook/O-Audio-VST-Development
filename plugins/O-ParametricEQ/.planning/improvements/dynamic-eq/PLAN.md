@@ -109,7 +109,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - `gainComputer(L, T, rangeEff, W = 6, s = 1)`: quadratic soft knee per RESEARCH Q3. It returns `sign(range)·min(|range|, s·over)` and gives the **literal 0.0** for x ≤ −W/2.
 - `AutoThreshold`: a one-pole in dB at the tick rate, β = 1 − exp(−K/(2·fs)). It freezes below −80 dBFS, and the first reading above the floor seeds it. Unseeded → caller gets offset 0.
 - Named constants: `kDynKneeDb = 6`, `kDynSlope = 1`, `kDynDeadbandDb = 0.02`, `kDynArmFloorDb = 0.01`, `kAutoTauSec = 2`, `kAutoFreezeDbfs = −80`.
-**Verification:** [ ] Compiles in the designer and render harness TUs. [ ] Header comment states the Taylor calls C1 / C4 and the K-grid attack quantisation (0.33–0.67 ms at 48 k).
+**Verification:** [x] Compiles in the designer and render harness TUs. [x] Header comment states the Taylor calls C1 / C4 and the K-grid attack quantisation (0.33–0.67 ms at 48 k).
 **Dependencies:** W1 · **Effort:** Medium
 
 #### Task 2.2: SlotBand / BandParams seam
@@ -117,7 +117,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - `BandParams.h`: `BandInput::dynArmed` (default false), compared in `sameBandInput` and classified continuous.
 - `SlotBand.h`: `setDynOffset(double)` writes both slots' `dynOffsetDb`, and on an incoming slot it writes before `configure` (`snapTo` reads it). `gainIsZero` becomes `isGainType && gEff == 0 && !dynArmed` at all four call sites. An armed false → true transition on a sleeping band takes the existing wake path; true → false goes through the 50 ms sleep count once the offset is exactly 0. The v1.x header note is rewritten.
 - `Band.h`: comments only.
-**Verification:** [ ] Designer 150 / 0 / 18 unchanged. [ ] I1 holds.
+**Verification:** [x] Designer 150 / 0 / 18 unchanged. [x] I1 holds.
 **Dependencies:** 2.1 · **Effort:** Medium
 
 #### Task 2.3: Processor integration
@@ -132,7 +132,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - Resets follow RESEARCH Q12 (type within gain types → filter; → gainless / placement / inactive / bypass / `prepareToPlay` / `goIdle` / non-finite `clearState` → all). Placement-change and type-change detection reuses the snapshot diff already in step 4.
 - Test hooks: `getBandDynOffsetDb` reads the *current* slot (fixes the slot-0-only accessor), plus `getBandDynLevelDb` and `getBandDynAutoAvgDb`.
 - Auto Gain is unchanged (it reads `getDesired()`, offset 0).
-**Verification:** [ ] Build clean, no new warnings. [ ] I1 holds (XR-lid, N1e). [ ] Listen behaviour unchanged (C4): existing listen rows pass.
+**Verification:** [x] Build clean, no new warnings. [x] I1 holds (XR-lid, N1e). [x] Listen behaviour unchanged (C4): existing listen rows pass.
 **Dependencies:** 2.2 · **Effort:** Large
 
 #### Task 2.4: DSP rows

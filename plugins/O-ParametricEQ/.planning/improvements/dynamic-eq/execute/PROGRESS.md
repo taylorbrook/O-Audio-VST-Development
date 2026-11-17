@@ -191,3 +191,59 @@ The parameters are registered but not read, so the audio is unchanged.
 - **`pluginVersion`** in saved state still reads 0.11.0: `OPEQ_VERSION` changes in W8.
 - **S6b re-run:** `bash execute/s6b/run.sh <scratch>`. It needs `backups/O-ParametricEQ/v0.11.0/Source` on disk.
 - **Per-wave I1 check:** `bash execute/battery-harness.sh <evidence-dir> <scratch>`.
+
+## Wave 2 core (2.1–2.3)
+
+Run 2026-11-17 on HEAD `a41121b2` (W0 + W1 committed). Tasks 2.1, 2.2 and 2.3 only: no DY-* rows, mutants or `--g10` modes (2.4 / 2.5 / 3.1), no editor or page change.
+
+### Gates (fresh objects, `execute/w2/`, `battery-harness.sh` + `--long`)
+
+| Check | W2 | W1 (`w1-s1b/`) |
+|---|---|---|
+| build | rc 0; warnings identical to W1 (9 libc++ platform notes + the 5 pre-existing render-harness ones); none in Source/ or Dynamics.h. VST3 target also built clean | same |
+| designer | **150 / 0 / 18** | 150 / 0 / 18 |
+| render default | **197 / 0** | 197 / 0 |
+| render `--long` | **197 / 0** | 197 / 0 |
+| sessions vs 0.5.0 | 16 / 16, empty diff; `w2/sessions.sha` byte-identical to `baseline/` and `w1-s1b/` | same |
+| XR-lid / XR-lidn | PASS / PASS | same |
+| V1 (offset exactly 0.0, 24 bands, fresh + 1 s) | PASS 48 / 48 (now read from the current slot) | PASS |
+| probe N1e | 16 / 16, HASH **`6274ff9b5b0e488a`** | same |
+| params dump vs golden | byte-equal | same |
+| listen rows (XR-lon / lchg / lref / lroute / lseed / lag / loff / lbyp / ls*) | all PASS: Listen unchanged (C4) | same |
+
+I1 holds. The engine reads the dyn params now, and every existing row that draws random states (`setAllRandom` randomises the dyn params) still passes.
+
+### Smoke (not a gated row; `w2-smoke/smoke.{cpp,log}`, `build.sh` = the s6b recipe)
+
+48 kHz stereo, 512 blocks, band 1 Bell 1 kHz Q 1 0 dB, 1 kHz sine at 0.5:
+- A range 0: offset exactly +0.0, not armed, after 1 s.
+- B range −12, thr −30: offset −11.9833 from the first block (published on the attack, then held: −12 is within the 0.02 dB deadband of it), output −11.983 dB at 1 kHz.
+- C range → 0: one block later offset **exactly 0.0**, not armed; after 200 ms the 0 dB band is asleep (`getBandRealisedDesign` false).
+- D range +6: +6.0000014 (the float param); then 2 s of silence: released to **exactly 0.0** through the knee.
+- E a disarm clears the auto average (NaN); re-armed with Auto On, seeded on the first tick (−30.05 dB, mid-attack), after 8 s the residual is −0.431 dB against −0.427 predicted by τ = 2 s.
+
+### What was built
+
+- **2.1 `Source/dsp/Dynamics.h`** (new, `eq::`, C++17, double, noexcept, no JUCE): constants `kDynKneeDb 6`, `kDynSlope 1`, `kDynDeadbandDb 0.02`, `kDynArmFloorDb 0.01`, `kAutoTauSec 2`, `kAutoFreezeDbfs −80`, plus `kDynPowerFloor 1e-30` and `kAutoRelOffsetDb 30`. `gainComputer (L, T, range, W, s)` (literal 0.0 at x ≤ −W/2, at range 0 and on NaN). `dynBallisticCoeff (ms, fs)`. `DynDetector` (prepare / configure / readsLane / run / tick / levelDb / reset (filter | envelope | all)). `AutoThreshold` (prepare (fs, K) / update / isSeeded / average / reset). Header comment states C1, C4 and the K-grid attack quantisation. Also included in the designer-harness TU (compile check only).
+- **2.2** `BandInput::dynArmed = false` (default member initialiser), compared in `sameBandInput`, continuous in `classifyBandChange`. `SlotBand::setDynOffset` writes both slots (the off slot too, so any later `configure` / `snapTo` carries the live offset). `gainIsZero` = gain type && gEff == 0 && `! dynArmed` (one function, so all four call sites). `SlotBand::prepare` zeroes both slots' offsets. Header notes rewritten; `Band.h` comments only.
+- **2.3** processor: `DynSnapshot` (5 floats, read per band at step 4; `BandSnapshot` / `RawBand` / memcmp untouched), `DynState[24]` (detector, auto threshold, rangeEff, threshold, auto, armed, published, Q12 key), `dynLiveDb[24]` / `dynArmedFlag[24]` relaxed atomics. Armed rule and `rangeEff = range × scale / 100` (sanitised scale, product then quotient). `tickDynamics` runs on a tick **before** the band control ticks; the detectors run read-only on `work[lane] + pos` before the band loop; Q12 resets; goIdle and step 8 reset.
+
+### Deviations / interpretations
+
+1. **Disarm writes 0.0 once.** "A disarmed band never calls `setDynOffset`" is kept for a band that was never armed (its offset stays the initialiser). A band that *goes* disarmed (range under the floor, gainless type, disabled, band bypass) gets one `setDynOffset (0.0)` at that block start, **before** its request, only if its published offset is not already 0. Without it the last offset would stick and the band could never sleep. goIdle does the same (`releaseDynamics`) for every band with a non-zero published offset.
+2. **Any disarm resets the detector and the auto average** (Q12 lists gainless / inactive / bypass; a range taken under 0.01 dB is treated the same way). Re-arming starts from rest.
+3. **A `dynArmed` change alone is a request** (`changed || armedChanged`), so arming a 0 dB sleeping band takes the existing wake path; the snapshot stays the v1 one.
+4. **Extra accessors for W4:** `getBandDynLiveDb (b)` and `isBandDynArmed (b)` (the display feed). `getBandDynAutoAvgDb` returns **NaN while unseeded**.
+5. **Detector self-heal:** `DynDetector::tick` resets the filter and envelope if a follower is non-finite, besides the step-8 path. `gainComputer` returns 0.0 on a NaN level.
+6. **Auto Gain:** unchanged code, but `AutoGain::isDirty` uses `sameBandInput`, so an arm / disarm edge marks a band dirty once: one re-evaluation of the same design (same target, bit for bit). Detector motion never changes `desired`, so DY-ag should hold as planned.
+
+### Notes for the rows agent (2.4 / 2.5 / 3.1)
+
+- **Hooks** (audio-thread state, read between blocks): `getBandDynOffsetDb (b)` (current slot), `getBandDynLevelDb (b)` (level at the last tick; −300 at rest), `getBandDynAutoAvgDb (b)` (NaN unseeded), `getBandDynLiveDb (b)`, `isBandDynArmed (b)`. b is 0-based.
+- **Driving it:** set `bNN_enabled` 1, a gain type, then `bNN_dyn_range` (and threshold / auto / attack / release) through the APVTS; the engine reads them at the next block start. Armed needs |range × gain_scale / 100| ≥ 0.01 dB. `w2-smoke/smoke.cpp` is a minimal working driver (`setValueNotifyingHost (convertTo0to1 (v))`).
+- **Timing:** the level is formed at each tick from samples up to the tick; the offset is published at that tick and the band interpolates to it over the next K samples (16 / 32 / 64). Detector ballistics and the key filter are configured at block starts only.
+- **Deadband in DY-gc:** the realised steady-state offset can sit up to 0.02 dB from the closed form (the smoke's −11.983 vs −12). Inside the 0.1 / 0.2 dB tolerances, but the closed form should not expect the cap to be hit exactly. For exactness, rows that need it can read `getBandDynLevelDb` and compare `gainComputer` against the offset ± 0.02.
+- **Auto seeding:** after a reset, the first tick above −80 dBFS seeds the average, which is usually mid-attack (−30 dB vs −6.7 dB steady in the smoke). With Auto On the band then cuts hard for a few τ. That is the plan's rule; flag it for the hands-on if it reads wrong.
+- **Mono layout:** the detector runs lane 0 only (effective placement Stereo).
+- **Mutant hooks:** `kDynDeadbandDb`, `kDynKneeDb`, `kDynSlope` are named constants in `Dynamics.h`; the max-link is in `DynDetector::tick`; the Gain Scale product is in step 4 (`rangeProduct`); the placement reset is the `hasKey` block in step 4; the offset write before the band ticks is the first loop under `phase == 0`.
+- **`setAllRandom`** draws random dyn values: any new row that expects static audio from a random state must zero `bNN_dyn_range` (or disable the bands).

@@ -117,6 +117,14 @@ struct BandInput
     BandSettings settings;
     Placement placement;
     bool active;
+
+    /** dynamic-eq (0.12.0): the band's detector drives its offset (a gain
+        type, active, |range x gain_scale / 100| >= kDynArmFloorDb, Dynamics.h).
+        Set by the processor on the input it requests; makeBandInput and
+        effectiveBandInput leave it false, so every v1 input and comparison
+        is unchanged at range 0. Compared by sameBandInput; a change of it
+        alone is continuous. An armed band never sleeps (SlotBand.h). */
+    bool dynArmed = false;
 };
 
 //==============================================================================
@@ -280,14 +288,18 @@ inline bool sameBandInput (const BandInput& a, const BandInput& b) noexcept
         && a.settings.slopeIndex == b.settings.slopeIndex
         && sameValue (a.settings.freqHz, b.settings.freqHz)
         && sameValue (a.settings.gainDbEff, b.settings.gainDbEff)
-        && sameValue (a.settings.q, b.settings.q);
+        && sameValue (a.settings.q, b.settings.q)
+        && a.dynArmed == b.dynArmed;
 }
 
 /** identical    nothing to do: no design, no state change (D6, D9)
     structural   active, type, slopeIndex or placement differs: design, and
                  the band's state is cleared
-    continuous   anything else (frequency, effective gain, Q): state kept; since
-                 Phase 2.3 a 20 ms ramp to the fresh settings (Band::setTarget).
+    continuous   anything else (frequency, effective gain, Q, and since 0.12.0
+                 dynArmed): state kept; since Phase 2.3 a 20 ms ramp to the
+                 fresh settings (Band::setTarget). A dynArmed change alone
+                 leaves the settings equal: no ramp, and on a sleeping band
+                 armed false -> true is the wake (SlotBand.h).
                  A gain or gain_scale edit on a gainless type never gets here:
                  it compares as identical (step 5 of makeBandInput) */
 enum class BandChange : int { identical, structural, continuous };

@@ -157,6 +157,27 @@
     Phase 3.1: the WebView editor (createEditor, behind JUCE_WEB_BROWSER)
     and the preset manager (user presets; factory presets in Stage 4).
 
+    0.12.0, dynamic-eq (Tasks 2.1 - 2.3; Source/dsp/Dynamics.h): per band, a
+    detector drives Band::dynOffsetDb through SlotBand::setDynOffset.
+
+      - A band is ARMED when it is a gain type, active, and
+        |range x gain_scale / 100| >= 0.01 dB. Armed is sent to the band as
+        BandInput::dynArmed (an armed band never sleeps). A band that was
+        never armed is never written and its detector never runs: range 0
+        is bit-identical to 0.11.0 (XR-lid, N1e).
+      - Step 4 reads a DynSnapshot (the five hint-2 raw values) per band;
+        BandSnapshot and its memcmp are unchanged. Per armed band: the Q12
+        resets (placement change -> all, type change -> filter), the
+        detector's key filter (listenInputFor) and ballistics. A disarm
+        writes the offset back to exactly 0.0 before the band's request.
+      - On a control tick, BEFORE the bands' control ticks: level, auto
+        average, gain computer, 0.02 dB deadband publish (tickDynamics).
+      - Per segment, before the band loop: each armed band's detector reads
+        the converted lanes (pre-EQ), read only.
+      - goIdle and the non-finite path reset the detectors; goIdle also
+        zeroes every published offset. Auto Gain reads the bands' requests
+        (offset 0): the static curve only. Listen is unchanged (call C4).
+
   ==============================================================================
 */
 
@@ -173,6 +194,7 @@
 #include "dsp/AutoGain.h"
 #include "dsp/ControlRamp.h"
 #include "dsp/Designer.h"
+#include "dsp/Dynamics.h"
 #include "dsp/Fade.h"
 #include "dsp/Listen.h"
 #include "dsp/OutputStage.h"
@@ -193,7 +215,8 @@ public:
 
     /** dynamic-eq (0.12.0): five version-hint-2 parameters per band
         (bNN_dyn_range, _threshold, _auto, _attack, _release), 120 in all.
-        Registered, not yet read by the engine. */
+        Read once per processed block start (DynSnapshot); they drive the
+        band's dynamic offset only while the band is armed (Dynamics.h). */
     static constexpr int kNumDynBandParams = 5;
     static constexpr int kNumDynParams     = kNumBands * kNumDynBandParams;
 
@@ -261,9 +284,30 @@ public:
 
     //==========================================================================
     /** Test accessor (render-harness row V1; DSP-07, engine half): the dynamic
-        gain offset of band `band` (0 ... 23) in dB. 0 in v1; an index out of
-        range reads 0. The only engine value the processor exposes. */
+        gain offset of band `band` (0 ... 23) in dB, read from the band's
+        CURRENT slot (both slots carry the same value: SlotBand::setDynOffset).
+        Exactly 0.0 for a band that was never armed; an index out of range
+        reads 0. Audio-thread state: read between blocks only. */
     double getBandDynOffsetDb (int band) const noexcept;
+
+    /** Test accessor (dynamic-eq): band `band`'s detector level in dB at the
+        last control tick (Dynamics.h DynDetector::levelDb; -300 at rest). The
+        detector runs only while the band is armed. Out of range reads -300.
+        Audio-thread state: read between blocks only. */
+    double getBandDynLevelDb (int band) const noexcept;
+
+    /** Test accessor (dynamic-eq): band `band`'s auto-threshold average in dB
+        (AutoThreshold), or NaN while it is unseeded (after a reset, and before
+        the first reading above -80 dBFS). Out of range reads NaN. Audio-thread
+        state: read between blocks only. */
+    double getBandDynAutoAvgDb (int band) const noexcept;
+
+    /** dynamic-eq display feed (Task 4.x): the live offset in dB last
+        published for band `band`, and whether the band is armed. Relaxed
+        atomics written by the audio thread; any thread. Out of range reads
+        0 / false. */
+    float getBandDynLiveDb (int band) const noexcept;
+    bool isBandDynArmed (int band) const noexcept;
 
     /** The largest |sample| of output channel `ch` (0, or 1 on a stereo
         layout) since the last call, and resets it to 0. Any thread.
@@ -414,6 +458,36 @@ private:
     static_assert (sizeof (BandSnapshot) == 9 * sizeof (float),
                    "BandSnapshot is compared by bit pattern: nine floats, no padding");
 
+    /** dynamic-eq: the band's five hint-2 raw values, read at every processed
+        block start (step 4), in kDynDefs order. Kept apart from BandSnapshot,
+        so the v1 change detection is byte for byte the 0.11.0 code. */
+    struct DynSnapshot
+    {
+        float range;
+        float threshold;
+        float autoOn;
+        float attack;
+        float release;
+    };
+
+    /** dynamic-eq, per band, audio thread only. `armed` is the dynArmed the
+        band was last sent; `published` the offset last written to it
+        (SlotBand::setDynOffset), exactly 0.0 when nothing was. The key type
+        and placement are the Q12 reset triggers. */
+    struct DynState
+    {
+        eq::DynDetector detector;
+        eq::AutoThreshold autoThreshold;
+        double rangeEffDb = 0.0;
+        double thresholdDb = -30.0;
+        bool autoOn = false;
+        bool armed = false;
+        double published = 0.0;
+        bool hasKey = false;
+        eq::Type keyType = eq::Type::bell;
+        eq::Placement keyPlacement = eq::Placement::stereo;
+    };
+
     /** Per band: the last raw snapshot and whether it can be trusted. An
         invalid snapshot sends the band's canonical input to the band again
         (the band compares it with what it realises, so a repeat costs
@@ -443,6 +517,18 @@ private:
 
     /** Reads the raw values of band `band` and the raw gain_scale. */
     BandSnapshot readBandSnapshot (int band, float gainScaleRaw) const noexcept;
+
+    /** dynamic-eq: reads band `band`'s five hint-2 raw values. */
+    DynSnapshot readDynSnapshot (int band) const noexcept;
+
+    /** dynamic-eq, at a control tick, BEFORE the bands' control ticks: the
+        detector level of armed band `band`, the auto average, the gain
+        computer, and the deadband publish (Dynamics.h). */
+    void tickDynamics (int band) noexcept;
+
+    /** dynamic-eq: the band's offset back to exactly 0.0 (written only when
+        it is not 0 already) and its detector and auto threshold reset. */
+    void releaseDynamics (int band) noexcept;
 
     /** The raw gain_scale value. */
     float readGainScaleRaw() const noexcept;
@@ -512,6 +598,13 @@ private:
 
     std::array<eq::SlotBand, static_cast<std::size_t> (kNumBands)> bands;
     std::array<BandSlot, static_cast<std::size_t> (kNumBands)> slots;
+
+    /** dynamic-eq: per band detector / auto threshold / publish state. */
+    std::array<DynState, static_cast<std::size_t> (kNumBands)> dyn;
+
+    /** dynamic-eq display feed: relaxed stores by the audio thread. */
+    std::array<std::atomic<float>, static_cast<std::size_t> (kNumBands)> dynLiveDb {};
+    std::array<std::atomic<bool>, static_cast<std::size_t> (kNumBands)> dynArmedFlag {};
 
     /** The one fade table of this engine, built in prepareToPlay from the
         rate: read by every band's crossfade and by the bypass fade. */

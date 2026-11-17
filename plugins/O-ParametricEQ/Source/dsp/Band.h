@@ -84,7 +84,9 @@
     The dynamic offset (dynOffsetDb) is read by the band at snapTo and at each
     control tick. It is ignored for the four gainless types. A change of it
     alone moves the band for one interval, with no 20 ms ramp: a detector's
-    output is not smoothed a second time.
+    output is not smoothed a second time. Since 0.12.0 the detector
+    (Dynamics.h) writes it through SlotBand::setDynOffset before the tick; a
+    0.02 dB deadband limits the designs to ticks where it actually moves.
 
     What later phases add and this file does not have: the second slot,
     crossfades and the neutral sleep (2.4). Until then a structural change is
@@ -133,9 +135,11 @@ class Band
 public:
     /** DSP-07, engine half: the dynamic-EQ gain offset of this band in dB.
         The band reads it at snapTo and at every control tick and sums it into
-        the design gain after the control ramp (offsetGainDb). Held at 0 in
-        v1; a later detector only has to write it. Nothing in this phase
-        writes it. A non-finite value is read as 0. */
+        the design gain after the control ramp (offsetGainDb). Since 0.12.0
+        (dynamic-eq) SlotBand::setDynOffset writes it, on both slots, for an
+        armed band only (Dynamics.h); a band that was never armed keeps this
+        initialiser, so its design is the 0.11.0 one bit for bit. This class
+        never writes it. A non-finite value is read as 0. */
     double dynOffsetDb = 0.0;
 
     /** A working copy of one lane's state, section by section. The sample

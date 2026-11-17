@@ -51,6 +51,7 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <memory>
 
 namespace
@@ -136,8 +137,20 @@ namespace
     static_assert (static_cast<int> (std::size (kDynDefs)) == OuariconParametricEQAudioProcessor::kNumDynBandParams,
                    "the dyn raw-value cache is indexed by this table");
 
-    // The kDynDefs row of bNN_dyn_auto (the threshold's host text reads it).
-    constexpr std::size_t kDynRowAuto = 2;
+    // The kDynDefs rows (the threshold's host text reads kDynRowAuto; the
+    // engine reads all five through readDynSnapshot).
+    constexpr std::size_t kDynRowRange     = 0;
+    constexpr std::size_t kDynRowThreshold = 1;
+    constexpr std::size_t kDynRowAuto      = 2;
+    constexpr std::size_t kDynRowAttack    = 3;
+    constexpr std::size_t kDynRowRelease   = 4;
+
+    // dynamic-eq: the sanitising limits of the five (non-finite -> default,
+    // then clamp), the kDynDefs ranges in double.
+    constexpr double kDynRangeMin = -30.0,  kDynRangeMax = 30.0,     kDynRangeDefault = 0.0;
+    constexpr double kDynThrMin = -60.0,    kDynThrMax = 0.0,        kDynThrDefault = -30.0;
+    constexpr double kDynAttackMin = 0.1,   kDynAttackMax = 500.0,   kDynAttackDefault = 10.0;
+    constexpr double kDynReleaseMin = 5.0,  kDynReleaseMax = 5000.0, kDynReleaseDefault = 150.0;
 
     // Version hints (parameter-spec.md): 1 for the 196 of 0.1.0, 2 for the
     // 120 of 0.12.0. AUv2 orders by hint, then ID hash, so hint-2 rows move
@@ -450,6 +463,21 @@ void OuariconParametricEQAudioProcessor::prepareToPlay (double sampleRate, int s
     // ramp table and fade length. The first block seeds it.
     listen.prepare (sampleRate, controlGrid, rampTicks);
 
+    // dynamic-eq: every detector and auto threshold at rest for this rate
+    // and layout, nothing armed, nothing published (band.prepare above has
+    // zeroed every slot's offset).
+    for (std::size_t b = 0; b < dyn.size(); ++b)
+    {
+        auto& d = dyn[b];
+        d.detector.prepare (sampleRate, stereoLayout);
+        d.autoThreshold.prepare (sampleRate, controlGrid);
+        d.armed = false;
+        d.published = 0.0;
+        d.hasKey = false;
+        dynLiveDb[b].store (0.0f, std::memory_order_relaxed);
+        dynArmedFlag[b].store (false, std::memory_order_relaxed);
+    }
+
     started = false;
 
     // The engine adds no delay. This is the only place the reported latency is set.
@@ -519,6 +547,12 @@ bool OuariconParametricEQAudioProcessor::isBusesLayoutSupported (const BusesLayo
 //        (SlotBand.h): nothing, a ramp target, a wake, a crossfade to its
 //        other slot, or a request latched behind the fade in flight.
 //        Parameters keep being read and applied during the fade to bypass.
+//        dynamic-eq: each band's DynSnapshot; armed = gain type, active,
+//        |range x scale / 100| >= 0.01 dB, sent with the request as
+//        dynArmed (a change of it alone is a request too). A disarm writes
+//        the offset back to exactly 0.0 first and resets the detector; an
+//        armed band's detector is configured (Q12 resets, key filter,
+//        ballistics) and the band joins the dynamics list.
 //        Listen's wish: the listened band's input from the same snapshot,
 //        mapped (listenInputFor (effectiveBandInput)), or -1, handed to
 //        listen.setPending; it becomes listen's request at the next tick.
@@ -539,7 +573,9 @@ bool OuariconParametricEQAudioProcessor::isBusesLayoutSupported (const BusesLayo
 //      size. A chunk runs in segments that end at the next control tick, at
 //      the end of a bypass fade and at the end of a listen move. Per
 //      segment, in this order:
-//        - on a tick: the control tick of every listed band, in index order
+//        - on a tick: first every armed band's dynamics tick (level, auto
+//          average, gain computer, deadband publish to setDynOffset); then
+//          the control tick of every listed band, in index order
 //          (ramps, and the sleep count); then the pending output target goes
 //          to its smoother; then, on a refresh tick (tick index a multiple of
 //          autoGainRefreshTicks), auto gain takes its wanted state and its
@@ -552,6 +588,7 @@ bool OuariconParametricEQAudioProcessor::isBusesLayoutSupported (const BusesLayo
 //        - a bypass fade in flight, or listen not idle: a stack copy of the
 //          segment's converted lanes, taken before the bands run. That is
 //          the dry signal, shared by the bypass mix and listen;
+//        - every armed band's detector reads the segment (read only);
 //        - every listed band processes the segment, in index order;
 //        - fused: auto gain x output gain, one multiply per converted lane
 //          sample; settled at exactly 1.0 it touches nothing (the 2.5 form).
@@ -700,7 +737,106 @@ double OuariconParametricEQAudioProcessor::getBandDynOffsetDb (int band) const n
     if (band < 0 || band >= kNumBands)
         return 0.0;
 
-    return bands[static_cast<std::size_t> (band)].getSlot (0).dynOffsetDb;
+    // The current slot (the outgoing one during a fade); setDynOffset writes
+    // both, so either reads the same.
+    const auto& b = bands[static_cast<std::size_t> (band)];
+    return b.getSlot (b.getCurrentSlot()).dynOffsetDb;
+}
+
+double OuariconParametricEQAudioProcessor::getBandDynLevelDb (int band) const noexcept
+{
+    if (band < 0 || band >= kNumBands)
+        return 10.0 * std::log10 (eq::kDynPowerFloor);
+
+    return dyn[static_cast<std::size_t> (band)].detector.levelDb();
+}
+
+double OuariconParametricEQAudioProcessor::getBandDynAutoAvgDb (int band) const noexcept
+{
+    if (band < 0 || band >= kNumBands)
+        return std::numeric_limits<double>::quiet_NaN();
+
+    const auto& a = dyn[static_cast<std::size_t> (band)].autoThreshold;
+    return a.isSeeded() ? a.average() : std::numeric_limits<double>::quiet_NaN();
+}
+
+float OuariconParametricEQAudioProcessor::getBandDynLiveDb (int band) const noexcept
+{
+    if (band < 0 || band >= kNumBands)
+        return 0.0f;
+
+    return dynLiveDb[static_cast<std::size_t> (band)].load (std::memory_order_relaxed);
+}
+
+bool OuariconParametricEQAudioProcessor::isBandDynArmed (int band) const noexcept
+{
+    if (band < 0 || band >= kNumBands)
+        return false;
+
+    return dynArmedFlag[static_cast<std::size_t> (band)].load (std::memory_order_relaxed);
+}
+
+OuariconParametricEQAudioProcessor::DynSnapshot
+OuariconParametricEQAudioProcessor::readDynSnapshot (int band) const noexcept
+{
+    const auto base = static_cast<std::size_t> (band * kNumDynBandParams);
+
+    DynSnapshot s;
+    s.range     = dynRaw[base + kDynRowRange]->load();
+    s.threshold = dynRaw[base + kDynRowThreshold]->load();
+    s.autoOn    = dynRaw[base + kDynRowAuto]->load();
+    s.attack    = dynRaw[base + kDynRowAttack]->load();
+    s.release   = dynRaw[base + kDynRowRelease]->load();
+    return s;
+}
+
+void OuariconParametricEQAudioProcessor::tickDynamics (int band) noexcept
+{
+    const auto ub = static_cast<std::size_t> (band);
+    auto& d = dyn[ub];
+
+    // The level of the input up to this tick, then the auto average (frozen
+    // at or below -80 dBFS, seeded by the first reading above it).
+    const double level = d.detector.tick();
+    d.autoThreshold.update (level);
+
+    // Auto Off: T = t. Auto On: T = avg + (t + 30); unseeded, the offset is 0.
+    double target = 0.0;
+
+    if (! d.autoOn)
+        target = eq::gainComputer (level, d.thresholdDb, d.rangeEffDb);
+    else if (d.autoThreshold.isSeeded())
+        target = eq::gainComputer (level, d.autoThreshold.average() + (d.thresholdDb + eq::kAutoRelOffsetDb), d.rangeEffDb);
+
+    // The deadband: a new offset when it moved by kDynDeadbandDb or more, or
+    // when it is exactly 0 (a release that has finished) and was not.
+    const bool publish = eq::sameValue (target, 0.0)
+                           ? ! eq::sameValue (d.published, 0.0)
+                           : ! (std::abs (target - d.published) < eq::kDynDeadbandDb);
+
+    if (! publish)
+        return;
+
+    bands[ub].setDynOffset (target);
+    d.published = target;
+    dynLiveDb[ub].store (static_cast<float> (target), std::memory_order_relaxed);
+}
+
+void OuariconParametricEQAudioProcessor::releaseDynamics (int band) noexcept
+{
+    const auto ub = static_cast<std::size_t> (band);
+    auto& d = dyn[ub];
+
+    if (! eq::sameValue (d.published, 0.0))
+    {
+        bands[ub].setDynOffset (0.0);
+        d.published = 0.0;
+        dynLiveDb[ub].store (0.0f, std::memory_order_relaxed);
+    }
+
+    d.detector.reset (eq::DynReset::all);
+    d.autoThreshold.reset();
+    d.hasKey = false;
 }
 
 eq::BandInput OuariconParametricEQAudioProcessor::makeInput (const BandSnapshot& snapshot) const noexcept
@@ -972,6 +1108,15 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
 
     eq::BandInput listenInput {};
 
+    // dynamic-eq: the armed bands of this block, in index order. Empty at
+    // range 0 everywhere: then nothing below touches a detector or an offset.
+    RunningList dynList {};
+    int numDyn = 0;
+
+    // Gain scale as the band gains read it (BandParams.h step 2), for the range.
+    const double dynScale = eq::detail::sanitisedValue (gainScaleRaw, eq::rawScaleDefault,
+                                                        eq::rawScaleMin, eq::rawScaleMax);
+
     for (int b = 0; b < kNumBands; ++b)
     {
         const auto ub = static_cast<std::size_t> (b);
@@ -987,26 +1132,103 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
         const bool changed = ! slot.valid
                           || std::memcmp (&now, &slot.snapshot, sizeof (BandSnapshot)) != 0;
 
+        // dynamic-eq: armed = a gain type, active, |range x scale / 100| at
+        // least kDynArmFloorDb. The range scales like the gain (product, then
+        // quotient, in double). The canonical input is formed only when the
+        // range can arm the band.
+        auto& d = dyn[ub];
+        const DynSnapshot dynNow = readDynSnapshot (b);
+        const double rangeRaw = eq::detail::sanitisedValue (dynNow.range, kDynRangeDefault, kDynRangeMin, kDynRangeMax);
+        const double rangeProduct = rangeRaw * dynScale;
+        const double rangeEff = rangeProduct / 100.0;
+
+        eq::BandInput input {};
+        bool haveInput = false;
+        bool armedNow = false;
+
+        if (! (std::abs (rangeEff) < eq::kDynArmFloorDb))
+        {
+            input = makeInput (now);
+            haveInput = true;
+            armedNow = input.active && eq::isGainType (input.settings.type);
+        }
+
+        // Disarm (range under the floor, gainless type, inactive, band
+        // bypass): the offset back to exactly 0.0 BEFORE the request (a slot
+        // configured by it is designed without the offset), the detector and
+        // the auto average reset (Q12).
+        if (d.armed && ! armedNow)
+        {
+            releaseDynamics (b);
+            dynArmedFlag[ub].store (false, std::memory_order_relaxed);
+        }
+
+        const bool armedChanged = (armedNow != d.armed);
+        d.armed = armedNow;
+
         if (restart)
         {
             // From rest on the current values: no band fade, no ramp. On the
             // first block nothing fades at all; at un-bypass the bypass fade
             // covers the start.
-            bands[ub].startSettled (makeInput (now), designer);
+            if (! haveInput)
+                input = makeInput (now);
+
+            input.dynArmed = armedNow;
+            bands[ub].startSettled (input, designer);
         }
-        else if (changed)
+        else if (changed || armedChanged)
         {
             // Second level, inside the band: the canonical input against
             // what the band realises. An inert edit (slope on a Bell, Q at
             // 6 dB/oct, placement on a mono layout, gain on a cut) compares
-            // as identical there and starts nothing.
-            bands[ub].request (makeInput (now), designer);
+            // as identical there and starts nothing. A dynArmed change alone
+            // is continuous (a wake on a sleeping band).
+            if (! haveInput)
+                input = makeInput (now);
+
+            input.dynArmed = armedNow;
+            bands[ub].request (input, designer);
         }
 
         if (restart || changed)
         {
             slot.snapshot = now;
             slot.valid = true;
+        }
+
+        if (armedNow)
+        {
+            // Q12 resets from the canonical input: a placement change resets
+            // everything; a type change within the gain types the filter.
+            if (d.hasKey)
+            {
+                if (input.placement != d.keyPlacement)
+                {
+                    d.detector.reset (eq::DynReset::all);
+                    d.autoThreshold.reset();
+                }
+                else if (input.settings.type != d.keyType)
+                {
+                    d.detector.reset (eq::DynReset::filter);
+                }
+            }
+
+            d.keyType = input.settings.type;
+            d.keyPlacement = input.placement;
+            d.hasKey = true;
+
+            d.detector.configure (input,
+                                  eq::detail::sanitisedValue (dynNow.attack, kDynAttackDefault, kDynAttackMin, kDynAttackMax),
+                                  eq::detail::sanitisedValue (dynNow.release, kDynReleaseDefault, kDynReleaseMin, kDynReleaseMax),
+                                  designer);
+
+            d.rangeEffDb = rangeEff;
+            d.thresholdDb = eq::detail::sanitisedValue (dynNow.threshold, kDynThrDefault, kDynThrMin, kDynThrMax);
+            d.autoOn = eq::detail::sanitisedToggle (dynNow.autoOn);
+
+            dynList[static_cast<std::size_t> (numDyn++)] = b;
+            dynArmedFlag[ub].store (true, std::memory_order_relaxed);
         }
     }
 
@@ -1108,6 +1330,11 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
             // state and its target (PLAN-2.5 P5).
             if (phase == 0)
             {
+                // dynamic-eq: the armed bands' offsets, BEFORE their control
+                // ticks read them (Dynamics.h).
+                for (int k = 0; k < numDyn; ++k)
+                    tickDynamics (dynList[static_cast<std::size_t> (k)]);
+
                 for (int a = 0; a < numListed; ++a)
                     bands[static_cast<std::size_t> (listed[static_cast<std::size_t> (a)])].controlTick (designer, sleepTicks);
 
@@ -1185,6 +1412,25 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
                 }
             }
 
+            // dynamic-eq: the armed bands' detectors on the segment's input,
+            // before any band has run on it (pre-EQ). Read only: no lane, no
+            // dry copy and no touched flag is written, and the segment is
+            // never split. An armed band touches every lane its detector
+            // reads (SlotBand::touchesLane), so those lanes are converted.
+            for (int k = 0; k < numDyn; ++k)
+            {
+                auto& det = dyn[static_cast<std::size_t> (dynList[static_cast<std::size_t> (k)])].detector;
+
+                const double* const l = (io[0] != nullptr) ? work[0] + pos : nullptr;
+                const double* const r = (io[1] != nullptr) ? work[1] + pos : nullptr;
+                const bool covered = (! det.readsLane (0) || l != nullptr) && (! det.readsLane (1) || r != nullptr);
+
+                jassert (covered);
+
+                if (covered)
+                    det.run (l, r, m);
+            }
+
             // The bands, in index order. A band that stopped running since
             // the block start does nothing here.
             for (int a = 0; a < numListed; ++a)
@@ -1257,6 +1503,12 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
             // 7. The fade to bypass has ended on this segment's last sample.
             if (ended == eq::BypassFade::End::toBypass)
             {
+                // dynamic-eq: every published offset back to exactly 0.0 and
+                // every detector at rest (Q12, goIdle), before the bands go
+                // idle. A band never armed is not written.
+                for (int b = 0; b < kNumBands; ++b)
+                    releaseDynamics (b);
+
                 for (auto& band : bands)
                     band.goIdle (designer);
 
@@ -1349,6 +1601,16 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
 
             // Listen's voices as well; a listen move carries on (PLAN-2.6 P10).
             listen.clearState (designer);
+
+            // dynamic-eq: the armed bands' detectors and auto averages (Q12).
+            // Their offsets follow at the next tick (a level at rest gives
+            // exactly 0.0).
+            for (int k = 0; k < numDyn; ++k)
+            {
+                auto& d = dyn[static_cast<std::size_t> (dynList[static_cast<std::size_t> (k)])];
+                d.detector.reset (eq::DynReset::all);
+                d.autoThreshold.reset();
+            }
         }
 
         // 9. Write-back of the converted lanes.

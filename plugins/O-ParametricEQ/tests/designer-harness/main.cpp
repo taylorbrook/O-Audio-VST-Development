@@ -244,6 +244,7 @@
 #include "dsp/AutoGain.h"
 #include "dsp/SpectrumTap.h"
 #include "dsp/Listen.h"
+#include "dsp/Dynamics.h"   // dynamic-eq 2.1: compiled in this TU (no row reads it yet)
 
 #include <algorithm>
 #include <array>

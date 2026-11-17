@@ -20,6 +20,7 @@ phases:
     startedAt: 2026-11-17T12:30:00Z
     planApproved: 2026-11-17 (invocation of /improve-milestone execute)
     wavesDone: [0, 1]
+    wave2TasksDone: [2.1, 2.2, 2.3]
     taylorCalls: "S1 <=8 ULP on skewed, 2026-11-17 (supersedes <=1 ULP)"
   verify:
     status: pending

@@ -40,7 +40,8 @@
     every call and stored nowhere.
 
     A target is "off" when it is inactive, or an active gain type (Bell, the
-    shelves, Tilt) at exactly 0 dB; the second case is "asleep".
+    shelves, Tilt) at exactly 0 dB with no dynamics armed (dynArmed false);
+    the second case is "asleep".
 
     The request table. request (input) stores `desired`, then:
 
@@ -98,7 +99,7 @@
 
       the current slot is not off
       `in` is active and a gain type
-      in.settings.gainDbEff is exactly 0
+      in.settings.gainDbEff is exactly 0 and `in` is not dynArmed
       the current slot is not moving (its ramp has arrived)
       the current slot's dynamic offset is exactly 0
 
@@ -126,9 +127,24 @@
     One place each (PLAN-2.4 R7): `fading` is set in startFade and cleared in
     stopFade; `asleep` is written in markAsleep; the latch is derived.
 
-    The dynamic offset stays stored in eq::Band alone. This class reads the
-    current slot's value for the sleep test and stores none of its own;
-    wiring a non-zero offset to both slots is v1.x.
+    The dynamic offset (0.12.0, dynamic-eq). It is stored in eq::Band alone,
+    one copy per slot; this class keeps none of its own. setDynOffset writes
+    BOTH slots, an off slot included, so a slot that is configured later
+    (a structural fade, a wake, a latched request at a fade's end) is
+    designed with the live offset by snapTo, and a fade mixes two slots that
+    carry the same live gain. The processor calls it at a control tick
+    BEFORE controlTick, and at a block start before request / startSettled;
+    never for a band that is not armed (a disarmed band's offset stays the
+    initialiser 0.0, so range 0 is bit-identical to 0.11.0). prepare zeroes
+    it.
+
+    Armed bands do not sleep: gainIsZero is "a gain type at exactly 0 dB and
+    not dynArmed", at all four of its uses (startSettled, the sleep test,
+    touchesLane, settle). A 0 dB band with a non-zero range is the
+    archetypal dynamic band. Armed false -> true on a sleeping band is a
+    continuous change that no longer sleeps: the wake. True -> false starts
+    the sleep count once the current slot's offset is exactly 0 (the
+    processor writes 0.0 at the disarm) and its ramp has arrived.
 
     Call order, per host block: request (or startSettled) at the block
     start; then per segment, controlTick when the segment starts on a grid
@@ -173,6 +189,7 @@ public:
         {
             slot[i].setControlGrid (gridSize, rampTicks);
             slot[i].reset();
+            slot[i].dynOffsetDb = 0.0;
             place[i] = Placement::stereo;
             off[i] = true;
         }
@@ -409,6 +426,17 @@ public:
         }
     }
 
+    /** dynamic-eq: the band's dynamic offset in dB, written to BOTH slots.
+        Takes effect at each slot's next snapTo or control tick (Band.h), so
+        the caller writes it before controlTick and before a request that may
+        configure a slot. Only for an armed band, and once with 0.0 when a
+        band disarms. */
+    void setDynOffset (double offsetDb) noexcept
+    {
+        slot[0].dynOffsetDb = offsetDb;
+        slot[1].dynOffsetDb = offsetDb;
+    }
+
     //==========================================================================
     /** On the active list: a fade is in flight, or the current slot is not
         off. A band asleep, disabled or bypassed with no fade in flight is
@@ -475,9 +503,13 @@ public:
     unsigned long getWakeCount() const noexcept                 { return wakeCount; }
 
 private:
+    /** A gain type at exactly 0 dB with no dynamics armed: the band may
+        sleep. Used by startSettled, the sleep test, touchesLane and settle. */
     static bool gainIsZero (const BandInput& input) noexcept
     {
-        return isGainType (input.settings.type) && sameValue (input.settings.gainDbEff, 0.0);
+        return isGainType (input.settings.type)
+            && sameValue (input.settings.gainDbEff, 0.0)
+            && ! input.dynArmed;
     }
 
     static BandInput inactiveInput() noexcept
