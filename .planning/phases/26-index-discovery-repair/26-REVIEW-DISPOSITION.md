@@ -1,0 +1,93 @@
+---
+phase: 26
+review: 26-REVIEW.md
+titles: json
+findings:
+  - id: CR-01
+    severity: critical
+    disposition: open
+    title: "An impossible date in any doc crashes the generator and validator, and the regen hook hides it"
+  - id: CR-02
+    severity: critical
+    disposition: open
+    title: "verify-freshness rewrites lines outside the frontmatter and can delete a frontmatter line"
+  - id: WR-01
+    severity: warning
+    disposition: open
+    title: "Unknown frontmatter keys are dropped silently, so `plugin:` typos lose the plugin boost"
+  - id: WR-02
+    severity: warning
+    disposition: open
+    title: "verify-freshness exits 0 when nothing was stamped"
+  - id: WR-03
+    severity: warning
+    disposition: open
+    title: "`--juce-version` override is not validated"
+  - id: WR-04
+    severity: warning
+    disposition: open
+    title: "Regen hook ignores the generator's exit code"
+  - id: WR-05
+    severity: warning
+    disposition: open
+    title: "inject-context.py exits 1 at import when PyYAML is missing"
+  - id: WR-06
+    severity: warning
+    disposition: open
+    title: "Hard-coded-literal check in test-verify-freshness skips any line containing `#`"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "discover-resources CLI tracebacks (exit 1) on a non-UTF-8 manifest"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "Neither test script is run by any runner or by the gate"
+  - id: IN-03
+    severity: info
+    disposition: open
+    title: "Self-test summary always says \"positive control passed\""
+  - id: IN-04
+    severity: info
+    disposition: open
+    title: "\"Updated … (JUCE x)\" printed when no juce_version line exists"
+  - id: IN-05
+    severity: info
+    disposition: open
+    title: "Index `path` pattern admits `..`, and inject-context reads whatever the index names"
+  - id: IN-06
+    severity: info
+    disposition: open
+    title: "Generator checks for jsonschema but not PyYAML"
+  - id: IN-07
+    severity: info
+    disposition: open
+    title: "batch_update reads files without error handling"
+open: 15
+total: 15
+recorded: 2026-11-17T22:56:58.427Z
+---
+
+# Phase 26: Code Review Disposition
+
+| Finding | Severity | Disposition | Source |
+|---------|----------|-------------|--------|
+| CR-01 | critical | open | - |
+| CR-02 | critical | open | - |
+| WR-01 | warning | open | - |
+| WR-02 | warning | open | - |
+| WR-03 | warning | open | - |
+| WR-04 | warning | open | - |
+| WR-05 | warning | open | - |
+| WR-06 | warning | open | - |
+| IN-01 | info | open | - |
+| IN-02 | info | open | - |
+| IN-03 | info | open | - |
+| IN-04 | info | open | - |
+| IN-05 | info | open | - |
+| IN-06 | info | open | - |
+| IN-07 | info | open | - |
+
+Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
+Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
+Re-running the gate keeps every row it can. A row the current review no longer reports is kept and its Source cell flagged, so a finding does not leave this record silently. ONE exception: when a finding id is REUSED by a different finding, the earlier decision cannot keep a row — the id is taken — and it is dropped. A RECORDED decision (anything but `open`) is named on the console when that happens; a row still at `open` is replaced silently, because `open` records no decision to lose.
