@@ -584,3 +584,79 @@ liveSections: [...],                liveOnePoles: [...]     // only while |liveD
 - The page's create-band path (`index.html` near the `toggleState[bid(b,'enabled')].setValue(true)` block) does not reset the dyn params. A deleted band that is re-created keeps its old range / threshold / Auto. Decide in 5.1 whether delete or create resets them (the gestures would then need the same treatment as freq / gain / q).
 - The payload doc comment above `onEqSections` is still the 0.11.0 one (5.2 updates it; use the schema above).
 - `rangeDb` in `dyn` is effective; the strip's Range field shows the raw relay value.
+
+## Wave 5 (5.1–5.2)
+
+Run 2026-11-17 on HEAD `9a0e2db1` (fca2c618 + other sessions' commits, no O-ParametricEQ path). Tasks 5.1 and 5.2 only: 4.3, 5.3 and the Wave 6 localisation are not done. Page-only change (`Source/ui/public/index.html`, `js/i18n.js`); no C++ touched. Evidence: `execute/w5/` (logs, `screens/`, `bench/`, `tools/`).
+
+### 5.1 Strip row 2 "Dynamics"
+
+- **Layout.** `#dyn-row` sits absolutely in the strip's bottom band; `#strip` gains `padding-bottom: 8 + 45 px`, so row 1 is centred in the same 75 px content box as 0.11.0. Row 1's DOM, widths and its position relative to the strip top are unchanged (rects compared against a pre-change capture: identical x / w / h / y-from-strip-top at 800 and 960, en / fr).
+- **Alignment by construction.** Row 2 is the same flex skeleton as row 1, item for item: a 44 px band-column spacer, a rule, a Type-like cell (0 1 132, min 124), three `.cell.num` (min 72 / 60 / 48), a Slope-like cell (0 1 100, min 88), a rule, a 136 px placement spacer and a 102 px actions spacer (margin-left auto). Same bases, limits and gap → same widths. Measured: every row 2 edge (cells, fields, both rules) on its row 1 edge, **worst delta 0 px**, widths 800 … 1600 in 37 px steps × en / fr / zh (`tools/align-sweep.js`). The two spacers carry the row 1 placement / actions widths as numbers: change them with those cells (CSS comment says so).
+- **Order (deviation from the PLAN's list order):** Dynamics caption + **Auto threshold** toggle (Type column), **Threshold** (Frequency column), **Range** (Gain column), **Attack** (Q column), **Release** (Slope column). Threshold needs the 72 px column at 800 × 500 ("−30.0 dB rel" is 67 px with the row's 3 px field padding; the Gain column is 60), and Range fits the 60 ("−30.0 dB" 53). Auto sits beside Threshold, which it modifies. The placement / actions columns are empty in row 2.
+- **Heights.** `--strip-h` 76 → **129 px** (1 + 15 + 45 + 8 + 45 + 15): row 2 is the field row's 45 px, 8 px under row 1's fields (row 1 field bottom → row 2 caption top = 8 px), 15 px above the window edge like row 1's. The display row absorbs 53 px:
+
+| Window | strip | `#display` | plot height (display − 34 px gutters) |
+|---|---|---|---|
+| 800 × 500, 0.11.0 | 76 | 340 | 304 |
+| **800 × 500, W5** | **129** | **287** | **251** |
+| 960 × 600, 0.11.0 | 76 | 440 | 404 |
+| **960 × 600, W5** | **129** | **387** | **351** |
+
+  At 800 × 500 the ±12 grid, the 6 dB labels, nodes, readout and span all still read (screens/800x500-*); no STOP. Raising `kMinHeight` stays Taylor's call (Risk 7).
+- **Fields** via `bindField` (drag, wheel, keys, double-click reset to `getParameterDefaults`, typed entry). Formats: range / threshold `fmtDb`; attack / release `fmtMs` = ParamText `msToText` (2 / 1 / 0 decimals, thresholds on the value as shown). **Threshold with Auto on** shows raw + 30 with the unit label "dB rel" (`unit.dbRel`, written by `setLabel` and unbound again when Auto goes off); typed entry opens at the shown value and takes the offset off before the clamp ("+6" → raw −24, probed).
+- **Gainless types:** the four fields and the toggle get `.off` (the `.field.off` hatch; a new `.tog.off` with the same hatch and dashed border), read "—", `aria-disabled`, and are inert (bindField's `state()` already refuses `.off`; the toggle click checks it). Never hidden.
+- **No band selected:** row 2 hides with row 1 under the hint (`#strip.empty .cell / .vr`, the existing policy); its fields reset to "—".
+- **Delete / re-create policy:** delete only disables the band and leaves every parameter, so it **leaves the dyn params too** (no change; comment on `deleteBand`). The empty-chip re-create keeps the stored settings, dyn included (the band-delete tooltip's promise). The **plot-click "fresh bell"** path, which already resets type / placement / bypass / Q, now also returns the four dyn sliders to their defaults and Auto to off, writing only those that differ (no automation from a band already at defaults; the bench's create rows start from neutral). Probed in the stub (`tools/create.js`, `tools/func.js`).
+- **Tooltips** (five: four fields + toggle), the Threshold one carries C4: "Listen plays what the detector hears."
+- **i18n.** en strings for the five tips, `label.dynamics`, `unit.dbRel`, `label.readoutDyn`. fr-lint lints sameAsEn copies for typography, so English placeholders failed it (T2 / T6 / T7 / G1): **fr is a Claude draft at `reviewed: false`** (Seuil auto, Seuil, Plage, Attaque, Relâchement, Dynamique; glossary forms), the two unit tokens sameAsEn. zh: glossary titles (自动阈值, 阈值, 范围, 起音, 释放, 动态) over the English bodies, at 'mt'. Wave 6 reviews / writes them; `i18n-states.json` and the ui-stub overrides are untouched (Wave 6).
+- **Width budget at the widest language:** nothing in row 2 is content-sized. Captions are nowrap in flex columns: the widest is fr "RELÂCHEMENT" 82 px in the 88 px Release column at 800; "AUTO THRESHOLD" 110 px in the 124 px toggle (6 px padding).
+
+### 5.2 Display
+
+- `bandDyn(b)` reads the packet's `dyn` (absent = unarmed).
+- **Span:** per armed, enabled, unbypassed band, the region between the static and the span responses, band pigment α 0.10 (`traceBetween`, NaN points above Nyquist left out). Reads both ways (Bell −9 cut, High Shelf +6 boost at the plateau; screens).
+- **Live:** the band line and wash use the live response when `liveSections` is present; `composeSum(..., live)` composes those bands from it. `live` is an optional 5th argument: absent = all static, the 0.11.0 call (G9 (b) calls it with 4 and still PASSES; its control 6 active-filter line is unchanged).
+- **Ring:** r + 4.5 px, 1 px, band pigment, solid at |liveDb| ≥ 0.1, dashed [2, 2] below.
+- **Readout:** "… · ±x dB dyn" from `dyn.liveDb` (signed, 1 decimal; "0.0 dB dyn" at rest), through the hidden `#readout-dyn` setLabel element (`label.readoutDyn`, `{db}` token, markup default with `data-i18n-vars`), whose text the canvas draws.
+- `onEqSections` doc comment rewritten to the W4 schema; one draw per frame unchanged.
+- **Response cache (added for cost):** `respCached` keeps each band's static and span responses while the rate, the frequency grid and every section number are unchanged; the live response is evaluated fresh (caching it measured slower). Informal headless reading (`tools/fps.js`: 1600 × 1000, 24 bands × 8 sections, Pre+Post frames and eqSections at 60 Hz, 5 s): frame callback median / p99
+
+| | before W5 | W5, no cache | W5, cache |
+|---|---|---|---|
+| 24 static bands | 1.8 / 2.2 ms | 1.8 / 2.2 | **1.0 / 1.3** |
+| 24 armed bands, live moving every frame | — | 4.0–4.2 / 5.0–5.6 | **2.1–2.2 / 3.1–3.7** |
+
+  Frame rate identical in every mode (285–290 frames / 5 s). The real-WKWebView E-fps row (static drag) is in the bench below; the armed-band row is E-dyn-fps (5.3).
+
+### Gates (`execute/w5/`)
+
+| Check | Result |
+|---|---|
+| render default / `--long` | **229 / 0**, 229 / 0 |
+| designer | 150 / 0 / 18 |
+| I1 | `sessions.sha` byte-identical to `w4/`; sessions 16 / 16 vs 0.5.0; XR-lid PASS; N1e HASH `6274ff9b5b0e488a`; params dump = golden |
+| G9 (b) | PASS (re-run after the cache change) |
+| check-i18n | ALL CHECKS PASS (49) |
+| fr-lint / zh-lint | CLEAN 0 / 0 findings |
+| check-ui-labels | ALL CHECKS PASSED |
+| boot-all-uis `--strict-tips` | rc 0; O-ParametricEQ aria 29 → 34, i18n 30 → 37; 0 dead bindings |
+| PN1 | PASS |
+| overflow probe (nowrap, every strip element) | 0 in all 24 shots; document scroll extent = viewport |
+| screenshots | `w5/screens/`, 2 sizes × en / fr / zh × gain / gainless / Auto / none (2x JPEG); each looked at |
+| editor bench Release `rel-1` (after the cache change, rebuilt) | 3.3 **ALL-PASS** / 4.1 ALL-PASS / 4.2 ALL-PASS; cold 297 ms; E-props / E-bind 316; E-fps rAF 17.0 / 19.0 ms, draw() 8 / 9 ms (W4: 17.0 / 20.0, 8 / 9); E-draw 7 / 9 ms |
+| editor bench Debug `--live` | 3.3 / 4.1 / 4.2 ALL-PASS; **0 assertions, 0 leak lines** |
+| lockstate | 0 before, 0 after both runs (both bench runs: the first, before the cache, also ALL-PASS) |
+
+### Visual notes for Taylor (not changed, flagged)
+
+1. **Selected + dynamic node:** the ink selection ring (r + 3, 1.2 px) and the pigment dyn ring (r + 4.5, 1 px) leave ~0.4 px between them, so a selected dynamic node reads as one heavy two-colour outline (crop at 4x: legible, but cramped). r + 5.5 for the dyn ring on the SELECTED node only would separate them; the spec says r + 4.5, so left as specified.
+2. The listen halo (r + 5 ± 2) sweeps over the dyn ring on a listened dynamic band.
+3. The node stays at the band's static gain (the parameter handle) while the live curve sits elsewhere: at −5 dB live a +3 dB bell's node floats ~8 dB above its drawn curve. Intended (the span fill joins them), but worth a look in the hands-on.
+4. The static curve of a band with a live response is not stroked; its shape shows only as the span fill's edge.
+5. Row 2 leaves the placement / actions columns empty (by design of the column map).
+6. fr / zh row 2 text and the "dB rel" / "dB dyn" tokens are W5 drafts (fr) and English (zh bodies, unit tokens) until Wave 6.
+
+### Not done here (by scope)
+
+4.3 (G9 live / span + control 7), 5.3 (E-dyn-* rows, 4 page mutants), Wave 6 (glossary, fr review, zh bodies, three i18n states appended last, overrides regen).

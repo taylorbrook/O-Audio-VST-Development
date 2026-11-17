@@ -13,8 +13,9 @@
    Copied to Source/ui/public/index.html during Stage 3.
 
    Window: 960 x 600 default, resizable 800 x 500 to 1600 x 1000, aspect free.
-   The layout REFLOWS (header 40 px and strip 76 px keep their heights; the
-   response display takes the rest). Deviation from ui-design-rules Rule 4 by
+   The layout REFLOWS (header 40 px and strip 129 px keep their heights; the
+   response display takes the rest). The strip was 76 px until 0.12.0 added
+   its second row, "Dynamics" (dynamic-eq W5, C5). Deviation from ui-design-rules Rule 4 by
    user decision.
 
    316 host parameters (196 v1 + 120 dyn since 0.12.0), all bound through the
@@ -60,7 +61,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   /* The CJK tail goes BEFORE the generic serif. */
   --serif: 'EB Garamond', 'Garamond', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
   --header-h: 40px;
-  --strip-h: 76px;
+  /* Strip (W5, C5): row 1 keeps its 76 px band (1 px rule + 75 px, the 45 px
+     cell row centred in it: 15 above, 15 below). Row 2 "Dynamics" is one more
+     45 px cell row, 8 px under row 1. 76 + 8 + 45 = 129. */
+  --strip-row: 45px;
+  --strip-gap: 8px;
+  --strip-h: 129px;
   --out-w: 124px;
   --edge: 16px;
 }
@@ -410,10 +416,41 @@ button { cursor: pointer; }
   grid-column: 1 / 3; grid-row: 3;
   position: relative;
   display: flex; align-items: center; gap: 8px;
-  padding: 0 var(--edge);
+  /* The bottom padding reserves row 2, so row 1 is centred in the same 75 px
+     content box it always had: its geometry relative to the strip top is the
+     0.11.0 one. */
+  padding: 0 var(--edge) calc(var(--strip-gap) + var(--strip-row));
   border-top: 1px solid var(--rule);
   background: linear-gradient(180deg, rgba(235, 217, 199, 0.72), rgba(232, 208, 184, 0.9));
   box-shadow: inset 0 1px 0 rgba(255, 248, 235, 0.7);
+}
+/* Row 2, Dynamics (C5). The SAME flex skeleton as row 1, item for item: the
+   band column (44), a rule, a Type-like cell (0 1 132, min 124), three
+   .cell.num (min 72 / 60 / 48), a Slope-like cell (0 1 100, min 88), a rule,
+   the placement width (136) and the actions width (102, margin-left auto).
+   Identical bases, limits and gaps give identical widths at every window
+   size, so every row 2 edge sits on a row 1 edge. The two trailing boxes are
+   empty spacers: change them with the placement / actions cells. Threshold
+   takes the Frequency column (72 px at 800 x 500: "-30.0 dB rel" is 67 px
+   with the row's 3 px field padding) and Range the Gain column (60: "-30.0
+   dB" is 53). Nothing in the row is content-sized, so no language moves it. */
+#dyn-row {
+  position: absolute; left: 0; right: 0; bottom: 15px; height: var(--strip-row);
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 var(--edge);
+}
+#dyn-row .spacer { flex: none; height: 1px; }
+#dyn-row .sp-band { width: 44px; }
+#dyn-row .sp-place { width: 136px; }
+#dyn-row .sp-actions { width: 102px; margin-left: auto; }
+#cell-dyn-head { flex: 0 1 132px; min-width: 124px; }
+#cell-dyn_threshold { min-width: 72px; } #cell-dyn_range { min-width: 60px; } #cell-dyn_attack { min-width: 48px; }
+#cell-dyn_release { flex: 0 1 100px; min-width: 88px; }
+#dyn-row .field { padding: 0 3px; }
+#btn-dyn-auto { width: 100%; min-width: 0; height: 28px; padding: 0 6px; }
+.tog.off, .tog.off[aria-pressed="true"] {
+  cursor: default; color: var(--ink-3); border-color: var(--rule); border-style: dashed; transform: none;
+  background: repeating-linear-gradient(135deg, rgba(139, 115, 85, 0.13) 0 2px, transparent 2px 6px), var(--paper-mid);
 }
 .cell { flex: none; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 #cell-type { flex: 0 1 132px; min-width: 124px; }
@@ -560,6 +597,9 @@ button { cursor: pointer; }
       <svg id="plate" viewBox="-300 -205 600 545" aria-hidden="true"></svg>
       <canvas id="curve" tabindex="0" data-i18n-aria="aria.response"
               aria-label="Frequency response. Click to add a band, drag a node for frequency and gain, scroll on a node for Q."></canvas>
+      <!-- The readout's dynamics token (5.2): never shown, the canvas draws its
+           text. A setLabel element so the word localizes with the page. -->
+      <span id="readout-dyn" hidden data-i18n="label.readoutDyn" data-i18n-vars='{"db":"−5.2"}'>−5.2 dB dyn</span>
     </div>
     <div id="legend">
       <!-- 24 chips, built by the script -->
@@ -621,6 +661,25 @@ button { cursor: pointer; }
         <button type="button" class="ibtn del" id="btn-delete" data-i18n-aria="band-delete" aria-label="Delete band"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
       </div>
     </div>
+    <!-- Row 2, Dynamics (0.12.0, C5): the band's five dyn_ parameters. Disabled
+         (hatched), never hidden, on the gainless types, like the Gain field. -->
+    <div id="dyn-row">
+      <div class="spacer sp-band" aria-hidden="true"></div>
+      <i class="vr"></i>
+      <div class="cell" id="cell-dyn-head"><span class="cap" data-i18n="label.dynamics">Dynamics</span>
+        <button type="button" class="tog" id="btn-dyn-auto" aria-pressed="false" data-i18n="dyn-auto" data-i18n-aria="dyn-auto" aria-label="Auto threshold">Auto threshold</button></div>
+      <div class="cell num" id="cell-dyn_threshold"><span class="cap" data-i18n="dyn-threshold">Threshold</span>
+        <div class="field" id="field-dyn_threshold" tabindex="0" role="slider" data-i18n-aria="dyn-threshold" aria-label="Threshold"><span class="fv">&#8212;</span><span class="u"></span></div></div>
+      <div class="cell num" id="cell-dyn_range"><span class="cap" data-i18n="dyn-range">Range</span>
+        <div class="field" id="field-dyn_range" tabindex="0" role="slider" data-i18n-aria="dyn-range" aria-label="Range"><span class="fv">&#8212;</span><span class="u"></span></div></div>
+      <div class="cell num" id="cell-dyn_attack"><span class="cap" data-i18n="dyn-attack">Attack</span>
+        <div class="field" id="field-dyn_attack" tabindex="0" role="slider" data-i18n-aria="dyn-attack" aria-label="Attack"><span class="fv">&#8212;</span><span class="u"></span></div></div>
+      <div class="cell" id="cell-dyn_release"><span class="cap" data-i18n="dyn-release">Release</span>
+        <div class="field" id="field-dyn_release" tabindex="0" role="slider" data-i18n-aria="dyn-release" aria-label="Release"><span class="fv">&#8212;</span><span class="u"></span></div></div>
+      <i class="vr"></i>
+      <div class="spacer sp-place" aria-hidden="true"></div>
+      <div class="spacer sp-actions" aria-hidden="true"></div>
+    </div>
     <div id="strip-hint" data-i18n="label.stripHint">Click the display to add a band</div>
     <div id="grip" role="separator" data-i18n-aria="resize" aria-label="Resize"></div>
   </section>
@@ -645,10 +704,13 @@ const KNOB_IDS = ['output_gain', 'gain_scale'];   // Family A knobs
 const BAND_SLIDERS = ['freq', 'gain', 'q'];       // WebSliderRelay per band
 const BAND_TOGGLES = ['enabled', 'bypass'];       // WebToggleButtonRelay per band
 const BAND_COMBOS  = ['type', 'slope', 'placement'];   // WebComboBoxRelay per band
-// dynamic-eq (0.12.0, hint 2): bound so every relay has its state; the strip
-// row that edits them is Wave 5.
+// dynamic-eq (0.12.0, hint 2): edited by the strip's second row, "Dynamics".
 const DYN_SLIDERS  = ['dyn_range', 'dyn_threshold', 'dyn_attack', 'dyn_release'];   // WebSliderRelay per band
 const DYN_TOGGLES  = ['dyn_auto'];                                                  // WebToggleButtonRelay per band
+// Auto threshold On reads the threshold relative to the band's average:
+// shown = raw + 30 ("rel"), as the host text does (ParamText.h dynThreshold).
+const DYN_REL_OFFSET_DB = 30;
+const DYN_RING_LIVE_DB  = 0.1;    // node ring solid at |liveDb| >= this, dashed below
 
 const MINUS = '−';
 
@@ -657,8 +719,10 @@ const FORMAT = {
     output_gain: (v) => `${signed(v, 1)} dB`,
     gain_scale:  (v) => `${v.toFixed(0)} %`,
 };
-// Strip fields: [number, unit] so the unit can sit in its own span.
-const FIELD_FORMAT = { freq: fmtHz, gain: fmtDb, q: fmtQ };
+// Strip fields: [number, unit] so the unit can sit in its own span. The
+// threshold's "dB rel" unit is a label (paintField writes it with setLabel).
+const FIELD_FORMAT = { freq: fmtHz, gain: fmtDb, q: fmtQ,
+                       dyn_range: fmtDb, dyn_threshold: fmtDb, dyn_attack: fmtMs, dyn_release: fmtMs };
 
 // Which bNN_type choices use gain / slope (parameter-spec.md, choice order:
 // Bell, Low Shelf, High Shelf, Low Cut, High Cut, Notch, Band Pass, Tilt Shelf).
@@ -727,8 +791,14 @@ let resizeNative      = null;
 // Response display
 let curveEl = null, curveCtx = null;
 let plotW = 0, plotH = 0, canvasW = 0, canvasH = 0;
-const bandPackets = new Array(NB + 1).fill(null);   // [band] -> { sections, onePoles, active } from eqSections
+const bandPackets = new Array(NB + 1).fill(null);   // [band] -> { sections, onePoles, active, dyn? ... } from eqSections
 let displaySampleRate = 0;        // from eqSections; 0 = no curve data yet
+// draw()'s evaluated static and span responses, per band, kept while the
+// rate, the frequency grid and the section numbers are unchanged (respCached).
+// A dynamic band re-sends its packet at up to 60 Hz while only its live
+// sections move: its static and span curves are then reused. The live curve is
+// never cached (it misses every frame, and caching it measured slower).
+const respCache = new Map();
 let analyzerPre = null, analyzerPost = null;         // 256 dBFS points (span p: 10 x 3000^(p/256) Hz), NaN above Nyquist
 let renderQueued = false;
 let pulseRaf = 0;
@@ -768,6 +838,11 @@ function fmtHz(v) {
          : v >= 99.95 ? [v.toFixed(0), 'Hz'] : [v.toFixed(1), 'Hz'];
 }
 function fmtQ(v) { return [v >= 9.995 ? v.toFixed(1) : v >= 0.0995 ? v.toFixed(2) : v.toFixed(3), '']; }
+// Attack / release, as the host text (ParamText.h msToText): 2 decimals below
+// 1 ms, 1 below 100 ms, 0 above, each threshold taken on the value AS SHOWN.
+function fmtMs(v) {
+    return [+v.toFixed(2) < 1 ? v.toFixed(2) : +v.toFixed(1) < 100 ? v.toFixed(1) : v.toFixed(0), 'ms'];
+}
 function joinUnit(a) { return a[1] ? a[0] + ' ' + a[1] : a[0]; }
 
 // ── Parameter access ────────────────────────────────────────────────────────
@@ -1042,8 +1117,9 @@ function bindBandStates(juce) {
 
 // ── Typed value entry ───────────────────────────────────────────────────────
 // Accepts "2500", "2.5k", "2,5 k", a typographic minus. Clamped by the live
-// relay properties.
-function parseEntry(st, text) {
+// relay properties. offset: what the field adds to the raw value for display
+// (the relative threshold's +30), taken off the typed value before the clamp.
+function parseEntry(st, text, offset = 0) {
     const s = String(text).trim().toLowerCase().replace(/−/g, '-').replace(',', '.');
     // Exponent forms ("1e9", "2.5e3") parse too, so a huge or tiny typed
     // value clamps to the range end instead of reading only its leading digits.
@@ -1051,20 +1127,22 @@ function parseEntry(st, text) {
     if (!m) return null;
     let v = parseFloat(m[1]);
     if (m[2]) v *= 1000;
+    v -= offset;
     if (!Number.isFinite(v)) return null;
     const p = st.properties;
     return clamp(v, p.start, p.end);
 }
 
 // labelId: the element whose accessible name also names the entry field.
-function beginEdit(el, st, repaint, labelId) {
+// offset: as parseEntry's; the entry opens at the value as the field shows it.
+function beginEdit(el, st, repaint, labelId, offset = 0) {
     if (editing || !el || !st || el.classList.contains('off')) return;
 
     const input = document.createElement('input');
     input.type = 'text';
     input.spellcheck = false;
     input.autocomplete = 'off';
-    input.value = String(+st.getScaledValue().toPrecision(5));
+    input.value = String(+(st.getScaledValue() + offset).toPrecision(5));
     input.setAttribute('aria-labelledby', labelId || el.id);
     el.dataset.editing = '1';
     el.appendChild(input);
@@ -1086,7 +1164,7 @@ function beginEdit(el, st, repaint, labelId) {
         editing = null;
         document.removeEventListener('pointerdown', onOutsidePointer, true);
         if (commit) {
-            const v = parseEntry(st, input.value);
+            const v = parseEntry(st, input.value, offset);
             if (v !== null) writeScaled(st, v);
         }
         delete el.dataset.editing;
@@ -1166,7 +1244,7 @@ function bindField(key) {
         // that a double-click can reset instead (v1-ui.yaml open question).
         if (e && e.type === 'pointerup') {
             clearTimeout(clickTimer);
-            clickTimer = setTimeout(() => beginEdit(el, d.st, null), ENTRY_CLICK_MS);
+            clickTimer = setTimeout(() => beginEdit(el, d.st, null, undefined, fieldOffset(key)), ENTRY_CLICK_MS);
         }
     };
 
@@ -1207,7 +1285,7 @@ function bindField(key) {
         let dir = 0;
         if (e.key === 'ArrowUp' || e.key === 'ArrowRight') dir = 1;
         else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') dir = -1;
-        else if (e.key === 'Enter') { e.preventDefault(); beginEdit(el, st, null); return; }
+        else if (e.key === 'Enter') { e.preventDefault(); beginEdit(el, st, null, undefined, fieldOffset(key)); return; }
         else return;
         e.preventDefault();
         wheelEnd(st);
@@ -1215,6 +1293,23 @@ function bindField(key) {
         fieldNudge(st, dir * (e.shiftKey ? 0.6 : 3));
         st.sliderDragEnded();
     });
+}
+
+// What a field adds to the raw value for display: the relative threshold's
+// +30 while the selected band's Auto threshold is on, else 0.
+function fieldOffset(key) {
+    const b = selectedBand();
+    return key === 'dyn_threshold' && b && bandBool(b, 'dyn_auto') ? DYN_REL_OFFSET_DB : 0;
+}
+
+// The unit span: plain text, except the relative threshold's "dB rel", which
+// is a label (setLabel, so it localizes). Its binding is dropped when the
+// field goes back to a plain unit, or a language change would rewrite it.
+function paintUnit(u, text, rel) {
+    if (!u) return;
+    if (rel) { setLabel(u, 'unit.dbRel'); return; }
+    if (u.dataset.i18n) { delete u.dataset.i18n; delete u.dataset.i18nVars; delete u.dataset.label; }
+    u.textContent = text;
 }
 
 function paintField(key, st, enabled) {
@@ -1226,14 +1321,15 @@ function paintField(key, st, enabled) {
     const fv = el.querySelector('.fv'), u = el.querySelector('.u');
     if (!enabled || !st) {
         if (fv) fv.textContent = '—';
-        if (u) u.textContent = '';
+        paintUnit(u, '', false);
         el.removeAttribute('aria-valuetext');
         return;
     }
-    const parts = FIELD_FORMAT[key](st.getScaledValue());
+    const offset = fieldOffset(key);
+    const parts = FIELD_FORMAT[key](st.getScaledValue() + offset);
     if (fv) fv.textContent = parts[0];
-    if (u) u.textContent = parts[1];
-    el.setAttribute('aria-valuetext', joinUnit(parts));
+    paintUnit(u, parts[1], offset !== 0);
+    el.setAttribute('aria-valuetext', joinUnit([parts[0], u ? u.textContent : parts[1]]));
 }
 
 // ── Strip selects, segments, buttons ────────────────────────────────────────
@@ -1268,6 +1364,15 @@ function typeLabelers() {
 
 function initStrip() {
     BAND_SLIDERS.forEach(bindField);
+    DYN_SLIDERS.forEach(bindField);
+    // Auto threshold: inert (and drawn hatched) on the gainless types, as the
+    // dyn fields are; render() keeps the class current.
+    $('btn-dyn-auto').addEventListener('click', (e) => {
+        const b = selectedBand();
+        if (!b || e.currentTarget.classList.contains('off')) return;
+        const st = toggleState[bid(b, 'dyn_auto')];
+        st.setValue(!st.getValue());
+    });
 
     $('combo-type').addEventListener('change', (e) => {
         const b = selectedBand();
@@ -1372,6 +1477,17 @@ function createBand(b, freq, gain) {
         if (qDef !== null) writeScaled(sliderState[bid(b, 'q')], qDef);
         writeScaled(sliderState[bid(b, 'freq')], freq);
         writeScaled(sliderState[bid(b, 'gain')], gain);
+        // A fresh bell is a static bell: its dynamics go back to their
+        // defaults, as its type, placement, bypass and Q do above. Written
+        // only where they differ, so a band already at the defaults sends no
+        // automation. (The empty-chip path keeps them, with the rest of the
+        // band's stored settings; delete never touches them.)
+        for (const k of DYN_SLIDERS) {
+            const st = sliderState[bid(b, k)], def = defaultOf(bid(b, k));
+            if (st && def !== null && st.getScaledValue() !== def) writeScaled(st, def);
+        }
+        const autoSt = toggleState[bid(b, 'dyn_auto')];
+        if (autoSt && autoSt.getValue()) autoSt.setValue(false);
     }
     toggleState[bid(b, 'enabled')].setValue(true);
     ui.createdAt = performance.now();
@@ -1380,6 +1496,8 @@ function createBand(b, freq, gain) {
     return b;
 }
 
+// Delete only disables the band: every one of its parameters, the five dyn_
+// ones included, keeps its value (the band-delete tooltip says so).
 function deleteBand(b) {
     if (!b || !bandOn(b)) return;
     toggleState[bid(b, 'enabled')].setValue(false);
@@ -1446,6 +1564,17 @@ function render() {
         paintSegment('seg-placement', bandChoice(s, 'placement'));
         $('btn-band-bypass').setAttribute('aria-pressed', bandBool(s, 'bypass') ? 'true' : 'false');
         $('btn-listen').setAttribute('aria-pressed', ui.latch === s ? 'true' : 'false');
+
+        // Row 2, Dynamics: the gain types only, like the Gain field (D-DYN-5).
+        for (const k of DYN_SLIDERS) paintField(k, sliderState[bid(s, k)], hasGain);
+        const auto = $('btn-dyn-auto');
+        auto.classList.toggle('off', !hasGain);
+        auto.setAttribute('aria-disabled', hasGain ? 'false' : 'true');
+        auto.setAttribute('aria-pressed', hasGain && bandBool(s, 'dyn_auto') ? 'true' : 'false');
+    } else {
+        // No band: row 2 is hidden with row 1 (#strip.empty); its fields read "—".
+        for (const k of DYN_SLIDERS) paintField(k, null, true);
+        $('btn-dyn-auto').setAttribute('aria-pressed', 'false');
     }
 
     const chips = $('chips').children;
@@ -1545,6 +1674,28 @@ function evalBand(packet, freqs, re, im) {
     }
 }
 
+// evalBand through respCache: the cached response when the rate, the grid and
+// every section number are the same as last time, else a fresh evaluation.
+// The returned arrays are read only by their callers.
+function sameNums(a, b) {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        const x = a[i], y = b[i];
+        if (Array.isArray(x) ? !sameNums(x, y) : x !== y) return false;
+    }
+    return true;
+}
+function respCached(b, kind, sections, onePoles, freqs) {
+    const key = kind + b, c = respCache.get(key);
+    if (c && c.rate === displaySampleRate && sameNums(c.freqs, freqs)
+          && sameNums(c.sections, sections) && sameNums(c.onePoles, onePoles)) return c.R;
+    const n = freqs.length, R = { re: new Float64Array(n), im: new Float64Array(n) };
+    evalBand({ sections, onePoles }, freqs, R.re, R.im);
+    respCache.set(key, { rate: displaySampleRate, freqs, sections, onePoles, R });
+    return R;
+}
+
 function magDb(re, im) {
     const m2 = re * re + im * im;
     if (Number.isNaN(m2)) return NaN;                 // above Nyquist: not drawn
@@ -1560,11 +1711,16 @@ function magDb(re, im) {
 // layout the engine runs every band as Stereo whatever its placement parameter
 // says (BandParams.h effectivePlacement), and a relay-composed curve was off by
 // up to 59.5 dB there (RESEARCH-3.2 finding 3; gate tests/g9b control 5).
-function composeSum(bands, responses, n, view) {
+//
+// live (optional): band -> its LIVE response (the packet's liveSections, the
+// dynamic band at its current offset). A band with one is composed from it,
+// so the summed curve is what the engine plays now; without it, the static
+// response. Absent map = every band static (the 0.11.0 call).
+function composeSum(bands, responses, n, view, live) {
     const out = new Float64Array(n);
     const run = [];
     for (const b of bands) {
-        const pk = bandPackets[b], R = responses.get(b);
+        const pk = bandPackets[b], R = (live && live.get(b)) || responses.get(b);
         if (pk && pk.active && R) run.push([R, Number(pk.placement) || 0]);
     }
     for (let i = 0; i < n; i++) {
@@ -1661,6 +1817,20 @@ function tracePath(cx, xs, ys, closeY) {
     return open;
 }
 
+// The region between two curves on the same x grid: along ya, back along yb.
+// Points where either is NaN (above Nyquist) are left out.
+function traceBetween(cx, xs, ya, yb) {
+    const idx = [];
+    for (let i = 0; i < xs.length; i++) if (!Number.isNaN(ya[i]) && !Number.isNaN(yb[i])) idx.push(i);
+    if (idx.length < 2) return false;
+    cx.beginPath();
+    cx.moveTo(xs[idx[0]], ya[idx[0]]);
+    for (let j = 1; j < idx.length; j++) cx.lineTo(xs[idx[j]], ya[idx[j]]);
+    for (let j = idx.length - 1; j >= 0; j--) cx.lineTo(xs[idx[j]], yb[idx[j]]);
+    cx.closePath();
+    return true;
+}
+
 function drawAnalyzerTrace(cx, data, fillTop, lineAlpha, dashed) {
     if (!data || data.length < 2) return;
     const n = data.length, xs = new Array(n), ys = new Array(n), bottom = PLOT_MARGIN.t + plotH;
@@ -1694,6 +1864,13 @@ function drawNode(cx, b, t) {
         cx.stroke(); cx.setLineDash([]);
     }
     if (sel) { cx.strokeStyle = '#3C2F2F'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(x, y, r + 3, 0, 6.2832); cx.stroke(); }
+    const dyn = bandDyn(b);
+    if (dyn) {                                  // dynamic band: pigment ring, solid while the offset moves the band
+        cx.strokeStyle = c; cx.lineWidth = 1;
+        cx.beginPath(); cx.arc(x, y, r + 4.5, 0, 6.2832);
+        if (!(Math.abs(dyn.liveDb) >= DYN_RING_LIVE_DB)) cx.setLineDash([2, 2]);
+        cx.stroke(); cx.setLineDash([]);
+    }
     cx.beginPath(); cx.arc(x, y, r, 0, 6.2832);
     if (byp) {
         cx.fillStyle = '#FAF0E6'; cx.fill();
@@ -1716,14 +1893,31 @@ function drawNode(cx, b, t) {
     }
 }
 
+// The band's dynamics from its C++ packet: { armed, rangeDb, liveDb, auto }
+// with a finite liveDb, or null when the band is not armed (absent `dyn` =
+// unarmed; DisplayModel decides, from the parameters, transport or not).
+function bandDyn(b) {
+    const pk = bandPackets[b], d = pk && pk.dyn;
+    if (!d || !d.armed) return null;
+    const live = Number(d.liveDb);
+    return { armed: true, rangeDb: Number(d.rangeDb) || 0, liveDb: Number.isFinite(live) ? live : 0, auto: !!d.auto };
+}
+
 // Hover / drag readout, clamped inside the plot. Numbers, units and channel
-// letters only, so nothing in it needs a translation.
+// letters, plus a dynamic band's "±x dB dyn": that token is the hidden
+// #readout-dyn label (setLabel), so its word localizes with the page.
 function drawReadout(cx, b) {
     const [x, y] = nodePos(b), type = bandChoice(b, 'type'), placement = bandChoice(b, 'placement');
     const parts = [joinUnit(fmtHz(bandValue(b, 'freq')))];
     if (TYPE_HAS_GAIN[type]) parts.push(joinUnit(fmtDb(bandValue(b, 'gain'))));
     parts.push('Q ' + fmtQ(bandValue(b, 'q'))[0]);
     if (placement) parts.push(PLACE_GLYPH[placement]);
+    const dyn = bandDyn(b), tok = $('readout-dyn');
+    if (dyn && tok) {
+        const db = signed(dyn.liveDb, 1);
+        if (tok.dataset.db !== db) { tok.dataset.db = db; setLabel(tok, 'label.readoutDyn', { db }); }
+        parts.push(tok.textContent);
+    }
     const s = parts.join('  ·  ');
     cx.font = canvasFont(11.5);
     const tw = cx.measureText(s).width + 14, th = 20, M = PLOT_MARGIN;
@@ -1765,24 +1959,40 @@ function draw() {
 
         // Every band the page draws (relay-enabled) plus every band the engine
         // runs (packet active): the two differ for one tick after an enable edit.
-        const responses = new Map(), running = [];
+        // Dynamic bands (5.2) add two more evaluations of the same closed
+        // forms: the SPAN (static gain + effective range, the far end of the
+        // band's travel) and, while the offset is past DisplayModel's floor,
+        // the LIVE response. Packet arrays only, as for the static curve.
+        const responses = new Map(), live = new Map(), span = new Map(), running = [];
         for (let b = 1; b <= NB; b++) {
             const pk = bandPackets[b];
             if (pk && pk.active) running.push(b);
             if (!pk || !(pk.active || bands.includes(b))) continue;
-            const R = { re: new Float64Array(n), im: new Float64Array(n) };
-            evalBand(pk, freqs, R.re, R.im);
-            responses.set(b, R);
+            responses.set(b, respCached(b, 's', pk.sections, pk.onePoles, freqs));
+            if (!bandDyn(b)) continue;
+            if (Array.isArray(pk.liveSections)) {   // moves with every packet: evaluated fresh, never cached
+                const L = { re: new Float64Array(n), im: new Float64Array(n) };
+                evalBand({ sections: pk.liveSections, onePoles: pk.liveOnePoles }, freqs, L.re, L.im);
+                live.set(b, L);
+            }
+            if (Array.isArray(pk.spanSections) && bands.includes(b)) span.set(b, respCached(b, 'p', pk.spanSections, pk.spanOnePoles, freqs));
         }
 
         const y0 = gy(0);
         const order = bands.slice().sort((a, b) => (a === ui.selected) - (b === ui.selected));
         for (const b of order) {                // per-band watercolour wash + pigment line
-            const R = responses.get(b);
-            if (!R) continue;
+            const S = responses.get(b);
+            if (!S) continue;
+            const R = live.get(b) || S;           // the band curve plays the live response when there is one
             const c = pigment(b), sel = b === ui.selected, byp = bandBool(b, 'bypass');
             const ys = new Array(n);
             for (let i = 0; i < n; i++) ys[i] = lim(gy(magDb(R.re[i], R.im[i])));
+            const SP = span.get(b);
+            if (SP && !byp) {                   // span: static to static + range, pigment wash
+                const ya = new Array(n), yb = new Array(n);
+                for (let i = 0; i < n; i++) { ya[i] = lim(gy(magDb(S.re[i], S.im[i]))); yb[i] = lim(gy(magDb(SP.re[i], SP.im[i]))); }
+                if (traceBetween(cx, xs, ya, yb)) { cx.fillStyle = rgba(c, 0.10); cx.fill(); }
+            }
             if (ui.listen === b) {
                 const xc = fx(clamp(bandValue(b, 'freq'), AXIS_FMIN, AXIS_FMAX));
                 const hw = clamp(plotW * 0.11 / Math.sqrt(Math.max(bandValue(b, 'q'), 1e-3)), 14, plotW * 0.3);
@@ -1803,8 +2013,9 @@ function draw() {
 
         // Summed response: ink, with a soft bleed under the line. Flat and
         // dashed while the plugin is bypassed. The bands and placements are the
-        // engine's (composeSum reads the packets), not the relays'.
-        const sum = composeSum(globalBypass ? [] : running, responses, n, sumView());
+        // engine's (composeSum reads the packets), not the relays'. A dynamic
+        // band enters at its live response when it has one.
+        const sum = composeSum(globalBypass ? [] : running, responses, n, sumView(), live);
         const ys = new Array(n);
         for (let i = 0; i < n; i++) ys[i] = lim(gy(sum[i]));
         cx.lineJoin = 'round'; cx.lineCap = 'round';
@@ -2162,10 +2373,22 @@ function initDisplay() {
 }
 
 // ── C++ -> page events: section parameters and analyzer frames ──────────────
-// eqSections payload (see PluginEditor timerCallback):
+// eqSections payload (see PluginEditor timerCallback, DisplayModel packetFor):
 //   { sampleRate, bands: [{ band (1-based), type, placement, active,
 //                           sections: [[g, k, mL, mB, mH] ...],
-//                           onePoles: [[G, cL, cH] ...] } ...] }
+//                           onePoles: [[G, cL, cH] ...],
+//     -- only while the band is dynamic (armed), after the six keys above: --
+//                           dyn: { armed: true, rangeDb, liveDb, auto },
+//                           spanSections: [...], spanOnePoles: [...],
+//                           liveSections: [...], liveOnePoles: [...] } ...] }
+//   An unarmed band's packet is the 0.11.0 one byte for byte: no `dyn` key
+//   (absent = unarmed, never `armed: false`). rangeDb is the EFFECTIVE range
+//   (range x gain scale / 100), the span's offset; liveDb the engine's latest
+//   published offset (0 at rest; the node ring is solid at |liveDb| >= 0.1).
+//   span* is the band at static gain + rangeDb; live* the band at static gain
+//   + liveDb, sent only while |liveDb| >= 0.05. Both have the shape of
+//   sections / onePoles, so evalBand reads them as they are. A packet replaces
+//   the band's previous one whole: live keys that vanish drop the live curve.
 function onEqSections(payload) {
     const data = typeof payload === 'string' ? JSON.parse(payload) : payload;
     if (!data) return;

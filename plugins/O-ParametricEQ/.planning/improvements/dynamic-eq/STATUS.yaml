@@ -1,7 +1,7 @@
 milestone: dynamic-eq
 description: Add dynamic EQ to bell and shelf bands using the reserved hint-2 parameters (bNN_dyn_range, bNN_dyn_threshold, bNN_dyn_auto)
 created: 2026-11-17T00:00:00Z
-lastActivity: 2026-11-17T15:30:00Z
+lastActivity: 2026-11-17T17:00:00Z
 phases:
   discuss:
     status: complete
@@ -22,6 +22,8 @@ phases:
     wavesDone: [0, 1, 3]
     wave2TasksDone: [2.1, 2.2, 2.3, 2.4, 2.5]
     wave4TasksDone: [4.1, 4.2]
+    wave5TasksDone: [5.1, 5.2]
+    stripHeightPx: 129
     openFindings: "none (re-arm onset scored as detector motion, DY-xga, Taylor call 2026-11-17)"
     deadbandDb: 0.02
     g10: "G10j 17.43 %, G10k 3.375 %, G10l 1.237 % (G10a 2.789 %)"

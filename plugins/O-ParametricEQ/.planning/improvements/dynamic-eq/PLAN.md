@@ -219,7 +219,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - Row 2 is **disabled (hatched `.off`), not hidden**, for Low Cut / High Cut / Notch / Band Pass, matching the `cell-gain` policy. It shows "—" when no band is selected.
 - Content-sized boxes are pinned at the widest language (`pattern_language_width_pins_content_sized_boxes_move`).
 - Tooltips for the five fields, including C4's "Listen plays what the detector hears".
-**Verification:** [ ] Headless screenshots at 800 × 500 and 960 × 600 in en / fr / zh, gain type and gainless type, reviewed for alignment with row 1's cell edges. [ ] No horizontal overflow (`scrollWidth` with `nowrap` probe, `pattern_scrollwidth_fit_gate_misses_wrapped_caption`).
+**Verification:** [x] Headless screenshots at 800 × 500 and 960 × 600 in en / fr / zh, gain type and gainless type, reviewed for alignment with row 1's cell edges (execute/w5/screens/; every row 2 edge on a row 1 edge, 0 px, 800 … 1600 px wide). [x] No horizontal overflow (`scrollWidth` with `nowrap` probe, `pattern_scrollwidth_fit_gate_misses_wrapped_caption`): 0 in all 24 shots.
 **Dependencies:** 4.2 · **Effort:** Large
 
 #### Task 5.2: Display span, live curve, node ring, readout
@@ -230,7 +230,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - `drawReadout` appends "±x dB dyn".
 - The payload doc comment above `onEqSections` is updated.
 - One draw per frame is kept (3.3 deviation).
-**Verification:** [ ] E-fps unchanged within the 3.3 gate with 24 armed bands moving. [ ] Visual check: the span reads in both directions (cut / boost) and at the shelf plateau.
+**Verification:** [x] E-fps unchanged within the 3.3 gate with 24 armed bands moving (informal headless reading in W5: frame rate unchanged, frame cost 1.8 → 4.2 ms median; the formal row is E-dyn-fps, 5.3). [x] Visual check: the span reads in both directions (cut / boost) and at the shelf plateau.
 **Dependencies:** 4.1, 5.1 · **Effort:** Medium
 
 #### Task 5.3: Editor bench rows
