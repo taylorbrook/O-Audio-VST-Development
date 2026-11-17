@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
-    "version": { "type": "string", "const": "1.0.0" },
+    "version": { "type": "string", "const": "1.1.0" },
     "generated": { "type": "string", "format": "date-time" },
     "documents": {
       "type": "array",
@@ -41,7 +41,7 @@
         "summary": { "type": "string", "minLength": 10, "maxLength": 500 },
         "domain": {
           "type": "string",
-          "enum": ["dsp", "ui", "architecture", "tooling", "market-research", "ml", "spatial-audio", "cross-platform"]
+          "enum": ["dsp", "ui", "architecture", "tooling", "market-research", "ml", "spatial-audio", "cross-platform", "licensing", "ci", "testing", "i18n", "accessibility", "host-quirks"]
         },
         "type": {
           "type": "string",
@@ -62,6 +62,36 @@
           "type": "array",
           "items": { "type": "string", "enum": ["dsp", "ui", "build", "research"] },
           "minItems": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": ["current", "needs-fix", "as-built-noted", "plan-unbuilt", "stale", "historical", "snapshot", "superseded"],
+          "description": "Content status; optional, absent means current (discovery excludes needs-fix and superseded)"
+        },
+        "superseded_by": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^research/[^\\s]+\\.md$" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Research docs that replace this one (repo-relative research/*.md paths)"
+        },
+        "stale_reason": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 300,
+          "description": "One-sentence reason the doc is stale, historical, superseded or needs a fix"
+        },
+        "plugins": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^O-[A-Za-z][A-Za-z0-9]*$" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Plugins this doc is specifically about (PLUGINS.md names, e.g. O-ParametricEQ)"
+        },
+        "promoted_from": {
+          "type": "string",
+          "pattern": "^[^@\\s]+@[0-9a-f]{7,40}$",
+          "description": "Source path and commit the doc was promoted from (path@sha)"
         }
       }
     }
