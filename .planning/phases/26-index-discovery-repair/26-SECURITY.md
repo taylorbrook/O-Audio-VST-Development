@@ -1,0 +1,113 @@
+---
+phase: "26"
+slug: "index-discovery-repair"
+status: verified
+# threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
+threats_open: 0
+asvs_level: 1
+created: "2026-11-17"
+---
+
+# Phase 26 — Security
+
+> Per-phase security contract: threat register, accepted risks, and audit trail.
+> Register authored at plan time (seven `<threat_model>` blocks). Verified after execution by `gsd-security-auditor` against the code, live runs and commit history. `block_on: high`.
+
+---
+
+## Trust Boundaries
+
+| Boundary | Description | Data Crossing |
+|----------|-------------|---------------|
+| `research/*.md` → stage-agent prompts | Doc frontmatter and one body section are injected into agent prompts by `inject-context.py` | Doc text, including code samples that may be wrong (the 17 `needs-fix` docs) |
+| Doc frontmatter → Python tooling | YAML frontmatter is parsed by the validator, generator, discovery and injection | Untrusted-shape YAML; parsed with `yaml.safe_load` only |
+| Hook input path → validator / regeneration hook | Claude Code hooks pass an edited file path | File paths; guarded so only `<root>/research/` triggers work |
+| CLI flags → real tree | `verify-freshness.py --all`, the corpus check and its self-test could write to tracked files | Write access to `research/` and `.claude/` |
+| Shared checkout → commits | Two sessions share `.git/index` and HEAD | Another session's staged changes |
+
+---
+
+## Threat Register
+
+File key: RF `.claude/scripts/research_frontmatter.py` · VAL `.claude/hooks/validators/validate-research-frontmatter.py` · GEN `.claude/scripts/generate-resource-index.py` · REGEN `.claude/hooks/regenerate-manifest.py` · DISC `.claude/scripts/discover-resources.py` · INJ `.claude/scripts/inject-context.py` · VF `.claude/scripts/verify-freshness.py` · CC `.claude/scripts/check-research-corpus.sh` · BASE `.claude/scripts/fixtures/research-validator-baseline.txt` · TVF `.claude/scripts/tests/test-verify-freshness.sh`
+
+| Threat ID | Category | Component | Severity | Disposition | Mitigation (evidence) | Status |
+|-----------|----------|-----------|----------|-------------|-----------------------|--------|
+| T-26-01 | Elevation of Privilege | `parse_frontmatter_text` | medium | mitigate | RF:56 `yaml.safe_load`; no `yaml.load(`, `unsafe_load`, `full_load` or `Loader=` in any phase Python file; VAL:73 and GEN:66 go through RF | closed |
+| T-26-02 | Tampering | `is_research_doc_path` guards | medium | mitigate | RF:162-170 resolves before `is_relative_to`; used at VAL:117, REGEN:45; `..` traversal and `.planning/research` paths return False; CHECK 2 | closed |
+| T-26-03 | Denial of Service | Generator whole-index abort | high | mitigate | GEN:137-144 validates per doc, skips and names bad docs; CHECK 4 | closed |
+| T-26-04 | Repudiation | `regenerate-manifest` stderr | medium | mitigate | REGEN:51-67 captures output, forwards lines naming the edited doc, prints exception type, exits 0 | closed |
+| T-26-05 | Denial of Service | Validator exit 2 on other trees | medium | mitigate | VAL:36 `EXIT_INVALID = 2` and root guard VAL:116-117 landed together in cfd69eb8; CHECK 2 confirms silence outside root and firing inside | closed |
+| T-26-06 | Tampering | Category 1 docs → prompts | high | mitigate | Fence commits fca724f8, c9817aab, 16a5be22, 335d66a0 all precede 56eaa053 (discovery re-enable); 17 docs carry one `status: needs-fix` line | closed |
+| T-26-07 | Tampering | Shared-checkout commits (26-02) | high | mitigate | Each of the 3 commits changes exactly 5 declared docs | closed |
+| T-26-08 | Tampering | Doc bytes | medium | mitigate | Numstat 1/1 for 4 docs, 1/0 for 11; only status lines changed; no CRLF | closed |
+| T-26-09 | Tampering | O-Contrabass doc becomes indexable | high | mitigate | 335d66a0 adds `domain`, slug keywords and `status: needs-fix` in one commit | closed |
+| T-26-10 | Tampering | Summary rewrite | low | mitigate | db8cdb46 changes 2 frontmatter lines, no body; summary matches 26-03-PLAN.md:74 | closed |
+| T-26-11 | Tampering | `verify-freshness --all` | high | mitigate | VF:311-313 refuses on raw args, :58-63 abbreviations, :317-319 after parsing, :246-249 empty list; TVF covers 11 orderings | closed |
+| T-26-12 | Repudiation | Baseline laundering | medium | mitigate | CC:375-408 fails on unlisted failure, listed-but-passing, missing path, duplicate, unsorted; BASE header "MAY ONLY SHRINK"; self-test S1, S2 | closed |
+| T-26-13 | Tampering | Corpus-check scratch writes | medium | mitigate | CC:120-128 `mktemp -d` + `trap cleanup EXIT`; CHECKs 4 and 9 use `--root` under temp | closed |
+| T-26-14 | Repudiation | JUCE pin | medium | mitigate | VF:66-88 requires `^\d+\.\d+\.\d+$`, names the file, exits 1; TVF covers empty, missing, `8.0`, `latest` | closed |
+| T-26-15 | Tampering | needs-fix / superseded in prompts | high | mitigate | DISC:74, :100-102, :344-345; exclusion and `.get` defaults in the same commit 56eaa053; threshold-0 query returns 71, none excluded | closed |
+| T-26-16 | Repudiation | Silent manifest rejection | medium | mitigate | DISC:125-127, :146-160, :172-177, :182-186, :193-197 print errors; CC:629, :640 grep stderr for "failed" | closed |
+| T-26-17 | Tampering | Stale 1.0.0 index | medium | mitigate | DISC:170-177 rejects version mismatch (see residual note 1) | closed |
+| T-26-18 | Information Disclosure | `--manifest` path (also `inject-context --root`, generator `--root`) | low | accept | See Accepted Risks Log R-01 | closed |
+| T-26-19 | Tampering | Second fence in `inject-context` | high | mitigate | INJ:362-375 reuses discover's `STATUS_EXCLUDE`; patched-discovery run drops both statuses loudly | closed |
+| T-26-20 | Repudiation | Swallowed exceptions | medium | mitigate | INJ:399-408 per-doc handler, INJ:453-459 outer handler; both print exception type and doc | closed |
+| T-26-21 | Spoofing | Non-current doc shown as current | medium | mitigate | `status_tag` INJ:81-95 used at :268, :288, :425; CHECK 9; self-test S11 | closed |
+| T-26-22 | Tampering | Prompt injection inside doc text | low | accept | See Accepted Risks Log R-02 | closed |
+| T-26-23 | Tampering | Self-test leaking into the real tree | high | mitigate | CC:149-157 `st_guard`, CC:182-187 `mutate` refuses symlinks, CC:306-308 refuses a temp root inside the repo; 160 real files hash-identical across a self-test run | closed |
+| T-26-24 | Repudiation | Checks that cannot fail | medium | mitigate | CC:196-200, :274-276 MUTATION NOT APPLIED; CC:282-290 SELF-TEST INVALID; CC:325 requires 11 caught | closed |
+| T-26-25 | Tampering | Flagged docs returning after a regression | high | mitigate | CHECK 7 (CC:673-725) 5 stages × 4 roles at threshold 0 with exact count; CHECK 9 fixtures C and D; self-test S8 | closed |
+| T-26-26 | Tampering | Shared-checkout commits (26-03) | high | mitigate | db8cdb46 1 file, 335d66a0 2 files, all declared. Renumbered from a duplicate T-26-07 before execution | closed |
+| T-26-27 | Tampering | Shared-checkout commits (26-05) | high | mitigate | 56eaa053 = DISC + index + issues file; 18ede9a6 = 5 fixtures; 9edde1e8 = DISC. Renumbered from a duplicate T-26-07 before execution | closed |
+| T-26-SC | Tampering | Package installs (all 7 plans) | low | accept | See Accepted Risks Log R-03 | closed |
+
+*Status: open · closed · open — below high threshold (non-blocking)*
+*Severity: critical > high > medium > low — only open threats at or above workflow.security_block_on count toward threats_open*
+*Disposition: mitigate (implementation required) · accept (documented risk) · transfer (third-party)*
+
+### Not directly verifiable
+
+- **T-26-07, T-26-26, T-26-27:** the "fresh branch and status check before each commit" step leaves no trace in history. The result was verified instead: every phase-26 commit stays inside the phase's own paths.
+- **T-26-06, T-26-15:** per-task runtime states (index flags after each task, discovery failing in between) cannot be replayed without a second checkout. Verified from commit order, the old crash path, and the index committed at 56eaa053.
+- **T-26-20, T-26-21:** the 26-06 executor's tests were never committed; the auditor re-ran equivalent checks in memory.
+
+### Residual notes (non-blocking, no status change)
+
+1. **T-26-17:** the index version check runs only when `jsonschema` is installed (DISC:163). Without it, DISC:189-199 scores whatever index it finds. The plan allowed this and `jsonschema` is installed here. Fix would be to move the version check above that branch.
+2. **T-26-22:** `extract_content` takes the first body section that fits the budget, which can be a later `##` section, so the stated limit ("title, summary, one section") is slightly wider than it reads.
+3. **T-26-13:** running the gate writes `.claude/scripts/__pycache__` into the real tree. It is gitignored, so the `git status` cleanliness check cannot see it.
+4. **T-26-12:** nothing in code stops a newly failing doc being added to the baseline in the same edit; only the file header and review prevent it.
+
+---
+
+## Accepted Risks Log
+
+Acceptance was written into each plan's threat register at plan time and the stated reason was checked by the auditor. It was not separately confirmed by the project owner in this run.
+
+| Risk ID | Threat Ref | Rationale | Accepted By | Date |
+|---------|------------|-----------|-------------|------|
+| R-01 | T-26-18 | Local CLI, no privilege boundary: `discover-resources.py --manifest`, `inject-context.py --root` and `generate-resource-index.py --root` read (and, for the generator, write index files under) a caller-chosen local path. Defaults are unchanged. The register row names only `--manifest`; the two `--root` flags are folded in here for the same reason. | Plan register 26-05 (plan-time) | 2026-11-17 |
+| R-02 | T-26-22 | `research/` is git-tracked and reviewed; injection reads only title, summary and one budgeted body section. | Plan register 26-06 (plan-time) | 2026-11-17 |
+| R-03 | T-26-SC | No package manifest changed during the phase and the new code makes no install calls (the `pip install` hint at INJ:28 predates the phase). | Plan registers 26-01 … 26-07 (plan-time) | 2026-11-17 |
+
+*Accepted risks do not resurface in future audit runs.*
+
+---
+
+## Security Audit Trail
+
+| Audit Date | Threats Total | Closed | Open | Run By |
+|------------|---------------|--------|------|--------|
+| 2026-11-17 | 28 (27 numbered + T-26-SC, which appears in all 7 plans) | 28 | 0 | gsd-security-auditor |
+
+---
+
+## Sign-Off
+
+- [x] All threats have a disposition (mitigate / accept / transfer)
+- [x] Accepted risks documented in Accepted Risks Log
+- [x] `threats_open: 0` confirmed
+- [x] `status: verified` set in frontmatter
+
+**Approval:** verified 2026-11-17
