@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 26
 current_phase_name: Index & Discovery Repair
-status: executing
-stopped_at: Completed 26-06-PLAN.md
-last_updated: "2026-11-17T21:51:29.571Z"
+status: verifying
+stopped_at: Completed 26-07-PLAN.md
+last_updated: "2026-11-17T22:01:36.259Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 26 execution started
-state_head: ccea0bea996c5ba05979703d795ed03ff05dfe57
+state_head: 65bca981a54fe8ff29c33cb29309272b56dad123
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 
 Phase: 26 (Index & Discovery Repair) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-17 — Phase 26 execution started
 
 Progress: [░░░░░░░░░░] 0% (v1.6: 0/8 phases)
@@ -98,6 +98,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 26 P04 | 7min | 3 tasks | 3 files |
 | Phase 26 P05 | 5min | 3 tasks | 8 files |
 | Phase 26 P06 | 3min | 2 tasks | 1 files |
+| Phase 26 P07 | 8 min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -146,6 +147,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 26]: 26-05: version mismatch fails the manifest closed; an invalid entry is dropped with a loud warning, the rest still rank
 - [Phase 26]: 26-06: [SNAPSHOT yyyy-mm] tag month comes from created[:7], not last_verified; unknown statuses render no tag
 - [Phase 26]: 26-06: inject-context re-applies discover's STATUS_EXCLUDE as a second fence; every injection failure path prints 'Context injection failed' with type and doc, exit stays 0
+- [Phase 26]: CHECK 7 hard-codes the needs-fix/superseded exclusion set instead of importing STATUS_EXCLUDE, so mutating the code cannot empty the expectation
+- [Phase 26]: check-research-corpus.sh --self-test: S0 positive control plus 11 token-keyed single-point mutations on temp copies; a new CHECK must add a self-test case
 
 ### Pending Todos
 
@@ -256,8 +259,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-17T21:51:29.544Z
-Stopped at: Completed 26-06-PLAN.md
+Last session: 2026-11-17T22:01:36.233Z
+Stopped at: Completed 26-07-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).

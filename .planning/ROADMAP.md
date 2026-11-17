@@ -132,7 +132,7 @@ These constraints are part of every phase's definition of done. Plans restate th
   3. With a deliberately invalid fixture doc present, the generator skips it, names it on stderr and still writes the index. On the real tree, the indexed count equals the number of indexable `research/` docs (`i18n-zh-hans-localization` and `O-Contrabass-bass-waveguide-stability` fixed). A no-op regeneration leaves `.claude/resource-index.json` byte-identical.
   4. Schema 1.1.0 (`status`, `superseded_by`, `stale_reason`, `plugins`, `promoted_from`, `last_verified`, `juce_version`, plus domains licensing / ci / testing / i18n / accessibility / host-quirks) is the validator's only contract. The validator exits 2 on a fixture with a bad domain, a 501-character summary and a mixed-case keyword. It accepts `type: reference` and `domain: licensing`. The generator copies the new fields into the index. Writes to `.md` files outside `<root>/research/` trigger no research hook.
   5. `verify-freshness.py` reports 8.0.15, read from `.github/juce-version.txt`, and `--all` refuses to stamp. The single corpus-check command exits 0 on the tree and non-zero when any one of its checks is broken. It runs the validator over all docs, runs the generator with stderr visible, runs the discovery smoke test and asserts the indexed count.
-**Plans:** 6/7 plans executed (serial, waves 1–7)
+**Plans:** 7/7 plans executed (serial, waves 1–7)
 
 Plans:
 **Wave 1**
@@ -154,7 +154,7 @@ Plans:
 - [x] 26-06-PLAN.md — Injection: D-11 status tags, second exclusion fence, `--root`, D-12 loud per-doc skip with exit 0
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 26-07-PLAN.md — Corpus check v2 (smoke, 20-query exclusion sweep, determinism, fixture ranking + tags) and `--self-test` negative controls
+- [x] 26-07-PLAN.md — Corpus check v2 (smoke, 20-query exclusion sweep, determinism, fixture ranking + tags) and `--self-test` negative controls
 
 **Cross-cutting constraints:** <!-- gsd:generated -->
 - discover-resources.py is not touched by this plan and still exits non-zero with KeyError: 'stages'.
@@ -290,7 +290,7 @@ Plans:
 | 14-17 | v1.3 | 14/14 | Complete | 2026-02-10 |
 | 18-22 | v1.4 | 13/13 | Complete | 2026-03-07 |
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
-| 26. Index & Discovery Repair | v1.6 | 6/7 | In Progress | - |
+| 26. Index & Discovery Repair | v1.6 | 7/7 | In Progress | - |
 | 27. Corpus Contract & Lint Baseline | v1.6 | 0/TBD | Not started | - |
 | 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
