@@ -330,7 +330,13 @@ def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=D
 
     Returns:
         Formatted context block string, or empty string on failure.
+
+    Failure handling (D-12): a doc that raises during content extraction is
+    skipped with a stderr line naming the exception type and the doc path;
+    any other failure prints the type, message and current doc on stderr and
+    returns "". Neither path raises, so callers keep exit 0.
     """
+    current_doc = None
     try:
         base = Path(root) if root else PROJECT_ROOT
         manifest_path = base / ".claude" / "resource-index.json" if root else None
@@ -384,12 +390,22 @@ def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=D
         primary_extracted = []
         used_primary = 0
         for result in primary_results:
+            current_doc = result.get("path")
             per_resource_max = min(800, primary_budget - used_primary)
             if per_resource_max < 100:
                 # Not enough budget -- move to supplementary
                 supplementary_results.append(result)
                 continue
-            content = extract_content(result["path"], max_tokens=per_resource_max, base=base)
+            try:
+                content = extract_content(result["path"], max_tokens=per_resource_max, base=base)
+            except Exception as e:
+                # D-12: one bad doc costs only itself -- not added to either tier
+                print(
+                    f"Warning: Context injection failed for {result['path']}: "
+                    f"{type(e).__name__}: {e} — doc skipped",
+                    file=sys.stderr,
+                )
+                continue
             if content:
                 content_tokens = estimate_tokens(content)
                 if used_primary + content_tokens <= primary_budget:
@@ -405,11 +421,14 @@ def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=D
         supplementary_formatted = []
         used_supp = 0
         for result in supplementary_results:
+            current_doc = result.get("path")
             mention = f"- {status_tag(result)}**{result['title']}**: {result['summary']}\n  _Path: {result['path']}_"
             mention_tokens = estimate_tokens(mention)
             if used_supp + mention_tokens <= supplementary_budget:
                 supplementary_formatted.append(result)
                 used_supp += mention_tokens
+
+        current_doc = None
 
         # 8. Format output
         block = format_context_block(primary_extracted, supplementary_formatted, pattern_content)
@@ -432,7 +451,11 @@ def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=D
         return block
 
     except Exception as e:
-        print(f"Warning: Context injection failed: {e}", file=sys.stderr)
+        print(
+            f"Error: Context injection failed: {type(e).__name__}: {e} "
+            f"(doc: {current_doc or 'n/a'})",
+            file=sys.stderr,
+        )
         return ""
 
 
