@@ -17,7 +17,7 @@ keywords:
   - artifact-prevention
 stages: [1, 2, 3]
 agents: [dsp]
-status: stale
+status: needs-fix
 stale_reason: "References deprecated API: getLatencySamples() override (non-virtual in JUCE 8)"
 ---
 

@@ -16,7 +16,7 @@ keywords:
   - transient-smearing
 stages: [2, 3]
 agents: [dsp]
-status: stale
+status: needs-fix
 stale_reason: "References deprecated API: getLatencySamples() const override (non-virtual in JUCE 8)"
 ---
 
