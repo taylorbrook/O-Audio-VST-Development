@@ -36,6 +36,11 @@
 #     exclusion set is spelled out in this script, not imported.
 #   CHECK 8 (determinism): the CHECK 6 injection query and a plugin
 #     discovery query each run twice and must print byte-identical output.
+#   CHECK 9 (ranking + tags): on a temp root indexed from the five rank-*.md
+#     fixtures, discovery (--manifest) orders rank-b-plugin-tagged,
+#     rank-a-untagged, rank-0-snapshot; injection (--root) shows
+#     [SNAPSHOT 2026-03], puts fixture B before fixture A, and never mentions
+#     fixture C (needs-fix) or fixture D (superseded).
 #
 # WHAT THIS GATE DOES NOT CLAIM
 #   * It says nothing about whether a doc's CONTENT is correct. Frontmatter
@@ -536,6 +541,81 @@ $(diff "$WORK/det-disc.1" "$WORK/det-disc.2" | head -20 | sed 's/^/    /' || tru
 fi
 
 echo -e "${YELLOW}${TAG} CHECK 8: injection and discovery each run twice, compared byte for byte.${NC}"
+
+# ------------------------------------------------------------------------------
+# CHECK 9 (ranking + tags)
+# ------------------------------------------------------------------------------
+# A temp root holding only the five rank-*.md fixtures. Real-tree content can
+# never change this index, so the boost, demotion, exclusion and tags are
+# asserted on known inputs every run (D-04, D-06, D-11).
+R="$WORK/rankroot"
+mkdir -p "$R/research"
+cp "$REPO_ROOT/$FIXTURES"/rank-*.md "$R/research/"
+
+RANK_GEN_RC=0
+(cd "$REPO_ROOT" && python3 "$GENERATOR" --root "$R" < /dev/null > "$WORK/rank-gen.out" 2> "$WORK/rank-gen.err") || RANK_GEN_RC=$?
+if [ "$RANK_GEN_RC" -ne 0 ]; then
+    fail_check "CHECK 9 (ranking + tags): generator --root on the fixture root exited $RANK_GEN_RC, expected 0. Its stderr:
+$(sed 's/^/    /' "$WORK/rank-gen.err")"
+fi
+if ! grep -q 'Documents indexed: 5$' "$WORK/rank-gen.out"; then
+    fail_check "CHECK 9 (ranking + tags): fixture root did not index 5 docs. Generator said: $(grep 'Documents indexed:' "$WORK/rank-gen.out" || echo '(no Documents indexed line)')"
+fi
+
+RANK_DISC_RC=0
+(cd "$REPO_ROOT" && python3 "$DISCOVER" --manifest "$R/.claude/resource-index.json" --stage 2 --role dsp --plugin O-ParametricEQ \
+    < /dev/null > "$WORK/rank-disc.out" 2> "$WORK/rank-disc.err") || RANK_DISC_RC=$?
+if [ "$RANK_DISC_RC" -ne 0 ]; then
+    fail_check "CHECK 9 (ranking + tags): fixture discovery exited $RANK_DISC_RC, expected 0. Its stderr:
+$(sed 's/^/    /' "$WORK/rank-disc.err")"
+fi
+if ! python3 - "$WORK/rank-disc.out" > "$WORK/rank-order.out" 2>&1 <<'PY'
+import json, os, sys
+expected = ["rank-b-plugin-tagged.md", "rank-a-untagged.md", "rank-0-snapshot.md"]
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        results = json.load(f)
+    got = [os.path.basename(str(r.get("path"))) for r in results]
+except Exception as e:
+    print(f"discovery output unreadable: {type(e).__name__}: {e}")
+    sys.exit(1)
+if got != expected:
+    print(f"order {got}, expected {expected}")
+    sys.exit(1)
+PY
+then
+    fail_check "CHECK 9 (ranking + tags): fixture discovery order is wrong (plugin boost, snapshot demotion or exclusion broken):
+$(sed 's/^/    /' "$WORK/rank-order.out")"
+fi
+
+RANK_INJ_RC=0
+(cd "$REPO_ROOT" && python3 "$INJECT" --root "$R" --stage 2 --agent dsp-agent --plugin O-ParametricEQ \
+    < /dev/null > "$WORK/rank-inject.out" 2> "$WORK/rank-inject.err") || RANK_INJ_RC=$?
+if [ "$RANK_INJ_RC" -ne 0 ]; then
+    fail_check "CHECK 9 (ranking + tags): fixture injection exited $RANK_INJ_RC, expected 0. Its stderr:
+$(sed 's/^/    /' "$WORK/rank-inject.err")"
+fi
+if ! grep -qF '[SNAPSHOT 2026-03]' "$WORK/rank-inject.out"; then
+    fail_check "CHECK 9 (ranking + tags): fixture injection has no [SNAPSHOT 2026-03] tag. Lines naming fixture 0:
+$(grep -F 'Ranking fixture 0' "$WORK/rank-inject.out" | sed 's/^/    /' || true)"
+fi
+POS_B="$(grep -nF 'Ranking fixture B' "$WORK/rank-inject.out" | head -1 | cut -d: -f1)"
+POS_A="$(grep -nF 'Ranking fixture A' "$WORK/rank-inject.out" | head -1 | cut -d: -f1)"
+if [ -z "$POS_B" ] || [ -z "$POS_A" ] || [ "$POS_B" -ge "$POS_A" ]; then
+    fail_check "CHECK 9 (ranking + tags): fixture B must be injected before fixture A. First line of B: ${POS_B:-absent}, of A: ${POS_A:-absent}."
+fi
+for fx in 'Ranking fixture C' 'Ranking fixture D'; do
+    if grep -qF "$fx" "$WORK/rank-inject.out"; then
+        fail_check "CHECK 9 (ranking + tags): fixture injection mentions excluded '$fx' (needs-fix / superseded):
+$(grep -F "$fx" "$WORK/rank-inject.out" | sed 's/^/    /')"
+    fi
+done
+if grep -qi 'failed' "$WORK/rank-inject.err"; then
+    fail_check "CHECK 9 (ranking + tags): fixture injection stderr reports a failure:
+$(failed_lines "$WORK/rank-inject.err")"
+fi
+
+echo -e "${YELLOW}${TAG} CHECK 9: fixture ranking B > A > snapshot, snapshot tagged, C and D excluded.${NC}"
 
 # --- PHASE 27 LINT SLOT (report mode) ---
 # Phase 27 appends `python3 .claude/scripts/research-lint.py --report` here.
