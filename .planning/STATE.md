@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 26
 current_phase_name: Index & Discovery Repair
 status: executing
-stopped_at: Phase 26 context gathered
-last_updated: "2026-11-17T19:27:25.503Z"
+stopped_at: Completed 26-01-PLAN.md
+last_updated: "2026-11-17T21:22:49.112Z"
 last_activity: 2026-11-17
-last_activity_desc: v1.6 roadmap created (Phases 26-33, 53/53 requirements mapped)
-state_head: aa77760db2cab8cc7b639a0ed4067f6e4b1d942d
+last_activity_desc: Phase 26 execution started
+state_head: 76bfa99cb6a0d1110dbbdb205e8ee208acab5023
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 7
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-17)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** Phase 26 — Index & Discovery Repair (v1.6 Research Corpus Refresh)
+**Current focus:** Phase 26 — Index & Discovery Repair
 
 ## Current Position
 
-Phase: 26 (Index & Discovery Repair) — READY TO EXECUTE
-Plan: — (not planned yet)
+Phase: 26 (Index & Discovery Repair) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-11-17 — v1.6 roadmap created (Phases 26-33, 53/53 requirements mapped)
+Last activity: 2026-11-17 — Phase 26 execution started
 
 Progress: [░░░░░░░░░░] 0% (v1.6: 0/8 phases)
 
@@ -88,6 +88,11 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | 25 | 01 | ~25min + human canary | 5 | 7 modified, 3 deleted |
 | Phase 25 P02 | ~30min | 4 tasks | 6 files |
 | Phase 25 P03 | 9min | 1 tasks | 1 files |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 26 P01 | 5 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -123,6 +128,9 @@ v1.6 roadmap decisions (2026-11-17):
 - Citation checker ships in Phase 27, before any gap-doc wave.
 - All out-of-research fixes (EDGE-01..04) are in Phase 33; EDGE-04 `modules/registry.yaml:387` is the milestone's last commit, alone, or skipped if another session still has the file dirty.
 - Commit discipline for every phase: path-scoped commits naming files; never stage `.claude/` wholesale; `git add` new files explicitly; orchestrator commits `.claude/resource-index.json` + `.claude/frontmatter-issues.txt` once per wave.
+- [Phase 26]: 26-01: Schema 1.1.0 is the single research frontmatter contract; validator and generator both validate through .claude/scripts/research_frontmatter.entry_errors
+- [Phase 26]: 26-01: Validator CLI argv mode validates any .md path; only stdin hook mode is root-scoped to <root>/research/ (flagged assumption EDGE TOOL-03, needs human confirmation)
+- [Phase 26]: 26-01: superseded_by is an array of research/*.md paths, plugins match ^O-[A-Za-z][A-Za-z0-9]*$, promoted_from is path@sha, stale_reason 10-300 chars (flagged assumption EDGE TOOL-04)
 
 ### Pending Todos
 
@@ -233,9 +241,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-17T18:47:59.660Z
-Stopped at: Phase 26 context gathered
-Resume file: .planning/phases/26-index-discovery-repair/26-CONTEXT.md
+Last session: 2026-11-17T21:22:49.086Z
+Stopped at: Completed 26-01-PLAN.md
+Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
 
