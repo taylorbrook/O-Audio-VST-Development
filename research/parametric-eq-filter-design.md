@@ -18,6 +18,7 @@ keywords:
   - iir-filter
 stages: [0, 1, 2]
 agents: [dsp, research]
+status: needs-fix
 ---
 
 # Parametric EQ & Filter Design

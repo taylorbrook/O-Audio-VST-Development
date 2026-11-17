@@ -22,6 +22,7 @@ related:
   - research/O-Bowed-acoustic-instrument-research.md
   - research/modal-synthesis-bells-academic-research.md
   - plugins/O-Contrabass/.planning/BRIEF.md
+status: needs-fix
 ---
 
 ## Executive Summary

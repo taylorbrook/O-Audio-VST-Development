@@ -17,6 +17,7 @@ keywords:
   - juce-dsp
 stages: [1, 2, 3, 4]
 agents: [dsp, build]
+status: needs-fix
 ---
 
 # DSP Click Prevention and Debugging Guide
