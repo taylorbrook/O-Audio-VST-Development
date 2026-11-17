@@ -309,6 +309,14 @@ public:
     float getBandDynLiveDb (int band) const noexcept;
     bool isBandDynArmed (int band) const noexcept;
 
+    /** Test accessors (dynamic-eq W2 rows DY-s, DY-z): band `band`'s sleeps
+        and wakes since the last prepare (SlotBand), and the control ticks
+        of either slot that met a design of another structure (Band). Read
+        only; audio-thread values, read between blocks. Out of range reads 0. */
+    unsigned long getBandSleepCount (int band) const noexcept;
+    unsigned long getBandWakeCount (int band) const noexcept;
+    unsigned long getBandStructureMismatchCount (int band) const noexcept;
+
     /** The largest |sample| of output channel `ch` (0, or 1 on a stereo
         layout) since the last call, and resets it to 0. Any thread.
 

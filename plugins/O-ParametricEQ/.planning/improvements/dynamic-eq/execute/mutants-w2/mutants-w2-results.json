@@ -1,0 +1,459 @@
+[
+ {
+  "id": "control",
+  "desc": "no edit",
+  "targets": [],
+  "fails": [
+   "DY-xg",
+   "DY-xp"
+  ],
+  "verdict": "control: 22 rows, FAIL DY-xg,DY-xp"
+ },
+ {
+  "id": "W01",
+  "desc": "disarmed bands get an offset computed as 0.0 * x (-0.0): \"never written\" broken",
+  "targets": [
+   "DY-0"
+  ],
+  "fails": [
+   "DY-0",
+   "DY-gs",
+   "DY-xg",
+   "DY-xp",
+   "DY-xr",
+   "DY-s"
+  ],
+  "caught_by": [
+   "DY-0",
+   "DY-gs",
+   "DY-xr",
+   "DY-s"
+  ],
+  "verdict": "CAUGHT by DY-0",
+  "evidence": {
+   "DY-0": "[FAIL] DY-0   200 seeded v1 states: dyn at defaults == range 0 + random thr / atk / rel / auto == range +-0.004 dB (memcmp); every offset reads +0.0 (bit pattern), no band armed (extends V1) 400/400; offsets 0/600  e.g. state 0 A: an offset is not +0.0 or a band reads armed; state 0 B: an offset is not +0.0 or a band reads armed; state 0 C: an offset is not +0.0 or a band reads armed; state 1 A: an offset is not +0.0 or a band reads armed; stimulus applied 200/200",
+   "DY-gs": "[FAIL] DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed) 3/4  e.g. scale 0 %: offset -0",
+   "DY-xr": "[FAIL] DY-xr  Q12 through the hooks: -> gainless: offset +0.0, level -300, avg unseeded, disarmed; type within the gain types: envelope kept; placement: envelope and average reset; re-arm from rest 3/4  e.g. Bell +6 dyn <> Low Cut: level -6.724 -> -300, offset -12 -> -0, avg nan",
+   "DY-s": "[FAIL] DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0, asleep within 100 ms (1 sleep), memcmp pass-through 4/5  e.g. range 0: offset -0, asleep yes, sleeps 1"
+  }
+ },
+ {
+  "id": "W02a",
+  "desc": "setDynOffset after configure: a configured slot is designed without the offset (it arrives at its first tick)",
+  "targets": [
+   "DY-x",
+   "DY-xp",
+   "DY-k",
+   "DY-kerr"
+  ],
+  "fails": [
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [],
+  "verdict": "SURVIVED",
+  "evidence": {}
+ },
+ {
+  "id": "W02b",
+  "desc": "setDynOffset after the bands' control ticks (the offset reaches the band one interval late)",
+  "targets": [
+   "DY-kerr"
+  ],
+  "fails": [
+   "DY-kerr",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [
+   "DY-kerr"
+  ],
+  "verdict": "CAUGHT by DY-kerr",
+  "evidence": {
+   "DY-kerr": "[FAIL] DY-kerr every DY-k render against dynRefRender: <= -60 dB re the peak (the offset reaches the band on its own tick: no lag, no lost interval) 18/500  e.g. Bell Stereo 48 k range -12: -30.26 dB; Bell Stereo 48 k range 12: -41.37 dB; Bell Left 48 k range -12: -35.99 dB; Bell Left 48 k range 12: -41.37 dB; worst -30.25 dB"
+  }
+ },
+ {
+  "id": "W03",
+  "desc": "setDynOffset writes the current slot only",
+  "targets": [
+   "DY-x"
+  ],
+  "fails": [
+   "DY-x",
+   "DY-xg",
+   "DY-xp",
+   "DY-s"
+  ],
+  "caught_by": [
+   "DY-x",
+   "DY-s"
+  ],
+  "verdict": "CAUGHT by DY-x",
+  "evidence": {
+   "DY-x": "[FAIL] DY-x   dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 <> High Shelf +6 (within the gain types: the key filter resets, the envelope is kept): PLAN-2.4 step rows, 50 Hz / 1 kHz x blocks 32 / 512: (a) d2 <= 2.0x the louder held render, (b) 1 kHz local kappa <= 2.5x, 1 kHz level 60 - 95 ms after each step within 0.1 dB of the held state; (c) hardStepRender >= 10x (block 512) d2 0/4  e.g. 50 Hz, block 32: d2 3.78x; 50 Hz, block 512: d2 3.98x; 1000 Hz, block 32: d2 3.65x; 1000 Hz, block 512: d2 3.65x; kappa 2/2; level 0/2  e.g. 1000 Hz, block 32: level 11.2 dB off the held state; 1000 Hz, block 512: level 11.2 dB off the held state; hard 2/2  [50 Hz, block 32 d2 ",
+   "DY-s": "[FAIL] DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0, asleep within 100 ms (1 sleep), memcmp pass-through 4/5  e.g. range -6: wakes 1, offset 0, tone -1.487e-07 dB"
+  }
+ },
+ {
+  "id": "W04",
+  "desc": "gainIsZero without ! dynArmed (a 0 dB dynamic band sleeps)",
+  "targets": [
+   "DY-s"
+  ],
+  "fails": [
+   "DY-gc",
+   "DY-gs",
+   "DY-ta",
+   "DY-tr",
+   "DY-auto",
+   "DY-k",
+   "DY-kh",
+   "DY-xg",
+   "DY-xp",
+   "DY-s"
+  ],
+  "caught_by": [
+   "DY-gc",
+   "DY-gs",
+   "DY-ta",
+   "DY-tr",
+   "DY-auto",
+   "DY-k",
+   "DY-kh",
+   "DY-s"
+  ],
+  "verdict": "CAUGHT by DY-s",
+  "evidence": {
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 0/1008  e.g. Bell Stereo range -12 L -60: engine nan dB, closed 0 (offset 0 vs -0, level -300); Bell Stereo range -12 L -57: engine nan dB, closed 0 (offset 0 vs -0, level -300); Bell Stereo range -12 L -54: engine nan dB, closed 0 (offset 0 vs -0, level -300); Bell Stereo range -12 L -51: engine nan dB, closed 0 (offset 0 vs -0, level -300); worst 1e+09 dB outside / 1e+09 dB inside (deadband 0.02 dB); stimulus",
+   "DY-gs": "[FAIL] DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed) 1/4  e.g. scale 50 %: offset 0 vs -6; scale 200 %: offset 0 vs -10; scale 25 %: offset 0 vs -3",
+   "DY-ta": "[FAIL] DY-ta  attack 1 / 10 / 100 ms: 63 % point of a 20 dB step (power, levelDb hook at every tick, DC through the LS key) within +-10 % (+-K below 2 ms) 0/3  e.g. 1 ms read 0 ms; 10 ms read 0 ms; 100 ms read 0 ms  1 -> 0 ms, 10 -> 0 ms, 100 -> 0 ms",
+   "DY-tr": "[FAIL] DY-tr  release 50 / 150 / 1000 ms: 63 % point of a 20 dB step down, within +-10 % 0/3  e.g. 50 ms read 0 ms; 150 ms read 0 ms; 1000 ms read 0 ms  50 -> 0 ms, 150 -> 0 ms, 1000 -> 0 ms",
+   "DY-auto": "[FAIL] DY-auto Auto On: the average's time constant 2 s +-10 % (-40 -> -20 dB); raw -36 settles 6 dB over the average (T = avg + t + 30); 5 s of silence (level <= -80 dBFS) leaves it bit-equal; unseeded -> offset +0.0; a placement change unseeds it (Q12) 2/6  e.g. tau -2.083e-05 s (avg nan -> level -300 dB); silence: avg nan -> nan (level -300 dB at 0.5 s); seeded on the tone: avg nan, offset 0; raw -36 at the average: offset 0 vs -12 (want -6)  tau -2.083e-05 s; silence avg nan -> nan dB over 5 s (level -300); raw -36 -> offset 0 dB",
+   "DY-k": "[FAIL] DY-k   4 Hz +-20 dB AM tone (100 Hz), range +-12, thr -30, 2 / 20 ms: Bell / LS / HS / Tilt x slope 0 ... 7 x 5 placements x 48 / 96 kHz: local 5 ms-frame kappa <= 4.0x dynRefRender fed the band's own offset trajectory 500/500; worst 1x; stimulus (offset spans >= 11 dB, moves on >= 25 % of ticks, scored window): 0/500  e.g. Bell Stereo 48 k range -12: offset span 0 dB, moving on 0 % of ticks; Bell Stereo 48 k range 12: offset span 0 dB, moving on 0 % of ticks; Bell Left 48 k range -12: offset span 0 dB, moving on 0 % of ticks; Bell Left 48 k range 12: offset span 0 dB, moving on 0 % of ticks, least moving 0 %",
+   "DY-kh": "[FAIL] DY-kh  the hard control (each tick's design applied at once, no interpolation) reads >= 10x dynRefRender on every reading (control fires) 0/500  e.g. Bell Stereo 48 k range -12: hard 1x; Bell Stereo 48 k range 12: hard 1x; Bell Left 48 k range -12: hard 1x; Bell Left 48 k range 12: hard 1x; least 1x",
+   "DY-s": "[FAIL] DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0, asleep within 100 ms (1 sleep), memcmp pass-through 1/5  e.g. range -6: wakes 0, offset 0, tone -1.487e-07 dB; armed in silence: offset 0, sleeps 0; tone back: -1.487e-07 dB; range 0: offset 0, asleep yes, sleeps 0"
+  }
+ },
+ {
+  "id": "W05",
+  "desc": "knee W = 0 (hard knee)",
+  "targets": [
+   "DY-gc"
+  ],
+  "fails": [
+   "DY-0n",
+   "DY-gc",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [
+   "DY-0n",
+   "DY-gc"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "evidence": {
+   "DY-0n": "[FAIL] DY-0n  the same states with range -1 dB, thr -60: every eligible state (not bypassed, gain_scale >= 5 %, an active gain band) differs (control fires) 188/189  e.g. state 185: range -1 renders the same (scale 44.5) [Bell 12.96 Hz g -4.29 q 15.1 Left level -61.55] (189 eligible)",
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 960/1008  e.g. Bell Stereo range -12 L -30: engine 0 dB, closed -0.75 (offset 0 vs -0.75, level -30.003); Bell Stereo range 12 L -30: engine 0 dB, closed 0.75 (offset 0 vs 0.75, level -30.003); Bell Left range -12 L -30: engine 0 dB, closed -0.75 (offset 0 vs -0.75, level -30.003); Bell Left range 12 L -30: engine 0 dB, closed 0.75 (offset 0 vs 0.75, level -30.003); worst 0.0161 dB outside / 0.75 dB inside (dea"
+  }
+ },
+ {
+  "id": "W06",
+  "desc": "no exact-0 publish: a release ends inside the deadband, not on 0.0",
+  "targets": [
+   "DY-nan",
+   "DY-s"
+  ],
+  "fails": [
+   "DY-xg",
+   "DY-xp",
+   "DY-s",
+   "DY-nan"
+  ],
+  "caught_by": [
+   "DY-s",
+   "DY-nan"
+  ],
+  "verdict": "CAUGHT by DY-nan,DY-s",
+  "evidence": {
+   "DY-s": "[FAIL] DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0, asleep within 100 ms (1 sleep), memcmp pass-through 4/5  e.g. armed in silence: offset -0.0165638334, sleeps 0",
+   "DY-nan": "[FAIL] DY-nan 24 armed gain bands (all slopes, placements, ranges +-6 ... 12, auto on 8), AM noise: a NaN and a +inf sample: finite from the next block; 60 s silence: every offset +0.0; denormal tail finite; recovers 4/6  e.g. 60 s silence: 0 / 24 offsets exactly +0.0; denormal tail: finite, 0 / 24 offsets +0.0 (24 armed)"
+  }
+ },
+ {
+  "id": "W07",
+  "desc": "Stereo sum-link instead of max",
+  "targets": [
+   "DY-gc"
+  ],
+  "fails": [
+   "DY-gc",
+   "DY-gs",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [
+   "DY-gc",
+   "DY-gs"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "evidence": {
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 976/1008  e.g. Bell Stereo range -12 L -30: engine -1.3027 dB, closed -0.75 (offset -1.3027 vs -0.75, level -29.034); Bell Stereo range -12 L -27: engine -3.9698 dB, closed -3 (offset -3.9698 vs -3, level -26.034); Bell Stereo range -12 L -24: engine -6.9605 dB, closed -6 (offset -6.9604 vs -6, level -23.034); Bell Stereo range -12 L -21: engine -9.9605 dB, closed -9 (offset -9.9604 vs -9, level -20.034); worst",
+   "DY-gs": "[FAIL] DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed) 3/4  e.g. scale 200 %: offset -13.0083 vs -10"
+  }
+ },
+ {
+  "id": "W08",
+  "desc": "detector post-EQ (runs after the bands on the segment)",
+  "targets": [
+   "DY-gc"
+  ],
+  "fails": [
+   "DY-0n",
+   "DY-gc",
+   "DY-gs",
+   "DY-auto",
+   "DY-k",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [
+   "DY-0n",
+   "DY-gc",
+   "DY-gs",
+   "DY-auto",
+   "DY-k"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "evidence": {
+   "DY-0n": "[FAIL] DY-0n  the same states with range -1 dB, thr -60: every eligible state (not bypassed, gain_scale >= 5 %, an active gain band) differs (control fires) 177/189  e.g. state 0: range -1 renders the same (scale 118) [High Shelf 327.8 Hz g -34.9 q 0.0251 Right level -175.5] [Bell 2.228e+04 Hz g -21.6 q 7.35 Mid level -151]; state 13: range -1 renders the same (scale 76.9) [High Shelf 15.47 Hz g 6.18 q 0.0251 Mid level -128.9]; state 52: range -1 renders the same (scale 154) [Bell 6768 Hz g 6.84 q 35.3 Right level -123.2]; state 71: range -1 renders the same (scale 110) [High Shelf 2.051e+04 Hz g 2.87 q 9.41 Mid level -183.5] (189 eligible)",
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 828/1008  e.g. Bell Stereo range -12 L -30: engine -0.51552 dB, closed -0.75 (offset -0.51552 vs -0.75, level -30.519); Bell Stereo range -12 L -27: engine -1.6141 dB, closed -3 (offset -1.6141 vs -3, level -28.617); Bell Stereo range -12 L -24: engine -3.0039 dB, closed -6 (offset -3.0039 vs -6, level -27.007); Bell Stereo range -12 L -21: engine -4.4906 dB, closed -9 (offset -4.4906 vs -9, level -25.507); wor",
+   "DY-gs": "[FAIL] DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed) 2/4  e.g. scale 50 %: offset -5.01069 vs -6; scale 200 %: offset -5.01069 vs -10",
+   "DY-auto": "[FAIL] DY-auto Auto On: the average's time constant 2 s +-10 % (-40 -> -20 dB); raw -36 settles 6 dB over the average (T = avg + t + 30); 5 s of silence (level <= -80 dBFS) leaves it bit-equal; unseeded -> offset +0.0; a placement change unseeds it (Q12) 5/6  e.g. tau 3.505 s (avg -40.46 -> level -21.55 dB)  tau 3.505 s; silence avg -23.7526 -> -23.7526 dB over 5 s (level -300); raw -36 -> offset -5.9947 dB",
+   "DY-k": "[FAIL] DY-k   4 Hz +-20 dB AM tone (100 Hz), range +-12, thr -30, 2 / 20 ms: Bell / LS / HS / Tilt x slope 0 ... 7 x 5 placements x 48 / 96 kHz: local 5 ms-frame kappa <= 4.0x dynRefRender fed the band's own offset trajectory 500/500; worst 1.11x; stimulus (offset spans >= 11 dB, moves on >= 25 % of ticks, scored window): 330/500  e.g. Bell Stereo 48 k range 12: offset span 6.248 dB, moving on 18 % of ticks; Bell Left 48 k range 12: offset span 6.248 dB, moving on 18 % of ticks; Bell Right 48 k range 12: offset span 6.218 dB, moving on 17.6 % of ticks; Bell Mid 48 k range 12: offset span 6.278 dB, moving on 17.7 % of ticks, least moving 17.6 %"
+  }
+ },
+ {
+  "id": "W09",
+  "desc": "auto average not frozen in silence",
+  "targets": [
+   "DY-auto"
+  ],
+  "fails": [
+   "DY-auto",
+   "DY-xg",
+   "DY-xp",
+   "DY-xr",
+   "DY-nan"
+  ],
+  "caught_by": [
+   "DY-auto",
+   "DY-xr",
+   "DY-nan"
+  ],
+  "verdict": "CAUGHT by DY-auto",
+  "evidence": {
+   "DY-auto": "[FAIL] DY-auto Auto On: the average's time constant 2 s +-10 % (-40 -> -20 dB); raw -36 settles 6 dB over the average (T = avg + t + 30); 5 s of silence (level <= -80 dBFS) leaves it bit-equal; unseeded -> offset +0.0; a placement change unseeds it (Q12) 3/6  e.g. silence: avg -64.9915798 -> -280.709334 (level -300 dB at 0.5 s); unseeded: avg -300, offset -12; placement change: avg -300, level -300 (want NaN, -300)  tau 2 s; silence avg -64.9916 -> -280.709 dB over 5 s (level -300); raw -36 -> offset -6.0061 dB",
+   "DY-xr": "[FAIL] DY-xr  Q12 through the hooks: -> gainless: offset +0.0, level -300, avg unseeded, disarmed; type within the gain types: envelope kept; placement: envelope and average reset; re-arm from rest 3/4  e.g. Bell +6 dyn Stereo <> Mid: level -6.724 -> -300, offset -12 -> 0, avg -300",
+   "DY-nan": "[FAIL] DY-nan 24 armed gain bands (all slopes, placements, ranges +-6 ... 12, auto on 8), AM noise: a NaN and a +inf sample: finite from the next block; 60 s silence: every offset +0.0; denormal tail finite; recovers 4/6  e.g. 60 s silence: 18 / 24 offsets exactly +0.0; denormal tail: finite, 18 / 24 offsets +0.0 (24 armed)"
+  }
+ },
+ {
+  "id": "W10",
+  "desc": "range not scaled by gain_scale",
+  "targets": [
+   "DY-gs"
+  ],
+  "fails": [
+   "DY-gs",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [
+   "DY-gs"
+  ],
+  "verdict": "CAUGHT by DY-gs",
+  "evidence": {
+   "DY-gs": "[FAIL] DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed) 1/4  e.g. scale 50 %: offset -9.99796 vs -6; scale 25 %: offset -9.99796 vs -3; scale 0 %: offset -9.99796, armed"
+  }
+ },
+ {
+  "id": "W11",
+  "desc": "no reset on a placement change",
+  "targets": [
+   "DY-xr",
+   "DY-auto"
+  ],
+  "fails": [
+   "DY-auto",
+   "DY-xg",
+   "DY-xr"
+  ],
+  "caught_by": [
+   "DY-auto",
+   "DY-xr"
+  ],
+  "verdict": "CAUGHT by DY-xr,DY-auto",
+  "evidence": {
+   "DY-auto": "[FAIL] DY-auto Auto On: the average's time constant 2 s +-10 % (-40 -> -20 dB); raw -36 settles 6 dB over the average (T = avg + t + 30); 5 s of silence (level <= -80 dBFS) leaves it bit-equal; unseeded -> offset +0.0; a placement change unseeds it (Q12) 5/6  e.g. placement change: avg -20.14, level -20 (want NaN, -300)  tau 2 s; silence avg -21.3819 -> -21.3819 dB over 5 s (level -300); raw -36 -> offset -6.0151 dB",
+   "DY-xr": "[FAIL] DY-xr  Q12 through the hooks: -> gainless: offset +0.0, level -300, avg unseeded, disarmed; type within the gain types: envelope kept; placement: envelope and average reset; re-arm from rest 3/4  e.g. Bell +6 dyn Stereo <> Mid: level -6.724 -> -6.721, offset -12 -> -12, avg -25.01"
+  }
+ },
+ {
+  "id": "W12",
+  "desc": "Auto Gain fed the live (dynamic) curve",
+  "targets": [
+   "DY-ag"
+  ],
+  "fails": [
+   "DY-xg",
+   "DY-xp",
+   "DY-ag"
+  ],
+  "caught_by": [
+   "DY-ag"
+  ],
+  "verdict": "CAUGHT by DY-ag",
+  "evidence": {
+   "DY-ag": "[FAIL] DY-ag  auto gain on, Bell +6 dB with range -12 moving (AM tone): the per-sample auto gain equals the static band's (<= 1e-4 dB): Auto Gain reads the static curve only worst 2.57 dB over 130236 samples; AG -1.628 dB; dynamics act"
+  }
+ },
+ {
+  "id": "W13",
+  "desc": "attack and release swapped in the follower",
+  "targets": [
+   "DY-ta",
+   "DY-tr"
+  ],
+  "fails": [
+   "DY-0n",
+   "DY-ta",
+   "DY-tr",
+   "DY-k",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [
+   "DY-0n",
+   "DY-ta",
+   "DY-tr",
+   "DY-k"
+  ],
+  "verdict": "CAUGHT by DY-ta,DY-tr",
+  "evidence": {
+   "DY-0n": "[FAIL] DY-0n  the same states with range -1 dB, thr -60: every eligible state (not bypassed, gain_scale >= 5 %, an active gain band) differs (control fires) 188/189  e.g. state 185: range -1 renders the same (scale 44.5) [Bell 12.96 Hz g -4.29 q 15.1 Left level -71.1] (189 eligible)",
+   "DY-ta": "[FAIL] DY-ta  attack 1 / 10 / 100 ms: 63 % point of a 20 dB step (power, levelDb hook at every tick, DC through the LS key) within +-10 % (+-K below 2 ms) 0/3  e.g. 1 ms read 35.95 ms; 10 ms read 83.84 ms; 100 ms read 150 ms  1 -> 35.95 ms, 10 -> 83.84 ms, 100 -> 150 ms",
+   "DY-tr": "[FAIL] DY-tr  release 50 / 150 / 1000 ms: 63 % point of a 20 dB step down, within +-10 % 0/3  e.g. 50 ms read 10.01 ms; 150 ms read 10.01 ms; 1000 ms read 10.02 ms  50 -> 10.01 ms, 150 -> 10.01 ms, 1000 -> 10.02 ms",
+   "DY-k": "[FAIL] DY-k   4 Hz +-20 dB AM tone (100 Hz), range +-12, thr -30, 2 / 20 ms: Bell / LS / HS / Tilt x slope 0 ... 7 x 5 placements x 48 / 96 kHz: local 5 ms-frame kappa <= 4.0x dynRefRender fed the band's own offset trajectory 500/500; worst 1.16x; stimulus (offset spans >= 11 dB, moves on >= 25 % of ticks, scored window): 140/500  e.g. Bell Right 48 k range -12: offset span 12 dB, moving on 24.4 % of ticks; Bell Right 48 k range 12: offset span 12 dB, moving on 24.4 % of ticks; Bell Side 48 k range -12: offset span 12 dB, moving on 23.6 % of ticks; Bell Side 48 k range 12: offset span 12 dB, moving on 23.6 % of ticks, least moving 23.6 %"
+  }
+ },
+ {
+  "id": "W14",
+  "desc": "slope s = 0.9 (call C1 is s = 1)",
+  "targets": [
+   "DY-gc"
+  ],
+  "fails": [
+   "DY-gc",
+   "DY-gcn",
+   "DY-gs",
+   "DY-auto",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [
+   "DY-gc",
+   "DY-gcn",
+   "DY-gs",
+   "DY-auto"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "evidence": {
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 828/1008  e.g. Bell Stereo range -12 L -27: engine -2.6874 dB, closed -3 (offset -2.6874 vs -3, level -27.003); Bell Stereo range -12 L -24: engine -5.3919 dB, closed -6 (offset -5.3919 vs -6, level -24.003); Bell Stereo range -12 L -21: engine -8.0919 dB, closed -9 (offset -8.0919 vs -9, level -21.003); Bell Stereo range -12 L -18: engine -10.792 dB, closed -12 (offset -10.792 vs -12, level -18.003); worst 1.2",
+   "DY-gcn": "[FAIL] DY-gcn the same readings against the s = 0.9 closed form: every case misses its tolerance (control fires) 0/48  e.g. Bell Stereo range -12: the s = 0.9 form is met everywhere; Bell Stereo range 12: the s = 0.9 form is met everywhere; Bell Left range -12: the s = 0.9 form is met everywhere; Bell Left range 12: the s = 0.9 form is met everywhere; 0 readings out",
+   "DY-gs": "[FAIL] DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed) 3/4  e.g. scale 200 %: offset -8.99314 vs -10",
+   "DY-auto": "[FAIL] DY-auto Auto On: the average's time constant 2 s +-10 % (-40 -> -20 dB); raw -36 settles 6 dB over the average (T = avg + t + 30); 5 s of silence (level <= -80 dBFS) leaves it bit-equal; unseeded -> offset +0.0; a placement change unseeds it (Q12) 5/6  e.g. raw -36 at the average: offset -5.41758 vs -6 (want -6)  tau 2 s; silence avg -21.3819 -> -21.3819 dB over 5 s (level -300); raw -36 -> offset -5.4176 dB"
+  }
+ },
+ {
+  "id": "W15",
+  "desc": "a disarm does not write 0.0 (deviation 1 removed: the last offset sticks)",
+  "targets": [
+   "DY-s",
+   "DY-xr"
+  ],
+  "fails": [
+   "DY-xg",
+   "DY-xp",
+   "DY-xr",
+   "DY-s"
+  ],
+  "caught_by": [
+   "DY-xr",
+   "DY-s"
+  ],
+  "verdict": "CAUGHT by DY-s,DY-xr",
+  "evidence": {
+   "DY-xr": "[FAIL] DY-xr  Q12 through the hooks: -> gainless: offset +0.0, level -300, avg unseeded, disarmed; type within the gain types: envelope kept; placement: envelope and average reset; re-arm from rest 3/4  e.g. Bell +6 dyn <> Low Cut: level -6.724 -> -300, offset -12 -> -12, avg nan",
+   "DY-s": "[FAIL] DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0, asleep within 100 ms (1 sleep), memcmp pass-through 4/5  e.g. range 0: offset -6, asleep no, sleeps 0, output not the input"
+  }
+ },
+ {
+  "id": "W16",
+  "desc": "Auto mapping without the +30 (T = avg + t)",
+  "targets": [
+   "DY-auto"
+  ],
+  "fails": [
+   "DY-auto",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [
+   "DY-auto"
+  ],
+  "verdict": "CAUGHT by DY-auto",
+  "evidence": {
+   "DY-auto": "[FAIL] DY-auto Auto On: the average's time constant 2 s +-10 % (-40 -> -20 dB); raw -36 settles 6 dB over the average (T = avg + t + 30); 5 s of silence (level <= -80 dBFS) leaves it bit-equal; unseeded -> offset +0.0; a placement change unseeds it (Q12) 5/6  e.g. raw -36 at the average: offset -12 vs -6 (want -6)  tau 2 s; silence avg -21.3819 -> -21.3819 dB over 5 s (level -300); raw -36 -> offset -12 dB"
+  }
+ },
+ {
+  "id": "W17",
+  "desc": "no arm floor: a range of +-0.004 dB arms the band",
+  "targets": [
+   "DY-0"
+  ],
+  "fails": [
+   "DY-0",
+   "DY-gs",
+   "DY-xg",
+   "DY-xp",
+   "DY-s"
+  ],
+  "caught_by": [
+   "DY-0",
+   "DY-gs",
+   "DY-s"
+  ],
+  "verdict": "CAUGHT by DY-0",
+  "evidence": {
+   "DY-0": "[FAIL] DY-0   200 seeded v1 states: dyn at defaults == range 0 + random thr / atk / rel / auto == range +-0.004 dB (memcmp); every offset reads +0.0 (bit pattern), no band armed (extends V1) 400/400; offsets 15/600  e.g. state 0 A: an offset is not +0.0 or a band reads armed; state 0 B: an offset is not +0.0 or a band reads armed; state 0 C: an offset is not +0.0 or a band reads armed; state 1 A: an offset is not +0.0 or a band reads armed; stimulus applied 200/200",
+   "DY-gs": "[FAIL] DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed) 3/4  e.g. scale 0 %: offset 0, armed",
+   "DY-s": "[FAIL] DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0, asleep within 100 ms (1 sleep), memcmp pass-through 2/5  e.g. range 0, 0 dB: asleep from the start, passes the tone; range -6: wakes 0, offset -6, tone -6 dB; range 0: offset 0, asleep no, sleeps 0, output not the input"
+  }
+ },
+ {
+  "id": "W18",
+  "desc": "detector self-heal removed (a NaN follower is only cleared by the step-8 path)",
+  "targets": [
+   "DY-nan"
+  ],
+  "fails": [
+   "DY-xg",
+   "DY-xp"
+  ],
+  "caught_by": [],
+  "verdict": "SURVIVED",
+  "evidence": {}
+ }
+]

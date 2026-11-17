@@ -153,7 +153,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - **DY-ag:** AG target unchanged by detector motion.
 - **DY-a:** malloc_logger window, 0 allocations, planted control counted.
 - `--g10` modes **G10j / G10k / G10l** are added. They are not run in the default battery.
-**Verification:** [ ] Render 186 + new rows / 0 FAIL, default and `--long`. [ ] Every row's control fails as designed (`pattern_gate_stimulus_below_threshold_is_vacuous`).
+**Verification:** [ ] Render 186 + new rows / 0 FAIL, default and `--long` (OPEN: 217 / 2, DY-xg and DY-xp red, Taylor call; see PROGRESS "Wave 2 rows + Wave 3"). [x] Every row's control fails as designed (`pattern_gate_stimulus_below_threshold_is_vacuous`).
 **Dependencies:** 2.3 · **Effort:** Large
 
 #### Task 2.5: DSP mutants
@@ -171,7 +171,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - missing reset on placement change
 - Auto Gain fed the live curve
 
-**Verification:** [ ] Each one is caught by a named row. A survivor is either given a row or argued equivalent in SUMMARY.
+**Verification:** [x] Each one is caught by a named row. A survivor is either given a row or argued equivalent in SUMMARY (execute/mutants-w2/: 17 / 19 caught; W02a and W18 argued equivalent in PROGRESS).
 **Dependencies:** 2.4 · **Effort:** Medium
 
 ---
@@ -180,7 +180,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 
 #### Task 3.1: Measure G10j / k / l now, before UI work
 **Outcome:** a background `--g10` run on a quiet machine with only the new modes plus G10a / G10b as reference.
-**Verification:** [ ] G10j ≤ 35 %, G10k ≤ 10 %, G10l ≤ G10a + 5 %.
+**Verification:** [x] G10j ≤ 35 %, G10k ≤ 10 %, G10l ≤ G10a + 5 % (17.56 / 3.415 / 1.302 %, G10a 2.796 %; deadband stays 0.02 dB; execute/w3-g10/).
 - On a fail, re-measure once. If it fails again, raise `kDynDeadbandDb` (0.02 → 0.05 → 0.1), re-run DY-gc / DY-k, and record the chosen value.
 - If it still fails at 0.1 dB: STOP and report to Taylor. Do not touch the design path inside this milestone.
 **Dependencies:** 2.4 · **Effort:** Small

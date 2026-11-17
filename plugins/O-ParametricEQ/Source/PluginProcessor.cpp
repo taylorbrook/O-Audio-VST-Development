@@ -776,6 +776,25 @@ bool OuariconParametricEQAudioProcessor::isBandDynArmed (int band) const noexcep
     return dynArmedFlag[static_cast<std::size_t> (band)].load (std::memory_order_relaxed);
 }
 
+unsigned long OuariconParametricEQAudioProcessor::getBandSleepCount (int band) const noexcept
+{
+    return (band < 0 || band >= kNumBands) ? 0ul : bands[static_cast<std::size_t> (band)].getSleepCount();
+}
+
+unsigned long OuariconParametricEQAudioProcessor::getBandWakeCount (int band) const noexcept
+{
+    return (band < 0 || band >= kNumBands) ? 0ul : bands[static_cast<std::size_t> (band)].getWakeCount();
+}
+
+unsigned long OuariconParametricEQAudioProcessor::getBandStructureMismatchCount (int band) const noexcept
+{
+    if (band < 0 || band >= kNumBands)
+        return 0ul;
+
+    const auto& b = bands[static_cast<std::size_t> (band)];
+    return b.getSlot (0).getStructureMismatchCount() + b.getSlot (1).getStructureMismatchCount();
+}
+
 OuariconParametricEQAudioProcessor::DynSnapshot
 OuariconParametricEQAudioProcessor::readDynSnapshot (int band) const noexcept
 {

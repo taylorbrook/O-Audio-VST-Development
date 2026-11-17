@@ -247,3 +247,127 @@ I1 holds. The engine reads the dyn params now, and every existing row that draws
 - **Mono layout:** the detector runs lane 0 only (effective placement Stereo).
 - **Mutant hooks:** `kDynDeadbandDb`, `kDynKneeDb`, `kDynSlope` are named constants in `Dynamics.h`; the max-link is in `DynDetector::tick`; the Gain Scale product is in step 4 (`rangeProduct`); the placement reset is the `hasKey` block in step 4; the offset write before the band ticks is the first loop under `phase == 0`.
 - **`setAllRandom`** draws random dyn values: any new row that expects static audio from a random state must zero `bNN_dyn_range` (or disable the bands).
+
+## Wave 2 rows + Wave 3
+
+Run 2026-11-17 on HEAD `aa77760d`. Tasks 2.4 (DY rows), 2.5 (mutants), 3.1 (CPU early reading). No design path changed. The only Source change is three read-only test accessors on the processor (`getBandSleepCount`, `getBandWakeCount`, `getBandStructureMismatchCount`) for DY-s / DY-z.
+
+### Gates (fresh objects, `w2-rows/`, `battery-harness.sh` + `--long`)
+
+| Check | Result |
+|---|---|
+| build | rc 0; harness warnings = the 5 pre-existing ones; none new in Source |
+| designer | 150 / 0 / 18 |
+| render default | **217 PASS / 2 FAIL** (197 + 22 new rows; FAIL = DY-xg, DY-xp, see "Open finding") |
+| render `--long` | **217 / 2**, the same two |
+| I1 | sessions 16 / 16 vs 0.5.0, `sessions.sha` byte-identical to `w2/`; XR-lid / XR-lidn PASS; V1 48 / 48; N1e HASH `6274ff9b5b0e488a` |
+| params dump vs golden | byte-equal |
+
+### DY rows (`--rowsdy` runs only these)
+
+Closed forms re-stated in the harness (`dyOver`, `dyOffset`, `dyGain`, `dyToneLevelDb`); key filter = `lrMap`. `dynRefRender` = the band's own offset trajectory (hook read in blocks of K) designed on every sample with the one-interval lag; hard = each tick's design at once.
+
+| Row | Result | Control |
+|---|---|---|
+| DY-0 | 200 states x 3 renders memcmp-equal; 600 / 600 offset reads +0.0 by bit pattern, none armed | DY-0n 189 / 189 eligible states differ at range -1 |
+| DY-gc | 1008 / 1008 (4 types x 5 placements + mono x +-12 x 21 levels); worst 0.016 dB outside the knee, 0.012 inside (tolerance 0.1 / 0.2 + deadband) | DY-gcn (s = 0.9) 48 / 48 cases miss, 180 readings out |
+| DY-gs | 50 / 200 / 25 % scale the range; 0 % disarms | (mutant W10) |
+| DY-ta / DY-tr | 1 / 10 / 100 ms -> 1.016 / 10.01 / 100 ms; 50 / 150 / 1000 -> 50.01 / 150 / 1000 ms | (mutant W13) |
+| DY-auto | tau 2.00 s; raw -36 -> -6.015 dB; 5 s silence bit-equal; unseeded +0.0; placement unseeds | (W09, W11, W16) |
+| DY-k | 500 / 500, worst 1.13x; stimulus live (span >= 11 dB, offset moving on >= 35.5 % of ticks) | DY-kh 500 / 500 >= 10x, least 11.6x |
+| DY-kerr | 500 / 500 <= -60 dB re peak, worst -75.8 dB | (mutant W02b) |
+| DY-z | Bell / LS / HS / Tilt 96: 0 structure mismatches, ~1.0x, 6 - 12 crossings of 0 dB | crossings >= 4 |
+| DY-x (Bell <> High Shelf) | d2 1.0 - 1.2x, kappa 1.02x, level within 0.1 dB | hard 113x / 4.4e4x |
+| **DY-xg (Bell <> Low Cut)** | **FAIL** d2 9x (1 kHz) / 1260 - 2070x (50 Hz); kappa 5.3 - 9.2x | hard 129x / 5.6e4x |
+| **DY-xp (Stereo <> Mid)** | **FAIL** d2 9.2x / 1280 - 2100x; kappa 6.8 - 9.2x | hard 77x / 3.2e4x |
+| DY-xr | Q12 through the hooks 4 / 4 (gainless: +0.0, -300, NaN, disarmed; type: envelope kept; placement: reset; re-arm from rest) | (W11, W15) |
+| DY-s | asleep at range 0; wakes 1, acts -6 dB; armed silence +0.0 and awake; disarm: asleep, 1 sleep, memcmp pass-through | (W04) |
+| DY-nan | NaN / +inf finite from the next block; 60 s silence 24 / 24 offsets +0.0; denormal tail; recovers | (W06) |
+| DY-blk | blocks 32 / 64 / 512 / 2048 / 1 / random bit-identical, 12 bands acting | differs from range 0 |
+| DY-ag | worst 1.6e-6 dB over 130 k samples, AG -1.63 dB | (W12) |
+| DY-a | 0 allocations / 0 frees in 420 windows | DY-an planted 1 / 1 |
+
+### Open finding (Taylor call): DY-xg, DY-xp
+
+Rows kept strict and red (S1 precedent), not loosened. Both are consequences of accepted design, not of a bug:
+- **DY-xg, Bell -> Low Cut (A -> B):** deviation 1 writes the offset 0.0 to both slots before the request, so the OUTGOING Bell slot jumps from -12 to 0 within one K interval (0.33 ms) at fade weight ~1. d2 by direction: A -> B 9x (1 kHz) / 1260 - 2070x (50 Hz); B -> A (re-arm from rest, attack 10 ms) 1x / 8 - 36x.
+- **DY-xp, Stereo <> Mid:** the Q12 placement reset zeroes the envelope, the offset goes to 0 at the next tick, then re-attacks to -12 in about 1 ms: both directions 6 - 9x (1 kHz), ~1000 - 2100x (50 Hz).
+- Same mechanism, not gated: band enable / band bypass disarm (fade to off with the outgoing slot jumping), and any range / threshold / Auto edit (the gain computer caps at once: the offset moves in one interval, no ramp).
+- Options for Taylor: (a) on a disarm to a gainless / inactive state, freeze the outgoing slot's offset for the fade and write 0.0 at the fade end; (b) placement change: reset the key filter only, keep the envelope (as a type change does); (c) a short offset slew (a few ms) on the reset / disarm / edit paths. Each changes the design path, so none was done.
+- DYN-04 ("type switches with dynamics active stay click-free") is not met until one is taken.
+
+### DY-autoseed (INFO, for the hands-on)
+
+Bell 1 kHz, Auto On, thr raw -30 (at the average), range -12, 10 / 150 ms, steady tone:
+- The average seeds on tick 1 after a reset, mid-attack: **21 dB under** the closed-form level (23.4 dB under the measured steady level).
+- Offset at 0.1 / 0.5 / 1 / 2 / 5 s: -12 / -12 / -12 / -8.65 / -2.02 dB; steady -0.75 dB. Largest excess -11.25 dB.
+- Within 1 / 0.5 / 0.1 dB of steady after 5.4 / 6.6 / 10.0 s.
+- Identical for "tone starts on an armed band" and "armed while the tone plays" (arming resets), and at -10 or -30 dB (it is relative).
+- Resets that re-seed: prepareToPlay (some hosts call it at every transport start), disarm, placement change, global bypass (goIdle), the non-finite path. A pause in playback (silence) does not: the average freezes.
+
+### Other findings (INFO)
+
+- **Follower bias:** with attack < release the branching power follower rides a tone's peaks. At 10 / 150 ms a steady tone reads **+2.3 dB** over its RMS (40 Hz and 1 kHz alike), so the effective threshold sits 2.3 dB lower than the dial for tones. With attack == release the bias is 0 (DY-gc runs symmetric for that reason).
+- **Ripple:** offset ripple 0.15 - 0.16 dB p-p at 40 Hz (x = 10 dB, either ballistics), 0 at 1 kHz (inside the deadband).
+- **Deadband swallows small ranges:** an armed band whose whole offset is under 0.02 dB never publishes (DY-0n state 86: gain_scale 1.53 %, range -1 -> -0.015 dB). Harmless; DY-0n eligibility is gain_scale >= 5 %.
+
+### Mutants (Task 2.5, `mutants-w2/`)
+
+`mutants-w2.py` (shape of verify-4.1/mutants41v.py; scratch tree + execute-4.1's build-scratch-harness.sh, `--rowsdy`; a catch counts only by a row that PASSes in the control). Control: 22 rows, FAIL DY-xg / DY-xp only. **17 / 19 caught**, 2 argued equivalent:
+
+| Id | Mutant | Caught by |
+|---|---|---|
+| W01 | disarmed offset `0.0 * x` (-0.0) | DY-0 |
+| W02a | configured slot designed without the offset | SURVIVED (equivalent, below) |
+| W02b | setDynOffset after the bands' control ticks | DY-kerr |
+| W03 | setDynOffset current slot only | DY-x |
+| W04 | gainIsZero without `! dynArmed` | DY-s |
+| W05 | knee W = 0 | DY-gc |
+| W06 | no exact-0 publish | DY-nan, DY-s |
+| W07 | Stereo sum-link | DY-gc |
+| W08 | detector post-EQ | DY-gc |
+| W09 | auto unfrozen in silence | DY-auto |
+| W10 | range not scaled by gain_scale | DY-gs |
+| W11 | no reset on placement change | DY-xr, DY-auto |
+| W12 | Auto Gain fed the live curve | DY-ag |
+| W13 | attack / release swapped | DY-ta, DY-tr |
+| W14 | slope 0.9 | DY-gc |
+| W15 | disarm does not write 0.0 | DY-s, DY-xr |
+| W16 | Auto mapping without + 30 | DY-auto |
+| W17 | no arm floor | DY-0 |
+| W18 | detector self-heal removed | SURVIVED (equivalent, below) |
+
+- **W02a equivalent (bounded):** every `configure` that runs at full weight sees an offset of 0 anyway (startSettled after goIdle released it; a wake: only unarmed bands sleep). Otherwise it is the incoming slot of a structural fade, whose offset arrives at its first tick, K samples in, at a fade weight <= 7e-4 (-63 dB).
+- **W18 equivalent (defence in depth):** with float input a follower can go non-finite only from a non-finite input sample. That sample also reaches the armed band on the same lane, whose state then stays non-finite to the chunk end, so step 8 resets every armed detector in the same chunk.
+- Source restored: the mutants ran on scratch copies; `cmp` of PluginProcessor.cpp before / after is equal, and `git diff -- Source` shows only the three accessors.
+
+### Wave 3: CPU (Task 3.1, `w3-g10/`)
+
+`--g10` alone, Release, QoS USER_INTERACTIVE, 60 s x 3, median. Load average 3.65 before, 3.75 after: no build or harness running; user apps idle (Chrome, Unreal Editor, Finale, Max at 2 - 6 % each). M4 Max, 16 cores (the timing thread is single).
+
+| Mode | Median | Line (C3) | |
+|---|---|---|---|
+| G10a (ref) | 2.796 % | <= 10 % | PASS |
+| G10b (ref) | 5.318 % | <= 35 % | PASS |
+| G10j 24 HS 96, all armed and moving | **17.56 %** | <= 35 % | PASS |
+| G10k 24 Bells, all moving | **3.415 %** | <= 10 % | PASS |
+| G10l 24 armed Bells below threshold | **1.302 %** | <= G10a + 5 = 7.80 % | PASS |
+
+G10c / G10d / G10d0 PASS; G10i 28.0 % INFO (unchanged). First measurement passed, so no re-measure and no deadband ladder: **`kDynDeadbandDb` stays 0.02 dB.** G10j / k: Auto On at the average, range -24, 1 / 20 ms, AM noise (+-20 dB, 3.9 Hz, looped).
+
+### Deviations
+
+1. **DY-k stimulus:** a 4 Hz AM **tone** (100 Hz), no noise, and **2 / 20 ms** ballistics.
+   - White noise's own second difference (~2.4x its RMS per sample) hides any coefficient step.
+   - At 10 / 150 ms the follower rides the AM's peaks and pins the offset at the range. The first run's hard control read 1x (vacuous); fixed before gating.
+   - At 200 Hz the first-order Tilt's hard control read 6.8x, so the tone is 100 Hz (least hard 11.6x).
+   - Band frequencies: Bell 100, LS 200, HS 50, Tilt 800 Hz.
+2. **DY-gc:** attack = release = 100 ms (the closed form is exact only for a symmetric follower; the bias is reported as INFO). The gain is read at an acting frequency: Bell f, LS f / 10, HS and Tilt 10 f. A Tilt's gain at its pivot is ~0 dB whatever the offset. Tolerance = 0.1 / 0.2 dB + `eq::kDynDeadbandDb`.
+3. **DY-ta / tr / auto:** a DC level through the Low Shelf's key (a 12 dB/oct low-pass at 10 kHz), so the follower is a pure one-pole.
+4. **DY-x split** into DY-x / DY-xg / DY-xp so a mutant can be scored against the passing transition. Added DY-xr (Q12 hooks), DY-kerr (catches a one-tick lag: kappa cannot), DY-gs (gain_scale; W10 had no row) and DY-auto's mapping check (W16 had no row).
+5. **Processor:** three read-only test accessors (sleep / wake / structure-mismatch counts). They do not affect audio: I1 holds.
+
+### Next
+
+- Taylor's call on DY-xg / DY-xp (options a - c above), and on the autoseed behaviour.
+- Then W4.

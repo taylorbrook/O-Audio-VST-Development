@@ -386,6 +386,33 @@
       M1        PeakHold over the editor's 60 Hz reads: -6 dBFS within 0.5 dB at 44.1 / 48 /
                 192 kHz, blocks 1024 - 4096; H = 1 control shows empty reads
 
+    dynamic-eq W2 (0.12.0, Task 2.4; RESEARCH Q14): the DY rows (default run),
+    and:
+
+      O-ParametricEQ-render-harness --rowsdy            only the DY rows (Task 2.5 mutant runs)
+      --g10 adds G10j / G10k / G10l (Task 3.1, call C3)
+
+    The knee, the slope, the gain computer, the offset sum, the auto mapping
+    and a tone's detector level are re-stated in this file (dyOver, dyOffset,
+    dyGain, dyToneLevelDb); the key filter is lrMap. dynRefRender: the
+    band's own offset trajectory (hook read in blocks of K), a design on
+    every sample, the one-interval lag; hard = each tick's design at once.
+
+      DY-0    200 seeded states: dyn defaults == range 0 + random == range +-0.004 (memcmp);
+              offsets +0.0 by bit pattern; DY-0n range -1 differs (control)
+      DY-gc   4 gain types x 5 placements + mono x +-12, levels -60 ... 0 dB: realised gain
+              vs closed form <= 0.1 / 0.2 dB (+ the deadband); DY-gcn s = 0.9 fails (control);
+              DY-gs gain_scale scales the range; ripple / follower bias INFO
+      DY-ta / DY-tr  63 % point, DC through the LS key, +-10 % (+-K below 2 ms)
+      DY-auto tau 2 s, raw -36 -> 6 dB over the average, frozen in silence, unseeded 0,
+              placement unseeds; DY-autoseed INFO (seeding mid-attack)
+      DY-k    AM tone, 500 renders: local kappa <= 4.0x dynRefRender; DY-kh hard >= 10x
+              (control); DY-kerr <= -60 dB re peak; DY-z through 0 dB, no structure mismatch
+      DY-x / DY-xg / DY-xp  step rows with dynamics active: within the gain types / to a
+              gainless type / placement; DY-xr the Q12 resets through the hooks
+      DY-s    wake / sleep counts of a 0 dB dynamic band
+      DY-nan, DY-blk, DY-ag, DY-a / DY-an
+
     Existing rows amended in Phase 2.6, by name (PLAN-2.6 P16; a comment at
     its code): S5 also redraws listenBand (p 1/200 per block) and the
     analyzer mode (p 1/500) with the consumer registered and no reader, and
@@ -19355,6 +19382,1913 @@ namespace
     }
 
     //==========================================================================
+    //==========================================================================
+    // dynamic-eq W2 (Task 2.4; RESEARCH Q14): the DY-* rows
+    //==========================================================================
+    //==========================================================================
+    // The engine's constants are NOT the oracle: the knee, the slope, the
+    // auto mapping, the gain computer, the offset sum, the follower
+    // coefficient and the detector's level of a tone are re-stated here
+    // (house style, as refRender / fadeRefRender). The detector's key filter
+    // is lrMap (the listen mapping re-stated for the XR-l rows) through
+    // Designer::design and eq::bandMagDb. Mid-render edits are raw-value
+    // stores (Handles, DynHandles), as in the 2.3 - 2.6 rows.
+    //==========================================================================
+
+    struct DynHandles
+    {
+        std::atomic<float>* range = nullptr;
+        std::atomic<float>* threshold = nullptr;
+        std::atomic<float>* autoOn = nullptr;
+        std::atomic<float>* attack = nullptr;
+        std::atomic<float>* release = nullptr;
+    };
+
+    using DynHandleSet = std::array<DynHandles, (size_t) Processor::kNumBands>;
+
+    DynHandleSet dynHandlesOf (Processor& p)
+    {
+        DynHandleSet h {};
+        bool complete = true;
+
+        const auto fetch = [&p, &complete] (const juce::String& id)
+        {
+            std::atomic<float>* const value = p.parameters.getRawParameterValue (id);
+            complete = complete && value != nullptr;
+            return value;
+        };
+
+        for (int b = 0; b < Processor::kNumBands; ++b)
+        {
+            DynHandles& d = h[(size_t) b];
+            d.range     = fetch (bandId (b + 1, "dyn_range"));
+            d.threshold = fetch (bandId (b + 1, "dyn_threshold"));
+            d.autoOn    = fetch (bandId (b + 1, "dyn_auto"));
+            d.attack    = fetch (bandId (b + 1, "dyn_attack"));
+            d.release   = fetch (bandId (b + 1, "dyn_release"));
+        }
+
+        if (! complete)
+        {
+            std::printf ("FATAL: a dyn raw parameter value is missing\n");
+            std::exit (255);
+        }
+
+        return h;
+    }
+
+    struct DynSet
+    {
+        float range = 0.0f, threshold = -30.0f, autoOn = 0.0f, attack = 10.0f, release = 150.0f;
+    };
+
+    DynSet dynSet (float range, float threshold, bool autoOn, float attack, float release)
+    {
+        DynSet s;
+        s.range = range;
+        s.threshold = threshold;
+        s.autoOn = autoOn ? 1.0f : 0.0f;
+        s.attack = attack;
+        s.release = release;
+        return s;
+    }
+
+    void storeDyn (const DynHandles& h, const DynSet& s)
+    {
+        h.range->store (s.range);
+        h.threshold->store (s.threshold);
+        h.autoOn->store (s.autoOn);
+        h.attack->store (s.attack);
+        h.release->store (s.release);
+    }
+
+    /** Every global at its default, every band off, every dyn range 0. */
+    void dyClear (const Handles& h, const DynHandleSet& dh)
+    {
+        h.bypass->store (0.0f);
+        h.gainScale->store (100.0f);
+        h.outputGain->store (0.0f);
+        h.autoGain->store (0.0f);
+
+        for (int b = 0; b < Processor::kNumBands; ++b)
+        {
+            storeRaw (h.band[(size_t) b], rawBandOff());
+            storeDyn (dh[(size_t) b], DynSet {});
+        }
+    }
+
+    //==========================================================================
+    // Closed forms, re-stated (RESEARCH Q3 - Q5; calls C1)
+    //==========================================================================
+    constexpr double kDyKneeDb = 6.0;           // Q3: 6 dB quadratic knee
+    constexpr double kDySlope = 1.0;            // C1: s = 1
+    constexpr double kDyAutoTauSec = 2.0;       // Q5
+    constexpr double kDyFreezeDbfs = -80.0;     // Q5
+    const double kDyRestDb = 10.0 * std::log10 (1.0e-30);   // a follower at rest
+
+    /** over (x): 0 at or below -W/2, (x + W/2)^2 / (2W) inside, x above. */
+    double dyOver (double x, double knee = kDyKneeDb)
+    {
+        const double half = 0.5 * knee;
+
+        if (x <= -half)
+            return 0.0;
+
+        if (x < half)
+            return (x + half) * (x + half) / (2.0 * knee);
+
+        return x;
+    }
+
+    /** sign (range) min (|range|, s over (L - T)). */
+    double dyOffset (double level, double threshold, double range, double slope = kDySlope, double knee = kDyKneeDb)
+    {
+        if (range == 0.0)
+            return 0.0;
+
+        const double m = std::min (std::abs (range), slope * dyOver (level - threshold, knee));
+        return range < 0.0 ? -m : m;
+    }
+
+    /** The offset summed into a gain (BandParams offsetGainDb re-stated): an
+        offset of exactly 0 is not added; the sum is clamped. */
+    double dyGain (double gainDb, double offsetDb)
+    {
+        const double summed = offsetDb == 0.0 ? gainDb : gainDb + offsetDb;
+        return clampRange (summed, eq::gainEffMin, eq::gainEffMax);
+    }
+
+    /** A power follower's level of a sine of amplitude a after a key of
+        linear gain mag: 20 log10 (a mag) - 10 log10 (2). Exact for a
+        symmetric follower (attack == release) once settled. */
+    double dyToneLevelDb (double amplitude, double mag)
+    {
+        return 20.0 * std::log10 (amplitude * mag) - 10.0 * std::log10 (2.0);
+    }
+
+    bool dyIsPlusZero (double v)
+    {
+        return v == 0.0 && ! std::signbit (v);
+    }
+
+    /** |H| of the detector key of `band` at hz (lrMap: the listen mapping,
+        re-stated) through Designer::design. */
+    double dyKeyMag (const eq::BandInput& band, double hz, double rate)
+    {
+        const auto designer = designerFor (rate);
+        eq::BandDesign d {};
+        designer->design (lrMap (band).settings, d);
+        return std::pow (10.0, eq::bandMagDb (d, 2.0 * eq::pi * hz / rate) / 20.0);
+    }
+
+    /** The band's response in dB at hz, designed with gain gDb. */
+    double dyBandMagDb (const eq::BandInput& band, double gDb, double hz, double rate)
+    {
+        const auto designer = designerFor (rate);
+        eq::BandSettings s = band.settings;
+        s.gainDbEff = gDb;
+        eq::BandDesign d {};
+        designer->design (s, d);
+        return eq::bandMagDb (d, 2.0 * eq::pi * hz / rate);
+    }
+
+    //==========================================================================
+    // Driving one instance in fixed blocks, reading the hooks between them
+    //==========================================================================
+    std::unique_ptr<Processor> dyMake (int channels)
+    {
+        auto p = make();
+
+        if (! setLayout (*p, channels))
+            row (false, "harness: layout refused (" + juce::String (channels) + " channels)");
+
+        return p;
+    }
+
+    /** numSamples samples in blocks of `block` (the instance prepared at
+        `block` by the caller); gen (sampleIndex, channel) -> sample;
+        after (buffer, n, blockIndex) after every block. */
+    template <typename Gen, typename After>
+    void dyDrive (Processor& p, int channels, std::int64_t& clock, std::int64_t numSamples, int block, Gen&& gen, After&& after)
+    {
+        juce::AudioBuffer<float> buffer (channels, block);
+        juce::MidiBuffer midi;
+        int index = 0;
+
+        for (std::int64_t done = 0; done < numSamples; done += block, ++index)
+        {
+            const int n = (int) std::min<std::int64_t> (block, numSamples - done);
+            buffer.setSize (channels, n, false, false, true);
+
+            for (int channel = 0; channel < channels; ++channel)
+            {
+                float* x = buffer.getWritePointer (channel);
+
+                for (int i = 0; i < n; ++i)
+                    x[i] = gen (clock + i, channel);
+            }
+
+            p.processBlock (buffer, midi);
+            clock += n;
+            after (buffer, n, index);
+        }
+    }
+
+    const auto dyNoAfter = [] (const juce::AudioBuffer<float>&, int, int) {};
+
+    /** The keyed component's amplitude factor for L = cL x, R = cR x (in
+        phase) on a placement; mono reads cL. */
+    double dyKeyFactor (int placement, double cL, double cR, bool stereo)
+    {
+        if (! stereo)
+            return std::abs (cL);
+
+        switch (placement)
+        {
+            case kLeft:   return std::abs (cL);
+            case kRight:  return std::abs (cR);
+            case kMid:    return std::abs (0.5 * (cL + cR));
+            case kSide:   return std::abs (0.5 * (cL - cR));
+            default:      return std::max (std::abs (cL), std::abs (cR));
+        }
+    }
+
+    //==========================================================================
+    // DY-0, DY-0n
+    //==========================================================================
+    void dyZeroRows()
+    {
+        constexpr int numStates = 200;
+        const auto input = makeNoise (2, 0x0D1A0000);
+
+        auto p = make();
+        const Handles h = handlesOf (*p);
+        const DynHandleSet dh = dynHandlesOf (*p);
+
+        // The 120 dyn parameters' default raw values, as the registration states them.
+        std::array<DynSet, (size_t) Processor::kNumBands> defaults {};
+
+        for (int b = 0; b < Processor::kNumBands; ++b)
+        {
+            const auto def = [&] (const char* suffix)
+            {
+                auto* r = findParam (*p, bandId (b + 1, suffix));
+                return r != nullptr ? r->convertFrom0to1 (r->getDefaultValue()) : std::numeric_limits<float>::quiet_NaN();
+            };
+
+            defaults[(size_t) b] = dynSet (def ("dyn_range"), def ("dyn_threshold"), def ("dyn_auto") >= 0.5f, def ("dyn_attack"), def ("dyn_release"));
+        }
+
+        Tally tally, control, zeros;
+        int eligible = 0, applied = 0;
+        juce::Random draw (0x0D1A0001);
+
+        const auto offsetsAtPlusZero = [&p]
+        {
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                if (! dyIsPlusZero (p->getBandDynOffsetDb (b)) || p->isBandDynArmed (b) || p->getBandDynLiveDb (b) != 0.0f)
+                    return false;
+
+            return true;
+        };
+
+        for (int s = 0; s < numStates; ++s)
+        {
+            setAllRandom (*p, 0x0D000000 + s);
+            applied += countNonDefault (*p) > kMinNonDefault ? 1 : 0;
+
+            // A: dyn at the registered defaults.
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                storeDyn (dh[(size_t) b], defaults[(size_t) b]);
+
+            const auto a = render (*p, input, 512, false);
+            zeros.check (offsetsAtPlusZero(), "state " + juce::String (s) + " A: an offset is not +0.0 or a band reads armed");
+
+            // B: range exactly 0, threshold / attack / release / auto random.
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                storeDyn (dh[(size_t) b], dynSet (0.0f, (float) (-60.0 * draw.nextDouble()), draw.nextBool(),
+                                                  (float) (0.1 + 499.9 * draw.nextDouble()), (float) (5.0 + 4995.0 * draw.nextDouble())));
+
+            const auto bOut = render (*p, input, 512, false);
+            zeros.check (offsetsAtPlusZero(), "state " + juce::String (s) + " B: an offset is not +0.0 or a band reads armed");
+
+            // C: range +-0.004 dB (under the 0.01 dB arm floor at any gain_scale <= 200 %).
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                dh[(size_t) b].range->store ((b % 2 == 0) ? 0.004f : -0.004f);
+
+            const auto c = render (*p, input, 512, false);
+            zeros.check (offsetsAtPlusZero(), "state " + juce::String (s) + " C: an offset is not +0.0 or a band reads armed");
+
+            tally.check (sameAudio (bOut, a), "state " + juce::String (s) + ": range 0 + random dyn differs from dyn at defaults");
+            tally.check (sameAudio (c, a), "state " + juce::String (s) + ": range +-0.004 differs from dyn at defaults");
+
+            // DY-0n: range -1, threshold -60, Auto Off. Eligible: not bypassed,
+            // gain_scale >= 1 % and at least one active gain-type band.
+            bool gainBand = false;
+
+            for (int b = 1; b <= Processor::kNumBands; ++b)
+            {
+                const auto in = inputOf (*p, b);
+                gainBand = gainBand || (in.active && eq::isGainType (in.settings.type));
+            }
+
+            // gain_scale >= 5 %: |range x scale / 100| >= 0.05 dB, past the 0.02 dB
+            // publish deadband (an armed band whose whole offset is under the
+            // deadband never publishes: state 86 at 1.53 % read the same).
+            const bool isEligible = h.bypass->load() < 0.5f && h.gainScale->load() >= 5.0f && gainBand;
+
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                storeDyn (dh[(size_t) b], dynSet (-1.0f, -60.0f, false, 10.0f, 150.0f));
+
+            const auto d = render (*p, input, 512, false);
+
+            if (isEligible)
+            {
+                ++eligible;
+                juce::String bandsText;
+
+                for (int b = 1; b <= Processor::kNumBands; ++b)
+                {
+                    const auto in = inputOf (*p, b);
+
+                    if (in.active && eq::isGainType (in.settings.type))
+                        bandsText += " [" + juce::String (kTypeNames[(int) in.settings.type]) + " " + fmtG (in.settings.freqHz, 4) + " Hz g "
+                                   + fmtG (in.settings.gainDbEff, 3) + " q " + fmtG (in.settings.q, 3) + " " + kPlacementNames[(int) in.placement]
+                                   + " level " + fmtG (p->getBandDynLevelDb (b - 1), 4) + "]";
+                }
+
+                control.check (! sameAudio (d, a), "state " + juce::String (s) + ": range -1 renders the same (scale " + fmtG (h.gainScale->load(), 3) + ")" + bandsText);
+            }
+        }
+
+        row (tally.bad == 0 && zeros.bad == 0 && applied == numStates,
+             "DY-0   200 seeded v1 states: dyn at defaults == range 0 + random thr / atk / rel / auto == range +-0.004 dB (memcmp); every offset reads +0.0 (bit pattern), no band armed (extends V1)",
+             tally.detail() + "; offsets " + zeros.detail() + "; stimulus applied " + juce::String (applied) + "/" + juce::String (numStates));
+
+        row (control.bad == 0 && eligible >= 100,
+             "DY-0n  the same states with range -1 dB, thr -60: every eligible state (not bypassed, gain_scale >= 5 %, an active gain band) differs (control fires)",
+             control.detail() + " (" + juce::String (eligible) + " eligible)");
+    }
+
+    //==========================================================================
+    // DY-gc, DY-gcn, DY-gs; ripple and follower bias (INFO)
+    //==========================================================================
+    struct DyGcPoint
+    {
+        double x = 0.0;                 // closed-form level - threshold
+        double levelClosed = 0.0, levelEng = 0.0;
+        double offClosed = 0.0, offClosedN = 0.0, offEng = 0.0;
+        double gainEng = 0.0, gainClosed = 0.0, gainClosedN = 0.0;
+        bool realised = false;
+    };
+
+    struct DyGcCase
+    {
+        int type = kBell;
+        int pc = 0;             // 0 ... 4 a placement on a stereo layout; 5 a mono layout
+        double range = -12.0;
+    };
+
+    // The placement cases' lane factors (in phase): the keyed lane at 1, the
+    // other lane where a wrong form (sum, the other lane) reads differently.
+    const double kDyGcLanes[6][2] = { { 0.5, 1.0 }, { 1.0, 4.0 }, { 4.0, 1.0 }, { 1.0, 0.5 }, { 1.0, -0.5 }, { 1.0, 0.0 } };
+    const char* const kDyGcCaseNames[6] = { "Stereo", "Left", "Right", "Mid", "Side", "mono" };
+
+    double dyActingHz (int type)
+    {
+        return type == kLowShelf ? 100.0 : (type == kHighShelf || type == kTilt) ? 10000.0 : 1000.0;
+    }
+
+    std::vector<DyGcPoint> dyGcJob (Processor& p, const DyGcCase& c)
+    {
+        const double rate = 48000.0, tone = 1000.0, threshold = -30.0;
+        const bool stereo = c.pc < 5;
+        const int channels = stereo ? 2 : 1;
+        const int placement = stereo ? c.pc : kStereo;
+
+        const Handles h = handlesOf (p);
+        const DynHandleSet dh = dynHandlesOf (p);
+        dyClear (h, dh);
+
+        const BandSpec spec = makeSpec (c.type, 1000.0f, 0.0f, 1.0f, 1, placement);
+        storeRaw (h.band[0], rawBandSpec (spec));
+        storeDyn (dh[0], dynSet ((float) c.range, (float) threshold, false, 100.0f, 100.0f));   // symmetric: the closed form is exact
+
+        eq::BandInput band = eq::makeBandInput (rawBandSpec (spec), 100.0f, 0.0);
+        band.placement = eq::effectivePlacement (band.placement, stereo);
+
+        const double key = dyKeyMag (band, tone, rate);
+        const double k = dyKeyFactor (placement, kDyGcLanes[c.pc][0], kDyGcLanes[c.pc][1], stereo);
+        const double fa = dyActingHz (c.type);
+
+        std::vector<DyGcPoint> points;
+        p.prepareToPlay (rate, 512);
+        std::int64_t clock = 0;
+
+        for (int i = 0; i <= 20; ++i)
+        {
+            const double target = -60.0 + 3.0 * (double) i;
+            const double a = std::pow (10.0, (target + 10.0 * std::log10 (2.0)) / 20.0) / (k * key);
+            const double cL = kDyGcLanes[c.pc][0] * a, cR = kDyGcLanes[c.pc][1] * a;
+
+            dyDrive (p, channels, clock, (std::int64_t) rate, 512,
+                     [&] (std::int64_t n, int ch)
+                     {
+                         const double s = std::sin (2.0 * eq::pi * tone * (double) n / rate);
+                         return (float) ((ch == 0 ? cL : cR) * s);
+                     },
+                     dyNoAfter);
+
+            DyGcPoint q;
+            q.levelClosed = dyToneLevelDb (k * a, key);
+            q.x = q.levelClosed - threshold;
+            q.levelEng = p.getBandDynLevelDb (0);
+            q.offEng = p.getBandDynOffsetDb (0);
+            q.offClosed = dyOffset (q.levelClosed, threshold, c.range);
+            q.offClosedN = dyOffset (q.levelClosed, threshold, c.range, 0.9);
+
+            eq::BandDesign d {};
+            q.realised = p.getBandRealisedDesign (0, d);
+            q.gainEng = q.realised ? eq::bandMagDb (d, 2.0 * eq::pi * fa / rate) : std::numeric_limits<double>::quiet_NaN();
+            q.gainClosed = dyBandMagDb (band, dyGain (band.settings.gainDbEff, q.offClosed), fa, rate);
+            q.gainClosedN = dyBandMagDb (band, dyGain (band.settings.gainDbEff, q.offClosedN), fa, rate);
+            points.push_back (q);
+        }
+
+        p.releaseResources();
+        return points;
+    }
+
+    struct DyTrace
+    {
+        std::vector<double> offset, level, avg;
+    };
+
+    /** One band, a sine, block size `block`; the hooks read after every block. */
+    DyTrace dyToneTrace (Processor& p, int type, double freq, double tone, double amplitude, const DynSet& dyn, double seconds,
+                         double rate = 48000.0, int block = 16)
+    {
+        const Handles h = handlesOf (p);
+        const DynHandleSet dh = dynHandlesOf (p);
+        dyClear (h, dh);
+        storeRaw (h.band[0], rawBandSpec (makeSpec (type, (float) freq, 0.0f, 1.0f, 1, kStereo)));
+        storeDyn (dh[0], dyn);
+
+        DyTrace t;
+        p.prepareToPlay (rate, block);
+        std::int64_t clock = 0;
+
+        dyDrive (p, 2, clock, (std::int64_t) std::lround (seconds * rate), block,
+                 [&] (std::int64_t n, int) { return (float) (amplitude * std::sin (2.0 * eq::pi * tone * (double) n / rate)); },
+                 [&] (const juce::AudioBuffer<float>&, int, int)
+                 {
+                     t.offset.push_back (p.getBandDynOffsetDb (0));
+                     t.level.push_back (p.getBandDynLevelDb (0));
+                     t.avg.push_back (p.getBandDynAutoAvgDb (0));
+                 });
+
+        p.releaseResources();
+        return t;
+    }
+
+    void dyGainComputerRows()
+    {
+        std::vector<DyGcCase> cases;
+
+        for (const int type : { kBell, kLowShelf, kHighShelf, kTilt })
+            for (int pc = 0; pc < 6; ++pc)
+                for (const double range : { -12.0, 12.0 })
+                    cases.push_back ({ type, pc, range });
+
+        const int workers = workerCount ((int) cases.size());
+        std::vector<std::unique_ptr<Processor>> pool;
+        std::vector<std::unique_ptr<Processor>> monoPool;
+
+        for (int w = 0; w < workers; ++w)
+        {
+            pool.push_back (dyMake (2));
+            monoPool.push_back (dyMake (1));
+        }
+
+        std::vector<std::vector<DyGcPoint>> results (cases.size());
+
+        parallelForWorkers ((int) cases.size(), workers, [&] (int i, int w)
+        {
+            const auto& c = cases[(size_t) i];
+            results[(size_t) i] = dyGcJob (c.pc < 5 ? *pool[(size_t) w] : *monoPool[(size_t) w], c);
+        });
+
+        // The deadband in effect is the engine's one CPU lever (PLAN W3): the
+        // published offset may sit that far from the closed form.
+        const double deadband = eq::kDynDeadbandDb;
+        const double tolOut = 0.1 + deadband, tolIn = 0.2 + deadband;
+
+        Tally tally, live, control;
+        double worstOut = 0.0, worstIn = 0.0;
+        int controlMisses = 0;
+
+        for (size_t i = 0; i < cases.size(); ++i)
+        {
+            const auto& c = cases[i];
+            const juce::String name = juce::String (kTypeNames[c.type]) + " " + kDyGcCaseNames[c.pc] + " range " + fmtG (c.range, 3);
+            double lo = 1.0e9, hi = -1.0e9;
+            int full = 0, caseMisses = 0;
+
+            for (const auto& q : results[i])
+            {
+                const bool inKnee = std::abs (q.x) <= 0.5 * kDyKneeDb;
+                const double err = std::abs (q.gainEng - q.gainClosed);
+                const double errN = std::abs (q.gainEng - q.gainClosedN);
+
+                tally.check (q.realised && err <= (inKnee ? tolIn : tolOut),
+                             name + " L " + fmtG (q.levelClosed, 3) + ": engine " + fmtG (q.gainEng, 5) + " dB, closed " + fmtG (q.gainClosed, 5)
+                                 + " (offset " + fmtG (q.offEng, 5) + " vs " + fmtG (q.offClosed, 5) + ", level " + fmtG (q.levelEng, 5) + ")");
+
+                (inKnee ? worstIn : worstOut) = std::max (inKnee ? worstIn : worstOut, std::isfinite (err) ? err : 1.0e9);
+
+                if (! (errN <= (inKnee ? tolIn : tolOut)))
+                    ++caseMisses;
+
+                lo = std::min (lo, q.gainEng);
+                hi = std::max (hi, q.gainEng);
+                full += std::abs (q.offClosed) >= std::abs (c.range) - 1.0e-9 ? 1 : 0;
+            }
+
+            // The stimulus reaches the mechanism: the closed form spends the
+            // range, and the engine's gain at the acting frequency moves.
+            live.check (full >= 3 && hi - lo >= 5.0, name + ": span " + fmtG (hi - lo, 4) + " dB, " + juce::String (full) + " full-range points");
+            controlMisses += caseMisses;
+            control.check (caseMisses > 0, name + ": the s = 0.9 form is met everywhere");
+        }
+
+        row (tally.bad == 0 && live.bad == 0 && tally.total == 48 * 21,
+             "DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband",
+             tally.detail() + "; worst " + fmtG (worstOut, 3) + " dB outside / " + fmtG (worstIn, 3) + " dB inside (deadband " + fmtG (deadband, 3)
+                 + " dB); stimulus " + live.detail());
+
+        row (control.bad == 0,
+             "DY-gcn the same readings against the s = 0.9 closed form: every case misses its tolerance (control fires)",
+             control.detail() + "; " + juce::String (controlMisses) + " readings out");
+
+        // DY-gs: gain_scale scales the range (RESEARCH Q1); 0 % disarms.
+        {
+            Tally gs;
+            auto p = dyMake (2);
+            const double rate = 48000.0, tone = 1000.0;
+            const Handles h = handlesOf (*p);
+            const DynHandleSet dh = dynHandlesOf (*p);
+
+            eq::BandInput band = eq::makeBandInput (rawBandSpec (makeSpec (kBell, 1000.0f, 0.0f, 1.0f, 1, kStereo)), 100.0f, 0.0);
+            const double key = dyKeyMag (band, tone, rate);
+            const double a = std::pow (10.0, (-20.0 + 10.0 * std::log10 (2.0)) / 20.0) / key;   // level -20: x = 10
+
+            for (const float scale : { 50.0f, 200.0f, 25.0f, 0.0f })
+            {
+                dyClear (h, dh);
+                h.gainScale->store (scale);
+                storeRaw (h.band[0], rawBandSpec (makeSpec (kBell, 1000.0f, 0.0f, 1.0f, 1, kStereo)));
+                storeDyn (dh[0], dynSet (-12.0f, -30.0f, false, 100.0f, 100.0f));
+
+                p->prepareToPlay (rate, 512);
+                std::int64_t clock = 0;
+                dyDrive (*p, 2, clock, (std::int64_t) rate, 512,
+                         [&] (std::int64_t n, int) { return (float) (a * std::sin (2.0 * eq::pi * tone * (double) n / rate)); }, dyNoAfter);
+
+                const double closed = dyOffset (dyToneLevelDb (a, key), -30.0, -12.0 * (double) scale / 100.0);
+                const double got = p->getBandDynOffsetDb (0);
+
+                if (scale == 0.0f)
+                    gs.check (dyIsPlusZero (got) && ! p->isBandDynArmed (0), "scale 0 %: offset " + fmtG (got, 6) + (p->isBandDynArmed (0) ? ", armed" : ""));
+                else
+                    gs.check (std::abs (got - closed) <= deadband + 1.0e-6 && p->isBandDynArmed (0),
+                              "scale " + fmtG (scale, 3) + " %: offset " + fmtG (got, 6) + " vs " + fmtG (closed, 6));
+
+                p->releaseResources();
+            }
+
+            row (gs.bad == 0,
+                 "DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed)",
+                 gs.detail());
+        }
+
+        // INFO: ripple of the published offset (the follower's 2f ripple
+        // through the deadband) and the follower's bias on a steady tone.
+        {
+            auto p = dyMake (2);
+            juce::StringArray lines;
+
+            for (const double f : { 40.0, 1000.0 })
+                for (const int ballistic : { 0, 1 })
+                {
+                    const float att = ballistic == 0 ? 10.0f : 100.0f, rel = ballistic == 0 ? 150.0f : 100.0f;
+                    eq::BandInput band = eq::makeBandInput (rawBandSpec (makeSpec (kBell, (float) f, 0.0f, 1.0f, 1, kStereo)), 100.0f, 0.0);
+                    const double key = dyKeyMag (band, f, 48000.0);
+                    const double a = std::pow (10.0, (-20.0 + 10.0 * std::log10 (2.0)) / 20.0) / key;   // closed-form level -20 dB
+                    const auto t = dyToneTrace (*p, kBell, f, f, a, dynSet (-24.0f, -30.0f, false, att, rel), 2.0);
+
+                    double lo = 1.0e9, hi = -1.0e9, levelSum = 0.0;
+                    const size_t from = t.offset.size() - t.offset.size() / 4;
+
+                    for (size_t i = from; i < t.offset.size(); ++i)
+                    {
+                        lo = std::min (lo, t.offset[i]);
+                        hi = std::max (hi, t.offset[i]);
+                        levelSum += t.level[i];
+                    }
+
+                    const double levelMean = levelSum / (double) (t.offset.size() - from);
+                    lines.add (fmtG (f, 4) + " Hz att " + fmtG (att, 3) + " / rel " + fmtG (rel, 4) + " ms: offset ripple " + fmtG (hi - lo, 3)
+                               + " dB p-p (mean " + fmtG (0.5 * (hi + lo), 5) + "), level bias " + fmtG (levelMean + 20.0, 3) + " dB over the closed form");
+                }
+
+            info ("DY-gc ripple / follower bias, Bell Q 1 at f, tone at f, closed-form level -20 dB, thr -30, range -24 (x = 10, linear region), last 0.5 s of 2 s: "
+                  + lines.joinIntoString ("; ")
+                  + ". With attack < release the branching follower rides the tone's peaks: a steady tone reads above its RMS (the closed form holds for attack == release)");
+        }
+    }
+
+    //==========================================================================
+    // DY-ta, DY-tr, DY-auto, DY-autoseed
+    //==========================================================================
+    /** Low Shelf 10 kHz (key: 12 dB/oct low-pass at 10 kHz), a DC level on
+        both lanes: the key's output is constant, so the follower is a pure
+        one-pole. Blocks of K: the level hook is the tick's level. */
+    struct DyDcRun
+    {
+        Processor& p;
+        Handles h;
+        DynHandleSet dh;
+        std::int64_t clock = 0;
+        int block = 16;
+
+        DyDcRun (Processor& proc, const DynSet& dyn, double rate = 48000.0)
+            : p (proc), h (handlesOf (proc)), dh (dynHandlesOf (proc))
+        {
+            block = harnessGrid (rate);
+            dyClear (h, dh);
+            storeRaw (h.band[0], rawBandSpec (makeSpec (kLowShelf, 10000.0f, 0.0f, 1.0f, 1, kStereo)));
+            storeDyn (dh[0], dyn);
+            p.prepareToPlay (rate, block);
+        }
+
+        /** seconds of DC at `value`; the level / avg / offset after every block. */
+        void run (double value, double seconds, DyTrace* t = nullptr, double rate = 48000.0)
+        {
+            dyDrive (p, 2, clock, (std::int64_t) std::lround (seconds * rate), block,
+                     [value] (std::int64_t, int) { return (float) value; },
+                     [this, t] (const juce::AudioBuffer<float>&, int, int)
+                     {
+                         if (t != nullptr)
+                         {
+                             t->offset.push_back (p.getBandDynOffsetDb (0));
+                             t->level.push_back (p.getBandDynLevelDb (0));
+                             t->avg.push_back (p.getBandDynAutoAvgDb (0));
+                         }
+                     });
+        }
+    };
+
+    /** The first crossing of `target` by v (rising or falling), interpolated
+        between samples; v[j] is read after j + 1 blocks of `block` samples.
+        Returns samples after the step, or -1. */
+    double dyCrossing (const std::vector<double>& v, double target, bool rising, int block)
+    {
+        double prev = std::numeric_limits<double>::quiet_NaN();
+
+        for (size_t j = 0; j < v.size(); ++j)
+        {
+            const bool crossed = rising ? v[j] >= target : v[j] <= target;
+
+            if (crossed)
+            {
+                // The hook read after block j holds the tick at the START of
+                // block j: j * block samples of the new input.
+                const double nj = (double) j * block;
+
+                if (j == 0 || ! std::isfinite (prev))
+                    return nj;
+
+                const double u = (target - prev) / (v[j] - prev);
+                return nj - block + u * block;
+            }
+
+            prev = v[j];
+        }
+
+        return -1.0;
+    }
+
+    void dyBallisticRows()
+    {
+        const double rate = 48000.0;
+        const int grid = harnessGrid (rate);
+
+        // DY-ta / DY-tr: 63 % of a 20 dB step in power.
+        struct Job { bool attack; float ms; double measured = -1.0; bool ok = false; };
+        std::vector<Job> jobs { { true, 1.0f }, { true, 10.0f }, { true, 100.0f }, { false, 50.0f }, { false, 150.0f }, { false, 1000.0f } };
+
+        std::vector<std::unique_ptr<Processor>> pool;
+
+        for (size_t i = 0; i < jobs.size(); ++i)
+            pool.push_back (dyMake (2));
+
+        parallelFor ((int) jobs.size(), [&] (int i)
+        {
+            auto& job = jobs[(size_t) i];
+            const float att = job.attack ? job.ms : 10.0f;
+            const float rel = job.attack ? 150.0f : job.ms;
+            DyDcRun r (*pool[(size_t) i], dynSet (-12.0f, 0.0f, false, att, rel), rate);
+
+            const double lo = 0.01, hi = 0.1;
+            const double before = job.attack ? lo : hi, after = job.attack ? hi : lo;
+            const double tau = (double) job.ms * 1.0e-3;
+
+            r.run (before, job.attack ? 1.5 : 0.5);
+            const double p0 = std::pow (10.0, r.p.getBandDynLevelDb (0) / 10.0);
+
+            DyTrace t;
+            r.run (after, 12.0 * tau + 0.05, &t);
+
+            std::vector<double> power;
+
+            for (const double l : t.level)
+                power.push_back (std::pow (10.0, l / 10.0));
+
+            // The block after the step reads the tick at its start: 0 samples of
+            // the new input. dyCrossing counts from there.
+            const double p1 = power.back();
+            const double target = job.attack ? p0 + (1.0 - std::exp (-1.0)) * (p1 - p0) : p1 + std::exp (-1.0) * (p0 - p1);
+            const double n = dyCrossing (power, target, job.attack, grid);
+
+            job.measured = n / rate;
+            const double tol = tau < 0.002 ? (double) grid / rate : 0.1 * tau;
+            job.ok = n >= 0.0 && std::abs (job.measured - tau) <= tol;
+        });
+
+        for (const bool attack : { true, false })
+        {
+            Tally tally;
+            juce::String figures;
+
+            for (const auto& job : jobs)
+                if (job.attack == attack)
+                {
+                    tally.check (job.ok, fmtG (job.ms, 4) + " ms read " + fmtG (job.measured * 1000.0, 4) + " ms");
+                    figures += (figures.isEmpty() ? "" : ", ") + fmtG (job.ms, 4) + " -> " + fmtG (job.measured * 1000.0, 4) + " ms";
+                }
+
+            row (tally.bad == 0 && tally.total == 3,
+                 attack ? "DY-ta  attack 1 / 10 / 100 ms: 63 % point of a 20 dB step (power, levelDb hook at every tick, DC through the LS key) within +-10 % (+-K below 2 ms)"
+                        : "DY-tr  release 50 / 150 / 1000 ms: 63 % point of a 20 dB step down, within +-10 %",
+                 tally.detail() + "  " + figures);
+        }
+
+        // DY-auto: tau 2 s; 5 s of silence leaves the average frozen; unseeded -> offset +0.0.
+        {
+            Tally tally;
+            juce::String figures;
+            auto p = dyMake (2);
+
+            {
+                DyDcRun r (*p, dynSet (-12.0f, -30.0f, true, 0.1f, 5.0f), rate);
+                r.run (0.01, 2.0);
+                const double a0 = p->getBandDynAutoAvgDb (0);
+
+                DyTrace t;
+                r.run (0.1, 8.0, &t);
+                const double l1 = t.level.back();
+                const double target = a0 + (1.0 - std::exp (-1.0)) * (l1 - a0);
+                const double n = dyCrossing (t.avg, target, true, grid);
+                const double tau = n / rate;
+
+                tally.check (std::isfinite (a0) && n >= 0.0 && std::abs (tau - kDyAutoTauSec) <= 0.1 * kDyAutoTauSec,
+                             "tau " + fmtG (tau, 4) + " s (avg " + fmtG (a0, 4) + " -> level " + fmtG (l1, 4) + " dB)");
+                figures += "tau " + fmtG (tau, 4) + " s";
+
+                r.run (0.0, 0.5);
+                const double frozenAt = p->getBandDynAutoAvgDb (0);
+                const double levelThen = p->getBandDynLevelDb (0);
+                r.run (0.0, 5.0);
+                const double frozenEnd = p->getBandDynAutoAvgDb (0);
+
+                tally.check (levelThen <= kDyFreezeDbfs && std::isfinite (frozenAt) && std::memcmp (&frozenAt, &frozenEnd, sizeof (double)) == 0,
+                             "silence: avg " + fmtJ (frozenAt) + " -> " + fmtJ (frozenEnd) + " (level " + fmtG (levelThen, 4) + " dB at 0.5 s)");
+                figures += "; silence avg " + fmtG (frozenAt, 6) + " -> " + fmtG (frozenEnd, 6) + " dB over 5 s (level " + fmtG (levelThen, 4) + ")";
+                p->releaseResources();
+            }
+
+            {
+                DyDcRun r (*p, dynSet (-12.0f, -60.0f, true, 0.1f, 5.0f), rate);
+                r.run (0.0, 1.0);
+                const double off = p->getBandDynOffsetDb (0);
+                const double avg = p->getBandDynAutoAvgDb (0);
+
+                tally.check (std::isnan (avg) && dyIsPlusZero (off) && p->isBandDynArmed (0),
+                             "unseeded: avg " + fmtG (avg, 4) + ", offset " + fmtJ (off) + (p->isBandDynArmed (0) ? "" : ", NOT armed"));
+
+                r.run (0.1, 0.5);
+                const double seeded = p->getBandDynAutoAvgDb (0), acting = p->getBandDynOffsetDb (0);
+                tally.check (std::isfinite (seeded) && acting <= -11.0, "seeded on the tone: avg " + fmtG (seeded, 4) + ", offset " + fmtG (acting, 4));
+
+                // Q12: a placement change resets the average (and the envelope).
+                r.h.band[0].placement->store ((float) kLeft);
+                r.run (0.1, (double) r.block / rate);
+                const double afterAvg = p->getBandDynAutoAvgDb (0), afterLevel = p->getBandDynLevelDb (0);
+
+                tally.check (std::isnan (afterAvg) && afterLevel == kDyRestDb,
+                             "placement change: avg " + fmtG (afterAvg, 4) + ", level " + fmtG (afterLevel, 4) + " (want NaN, -300)");
+                p->releaseResources();
+            }
+
+            {
+                // The mapping: raw -36 -> T = avg - 6; settled on a steady level the
+                // average is the level, so x = +6 and the offset is the closed form's.
+                DyDcRun r (*p, dynSet (-12.0f, -36.0f, true, 0.1f, 5.0f), rate);
+                r.run (0.1, 25.0);
+                const double level = p->getBandDynLevelDb (0);
+                const double closed = dyOffset (level, p->getBandDynAutoAvgDb (0) + (-36.0 + 30.0), -12.0);
+                const double got = p->getBandDynOffsetDb (0);
+
+                tally.check (std::abs (got - closed) <= eq::kDynDeadbandDb + 1.0e-6 && std::abs (closed + 6.0) <= 0.01,
+                             "raw -36 at the average: offset " + fmtG (got, 6) + " vs " + fmtG (closed, 6) + " (want -6)");
+                figures += "; raw -36 -> offset " + fmtG (got, 5) + " dB";
+                p->releaseResources();
+            }
+
+            row (tally.bad == 0,
+                 "DY-auto Auto On: the average's time constant 2 s +-10 % (-40 -> -20 dB); raw -36 settles 6 dB over the average (T = avg + t + 30); 5 s of silence (level <= -80 dBFS) leaves it bit-equal; unseeded -> offset +0.0; a placement change unseeds it (Q12)",
+                 tally.detail() + "  " + figures);
+        }
+
+        // DY-autoseed (INFO, Taylor's hands-on call): Auto On seeds the average
+        // on the first tick above -80 dBFS after a reset, mid-attack, so the
+        // band over-acts until the average catches up (tau 2 s).
+        {
+            auto p = dyMake (2);
+            juce::StringArray lines;
+            const double f = 1000.0;
+            eq::BandInput band = eq::makeBandInput (rawBandSpec (makeSpec (kBell, (float) f, 0.0f, 1.0f, 1, kStereo)), 100.0f, 0.0);
+            const double key = dyKeyMag (band, f, rate);
+
+            for (const double level : { -10.0, -30.0 })
+                for (const int how : { 0, 1 })
+                {
+                    const double a = std::pow (10.0, (level + 10.0 * std::log10 (2.0)) / 20.0) / key;
+                    const DynSet dyn = dynSet (-12.0f, -30.0f, true, 10.0f, 150.0f);
+
+                    // how 0: the tone starts on an armed band (session start / after
+                    // silence); how 1: the band is armed while the tone plays.
+                    const Handles h = handlesOf (*p);
+                    const DynHandleSet dh = dynHandlesOf (*p);
+                    dyClear (h, dh);
+                    storeRaw (h.band[0], rawBandSpec (makeSpec (kBell, (float) f, 0.0f, 1.0f, 1, kStereo)));
+                    storeDyn (dh[0], dyn);
+
+                    if (how == 1)
+                        dh[0].range->store (0.0f);
+
+                    p->prepareToPlay (rate, grid);
+                    std::int64_t clock = 0;
+                    const auto gen = [&] (std::int64_t n, int) { return (float) (a * std::sin (2.0 * eq::pi * f * (double) n / rate)); };
+
+                    if (how == 1)
+                    {
+                        dyDrive (*p, 2, clock, (std::int64_t) rate, grid, gen, dyNoAfter);
+                        dh[0].range->store (-12.0f);
+                    }
+
+                    std::vector<double> off, avg;
+                    dyDrive (*p, 2, clock, (std::int64_t) (30.0 * rate), grid, gen,
+                             [&] (const juce::AudioBuffer<float>&, int, int)
+                             {
+                                 off.push_back (p->getBandDynOffsetDb (0));
+                                 avg.push_back (p->getBandDynAutoAvgDb (0));
+                             });
+
+                    const double steady = off.back();
+                    const auto ticks5 = (size_t) std::lround (5.0 * rate / grid);
+                    double worst = 0.0, worstAt = 0.0;
+                    double within1 = -1.0, within05 = -1.0, within01 = -1.0;
+
+                    for (size_t j = 0; j < ticks5 && j < off.size(); ++j)
+                    {
+                        const double dev = off[j] - steady;
+
+                        if (std::abs (dev) > std::abs (worst))
+                        {
+                            worst = dev;
+                            worstAt = (double) j * grid / rate;
+                        }
+                    }
+
+                    for (size_t j = off.size(); j-- > 0;)
+                    {
+                        const double dev = std::abs (off[j] - steady);
+                        const double t = (double) (j + 1) * grid / rate;
+
+                        if (dev > 1.0 && within1 < 0.0)   within1 = t;
+                        if (dev > 0.5 && within05 < 0.0)  within05 = t;
+                        if (dev > 0.1 && within01 < 0.0)  within01 = t;
+                    }
+
+                    size_t firstSeed = 0;
+
+                    while (firstSeed < avg.size() && std::isnan (avg[firstSeed]))
+                        ++firstSeed;
+
+                    const auto at = [&] (double s) { const auto j = (size_t) std::lround (s * rate / grid); return j < off.size() ? off[j] : off.back(); };
+
+                    lines.add (juce::String (how == 0 ? "tone starts on the armed band" : "armed while the tone plays") + ", closed-form level " + fmtG (level, 3)
+                               + " dB: seeded at " + fmtG (firstSeed < avg.size() ? avg[firstSeed] : std::nan (""), 4) + " dB (tick " + juce::String ((int) firstSeed)
+                               + "), steady offset " + fmtG (steady, 4) + " dB; offset at 0.1 / 0.5 / 1 / 2 / 5 s: " + fmtG (at (0.1), 4) + " / " + fmtG (at (0.5), 4)
+                               + " / " + fmtG (at (1.0), 4) + " / " + fmtG (at (2.0), 4) + " / " + fmtG (at (5.0), 4) + "; largest excess " + fmtG (worst, 4)
+                               + " dB at " + fmtG (worstAt, 3) + " s; within 1 / 0.5 / 0.1 dB of steady from " + fmtG (std::max (0.0, within1), 3) + " / "
+                               + fmtG (std::max (0.0, within05), 3) + " / " + fmtG (std::max (0.0, within01), 3) + " s");
+                    p->releaseResources();
+                }
+
+            for (const auto& line : lines)
+                info ("DY-autoseed Bell 1 kHz, Auto On, thr raw -30 (at the average), range -12, 10 / 150 ms: " + line);
+        }
+    }
+
+    //==========================================================================
+    // DY-k, DY-kh, DY-kerr, DY-z: modulated gain against the same-trajectory
+    // reference (local 5 ms-frame kappa, pattern_click_kappa_masked_by_level_change)
+    //==========================================================================
+    /** dynRefRender: the band's own offset trajectory (one value per tick,
+        read from the hook in blocks of K), then a design on EVERY sample:
+        inside a tick interval whose offset moved, the gain in dB runs
+        linearly from the previous tick's sum to this tick's, sample j at
+        (j + 1) / K, the last sample on this tick's own design (the one-
+        interval lag, as refRender). hard: the tick's design held for the
+        whole interval (no interpolation; the control). The placement algebra
+        is refApply's. Double throughout. */
+    std::array<std::vector<double>, 2> dynRefRender (const std::vector<double>& inL, const std::vector<double>& inR, double rate, int grid,
+                                                     const eq::BandInput& band, const std::vector<double>& trajectory, bool hard)
+    {
+        if (inL.size() != inR.size() || trajectory.empty() || grid < 1)
+            return {};
+
+        const auto designer = designerFor (rate);
+        auto chain = std::make_unique<RefChain>();
+        std::array<std::vector<double>, 2> out { std::vector<double> (inL.size(), 0.0), std::vector<double> (inL.size(), 0.0) };
+        double designed = std::numeric_limits<double>::quiet_NaN();
+
+        const auto offsetAt = [&trajectory] (size_t t) { return trajectory[std::min (t, trajectory.size() - 1)]; };
+
+        for (size_t n = 0; n < inL.size(); ++n)
+        {
+            const size_t t = n / (size_t) grid;
+            const int j = (int) (n % (size_t) grid);
+            const double oCur = offsetAt (t);
+            const double oPrev = t == 0 ? 0.0 : offsetAt (t - 1);
+            const double gCur = dyGain (band.settings.gainDbEff, oCur);
+            const double gPrev = dyGain (band.settings.gainDbEff, oPrev);
+
+            double g = gCur;
+
+            if (! hard && ! (oCur == oPrev) && j < grid - 1)
+                g = gPrev + (double) (j + 1) / (double) grid * (gCur - gPrev);
+
+            if (! (g == designed))
+            {
+                eq::BandSettings s = band.settings;
+                s.gainDbEff = g;
+                eq::BandDesign d {};
+                designer->design (s, d);
+                chain->numSections = juce::jlimit (0, (int) eq::maxSections, d.numSections);
+
+                for (int i = 0; i < chain->numSections; ++i)
+                    chain->runtime[i] = eq::toRuntime (d.params[(size_t) i]);
+
+                designed = g;
+            }
+
+            double yl = 0.0, yr = 0.0;
+            refApply (*chain, band, true, inL[n], inR[n], yl, yr);
+            out[0][n] = yl;
+            out[1][n] = yr;
+        }
+
+        return out;
+    }
+
+    /** L: a0 10^(sin (2 pi 4 t)) sin (2 pi f t) (4 Hz AM, +-20 dB);
+        R: 0.5 x the same, 1.1 rad later. */
+    juce::AudioBuffer<float> dyAmTone (double rate, int length, double tone, double a0)
+    {
+        juce::AudioBuffer<float> buffer (2, length);
+
+        for (int i = 0; i < length; ++i)
+        {
+            const double t = (double) i / rate;
+            const double am = a0 * std::pow (10.0, std::sin (2.0 * eq::pi * 4.0 * t));
+            buffer.setSample (0, i, (float) (am * std::sin (2.0 * eq::pi * tone * t)));
+            buffer.setSample (1, i, (float) (0.5 * am * std::sin (2.0 * eq::pi * tone * t + 1.1)));
+        }
+
+        return buffer;
+    }
+
+    /** The keyed amplitude factor of dyAmTone's lanes on a placement. */
+    double dyAmKeyFactor (int placement)
+    {
+        const std::complex<double> l (1.0, 0.0), r = 0.5 * std::polar (1.0, 1.1);
+
+        switch (placement)
+        {
+            case kRight:  return std::abs (r);
+            case kMid:    return std::abs (0.5 * (l + r));
+            case kSide:   return std::abs (0.5 * (l - r));
+            default:      return 1.0;   // Stereo (max: L), Left
+        }
+    }
+
+    struct DyKJob
+    {
+        int type = kBell, slope = 0, placement = kStereo;
+        double rate = 48000.0, range = -12.0, staticGain = 0.0;
+    };
+
+    struct DyKReading
+    {
+        bool valid = false;
+        double kEng = 0.0, kRef = 0.0, kHard = 0.0, errDb = 0.0;
+        double offLo = 0.0, offHi = 0.0, movingShare = 0.0;
+        int crossings = 0;
+        unsigned long mismatches = 0;
+    };
+
+    // 100 Hz: a tone's own second difference is (2 pi f / fs)^2 of it, so the
+    // lower the tone the more a coefficient step stands out (at 200 Hz the
+    // first-order Tilt's hard control read only 6.8x).
+    constexpr double kDyKTone = 100.0;
+
+    double dyKBandHz (int type)
+    {
+        return type == kLowShelf ? 200.0 : type == kHighShelf ? 50.0 : type == kTilt ? 800.0 : kDyKTone;
+    }
+
+    DyKReading dyKRun (Processor& p, const DyKJob& job)
+    {
+        const double rate = job.rate;
+        const int grid = harnessGrid (rate);
+        const int length = (int) std::lround (1.0 * rate);
+        const auto from = (size_t) std::lround (0.25 * rate);
+
+        const Handles h = handlesOf (p);
+        const DynHandleSet dh = dynHandlesOf (p);
+        dyClear (h, dh);
+
+        const BandSpec spec = makeSpec (job.type, (float) dyKBandHz (job.type), (float) job.staticGain, 1.0f, job.slope, job.placement);
+        storeRaw (h.band[0], rawBandSpec (spec));
+        // 2 / 20 ms: the follower tracks the 4 Hz AM down as well as up, so the
+        // offset moves through the knee and the range every cycle (10 / 150 ms
+        // rides the AM's peaks and pins the offset at the range: a vacuous
+        // stimulus, the hard control read 1x).
+        storeDyn (dh[0], dynSet ((float) job.range, -30.0f, false, 2.0f, 20.0f));
+
+        eq::BandInput band = eq::makeBandInput (rawBandSpec (spec), 100.0f, 0.0);
+        band.placement = eq::effectivePlacement (band.placement, true);
+
+        // Mean level -27 dB: the 4 Hz +-20 dB swing carries x = L - T from -17 to +23.
+        const double key = dyKeyMag (band, kDyKTone, rate) * dyAmKeyFactor (job.placement);
+        const double a0 = std::pow (10.0, (-27.0 + 10.0 * std::log10 (2.0)) / 20.0) / key;
+        const auto input = dyAmTone (rate, length, kDyKTone, a0);
+
+        std::vector<double> trajectory;
+        trajectory.reserve ((size_t) (length / grid + 1));
+
+        const auto output = renderWith (p, input, rate, grid, [grid] (int, int) { return grid; },
+                                        [&p, &trajectory] (BlockInfo& current)
+                                        {
+                                            if (current.index > 0)
+                                                trajectory.push_back (p.getBandDynOffsetDb (0));
+                                        });
+        trajectory.push_back (p.getBandDynOffsetDb (0));
+
+        DyKReading q;
+        q.mismatches = p.getBandStructureMismatchCount (0);
+        p.releaseResources();
+
+        const auto inL = widened (input, 0), inR = widened (input, 1);
+        const auto ref = dynRefRender (inL, inR, rate, grid, band, trajectory, false);
+        const auto hard = dynRefRender (inL, inR, rate, grid, band, trajectory, true);
+
+        if (ref[0].size() != (size_t) length || hard[0].size() != (size_t) length)
+            return q;
+
+        q.kEng = readStereo (output, rate, from).kappa;
+        q.kRef = readStereo (ref[0], ref[1], rate, from).kappa;
+        q.kHard = readStereo (hard[0], hard[1], rate, from).kappa;
+        q.errDb = errorReDb (output, ref, (int) from, length);
+
+        const size_t firstTick = from / (size_t) grid;
+        q.offLo = *std::min_element (trajectory.begin() + (std::ptrdiff_t) firstTick, trajectory.end());
+        q.offHi = *std::max_element (trajectory.begin() + (std::ptrdiff_t) firstTick, trajectory.end());
+        int moves = 0;
+
+        for (size_t t = firstTick + 1; t < trajectory.size(); ++t)
+        {
+            if ((job.staticGain + trajectory[t - 1] > 0.0) != (job.staticGain + trajectory[t] > 0.0))
+                ++q.crossings;
+
+            moves += trajectory[t] != trajectory[t - 1] ? 1 : 0;
+        }
+
+        q.movingShare = (double) moves / (double) std::max<size_t> (1, trajectory.size() - firstTick - 1);
+
+        q.valid = allFinite (output) && std::isfinite (q.kEng) && q.kRef > 0.0 && std::isfinite (q.kHard);
+        return q;
+    }
+
+    juce::String dyKName (const DyKJob& j)
+    {
+        return juce::String (kTypeNames[j.type]) + (j.type == kBell ? "" : " " + juce::String (6 * eq::slopeOrder[j.slope]) + " dB/oct")
+             + " " + kPlacementNames[j.placement] + " " + fmtG (j.rate / 1000.0, 3) + " k range " + fmtG (j.range, 3)
+             + (j.staticGain != 0.0 ? " static " + fmtG (j.staticGain, 3) : "");
+    }
+
+    void dyModulationRows()
+    {
+        std::vector<DyKJob> jobs;
+
+        for (const double rate : { 48000.0, 96000.0 })
+            for (const int type : { kBell, kLowShelf, kHighShelf, kTilt })
+                for (int slope = 0; slope < (type == kBell ? 1 : 8); ++slope)
+                    for (int placement = 0; placement < 5; ++placement)
+                        for (const double range : { -12.0, 12.0 })
+                        {
+                            DyKJob j;
+                            j.type = type;
+                            j.slope = type == kBell ? 0 : slope;
+                            j.placement = placement;
+                            j.rate = rate;
+                            j.range = range;
+                            jobs.push_back (j);
+                        }
+
+        const size_t numK = jobs.size();
+
+        // DY-z: through 0 dB (static +3, range -12) on a Bell and a 96 dB/oct High Shelf.
+        for (const int type : { kBell, kHighShelf, kLowShelf, kTilt })
+        {
+            DyKJob j;
+            j.type = type;
+            j.slope = type == kBell ? 0 : 7;
+            j.staticGain = 3.0;
+            j.range = -12.0;
+            jobs.push_back (j);
+        }
+
+        const int workers = workerCount ((int) jobs.size());
+        std::vector<std::unique_ptr<Processor>> pool;
+
+        for (int w = 0; w < workers; ++w)
+            pool.push_back (dyMake (2));
+
+        std::vector<DyKReading> readings (jobs.size());
+        parallelForWorkers ((int) jobs.size(), workers, [&] (int i, int w) { readings[(size_t) i] = dyKRun (*pool[(size_t) w], jobs[(size_t) i]); });
+
+        Tally k, kh, kerr, live;
+        double worstK = 0.0, worstErr = -400.0, leastHard = 1.0e300, leastMoving = 1.0;
+
+        for (size_t i = 0; i < numK; ++i)
+        {
+            const auto& q = readings[i];
+            const auto name = dyKName (jobs[i]);
+            const double ratio = ratioOf (q.kEng, q.kRef);
+            const double hardRatio = ratioOf (q.kHard, q.kRef);
+
+            k.check (q.valid && ratio <= 4.0, name + ": " + fmtG (ratio, 3) + "x");
+            kh.check (q.valid && hardRatio >= 10.0, name + ": hard " + fmtG (hardRatio, 3) + "x");
+            kerr.check (q.valid && q.errDb <= -60.0, name + ": " + fmtG (q.errDb, 4) + " dB");
+            live.check (q.offHi - q.offLo >= 11.0 && q.movingShare >= 0.25,
+                        name + ": offset span " + fmtG (q.offHi - q.offLo, 4) + " dB, moving on " + fmtG (100.0 * q.movingShare, 3) + " % of ticks");
+            leastMoving = std::min (leastMoving, q.movingShare);
+
+            worstK = std::max (worstK, std::isfinite (ratio) ? ratio : 1.0e9);
+            worstErr = std::max (worstErr, std::isfinite (q.errDb) ? q.errDb : 1.0e9);
+            leastHard = std::min (leastHard, hardRatio);
+        }
+
+        row (k.bad == 0 && live.bad == 0 && k.total == 500,
+             "DY-k   4 Hz +-20 dB AM tone (100 Hz), range +-12, thr -30, 2 / 20 ms: Bell / LS / HS / Tilt x slope 0 ... 7 x 5 placements x 48 / 96 kHz: local 5 ms-frame kappa <= 4.0x dynRefRender fed the band's own offset trajectory",
+             k.detail() + "; worst " + fmtG (worstK, 3) + "x; stimulus (offset spans >= 11 dB, moves on >= 25 % of ticks, scored window): " + live.detail()
+                 + ", least moving " + fmtG (100.0 * leastMoving, 3) + " %");
+
+        row (kh.bad == 0 && kh.total == 500,
+             "DY-kh  the hard control (each tick's design applied at once, no interpolation) reads >= 10x dynRefRender on every reading (control fires)",
+             kh.detail() + "; least " + fmtG (leastHard, 3) + "x");
+
+        row (kerr.bad == 0 && kerr.total == 500,
+             "DY-kerr every DY-k render against dynRefRender: <= -60 dB re the peak (the offset reaches the band on its own tick: no lag, no lost interval)",
+             kerr.detail() + "; worst " + fmtG (worstErr, 4) + " dB");
+
+        Tally z;
+        juce::String zFig;
+
+        for (size_t i = numK; i < jobs.size(); ++i)
+        {
+            const auto& q = readings[i];
+            const double ratio = ratioOf (q.kEng, q.kRef);
+            z.check (q.valid && q.mismatches == 0 && ratio <= 4.0 && q.crossings >= 4,
+                     dyKName (jobs[i]) + ": mismatches " + juce::String ((int) q.mismatches) + ", kappa " + fmtG (ratio, 3) + "x, " + juce::String (q.crossings) + " crossings");
+            zFig += (zFig.isEmpty() ? "" : "; ") + juce::String (kTypeNames[jobs[i].type]) + " " + fmtG (ratio, 3) + "x / " + juce::String (q.crossings) + " crossings";
+        }
+
+        row (z.bad == 0,
+             "DY-z   static +3 dB, range -12 driven through 0 dB (Bell, 96 dB/oct LS / HS / Tilt; the AM stimulus): structureMismatches == 0, kappa <= 4.0x, >= 4 crossings of 0 dB",
+             z.detail() + "  " + zFig);
+    }
+
+    //==========================================================================
+    // DY-x: dynamics through structural changes (PLAN-2.4 step rows)
+    //==========================================================================
+    struct DyXCfg
+    {
+        BandSpec spec;
+        DynSet dyn;
+    };
+
+    struct DyXRow
+    {
+        const char* name;
+        DyXCfg a, b;
+    };
+
+    std::vector<DyXRow> dyXRowsFor (double tone)
+    {
+        const DynSet dyn = dynSet (-12.0f, -30.0f, false, 10.0f, 150.0f);
+        const DyXCfg bell { makeSpec (kBell, (float) tone, 6.0f, 1.0f, 1, kStereo), dyn };
+        const DyXCfg lowCut { makeSpec (kLowCut, (float) tone, 0.0f, 1.0f, 3, kStereo), dyn };
+        const DyXCfg shelf { makeSpec (kHighShelf, (float) (0.5 * tone), 6.0f, 1.0f, 1, kStereo), dyn };
+        const DyXCfg mid { makeSpec (kBell, (float) tone, 6.0f, 1.0f, 1, kMid), dyn };
+
+        return { { "Bell +6 dyn <> Low Cut", bell, lowCut },
+                 { "Bell +6 dyn <> High Shelf +6 dyn", bell, shelf },
+                 { "Bell +6 dyn Stereo <> Mid", bell, mid } };
+    }
+
+    void storeDyX (const Handles& h, const DynHandleSet& dh, const DyXCfg& c)
+    {
+        storeRaw (h.band[0], rawBandSpec (c.spec));
+        storeDyn (dh[0], c.dyn);
+    }
+
+    juce::AudioBuffer<float> dyXRender (Processor& p, const juce::AudioBuffer<float>& input, double rate, const DyXRow& r, int motion, int blockSize)
+    {
+        const Handles h = handlesOf (p);
+        const DynHandleSet dh = dynHandlesOf (p);
+        dyClear (h, dh);
+        storeDyX (h, dh, r.a);
+
+        return renderWith (p, input, rate, blockSize, [blockSize] (int, int) { return blockSize; },
+                           [&h, &dh, &r, motion, rate] (BlockInfo& current)
+                           {
+                               storeDyX (h, dh, stepState (motion, current.position, rate) != 0 ? r.b : r.a);
+                           });
+    }
+
+    struct DyXReading
+    {
+        bool valid = false;
+        double dHeld = 0.0, dEng = 0.0, dHard = 0.0, kHeld = 0.0, kEng = 0.0, worstLevelDb = 0.0;
+        double dAB = 0.0, dBA = 0.0;    // the largest d2 in the 50 ms after the A -> B steps, the B -> A steps
+    };
+
+    StepCfg dyStepCfgOf (const DyXCfg& c)
+    {
+        StepCfg s;
+        const auto in = eq::makeBandInput (rawBandSpec (c.spec), 100.0f, 0.0);
+        s.s = in.settings;
+        s.p = (eq::Placement) c.spec.placement;
+        return s;
+    }
+
+    DyXReading dyXRun (Processor& p, const DyXRow& r, double tone, int blockSize)
+    {
+        const double rate = kStepRate;
+        const auto from = (size_t) std::lround (0.3 * rate);
+        const int length = stepLength (rate);
+        const auto input = stepStimulus (tone, rate, length);
+
+        const auto heldA = dyXRender (p, input, rate, r, 1, blockSize);
+        const auto heldB = dyXRender (p, input, rate, r, 2, blockSize);
+        const auto engine = dyXRender (p, input, rate, r, 0, blockSize);
+
+        const StereoReading a = readStereo (heldA, rate, from), b = readStereo (heldB, rate, from), e = readStereo (engine, rate, from);
+
+        DyXReading q;
+        q.dHeld = std::max (a.d2, b.d2);
+        q.kHeld = std::max (a.kappa, b.kappa);
+        q.dEng = e.d2;
+        q.kEng = e.kappa;
+
+        // Level after each step: 60 - 95 ms after it, against the held render of the state it went to.
+        for (int s = 0; s < kNumSteps; ++s)
+        {
+            {
+                const auto start = (size_t) std::lround ((kStepLead + kStepSeconds * (double) s) * rate);
+                const auto end = start + (size_t) std::lround (0.050 * rate);
+                const double d = std::max (maxD2Between (widened (engine, 0), start, end), maxD2Between (widened (engine, 1), start, end));
+                (s % 2 == 0 ? q.dAB : q.dBA) = std::max (s % 2 == 0 ? q.dAB : q.dBA, d);
+            }
+
+            const int at = (int) std::lround ((kStepLead + kStepSeconds * (double) s + 0.060) * rate);
+            const int n = (int) std::lround (0.035 * rate);
+            const auto& held = stepState (0, at, rate) != 0 ? heldB : heldA;
+
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const double le = engine.getRMSLevel (ch, at, n), lh = held.getRMSLevel (ch, at, n);
+                const double diff = std::abs (20.0 * std::log10 (std::max (le, 1.0e-12) / std::max (lh, 1.0e-12)));
+                q.worstLevelDb = std::max (q.worstLevelDb, diff);
+            }
+        }
+
+        StepRow sr;
+        sr.name = r.name;
+        sr.a = dyStepCfgOf (r.a);
+        sr.b = dyStepCfgOf (r.b);
+        sr.a.s.gainDbEff = r.a.spec.gain;
+        sr.b.s.gainDbEff = r.b.spec.type == kLowCut ? 0.0 : r.b.spec.gain;
+        const auto hard = hardStepRender (widened (input, 0), widened (input, 1), true, rate, stepScriptOf (sr, rate, length, blockSize));
+
+        if (hard[0].size() == (size_t) length)
+            q.dHard = std::max (maxD2Of (hard[0], from), maxD2Of (hard[1], from));
+
+        q.valid = allFinite (heldA) && allFinite (heldB) && allFinite (engine) && q.dHeld > 0.0 && q.kHeld > 0.0;
+        return q;
+    }
+
+    void dyStructuralRows()
+    {
+        struct Job { int row, tone, block; };
+        std::vector<Job> jobs;
+        const double tones[2] = { 50.0, 1000.0 };
+
+        for (int r = 0; r < 3; ++r)
+            for (int t = 0; t < 2; ++t)
+                for (const int block : { 32, 512 })
+                    jobs.push_back ({ r, t, block });
+
+        const int workers = workerCount ((int) jobs.size());
+        std::vector<std::unique_ptr<Processor>> pool;
+
+        for (int w = 0; w < workers; ++w)
+            pool.push_back (dyMake (2));
+
+        std::vector<DyXReading> readings (jobs.size());
+        parallelForWorkers ((int) jobs.size(), workers, [&] (int i, int w)
+        {
+            const auto& j = jobs[(size_t) i];
+            readings[(size_t) i] = dyXRun (*pool[(size_t) w], dyXRowsFor (tones[j.tone])[(size_t) j.row], tones[j.tone], j.block);
+        });
+
+        // Per transition: (a) d2, (b) 1 kHz kappa, the 1 kHz level after each
+        // step, (c) the hard control at block 512.
+        std::array<Tally, 3> d2, kap, lvl, hard;
+        std::array<juce::String, 3> fig;
+
+        for (size_t i = 0; i < jobs.size(); ++i)
+        {
+            const auto& j = jobs[i];
+            const auto& q = readings[i];
+            const auto ri = (size_t) j.row;
+            const juce::String name = fmtG (tones[j.tone], 4) + " Hz, block " + juce::String (j.block);
+            const double rd = ratioOf (q.dEng, q.dHeld), rk = ratioOf (q.kEng, q.kHeld), rh = ratioOf (q.dHard, q.dHeld);
+
+            d2[ri].check (q.valid && rd <= 2.0, name + ": d2 " + fmtG (rd, 3) + "x");
+
+            if (j.tone == 1)
+            {
+                kap[ri].check (q.valid && rk <= 2.5, name + ": kappa " + fmtG (rk, 3) + "x");
+                lvl[ri].check (q.worstLevelDb <= 0.1, name + ": level " + fmtG (q.worstLevelDb, 3) + " dB off the held state");
+            }
+
+            if (j.block == 512)
+                hard[ri].check (rh >= 10.0, name + ": hard " + fmtG (rh, 3) + "x");
+
+            fig[ri] += (fig[ri].isEmpty() ? "" : "; ") + name + " d2 " + fmtG (rd, 3) + "x (A->B " + fmtG (ratioOf (q.dAB, q.dHeld), 3) + "x, B->A "
+                     + fmtG (ratioOf (q.dBA, q.dHeld), 3) + "x)" + (j.tone == 1 ? " kappa " + fmtG (rk, 3) + "x" : juce::String())
+                     + (j.block == 512 ? " hard " + fmtG (rh, 3) + "x" : juce::String());
+        }
+
+        const char* const xNames[3] =
+        {
+            "DY-xg  dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 <> Low Cut (a gainless type: disarm writes 0.0 once, re-arm from rest)",
+            "DY-x   dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 <> High Shelf +6 (within the gain types: the key filter resets, the envelope is kept)",
+            "DY-xp  dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 Stereo <> Mid (a placement change resets the envelope and the average)"
+        };
+
+        for (const size_t ri : { (size_t) 1, (size_t) 0, (size_t) 2 })
+            row (d2[ri].bad == 0 && kap[ri].bad == 0 && lvl[ri].bad == 0 && hard[ri].bad == 0,
+                 juce::String (xNames[ri]) + ": PLAN-2.4 step rows, 50 Hz / 1 kHz x blocks 32 / 512: (a) d2 <= 2.0x the louder held render, (b) 1 kHz local kappa <= 2.5x, 1 kHz level 60 - 95 ms after each step within 0.1 dB of the held state; (c) hardStepRender >= 10x (block 512)",
+                 "d2 " + d2[ri].detail() + "; kappa " + kap[ri].detail() + "; level " + lvl[ri].detail() + "; hard " + hard[ri].detail() + "  [" + fig[ri] + "]");
+
+        // Q12 through the hooks, blocks of K (one tick per block, at its start).
+        Tally resets;
+        {
+            const double rate = 48000.0;
+            const int grid = harnessGrid (rate);
+            auto p = dyMake (2);
+            const auto rows = dyXRowsFor (1000.0);
+            const auto input = stepStimulus (1000.0, rate, (int) rate);
+
+            for (int r = 0; r < 3; ++r)
+            {
+                const Handles h = handlesOf (*p);
+                const DynHandleSet dh = dynHandlesOf (*p);
+                dyClear (h, dh);
+                storeDyX (h, dh, rows[(size_t) r].a);
+                p->prepareToPlay (rate, grid);
+                std::int64_t clock = 0;
+                const auto gen = [&input] (std::int64_t n, int ch) { return input.getSample (ch, (int) (n % input.getNumSamples())); };
+
+                dyDrive (*p, 2, clock, (std::int64_t) (0.5 * rate), grid, gen, dyNoAfter);
+                const double levelBefore = p->getBandDynLevelDb (0), offBefore = p->getBandDynOffsetDb (0);
+
+                storeDyX (h, dh, rows[(size_t) r].b);
+                dyDrive (*p, 2, clock, grid, grid, gen, dyNoAfter);
+                const double level = p->getBandDynLevelDb (0), off = p->getBandDynOffsetDb (0), avg = p->getBandDynAutoAvgDb (0);
+                const bool armed = p->isBandDynArmed (0);
+                const juce::String what = juce::String (rows[(size_t) r].name) + ": level " + fmtG (levelBefore, 4) + " -> " + fmtG (level, 4)
+                                        + ", offset " + fmtG (offBefore, 4) + " -> " + fmtJ (off) + ", avg " + fmtG (avg, 4);
+
+                if (r == 0)         // -> gainless: everything reset, offset +0.0, disarmed
+                    resets.check (offBefore <= -11.0 && dyIsPlusZero (off) && level == kDyRestDb && std::isnan (avg) && ! armed, what);
+                else if (r == 1)    // type within the gain types: filter only, the envelope kept
+                    resets.check (offBefore <= -11.0 && armed && std::abs (level - levelBefore) <= 3.0 && std::isfinite (avg), what);
+                else                // placement: envelope and average reset
+                    resets.check (offBefore <= -11.0 && armed && level == kDyRestDb && std::isnan (avg), what);
+
+                // And back: re-armed from rest.
+                storeDyX (h, dh, rows[(size_t) r].a);
+                dyDrive (*p, 2, clock, grid, grid, gen, dyNoAfter);
+
+                if (r == 0)
+                    resets.check (p->isBandDynArmed (0) && p->getBandDynLevelDb (0) == kDyRestDb,
+                                  "Low Cut -> Bell: re-armed from rest (level " + fmtG (p->getBandDynLevelDb (0), 4) + ")");
+
+                p->releaseResources();
+            }
+        }
+
+        row (resets.bad == 0,
+             "DY-xr  Q12 through the hooks: -> gainless: offset +0.0, level -300, avg unseeded, disarmed; type within the gain types: envelope kept; placement: envelope and average reset; re-arm from rest",
+             resets.detail());
+    }
+
+    //==========================================================================
+    // DY-s: wake / sleep of a 0 dB dynamic band
+    //==========================================================================
+    void dySleepRows()
+    {
+        const double rate = 48000.0, f = 1000.0;
+        const int block = 96;       // two whole cycles of the tone: the block RMS is the tone's
+        auto p = dyMake (2);
+        const Handles h = handlesOf (*p);
+        const DynHandleSet dh = dynHandlesOf (*p);
+        dyClear (h, dh);
+        storeRaw (h.band[0], rawBandSpec (makeSpec (kBell, (float) f, 0.0f, 1.0f, 1, kStereo)));
+        storeDyn (dh[0], dynSet (0.0f, -30.0f, false, 10.0f, 150.0f));
+
+        double amplitude = 0.5;
+        juce::AudioBuffer<float> last;
+        std::int64_t clock = 0;
+        const auto gen = [&amplitude] (std::int64_t n, int) { return (float) (amplitude * std::sin (2.0 * eq::pi * 1000.0 * (double) n / 48000.0)); };
+        const auto keep = [&last] (const juce::AudioBuffer<float>& b, int, int) { last = b; };
+        const auto toneDb = [&last] { return 20.0 * std::log10 (std::max (1.0e-12, (double) last.getRMSLevel (0, 0, last.getNumSamples())) / (0.5 / std::sqrt (2.0))); };
+
+        p->prepareToPlay (rate, block);
+        Tally tally;
+        eq::BandDesign d {};
+
+        dyDrive (*p, 2, clock, (std::int64_t) (0.2 * rate), block, gen, keep);
+        tally.check (! p->getBandRealisedDesign (0, d) && p->getBandSleepCount (0) == 0 && std::abs (toneDb()) < 0.01,
+                     "range 0, 0 dB: asleep from the start, passes the tone");
+
+        dh[0].range->store (-6.0f);
+        dyDrive (*p, 2, clock, block, block, gen, keep);
+        const unsigned long wakes = p->getBandWakeCount (0);
+        dyDrive (*p, 2, clock, (std::int64_t) (0.5 * rate), block, gen, keep);
+        const double acting = toneDb();
+        tally.check (wakes == 1 && p->getBandRealisedDesign (0, d) && std::abs (p->getBandDynOffsetDb (0) + 6.0) <= 0.05 && std::abs (acting + 6.0) <= 0.2,
+                     "range -6: wakes " + juce::String ((int) wakes) + ", offset " + fmtG (p->getBandDynOffsetDb (0), 5) + ", tone " + fmtG (acting, 4) + " dB");
+
+        // Armed and silent: the offset releases to exactly 0, the band stays awake.
+        amplitude = 0.0;
+        dyDrive (*p, 2, clock, (std::int64_t) (3.0 * rate), block, gen, keep);
+        tally.check (dyIsPlusZero (p->getBandDynOffsetDb (0)) && p->getBandRealisedDesign (0, d) && p->getBandSleepCount (0) == 0,
+                     "armed in silence: offset " + fmtJ (p->getBandDynOffsetDb (0)) + ", sleeps " + juce::String ((int) p->getBandSleepCount (0)));
+
+        amplitude = 0.5;
+        dyDrive (*p, 2, clock, (std::int64_t) (0.3 * rate), block, gen, keep);
+        tally.check (std::abs (toneDb() + 6.0) <= 0.2, "tone back: " + fmtG (toneDb(), 4) + " dB");
+
+        // Disarm: offset +0.0 at once; asleep after the 50 ms sleep count + the 20 ms fade.
+        dh[0].range->store (0.0f);
+        dyDrive (*p, 2, clock, block, block, gen, keep);
+        const double offDisarmed = p->getBandDynOffsetDb (0);
+        dyDrive (*p, 2, clock, (std::int64_t) (0.1 * rate), block, gen, keep);
+        const bool asleep = ! p->getBandRealisedDesign (0, d);
+        dyDrive (*p, 2, clock, block, block, gen, keep);
+
+        juce::AudioBuffer<float> expected (2, last.getNumSamples());
+
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < last.getNumSamples(); ++i)
+                expected.setSample (ch, i, gen (clock - last.getNumSamples() + i, ch));
+
+        tally.check (dyIsPlusZero (offDisarmed) && asleep && p->getBandSleepCount (0) == 1 && sameAudio (last, expected),
+                     "range 0: offset " + fmtJ (offDisarmed) + ", asleep " + juce::String (asleep ? "yes" : "no") + ", sleeps "
+                         + juce::String ((int) p->getBandSleepCount (0)) + (sameAudio (last, expected) ? "" : ", output not the input"));
+
+        p->releaseResources();
+
+        row (tally.bad == 0,
+             "DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0, asleep within 100 ms (1 sleep), memcmp pass-through",
+             tally.detail());
+    }
+
+    //==========================================================================
+    // DY-nan, DY-blk, DY-ag, DY-a
+    //==========================================================================
+    BandSpec dyMixedSpec (int index)
+    {
+        static const int types[4] = { kBell, kLowShelf, kHighShelf, kTilt };
+        BandSpec s;
+        s.type = types[index % 4];
+        s.slope = (index * 3 + 1) % 8;
+        s.placement = index % 5;
+        s.freq = 40.0f * std::pow (400.0f, (float) ((index * 7) % 24) / 23.0f);
+        s.gain = (index % 3 == 0) ? 3.0f : (index % 3 == 1 ? -3.0f : 0.0f);
+        s.q = 1.0f;
+        return s;
+    }
+
+    DynSet dyMixedDyn (int index)
+    {
+        static const float attacks[3] = { 1.0f, 10.0f, 0.3f };
+        static const float releases[3] = { 20.0f, 150.0f, 600.0f };
+        return dynSet ((index % 2 == 0 ? -1.0f : 1.0f) * (6.0f + 3.0f * (float) (index % 3)), -45.0f + (float) index,
+                       index % 3 == 0, attacks[index % 3], releases[(index / 3) % 3]);
+    }
+
+    /** White noise at -12 dBFS peak, 4 Hz +-20 dB AM (dB-sinusoidal). */
+    juce::AudioBuffer<float> dyAmNoise (int length, double rate, juce::int64 seed)
+    {
+        auto buffer = makeNoiseAt (2, length, seed, kNoise12);
+
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < length; ++i)
+                buffer.setSample (ch, i, buffer.getSample (ch, i) * (float) std::pow (10.0, std::sin (2.0 * eq::pi * 4.0 * (double) i / rate)));
+
+        return buffer;
+    }
+
+    void dyRobustnessRows()
+    {
+        const double rate = 48000.0;
+
+        // DY-nan
+        {
+            Tally tally;
+            auto p = makeBands (2, 24, dyMixedSpec);
+            const DynHandleSet dh = dynHandlesOf (*p);
+
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                storeDyn (dh[(size_t) b], dyMixedDyn (b));
+
+            constexpr int block = 512;
+            const auto noise = dyAmNoise ((int) rate, rate, 0x0DA0A0);
+            int mode = 0;   // 0 noise, 1 silence, 2 denormal tail
+            float poison = 0.0f;
+            int poisonAt = -1;
+            std::int64_t clock = 0;
+            bool finiteAfter = true;
+            int blockIndex = 0;
+
+            const auto gen = [&] (std::int64_t n, int ch) -> float
+            {
+                if (poisonAt >= 0 && n == poisonAt && ch == 0)
+                    return poison;
+
+                if (mode == 1)
+                    return 0.0f;
+
+                if (mode == 2)
+                {
+                    std::uint32_t bits = (std::uint32_t) (7137 + (n * 7919 + ch * 104729) % 706463);
+                    if ((n + ch) % 2 != 0) bits |= 0x80000000u;
+                    float v;
+                    std::memcpy (&v, &bits, sizeof (v));
+                    return v;
+                }
+
+                return noise.getSample (ch, (int) (n % noise.getNumSamples()));
+            };
+
+            p->prepareToPlay (rate, block);
+            juce::AudioBuffer<float> lastBlock;
+            const auto watch = [&] (const juce::AudioBuffer<float>& b, int, int)
+            {
+                ++blockIndex;
+                lastBlock = b;
+            };
+
+            int armed = 0;
+            dyDrive (*p, 2, clock, (std::int64_t) rate, block, gen, watch);
+
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                armed += p->isBandDynArmed (b) ? 1 : 0;
+
+            for (const float bad : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+            {
+                poison = bad;
+                poisonAt = (int) clock + 100;
+                dyDrive (*p, 2, clock, block, block, gen, watch);    // the poisoned block
+                poisonAt = -1;
+
+                bool ok = true;
+                const auto check = [&ok] (const juce::AudioBuffer<float>& b, int, int) { ok = ok && allFinite (b); };
+                dyDrive (*p, 2, clock, (std::int64_t) (0.5 * rate), block, gen, check);
+                finiteAfter = finiteAfter && ok;
+
+                bool levelsFinite = true;
+
+                for (int b = 0; b < Processor::kNumBands; ++b)
+                    levelsFinite = levelsFinite && std::isfinite (p->getBandDynLevelDb (b)) && std::isfinite (p->getBandDynOffsetDb (b));
+
+                tally.check (ok && levelsFinite, juce::String (std::isnan (bad) ? "NaN" : "+inf") + ": output finite from the next block, hooks finite");
+            }
+
+            int moving = 0;
+
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                moving += p->getBandDynOffsetDb (b) != 0.0 ? 1 : 0;
+
+            tally.check (moving >= 12, "recovered: " + juce::String (moving) + " / 24 offsets acting after the noise resumes");
+
+            mode = 1;
+            dyDrive (*p, 2, clock, (std::int64_t) (60.0 * rate), block, gen, dyNoAfter);
+            int zero = 0;
+
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                zero += dyIsPlusZero (p->getBandDynOffsetDb (b)) ? 1 : 0;
+
+            tally.check (zero == 24, "60 s silence: " + juce::String (zero) + " / 24 offsets exactly +0.0");
+
+            mode = 2;
+            bool tailFinite = true;
+            dyDrive (*p, 2, clock, (std::int64_t) (0.5 * rate), block, gen,
+                     [&tailFinite] (const juce::AudioBuffer<float>& b, int, int) { tailFinite = tailFinite && allFinite (b); });
+            zero = 0;
+
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                zero += dyIsPlusZero (p->getBandDynOffsetDb (b)) ? 1 : 0;
+
+            tally.check (tailFinite && zero == 24, "denormal tail: finite, " + juce::String (zero) + " / 24 offsets +0.0");
+
+            mode = 0;
+            bool backFinite = true;
+            dyDrive (*p, 2, clock, (std::int64_t) rate, block, gen,
+                     [&backFinite] (const juce::AudioBuffer<float>& b, int, int) { backFinite = backFinite && allFinite (b); });
+            moving = 0;
+
+            for (int b = 0; b < Processor::kNumBands; ++b)
+                moving += p->getBandDynOffsetDb (b) != 0.0 ? 1 : 0;
+
+            tally.check (backFinite && moving >= 12, "noise again: " + juce::String (moving) + " / 24 acting");
+            p->releaseResources();
+
+            row (tally.bad == 0 && armed == 24,
+                 "DY-nan 24 armed gain bands (all slopes, placements, ranges +-6 ... 12, auto on 8), AM noise: a NaN and a +inf sample: finite from the next block; 60 s silence: every offset +0.0; denormal tail finite; recovers",
+                 tally.detail() + " (" + juce::String (armed) + " armed)");
+        }
+
+        // DY-blk
+        {
+            const int patterns[] = { 32, 64, 512, 2048, 1, 0 };
+            const auto input = dyAmNoise ((int) rate, rate, 0x0DB1C0);
+            juce::AudioBuffer<float> reference;
+            Tally tally;
+            int acting = 0;
+
+            for (const int pattern : patterns)
+            {
+                auto p = makeBands (2, 24, mixedSpec);
+                const DynHandleSet dh = dynHandlesOf (*p);
+
+                for (int b = 0; b < Processor::kNumBands; ++b)
+                    storeDyn (dh[(size_t) b], dyMixedDyn (b));
+
+                const auto output = renderPattern (*p, input, pattern);
+
+                if (reference.getNumSamples() == 0)
+                {
+                    reference = output;
+
+                    for (int b = 0; b < Processor::kNumBands; ++b)
+                        acting += p->isBandDynArmed (b) && p->getBandDynLiveDb (b) != 0.0f ? 1 : 0;
+
+                    auto q = makeBands (2, 24, mixedSpec);
+                    const auto still = renderPattern (*q, input, pattern);
+                    tally.check (allFinite (output) && ! sameAudio (output, still) && acting >= 4,
+                                 "the dynamics do not act (" + juce::String (acting) + " bands acting)");
+                }
+                else
+                {
+                    tally.check (sameAudio (output, reference), patternName (pattern) + " differs from block 32");
+                }
+            }
+
+            row (tally.bad == 0 && tally.total == 6,
+                 "DY-blk T1g's 24-band mixed setting + dynamics on every band (AM noise, ranges +-6 ... 12, mixed auto / ballistics): blocks 32 / 64 / 512 / 2048 / 1 / random bit-identical",
+                 tally.detail() + " (" + juce::String (acting) + " bands acting at the end; differs from range 0)");
+        }
+
+        // DY-ag: auto gain on, an armed band moving: the AG gain (output on / off,
+        // per sample) is the one of the same band with the dynamics off.
+        {
+            const double f = 1000.0;
+            const int length = (int) (2.0 * rate);
+            eq::BandInput band = eq::makeBandInput (rawBandSpec (makeSpec (kBell, (float) f, 6.0f, 1.0f, 1, kStereo)), 100.0f, 0.0);
+            const double key = dyKeyMag (band, f, rate);
+            const double a0 = std::pow (10.0, (-27.0 + 10.0 * std::log10 (2.0)) / 20.0) / key;
+            const auto input = dyAmTone (rate, length, f, a0);
+
+            const auto renderAg = [&] (float range, bool ag)
+            {
+                auto p = makeBands (2, 1, [f] (int) { return makeSpec (kBell, (float) f, 6.0f, 1.0f, 1, kStereo); });
+                const DynHandleSet dh = dynHandlesOf (*p);
+                storeDyn (dh[0], dynSet (range, -30.0f, false, 10.0f, 150.0f));
+                p->parameters.getRawParameterValue ("auto_gain")->store (ag ? 1.0f : 0.0f);
+                return render (*p, input, 512, false);
+            };
+
+            const auto dynOn = renderAg (-12.0f, true), dynOff = renderAg (-12.0f, false);
+            const auto statOn = renderAg (0.0f, true), statOff = renderAg (0.0f, false);
+
+            double worst = 0.0, agDb = 0.0;
+            int scored = 0;
+
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = (int) (0.5 * rate); i < length; ++i)
+                {
+                    const double y1 = dynOn.getSample (ch, i), x1 = dynOff.getSample (ch, i);
+                    const double y0 = statOn.getSample (ch, i), x0 = statOff.getSample (ch, i);
+
+                    if (std::abs (x1) < 1.0e-3 || std::abs (x0) < 1.0e-3)
+                        continue;
+
+                    const double g1 = 20.0 * std::log10 (std::abs (y1 / x1)), g0 = 20.0 * std::log10 (std::abs (y0 / x0));
+                    worst = std::max (worst, std::abs (g1 - g0));
+                    agDb = g0;
+                    ++scored;
+                }
+
+            const bool dynamicsAct = ! sameAudio (dynOff, statOff);
+
+            row (worst <= 1.0e-4 && scored > 1000 && dynamicsAct && std::abs (agDb) > 0.1,
+                 "DY-ag  auto gain on, Bell +6 dB with range -12 moving (AM tone): the per-sample auto gain equals the static band's (<= 1e-4 dB): Auto Gain reads the static curve only",
+                 "worst " + fmtG (worst, 3) + " dB over " + juce::String (scored) + " samples; AG " + fmtG (agDb, 4) + " dB; dynamics "
+                     + (dynamicsAct ? "act" : "DO NOT act"));
+        }
+
+        // DY-a: no allocation with dynamics moving, armed / disarmed, resets.
+       #if defined (__APPLE__)
+        {
+            const auto run = [] (bool plant, int& blocks, int& probe)
+            {
+                constexpr int blockSize = 512;
+                auto p = makeBands (2, 24, allocSpec);
+                const DynHandleSet dh = dynHandlesOf (*p);
+
+                for (int b = 0; b < Processor::kNumBands; ++b)
+                    storeDyn (dh[(size_t) b], dyMixedDyn (b));
+
+                const auto noise = makeNoiseAt (2, blockSize, 0x0DA110C, kNoise12);
+                juce::AudioBuffer<float> block (2, blockSize);
+                juce::MidiBuffer midi;
+                p->prepareToPlay (48000.0, blockSize);
+
+                malloc_logger_t* const previous = malloc_logger;
+                allocThread = pthread_self();
+                allocCount = 0;
+                freeCount = 0;
+                malloc_logger = countAllocation;
+
+                allocArmed = true;
+                {
+                    void* volatile x = std::malloc (64);
+                    std::free (x);
+                }
+                allocArmed = false;
+                probe = allocCount;
+                allocCount = 0;
+                freeCount = 0;
+
+                bool plantNext = plant;
+                int k = 0;
+
+                const auto armedBlock = [&] (float poison)
+                {
+                    const float am = (float) std::pow (10.0, std::sin (2.0 * eq::pi * 4.0 * (double) (k++ * blockSize) / 48000.0));
+
+                    for (int ch = 0; ch < 2; ++ch)
+                    {
+                        block.copyFrom (ch, 0, noise, ch, 0, blockSize);
+                        block.applyGain (ch, 0, blockSize, am);
+                    }
+
+                    if (poison != 0.0f)
+                        block.setSample (0, 100, poison);
+
+                    allocArmed = true;
+                    p->processBlock (block, midi);
+
+                    if (plantNext)
+                    {
+                        void* volatile x = std::malloc (64);
+                        std::free (x);
+                    }
+
+                    allocArmed = false;
+                    plantNext = false;
+                    ++blocks;
+                };
+
+                const auto change = [&] (const juce::String& id, float raw)
+                {
+                    setRaw (*p, id, raw);
+                    armedBlock (0.0f);
+                };
+
+                for (int i = 0; i < 300; ++i)
+                    armedBlock (0.0f);
+
+                change (bandId (1, "dyn_range"), 9.0f);
+                change (bandId (1, "dyn_threshold"), -20.0f);
+                change (bandId (2, "dyn_auto"), 1.0f);
+                change (bandId (3, "dyn_attack"), 0.2f);
+                change (bandId (4, "dyn_release"), 3000.0f);
+                change (bandId (1, "placement"), (float) kSide);         // armed: placement reset
+                change (bandId (2, "type"), (float) kBell);              // within the gain types
+                change (bandId (5, "type"), (float) kLowCut);            // disarm
+                change (bandId (5, "type"), (float) kLowShelf);          // re-arm
+                change (bandId (6, "dyn_range"), 0.0f);                  // disarm by range
+                change (bandId (6, "dyn_range"), -12.0f);
+                change ("gain_scale", 0.0f);                             // every band disarmed
+                change ("gain_scale", 100.0f);
+                armedBlock (std::numeric_limits<float>::quiet_NaN());    // the non-finite path
+                change ("bypass", 1.0f);                                 // goIdle: releaseDynamics
+
+                for (int i = 0; i < 4; ++i)
+                    armedBlock (0.0f);
+
+                change ("bypass", 0.0f);
+
+                for (int i = 0; i < 100; ++i)
+                    armedBlock (0.0f);
+
+                malloc_logger = previous;
+                p->releaseResources();
+                return std::make_pair ((int) allocCount, (int) freeCount);
+            };
+
+            int blocks = 0, probe = 0, blocksN = 0, probeN = 0;
+            const auto clean = run (false, blocks, probe);
+            const auto planted = run (true, blocksN, probeN);
+
+            row (probe >= 1 && clean.first == 0 && clean.second == 0,
+                 "DY-a   processBlock with 24 x 96 dB/oct dynamic bands moving (AM), dyn edits, placement / type changes, disarm / re-arm, gain_scale 0, a NaN, bypass: 0 allocations, 0 frees",
+                 juce::String (clean.first) + " allocations, " + juce::String (clean.second) + " frees in " + juce::String (blocks) + " windows; hook "
+                     + (probe >= 1 ? "live" : "DEAD"));
+            row (planted.first >= 1 && planted.second >= 1,
+                 "DY-an  a planted allocation inside the window is counted (control fires)",
+                 juce::String (planted.first) + " allocations, " + juce::String (planted.second) + " frees");
+        }
+       #else
+        info ("DY-a SKIPPED: no malloc_logger on this platform");
+       #endif
+    }
+
+    void dynRowsXr()
+    {
+        section ("DY. dynamic EQ (dynamic-eq W2, Task 2.4; RESEARCH Q14)");
+        dyZeroRows();
+        dyGainComputerRows();
+        dyBallisticRows();
+        dyModulationRows();
+        dyStructuralRows();
+        dySleepRows();
+        dyRobustnessRows();
+    }
+
+    //==========================================================================
     // --g10 (PLAN-4.1 P5; RESEARCH-4 Q3): PERF-02 gated. Release only. 48 kHz
     // stereo, 512-sample blocks, 60 s of audio per case, 3 repeats, the
     // median gated. Timed per block: the noise copy and processBlock, the
@@ -19409,6 +21343,35 @@ namespace
 
             for (int channel = 0; channel < 2; ++channel)
                 block.copyFrom (channel, 0, noise, channel, 0, blockSize);
+
+            p.processBlock (block, midi);
+            const auto t1 = std::chrono::steady_clock::now();
+            seconds += std::chrono::duration<double> (t1 - t0).count();
+        }
+
+        p.releaseResources();
+        return 100.0 * seconds / ((double) numBlocks * (double) blockSize / rate);
+    }
+
+    /** g10Time over a looping source (G10j / G10k, dynamic-eq W3): block k is
+        source block (k mod n), the same copy and processBlock per block. */
+    template <typename Before>
+    double g10TimeStream (juce::AudioProcessor& p, const juce::AudioBuffer<float>& source, double rate, int blockSize, int numBlocks, Before&& before)
+    {
+        juce::AudioBuffer<float> block (2, blockSize);
+        juce::MidiBuffer midi;
+        p.prepareToPlay (rate, blockSize);
+        const int blocksInSource = juce::jmax (1, source.getNumSamples() / blockSize);
+        double seconds = 0.0;
+
+        for (int k = 0; k < numBlocks; ++k)
+        {
+            before (k);
+            const int at = (k % blocksInSource) * blockSize;
+            const auto t0 = std::chrono::steady_clock::now();
+
+            for (int channel = 0; channel < 2; ++channel)
+                block.copyFrom (channel, 0, source, channel, at, blockSize);
 
             p.processBlock (block, midi);
             const auto t1 = std::chrono::steady_clock::now();
@@ -19519,6 +21482,31 @@ namespace
         const Reading i = measure ([&] { auto p = makeBands (2, 24, swept (kHighShelf, 9.0f)); auto m = sweeper (*p, 9.0f); return g10Time (*p, noise, rate, blockSize, numBlocks, m); });
         const Reading pass = measure ([&] { PassThrough p; return g10Time (p, noise, rate, blockSize, numBlocks, noMotion); });
 
+        // dynamic-eq W3 (Task 3.1; call C3). G10j / G10k: every band armed
+        // and moving: Auto On at the average (raw -30), range -24, 1 / 20 ms,
+        // fed white noise (-12 dBFS peak) with a +-20 dB AM, one period per
+        // 24 blocks (3.9 Hz), looped. G10l: 24 armed Bells held below the
+        // threshold (thr 0 dB, Auto Off): detectors running, offset 0.
+        const int amLength = 24 * blockSize;
+        auto amNoise = makeNoiseAt (2, amLength, 0x0C9100003, kNoise12);
+
+        for (int ch = 0; ch < 2; ++ch)
+            for (int s = 0; s < amLength; ++s)
+                amNoise.setSample (ch, s, amNoise.getSample (ch, s) * (float) std::pow (10.0, std::sin (2.0 * eq::pi * (double) s / (double) amLength)));
+
+        const auto armAll = [] (Processor& p, const DynSet& set)
+        {
+            const DynHandleSet dh = dynHandlesOf (p);
+
+            for (int band = 0; band < Processor::kNumBands; ++band)
+                storeDyn (dh[(size_t) band], set);
+        };
+
+        const DynSet moving = dynSet (-24.0f, -30.0f, true, 1.0f, 20.0f);
+        const Reading j = measure ([&] { auto p = makeBands (2, 24, swept (kHighShelf, 0.0f)); armAll (*p, moving); return g10TimeStream (*p, amNoise, rate, blockSize, numBlocks, noMotion); });
+        const Reading kk = measure ([&] { auto p = makeBands (2, 24, swept (kBell, 0.0f)); armAll (*p, moving); return g10TimeStream (*p, amNoise, rate, blockSize, numBlocks, noMotion); });
+        const Reading l = measure ([&] { auto p = makeBands (2, 24, swept (kBell, 0.0f)); armAll (*p, dynSet (-12.0f, 0.0f, false, 10.0f, 150.0f)); return g10Time (*p, noise, rate, blockSize, numBlocks, noMotion); });
+
         const auto fig = [] (const Reading& r) { return fmtG (r.median, 4) + " % (min " + fmtG (r.lo, 4) + ", max " + fmtG (r.hi, 4) + ")"; };
         const auto gatedRow = [gated] (bool ok, const juce::String& name, const juce::String& detail)
         {
@@ -19545,6 +21533,16 @@ namespace
                   "a - c " + fmtG (a.median - c.median, 4) + " %, 24 x (d - c) x 1.15 = " + fmtG (24.0 * (d.median - c.median) * 1.15, 4) + " % (1 cut " + fig (d) + ")");
         info ("G10i   24 High Shelves x 96 dB/oct, +9 dB, all sweeping (X-cpu2 motion), against the 35 % line: " + fig (i)
               + (i.median <= 35.0 ? " (under)" : " (OVER)"));
+
+        gatedRow (j.median <= 35.0,
+                  "G10j   24 High Shelves x 96 dB/oct, every band armed and moving (AM noise, Auto, range -24, 1 / 20 ms): median <= 35 % (call C3)",
+                  fig (j) + "; deadband " + fmtG (eq::kDynDeadbandDb, 3) + " dB");
+        gatedRow (kk.median <= 10.0,
+                  "G10k   24 Bells, every band armed and moving (the same stimulus): median <= 10 % (call C3)",
+                  fig (kk));
+        gatedRow (l.median <= a.median + 5.0,
+                  "G10l   24 armed Bells held below the threshold (detectors running, offset 0, settled): median <= G10a + 5 % (call C3)",
+                  fig (l) + "; G10a + 5 = " + fmtG (a.median + 5.0, 4) + " %");
 
         g10SelfCheckRow();
 
@@ -19600,6 +21598,7 @@ int main (int argc, char** argv)
     bool g10Only = false;
     bool rows41Only = false;
     bool rows42Only = false;
+    bool rowsDyOnly = false;
     juce::File dumpSessionsDir;
     juce::File goldenDir (juce::String::fromUTF8 (GOLDEN_DIR));
 
@@ -19635,6 +21634,10 @@ int main (int argc, char** argv)
         {
             rows42Only = true;   // PLAN-4.2 task 6 mutant runs: FC1, FC2, FP5m
         }
+        else if (arg == "--rowsdy")
+        {
+            rowsDyOnly = true;   // dynamic-eq W2 Task 2.5 mutant runs: the DY rows (+ V1)
+        }
         else if (arg == "--g10")
         {
             g10Only = true;      // PLAN-4.1 P5: the gated G10 mode only
@@ -19649,7 +21652,7 @@ int main (int argc, char** argv)
         }
         else
         {
-            std::fprintf (stderr, "usage: %s [--dump-params] [--golden-dir <dir>] [--long] [--dump-sessions <dir>] [--lid-dir <dir>] [--dump-g9 <dir>] [--rows33] [--g10] [--rows41] [--rows42]\n", argv[0]);
+            std::fprintf (stderr, "usage: %s [--dump-params] [--golden-dir <dir>] [--long] [--dump-sessions <dir>] [--lid-dir <dir>] [--dump-g9 <dir>] [--rows33] [--g10] [--rows41] [--rows42] [--rowsdy]\n", argv[0]);
             return 255;
         }
     }
@@ -19692,6 +21695,14 @@ int main (int argc, char** argv)
 
     if (g10Only)
         return g10Mode();
+
+    if (rowsDyOnly)
+    {
+        dynRowsXr();
+        std::printf ("\n%d PASS, %d FAIL\n", passes, failures);
+        std::fflush (stdout);
+        return juce::jmin (failures, 255);
+    }
 
     if (rows42Only)
     {
@@ -19792,6 +21803,9 @@ int main (int argc, char** argv)
     factoryRenderRowsXr();
     hostTextRowsXr (goldenDir);
     meterJitterRowsXr();
+
+    // dynamic-eq W2 (Task 2.4)
+    dynRowsXr();
 
     listenAllocationRowsXr();
     cpuInfoListen();

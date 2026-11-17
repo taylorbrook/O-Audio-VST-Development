@@ -1,0 +1,9 @@
+12:51  up 5 days, 22:07, 1 user, load averages: 3.65 3.36 3.27
+ %CPU COMM
+  6.4 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  4.9 (mdworker_shared)
+  4.1 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/157.0.8103.40/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  3.8 /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor
+  3.0 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/157.0.8103.40/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)
+  3.0 /usr/sbin/coreaudiod
+  2.2 /Applications/Finale.app/Contents/MacOS/Finale
