@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""PostToolUse hook: Auto-regenerate resource-index.json when research files are written/edited."""
+"""PostToolUse hook: regenerate resource-index.json when a <root>/research/ doc is written or edited.
+
+Fires only for non-README .md files under <root>/research/ (never for
+.planning/research/ or plugins/*/.planning/research/). Generator stderr lines
+that name the edited doc (for example its skip reason) are forwarded to stderr.
+Always exits 0: the hook never blocks an edit.
+"""
 
 import json
 import os
@@ -12,7 +18,10 @@ def main():
     """Run generate-resource-index.py when a research markdown file is written or edited."""
     try:
         project_root = Path(__file__).resolve().parent.parent.parent
-        generator = project_root / ".claude" / "scripts" / "generate-resource-index.py"
+        scripts_dir = project_root / ".claude" / "scripts"
+        generator = scripts_dir / "generate-resource-index.py"
+        sys.path.insert(0, str(scripts_dir))
+        import research_frontmatter
 
         # Read file path from stdin JSON (PostToolUse hook mode) or env var fallback
         file_path = ""
@@ -22,7 +31,7 @@ def main():
                 data = json.loads(raw_input)
                 tool_input = data.get("tool_input", {})
                 file_path = tool_input.get("file_path", "")
-            except (json.JSONDecodeError, ValueError):
+            except (json.JSONDecodeError, ValueError, AttributeError):
                 file_path = ""
 
         # Fall back to env var (backward compatibility)
@@ -32,39 +41,28 @@ def main():
         if not file_path:
             sys.exit(0)
 
-        file_path_obj = Path(file_path)
-
-        # Only trigger for research/*.md files (any parent named "research")
-        parts = file_path_obj.parts
-        is_research = False
-        for i, part in enumerate(parts):
-            if part == "research" and i < len(parts) - 1:
-                # Check if the file itself is an .md file
-                if file_path_obj.suffix.lower() == ".md":
-                    is_research = True
-                    break
-
-        if not is_research:
+        # Only <root>/research/**/*.md, README.md excluded
+        if not research_frontmatter.is_research_doc_path(file_path, project_root):
             sys.exit(0)
 
-        # Skip README.md (not a research document)
-        if file_path_obj.name == "README.md":
-            sys.exit(0)
-
-        # Verify generator script exists
         if not generator.is_file():
             sys.exit(0)
 
-        # Run manifest regeneration (stdout/stderr swallowed)
-        subprocess.run(
+        proc = subprocess.run(
             [sys.executable, str(generator)],
             cwd=str(project_root),
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
         )
 
-    except Exception:
-        pass
+        # Forward the generator's lines about the edited doc (skip reason etc.)
+        rel_path = Path(file_path).resolve().relative_to(project_root.resolve()).as_posix()
+        for line in proc.stderr.splitlines():
+            if rel_path in line:
+                sys.stderr.write(line + "\n")
+
+    except Exception as e:
+        sys.stderr.write(f"Warning: regenerate-manifest failed: {type(e).__name__}: {e}\n")
 
     sys.exit(0)
 
