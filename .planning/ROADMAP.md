@@ -132,7 +132,33 @@ These constraints are part of every phase's definition of done. Plans restate th
   3. With a deliberately invalid fixture doc present, the generator skips it, names it on stderr and still writes the index. On the real tree, the indexed count equals the number of indexable `research/` docs (`i18n-zh-hans-localization` and `O-Contrabass-bass-waveguide-stability` fixed). A no-op regeneration leaves `.claude/resource-index.json` byte-identical.
   4. Schema 1.1.0 (`status`, `superseded_by`, `stale_reason`, `plugins`, `promoted_from`, `last_verified`, `juce_version`, plus domains licensing / ci / testing / i18n / accessibility / host-quirks) is the validator's only contract. The validator exits 2 on a fixture with a bad domain, a 501-character summary and a mixed-case keyword. It accepts `type: reference` and `domain: licensing`. The generator copies the new fields into the index. Writes to `.md` files outside `<root>/research/` trigger no research hook.
   5. `verify-freshness.py` reports 8.0.15, read from `.github/juce-version.txt`, and `--all` refuses to stamp. The single corpus-check command exits 0 on the tree and non-zero when any one of its checks is broken. It runs the validator over all docs, runs the generator with stderr visible, runs the discovery smoke test and asserts the indexed count.
-**Plans**: TBD
+**Plans:** 7 plans (serial, waves 1–7)
+
+Plans:
+**Wave 1**
+- [ ] 26-01-PLAN.md — Schema 1.1.0 single contract: shared `research_frontmatter.py`, schema-driven validator (exit 2, root-scoped hook), per-doc skip-and-report generator (`--root`, byte-identical no-op), fixtures
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 26-02-PLAN.md — Fence part 1: `status: needs-fix` on 15 Category 1 docs (4 replace `stale`, 11 insert), each audit row re-verified
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 26-03-PLAN.md — Fence part 2 + D-10: fix `i18n-zh-hans-localization` and `O-Contrabass-bass-waveguide-stability`, flag the last 2 Category 1 docs (17/17, 88 indexed)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 26-04-PLAN.md — Corpus check v1 (`check-research-corpus.sh` CHECKs 1–5 + frozen 13-entry baseline) and `verify-freshness.py` pin-from-file with `--all` disarmed
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 26-05-PLAN.md — Discovery re-enabled: `.get` defaults + needs-fix/superseded exclusion in one edit, plugin boost +0.3, demotion ×0.5, D-07 sort, ranking fixtures
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 26-06-PLAN.md — Injection: D-11 status tags, second exclusion fence, `--root`, D-12 loud per-doc skip with exit 0
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 26-07-PLAN.md — Corpus check v2 (smoke, 20-query exclusion sweep, determinism, fixture ranking + tags) and `--self-test` negative controls
+
+**Cross-cutting constraints:** <!-- gsd:generated -->
+- discover-resources.py is not touched by this plan and still exits non-zero with KeyError: 'stages'.
+
 **Parallelism**: Serial, single owner. Every file is shared tooling: `.claude/scripts/{generate-resource-index,discover-resources,inject-context,verify-freshness}.py`, `.claude/hooks/regenerate-manifest.py`, `.claude/hooks/validators/validate-research-frontmatter.py`, `.claude/resource-index.schema.json`. Schema, validator and generator change in the same commit.
 **Commit notes**: Name each tooling file in the pathspec. Include `.claude/settings.json` only if a hook entry actually changes. Insert the `needs-fix` flags line by line into the 17 Category 1 docs (zero-deletion numstat), in or before the discovery re-enable commit. Keep fixture docs where the generator does not scan them, so they are never indexed or committed into `research/`.
 
@@ -264,7 +290,7 @@ These constraints are part of every phase's definition of done. Plans restate th
 | 14-17 | v1.3 | 14/14 | Complete | 2026-02-10 |
 | 18-22 | v1.4 | 13/13 | Complete | 2026-03-07 |
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
-| 26. Index & Discovery Repair | v1.6 | 0/TBD | Not started | - |
+| 26. Index & Discovery Repair | v1.6 | 0/7 | Planned | - |
 | 27. Corpus Contract & Lint Baseline | v1.6 | 0/TBD | Not started | - |
 | 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
