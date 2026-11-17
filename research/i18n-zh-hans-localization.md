@@ -2,14 +2,14 @@
 title: "Chinese (zh-Hans) Localization Across the Ouaricon Plugin Suite"
 created: 2026-09-01
 last_verified: 2026-09-01
-summary: "Measured reference for adding Simplified Chinese to the 43-plugin WebView i18n system: why zh-Hans is the right schema key and the right document.documentElement.lang value, why there is no silent-webfont-fallback hazard in this repo, the exact width law (zh width = character count x font-size) and its inversion into a per-term character budget, the eight repo-wide gate prerequisites that must land before the first zh-Hans entry exists, and a review model built on an automated back-translation gate because the developer cannot read Chinese."
+summary: "Measured reference for adding Simplified Chinese to the 43-plugin WebView i18n system: why zh-Hans is the right schema key and document.documentElement.lang value, why there is no silent-webfont-fallback hazard in this repo, the width law (zh width = character count x font-size) and its per-term character budget, the eight repo-wide gate prerequisites for the first zh-Hans entry, and a review model built on an automated back-translation gate."
 domain: ui
 type: research
 keywords:
   - i18n
   - localization
   - chinese
-  - zh-Hans
+  - zh-hans
   - cjk
   - webview
   - typography
