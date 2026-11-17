@@ -68,6 +68,33 @@ def check_staleness(last_verified_str):
         return True, -1
 
 
+# D-11: bracket tags for non-current docs. "snapshot" is handled in
+# status_tag() because its tag carries the doc's creation month.
+STATUS_TAGS = {
+    "as-built-noted": "[AS-BUILT NOTED]",
+    "plan-unbuilt": "[PLAN-UNBUILT]",
+    "stale": "[STALE]",
+    "historical": "[HISTORICAL]",
+}
+
+
+def status_tag(result):
+    """Return the D-11 bracket tag (with a trailing space) for a result.
+
+    Current, missing and unknown statuses return "". A snapshot takes its
+    month from the doc's created field: "[SNAPSHOT yyyy-mm] ", or
+    "[SNAPSHOT] " when created is empty.
+    """
+    status = result.get("status") or "current"
+    if status == "current":
+        return ""
+    if status == "snapshot":
+        created = str(result.get("created") or "")[:7]
+        return f"[SNAPSHOT {created}] " if created else "[SNAPSHOT] "
+    tag = STATUS_TAGS.get(status)
+    return f"{tag} " if tag else ""
+
+
 # Stage pattern file mapping
 STAGE_PATTERN_MAP = {
     1: "troubleshooting/patterns/stage-1-patterns.md",
@@ -97,20 +124,21 @@ def estimate_tokens(text):
     return int(len(text) / 3.5)
 
 
-def extract_content(filepath, max_tokens=800):
+def extract_content(filepath, max_tokens=800, base=PROJECT_ROOT):
     """Extract content from a research document within token budget.
 
     Parses YAML frontmatter for title/summary, then includes the first
     ## section from the body if within budget.
 
     Args:
-        filepath: Path to the research document (relative to PROJECT_ROOT).
+        filepath: Path to the research document (relative to base).
         max_tokens: Maximum tokens for extracted content.
+        base: Root the path is resolved against (default PROJECT_ROOT).
 
     Returns:
         Extracted content string, or empty string on failure.
     """
-    full_path = PROJECT_ROOT / filepath
+    full_path = Path(base) / filepath
     if not full_path.exists():
         print(f"Warning: Resource file not found: {filepath}", file=sys.stderr)
         return ""
@@ -237,7 +265,7 @@ def format_context_block(primary_resources, supplementary_resources, pattern_con
         parts.append("### MUST-READ (Primary Tier)")
         for result, content in primary_resources:
             parts.append("")
-            title_line = f"**{result['title']}** (relevance: {result['relevance']})"
+            title_line = f"{status_tag(result)}**{result['title']}** (relevance: {result['relevance']})"
             # Staleness annotation for primary resources
             last_verified = result.get("last_verified", "")
             if last_verified:
@@ -257,7 +285,7 @@ def format_context_block(primary_resources, supplementary_resources, pattern_con
         parts.append("")
         parts.append("### Supplementary")
         for result in supplementary_resources:
-            mention_line = f"- **{result['title']}**: {result['summary']}"
+            mention_line = f"- {status_tag(result)}**{result['title']}**: {result['summary']}"
             # Staleness annotation for supplementary resources
             last_verified = result.get("last_verified", "")
             if last_verified:
@@ -282,7 +310,8 @@ def format_context_block(primary_resources, supplementary_resources, pattern_con
     return "\n".join(parts)
 
 
-def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=DEFAULT_TOKEN_BUDGET):
+def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=DEFAULT_TOKEN_BUDGET,
+                   root=None):
     """Discover relevant research and format as a context block for agent prompts.
 
     This is the main entry point. Calls discover() to find relevant resources,
@@ -295,11 +324,17 @@ def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=D
         agent_type: Agent name or role (e.g., "dsp-agent", "dsp").
         keywords: Optional list of task-specific keywords.
         token_budget: Maximum total tokens for the output (default 4000).
+        root: Optional tree root. When set, the index is read from
+            root/.claude/resource-index.json and docs from root; stage
+            pattern files still come from PROJECT_ROOT.
 
     Returns:
         Formatted context block string, or empty string on failure.
     """
     try:
+        base = Path(root) if root else PROJECT_ROOT
+        manifest_path = base / ".claude" / "resource-index.json" if root else None
+
         # Reserve tokens for XML framing overhead (tags, headers, section labels)
         FRAMING_OVERHEAD = 80
         remaining_budget = token_budget - FRAMING_OVERHEAD
@@ -315,7 +350,23 @@ def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=D
             agent_role=agent_type,
             keywords=keywords,
             plugin_name=plugin_name,
+            manifest_path=manifest_path,
         )
+
+        # Second fence (T-26-19): never inject an excluded status, even if
+        # discovery regresses. Uses discover's own STATUS_EXCLUDE.
+        kept = []
+        for r in results:
+            status = r.get("status") or "current"
+            if status in _discover_module.STATUS_EXCLUDE:
+                print(
+                    f"Warning: Context injection failed: discovery returned excluded doc "
+                    f"{r.get('path', 'n/a')} ({status}) — dropped",
+                    file=sys.stderr,
+                )
+                continue
+            kept.append(r)
+        results = kept
 
         # 3. Separate tiers
         primary_results = [r for r in results if r["tier"] == "primary"]
@@ -338,7 +389,7 @@ def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=D
                 # Not enough budget -- move to supplementary
                 supplementary_results.append(result)
                 continue
-            content = extract_content(result["path"], max_tokens=per_resource_max)
+            content = extract_content(result["path"], max_tokens=per_resource_max, base=base)
             if content:
                 content_tokens = estimate_tokens(content)
                 if used_primary + content_tokens <= primary_budget:
@@ -354,7 +405,7 @@ def inject_context(plugin_name, stage, agent_type, keywords=None, token_budget=D
         supplementary_formatted = []
         used_supp = 0
         for result in supplementary_results:
-            mention = f"- **{result['title']}**: {result['summary']}\n  _Path: {result['path']}_"
+            mention = f"- {status_tag(result)}**{result['title']}**: {result['summary']}\n  _Path: {result['path']}_"
             mention_tokens = estimate_tokens(mention)
             if used_supp + mention_tokens <= supplementary_budget:
                 supplementary_formatted.append(result)
@@ -407,6 +458,11 @@ def main():
         help="Optional task-specific keywords"
     )
     parser.add_argument(
+        "--root", type=str, default=None, metavar="DIR",
+        help="Tree root: read DIR/.claude/resource-index.json and docs under DIR "
+             "(stage patterns still come from the project root)"
+    )
+    parser.add_argument(
         "--budget", type=int, default=DEFAULT_TOKEN_BUDGET,
         help=f"Token budget override (default: {DEFAULT_TOKEN_BUDGET})"
     )
@@ -419,6 +475,7 @@ def main():
         agent_type=args.agent,
         keywords=args.keywords,
         token_budget=args.budget,
+        root=args.root,
     )
 
     if result:
