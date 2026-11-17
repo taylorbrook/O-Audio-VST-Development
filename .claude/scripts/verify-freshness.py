@@ -3,18 +3,23 @@
 Research Document Freshness Verification Utility
 
 Checks and optionally updates last_verified and juce_version fields in research
-document frontmatter. Supports three modes:
+document frontmatter. Supports two modes:
 
   --check          List stale documents (last_verified > 90 days)
-  --all            Batch-update all documents to today's date + current JUCE version
-  file [file ...]  Update specific files only
+  file [file ...]  Stamp specific files you actually verified
+
+The JUCE version stamped into juce_version is the repo pin in
+.github/juce-version.txt (the same file CI and scripts/check-juce-overrides.sh
+read). A missing, empty or non-MAJOR.MINOR.PATCH pin is an error: nothing is
+stamped. --juce-version overrides the pin for one run.
+
+--all is disabled. It stamped every doc as verified today whether or not
+anyone verified it (Z5), so it now refuses with exit 1 before touching a file.
 
 Uses regex-based line replacement to preserve frontmatter formatting.
 
 Usage:
     python3 .claude/scripts/verify-freshness.py --check
-    python3 .claude/scripts/verify-freshness.py --all
-    python3 .claude/scripts/verify-freshness.py --all --juce-version 8.1.0
     python3 .claude/scripts/verify-freshness.py research/fft-best-practices.md
 """
 
@@ -32,7 +37,55 @@ RESEARCH_DIR = PROJECT_ROOT / "research"
 
 # Freshness thresholds
 STALENESS_THRESHOLD_DAYS = 90
-DEFAULT_JUCE_VERSION = "8.0.4"
+
+# JUCE pin source (repo-relative; also used in messages)
+JUCE_PIN_REL = ".github/juce-version.txt"
+JUCE_PIN_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
+
+ALL_DISABLED_MESSAGE = (
+    "Error: --all is disabled: blind batch stamping marks unverified docs as "
+    "verified (Z5). Stamp only docs you actually verified: "
+    "verify-freshness.py research/<doc>.md"
+)
+
+
+def _argv_requests_all(argv):
+    """True when argv spells --all (or an argparse abbreviation of it) before any bare --.
+
+    Checked on the raw argv so that no other flag, including a bad one that
+    would make argparse exit 2 first, can change the --all refusal.
+    """
+    for token in argv:
+        if token == "--":
+            return False
+        if len(token) >= 3 and "--all".startswith(token):
+            return True
+    return False
+
+
+def read_juce_pin(project_root=PROJECT_ROOT):
+    """Return the JUCE version pinned in <project_root>/.github/juce-version.txt.
+
+    The file contents are stripped of surrounding whitespace and must be a
+    MAJOR.MINOR.PATCH version. A missing, unreadable, empty or malformed pin
+    prints an error naming the file and exits 1.
+    """
+    pin_path = Path(project_root) / JUCE_PIN_REL
+    try:
+        pin = pin_path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        reason = "file not found"
+    except (OSError, UnicodeDecodeError) as e:
+        reason = f"{type(e).__name__}: {e}"
+    else:
+        if not pin:
+            reason = "file is empty"
+        elif not JUCE_PIN_PATTERN.match(pin):
+            reason = f"{pin!r} is not a MAJOR.MINOR.PATCH version"
+        else:
+            return pin
+    print(f"Error: cannot read JUCE pin from {JUCE_PIN_REL}: {reason}", file=sys.stderr)
+    sys.exit(1)
 
 
 def _set_threshold(days):
@@ -126,7 +179,7 @@ def check_freshness(files=None):
     return stale
 
 
-def update_verified(filepath, juce_version=DEFAULT_JUCE_VERSION):
+def update_verified(filepath, juce_version):
     """Update last_verified and juce_version in a file's frontmatter.
 
     Uses regex-based line replacement to preserve formatting.
@@ -177,21 +230,24 @@ def update_verified(filepath, juce_version=DEFAULT_JUCE_VERSION):
     return True
 
 
-def batch_update(files=None, juce_version=DEFAULT_JUCE_VERSION):
-    """Batch-update last_verified and juce_version for research documents.
+def batch_update(files, juce_version):
+    """Update last_verified and juce_version for the given research documents.
+
+    There is no "all docs" mode: an empty or None file list is refused, so a
+    call without files can never stamp the whole corpus (Z5).
 
     Args:
-        files: Optional list of specific file paths. If None, updates all research docs.
+        files: List of specific file paths the caller actually verified.
         juce_version: JUCE version string to set.
 
     Returns:
         Number of files updated.
     """
-    if files is None:
-        md_files = sorted(RESEARCH_DIR.rglob("*.md"))
-        md_files = [f for f in md_files if f.name != "README.md"]
-    else:
-        md_files = [Path(f) if Path(f).is_absolute() else PROJECT_ROOT / f for f in files]
+    if not files:
+        print("Error: no files given; refusing to stamp. Name each doc you verified.",
+              file=sys.stderr)
+        return 0
+    md_files = [Path(f) if Path(f).is_absolute() else PROJECT_ROOT / f for f in files]
 
     today_str = date.today().isoformat()
     updated = 0
@@ -226,41 +282,52 @@ def main():
         description="Verify and update freshness of research document frontmatter"
     )
 
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument(
+    parser.add_argument(
         "--check", action="store_true",
         help="List stale documents (last_verified > 90 days)"
     )
-    group.add_argument(
+    # Kept so old callers get a clear refusal. Outside any mutually exclusive
+    # group, so no flag combination turns it into an argparse usage error.
+    parser.add_argument(
         "--all", action="store_true",
-        help="Batch-update all research documents to today's date"
+        help="Disabled: refuses with exit 1 (blind batch stamping, Z5)"
     )
 
     parser.add_argument(
         "files", nargs="*", default=[],
-        help="Specific files to update (when not using --check or --all)"
+        help="Specific files you verified, to stamp with today's date and the JUCE pin"
     )
     parser.add_argument(
-        "--juce-version", type=str, default=DEFAULT_JUCE_VERSION,
-        help=f"JUCE version to set (default: {DEFAULT_JUCE_VERSION})"
+        "--juce-version", type=str, default=None,
+        help=f"JUCE version to stamp (default: the pin in {JUCE_PIN_REL})"
     )
     parser.add_argument(
         "--threshold", type=int, default=STALENESS_THRESHOLD_DAYS,
         help=f"Staleness threshold in days (default: {STALENESS_THRESHOLD_DAYS})"
     )
 
+    # Refuse --all before parsing, any other dispatch or file I/O, whatever
+    # else was passed. The post-parse check is a second line of defence.
+    if _argv_requests_all(sys.argv[1:]):
+        print(ALL_DISABLED_MESSAGE, file=sys.stderr)
+        sys.exit(1)
+
     args = parser.parse_args()
+
+    if args.all:
+        print(ALL_DISABLED_MESSAGE, file=sys.stderr)
+        sys.exit(1)
 
     # Apply threshold override via module-level variable
     _set_threshold(args.threshold)
 
     if args.check:
+        print(f"JUCE pin: {read_juce_pin()} ({JUCE_PIN_REL})")
         stale = check_freshness()
         sys.exit(1 if stale else 0)
-    elif args.all:
-        batch_update(juce_version=args.juce_version)
     elif args.files:
-        batch_update(files=args.files, juce_version=args.juce_version)
+        juce_version = args.juce_version or read_juce_pin()
+        batch_update(files=args.files, juce_version=juce_version)
     else:
         parser.print_help()
         sys.exit(1)
