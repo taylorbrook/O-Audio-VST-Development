@@ -27,6 +27,7 @@ Usage:
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 try:
@@ -67,9 +68,12 @@ WEIGHT_STAGE = 0.4
 WEIGHT_ROLE = 0.35
 WEIGHT_KEYWORD = 0.25
 KEYWORD_NORM_DIVISOR = 3.0
+WEIGHT_PLUGIN = 0.3
 
-# Status handling (D-02, D-03)
+# Status handling (D-02 .. D-05)
 STATUS_EXCLUDE = frozenset({"needs-fix", "superseded"})
+STATUS_DEMOTE = frozenset({"stale", "historical", "snapshot", "plan-unbuilt"})
+STATUS_DEMOTE_FACTOR = 0.5
 
 # Tier thresholds
 TIER_PRIMARY = 0.75
@@ -96,6 +100,26 @@ def effective_status(doc):
 def is_excluded(doc):
     """True when the doc must never appear in discovery output (D-03)."""
     return effective_status(doc) in STATUS_EXCLUDE
+
+
+def status_factor(doc):
+    """Score multiplier for the doc's status (D-04, D-05).
+
+    stale, historical, snapshot and plan-unbuilt are demoted x0.5; every other
+    status, as-built-noted and an absent status included, ranks like current.
+    """
+    return STATUS_DEMOTE_FACTOR if effective_status(doc) in STATUS_DEMOTE else 1.0
+
+
+def normalize_plugin(name):
+    """Normalize a plugin name for matching: strip, lowercase, drop one leading 'o-'.
+
+    O-ParametricEQ, o-parametriceq and ParametricEQ all normalize to 'parametriceq'.
+    """
+    name = str(name).strip().lower()
+    if name.startswith("o-"):
+        name = name[2:]
+    return name
 
 
 def _fail(reason, path):
@@ -178,13 +202,17 @@ def load_and_validate_manifest(manifest_path=MANIFEST_PATH):
     return manifest
 
 
-def score_document(doc, stage, agent_role, keywords):
+def score_document(doc, stage, agent_role, keywords, plugin_name=None):
     """Score a document against the query parameters.
 
     Scoring weights:
         - Stage match: 0.4 (document covers this pipeline stage)
         - Agent role match: 0.35 (document targets this agent role)
         - Keyword overlap: 0.25 (normalized by KEYWORD_NORM_DIVISOR)
+        - Plugin match: +0.3 when the doc's plugins list names plugin_name (D-06)
+    The sum is then multiplied by status_factor(doc) (D-04), so a score can
+    exceed 1.0 (a current full match for the target plugin is 1.05).
+    Ranking uses only stage, role, keyword, plugin and status (D-08).
 
     Optional fields default to empty, so a doc without stages, agents or
     keywords scores 0.0 instead of raising.
@@ -215,6 +243,19 @@ def score_document(doc, stage, agent_role, keywords):
             for kw in sorted(overlap):
                 match_reasons.append(f"keyword:{kw}")
 
+    # Plugin boost: +0.3, applied before the status multiplier (D-06)
+    if plugin_name:
+        target = normalize_plugin(plugin_name)
+        if target and target in {normalize_plugin(p) for p in doc.get("plugins", [])}:
+            score += WEIGHT_PLUGIN
+            match_reasons.append("plugin_match")
+
+    # Status demotion: x0.5 for stale/historical/snapshot/plan-unbuilt (D-04)
+    factor = status_factor(doc)
+    if factor < 1.0:
+        score *= factor
+        match_reasons.append(f"status_demoted:{effective_status(doc)}")
+
     return score, match_reasons
 
 
@@ -232,6 +273,27 @@ def determine_tier(score, match_reasons):
     return "supplementary"
 
 
+def _verified_ordinal(value):
+    """Return the date ordinal of an ISO last_verified value, or None when undated/unparseable."""
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(str(value)).toordinal()
+    except ValueError:
+        return None
+
+
+def result_sort_key(r):
+    """D-07 sort key: relevance desc, then last_verified desc (undated after dated), then path asc."""
+    ordinal = _verified_ordinal(r["last_verified"])
+    return (
+        -r["relevance"],
+        0 if ordinal is not None else 1,
+        -ordinal if ordinal is not None else 0,
+        r["path"],
+    )
+
+
 def discover(
     stage,
     agent_role,
@@ -247,19 +309,24 @@ def discover(
         stage: Current pipeline stage (0-4)
         agent_role: Agent role ("dsp", "ui", "build", "research") or agent name
         keywords: Optional list of task-specific keywords
-        plugin_name: Optional plugin name (reserved for future use)
+        plugin_name: Optional plugin name; docs whose plugins list names it get
+            +0.3 (matching ignores case and one leading "O-")
         max_results: Maximum number of results to return (safety cap)
         threshold: Minimum relevance score to include (inclusive)
         manifest_path: Optional manifest path (default: .claude/resource-index.json)
 
     Returns:
-        List of result dicts sorted by relevance (descending), each containing:
+        List of result dicts in D-07 order (relevance desc, last_verified desc
+        with undated last, path asc), each containing:
         - path: Relative path to the research document
         - title: Document title
         - summary: Document summary ('' when absent)
         - last_verified: ISO date or ''
         - status: effective status (absent -> 'current')
-        - relevance: Relevance score
+        - plugins: the doc's plugins list ([] when absent)
+        - created: ISO creation date ('' when absent)
+        - relevance: Relevance score, rounded to 4 decimals; can exceed 1.0
+          with the plugin boost
         - tier: "primary" or "supplementary"
         - match_reasons: List of match reason strings
     """
@@ -277,12 +344,16 @@ def discover(
         if is_excluded(doc):
             continue
 
-        score, reasons = score_document(doc, stage, role, keywords)
+        score, reasons = score_document(doc, stage, role, keywords, plugin_name)
+        # Round before the threshold test and the sort, so float noise
+        # (0.4 + 0.35 + 0.3) can neither drop a boundary doc nor split a tie
+        relevance = round(score, 4)
 
-        if score < threshold:
+        # Inclusive boundary: a score equal to the threshold is kept
+        if relevance < threshold:
             continue
 
-        tier = determine_tier(score, reasons)
+        tier = determine_tier(relevance, reasons)
 
         results.append({
             "path": doc["path"],
@@ -290,13 +361,15 @@ def discover(
             "summary": doc.get("summary", ""),
             "last_verified": doc.get("last_verified", ""),
             "status": effective_status(doc),
-            "relevance": round(score, 4),
+            "plugins": doc.get("plugins", []),
+            "created": doc.get("created", ""),
+            "relevance": relevance,
             "tier": tier,
             "match_reasons": reasons,
         })
 
-    # Sort by relevance descending, then by path for deterministic ordering
-    results.sort(key=lambda r: (-r["relevance"], r["path"]))
+    # D-07: relevance desc, last_verified desc (undated after dated), path asc
+    results.sort(key=result_sort_key)
 
     # Apply safety cap
     return results[:max_results]
@@ -328,6 +401,10 @@ def main():
         help="Minimum relevance score (default: 0.3)"
     )
     parser.add_argument(
+        "--plugin", type=str, default=None, metavar="NAME",
+        help="Target plugin (e.g. O-ParametricEQ); docs tagged with it get +0.3"
+    )
+    parser.add_argument(
         "--manifest", type=str, default=None, metavar="PATH",
         help="Manifest to query (default: .claude/resource-index.json)"
     )
@@ -338,6 +415,7 @@ def main():
         stage=args.stage,
         agent_role=args.role,
         keywords=args.keywords,
+        plugin_name=args.plugin,
         max_results=args.max_results,
         threshold=args.threshold,
         manifest_path=args.manifest,
