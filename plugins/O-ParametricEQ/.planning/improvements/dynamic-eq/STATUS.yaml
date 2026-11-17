@@ -1,7 +1,7 @@
 milestone: dynamic-eq
 description: Add dynamic EQ to bell and shelf bands using the reserved hint-2 parameters (bNN_dyn_range, bNN_dyn_threshold, bNN_dyn_auto)
 created: 2026-11-17T00:00:00Z
-lastActivity: 2026-11-17T12:00:00Z
+lastActivity: 2026-11-17T12:30:00Z
 phases:
   discuss:
     status: complete
@@ -16,7 +16,11 @@ phases:
     executeAgent: general-purpose
     calls: "C1 s=1; C2 De-ess #14; C3 G10j<=35% G10k<=10% G10l<=G10a+5%; C4 listen unchanged; C5 second strip row"
   execute:
-    status: pending
+    status: in_progress
+    startedAt: 2026-11-17T12:30:00Z
+    planApproved: 2026-11-17 (invocation of /improve-milestone execute)
+    wavesDone: [0, 1]
+    openEscalation: "S1 one-ULP miss on b08_dyn_release (Stage 1 P13): Taylor's call before W2; see execute/PROGRESS.md"
   verify:
     status: pending
 baseVersion: 0.11.0

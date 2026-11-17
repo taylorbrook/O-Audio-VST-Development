@@ -118,6 +118,33 @@ namespace
     static_assert (std::size (kGlobalDefs) == 4 && std::size (kBandDefs) == 8,
                    "the raw-value cache is indexed by these two tables");
 
+    // dynamic-eq (0.12.0): the five version-hint-2 rows, appended to every
+    // `bandNN` group after `placement`. A table of its own: kBandDefs is tied
+    // to eq::RawBand above and stays v1-sized. Plain start / end / skew
+    // ranges, interval 0 (no mapping functions). Attack and release are
+    // skewed for the geometric mean of their range (sqrt (0.1 x 500) =
+    // 7.0711, sqrt (5 x 5000) = 158.11), so their defaults are not at 0.5.
+    const ParamDef kDynDefs[] =
+    {
+        { "dyn_range",     "Dyn Range",     Kind::linear,  -30.0f, 30.0f,   0.0f,    0.0f,   nullptr, 0, 0 },
+        { "dyn_threshold", "Dyn Threshold", Kind::linear,  -60.0f, 0.0f,    0.0f,    -30.0f, nullptr, 0, 0 },
+        { "dyn_auto",      "Dyn Auto",      Kind::toggle,  0.0f,   1.0f,    0.0f,    0.0f,   nullptr, 0, 0 },
+        { "dyn_attack",    "Dyn Attack",    Kind::centred, 0.1f,   500.0f,  7.0711f, 10.0f,  nullptr, 0, 0 },
+        { "dyn_release",   "Dyn Release",   Kind::centred, 5.0f,   5000.0f, 158.11f, 150.0f, nullptr, 0, 0 },
+    };
+
+    static_assert (static_cast<int> (std::size (kDynDefs)) == OuariconParametricEQAudioProcessor::kNumDynBandParams,
+                   "the dyn raw-value cache is indexed by this table");
+
+    // The kDynDefs row of bNN_dyn_auto (the threshold's host text reads it).
+    constexpr std::size_t kDynRowAuto = 2;
+
+    // Version hints (parameter-spec.md): 1 for the 196 of 0.1.0, 2 for the
+    // 120 of 0.12.0. AUv2 orders by hint, then ID hash, so hint-2 rows move
+    // no v1 parameter; VST3 IDs are ID hashes.
+    constexpr int kHintV1 = 1;
+    constexpr int kHintDyn = 2;
+
     static_assert (static_cast<int> (std::size (kBandDefs)) == eq::numRawBandValues,
                    "one eq::RawBand field per band parameter, in registration order");
 
@@ -144,15 +171,18 @@ namespace
     // The stack piece the taps' mono sum is formed in (PLAN-2.6 P2).
     constexpr int kTapPieceSize = 256;
 
-    /** Every parameter carries version hint 1. Every float range has interval 0
-        and is a plain start / end / skew range: the WebView slider frontend
-        reads those three numbers from the relay, so a range built from mapping
-        functions would be invisible to it. */
+    /** Version hint 1 for the v1 rows, 2 for kDynDefs (dynamic-eq). Every
+        float range has interval 0 and is a plain start / end / skew range: the
+        WebView slider frontend reads those three numbers from the relay, so a
+        range built from mapping functions would be invisible to it.
+        `autoSlot` is used by bNN_dyn_threshold only (ParamText.h). */
     std::unique_ptr<juce::RangedAudioParameter> makeParameter (const juce::String& id,
                                                                const juce::String& name,
-                                                               const ParamDef& def)
+                                                               const ParamDef& def,
+                                                               int versionHint = kHintV1,
+                                                               const std::atomic<float>* const* autoSlot = nullptr)
     {
-        const juce::ParameterID parameterId { id, 1 };
+        const juce::ParameterID parameterId { id, versionHint };
 
         if (def.kind == Kind::toggle)
             return std::make_unique<juce::AudioParameterBool> (parameterId, name, false);
@@ -168,11 +198,17 @@ namespace
             range.setSkewForCentre (def.centre);
 
         // PLAN-4.1 P2: host text in units, by the parameter's kind (freq / dB /
-        // Q / %). Text only: the range, the default and the ID are unchanged,
-        // so the layout golden and every session stay byte-identical.
+        // Q / % / ms). Text only: the range, the default and the ID are
+        // unchanged, so the layout golden and every session stay byte-identical.
+        // dynamic-eq: the threshold's text depends on the band's Auto state,
+        // which it reads (never writes) through `autoSlot`.
+        const auto textKind = opeq::paramtext::kindForId (def.id);
+
         return std::make_unique<juce::AudioParameterFloat> (
             parameterId, name, range, def.defaultValue,
-            opeq::paramtext::attributesFor (opeq::paramtext::kindForId (def.id), def.defaultValue));
+            textKind == opeq::paramtext::Kind::dynThreshold
+                ? opeq::paramtext::attributesForDynThreshold (autoSlot, def.defaultValue)
+                : opeq::paramtext::attributesFor (textKind, def.defaultValue));
     }
 
     //==========================================================================
@@ -201,30 +237,36 @@ namespace
 }
 
 //==============================================================================
-// RESERVED PARAMETER IDS - NOT REGISTERED IN v1 (dynamic EQ)
+// REGISTERED, version hint 2 (0.12.0): dynamic EQ
 //
-// 72 IDs, NN = 01 ... 24, reserved with version hint 2:
+// 120 IDs, NN = 01 ... 24, registered with version hint 2 (kDynDefs):
 //
-//     bNN_dyn_range        (24)
-//     bNN_dyn_threshold    (24)
-//     bNN_dyn_auto         (24)
+//     bNN_dyn_range        (24)   -30 ... +30 dB, linear, default 0
+//     bNN_dyn_threshold    (24)   -60 ... 0 dB, linear, default -30
+//     bNN_dyn_auto         (24)   bool, default Off
+//     bNN_dyn_attack       (24)   0.1 ... 500 ms, skew for centre 7.0711, default 10
+//     bNN_dyn_release      (24)   5 ... 5000 ms, skew for centre 158.11, default 150
 //
-// They are not registered here: registering them now would freeze ranges the
-// dynamic-EQ design has not chosen. Hint-2 parameters added later move no v1
-// parameter (AUv2 orders by version hint, then ID hash; VST3 parameter IDs are
-// ID hashes). These names must not be used for anything else. A v1 session
-// opened after they exist loads them at their defaults; a later session opened
-// in v1 keeps their state children untouched and saves them back.
+// They were reserved (the first three) through 0.11.0. Hint-2 parameters move
+// no v1 parameter: AUv2 orders by version hint, then ID hash; VST3 parameter
+// IDs are ID hashes (render-harness rows L1v1, L3au). A v1 session loads them
+// at their defaults (range 0: the band is static, audio bit-identical to
+// 0.11.0); a 0.12.0 session opened in 0.11.0 keeps their state children
+// untouched and saves them back. These names must not be used for anything
+// else. No parameter writes another: Auto is a read-time mapping of the
+// threshold, and the threshold's host text only reads the Auto value.
 //
-// REGISTRATION ORDER (parameter-spec.md "Full Registration Table (196)"):
+// REGISTRATION ORDER (parameter-spec.md "Full Registration Table (316)"):
 //
 //     group global            bypass, output_gain, gain_scale, auto_gain
-//     group band01 ... band24  enabled, bypass, type, freq, gain, q, slope, placement
+//     group band01 ... band24  enabled, bypass, type, freq, gain, q, slope, placement,
+//                              dyn_range, dyn_threshold, dyn_auto, dyn_attack, dyn_release
 //
 // IDs are zero-padded (b01_freq ... b24_freq); host-visible names are not
-// (B1 Freq ... B24 Freq). 50 Bool / 72 Choice / 74 Float.
+// (B1 Freq ... B24 Freq, B1 Dyn Range ...).
+// 316 = 74 Bool (50 + 24) / 72 Choice / 170 Float (74 + 96).
 //==============================================================================
-juce::AudioProcessorValueTreeState::ParameterLayout OuariconParametricEQAudioProcessor::createParameterLayout()
+juce::AudioProcessorValueTreeState::ParameterLayout OuariconParametricEQAudioProcessor::createParameterLayout (DynTextLinks& links)
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
@@ -250,6 +292,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout OuariconParametricEQAudioPro
         for (const auto& def : kBandDefs)
             band->addChild (makeParameter (idPrefix + def.id, namePrefix + def.name, def));
 
+        // dynamic-eq: the five hint-2 rows after placement.
+        const auto* autoSlot = &links.autoRaw[static_cast<std::size_t> (n - 1)];
+
+        for (const auto& def : kDynDefs)
+            band->addChild (makeParameter (idPrefix + def.id, namePrefix + def.name, def, kHintDyn, autoSlot));
+
         layout.add (std::move (band));
     }
 
@@ -261,7 +309,7 @@ OuariconParametricEQAudioProcessor::OuariconParametricEQAudioProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      parameters (*this, nullptr, juce::Identifier ("OParametricEQ"), createParameterLayout())
+      parameters (*this, nullptr, juce::Identifier ("OParametricEQ"), createParameterLayout (dynTextLinks))
 {
     bypassParam = parameters.getParameter ("bypass");
     jassert (bypassParam != nullptr);
@@ -284,6 +332,24 @@ OuariconParametricEQAudioProcessor::OuariconParametricEQAudioProcessor()
             rawValues[base + f] = parameters.getRawParameterValue (idPrefix + kBandDefs[f].id);
             jassert (rawValues[base + f] != nullptr);
         }
+    }
+
+    // dynamic-eq: the 120 hint-2 raw values, by ID, in their own cache
+    // ([5 b + k], k in kDynDefs order); rawValues stays v1-sized. Then the
+    // read-only links the thresholds' host text reads (null until here,
+    // which reads as Off).
+    for (int n = 1; n <= kNumBands; ++n)
+    {
+        const juce::String idPrefix = "b" + juce::String (n).paddedLeft ('0', 2) + "_";
+        const auto base = static_cast<std::size_t> ((n - 1) * kNumDynBandParams);
+
+        for (std::size_t k = 0; k < std::size (kDynDefs); ++k)
+        {
+            dynRaw[base + k] = parameters.getRawParameterValue (idPrefix + kDynDefs[k].id);
+            jassert (dynRaw[base + k] != nullptr);
+        }
+
+        dynTextLinks.autoRaw[static_cast<std::size_t> (n - 1)] = dynRaw[base + kDynRowAuto];
     }
 
     jassert (rawValues[kRawBypass]    == parameters.getRawParameterValue ("bypass"));
@@ -1314,10 +1380,10 @@ juce::AudioProcessorEditor* OuariconParametricEQAudioProcessor::createEditor()
 }
 
 //==============================================================================
-// State format v1
+// State format (stateVersion 2 since 0.12.0; 1 through 0.11.0)
 //
-//   <OParametricEQ stateVersion="1" pluginVersion="0.1.0" uiLanguage="en">
-//     <PARAM id="bypass" value="0.0"/>            ... 196 ...
+//   <OParametricEQ stateVersion="2" pluginVersion="0.12.0" uiLanguage="en">
+//     <PARAM id="bypass" value="0.0"/>            ... 316 ...
 //     <UI analyzerMode="2" displayRange="12" selectedBand="0"
 //         editorWidth="960" editorHeight="600"/>
 //   </OParametricEQ>
@@ -1335,9 +1401,12 @@ void OuariconParametricEQAudioProcessor::getStateInformation (juce::MemoryBlock&
     // There should be none (restore strips them); this keeps the save idempotent.
     removeChildrenOfType (state, uiType);
 
-    // Always version 1, also when the session came from a later version: its
-    // unknown PARAM children are still in the tree and are written back.
-    state.setProperty ("stateVersion", 1, nullptr);
+    // Always version 2 (0.12.0: the 120 hint-2 dynamics parameters), also
+    // when the session came from a later version: its unknown PARAM children
+    // are still in the tree and are written back. Version 1 (0.1.0 - 0.11.0)
+    // differs only by the absent dyn children; 0.11.0 reads a version-2 blob
+    // and keeps them (render harness S6, execute/s6b).
+    state.setProperty ("stateVersion", 2, nullptr);
     state.setProperty ("pluginVersion", juce::String (JucePlugin_VersionString), nullptr);
     state.setProperty ("uiLanguage", languageCode (uiLanguage.load()), nullptr);
 
@@ -1367,8 +1436,10 @@ void OuariconParametricEQAudioProcessor::setStateInformation (const void* data, 
     if (! tree.isValid())
         return;
 
-    // Read, not branched on: v1 loads every version it is handed. A later
-    // format that needs a migration gates on this number.
+    // Read, not branched on: every version loads. A v1 blob has no dyn
+    // children, so step 5 loads the 120 at their defaults (range 0: the bands
+    // are static) and needs no migration. A later format that needs one gates
+    // on this number.
     const int stateVersion = (int) tree.getProperty ("stateVersion", 1);
     juce::ignoreUnused (stateVersion);
 

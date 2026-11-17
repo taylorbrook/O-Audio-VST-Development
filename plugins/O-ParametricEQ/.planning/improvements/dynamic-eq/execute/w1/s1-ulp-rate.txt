@@ -1,0 +1,4 @@
+freq     skew 0.203214  S1-type miss rate 2.0221 %
+q        skew 0.186652  S1-type miss rate 1.5872 %
+attack   skew 0.162229  S1-type miss rate 1.7574 %
+release  skew 0.198892  S1-type miss rate 1.7524 %

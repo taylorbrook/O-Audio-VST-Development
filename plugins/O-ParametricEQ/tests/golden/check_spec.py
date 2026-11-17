@@ -24,7 +24,7 @@ The golden (params.tsv) is a dump of the built plugin, so on its own it only
 proves the layout has not moved. This script checks it against the contract,
 independently of the C++:
 
-  * the "Full Registration Table (196)" of parameter-spec.md gives index, ID,
+  * the "Full Registration Table (316)" of parameter-spec.md gives index, ID,
     host-visible name, type and group for every row;
   * the KINDS table below is transcribed by hand from the spec's "Parameter
     Definitions" section and gives ranges, skews, defaults and choice strings.
@@ -54,8 +54,10 @@ COLUMNS = ["index", "id", "name", "group", "type", "versionHint", "start",
            "end", "interval", "skew", "defaultNorm", "defaultRaw", "numSteps",
            "choices", "automatable"]
 
-EXPECTED_TOTAL = 196
-EXPECTED_COUNTS = {"Bool": 50, "Choice": 72, "Float": 74}
+# dynamic-eq (0.12.0): 196 version-hint-1 + 120 hint-2 (bNN_dyn_*).
+EXPECTED_TOTAL = 316
+EXPECTED_COUNTS = {"Bool": 74, "Choice": 72, "Float": 170}
+EXPECTED_HINTS = {"1": 196, "2": 120}
 EXPECTED_GROUPS = ["global"] + ["band%02d" % n for n in range(1, 25)]
 
 SKEW_TOL = 1e-5        # freq / q skew against the setSkewForCentre formula
@@ -72,6 +74,8 @@ PLACEMENT_CHOICES = ["Stereo", "Left", "Right", "Mid", "Side"]
 #   name    host-visible name; "{n}" is the unpadded band number
 #   centre  setSkewForCentre argument; None = linear (skew exactly 1)
 #   default raw default (Float), index (Choice), 0 / 1 (Bool)
+#   norm    normalised default; None = ((default - start) / (end - start)) ^ skew
+#   hint    version hint (1 unless given)
 GLOBAL_KINDS = {
     "bypass":      {"type": "Bool", "name": "Bypass", "default": 0},
     "output_gain": {"type": "Float", "name": "Output Gain",
@@ -101,7 +105,24 @@ BAND_KINDS = {
                   "choices": SLOPE_CHOICES, "default": 1},
     "placement": {"type": "Choice", "name": "B{n} Placement",
                   "choices": PLACEMENT_CHOICES, "default": 0},
+    # dynamic-eq (0.12.0), version hint 2
+    "dyn_range":     {"type": "Float", "name": "B{n} Dyn Range", "hint": 2,
+                      "start": -30.0, "end": 30.0, "default": 0.0,
+                      "norm": 0.5, "centre": None},
+    "dyn_threshold": {"type": "Float", "name": "B{n} Dyn Threshold", "hint": 2,
+                      "start": -60.0, "end": 0.0, "default": -30.0,
+                      "norm": 0.5, "centre": None},
+    "dyn_auto":      {"type": "Bool", "name": "B{n} Dyn Auto", "hint": 2,
+                      "default": 0},
+    "dyn_attack":    {"type": "Float", "name": "B{n} Dyn Attack", "hint": 2,
+                      "start": 0.1, "end": 500.0, "default": 10.0,
+                      "norm": None, "centre": 7.0711},
+    "dyn_release":   {"type": "Float", "name": "B{n} Dyn Release", "hint": 2,
+                      "start": 5.0, "end": 5000.0, "default": 150.0,
+                      "norm": None, "centre": 158.11},
 }
+
+NORM_TOL = 1e-5        # computed normalised default of attack / release
 
 BAND_ID = re.compile(r"^b(\d{2})_([a-z_]+)$")
 SPEC_ROW = re.compile(
@@ -303,7 +324,7 @@ def check_literal(fails, pid, column, cell, expected):
 
 def check_values(fails, pid, kind, g):
     """Ranges, skew, defaults, steps and choices for one golden row."""
-    check_literal(fails, pid, "versionHint", g["versionHint"], "1")
+    check_literal(fails, pid, "versionHint", g["versionHint"], str(kind.get("hint", 1)))
     check_literal(fails, pid, "automatable", g["automatable"], "1")
 
     if kind["type"] == "Float":
@@ -311,6 +332,7 @@ def check_values(fails, pid, kind, g):
         check_exact(fails, pid, "start", g["start"], start)
         check_exact(fails, pid, "end", g["end"], end)
         check_exact(fails, pid, "interval", g["interval"], 0.0)
+        skew = 1.0
         if kind["centre"] is None:
             check_exact(fails, pid, "skew", g["skew"], 1.0)
             check_exact(fails, pid, "defaultRaw", g["defaultRaw"], default)
@@ -319,7 +341,11 @@ def check_values(fails, pid, kind, g):
             check_close(fails, pid, "skew", g["skew"], skew, SKEW_TOL)
             check_close(fails, pid, "defaultRaw", g["defaultRaw"], default,
                         RAW_REL_TOL, relative=True)
-        check_exact(fails, pid, "defaultNorm", g["defaultNorm"], kind["norm"])
+        if kind["norm"] is None:
+            norm = ((default - start) / (end - start)) ** skew
+            check_close(fails, pid, "defaultNorm", g["defaultNorm"], norm, NORM_TOL)
+        else:
+            check_exact(fails, pid, "defaultNorm", g["defaultNorm"], kind["norm"])
         check_literal(fails, pid, "choices", g["choices"], "-")
         return
 
@@ -359,12 +385,15 @@ def compare(spec_rows, golden_rows, fails):
                   % (len(golden_rows), EXPECTED_TOTAL))
 
     counts = {"Bool": 0, "Choice": 0, "Float": 0}
+    hints = {}
     groups = []
     seen = {}
     for pos, g in enumerate(golden_rows):
         pid = g["id"]
-        if "_dyn_" in pid:
-            fails.add(pid, "reserved dynamic-EQ ID is registered (golden line %d)" % g["_line"])
+        hints[g["versionHint"]] = hints.get(g["versionHint"], 0) + 1
+        if ("_dyn_" in pid) != (g["versionHint"] == "2"):
+            fails.add(pid, "version hint %s: '_dyn_' IDs are hint 2, every other ID hint 1 (golden line %d)"
+                      % (g["versionHint"], g["_line"]))
         if pid in seen:
             fails.add(pid, "duplicate ID in the golden (lines %d and %d)"
                       % (seen[pid], g["_line"]))
@@ -402,8 +431,10 @@ def compare(spec_rows, golden_rows, fails):
 
     if golden_rows:
         if counts != EXPECTED_COUNTS:
-            fails.add("golden", "type counts %d Bool / %d Choice / %d Float, expected 50 / 72 / 74"
+            fails.add("golden", "type counts %d Bool / %d Choice / %d Float, expected 74 / 72 / 170"
                       % (counts["Bool"], counts["Choice"], counts["Float"]))
+        if hints != EXPECTED_HINTS:
+            fails.add("golden", "version hints %r, expected %r" % (hints, EXPECTED_HINTS))
         if groups != EXPECTED_GROUPS:
             fails.add("golden", "groups in order are %r, expected global, band01 ... band24 "
                       "(%d distinct runs, expected 25)" % (groups, len(groups)))

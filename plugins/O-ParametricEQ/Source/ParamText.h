@@ -31,14 +31,28 @@
 
     Parsers: leading / trailing space trimmed; a leading '+' or minus (ASCII or
     U+2212); a decimal point or comma; then an optional unit, any case:
-    k / kHz (x 1000), Hz, dB, %. A string with no leading number returns the
-    parameter's DEFAULT, never 0 or the minimum. JUCE clamps the result to
-    the range (convertTo0to1).
+    k / kHz (x 1000), Hz, dB, %, ms, rel. A string with no leading number
+    returns the parameter's DEFAULT, never 0 or the minimum. JUCE clamps the
+    result to the range (convertTo0to1).
+
+    dynamic-eq (0.12.0), the hint-2 kinds:
+      ms            bNN_dyn_attack / bNN_dyn_release: "0.10 ms" below 1 ms,
+                    "10.0 ms" below 100 ms, "150 ms" above (on the value as shown).
+      dynThreshold  bNN_dyn_threshold. The text READS the band's bNN_dyn_auto
+                    raw value through a pointer the processor fills after the
+                    APVTS exists (null reads as Off). Off: absolute, "-30.0 dB".
+                    On: relative to the running average, value + 30: "0.0 dB rel".
+                    Parse: "rel" in the unit is always relative (value - 30);
+                    a bare number or "dB" is read in the CURRENT mode. Nothing
+                    here writes a parameter (the VST3 nested-write trap). A host
+                    may cache the text until the parameter's next change.
+      dyn_range uses the dB kind.
 */
 
 #pragma once
 
 #include <JuceHeader.h>
+#include <atomic>
 #include <cmath>
 
 namespace opeq::paramtext
@@ -93,6 +107,31 @@ namespace opeq::paramtext
     inline juce::String percentToText (float value)
     {
         return juce::String ((juce::int64) std::llround ((double) value)) + " %";
+    }
+
+    /** "0.10 ms" below 1 ms, "10.0 ms" below 100 ms, "150 ms" above. Each
+        threshold is taken on the value AS SHOWN (0.996 reads "1.0 ms"). */
+    inline juce::String msToText (float value)
+    {
+        const double v = (double) value;
+
+        if (roundTo (v, 2) < 1.0)
+            return juce::String (v, 2) + " ms";
+
+        if (roundTo (v, 1) < 100.0)
+            return juce::String (v, 1) + " ms";
+
+        return juce::String ((juce::int64) std::llround (v)) + " ms";
+    }
+
+    /** The dyn_threshold offset between the raw value and the Auto-relative
+        reading: raw -60 ... 0 reads -30 ... +30 dB rel (raw -30 = the average). */
+    constexpr float kDynThresholdRelOffset = 30.0f;
+
+    /** Off: "-30.0 dB"; On: "0.0 dB rel" (value + 30). */
+    inline juce::String dynThresholdToText (float value, bool autoOn)
+    {
+        return autoOn ? dbToText (value + kDynThresholdRelOffset) + " rel" : dbToText (value);
     }
 
     /** The leading number of `text` and what follows it. False when there is
@@ -183,17 +222,42 @@ namespace opeq::paramtext
         return splitNumber (text, v, unit) ? (float) v : defaultValue;
     }
 
+    /** "10", "10 ms", "0,5ms". */
+    inline float textToMs (const juce::String& text, float defaultValue)
+    {
+        double v = 0.0;
+        juce::String unit;
+        return splitNumber (text, v, unit) ? (float) v : defaultValue;
+    }
+
+    /** "-24", "-24 dB" (current mode), "+6 dB rel" (always relative). */
+    inline float textToDynThreshold (const juce::String& text, float defaultValue, bool autoOn)
+    {
+        double v = 0.0;
+        juce::String unit;
+
+        if (! splitNumber (text, v, unit))
+            return defaultValue;
+
+        const bool relative = unit.contains ("rel") || autoOn;
+        return relative ? (float) v - kDynThresholdRelOffset : (float) v;
+    }
+
     /** Which text a float parameter uses, by its ID suffix. */
-    enum class Kind { freq, db, q, percent };
+    enum class Kind { freq, db, q, percent, ms, dynThreshold };
 
     inline Kind kindForId (const juce::String& idOrSuffix)
     {
         if (idOrSuffix.endsWith ("freq"))       return Kind::freq;
         if (idOrSuffix.endsWith ("_q") || idOrSuffix == "q") return Kind::q;
         if (idOrSuffix.endsWith ("gain_scale")) return Kind::percent;
-        return Kind::db;   // gain, output_gain
+        if (idOrSuffix.endsWith ("dyn_attack") || idOrSuffix.endsWith ("dyn_release")) return Kind::ms;
+        if (idOrSuffix.endsWith ("dyn_threshold")) return Kind::dynThreshold;
+        return Kind::db;   // gain, output_gain, dyn_range
     }
 
+    /** dynThreshold falls back to its Off form here: the Auto-aware text is
+        attributesForDynThreshold's. */
     inline juce::String toText (Kind kind, float value)
     {
         switch (kind)
@@ -201,6 +265,8 @@ namespace opeq::paramtext
             case Kind::freq:    return freqToText (value);
             case Kind::q:       return qToText (value);
             case Kind::percent: return percentToText (value);
+            case Kind::ms:      return msToText (value);
+            case Kind::dynThreshold:
             case Kind::db:      break;
         }
 
@@ -214,6 +280,8 @@ namespace opeq::paramtext
             case Kind::freq:    return textToFreq (text, defaultValue);
             case Kind::q:       return textToQ (text, defaultValue);
             case Kind::percent: return textToPercent (text, defaultValue);
+            case Kind::ms:      return textToMs (text, defaultValue);
+            case Kind::dynThreshold: return textToDynThreshold (text, defaultValue, false);
             case Kind::db:      break;
         }
 
@@ -227,5 +295,24 @@ namespace opeq::paramtext
                    .withStringFromValueFunction ([kind] (float v, int) { return toText (kind, v); })
                    .withValueFromStringFunction ([kind, defaultValue] (const juce::String& t)
                                                  { return fromText (kind, t, defaultValue); });
+    }
+
+    /** bNN_dyn_threshold: text both ways in the band's current Auto mode.
+        `autoSlot` points at the processor-owned slot that holds the band's
+        bNN_dyn_auto raw value (filled once after the APVTS is built; null
+        reads as Off). Both lambdas only LOAD it. */
+    inline juce::AudioParameterFloatAttributes attributesForDynThreshold (const std::atomic<float>* const* autoSlot,
+                                                                         float defaultValue)
+    {
+        const auto autoOn = [autoSlot]
+        {
+            const std::atomic<float>* a = autoSlot != nullptr ? *autoSlot : nullptr;
+            return a != nullptr && a->load (std::memory_order_relaxed) >= 0.5f;
+        };
+
+        return juce::AudioParameterFloatAttributes()
+                   .withStringFromValueFunction ([autoOn] (float v, int) { return dynThresholdToText (v, autoOn()); })
+                   .withValueFromStringFunction ([autoOn, defaultValue] (const juce::String& t)
+                                                 { return textToDynThreshold (t, defaultValue, autoOn()); });
     }
 } // namespace opeq::paramtext

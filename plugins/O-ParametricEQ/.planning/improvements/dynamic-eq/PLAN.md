@@ -55,13 +55,13 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 #### Task 0.1: Backup + baseline
 **Outcome:** a backup at `../../backups/O-ParametricEQ/v0.11.0/` (Source, tests, CMakeLists, .planning, CHANGELOG). It is verified by file count and by a `diff -rq` against the tree. A baseline battery log is written to `.planning/improvements/dynamic-eq/execute/baseline/`: designer 150 / 0 / 18, render 186 / 0, XR-lid SHA list, N1e hash, `--dump-params` copy.
 **Verification:**
-- [ ] `diff -rq` reports no differences. HALT if the backup fails.
-- [ ] Baseline numbers equal VERIFICATION-4.2. Any drift is a stop-and-report.
+- [x] `diff -rq` reports no differences. HALT if the backup fails.
+- [x] Baseline numbers equal VERIFICATION-4.2. Any drift is a stop-and-report.
 **Dependencies:** none · **Effort:** Small
 
 #### Task 0.2: Freeze the v1 params golden
 **Outcome:** `tests/golden/params-v1.tsv` is a byte copy of today's `tests/golden/params.tsv` (196 rows), committed before any source change.
-**Verification:** [ ] `cmp` equal to `params.tsv` at HEAD.
+**Verification:** [x] `cmp` equal to `params.tsv` at HEAD.
 **Dependencies:** 0.1 · **Effort:** Small
 
 ---
@@ -71,8 +71,8 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 #### Task 1.1: Register 120 hint-2 params
 **Outcome:** `PluginProcessor.cpp` gets a 5-row `kDynDefs` table after `kBandDefs`. `kBandDefs` and its `RawBand` static_assert stay untouched. `makeParameter` gains a version-hint argument. Each `bandNN` group appends `bNN_dyn_range` (−30…30 dB, linear, 0), `bNN_dyn_threshold` (−60…0 dB, linear, −30), `bNN_dyn_auto` (bool, Off), `bNN_dyn_attack` (0.1…500 ms, `setSkewForCentre(7.0711)`, 10), and `bNN_dyn_release` (5…5000 ms, `setSkewForCentre(158.11)`, 150), all with hint 2. Display names are "B1 Dyn Range" and so on. Ranges are plain start/end/skew only (`critical_lambda_normalisable_range_invisible_to_webview_slider_frontend`). A separate `std::array<std::atomic<float>*, 120> dynRaw` cache is built by ID. `kNumParams` / `rawValues` stay v1-sized. The "RESERVED PARAMETER IDS" comment is rewritten as "REGISTERED, hint 2 (0.12.0)" with 316 = 74 Bool / 72 Choice / 170 Float.
 **Verification:**
-- [ ] Builds. `--dump-params` gives 316 rows.
-- [ ] L1v1: the hint-1 rows of the new dump with the index column dropped are byte-equal to `params-v1.tsv` with the index column dropped.
+- [x] Builds. `--dump-params` gives 316 rows.
+- [x] L1v1: the hint-1 rows of the new dump with the index column dropped are byte-equal to `params-v1.tsv` with the index column dropped.
 **Dependencies:** 0.2 · **Effort:** Medium
 
 #### Task 1.2: Host text for the new kinds
@@ -82,12 +82,12 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - `_dyn_range` → existing dB kind.
 - The comma rule from 4.2 (keep) applies unchanged.
 - A dynThreshold note goes into parameter-spec: the host may cache the text until the next change.
-**Verification:** [ ] HT1 / HT1g extended: round-trip text → value → text for ms and dynThreshold in both Auto states. [ ] No write path from the lambda (grep).
+**Verification:** [x] HT1 / HT1g extended: round-trip text → value → text for ms and dynThreshold in both Auto states. [x] No write path from the lambda (grep).
 **Dependencies:** 1.1 · **Effort:** Small
 
 #### Task 1.3: stateVersion 2
 **Outcome:** `getStateInformation` writes `stateVersion` 2. `setStateInformation` is unchanged: absent params already default, and the reader keeps the version for future gates.
-**Verification:** [ ] S6: a v1 blob loads with all 120 at defaults and the next save writes 2. [ ] S6b: a 0.12.0 blob opened by the frozen 0.11.0 build (backup tree or a git-archive build in scratch, `pattern_git_archive_ui_tree_misses_gitignored_module_copies`) keeps the 120 children through its save. [ ] S1 round-trips all 316.
+**Verification:** [x] S6: a v1 blob loads with all 120 at defaults and the next save writes 2. [x] S6b: a 0.12.0 blob opened by the frozen 0.11.0 build (backup tree or a git-archive build in scratch, `pattern_git_archive_ui_tree_misses_gitignored_module_copies`) keeps the 120 children through its save. [ ] S1 round-trips all 316. (OPEN: 315 / 316, b08_dyn_release one ULP; P13 escalation, see execute/PROGRESS.md)
 **Dependencies:** 1.1 · **Effort:** Small
 
 #### Task 1.4: Gates and spec for 316
@@ -96,7 +96,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - `check_spec.py` EXPECTED_TOTAL 316 plus KINDS rows.
 - `.planning/parameter-spec.md` "Full Registration Table (316)" and `.planning/params.tsv` updated.
 - The STATUS.md `parameter_spec` checksum refreshed.
-**Verification:** [ ] All rows pass. [ ] I1 holds: XR-lid 16 / 16, N1e hash. Params are registered but not read, so audio is untouched.
+**Verification:** [ ] All rows pass (OPEN: S1 only, 195 / 1). [x] I1 holds: XR-lid 16 / 16, N1e hash. Params are registered but not read, so audio is untouched.
 **Dependencies:** 1.1 – 1.3 · **Effort:** Medium
 
 ---

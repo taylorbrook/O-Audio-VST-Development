@@ -20,7 +20,7 @@ brief_update_timestamp: "2026-11-13T02:26:56Z"
 activeMilestone: dynamic-eq
 contract_checksums:
   brief: sha256:6fbb1b97c9c64ca3f159a409f807f13c74cb16dab8d6ab14b6a1a13c2e6991ff
-  parameter_spec: sha256:60e7cf7fc335929259b4930d156a4f0d91cfa3b0a9f26d751ec31c5328c6229f
+  parameter_spec: sha256:983b09b89e37b2b497c34f395002c1beee99365df68d63bc2ae377297be0727f
   architecture: sha256:60ba7e737c1a4d399736419da04c94f05d266bcf249cd67287cd75aa645a37ab
   roadmap: sha256:8efcf70ccfb2822b6a3cd2c194a78479e7f3a0f46741a6d2126192f9214d5e36
 ---
@@ -33,7 +33,7 @@ Stage: 4 of 4 (Polish), **VERIFIED — all stages complete** (beta 0.11.0, no ta
 Status: 0.1.0 built and installed (VST3 + AU + Standalone); harness 36 PASS / 0 FAIL, pluginval 10 and auval pass (`stages/1-foundation/SUMMARY.md`). Verified 2026-11-12 by an independent re-run on a fresh compile and reinstalled bundles, plus a mutation run (`stages/1-foundation/VERIFICATION.md`); next is Stage 2 discuss
 Progress: [####################] 100%
 
-`parameter_spec` checksum above is of `parameter-spec.md` (written by mockup finalization, 2026-11-12; 196 host parameters). `parameter-spec-draft.md` is kept for reference and is superseded.
+`parameter_spec` checksum above is of `parameter-spec.md` (written by mockup finalization, 2026-11-12; 196 host parameters; amended 2026-11-17 by the dynamic-eq milestone W1 to 316: the 120 version-hint-2 `bNN_dyn_*` registered, checksum refreshed). `parameter-spec-draft.md` is kept for reference and is superseded.
 
 ## Completed So Far
 

@@ -12,187 +12,307 @@ index	id	name	group	type	versionHint	start	end	interval	skew	defaultNorm	default
 9	b01_q	B1 Q	band01	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
 10	b01_slope	B1 Slope	band01	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
 11	b01_placement	B1 Placement	band01	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-12	b02_enabled	B2 On	band02	Bool	1	-	-	-	-	0	0	2	-	1
-13	b02_bypass	B2 Bypass	band02	Bool	1	-	-	-	-	0	0	2	-	1
-14	b02_type	B2 Type	band02	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-15	b02_freq	B2 Freq	band02	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-16	b02_gain	B2 Gain	band02	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-17	b02_q	B2 Q	band02	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-18	b02_slope	B2 Slope	band02	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-19	b02_placement	B2 Placement	band02	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-20	b03_enabled	B3 On	band03	Bool	1	-	-	-	-	0	0	2	-	1
-21	b03_bypass	B3 Bypass	band03	Bool	1	-	-	-	-	0	0	2	-	1
-22	b03_type	B3 Type	band03	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-23	b03_freq	B3 Freq	band03	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-24	b03_gain	B3 Gain	band03	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-25	b03_q	B3 Q	band03	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-26	b03_slope	B3 Slope	band03	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-27	b03_placement	B3 Placement	band03	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-28	b04_enabled	B4 On	band04	Bool	1	-	-	-	-	0	0	2	-	1
-29	b04_bypass	B4 Bypass	band04	Bool	1	-	-	-	-	0	0	2	-	1
-30	b04_type	B4 Type	band04	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-31	b04_freq	B4 Freq	band04	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-32	b04_gain	B4 Gain	band04	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-33	b04_q	B4 Q	band04	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-34	b04_slope	B4 Slope	band04	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-35	b04_placement	B4 Placement	band04	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-36	b05_enabled	B5 On	band05	Bool	1	-	-	-	-	0	0	2	-	1
-37	b05_bypass	B5 Bypass	band05	Bool	1	-	-	-	-	0	0	2	-	1
-38	b05_type	B5 Type	band05	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-39	b05_freq	B5 Freq	band05	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-40	b05_gain	B5 Gain	band05	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-41	b05_q	B5 Q	band05	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-42	b05_slope	B5 Slope	band05	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-43	b05_placement	B5 Placement	band05	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-44	b06_enabled	B6 On	band06	Bool	1	-	-	-	-	0	0	2	-	1
-45	b06_bypass	B6 Bypass	band06	Bool	1	-	-	-	-	0	0	2	-	1
-46	b06_type	B6 Type	band06	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-47	b06_freq	B6 Freq	band06	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-48	b06_gain	B6 Gain	band06	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-49	b06_q	B6 Q	band06	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-50	b06_slope	B6 Slope	band06	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-51	b06_placement	B6 Placement	band06	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-52	b07_enabled	B7 On	band07	Bool	1	-	-	-	-	0	0	2	-	1
-53	b07_bypass	B7 Bypass	band07	Bool	1	-	-	-	-	0	0	2	-	1
-54	b07_type	B7 Type	band07	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-55	b07_freq	B7 Freq	band07	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-56	b07_gain	B7 Gain	band07	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-57	b07_q	B7 Q	band07	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-58	b07_slope	B7 Slope	band07	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-59	b07_placement	B7 Placement	band07	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-60	b08_enabled	B8 On	band08	Bool	1	-	-	-	-	0	0	2	-	1
-61	b08_bypass	B8 Bypass	band08	Bool	1	-	-	-	-	0	0	2	-	1
-62	b08_type	B8 Type	band08	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-63	b08_freq	B8 Freq	band08	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-64	b08_gain	B8 Gain	band08	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-65	b08_q	B8 Q	band08	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-66	b08_slope	B8 Slope	band08	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-67	b08_placement	B8 Placement	band08	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-68	b09_enabled	B9 On	band09	Bool	1	-	-	-	-	0	0	2	-	1
-69	b09_bypass	B9 Bypass	band09	Bool	1	-	-	-	-	0	0	2	-	1
-70	b09_type	B9 Type	band09	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-71	b09_freq	B9 Freq	band09	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-72	b09_gain	B9 Gain	band09	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-73	b09_q	B9 Q	band09	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-74	b09_slope	B9 Slope	band09	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-75	b09_placement	B9 Placement	band09	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-76	b10_enabled	B10 On	band10	Bool	1	-	-	-	-	0	0	2	-	1
-77	b10_bypass	B10 Bypass	band10	Bool	1	-	-	-	-	0	0	2	-	1
-78	b10_type	B10 Type	band10	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-79	b10_freq	B10 Freq	band10	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-80	b10_gain	B10 Gain	band10	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-81	b10_q	B10 Q	band10	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-82	b10_slope	B10 Slope	band10	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-83	b10_placement	B10 Placement	band10	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-84	b11_enabled	B11 On	band11	Bool	1	-	-	-	-	0	0	2	-	1
-85	b11_bypass	B11 Bypass	band11	Bool	1	-	-	-	-	0	0	2	-	1
-86	b11_type	B11 Type	band11	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-87	b11_freq	B11 Freq	band11	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-88	b11_gain	B11 Gain	band11	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-89	b11_q	B11 Q	band11	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-90	b11_slope	B11 Slope	band11	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-91	b11_placement	B11 Placement	band11	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-92	b12_enabled	B12 On	band12	Bool	1	-	-	-	-	0	0	2	-	1
-93	b12_bypass	B12 Bypass	band12	Bool	1	-	-	-	-	0	0	2	-	1
-94	b12_type	B12 Type	band12	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-95	b12_freq	B12 Freq	band12	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-96	b12_gain	B12 Gain	band12	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-97	b12_q	B12 Q	band12	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-98	b12_slope	B12 Slope	band12	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-99	b12_placement	B12 Placement	band12	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-100	b13_enabled	B13 On	band13	Bool	1	-	-	-	-	0	0	2	-	1
-101	b13_bypass	B13 Bypass	band13	Bool	1	-	-	-	-	0	0	2	-	1
-102	b13_type	B13 Type	band13	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-103	b13_freq	B13 Freq	band13	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-104	b13_gain	B13 Gain	band13	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-105	b13_q	B13 Q	band13	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-106	b13_slope	B13 Slope	band13	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-107	b13_placement	B13 Placement	band13	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-108	b14_enabled	B14 On	band14	Bool	1	-	-	-	-	0	0	2	-	1
-109	b14_bypass	B14 Bypass	band14	Bool	1	-	-	-	-	0	0	2	-	1
-110	b14_type	B14 Type	band14	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-111	b14_freq	B14 Freq	band14	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-112	b14_gain	B14 Gain	band14	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-113	b14_q	B14 Q	band14	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-114	b14_slope	B14 Slope	band14	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-115	b14_placement	B14 Placement	band14	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-116	b15_enabled	B15 On	band15	Bool	1	-	-	-	-	0	0	2	-	1
-117	b15_bypass	B15 Bypass	band15	Bool	1	-	-	-	-	0	0	2	-	1
-118	b15_type	B15 Type	band15	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-119	b15_freq	B15 Freq	band15	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-120	b15_gain	B15 Gain	band15	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-121	b15_q	B15 Q	band15	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-122	b15_slope	B15 Slope	band15	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-123	b15_placement	B15 Placement	band15	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-124	b16_enabled	B16 On	band16	Bool	1	-	-	-	-	0	0	2	-	1
-125	b16_bypass	B16 Bypass	band16	Bool	1	-	-	-	-	0	0	2	-	1
-126	b16_type	B16 Type	band16	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-127	b16_freq	B16 Freq	band16	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-128	b16_gain	B16 Gain	band16	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-129	b16_q	B16 Q	band16	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-130	b16_slope	B16 Slope	band16	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-131	b16_placement	B16 Placement	band16	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-132	b17_enabled	B17 On	band17	Bool	1	-	-	-	-	0	0	2	-	1
-133	b17_bypass	B17 Bypass	band17	Bool	1	-	-	-	-	0	0	2	-	1
-134	b17_type	B17 Type	band17	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-135	b17_freq	B17 Freq	band17	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-136	b17_gain	B17 Gain	band17	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-137	b17_q	B17 Q	band17	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-138	b17_slope	B17 Slope	band17	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-139	b17_placement	B17 Placement	band17	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-140	b18_enabled	B18 On	band18	Bool	1	-	-	-	-	0	0	2	-	1
-141	b18_bypass	B18 Bypass	band18	Bool	1	-	-	-	-	0	0	2	-	1
-142	b18_type	B18 Type	band18	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-143	b18_freq	B18 Freq	band18	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-144	b18_gain	B18 Gain	band18	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-145	b18_q	B18 Q	band18	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-146	b18_slope	B18 Slope	band18	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-147	b18_placement	B18 Placement	band18	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-148	b19_enabled	B19 On	band19	Bool	1	-	-	-	-	0	0	2	-	1
-149	b19_bypass	B19 Bypass	band19	Bool	1	-	-	-	-	0	0	2	-	1
-150	b19_type	B19 Type	band19	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-151	b19_freq	B19 Freq	band19	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-152	b19_gain	B19 Gain	band19	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-153	b19_q	B19 Q	band19	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-154	b19_slope	B19 Slope	band19	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-155	b19_placement	B19 Placement	band19	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-156	b20_enabled	B20 On	band20	Bool	1	-	-	-	-	0	0	2	-	1
-157	b20_bypass	B20 Bypass	band20	Bool	1	-	-	-	-	0	0	2	-	1
-158	b20_type	B20 Type	band20	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-159	b20_freq	B20 Freq	band20	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-160	b20_gain	B20 Gain	band20	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-161	b20_q	B20 Q	band20	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-162	b20_slope	B20 Slope	band20	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-163	b20_placement	B20 Placement	band20	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-164	b21_enabled	B21 On	band21	Bool	1	-	-	-	-	0	0	2	-	1
-165	b21_bypass	B21 Bypass	band21	Bool	1	-	-	-	-	0	0	2	-	1
-166	b21_type	B21 Type	band21	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-167	b21_freq	B21 Freq	band21	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-168	b21_gain	B21 Gain	band21	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-169	b21_q	B21 Q	band21	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-170	b21_slope	B21 Slope	band21	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-171	b21_placement	B21 Placement	band21	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-172	b22_enabled	B22 On	band22	Bool	1	-	-	-	-	0	0	2	-	1
-173	b22_bypass	B22 Bypass	band22	Bool	1	-	-	-	-	0	0	2	-	1
-174	b22_type	B22 Type	band22	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-175	b22_freq	B22 Freq	band22	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-176	b22_gain	B22 Gain	band22	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-177	b22_q	B22 Q	band22	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-178	b22_slope	B22 Slope	band22	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-179	b22_placement	B22 Placement	band22	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-180	b23_enabled	B23 On	band23	Bool	1	-	-	-	-	0	0	2	-	1
-181	b23_bypass	B23 Bypass	band23	Bool	1	-	-	-	-	0	0	2	-	1
-182	b23_type	B23 Type	band23	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-183	b23_freq	B23 Freq	band23	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-184	b23_gain	B23 Gain	band23	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-185	b23_q	B23 Q	band23	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-186	b23_slope	B23 Slope	band23	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-187	b23_placement	B23 Placement	band23	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
-188	b24_enabled	B24 On	band24	Bool	1	-	-	-	-	0	0	2	-	1
-189	b24_bypass	B24 Bypass	band24	Bool	1	-	-	-	-	0	0	2	-	1
-190	b24_type	B24 Type	band24	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
-191	b24_freq	B24 Freq	band24	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
-192	b24_gain	B24 Gain	band24	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
-193	b24_q	B24 Q	band24	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
-194	b24_slope	B24 Slope	band24	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
-195	b24_placement	B24 Placement	band24	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+12	b01_dyn_range	B1 Dyn Range	band01	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+13	b01_dyn_threshold	B1 Dyn Threshold	band01	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+14	b01_dyn_auto	B1 Dyn Auto	band01	Bool	2	-	-	-	-	0	0	2	-	1
+15	b01_dyn_attack	B1 Dyn Attack	band01	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+16	b01_dyn_release	B1 Dyn Release	band01	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+17	b02_enabled	B2 On	band02	Bool	1	-	-	-	-	0	0	2	-	1
+18	b02_bypass	B2 Bypass	band02	Bool	1	-	-	-	-	0	0	2	-	1
+19	b02_type	B2 Type	band02	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+20	b02_freq	B2 Freq	band02	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+21	b02_gain	B2 Gain	band02	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+22	b02_q	B2 Q	band02	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+23	b02_slope	B2 Slope	band02	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+24	b02_placement	B2 Placement	band02	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+25	b02_dyn_range	B2 Dyn Range	band02	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+26	b02_dyn_threshold	B2 Dyn Threshold	band02	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+27	b02_dyn_auto	B2 Dyn Auto	band02	Bool	2	-	-	-	-	0	0	2	-	1
+28	b02_dyn_attack	B2 Dyn Attack	band02	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+29	b02_dyn_release	B2 Dyn Release	band02	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+30	b03_enabled	B3 On	band03	Bool	1	-	-	-	-	0	0	2	-	1
+31	b03_bypass	B3 Bypass	band03	Bool	1	-	-	-	-	0	0	2	-	1
+32	b03_type	B3 Type	band03	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+33	b03_freq	B3 Freq	band03	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+34	b03_gain	B3 Gain	band03	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+35	b03_q	B3 Q	band03	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+36	b03_slope	B3 Slope	band03	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+37	b03_placement	B3 Placement	band03	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+38	b03_dyn_range	B3 Dyn Range	band03	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+39	b03_dyn_threshold	B3 Dyn Threshold	band03	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+40	b03_dyn_auto	B3 Dyn Auto	band03	Bool	2	-	-	-	-	0	0	2	-	1
+41	b03_dyn_attack	B3 Dyn Attack	band03	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+42	b03_dyn_release	B3 Dyn Release	band03	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+43	b04_enabled	B4 On	band04	Bool	1	-	-	-	-	0	0	2	-	1
+44	b04_bypass	B4 Bypass	band04	Bool	1	-	-	-	-	0	0	2	-	1
+45	b04_type	B4 Type	band04	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+46	b04_freq	B4 Freq	band04	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+47	b04_gain	B4 Gain	band04	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+48	b04_q	B4 Q	band04	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+49	b04_slope	B4 Slope	band04	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+50	b04_placement	B4 Placement	band04	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+51	b04_dyn_range	B4 Dyn Range	band04	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+52	b04_dyn_threshold	B4 Dyn Threshold	band04	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+53	b04_dyn_auto	B4 Dyn Auto	band04	Bool	2	-	-	-	-	0	0	2	-	1
+54	b04_dyn_attack	B4 Dyn Attack	band04	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+55	b04_dyn_release	B4 Dyn Release	band04	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+56	b05_enabled	B5 On	band05	Bool	1	-	-	-	-	0	0	2	-	1
+57	b05_bypass	B5 Bypass	band05	Bool	1	-	-	-	-	0	0	2	-	1
+58	b05_type	B5 Type	band05	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+59	b05_freq	B5 Freq	band05	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+60	b05_gain	B5 Gain	band05	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+61	b05_q	B5 Q	band05	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+62	b05_slope	B5 Slope	band05	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+63	b05_placement	B5 Placement	band05	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+64	b05_dyn_range	B5 Dyn Range	band05	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+65	b05_dyn_threshold	B5 Dyn Threshold	band05	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+66	b05_dyn_auto	B5 Dyn Auto	band05	Bool	2	-	-	-	-	0	0	2	-	1
+67	b05_dyn_attack	B5 Dyn Attack	band05	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+68	b05_dyn_release	B5 Dyn Release	band05	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+69	b06_enabled	B6 On	band06	Bool	1	-	-	-	-	0	0	2	-	1
+70	b06_bypass	B6 Bypass	band06	Bool	1	-	-	-	-	0	0	2	-	1
+71	b06_type	B6 Type	band06	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+72	b06_freq	B6 Freq	band06	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+73	b06_gain	B6 Gain	band06	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+74	b06_q	B6 Q	band06	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+75	b06_slope	B6 Slope	band06	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+76	b06_placement	B6 Placement	band06	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+77	b06_dyn_range	B6 Dyn Range	band06	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+78	b06_dyn_threshold	B6 Dyn Threshold	band06	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+79	b06_dyn_auto	B6 Dyn Auto	band06	Bool	2	-	-	-	-	0	0	2	-	1
+80	b06_dyn_attack	B6 Dyn Attack	band06	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+81	b06_dyn_release	B6 Dyn Release	band06	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+82	b07_enabled	B7 On	band07	Bool	1	-	-	-	-	0	0	2	-	1
+83	b07_bypass	B7 Bypass	band07	Bool	1	-	-	-	-	0	0	2	-	1
+84	b07_type	B7 Type	band07	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+85	b07_freq	B7 Freq	band07	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+86	b07_gain	B7 Gain	band07	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+87	b07_q	B7 Q	band07	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+88	b07_slope	B7 Slope	band07	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+89	b07_placement	B7 Placement	band07	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+90	b07_dyn_range	B7 Dyn Range	band07	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+91	b07_dyn_threshold	B7 Dyn Threshold	band07	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+92	b07_dyn_auto	B7 Dyn Auto	band07	Bool	2	-	-	-	-	0	0	2	-	1
+93	b07_dyn_attack	B7 Dyn Attack	band07	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+94	b07_dyn_release	B7 Dyn Release	band07	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+95	b08_enabled	B8 On	band08	Bool	1	-	-	-	-	0	0	2	-	1
+96	b08_bypass	B8 Bypass	band08	Bool	1	-	-	-	-	0	0	2	-	1
+97	b08_type	B8 Type	band08	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+98	b08_freq	B8 Freq	band08	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+99	b08_gain	B8 Gain	band08	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+100	b08_q	B8 Q	band08	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+101	b08_slope	B8 Slope	band08	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+102	b08_placement	B8 Placement	band08	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+103	b08_dyn_range	B8 Dyn Range	band08	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+104	b08_dyn_threshold	B8 Dyn Threshold	band08	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+105	b08_dyn_auto	B8 Dyn Auto	band08	Bool	2	-	-	-	-	0	0	2	-	1
+106	b08_dyn_attack	B8 Dyn Attack	band08	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+107	b08_dyn_release	B8 Dyn Release	band08	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+108	b09_enabled	B9 On	band09	Bool	1	-	-	-	-	0	0	2	-	1
+109	b09_bypass	B9 Bypass	band09	Bool	1	-	-	-	-	0	0	2	-	1
+110	b09_type	B9 Type	band09	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+111	b09_freq	B9 Freq	band09	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+112	b09_gain	B9 Gain	band09	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+113	b09_q	B9 Q	band09	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+114	b09_slope	B9 Slope	band09	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+115	b09_placement	B9 Placement	band09	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+116	b09_dyn_range	B9 Dyn Range	band09	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+117	b09_dyn_threshold	B9 Dyn Threshold	band09	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+118	b09_dyn_auto	B9 Dyn Auto	band09	Bool	2	-	-	-	-	0	0	2	-	1
+119	b09_dyn_attack	B9 Dyn Attack	band09	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+120	b09_dyn_release	B9 Dyn Release	band09	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+121	b10_enabled	B10 On	band10	Bool	1	-	-	-	-	0	0	2	-	1
+122	b10_bypass	B10 Bypass	band10	Bool	1	-	-	-	-	0	0	2	-	1
+123	b10_type	B10 Type	band10	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+124	b10_freq	B10 Freq	band10	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+125	b10_gain	B10 Gain	band10	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+126	b10_q	B10 Q	band10	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+127	b10_slope	B10 Slope	band10	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+128	b10_placement	B10 Placement	band10	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+129	b10_dyn_range	B10 Dyn Range	band10	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+130	b10_dyn_threshold	B10 Dyn Threshold	band10	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+131	b10_dyn_auto	B10 Dyn Auto	band10	Bool	2	-	-	-	-	0	0	2	-	1
+132	b10_dyn_attack	B10 Dyn Attack	band10	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+133	b10_dyn_release	B10 Dyn Release	band10	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+134	b11_enabled	B11 On	band11	Bool	1	-	-	-	-	0	0	2	-	1
+135	b11_bypass	B11 Bypass	band11	Bool	1	-	-	-	-	0	0	2	-	1
+136	b11_type	B11 Type	band11	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+137	b11_freq	B11 Freq	band11	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+138	b11_gain	B11 Gain	band11	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+139	b11_q	B11 Q	band11	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+140	b11_slope	B11 Slope	band11	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+141	b11_placement	B11 Placement	band11	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+142	b11_dyn_range	B11 Dyn Range	band11	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+143	b11_dyn_threshold	B11 Dyn Threshold	band11	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+144	b11_dyn_auto	B11 Dyn Auto	band11	Bool	2	-	-	-	-	0	0	2	-	1
+145	b11_dyn_attack	B11 Dyn Attack	band11	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+146	b11_dyn_release	B11 Dyn Release	band11	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+147	b12_enabled	B12 On	band12	Bool	1	-	-	-	-	0	0	2	-	1
+148	b12_bypass	B12 Bypass	band12	Bool	1	-	-	-	-	0	0	2	-	1
+149	b12_type	B12 Type	band12	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+150	b12_freq	B12 Freq	band12	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+151	b12_gain	B12 Gain	band12	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+152	b12_q	B12 Q	band12	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+153	b12_slope	B12 Slope	band12	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+154	b12_placement	B12 Placement	band12	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+155	b12_dyn_range	B12 Dyn Range	band12	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+156	b12_dyn_threshold	B12 Dyn Threshold	band12	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+157	b12_dyn_auto	B12 Dyn Auto	band12	Bool	2	-	-	-	-	0	0	2	-	1
+158	b12_dyn_attack	B12 Dyn Attack	band12	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+159	b12_dyn_release	B12 Dyn Release	band12	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+160	b13_enabled	B13 On	band13	Bool	1	-	-	-	-	0	0	2	-	1
+161	b13_bypass	B13 Bypass	band13	Bool	1	-	-	-	-	0	0	2	-	1
+162	b13_type	B13 Type	band13	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+163	b13_freq	B13 Freq	band13	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+164	b13_gain	B13 Gain	band13	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+165	b13_q	B13 Q	band13	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+166	b13_slope	B13 Slope	band13	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+167	b13_placement	B13 Placement	band13	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+168	b13_dyn_range	B13 Dyn Range	band13	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+169	b13_dyn_threshold	B13 Dyn Threshold	band13	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+170	b13_dyn_auto	B13 Dyn Auto	band13	Bool	2	-	-	-	-	0	0	2	-	1
+171	b13_dyn_attack	B13 Dyn Attack	band13	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+172	b13_dyn_release	B13 Dyn Release	band13	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+173	b14_enabled	B14 On	band14	Bool	1	-	-	-	-	0	0	2	-	1
+174	b14_bypass	B14 Bypass	band14	Bool	1	-	-	-	-	0	0	2	-	1
+175	b14_type	B14 Type	band14	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+176	b14_freq	B14 Freq	band14	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+177	b14_gain	B14 Gain	band14	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+178	b14_q	B14 Q	band14	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+179	b14_slope	B14 Slope	band14	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+180	b14_placement	B14 Placement	band14	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+181	b14_dyn_range	B14 Dyn Range	band14	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+182	b14_dyn_threshold	B14 Dyn Threshold	band14	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+183	b14_dyn_auto	B14 Dyn Auto	band14	Bool	2	-	-	-	-	0	0	2	-	1
+184	b14_dyn_attack	B14 Dyn Attack	band14	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+185	b14_dyn_release	B14 Dyn Release	band14	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+186	b15_enabled	B15 On	band15	Bool	1	-	-	-	-	0	0	2	-	1
+187	b15_bypass	B15 Bypass	band15	Bool	1	-	-	-	-	0	0	2	-	1
+188	b15_type	B15 Type	band15	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+189	b15_freq	B15 Freq	band15	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+190	b15_gain	B15 Gain	band15	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+191	b15_q	B15 Q	band15	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+192	b15_slope	B15 Slope	band15	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+193	b15_placement	B15 Placement	band15	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+194	b15_dyn_range	B15 Dyn Range	band15	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+195	b15_dyn_threshold	B15 Dyn Threshold	band15	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+196	b15_dyn_auto	B15 Dyn Auto	band15	Bool	2	-	-	-	-	0	0	2	-	1
+197	b15_dyn_attack	B15 Dyn Attack	band15	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+198	b15_dyn_release	B15 Dyn Release	band15	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+199	b16_enabled	B16 On	band16	Bool	1	-	-	-	-	0	0	2	-	1
+200	b16_bypass	B16 Bypass	band16	Bool	1	-	-	-	-	0	0	2	-	1
+201	b16_type	B16 Type	band16	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+202	b16_freq	B16 Freq	band16	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+203	b16_gain	B16 Gain	band16	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+204	b16_q	B16 Q	band16	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+205	b16_slope	B16 Slope	band16	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+206	b16_placement	B16 Placement	band16	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+207	b16_dyn_range	B16 Dyn Range	band16	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+208	b16_dyn_threshold	B16 Dyn Threshold	band16	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+209	b16_dyn_auto	B16 Dyn Auto	band16	Bool	2	-	-	-	-	0	0	2	-	1
+210	b16_dyn_attack	B16 Dyn Attack	band16	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+211	b16_dyn_release	B16 Dyn Release	band16	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+212	b17_enabled	B17 On	band17	Bool	1	-	-	-	-	0	0	2	-	1
+213	b17_bypass	B17 Bypass	band17	Bool	1	-	-	-	-	0	0	2	-	1
+214	b17_type	B17 Type	band17	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+215	b17_freq	B17 Freq	band17	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+216	b17_gain	B17 Gain	band17	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+217	b17_q	B17 Q	band17	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+218	b17_slope	B17 Slope	band17	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+219	b17_placement	B17 Placement	band17	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+220	b17_dyn_range	B17 Dyn Range	band17	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+221	b17_dyn_threshold	B17 Dyn Threshold	band17	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+222	b17_dyn_auto	B17 Dyn Auto	band17	Bool	2	-	-	-	-	0	0	2	-	1
+223	b17_dyn_attack	B17 Dyn Attack	band17	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+224	b17_dyn_release	B17 Dyn Release	band17	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+225	b18_enabled	B18 On	band18	Bool	1	-	-	-	-	0	0	2	-	1
+226	b18_bypass	B18 Bypass	band18	Bool	1	-	-	-	-	0	0	2	-	1
+227	b18_type	B18 Type	band18	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+228	b18_freq	B18 Freq	band18	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+229	b18_gain	B18 Gain	band18	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+230	b18_q	B18 Q	band18	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+231	b18_slope	B18 Slope	band18	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+232	b18_placement	B18 Placement	band18	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+233	b18_dyn_range	B18 Dyn Range	band18	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+234	b18_dyn_threshold	B18 Dyn Threshold	band18	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+235	b18_dyn_auto	B18 Dyn Auto	band18	Bool	2	-	-	-	-	0	0	2	-	1
+236	b18_dyn_attack	B18 Dyn Attack	band18	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+237	b18_dyn_release	B18 Dyn Release	band18	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+238	b19_enabled	B19 On	band19	Bool	1	-	-	-	-	0	0	2	-	1
+239	b19_bypass	B19 Bypass	band19	Bool	1	-	-	-	-	0	0	2	-	1
+240	b19_type	B19 Type	band19	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+241	b19_freq	B19 Freq	band19	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+242	b19_gain	B19 Gain	band19	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+243	b19_q	B19 Q	band19	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+244	b19_slope	B19 Slope	band19	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+245	b19_placement	B19 Placement	band19	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+246	b19_dyn_range	B19 Dyn Range	band19	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+247	b19_dyn_threshold	B19 Dyn Threshold	band19	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+248	b19_dyn_auto	B19 Dyn Auto	band19	Bool	2	-	-	-	-	0	0	2	-	1
+249	b19_dyn_attack	B19 Dyn Attack	band19	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+250	b19_dyn_release	B19 Dyn Release	band19	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+251	b20_enabled	B20 On	band20	Bool	1	-	-	-	-	0	0	2	-	1
+252	b20_bypass	B20 Bypass	band20	Bool	1	-	-	-	-	0	0	2	-	1
+253	b20_type	B20 Type	band20	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+254	b20_freq	B20 Freq	band20	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+255	b20_gain	B20 Gain	band20	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+256	b20_q	B20 Q	band20	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+257	b20_slope	B20 Slope	band20	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+258	b20_placement	B20 Placement	band20	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+259	b20_dyn_range	B20 Dyn Range	band20	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+260	b20_dyn_threshold	B20 Dyn Threshold	band20	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+261	b20_dyn_auto	B20 Dyn Auto	band20	Bool	2	-	-	-	-	0	0	2	-	1
+262	b20_dyn_attack	B20 Dyn Attack	band20	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+263	b20_dyn_release	B20 Dyn Release	band20	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+264	b21_enabled	B21 On	band21	Bool	1	-	-	-	-	0	0	2	-	1
+265	b21_bypass	B21 Bypass	band21	Bool	1	-	-	-	-	0	0	2	-	1
+266	b21_type	B21 Type	band21	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+267	b21_freq	B21 Freq	band21	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+268	b21_gain	B21 Gain	band21	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+269	b21_q	B21 Q	band21	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+270	b21_slope	B21 Slope	band21	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+271	b21_placement	B21 Placement	band21	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+272	b21_dyn_range	B21 Dyn Range	band21	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+273	b21_dyn_threshold	B21 Dyn Threshold	band21	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+274	b21_dyn_auto	B21 Dyn Auto	band21	Bool	2	-	-	-	-	0	0	2	-	1
+275	b21_dyn_attack	B21 Dyn Attack	band21	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+276	b21_dyn_release	B21 Dyn Release	band21	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+277	b22_enabled	B22 On	band22	Bool	1	-	-	-	-	0	0	2	-	1
+278	b22_bypass	B22 Bypass	band22	Bool	1	-	-	-	-	0	0	2	-	1
+279	b22_type	B22 Type	band22	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+280	b22_freq	B22 Freq	band22	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+281	b22_gain	B22 Gain	band22	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+282	b22_q	B22 Q	band22	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+283	b22_slope	B22 Slope	band22	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+284	b22_placement	B22 Placement	band22	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+285	b22_dyn_range	B22 Dyn Range	band22	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+286	b22_dyn_threshold	B22 Dyn Threshold	band22	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+287	b22_dyn_auto	B22 Dyn Auto	band22	Bool	2	-	-	-	-	0	0	2	-	1
+288	b22_dyn_attack	B22 Dyn Attack	band22	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+289	b22_dyn_release	B22 Dyn Release	band22	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+290	b23_enabled	B23 On	band23	Bool	1	-	-	-	-	0	0	2	-	1
+291	b23_bypass	B23 Bypass	band23	Bool	1	-	-	-	-	0	0	2	-	1
+292	b23_type	B23 Type	band23	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+293	b23_freq	B23 Freq	band23	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+294	b23_gain	B23 Gain	band23	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+295	b23_q	B23 Q	band23	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+296	b23_slope	B23 Slope	band23	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+297	b23_placement	B23 Placement	band23	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+298	b23_dyn_range	B23 Dyn Range	band23	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+299	b23_dyn_threshold	B23 Dyn Threshold	band23	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+300	b23_dyn_auto	B23 Dyn Auto	band23	Bool	2	-	-	-	-	0	0	2	-	1
+301	b23_dyn_attack	B23 Dyn Attack	band23	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+302	b23_dyn_release	B23 Dyn Release	band23	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1
+303	b24_enabled	B24 On	band24	Bool	1	-	-	-	-	0	0	2	-	1
+304	b24_bypass	B24 Bypass	band24	Bool	1	-	-	-	-	0	0	2	-	1
+305	b24_type	B24 Type	band24	Choice	1	-	-	-	-	0	0	8	Bell|Low Shelf|High Shelf|Low Cut|High Cut|Notch|Band Pass|Tilt Shelf	1
+306	b24_freq	B24 Freq	band24	Float	1	10	30000	0	0.203214481	0.5	999.999878	2147483647	-	1
+307	b24_gain	B24 Gain	band24	Float	1	-30	30	0	1	0.5	0	2147483647	-	1
+308	b24_q	B24 Q	band24	Float	1	0.0250000004	40	0	0.186652407	0.5	0.999999762	2147483647	-	1
+309	b24_slope	B24 Slope	band24	Choice	1	-	-	-	-	0.142857149	1	8	6 dB/oct|12 dB/oct|18 dB/oct|24 dB/oct|36 dB/oct|48 dB/oct|72 dB/oct|96 dB/oct	1
+310	b24_placement	B24 Placement	band24	Choice	1	-	-	-	-	0	0	5	Stereo|Left|Right|Mid|Side	1
+311	b24_dyn_range	B24 Dyn Range	band24	Float	2	-30	30	0	1	0.5	0	2147483647	-	1
+312	b24_dyn_threshold	B24 Dyn Threshold	band24	Float	2	-60	0	0	1	0.5	-30	2147483647	-	1
+313	b24_dyn_auto	B24 Dyn Auto	band24	Bool	2	-	-	-	-	0	0	2	-	1
+314	b24_dyn_attack	B24 Dyn Attack	band24	Float	2	0.100000001	500	0	0.162229434	0.529277027	9.99999905	2147483647	-	1
+315	b24_dyn_release	B24 Dyn Release	band24	Float	2	5	5000	0	0.1988924	0.494617045	150.000031	2147483647	-	1

@@ -33,9 +33,17 @@
     to parameter-spec.md by tests/golden/check_spec.py, independently of this
     file.
 
-      L1   196 parameters; dump == <golden-dir>/params.tsv byte for byte
-      L2   version hint 1; automatable; 50 Bool / 72 Choice / 74 Float; 25 groups in order
-      L3   none of the 72 reserved dynamic-EQ IDs is registered
+      L1   316 parameters; dump == <golden-dir>/params.tsv byte for byte
+      L1v1 the hint-1 rows of the dump, index column dropped == <golden-dir>/params-v1.tsv
+           (the frozen 0.11.0 golden) with its index column dropped; L1v1n control
+      L2   196 hint 1 + 120 hint 2 by ID suffix; automatable; 74 Bool / 72 Choice /
+           170 Float; 25 groups in order, each bNN_dyn_* in bandNN; L2n control
+      L3   all 120 bNN_dyn_* registered with hint 2 and their "BN Dyn ..." names; no
+           other ID uses "_dyn_"; L3n lookup control
+      L3au AUv2 parameter list recomputed (JUCE AU_1.mm GetParameterList: ID hash,
+           then stable by hint): the first 196 == the 0.11.0 list; L3aun control
+           (hash order alone interleaves hint 2)
+           (dynamic-eq W1, 0.12.0: L1 - L3 amended, L1v1 / L3au added)
       L4   bypass parameter; latency 0 at 44.1 k and 96 k; tail 2.0 (amended in Phase 2.2)
       L5   float defaults: normalised exactly 0.5; linear raw exact; freq / q raw within 2e-4
       B1   bus layouts: (1,1) and (2,2) accepted; (2,1), (1,2), (0,2), (2,0), 5.1 refused
@@ -45,12 +53,16 @@
            bNN_enabled off and bypass off after the draw (the engine now acts on
            an enabled band); the processBlockBypassed rows keep the full draw
       P1n  vacuity guard for P1: one flipped bit fails the comparator; input RMS > -20 dBFS
-      S1   state round trip: 196 getValue() bit-equal, UI members, byte-equal re-save
+      S1   state round trip: 316 getValue() bit-equal, UI members, byte-equal re-save
       S2   XML shape
       S3   two reopens with a UI change between them
       S4   unknown parameter loads and is saved back
       S5   missing parameter loads at its default (with a pre-set guard)
-      S6   stateVersion="2" loads; the next save writes "1"
+      S6   (dynamic-eq W1) a v1 blob (stateVersion 1, no dyn children) over a dyn-random
+           instance: all 120 at default, v1 values applied, next save writes "2";
+           S6c control: the 0.12.0 blob keeps the dyn values; S6f stateVersion="3"
+           loads and the next save writes "2". (S6b, the 0.11.0 build keeping the
+           120 children, is execute/s6b/run.sh: it needs the frozen build.)
       S7   wrong root tag / truncated / empty blob: nothing changes
       S8   UI values validated by type
 
@@ -344,7 +356,7 @@
     in a per-run temp home (main() re-execs once with CFFIXED_USER_HOME; the
     rows verify the presets directory is under it before the first write).
 
-      XR-pm     savePreset / loadPreset round trip of all 196 (seeded): every value but
+      XR-pm     savePreset / loadPreset round trip of all 316 (seeded): every value but
                 output_gain / bypass bit-equal; those two, the six UI atomics and
                 listenBand untouched; current name. Control: no exclusions -> output_gain moves
       XR-pmd    a preset carrying only b03_gain: every other non-excluded value at its
@@ -416,6 +428,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -455,13 +468,22 @@ namespace
 {
     using Processor = OuariconParametricEQAudioProcessor;
 
-    constexpr int kExpectedParams = 196;
-    constexpr int kExpectedBools = 50, kExpectedChoices = 72, kExpectedFloats = 74;
+    // dynamic-eq W1 (0.12.0): 196 hint-1 + 120 hint-2 (bNN_dyn_range /
+    // _threshold / _auto / _attack / _release). The v1 figures stay named:
+    // L1v1, L2 and L3au gate the hint-1 subset against them.
+    constexpr int kExpectedParams = 316;
+    constexpr int kExpectedV1Params = 196, kExpectedDynParams = 120;
+    constexpr int kExpectedBools = 74, kExpectedChoices = 72, kExpectedFloats = 170;
     constexpr int kExpectedGroups = 25;
 
+    // The five hint-2 suffixes, in registration order inside each band.
+    const char* const kDynSuffixes[] = { "dyn_range", "dyn_threshold", "dyn_auto", "dyn_attack", "dyn_release" };
+
+    bool isDynId (const juce::String& id)  { return id.contains ("_dyn_"); }
+
     // "The stimulus was applied" guard for the seeded-random rows. A uniform
-    // random normalised value leaves about 163 of the 196 away from default
-    // (half of the Bools and a share of the Choices land on it).
+    // random normalised value leaves about 163 of the 196 v1 parameters away
+    // from default (half of the Bools and a share of the Choices land on it).
     constexpr int kMinNonDefault = 100;
 
     //==========================================================================
@@ -585,17 +607,26 @@ namespace
     {
         juce::Random random (seed);
 
-        for (auto* r : rangedParams (p))
-        {
-            const auto x = random.nextFloat();
+        // dynamic-eq W1: the hint-1 parameters draw first, in registration
+        // order, so every v1 parameter gets exactly the value it got from the
+        // same seed in 0.11.0 (the hint-2 rows sit between the bands in the
+        // registration order and would otherwise shift every later draw). The
+        // 120 hint-2 parameters draw after them from the same stream.
+        for (const int hint : { 1, 2 })
+            for (auto* r : rangedParams (p))
+            {
+                if (r->getVersionHint() != hint)
+                    continue;
 
-            // Discrete parameters get a LEGAL normalised value (one a host or the
-            // parameter's own UI can produce). juce::AudioParameterBool stores an
-            // off-grid value such as 0.37 verbatim in getValue() while the state
-            // tree holds the thresholded 0 / 1, so an off-grid stimulus can never
-            // round-trip bit-equal. Continuous parameters keep the raw draw.
-            r->setValueNotifyingHost (r->isDiscrete() ? r->convertTo0to1 (r->convertFrom0to1 (x)) : x);
-        }
+                const auto x = random.nextFloat();
+
+                // Discrete parameters get a LEGAL normalised value (one a host or the
+                // parameter's own UI can produce). juce::AudioParameterBool stores an
+                // off-grid value such as 0.37 verbatim in getValue() while the state
+                // tree holds the thresholded 0 / 1, so an off-grid stimulus can never
+                // round-trip bit-equal. Continuous parameters keep the raw draw.
+                r->setValueNotifyingHost (r->isDiscrete() ? r->convertTo0to1 (r->convertFrom0to1 (x)) : x);
+            }
     }
 
     // "b07_freq" from (7, "freq").
@@ -901,18 +932,123 @@ namespace
             }
 
             row (params.size() == kExpectedParams && (int) ranged.size() == kExpectedParams && same,
-                 "L1 196 parameters; dump == golden params.tsv byte for byte", detail);
+                 "L1 316 parameters; dump == golden params.tsv byte for byte", detail);
+
+            // L1v1 (dynamic-eq W1): the hint-1 rows of this dump, with the index
+            // column dropped, are byte-equal to the frozen 0.11.0 golden with its
+            // index column dropped (hint-2 rows sit between the bands, so the
+            // v1 indices move: nothing keys on them).
+            const auto dropIndex = [] (const std::string& line)
+            {
+                const auto tab = line.find ('\t');
+                return tab == std::string::npos ? line : line.substr (tab + 1);
+            };
+
+            const auto v1Rows = [&dropIndex] (const std::string& text, bool hint1Only)
+            {
+                std::string out;
+                size_t a = 0;
+
+                while (a < text.size())
+                {
+                    auto e = text.find ('\n', a);
+                    if (e == std::string::npos) e = text.size();
+                    const auto line = text.substr (a, e - a);
+                    a = e + 1;
+
+                    if (line.empty() || line[0] == '#' || line.rfind ("index\t", 0) == 0)
+                        continue;
+
+                    // Column 6 (versionHint) of the 15.
+                    size_t c = 0;
+                    for (int k = 0; k < 5 && c != std::string::npos; ++k)
+                        c = line.find ('\t', c + 1);
+
+                    const bool hint1 = c != std::string::npos && line.compare (c + 1, 2, "1\t") == 0;
+
+                    if (! hint1Only || hint1)
+                        out += dropIndex (line) + "\n";
+                }
+
+                return out;
+            };
+
+            const auto v1File = goldenDir.getChildFile ("params-v1.tsv");
+            const auto v1Text = v1File.loadFileAsString().toStdString();
+            const auto frozen = v1Rows (v1Text, false);
+            const auto now = v1Rows (dump, true);
+            const int frozenLines = (int) std::count (frozen.begin(), frozen.end(), '\n');
+            const int nowLines = (int) std::count (now.begin(), now.end(), '\n');
+            const bool v1Same = v1File.existsAsFile() && frozenLines == kExpectedV1Params && now == frozen;
+
+            row (v1Same, "L1v1 hint-1 rows of the dump == params-v1.tsv (0.11.0), index column dropped",
+                 juce::String (nowLines) + " / " + juce::String (frozenLines) + " rows"
+                     + (v1File.existsAsFile() ? "" : "; cannot read " + v1File.getFullPathName()));
+
+            // L1v1n: the comparator fires on a one-character change in one v1
+            // row (b24_placement's automatable cell), and on the dump WITH its index
+            // column (the v1 indices did move).
+            auto mutated = now;
+            const auto at = mutated.find ("b24_placement");
+            if (at != std::string::npos)
+                mutated[mutated.find ('\n', at) - 1] = mutated[mutated.find ('\n', at) - 1] == '1' ? '0' : '1';
+
+            std::string withIndex;
+            {
+                size_t a = 0;
+                while (a < dump.size())
+                {
+                    auto e = dump.find ('\n', a);
+                    if (e == std::string::npos) e = dump.size();
+                    const auto line = dump.substr (a, e - a);
+                    a = e + 1;
+                    if (! line.empty() && line[0] != '#' && line.rfind ("index\t", 0) != 0 && ! isDynId (juce::String (line)))
+                        withIndex += line + "\n";
+                }
+            }
+
+            std::string frozenWithIndex;
+            {
+                size_t a = 0;
+                while (a < v1Text.size())
+                {
+                    auto e = v1Text.find ('\n', a);
+                    if (e == std::string::npos) e = v1Text.size();
+                    const auto line = v1Text.substr (a, e - a);
+                    a = e + 1;
+                    if (! line.empty() && line[0] != '#' && line.rfind ("index\t", 0) != 0)
+                        frozenWithIndex += line + "\n";
+                }
+            }
+
+            row (at != std::string::npos && mutated != frozen && withIndex != frozenWithIndex,
+                 "L1v1n control: one changed character in b24_placement's row differs; the rows WITH the index column differ",
+                 juce::String ("mutant ") + (mutated != frozen ? "differs" : "EQUAL") + ", with index "
+                     + (withIndex != frozenWithIndex ? "differs (v1 indices moved)" : "EQUAL"));
         }
 
         // L2
         {
-            Tally hints, automatable;
-            int numFloat = 0, numChoice = 0, numBool = 0;
+            // dynamic-eq W1: the hint follows the ID suffix: "_dyn_" -> 2, else 1.
+            Tally hints, automatable, hintsControl;
+            int numFloat = 0, numChoice = 0, numBool = 0, numHint1 = 0, numHint2 = 0;
 
             for (auto* parameter : params)
             {
                 const juce::String name = parameter->getName (64);
-                hints.check (parameter->getVersionHint() == 1, name + " hint " + juce::String (parameter->getVersionHint()));
+                auto* r = dynamic_cast<juce::RangedAudioParameter*> (parameter);
+                const auto id = r != nullptr ? r->getParameterID() : juce::String ("<no-id>");
+                const int hint = parameter->getVersionHint();
+                const int want = isDynId (id) ? 2 : 1;
+
+                hints.check (hint == want, id + " hint " + juce::String (hint) + ", want " + juce::String (want));
+                numHint1 += hint == 1 ? 1 : 0;
+                numHint2 += hint == 2 ? 1 : 0;
+
+                // L2n: the same check with one suffix misclassified as v1.
+                const int wrongWant = isDynId (id) && ! id.endsWith ("_dyn_auto") ? 2 : 1;
+                hintsControl.check (hint == wrongWant, id);
+
                 automatable.check (parameter->isAutomatable(), name);
 
                 const juce::String type (typeOf (parameter));
@@ -921,10 +1057,15 @@ namespace
                 numBool   += type == "Bool"   ? 1 : 0;
             }
 
-            row (hints.bad == 0 && hints.total == kExpectedParams, "L2 every version hint is 1", hints.detail());
+            row (hints.bad == 0 && hints.total == kExpectedParams && numHint1 == kExpectedV1Params && numHint2 == kExpectedDynParams,
+                 "L2 version hints by suffix: 196 hint 1, 120 hint 2 (bNN_dyn_*)",
+                 hints.detail() + "; hint 1 " + juce::String (numHint1) + ", hint 2 " + juce::String (numHint2));
+            row (hintsControl.bad == Processor::kNumBands,
+                 "L2n control: the hint check with bNN_dyn_auto misclassified as hint 1 fails exactly 24",
+                 juce::String (hintsControl.bad) + " failed");
             row (automatable.bad == 0 && automatable.total == kExpectedParams, "L2 every parameter automatable", automatable.detail());
             row (numBool == kExpectedBools && numChoice == kExpectedChoices && numFloat == kExpectedFloats,
-                 "L2 types 50 Bool / 72 Choice / 74 Float",
+                 "L2 types 74 Bool / 72 Choice / 170 Float",
                  juce::String (numBool) + " / " + juce::String (numChoice) + " / " + juce::String (numFloat));
 
             GroupMap groupOf;
@@ -941,31 +1082,126 @@ namespace
             for (auto* parameter : params)
             {
                 const auto found = groupOf.find (parameter);
-                grouped.check (found != groupOf.end() && found->second.isNotEmpty(), parameter->getName (64));
+                bool inOwnBand = true;
+
+                // dynamic-eq W1: bNN_dyn_* lives in bandNN.
+                if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (parameter))
+                    if (isDynId (r->getParameterID()))
+                        inOwnBand = found != groupOf.end()
+                                 && found->second == "band" + r->getParameterID().substring (1, 3);
+
+                grouped.check (found != groupOf.end() && found->second.isNotEmpty() && inOwnBand, parameter->getName (64));
             }
 
             row (order == expected && order.size() == kExpectedGroups && grouped.bad == 0,
-                 "L2 25 groups: global, band01 ... band24, in order; every parameter in one",
+                 "L2 25 groups: global, band01 ... band24, in order; every parameter in one (bNN_dyn_* in bandNN)",
                  juce::String (order.size()) + " groups, grouped " + grouped.detail());
         }
 
-        // L3
+        // L3 (dynamic-eq W1: the 120 formerly reserved IDs are registered)
         {
-            Tally reserved;
+            Tally registered;
+            const char* const names[] = { "Dyn Range", "Dyn Threshold", "Dyn Auto", "Dyn Attack", "Dyn Release" };
 
             for (int n = 1; n <= Processor::kNumBands; ++n)
-                for (const char* suffix : { "dyn_range", "dyn_threshold", "dyn_auto" })
+                for (int k = 0; k < 5; ++k)
                 {
-                    const juce::String id = "b" + juce::String (n).paddedLeft ('0', 2) + "_" + suffix;
-                    reserved.check (p->parameters.getParameter (id) == nullptr, id);
+                    const juce::String id = "b" + juce::String (n).paddedLeft ('0', 2) + "_" + kDynSuffixes[k];
+                    auto* r = p->parameters.getParameter (id);
+                    const juce::String name = "B" + juce::String (n) + " " + names[k];
+                    registered.check (r != nullptr && r->getVersionHint() == 2 && r->getName (64) == name,
+                                      id + (r == nullptr ? juce::String (" missing") : " hint " + juce::String (r->getVersionHint()) + " '" + r->getName (64) + "'"));
                 }
 
-            // Guard: the lookup does find a registered ID.
-            const bool lookupWorks = p->parameters.getParameter ("b01_freq") != nullptr
-                                  && p->parameters.getParameter ("b24_placement") != nullptr;
+            // No other ID uses the reserved infix.
+            int dynIds = 0;
+            for (auto* r : ranged)
+                dynIds += isDynId (r->getParameterID()) ? 1 : 0;
 
-            row (reserved.bad == 0 && reserved.total == 72 && lookupWorks,
-                 "L3 none of the 72 reserved dynamic-EQ IDs is registered", reserved.detail());
+            // L3n: the lookup can miss (an unregistered dyn-like ID and a band 25).
+            const bool lookupMisses = p->parameters.getParameter ("b01_dyn_ratio") == nullptr
+                                   && p->parameters.getParameter ("b25_dyn_range") == nullptr;
+
+            row (registered.bad == 0 && registered.total == kExpectedDynParams && dynIds == kExpectedDynParams,
+                 "L3 all 120 bNN_dyn_* registered, hint 2, 'BN Dyn ...' names; no other '_dyn_' ID",
+                 registered.detail() + "; '_dyn_' IDs " + juce::String (dynIds));
+            row (lookupMisses, "L3n control: the lookup returns nothing for b01_dyn_ratio and b25_dyn_range");
+        }
+
+        // L3au (dynamic-eq W1): JUCE's AUv2 parameter list, recomputed as
+        // juce_audio_plugin_client_AU_1.mm GetParameterList does it: the AU ID
+        // is (UInt32) paramID.hashCode() with the top bit cleared
+        // (JUCE_USE_STUDIO_ONE_COMPATIBLE_PARAMETERS defaults to 1), sorted by
+        // ID, then stable-sorted by version hint. The first 196 must be the
+        // 0.11.0 list, which is the same recipe over params-v1.tsv's IDs.
+        {
+            struct AuInfo { std::uint32_t id; int hint; };
+
+            const auto auId = [] (const juce::String& paramId)
+            {
+                auto h = static_cast<std::uint32_t> (paramId.hashCode());
+                h &= ~(((std::uint32_t) 1) << 31);
+                return h;
+            };
+
+            const auto auOrder = [] (std::vector<AuInfo> vec, bool byHint)
+            {
+                std::sort (vec.begin(), vec.end(), [] (auto a, auto b) { return a.id < b.id; });
+                if (byHint)
+                    std::stable_sort (vec.begin(), vec.end(), [] (auto a, auto b) { return a.hint < b.hint; });
+                std::vector<std::uint32_t> out;
+                for (const auto& x : vec) out.push_back (x.id);
+                return out;
+            };
+
+            std::vector<AuInfo> now;
+            std::set<std::uint32_t> dynAu;
+            for (auto* r : ranged)
+            {
+                now.push_back ({ auId (r->getParameterID()), r->getVersionHint() });
+                if (r->getVersionHint() == 2)
+                    dynAu.insert (auId (r->getParameterID()));
+            }
+
+            std::vector<AuInfo> v1;
+            juce::StringArray lines;
+            lines.addLines (goldenDir.getChildFile ("params-v1.tsv").loadFileAsString());
+            for (const auto& line : lines)
+            {
+                if (line.isEmpty() || line.startsWith ("#") || line.startsWith ("index\t"))
+                    continue;
+                juce::StringArray cells;
+                cells.addTokens (line, "\t", {});
+                if (cells.size() >= 6)
+                    v1.push_back ({ auId (cells[1]), cells[5].getIntValue() });
+            }
+
+            const auto listNow = auOrder (now, true);
+            const auto listV1  = auOrder (v1, true);
+
+            std::set<std::uint32_t> unique (listNow.begin(), listNow.end());
+            const bool firstSame = (int) listV1.size() == kExpectedV1Params && listNow.size() >= listV1.size()
+                                && std::equal (listV1.begin(), listV1.end(), listNow.begin());
+            int dynInTail = 0;
+            for (size_t i = listV1.size(); i < listNow.size(); ++i)
+                dynInTail += dynAu.count (listNow[i]) ? 1 : 0;
+
+            row (firstSame && (int) unique.size() == kExpectedParams && dynInTail == kExpectedDynParams,
+                 "L3au AUv2 list (hash, then stable by hint): the first 196 == the 0.11.0 list; the 120 hint-2 after them; 316 distinct AU IDs",
+                 juce::String ((int) listNow.size()) + " IDs, " + juce::String ((int) unique.size()) + " distinct; v1 list "
+                     + juce::String ((int) listV1.size()) + (firstSame ? ", first 196 equal" : ", first 196 DIFFER")
+                     + "; hint 2 in the tail " + juce::String (dynInTail));
+
+            // L3aun: by hash alone (no hint pass) the hint-2 IDs interleave,
+            // so the first 196 are not the 0.11.0 list.
+            const auto listHashOnly = auOrder (now, false);
+            int dynInHead = 0;
+            for (size_t i = 0; i < listV1.size() && i < listHashOnly.size(); ++i)
+                dynInHead += dynAu.count (listHashOnly[i]) ? 1 : 0;
+
+            row (dynInHead > 0 && ! std::equal (listV1.begin(), listV1.end(), listHashOnly.begin()),
+                 "L3aun control: hash order without the hint pass puts hint-2 IDs in the first 196",
+                 juce::String (dynInHead) + " hint-2 IDs in the first 196");
         }
 
         // L4
@@ -1003,35 +1239,42 @@ namespace
                 const float converted = r->convertFrom0to1 (defaultNorm);
                 const float live = rawOf (*q, id);
 
-                norm.check (sameBits (defaultNorm, 0.5f), id + " norm " + fmtJ ((double) defaultNorm));
+                // dynamic-eq W1: attack / release are skewed for the centre of
+                // their range (geometric mean), not for their default, so their
+                // default is not at 0.5 and is inexact in float (RESEARCH Q6).
+                const bool isTime = id.endsWith ("_dyn_attack") || id.endsWith ("_dyn_release");
+
+                if (! isTime)
+                    norm.check (sameBits (defaultNorm, 0.5f), id + " norm " + fmtJ ((double) defaultNorm));
 
                 const bool isFreq = id.endsWith ("_freq");
                 const bool isQ    = id.endsWith ("_q");
 
-                if (isFreq || isQ)
+                if (isFreq || isQ || isTime)
                 {
-                    const double target = isFreq ? 1000.0 : 1.0;
+                    const double target = isFreq ? 1000.0 : isQ ? 1.0 : id.endsWith ("_dyn_attack") ? 10.0 : 150.0;
                     const bool ok = std::abs ((double) converted - target) / target <= 2e-4
                                  && std::abs ((double) live - target) / target <= 2e-4;
                     skewed.check (ok, id + " raw " + fmtJ ((double) live));
 
-                    if (id == "b01_freq" || id == "b01_q")
+                    if (id == "b01_freq" || id == "b01_q" || id == "b01_dyn_attack" || id == "b01_dyn_release")
                         actual += (actual.isEmpty() ? "" : ", ") + id + " raw " + fmtJ ((double) live)
                                 + " (convertFrom0to1 " + fmtJ ((double) converted) + ")";
                 }
                 else
                 {
-                    const float target = id == "gain_scale" ? 100.0f : 0.0f;
+                    const float target = id == "gain_scale" ? 100.0f : id.endsWith ("_dyn_threshold") ? -30.0f : 0.0f;
                     linear.check (sameBits (converted, target) && sameBits (live, target),
                                   id + " raw " + fmtJ ((double) live));
                 }
             }
 
-            row (norm.bad == 0 && norm.total == kExpectedFloats, "L5 normalised default of every float exactly 0.5", norm.detail());
-            row (linear.bad == 0 && linear.total == 2 + Processor::kNumBands,
-                 "L5 linear raw defaults exact (output_gain 0, gain 0, gain_scale 100)", linear.detail());
-            row (skewed.bad == 0 && skewed.total == 2 * Processor::kNumBands,
-                 "L5 raw freq / q defaults within 2e-4 relative of 1000 / 1.0", skewed.detail() + "  " + actual);
+            row (norm.bad == 0 && norm.total == kExpectedFloats - 2 * Processor::kNumBands,
+                 "L5 normalised default of every float exactly 0.5 (all but dyn_attack / dyn_release)", norm.detail());
+            row (linear.bad == 0 && linear.total == 2 + 3 * Processor::kNumBands,
+                 "L5 linear raw defaults exact (output_gain 0, gain 0, gain_scale 100, dyn_range 0, dyn_threshold -30)", linear.detail());
+            row (skewed.bad == 0 && skewed.total == 4 * Processor::kNumBands,
+                 "L5 raw freq / q / dyn_attack / dyn_release defaults within 2e-4 relative of 1000 / 1.0 / 10 / 150", skewed.detail() + "  " + actual);
         }
     }
 
@@ -1284,7 +1527,7 @@ namespace
     //==========================================================================
     // S. state codec
     //==========================================================================
-    // Bit-exact comparison of all 196 normalised values. Prints EVERY mismatch
+    // Bit-exact comparison of all 316 normalised values. Prints EVERY mismatch
     // (plan P13 wants the IDs and the deltas, not a sample of them).
     bool sameValuesExact (juce::AudioProcessor& a, juce::AudioProcessor& b, const char* rowId, juce::String& detail)
     {
@@ -1365,7 +1608,7 @@ namespace
 
             juce::String detail;
             const bool exact = sameValuesExact (*a, *b, "S1", detail);
-            row (exact && nonDefault > kMinNonDefault,"S1 round trip: 196 getValue() bit-equal in a fresh instance",
+            row (exact && nonDefault > kMinNonDefault,"S1 round trip: 316 getValue() bit-equal in a fresh instance",
                  detail + "  (" + juce::String (nonDefault) + " non-default in the source)");
 
             const auto uiB = uiOf (*b);
@@ -1405,10 +1648,10 @@ namespace
 
             if (parsed)
             {
-                row (xml->getStringAttribute ("stateVersion") == "1"
+                row (xml->getStringAttribute ("stateVersion") == "2"
                          && xml->getStringAttribute ("pluginVersion").isNotEmpty()
                          && xml->getStringAttribute ("uiLanguage") == "zh-Hans",
-                     "S2 stateVersion=\"1\", pluginVersion, uiLanguage=\"zh-Hans\"",
+                     "S2 stateVersion=\"2\" (0.12.0), pluginVersion, uiLanguage=\"zh-Hans\"",
                      "stateVersion " + xml->getStringAttribute ("stateVersion")
                          + ", pluginVersion " + xml->getStringAttribute ("pluginVersion")
                          + ", uiLanguage " + xml->getStringAttribute ("uiLanguage"));
@@ -1418,7 +1661,7 @@ namespace
                 auto* ui = xml->getChildByName ("UI");
 
                 row (numParam == kExpectedParams && numUi == 1 && xml->getNumChildElements() == kExpectedParams + 1,
-                     "S2 exactly 196 PARAM and exactly one UI child",
+                     "S2 exactly 316 PARAM and exactly one UI child",
                      juce::String (numParam) + " PARAM, " + juce::String (numUi) + " UI, "
                          + juce::String (xml->getNumChildElements()) + " children");
 
@@ -1480,8 +1723,10 @@ namespace
 
             if (ok)
             {
+                // dynamic-eq W1: b01_dyn_range is registered now; an ID no
+                // version registers stands in for "unknown".
                 auto* extra = xml->createNewChildElement ("PARAM");
-                extra->setAttribute ("id", "b01_dyn_range");
+                extra->setAttribute ("id", "b01_future_param");
                 extra->setAttribute ("value", "6");
 
                 auto b = make();
@@ -1489,10 +1734,10 @@ namespace
 
                 const bool applied = sameValuesClose (*a, *b, detail);
                 const auto saved = xmlOf (stateOf (*b));
-                auto* kept = saved != nullptr ? paramChild (*saved, "b01_dyn_range") : nullptr;
+                auto* kept = saved != nullptr ? paramChild (*saved, "b01_future_param") : nullptr;
 
                 ok = applied && countNonDefault (*b) > kMinNonDefault
-                  && b->parameters.getParameter ("b01_dyn_range") == nullptr
+                  && b->parameters.getParameter ("b01_future_param") == nullptr
                   && kept != nullptr && kept->getDoubleAttribute ("value", -1.0) == 6.0
                   && countChildren (*saved, "PARAM") == kExpectedParams + 1
                   && countChildren (*saved, "UI") == 1;
@@ -1563,17 +1808,97 @@ namespace
             row (ok, "S5 missing parameter loads at its default (pre-set non-default first)", detail);
         }
 
-        // S6: a later state version.
+        // S6 (dynamic-eq W1, 0.12.0): a v1 blob. A 0.11.0 session carries
+        // stateVersion 1 and no bNN_dyn_* child: built here from a 0.12.0 save
+        // by removing the 120 dyn children and writing stateVersion 1. It is
+        // loaded over an instance whose 120 dyn values are random (the guard:
+        // "at default afterwards" proves nothing from defaults). Every dyn
+        // parameter must come back bit-equal to its default, every v1 value
+        // applied, and the next save must write stateVersion 2.
         {
             auto a = make();
             setAllRandom (*a, 0x51A7E006);
             auto xml = xmlOf (stateOf (*a));
             bool ok = xml != nullptr;
             juce::String detail = "no XML";
+            int removed = 0;
 
             if (ok)
             {
-                xml->setAttribute ("stateVersion", "2");
+                for (int i = xml->getNumChildElements(); --i >= 0;)
+                    if (auto* c = xml->getChildElement (i); c->hasTagName ("PARAM") && isDynId (c->getStringAttribute ("id")))
+                    {
+                        xml->removeChildElement (c, true);
+                        ++removed;
+                    }
+
+                xml->setAttribute ("stateVersion", "1");
+
+                auto b = make();
+                setAllRandom (*b, 0x51A7E0B6);
+                int dynNonDefaultBefore = 0;
+                for (auto* r : rangedParams (*b))
+                    if (isDynId (r->getParameterID()) && ! sameBits (r->getValue(), r->getDefaultValue()))
+                        ++dynNonDefaultBefore;
+
+                loadState (*b, blobOf (*xml));
+
+                Tally dynDefault, v1Applied;
+                const auto pa = rangedParams (*a);
+                const auto pb = rangedParams (*b);
+
+                for (size_t i = 0; i < pa.size() && i < pb.size(); ++i)
+                {
+                    const auto id = pb[i]->getParameterID();
+
+                    if (isDynId (id))
+                        dynDefault.check (sameBits (pb[i]->getValue(), pb[i]->getDefaultValue()), id + " " + fmtJ (pb[i]->getValue()));
+                    else
+                        v1Applied.check (std::abs (pa[i]->getValue() - pb[i]->getValue()) <= 1.0e-6f, id);
+                }
+
+                const auto saved = xmlOf (stateOf (*b));
+                const auto version = saved != nullptr ? saved->getStringAttribute ("stateVersion") : juce::String ("no XML");
+
+                ok = removed == kExpectedDynParams && dynNonDefaultBefore > kExpectedDynParams / 2
+                  && dynDefault.bad == 0 && dynDefault.total == kExpectedDynParams
+                  && v1Applied.bad == 0 && v1Applied.total == kExpectedV1Params && version == "2";
+                detail = "removed " + juce::String (removed) + "; dyn non-default before " + juce::String (dynNonDefaultBefore)
+                       + "; dyn at default " + dynDefault.detail() + "; v1 applied " + v1Applied.detail()
+                       + "; next save stateVersion " + version;
+            }
+
+            row (ok, "S6 v1 blob (stateVersion 1, no dyn children) over a dyn-random instance: 120 at default, 196 applied, next save writes \"2\"", detail);
+        }
+
+        // S6c: control. The same load with the 0.12.0 blob (dyn children kept)
+        // leaves the dyn values non-default: it is their absence that resets them.
+        {
+            auto a = make();
+            setAllRandom (*a, 0x51A7E006);
+            auto b = make();
+            loadState (*b, stateOf (*a));
+            int dynNonDefault = 0;
+
+            for (auto* r : rangedParams (*b))
+                if (isDynId (r->getParameterID()) && ! sameBits (r->getValue(), r->getDefaultValue()))
+                    ++dynNonDefault;
+
+            row (dynNonDefault > kExpectedDynParams / 2, "S6c control: the 0.12.0 blob (dyn children present) keeps the dyn values",
+                 juce::String (dynNonDefault) + " of 120 non-default");
+        }
+
+        // S6f: a later state version loads; the next save writes 2.
+        {
+            auto a = make();
+            setAllRandom (*a, 0x51A7E00F);
+            auto xml = xmlOf (stateOf (*a));
+            bool ok = xml != nullptr;
+            juce::String detail = "no XML";
+
+            if (ok)
+            {
+                xml->setAttribute ("stateVersion", "3");
 
                 auto b = make();
                 loadState (*b, blobOf (*xml));
@@ -1582,11 +1907,11 @@ namespace
                 const auto saved = xmlOf (stateOf (*b));
                 const auto version = saved != nullptr ? saved->getStringAttribute ("stateVersion") : juce::String ("no XML");
 
-                ok = applied && countNonDefault (*b) > kMinNonDefault && version == "1";
+                ok = applied && countNonDefault (*b) > kMinNonDefault && version == "2";
                 detail += "  next save stateVersion " + version;
             }
 
-            row (ok, "S6 stateVersion=\"2\": loads, values applied, next save writes \"1\"", detail);
+            row (ok, "S6f stateVersion=\"3\": loads, values applied, next save writes \"2\"", detail);
         }
 
         // S7: blobs that must change nothing.
@@ -1635,7 +1960,7 @@ namespace
             const bool control = ! sameValuesAsSnapshot (*target, snapshot) && ! (uiOf (*target) == uiBefore);
 
             row (tally.bad == 0 && startsNonDefault && control,
-                 "S7 wrong root / truncated / empty blob: 196 values, UI and language unchanged",
+                 "S7 wrong root / truncated / empty blob: 316 values, UI and language unchanged",
                  tally.detail() + (control ? "" : "  (control: the valid blob changed nothing)")
                      + (startsNonDefault ? "" : "  (starting state not distinct)"));
         }
@@ -17676,7 +18001,7 @@ namespace
 
             row (savedOk && fileOk && loadedOk && tally.bad == 0 && tally.total == kExpectedParams - 2
                      && excludedHeld && uiHeld && nameOk && vacuityOk && controlMoved,
-                 "XR-pm   preset round trip: 194 bit-equal, output_gain / bypass / UI / listen held",
+                 "XR-pm   preset round trip: 314 bit-equal, output_gain / bypass / UI / listen held",
                  tally.detail() + "; output_gain " + juce::String (fmt ((double) gainAfter)) + " dB, bypass "
                      + juce::String (fmt ((double) bypassAfter)) + "; ui " + uiOf (*p).describe()
                      + ", listen " + juce::String (p->listenBand.load()) + "; name '" + p->presetManager.getCurrentPresetName()
@@ -18142,11 +18467,12 @@ namespace
                 if (! counter.begins.count (index))
                     unpaired += n;
 
-            // 194 reset sets (196 minus the two excluded) + the two numeric keys.
-            const bool gestures = pairs == 196 && unpaired == 0 && totalBegins == 196;
+            // 314 reset sets (316 minus the two excluded) + the two numeric keys
+            // (dynamic-eq W1: was 194 + 2 of 196).
+            const bool gestures = pairs == kExpectedParams && unpaired == 0 && totalBegins == kExpectedParams;
 
             row (loaded && values && gestures,
-                 "FP4    R2: validated apply of a hand-written User/ file: \"abc\" keeps the default, 1.7 clamps to 1, -3 to 0; one begin / end gesture pair per set (194 reset + 2 applied)",
+                 "FP4    R2: validated apply of a hand-written User/ file: \"abc\" keeps the default, 1.7 clamps to 1, -3 to 0; one begin / end gesture pair per set (314 reset + 2 applied)",
                  juce::String ("values ") + (values ? "ok" : "WRONG") + (f1 && g2 && q3 ? " (b01_freq " + fmtJ (f1->getValue()) + ", b02_gain " + fmtJ (g2->getValue()) + ", b03_q " + fmtJ (q3->getValue()) + ")" : "")
                      + "; gesture pairs " + juce::String (pairs) + ", unpaired " + juce::String (unpaired));
         }
@@ -18755,6 +19081,98 @@ namespace
         row (rt.bad == 0 && rt.total == 100 && parse.bad == 0 && fmtRows.bad == 0,
              "HT1    host text: 20 values per kind (freq / gain / output gain / Q / gain scale) round-trip within display precision (freq rel 0.5 %, 0.05 dB, Q 0.005, 0.5 %), never '-0.0'; '1k', '1.2 kHz', '440hz', '-3 dB', '+3', '150%' parse; '' and 'abc' give the default",
              "round trips " + rt.detail() + "; parses " + parse.detail() + "; formats " + fmtRows.detail() + "; e.g. " + samples);
+
+        // HT1d (dynamic-eq W1): the hint-2 kinds. dyn_attack / dyn_release
+        // (ms: 2 decimals below 1, 1 below 100, 0 above), dyn_range (dB) and
+        // dyn_threshold in both Auto states (Off: absolute dB; On: "rel",
+        // value + 30), text -> value -> text, on bands 1 and 24. The Auto
+        // state is set through the host path on b01_dyn_auto / b24_dyn_auto:
+        // the threshold text READS that atomic and writes nothing.
+        {
+            Tally drt, dparse;
+            juce::String dsamples;
+
+            const auto msTol = [] (double v) { return v < 0.995 ? 0.005 : v < 99.95 ? 0.05 : 0.5; };
+
+            const auto roundTrip = [&] (const juce::String& id, double absTol, bool msKind)
+            {
+                auto* r = findParam (*p, id);
+
+                if (r == nullptr)
+                {
+                    drt.check (false, id + " missing");
+                    return;
+                }
+
+                for (int i = 0; i < 20; ++i)
+                {
+                    const float n = (float) i / 19.0f;
+                    const double v = (double) r->convertFrom0to1 (n);
+                    const auto text = r->getText (n, 1024);
+                    const float nBack = r->getValueForText (text);
+                    const double back = (double) r->convertFrom0to1 (nBack);
+                    const auto text2 = r->getText (nBack, 1024);
+                    const double tol = msKind ? msTol (v) : absTol;
+                    drt.check (std::abs (back - v) <= tol + 1.0e-6 && text2 == text && ! text.contains ("-0.0 "),
+                               id + " " + fmtJ (v) + " -> '" + text + "' -> " + fmtJ (back) + " -> '" + text2 + "'");
+
+                    if (i == 9)
+                        dsamples += (dsamples.isEmpty() ? "" : ", ") + id + " '" + text + "'";
+                }
+            };
+
+            for (const char* band : { "b01", "b24" })
+            {
+                const juce::String b (band);
+                setNormalised (*p, b + "_dyn_auto", 0.0f);
+                roundTrip (b + "_dyn_attack", 0.0, true);
+                roundTrip (b + "_dyn_release", 0.0, true);
+                roundTrip (b + "_dyn_range", 0.05, false);
+                roundTrip (b + "_dyn_threshold", 0.05, false);
+                setNormalised (*p, b + "_dyn_auto", 1.0f);
+                roundTrip (b + "_dyn_threshold", 0.05, false);
+            }
+
+            // Formats and parses, Auto On on b01 (left there by the loop).
+            auto* thr = findParam (*p, "b01_dyn_threshold");
+            const auto thrText = [thr] (float raw) { return thr != nullptr ? thr->getText (thr->convertTo0to1 (raw), 1024) : juce::String(); };
+            const auto thrParse = [thr] (const juce::String& t) { return thr != nullptr ? (double) thr->convertFrom0to1 (thr->getValueForText (t)) : -1.0e30; };
+            const auto nearD = [] (double a, double b) { return std::abs (a - b) <= 1.0e-3 * juce::jmax (1.0, std::abs (b)); };
+
+            dparse.check (thrText (-30.0f) == "0.0 dB rel", "On -30 -> '" + thrText (-30.0f) + "'");
+            dparse.check (thrText (-24.0f) == "+6.0 dB rel", "On -24 -> '" + thrText (-24.0f) + "'");
+            dparse.check (nearD (thrParse ("+6 dB rel"), -24.0), "On '+6 dB rel'");
+            dparse.check (nearD (thrParse ("-6"), -36.0), "On bare '-6' is relative");
+            setNormalised (*p, "b01_dyn_auto", 0.0f);
+            dparse.check (thrText (-30.0f) == "-30.0 dB", "Off -30 -> '" + thrText (-30.0f) + "'");
+            dparse.check (nearD (thrParse ("-24 dB"), -24.0), "Off '-24 dB'");
+            dparse.check (nearD (thrParse ("+6 dB rel"), -24.0), "Off '+6 dB rel' is relative");
+            dparse.check (nearD (thrParse ("abc"), -30.0), "Off 'abc' -> default");
+
+            using namespace opeq::paramtext;
+            dparse.check (msToText (0.1f) == "0.10 ms", "0.1 -> " + msToText (0.1f));
+            dparse.check (msToText (0.996f) == "1.0 ms", "0.996 -> " + msToText (0.996f));
+            dparse.check (msToText (10.0f) == "10.0 ms", "10 -> " + msToText (10.0f));
+            dparse.check (msToText (99.96f) == "100 ms", "99.96 -> " + msToText (99.96f));
+            dparse.check (msToText (500.0f) == "500 ms", "500 -> " + msToText (500.0f));
+            dparse.check (nearD ((double) textToMs ("1,5 ms", 10.0f), 1.5), "'1,5 ms'");
+            dparse.check (nearD ((double) textToMs ("", 10.0f), 10.0), "'' -> default");
+
+            row (drt.bad == 0 && drt.total == 2 * 5 * 20 && dparse.bad == 0,
+                 "HT1d   hint-2 host text: attack / release (ms), range (dB), threshold Off ('-30.0 dB') and On ('0.0 dB rel' = value + 30): text -> value -> text stable, within display precision; bare text parses in the current mode, 'rel' always relative",
+                 "round trips " + drt.detail() + "; formats / parses " + dparse.detail() + "; e.g. " + dsamples);
+
+            // HT1dn: control. With Auto On, the threshold's text differs from
+            // its Off text at the same value (the read of the auto atomic is live).
+            setNormalised (*p, "b01_dyn_auto", 1.0f);
+            const auto onText = thrText (-30.0f);
+            setNormalised (*p, "b01_dyn_auto", 0.0f);
+            const auto offText = thrText (-30.0f);
+
+            row (onText != offText && onText.endsWith ("rel"),
+                 "HT1dn  control: b01_dyn_threshold -30 reads differently with Auto On and Off",
+                 "On '" + onText + "', Off '" + offText + "'");
+        }
 
         const auto golden = goldenDir.getChildFile ("params.tsv");
         const auto dump = buildDump (*p);

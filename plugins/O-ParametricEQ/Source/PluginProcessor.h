@@ -191,6 +191,14 @@ public:
 
     static constexpr int kNumBands = 24;
 
+    /** dynamic-eq (0.12.0): five version-hint-2 parameters per band
+        (bNN_dyn_range, _threshold, _auto, _attack, _release), 120 in all.
+        Registered, not yet read by the engine. */
+    static constexpr int kNumDynBandParams = 5;
+    static constexpr int kNumDynParams     = kNumBands * kNumDynBandParams;
+
+    static_assert (kNumDynParams == 120, "120 hint-2 parameters");
+
     //==========================================================================
     /** Sets the designer's rate, the layout flag, the working lanes, the
         control grid (K and the ramp length, from the rate, into every band),
@@ -310,7 +318,23 @@ public:
     eq::ListenState getListenState() const noexcept     { return listen.getState(); }
 
     //==========================================================================
-    /** 196 parameters. State tree type "OParametricEQ". */
+    /** dynamic-eq: per band, where the bNN_dyn_threshold host text finds the
+        band's bNN_dyn_auto raw value. The parameters are built before the
+        APVTS exists, so their text lambdas hold a pointer to a slot here; the
+        constructor fills the slots once, after the APVTS is built (null until
+        then, read as Off). Read-only: the text never writes a parameter.
+        Declared before `parameters` so it outlives them. */
+    struct DynTextLinks
+    {
+        std::array<const std::atomic<float>*, static_cast<std::size_t> (kNumBands)> autoRaw {};
+    };
+
+private:
+    DynTextLinks dynTextLinks;
+
+public:
+    /** 316 parameters (196 version hint 1, 120 hint 2 since 0.12.0). State
+        tree type "OParametricEQ". */
     juce::AudioProcessorValueTreeState parameters;
 
     /** Presets (Phase 3.1, call C2): ~/Library/O-ParametricEQ/Presets.
@@ -367,7 +391,7 @@ private:
         raw-value cache stays private and there is one raw read path). */
     friend class DisplayModel;
 
-    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout (DynTextLinks&);
 
     //==========================================================================
     // Raw parameter values, in registration order:
@@ -377,7 +401,7 @@ private:
     static constexpr int kNumBandParams   = eq::numRawBandValues;
     static constexpr int kNumParams       = kNumGlobalParams + kNumBands * kNumBandParams;
 
-    static_assert (kNumParams == 196, "the layout is frozen at 196 parameters");
+    static_assert (kNumParams == 196, "the v1 layout is frozen at 196 parameters (the 120 hint-2 ones are cached in dynRaw)");
 
     /** What the change detection compares by bit pattern: the band's eight
         raw values and the raw gain_scale. Nine floats, no padding. */
@@ -476,6 +500,11 @@ private:
 
     /** Cached once in the constructor; read on the audio thread. */
     std::array<std::atomic<float>*, static_cast<std::size_t> (kNumParams)> rawValues {};
+
+    /** dynamic-eq: the 120 hint-2 raw values, cached by ID in the
+        constructor: [5 b + k], b = 0 ... 23, k in kDynDefs order (range,
+        threshold, auto, attack, release). Not read by the engine in W1. */
+    std::array<std::atomic<float>*, static_cast<std::size_t> (kNumDynParams)> dynRaw {};
 
     /** The audio thread's designer. prepare() runs in prepareToPlay, before
         any design at that rate. */
