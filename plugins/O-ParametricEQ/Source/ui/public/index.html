@@ -711,7 +711,8 @@ let paramDefaults = null;         // { id: engineeringDefault } from getParamete
 
 // Session UI state (NOT host parameters). Persisted by C++ through setUiState,
 // except listen, which is transient. Listen (PLAN-3.3 P6): `latch` is the strip
-// button's band, `dragListen` the band of a node drag past the threshold;
+// button's band, `dragListen` the band of a held node while Shift is down
+// (4.2 sitting, Taylor: a click or plain drag never solos);
 // `listen` is derived (dragListen || latch) by syncListen() only.
 const ui = { analyzer: 2, range: 12, selected: 0, listen: 0, latch: 0, dragListen: 0, hover: 0, drag: null, createdAt: 0 };
 let setUiStateNative  = null;
@@ -1997,9 +1998,25 @@ function initDisplay() {
     const local = (e) => { const r = curveEl.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const M = PLOT_MARGIN;
 
+    // Listen while a node is held needs Shift (4.2 sitting, Taylor): Shift at
+    // the press, or pressed during the hold, solos the band; releasing Shift
+    // or the pointer ends it. A click or a plain drag never solos.
+    const dragShift = (down) => {
+        const d = ui.drag;
+        if (!d) return;
+        const want = down ? d.b : 0;
+        if (ui.dragListen === want) return;
+        ui.dragListen = want;
+        syncListen();
+    };
+    const onShiftKey = (e) => { if (e.key === 'Shift') dragShift(e.type === 'keydown'); };
+    window.addEventListener('keydown', onShiftKey);
+    window.addEventListener('keyup', onShiftKey);
+
     const onMove = (e) => {
         const d = ui.drag;
         if (!d) return;
+        dragShift(e.shiftKey);
         const [x, y] = local(e);
         const fSt = sliderState[bid(d.b, 'freq')], gSt = sliderState[bid(d.b, 'gain')];
         if (!d.moved) {
@@ -2014,10 +2031,6 @@ function initDisplay() {
             wheelEnd(fSt); wheelEnd(gSt);
             fSt.sliderDragStarted();                             // gesture begin: freq
             if (d.gain) gSt.sliderDragStarted();                 // and gain, when it moves
-            // Listen follows the drag from here, never at pointerdown: a click
-            // to select must not solo the band (PLAN-3.3 P6).
-            ui.dragListen = d.b;
-            syncListen();
         }
         setScaled(fSt, xf(x - d.ox));
         if (d.gain) {
@@ -2068,6 +2081,7 @@ function initDisplay() {
             }
         }
         ui.drag = { b, ox, oy, moved: false, gain: false, sx: x, sy: y };
+        dragShift(e.shiftKey);                  // Shift-click: listen from the press
         try { curveEl.setPointerCapture(e.pointerId); } catch (_) { /* older backends */ }
         curveEl.addEventListener('pointerup', onUp);
         curveEl.addEventListener('pointercancel', onUp);

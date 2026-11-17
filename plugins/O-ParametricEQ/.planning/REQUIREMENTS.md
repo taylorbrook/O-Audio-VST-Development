@@ -25,7 +25,7 @@ lastUpdated: 2026-11-15
 | FUNC-04 | Per-band bypass and global click-free bypass | must | complete | stage-2 |
 | FUNC-05 | Output gain and gain scale | must | complete | stage-2 |
 | FUNC-06 | Auto gain compensates the curve's loudness change | should | complete | stage-2 |
-| FUNC-07 | Presets via the suite preset-manager, with a factory set | should | partial | stage-4 |
+| FUNC-07 | Presets via the suite preset-manager, with a factory set | should | complete | stage-4 |
 | FUNC-08 | Band solo / listen | should | complete | stage-3 |
 
 ### DSP (DSP)
@@ -48,7 +48,7 @@ lastUpdated: 2026-11-15
 | UI-02 | Displayed curve equals the true filter response at the session sample rate | must | complete | stage-3 |
 | UI-03 | Real-time spectrum analyzer: Off / Pre / Post / Pre+Post | should | complete | stage-3 |
 | UI-04 | Selected-band strip with typed value entry and double-click reset | should | complete | stage-3 |
-| UI-05 | Ouaricon house style, French and zh-Hans localisation | should | partial | stage-4 |
+| UI-05 | Ouaricon house style, French and zh-Hans localisation | should | complete | stage-4 |
 | UI-06 | Output level meter | nice | complete | stage-3 |
 | UI-07 | Per-band curve fills coloured by band | nice | complete | stage-3 |
 
@@ -57,20 +57,20 @@ lastUpdated: 2026-11-15
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
 | PERF-01 | Real-time safe audio processing (no allocations or locks in processBlock) | must | complete | stage-2 |
-| PERF-02 | 24 bands at 96 dB/oct stay within a CPU budget set in Stage 0; disabled bands cost nothing | must | pending | stage-4 |
+| PERF-02 | 24 bands at 96 dB/oct stay within a CPU budget set in Stage 0; disabled bands cost nothing | must | complete | stage-4 |
 
 ### Compatibility (COMPAT)
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
 | COMPAT-01 | Passes pluginval validation (VST3 and AU) and auval | must | complete | stage-1 |
-| COMPAT-02 | Mono and stereo layouts; 44.1 – 192 kHz; macOS VST3 + AU, Windows VST3 | must | pending | stage-4 |
+| COMPAT-02 | Mono and stereo layouts; 44.1 – 192 kHz; macOS VST3 + AU, Windows VST3 | must | complete | stage-4 |
 
 ### Quality (QUAL)
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| QUAL-01 | No audio artifacts at normal parameter ranges; all bands at 0 dB / disabled is bit-transparent | must | partial | stage-2 |
+| QUAL-01 | No audio artifacts at normal parameter ranges; all bands at 0 dB / disabled is bit-transparent | must | complete | stage-2 |
 
 ## Acceptance Criteria Details
 
@@ -241,3 +241,5 @@ _Complete 2026-11-14 (`stages/2-dsp/VERIFICATION-2.3.md`): G7 as amended; residu
 *Phase 3.3 verify, 2026-11-16 (`stages/3-gui/VERIFICATION-3.3.md`), Stage 3 closed: FUNC-08, UI-03, UI-06, UI-07 complete. UI-03 by E-an-modes / stale / nyq / peak and AO1 / AO2; UI-06 by M1 (−6 dBFS within 0.5 dB, blocks 1024 – 4096, 44.1 / 48 / 192 k), E-meter and meter-ballistics; UI-07 by E-fills; FUNC-08 by E-listen33 (a)–(j) and N1e 16 / 16. Verify mutation run 17 / 17 scored mutants caught. By-ear listen and meter-vs-Logic rows are hands-on.*
 
 *Phase 4.1 verify, 2026-11-16 (`stages/4-polish/VERIFICATION-4.1.md`): FUNC-07 and UI-05 partial. 13-preset factory bank built and gated (FP1 – FP5i, E16 / R2); fr / zh revised against the grown glossaries, five UI gates 0. Owed in 4.2: DAW loads, the listening pass (QUAL-01), the French spot read and fr flip. PERF-02 (binding `--g10`) and COMPAT-02 (Logic, Reaper, Windows CI) stay pending for 4.2.*
+
+*Phase 4.2 execute, 2026-11-16 (`stages/4-polish/SUMMARY-4.2.md`): FUNC-07, UI-05, PERF-02, COMPAT-02 and QUAL-01 complete on the binding battery (fresh rebuild, 0.11.0). Taylor's sitting all pass (Logic AU / Reaper VST3 mono + stereo, 13 presets kept, French read, comma kept); bank content gated (FC1 / FC2 / FP5m); `--g10` 5 / 0 first reading; Windows VST3 pluginval 10 green (CI run 44018086074). Shift-to-listen added at Taylor's request (E-listen42). Pending verify 4.2.*

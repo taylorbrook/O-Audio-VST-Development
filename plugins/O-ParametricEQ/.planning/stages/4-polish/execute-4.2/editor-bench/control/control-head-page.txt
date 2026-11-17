@@ -1,0 +1,6 @@
+FAIL E-listen42: 6/13  bad: ['(a) plain drag band 3 past the threshold: listen off during', '(a) plain drag: 0 setListenBand writes, off after', '(b) Shift-press on node 3, held, no movement: 2']
+FAIL E-listen33: 0/0
+PASS E-listen33-aria: 2/2
+['(a) plain drag band 3 past the threshold: listen off during', '(a) plain drag: 0 setListenBand writes, off after', '(b) Shift-press on node 3, held, no movement: 2', '(c) plain press + drag past the threshold: -1', '(c) Shift up while held: -1', '(d) Shift-press: 2', '(d) a move with shiftKey false: -1']
+
+[exited with code 0]

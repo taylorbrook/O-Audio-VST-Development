@@ -1,0 +1,2 @@
+run 44018086074 sha 114a8edb dispatched 2026-11-17T04:34:12Z
+windows-vst3 success, probes-macos success; pluginval 1.0.3 strictness 10 on windows-latest; log ci/run-44018086074.log

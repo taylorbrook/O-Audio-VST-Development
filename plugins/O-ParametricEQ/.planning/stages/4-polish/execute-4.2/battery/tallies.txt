@@ -1,0 +1,121 @@
+== build-harness 22:00:26
+build-harness rc 0
+== dump 22:01:15
+dump rc 0
+== sessions-vs-050 22:01:17
+sessions-vs-050 rc 0
+== designer 22:01:17
+designer rc 0
+== render 22:03:36
+render rc 0
+== params-golden 22:05:51
+params-golden rc 0
+== probe-build 22:05:51
+probe-build rc 0
+== probe-n 22:05:56
+probe-n rc 0
+== g9b 22:05:57
+g9b rc 0
+== meter-ballistics 22:06:04
+meter-ballistics rc 0
+== install 22:06:04
+install rc 0
+== diff-vst3 22:06:26
+diff-vst3 rc 0
+== diff-au 22:06:26
+diff-au rc 0
+== pluginval-vst3 22:06:29
+pluginval-vst3 rc 0
+== pluginval-au 22:06:45
+pluginval-au rc 0
+== auval 22:07:02
+auval rc 0
+== check-i18n 22:07:02
+check-i18n rc 0
+== fr-lint 22:07:04
+fr-lint rc 0
+== zh-lint 22:07:04
+zh-lint rc 0
+== ui-labels 22:07:04
+ui-labels rc 0
+== boot 22:07:20
+boot rc 0
+== pn1 22:08:09
+pn1 rc 0
+== wv2 22:08:10
+wv2 rc 0
+== render-long 22:08:10
+render-long rc 0
+== bench-build-rel 22:24:31
+bench-build-rel rc 0
+== bench-build-dbg 22:24:58
+bench-build-dbg rc 0
+== bench 22:25:05
+bench rc 0
+== g10 22:30:30
+g10 rc 0
+DONE
+
+== designer
+150 PASS, 0 FAIL, 18 INFO
+== render
+ [PASS] FC1 the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit pin dc778e7b20220d2d, table dc778e7b20220d2d
+ [PASS] FC2 each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency features 16/16 
+ [PASS] FP5m Mono Low End (C2): broadband level change (pink noise, 48 kHz, 512, last second) on mono is below stereo's by >= 0.16 dB (half the 4.1 gap 0.319); control: Air Shelf (Stereo) shows no such gap Mono Low End mono -0.7139 / stereo -0.395 dB (gap -0.3189); Air Shelf gap 0.003706 dB
+186 PASS, 0 FAIL
+== render-long
+ [PASS] FC1 the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit pin dc778e7b20220d2d, table dc778e7b20220d2d
+ [PASS] FC2 each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency features 16/16 
+ [PASS] FP5m Mono Low End (C2): broadband level change (pink noise, 48 kHz, 512, last second) on mono is below stereo's by >= 0.16 dB (half the 4.1 gap 0.319); control: Air Shelf (Stereo) shows no such gap Mono Low End mono -0.7139 / stereo -0.395 dB (gap -0.3189); Air Shelf gap 0.003706 dB
+186 PASS, 0 FAIL
+== g10
+ [PASS] G10a 24 High Cuts x 96 dB/oct, settled, 48 kHz stereo, block 512, 60 s x 3: median <= 10 % of one core 3.013 % (min 3.005, max 3.206)
+ [PASS] G10b the same 24 cuts, every frequency swept every block (X-cpu2 motion): median <= 35 % 5.525 % (min 5.52, max 5.526)
+ [PASS] G10c 0 bands enabled: median <= 0.3 % and (<= 1.5x the pass-through processor, same loop and noise copy, or <= 0.01 % above it) (amended 2026-11-16) 0.002479 % (min 0.002429, max 0.002501); pass-through 0.0004012 % (min 0.0004008, max 0.0004028); ratio 6.18x, excess 0.00208 % (floor)
+ [PASS] G10d linearity on NET costs: (G10a - G10c) <= 24 x (1 cut - G10c) x 1.15 (ARCHITECTURE's gross form passes trivially; this reading subtracts the 0-band baseline) a - c 3.011 %, 24 x (d - c) x 1.15 = 3.155 % (1 cut 0.1168 % (min 0.1159, max 0.117))
+ [INFO] G10i 24 High Shelves x 96 dB/oct, +9 dB, all sweeping (X-cpu2 motion), against the 35 % line: 27.34 % (min 27.31, max 27.5) (under)
+ [PASS] G10d0 self-check: a measured cost quadratic in the band count fails the G10d reading and passes ARCHITECTURE's gross form (the row is not vacuous) synthetic c 4.331 ms, 1 band 4.264 ms, 24 bands 6.816 ms; gross passes, G10d fails
+5 PASS, 0 FAIL
+== probe-n
+[PASS] N1e     NaN in listen's input ramp: caught at its own chunk      16 / 16  1ch blk 512 off engage: later non-finit
+[INFO] HASH    listen renders without NaN (compare across builds)       6274ff9b5b0e488a (3362400 B)
+== g9b: G9 (b) PASS
+== meter-ballistics: meter ballistics PASS
+== pn1: ALL PASS
+== wv2: windows-webview2-gate: PASS
+== check-i18n: ALL CHECKS PASS — 49 localized plugin(s)
+== ui-labels: == ALL CHECKS PASSED ==
+== fr-lint: CLEAN — exit 0
+== zh-lint: GATE PASSED — exit 0. 0 findings across 1 plugin(s).  (52 entries are at reviewed:'mt' — counted, not failed.)
+== boot:   DEAD bindings:  0  across 0 plugin(s)   — TIP_BINDINGS rows whose selector resolves to nothing, at settle
+== pluginval: SUCCESS SUCCESS 
+== auval: AU VALIDATION SUCCEEDED.
+rel-1 exit 0 lockedAfter 0
+dbg exit 0 lockedAfter 0
+dbg assertions: 0
+dbg leak lines: 0
+== rel-1.json: 3.3 rows ALL-PASS | 4.1 rows ALL-PASS | 4.2 rows ALL-PASS
+== dbg.json: 3.3 rows ALL-PASS | 4.1 rows ALL-PASS | 4.2 rows ALL-PASS
+.bank-hash
+.factory-version
+Air Shelf.json
+De-Mud.json
+Default.json
+Gentle Master Tilt.json
+Hum Notch 50 Hz.json
+Hum Notch 60 Hz.json
+Kick Tighten.json
+L-R Pair Match.json
+Mono Low End.json
+Rumble Cut.json
+Side Air.json
+Telephone.json
+Vocal Presence.json
+bank-hash 2dca9fb8ba6a7172
+factory-version 0.11.0
+json       13
+factory before 99c5df8950bff46d after 99c5df8950bff46d; user before-install none after-validators none
+/Users/taylorbrook/Library/Audio/Plug-Ins/Components/O-ParametricEQ-dev.component
+/Users/taylorbrook/Library/Audio/Plug-Ins/VST3/O-ParametricEQ-dev.vst3
+0.11.0
+22:30  up 5 days,  7:46, 1 user, load averages: 3.72 11.92 18.13

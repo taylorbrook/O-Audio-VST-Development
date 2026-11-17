@@ -1,5 +1,20 @@
 # O-ParametricEQ Changelog
 
+## [0.11.0] - 2026-11-16
+
+Stage 4, Phase 4.2 (polish validate). The hands-on pass in Logic and Reaper.
+
+### Changed
+- Listen on a node now needs Shift. Clicking or dragging a node in the display no longer solos its band. Hold Shift as you press a node, or press Shift while you hold one, to hear its band; let go of Shift or the mouse to stop. The strip's Listen button works as before. The Listen tooltip says so.
+- The French text has been read and marked as reviewed, including the new Shift-to-listen sentences. The Chinese stays a machine draft.
+- The 13 factory presets are unchanged after the listening pass.
+- Typing a comma in a host's value field still reads it as a decimal point (`0,7` is 0.7), as JUCE and the plugin's own fields do. `1,200` therefore reads 1.2.
+- Nothing audible: the audio is bit-identical to 0.10.0.
+
+### Tested
+- Logic (AU) and Reaper (VST3), on mono and stereo tracks: load, every factory preset, save and reopen the session; Reaper offline render at 96 kHz.
+- Windows: the VST3 builds with MSVC and passes pluginval at strictness 10 on windows-latest.
+
 ## [0.10.0] - 2026-11-16
 
 Stage 4, Phase 4.1 (polish build). Factory presets, host text, and the French and Chinese revision.
