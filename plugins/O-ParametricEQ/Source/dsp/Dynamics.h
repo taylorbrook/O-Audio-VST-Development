@@ -73,7 +73,25 @@
     Auto threshold (Q5): a one-pole in dB at the tick rate, tau 2 s,
     beta = 1 - exp (-K / (2 fs)). A reading at or below -80 dBFS leaves it
     frozen; the first reading above it seeds it. Unseeded, the caller's
-    offset is 0.
+    offset is 0. Taylor's call 2026-11-17 (auto fast-start): for the first
+    kAutoFastWindowSec (0.5 s) of updates after a seed the average runs at
+    kAutoFastTauSec (0.1 s), then at 2 s. The seed lands mid-attack, about
+    20 dB under the level; without the fast window the band over-acted for
+    5 - 10 s after every reset.
+
+    Click fix (Taylor's call 2026-11-17, "targeted + edit slew"):
+      - SlotBand::setDynOffset writes only the INCOMING slot during a
+        crossfade: the outgoing slot keeps its offset until it is retired
+        (then it takes the latest value). A disarm or a type switch no
+        longer moves the slot that is fading out.
+      - A placement change resets only the key filter; the envelope is kept
+        (the auto average is still reset and re-seeds at the next tick).
+      - An offset step that comes from an edit (range, threshold, Auto,
+        gain_scale, placement), an arm or a disarm is spread over
+        kDynEditSlewMs (5 ms) with a raised-cosine shape: an edit / disarm
+        moves the residual (old output - new target) to 0; an arm scales
+        the target in from 0. Detector-driven motion is never slewed. A
+        disarm still lands on exactly 0.0, then the band may sleep.
 
     Timing. The offset published at tick t reflects the input up to t - 1;
     the band then interpolates to it over the next K samples. The control
@@ -82,9 +100,10 @@
     1 ms are QUANTISED by this K grid; that is documented, not chased (no
     lookahead: latency stays 0).
 
-    Resets (Q12): reset (filter) on a type change within the gain types;
-    reset (all) on a placement change, a band going gainless, inactive or
-    bypassed (any disarm), prepare, goIdle and the non-finite path.
+    Resets (Q12, amended by the click fix): reset (filter) on a type change
+    within the gain types and on a placement change; reset (all) on a band
+    going gainless, inactive or bypassed (any disarm), prepare, goIdle and
+    the non-finite path.
 
     Standard C++17, double, allocation-free, no JUCE; every function is
     noexcept.
@@ -123,6 +142,34 @@ inline constexpr double kDynArmFloorDb = 0.01;
 
 /** Auto threshold time constant in seconds. */
 inline constexpr double kAutoTauSec = 2.0;
+
+/** Taylor's call 2026-11-17 (auto fast-start): after the average seeds, it
+    runs at kAutoFastTauSec for kAutoFastWindowSec of updates, then at
+    kAutoTauSec. The seed lands mid-attack (about 20 dB under the level); the
+    fast window catches it up in about half a second instead of 5 - 10 s. */
+inline constexpr double kAutoFastTauSec = 0.1;
+inline constexpr double kAutoFastWindowSec = 0.5;
+
+/** Taylor's call 2026-11-17 (click fix, edit slew): a step of the offset
+    that comes from an edit (range, threshold, Auto, gain_scale, placement),
+    an arm or a disarm is spread over this time with a raised-cosine shape.
+    Detector-driven motion (attack / release) is never slewed. */
+inline constexpr double kDynEditSlewMs = 5.0;
+
+/** The edit slew's length in control ticks at this rate and grid (>= 1). */
+inline int dynEditSlewTicks (double sampleRateHz, int gridSize) noexcept
+{
+    const double ticks = 0.001 * kDynEditSlewMs * sampleRateHz / static_cast<double> (gridSize < 1 ? 1 : gridSize);
+    const int n = static_cast<int> (ticks + 0.5);
+    return n < 1 ? 1 : n;
+}
+
+/** The slew's remaining share at u = ticks left / slew ticks (1 -> 1, 0 -> 0):
+    0.5 - 0.5 cos (pi u). */
+inline double dynSlewShape (double u) noexcept
+{
+    return 0.5 - 0.5 * std::cos (3.14159265358979323846 * u);
+}
 
 /** At or below this level (dBFS) the auto threshold's average is frozen. */
 inline constexpr double kAutoFreezeDbfs = -80.0;
@@ -369,13 +416,15 @@ private:
 class AutoThreshold
 {
 public:
-    /** beta = 1 - exp (-K / (kAutoTauSec fs)); unseeded. */
+    /** beta = 1 - exp (-K / (kAutoTauSec fs)), the fast-start beta with
+        kAutoFastTauSec, the fast window in updates; unseeded. */
     void prepare (double sampleRateHz, int gridSize) noexcept
     {
         const double k = static_cast<double> (gridSize < 1 ? 1 : gridSize);
-        beta = (sampleRateHz > 0.0 && std::isfinite (sampleRateHz))
-                 ? 1.0 - std::exp (-k / (kAutoTauSec * sampleRateHz))
-                 : 1.0;
+        const bool rateOk = sampleRateHz > 0.0 && std::isfinite (sampleRateHz);
+        beta = rateOk ? 1.0 - std::exp (-k / (kAutoTauSec * sampleRateHz)) : 1.0;
+        betaFast = rateOk ? 1.0 - std::exp (-k / (kAutoFastTauSec * sampleRateHz)) : 1.0;
+        fastWindow = rateOk ? static_cast<int> (kAutoFastWindowSec * sampleRateHz / k + 0.5) : 0;
         reset();
     }
 
@@ -391,6 +440,14 @@ public:
         {
             avg = levelDb;
             seeded = true;
+            fastLeft = fastWindow;
+            return;
+        }
+
+        if (fastLeft > 0)
+        {
+            --fastLeft;
+            avg += betaFast * (levelDb - avg);
             return;
         }
 
@@ -408,10 +465,14 @@ public:
     {
         seeded = false;
         avg = 0.0;
+        fastLeft = 0;
     }
 
 private:
     double beta = 1.0;
+    double betaFast = 1.0;
+    int fastWindow = 0;
+    int fastLeft = 0;
     double avg = 0.0;
     bool seeded = false;
 };

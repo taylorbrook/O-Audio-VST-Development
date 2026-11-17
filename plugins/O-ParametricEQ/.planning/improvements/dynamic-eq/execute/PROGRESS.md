@@ -371,3 +371,102 @@ G10c / G10d / G10d0 PASS; G10i 28.0 % INFO (unchanged). First measurement passed
 
 - Taylor's call on DY-xg / DY-xp (options a - c above), and on the autoseed behaviour.
 - Then W4.
+
+## Taylor calls (W2): click fix targeted + edit slew; auto fast-start, 2026-11-17
+
+Design-path changes authorised for exactly these two items. Evidence is in `w2-fix/` (battery), `w3-g10-fix/` (CPU) and `mutants-w2/` (re-run).
+
+### What changed (RESEARCH conformance)
+
+1. **Click fix (a), outgoing freeze.** Amends RESEARCH Q12 "Crossfades: both slots receive the same offset every tick".
+   - `SlotBand` keeps `dynTarget`, the latest offset.
+   - During a crossfade `setDynOffset` writes only the incoming slot. The outgoing slot keeps its offset until it is retired; `finishFade` then gives it `dynTarget`.
+   - `configure` writes `dynTarget` before `snapTo`.
+   - A never-armed band is never written: `dynTarget` stays the initialiser 0.0. DY-0 is memcmp-equal and +0.0 by bit pattern.
+2. **Click fix (b), placement change.** Amends Q12 "placement change: reset all".
+   - The key filter resets; the envelope is kept.
+   - The auto average keeps the existing rule (reset), so it re-seeds at the next tick on the kept envelope's level. No row broke on that.
+   - The step counts as an edit (slewed).
+3. **Click fix (c), edit slew.**
+   - `kDynEditSlewMs` = 5 ms, a raised cosine over `dynEditSlewTicks` (15 ticks at 48 / 96 / 192 kHz).
+   - Edits of range / gain_scale (rangeEff), threshold, Auto and placement: the residual (old output minus new target) slews to 0.
+   - Disarm: the detector and average reset at once (accepted deviation 2). The published offset then slews to exactly 0.0 (`releasing`, `beginRelease`), and the band may sleep after that (DY-s).
+   - Arm: the target is scaled in from 0 over the slew.
+   - Detector-driven motion is not slewed (DY-kgc: every tick equals the gain computer of its own level, within the deadband).
+   - Supersedes deviation 1 ("a disarm writes 0.0 once").
+4. **Auto fast-start.** Amends RESEARCH Q5.
+   - After a seed, `AutoThreshold` runs at `kAutoFastTauSec` 0.1 s for `kAutoFastWindowSec` 0.5 s of updates, then at 2 s.
+   - Frozen in silence and unseeded behaviour are unchanged. DY-auto still reads tau 2.00 s (it measures after the window).
+
+The `Dynamics.h` header comment and the `SlotBand.h` offset note are rewritten for this.
+
+### Rows
+
+- **New:**
+  - DY-xe (edit steps).
+  - DY-kgc (detector motion unslewed).
+  - DY-autoseed is now a gated row, with control DY-autoseedn.
+- **Amended:**
+  - DY-xr: the outgoing slot is frozen through the fade and reads +0.0 after it; a placement change keeps the envelope and re-seeds the average.
+  - DY-auto: a placement change re-seeds the average on the kept level.
+  - DY-s: the offset reaches +0.0 within 10 ms (the 5 ms slew).
+
+| Row | Result |
+|---|---|
+| DY-xg A -> B (Bell -> Low Cut, disarm) | **d2 1.10 / 1.18x** (was 1260 / 2070x); 1 kHz 1x |
+| DY-xp | **PASS**: d2 1.04 - 1.07x, kappa 1.06x (was 1280 - 2100x) |
+| DY-xe | **PASS**: 1 kHz kappa 1.13 - 1.85x; level within 0.1 dB; enable / bypass disarm d2 1.0 - 1.06x at both tones; hard 27.8 - 202x |
+| DY-kgc | PASS 500 / 500, worst 0.01995 dB (deadband 0.02) |
+| DY-autoseed | **PASS** 4 / 4; the re-stated average matches the engine to 1e-6 dB |
+| DY-autoseedn | control fires 4 / 4: without the fast window, 6.54 s to within 0.5 dB |
+| **DY-xg B -> A (Low Cut -> Bell, re-arm)** | **still FAIL at 50 Hz: d2 8.4x (block 32) / 36.6x (block 512)**; 1 kHz 1x |
+
+### Open: the re-arm onset (DY-xg B -> A), Taylor call
+
+What it is:
+- Not the slew and not the crossfade machinery: the figures are identical with and without the click fix (8.4 / 36.1x before).
+- The re-arm starts the detector from a reset envelope (deviation 2: any disarm resets). A 50 Hz Bell's band-pass key rings up over several ms, so the offset's 0 -> -12 onset lands 6 - 9 ms into the incoming slot's 20 ms fade-in.
+- It depends on the tone's phase, not on the block size. Aligning block-32 edits to the 512 grid reproduces 36.6x.
+
+What was tried:
+- A 20 ms arm slew (experiment only, reverted): 2.3x / 15x. It still fails, because a multiplicative ramp over a step-like target is still a step.
+- Arithmetic: any 12 dB gain motion faster than about 30 ms at full weight exceeds 2x d2 on a 50 Hz tone (the corners of the per-K-tick interpolation).
+
+Taylor's options:
+- (i) Keep the envelope across a disarm to a gainless / inactive state (amends deviation 2), so a re-arm resumes instead of re-attacking.
+- (ii) Hold the offset at 0 for an arm through a fade, then a ~30 - 40 ms raised-cosine arm ramp.
+- (iii) Accept the re-arm onset as detector motion and score DY-xg B -> A against a same-trajectory reference (as DY-k), keeping d2 <= 2x for A -> B.
+
+The same re-arm onset shows on re-enable / band un-bypass at 50 Hz: 5.9x / 24.6x, printed in DY-xe, which gates the disarm direction as specified.
+
+### DY-autoseed numbers (fast-start)
+
+Bell 1 kHz, Auto On at the average, range -12, 10 / 150 ms; the same in all 4 cases:
+- Seeded 21 dB under the closed-form level (tick 1).
+- Offset at 0.1 / 0.25 / 0.5 / 1 / 2 s: -9.21 / -2.16 / -0.84 / -0.82 / -0.80 dB; steady -0.76 dB.
+- Within 1 / 0.5 / 0.1 dB of steady after **0.28 / 0.34 / 0.49 s** (was 5.4 / 6.6 / 10.0 s).
+
+### Mutants (re-run, 24)
+
+The control fails DY-xg only. **22 / 24 caught**:
+- New: W19 (no outgoing freeze) by DY-xr, DY-xe; W20 (full reset on placement) by DY-xp, DY-xr, DY-auto; W21 (no edit slew) by DY-xe; W22 (slew applied to detector motion) by DY-kgc; W23 (fast window off) by DY-autoseed.
+- The earlier 17 re-anchored to the new code: W03 is now caught by DY-xr; the rest as before.
+- **W02a** (configure without the `dynTarget` write) is now an exact redundancy. Every path keeps an off slot's offset equal to `dynTarget`: non-fading writes go to both slots, fading writes go to the incoming one, and `finishFade` writes the retired one. The latched-request configure at a fade's end therefore already sees `dynTarget`.
+- **W18** is equivalent as argued before.
+- Source was verified unchanged after the run (`cmp`).
+
+### Gates after the Taylor calls (fresh objects, `w2-fix/`, `w3-g10-fix/`)
+
+- Build: rc 0. The harness warnings are the pre-existing ones; none in Source.
+- **Render: default 222 PASS / 1 FAIL, `--long` 222 / 1.** 197 + 26 DY rows; the one FAIL is DY-xg (the re-arm onset above).
+- Designer: 150 / 0 / 18.
+- I1 holds: sessions 16 / 16 against 0.5.0, `sessions.sha` byte-identical to `w2/`; XR-lid PASS; V1 PASS; N1e HASH `6274ff9b5b0e488a`.
+- `--g10` alone (load average 2.76 before, 3.56 after; Unreal Editor idle at about 12 %). All C3 lines PASS, the deadband stays 0.02 dB:
+
+| Mode | Median |
+|---|---|
+| G10a | 2.789 % |
+| G10b | 5.519 % |
+| G10j | 17.43 % |
+| G10k | 3.375 % |
+| G10l | 1.237 % |

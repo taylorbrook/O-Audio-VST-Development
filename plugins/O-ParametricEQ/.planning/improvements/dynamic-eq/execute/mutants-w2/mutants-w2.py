@@ -56,17 +56,14 @@ M = [
         if (! armedNow)
             bands[ub].setDynOffset (0.0 * d.detector.levelDb());
 ''', ['DY-0'], 'disarmed bands get an offset computed as 0.0 * x (-0.0): "never written" broken'),
-    ('W02a', SB, '''        slot[index].snapTo (settings, designer);
-        slot[index].reset();''', '''        {
-            const double keep = slot[index].dynOffsetDb;
-            slot[index].dynOffsetDb = 0.0;
-            slot[index].snapTo (settings, designer);
-            slot[index].dynOffsetDb = keep;
-        }
-        slot[index].reset();''', ['DY-x', 'DY-xp', 'DY-k', 'DY-kerr'],
-     'setDynOffset after configure: a configured slot is designed without the offset (it arrives at its first tick)'),
+    ('W02a', SB, '''        slot[index].dynOffsetDb = dynTarget;
+        slot[index].snapTo (settings, designer);''', '''        slot[index].snapTo (settings, designer);''', ['DY-x', 'DY-xp', 'DY-xe', 'DY-k', 'DY-kerr'],
+     'configure without the dynTarget write (a configured slot keeps a stale offset; it arrives at the first publish)'),
     ('W02b', PP, '''                for (int k = 0; k < numDyn; ++k)
                     tickDynamics (dynList[static_cast<std::size_t> (k)]);
+
+                for (int k = 0; k < numRel; ++k)
+                    tickDynamics (relList[static_cast<std::size_t> (k)]);
 
                 for (int a = 0; a < numListed; ++a)
                     bands[static_cast<std::size_t> (listed[static_cast<std::size_t> (a)])].controlTick (designer, sleepTicks);
@@ -75,28 +72,51 @@ M = [
 
                 for (int k = 0; k < numDyn; ++k)
                     tickDynamics (dynList[static_cast<std::size_t> (k)]);
+
+                for (int k = 0; k < numRel; ++k)
+                    tickDynamics (relList[static_cast<std::size_t> (k)]);
 ''', ['DY-kerr'], 'setDynOffset after the bands\' control ticks (the offset reaches the band one interval late)'),
-    ('W03', SB, '''        slot[0].dynOffsetDb = offsetDb;
-        slot[1].dynOffsetDb = offsetDb;''', '''        slot[cur].dynOffsetDb = offsetDb;''', ['DY-x'], 'setDynOffset writes the current slot only'),
+    ('W03', SB, '''        if (fading)
+        {
+            slot[1 - cur].dynOffsetDb = offsetDb;
+            return;
+        }
+
+        slot[0].dynOffsetDb = offsetDb;
+        slot[1].dynOffsetDb = offsetDb;''', '''        slot[cur].dynOffsetDb = offsetDb;''', ['DY-x', 'DY-xr'], 'setDynOffset writes the current slot only (no dynTarget path for the other)'),
+    ('W19', SB, '''        if (fading)
+        {
+            slot[1 - cur].dynOffsetDb = offsetDb;
+            return;
+        }
+''', '', ['DY-xr', 'DY-xe'], 'click fix (a) removed: the outgoing slot follows the offset during a crossfade'),
+    ('W20', PP, '''                    d.detector.reset (eq::DynReset::filter);
+                    d.autoThreshold.reset();
+                    d.editPending = true;''', '''                    d.detector.reset (eq::DynReset::all);
+                    d.autoThreshold.reset();
+                    d.editPending = true;''', ['DY-xp', 'DY-xr', 'DY-auto'], 'click fix (b) removed: a placement change resets the envelope too'),
+    ('W21', DY, '    return n < 1 ? 1 : n;', '    return 1;', ['DY-xe'], 'click fix (c) removed: no edit slew (one tick)'),
+    ('W22', PP, '''        if (d.editPending)
+        {
+            d.editPending = false;''', '''        if (true)
+        {
+            d.editPending = false;''', ['DY-kgc'], 'the edit slew applied to detector motion (restarted at every tick)'),
+    ('W23', DY, 'inline constexpr double kAutoFastWindowSec = 0.5;', 'inline constexpr double kAutoFastWindowSec = 0.0;', ['DY-autoseed'], 'auto fast-start window disabled'),
     ('W04', SB, '''            && sameValue (input.settings.gainDbEff, 0.0)
             && ! input.dynArmed;''', '''            && sameValue (input.settings.gainDbEff, 0.0);''', ['DY-s'], 'gainIsZero without ! dynArmed (a 0 dB dynamic band sleeps)'),
     ('W05', DY, 'inline constexpr double kDynKneeDb = 6.0;', 'inline constexpr double kDynKneeDb = 0.0;', ['DY-gc'], 'knee W = 0 (hard knee)'),
-    ('W06', PP, '''    const bool publish = eq::sameValue (target, 0.0)
+    ('W06', PP, '''    const bool publish = eq::sameValue (out, 0.0)
                            ? ! eq::sameValue (d.published, 0.0)
-                           : ! (std::abs (target - d.published) < eq::kDynDeadbandDb);''',
-     '''    const bool publish = ! (std::abs (target - d.published) < eq::kDynDeadbandDb);''', ['DY-nan', 'DY-s'],
+                           : ! (std::abs (out - d.published) < eq::kDynDeadbandDb);''',
+     '''    const bool publish = ! (std::abs (out - d.published) < eq::kDynDeadbandDb);''', ['DY-nan', 'DY-s'],
      'no exact-0 publish: a release ends inside the deadband, not on 0.0'),
     ('W07', DY, 'const double p = (linked && pR > pL) ? pR : pL;', 'const double p = linked ? pL + pR : pL;', ['DY-gc'], 'Stereo sum-link instead of max'),
     ('W08', PP, DET + BANDS_COMMENT + BANDS, BANDS_COMMENT + BANDS + DET, ['DY-gc'], 'detector post-EQ (runs after the bands on the segment)'),
     ('W09', DY, 'if (! (levelDb > kAutoFreezeDbfs) || ! std::isfinite (levelDb))', 'if (! std::isfinite (levelDb))', ['DY-auto'], 'auto average not frozen in silence'),
     ('W10', PP, 'const double rangeProduct = rangeRaw * dynScale;', 'const double rangeProduct = rangeRaw * 100.0;', ['DY-gs'], 'range not scaled by gain_scale'),
-    ('W11', PP, '''                if (input.placement != d.keyPlacement)
-                {
-                    d.detector.reset (eq::DynReset::all);
+    ('W11', PP, '''                    d.detector.reset (eq::DynReset::filter);
                     d.autoThreshold.reset();
-                }''', '''                if (input.placement != d.keyPlacement)
-                {
-                }''', ['DY-xr', 'DY-auto'], 'no reset on a placement change'),
+                    d.editPending = true;''', '''                    d.editPending = true;''', ['DY-xr', 'DY-auto'], 'no reset on a placement change (key filter and average kept)'),
     ('W12', PP, '''    for (std::size_t b = 0; b < desired.size(); ++b)
         desired[b] = &bands[b].getDesired();''', '''    static std::array<eq::BandInput, 24> live {};
 
@@ -108,14 +128,7 @@ M = [
     }''', ['DY-ag'], 'Auto Gain fed the live (dynamic) curve'),
     ('W13', DY, 'power += ((e > power) ? aA : aR) * (e - power);', 'power += ((e > power) ? aR : aA) * (e - power);', ['DY-ta', 'DY-tr'], 'attack and release swapped in the follower'),
     ('W14', DY, 'inline constexpr double kDynSlope = 1.0;', 'inline constexpr double kDynSlope = 0.9;', ['DY-gc'], 'slope s = 0.9 (call C1 is s = 1)'),
-    ('W15', PP, '''    if (! eq::sameValue (d.published, 0.0))
-    {
-        bands[ub].setDynOffset (0.0);
-        d.published = 0.0;
-        dynLiveDb[ub].store (0.0f, std::memory_order_relaxed);
-    }
-
-    d.detector.reset (eq::DynReset::all);''', '''    d.detector.reset (eq::DynReset::all);''', ['DY-s', 'DY-xr'], 'a disarm does not write 0.0 (deviation 1 removed: the last offset sticks)'),
+    ('W15', PP, '''    d.releasing = ! eq::sameValue (d.published, 0.0);''', '''    d.releasing = false;''', ['DY-s', 'DY-xr'], 'a disarm does not release the offset to 0.0 (the last offset sticks)'),
     ('W16', PP, '''target = eq::gainComputer (level, d.autoThreshold.average() + (d.thresholdDb + eq::kAutoRelOffsetDb), d.rangeEffDb);''',
      '''target = eq::gainComputer (level, d.autoThreshold.average() + d.thresholdDb, d.rangeEffDb);''', ['DY-auto'], 'Auto mapping without the +30 (T = avg + t)'),
     ('W17', PP, '''        if (! (std::abs (rangeEff) < eq::kDynArmFloorDb))

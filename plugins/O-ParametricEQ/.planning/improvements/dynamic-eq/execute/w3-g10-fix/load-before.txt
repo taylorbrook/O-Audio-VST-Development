@@ -1,0 +1,9 @@
+13:49  up 5 days, 23:05, 1 user, load averages: 2.76 2.31 2.98
+ %CPU COMM
+ 12.1 /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor
+  5.1 claude
+  4.6 /usr/sbin/coreaudiod
+  3.8 claude
+  3.6 /Applications/Finale.app/Contents/MacOS/Finale
+  3.1 claude
+  2.6 /Applications/Warp.app/Contents/MacOS/stable

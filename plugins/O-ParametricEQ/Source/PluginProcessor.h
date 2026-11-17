@@ -494,6 +494,21 @@ private:
         bool hasKey = false;
         eq::Type keyType = eq::Type::bell;
         eq::Placement keyPlacement = eq::Placement::stereo;
+
+        // Click fix (Taylor's call 2026-11-17): the edit slew. slewLeft ticks
+        // to go; slewFrom the residual (old output - target) of an edit or a
+        // disarm, or unused for an arm (slewArm: the target scaled in from 0).
+        // `releasing`: disarmed, its published offset still slewing to 0.0.
+        // `editPending`: an edit seen at the block start, taken at the next tick.
+        int slewLeft = 0;
+        double slewFrom = 0.0;
+        bool slewArm = false;
+        bool releasing = false;
+        bool editPending = false;
+        bool hasPrev = false;
+        double prevRangeEffDb = 0.0;
+        double prevThresholdDb = 0.0;
+        bool prevAutoOn = false;
     };
 
     /** Per band: the last raw snapshot and whether it can be trusted. An
@@ -535,8 +550,14 @@ private:
     void tickDynamics (int band) noexcept;
 
     /** dynamic-eq: the band's offset back to exactly 0.0 (written only when
-        it is not 0 already) and its detector and auto threshold reset. */
+        it is not 0 already) and its detector and auto threshold reset. At
+        once: goIdle only. */
     void releaseDynamics (int band) noexcept;
+
+    /** dynamic-eq click fix: a disarm. The detector and the auto threshold
+        reset at once; a published offset that is not 0 slews to exactly
+        0.0 over kDynEditSlewMs (tickDynamics, `releasing`). */
+    void beginRelease (int band) noexcept;
 
     /** The raw gain_scale value. */
     float readGainScaleRaw() const noexcept;
@@ -624,6 +645,9 @@ private:
     /** Consecutive control ticks at exactly 0 dB before a gain type falls
         asleep: 50 ms on the grid of this rate, from prepareToPlay. */
     int sleepTicks = 1;
+
+    /** dynamic-eq click fix: the edit slew in control ticks (dynEditSlewTicks). */
+    int dynSlewTicks = 1;
 
     /** False from prepareToPlay until the first block that gets past the
         guards: that block starts every band settled and sets the bypass

@@ -1,7 +1,7 @@
 milestone: dynamic-eq
 description: Add dynamic EQ to bell and shelf bands using the reserved hint-2 parameters (bNN_dyn_range, bNN_dyn_threshold, bNN_dyn_auto)
 created: 2026-11-17T00:00:00Z
-lastActivity: 2026-11-17T13:10:00Z
+lastActivity: 2026-11-17T14:00:00Z
 phases:
   discuss:
     status: complete
@@ -21,10 +21,10 @@ phases:
     planApproved: 2026-11-17 (invocation of /improve-milestone execute)
     wavesDone: [0, 1, 3]
     wave2TasksDone: [2.1, 2.2, 2.3, 2.4, 2.5]
-    openFindings: "DY-xg / DY-xp red (render 217 / 2): offset jumps on disarm to a gainless type and on a placement change click through the crossfade; Taylor call"
+    openFindings: "DY-xg B->A red (render 222 / 1): re-arm from a reset detector, 50 Hz onset d2 8.4x / 36.6x; Taylor call (options in PROGRESS)"
     deadbandDb: 0.02
-    g10: "G10j 17.56 %, G10k 3.415 %, G10l 1.302 % (G10a 2.796 %)"
-    taylorCalls: "S1 <=8 ULP on skewed, 2026-11-17 (supersedes <=1 ULP)"
+    g10: "G10j 17.43 %, G10k 3.375 %, G10l 1.237 % (G10a 2.789 %)"
+    taylorCalls: "S1 <=8 ULP on skewed, 2026-11-17 (supersedes <=1 ULP); click fix targeted + edit slew; auto fast-start, 2026-11-17"
   verify:
     status: pending
 baseVersion: 0.11.0

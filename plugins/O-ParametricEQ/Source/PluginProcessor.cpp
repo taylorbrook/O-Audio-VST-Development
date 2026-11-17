@@ -463,6 +463,8 @@ void OuariconParametricEQAudioProcessor::prepareToPlay (double sampleRate, int s
     // ramp table and fade length. The first block seeds it.
     listen.prepare (sampleRate, controlGrid, rampTicks);
 
+    dynSlewTicks = eq::dynEditSlewTicks (sampleRate, controlGrid);
+
     // dynamic-eq: every detector and auto threshold at rest for this rate
     // and layout, nothing armed, nothing published (band.prepare above has
     // zeroed every slot's offset).
@@ -474,6 +476,12 @@ void OuariconParametricEQAudioProcessor::prepareToPlay (double sampleRate, int s
         d.armed = false;
         d.published = 0.0;
         d.hasKey = false;
+        d.slewLeft = 0;
+        d.slewFrom = 0.0;
+        d.slewArm = false;
+        d.releasing = false;
+        d.editPending = false;
+        d.hasPrev = false;
         dynLiveDb[b].store (0.0f, std::memory_order_relaxed);
         dynArmedFlag[b].store (false, std::memory_order_relaxed);
     }
@@ -814,31 +822,82 @@ void OuariconParametricEQAudioProcessor::tickDynamics (int band) noexcept
     const auto ub = static_cast<std::size_t> (band);
     auto& d = dyn[ub];
 
-    // The level of the input up to this tick, then the auto average (frozen
-    // at or below -80 dBFS, seeded by the first reading above it).
-    const double level = d.detector.tick();
-    d.autoThreshold.update (level);
+    if (! d.armed && ! d.releasing)
+        return;
 
-    // Auto Off: T = t. Auto On: T = avg + (t + 30); unseeded, the offset is 0.
+    // A releasing (disarmed) band: target exactly 0.0, no detector.
     double target = 0.0;
 
-    if (! d.autoOn)
-        target = eq::gainComputer (level, d.thresholdDb, d.rangeEffDb);
-    else if (d.autoThreshold.isSeeded())
-        target = eq::gainComputer (level, d.autoThreshold.average() + (d.thresholdDb + eq::kAutoRelOffsetDb), d.rangeEffDb);
+    if (! d.releasing)
+    {
+        // The level of the input up to this tick, then the auto average (frozen
+        // at or below -80 dBFS, seeded by the first reading above it).
+        const double level = d.detector.tick();
+        d.autoThreshold.update (level);
+
+        // Auto Off: T = t. Auto On: T = avg + (t + 30); unseeded, the offset is 0.
+        if (! d.autoOn)
+            target = eq::gainComputer (level, d.thresholdDb, d.rangeEffDb);
+        else if (d.autoThreshold.isSeeded())
+            target = eq::gainComputer (level, d.autoThreshold.average() + (d.thresholdDb + eq::kAutoRelOffsetDb), d.rangeEffDb);
+
+        // An edit seen at the block start: its step (old output - new target)
+        // is the residual the slew takes to 0.
+        if (d.editPending)
+        {
+            d.editPending = false;
+            d.slewArm = false;
+            d.slewFrom = d.published - target;
+            d.slewLeft = eq::sameValue (d.slewFrom, 0.0) ? 0 : dynSlewTicks;
+        }
+    }
+
+    // The edit slew (click fix): edits / disarms move the residual to 0, an
+    // arm scales the target in from 0; raised cosine over dynSlewTicks. The
+    // last tick lands on the target itself. Detector motion is not slewed.
+    double out = target;
+
+    if (d.slewLeft > 0)
+    {
+        --d.slewLeft;
+
+        if (d.slewLeft > 0)
+        {
+            const double share = eq::dynSlewShape (static_cast<double> (d.slewLeft) / static_cast<double> (dynSlewTicks));
+            out = d.slewArm ? target * (1.0 - share) : target + d.slewFrom * share;
+        }
+    }
 
     // The deadband: a new offset when it moved by kDynDeadbandDb or more, or
     // when it is exactly 0 (a release that has finished) and was not.
-    const bool publish = eq::sameValue (target, 0.0)
+    const bool publish = eq::sameValue (out, 0.0)
                            ? ! eq::sameValue (d.published, 0.0)
-                           : ! (std::abs (target - d.published) < eq::kDynDeadbandDb);
+                           : ! (std::abs (out - d.published) < eq::kDynDeadbandDb);
 
-    if (! publish)
-        return;
+    if (publish)
+    {
+        bands[ub].setDynOffset (out);
+        d.published = out;
+        dynLiveDb[ub].store (static_cast<float> (out), std::memory_order_relaxed);
+    }
 
-    bands[ub].setDynOffset (target);
-    d.published = target;
-    dynLiveDb[ub].store (static_cast<float> (target), std::memory_order_relaxed);
+    if (d.releasing && d.slewLeft == 0 && eq::sameValue (d.published, 0.0))
+        d.releasing = false;
+}
+
+void OuariconParametricEQAudioProcessor::beginRelease (int band) noexcept
+{
+    auto& d = dyn[static_cast<std::size_t> (band)];
+
+    d.detector.reset (eq::DynReset::all);
+    d.autoThreshold.reset();
+    d.hasKey = false;
+    d.hasPrev = false;
+    d.editPending = false;
+    d.slewArm = false;
+    d.releasing = ! eq::sameValue (d.published, 0.0);
+    d.slewFrom = d.published;
+    d.slewLeft = d.releasing ? dynSlewTicks : 0;
 }
 
 void OuariconParametricEQAudioProcessor::releaseDynamics (int band) noexcept
@@ -856,6 +915,11 @@ void OuariconParametricEQAudioProcessor::releaseDynamics (int band) noexcept
     d.detector.reset (eq::DynReset::all);
     d.autoThreshold.reset();
     d.hasKey = false;
+    d.hasPrev = false;
+    d.editPending = false;
+    d.slewArm = false;
+    d.releasing = false;
+    d.slewLeft = 0;
 }
 
 eq::BandInput OuariconParametricEQAudioProcessor::makeInput (const BandSnapshot& snapshot) const noexcept
@@ -1132,6 +1196,10 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
     RunningList dynList {};
     int numDyn = 0;
 
+    // Click fix: the disarmed bands whose offset is still slewing to 0.0.
+    RunningList relList {};
+    int numRel = 0;
+
     // Gain scale as the band gains read it (BandParams.h step 2), for the range.
     const double dynScale = eq::detail::sanitisedValue (gainScaleRaw, eq::rawScaleDefault,
                                                         eq::rawScaleMin, eq::rawScaleMax);
@@ -1173,13 +1241,31 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
         }
 
         // Disarm (range under the floor, gainless type, inactive, band
-        // bypass): the offset back to exactly 0.0 BEFORE the request (a slot
-        // configured by it is designed without the offset), the detector and
-        // the auto average reset (Q12).
+        // bypass): the detector and the auto average reset (Q12); the
+        // published offset slews to exactly 0.0 from the next tick (click
+        // fix: during the band's crossfade only its incoming slot follows).
         if (d.armed && ! armedNow)
         {
-            releaseDynamics (b);
+            beginRelease (b);
             dynArmedFlag[ub].store (false, std::memory_order_relaxed);
+        }
+
+        // Arm: the target is scaled in over the edit slew. A re-arm while
+        // releasing slews from the offset it has reached.
+        if (armedNow && ! d.armed)
+        {
+            if (d.releasing)
+            {
+                d.releasing = false;
+                d.slewLeft = 0;
+                d.editPending = true;
+            }
+            else
+            {
+                d.slewArm = true;
+                d.slewLeft = dynSlewTicks;
+                d.editPending = false;
+            }
         }
 
         const bool armedChanged = (armedNow != d.armed);
@@ -1224,8 +1310,12 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
             {
                 if (input.placement != d.keyPlacement)
                 {
-                    d.detector.reset (eq::DynReset::all);
+                    // Click fix: the key filter only; the envelope is kept. The
+                    // auto average resets (it re-seeds at the next tick) and
+                    // the step is slewed like an edit.
+                    d.detector.reset (eq::DynReset::filter);
                     d.autoThreshold.reset();
+                    d.editPending = true;
                 }
                 else if (input.settings.type != d.keyType)
                 {
@@ -1246,8 +1336,24 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
             d.thresholdDb = eq::detail::sanitisedValue (dynNow.threshold, kDynThrDefault, kDynThrMin, kDynThrMax);
             d.autoOn = eq::detail::sanitisedToggle (dynNow.autoOn);
 
+            // An edit of range / gain_scale (rangeEff), threshold or Auto on an
+            // armed band: its step is slewed (click fix).
+            if (d.hasPrev && (! eq::sameValue (d.rangeEffDb, d.prevRangeEffDb)
+                              || ! eq::sameValue (d.thresholdDb, d.prevThresholdDb)
+                              || d.autoOn != d.prevAutoOn))
+                d.editPending = true;
+
+            d.prevRangeEffDb = d.rangeEffDb;
+            d.prevThresholdDb = d.thresholdDb;
+            d.prevAutoOn = d.autoOn;
+            d.hasPrev = true;
+
             dynList[static_cast<std::size_t> (numDyn++)] = b;
             dynArmedFlag[ub].store (true, std::memory_order_relaxed);
+        }
+        else if (d.releasing)
+        {
+            relList[static_cast<std::size_t> (numRel++)] = b;
         }
     }
 
@@ -1353,6 +1459,9 @@ void OuariconParametricEQAudioProcessor::processAudio (juce::AudioBuffer<float>&
                 // ticks read them (Dynamics.h).
                 for (int k = 0; k < numDyn; ++k)
                     tickDynamics (dynList[static_cast<std::size_t> (k)]);
+
+                for (int k = 0; k < numRel; ++k)
+                    tickDynamics (relList[static_cast<std::size_t> (k)]);
 
                 for (int a = 0; a < numListed; ++a)
                     bands[static_cast<std::size_t> (listed[static_cast<std::size_t> (a)])].controlTick (designer, sleepTicks);

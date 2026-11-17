@@ -127,12 +127,14 @@
     One place each (PLAN-2.4 R7): `fading` is set in startFade and cleared in
     stopFade; `asleep` is written in markAsleep; the latch is derived.
 
-    The dynamic offset (0.12.0, dynamic-eq). It is stored in eq::Band alone,
-    one copy per slot; this class keeps none of its own. setDynOffset writes
-    BOTH slots, an off slot included, so a slot that is configured later
-    (a structural fade, a wake, a latched request at a fade's end) is
-    designed with the live offset by snapTo, and a fade mixes two slots that
-    carry the same live gain. The processor calls it at a control tick
+    The dynamic offset (0.12.0, dynamic-eq). It is stored in eq::Band, one
+    copy per slot, plus the latest value written (dynTarget). With no fade
+    in flight setDynOffset writes BOTH slots; during a fade only the
+    INCOMING slot (click fix, Taylor's call 2026-11-17): the outgoing slot
+    keeps its offset until it is retired, then takes dynTarget. configure
+    writes dynTarget into the slot before snapTo, so a slot configured
+    later (a structural fade, a wake, a latched request) is designed with
+    the live offset. The processor calls it at a control tick
     BEFORE controlTick, and at a block start before request / startSettled;
     never for a band that is not armed (a disarmed band's offset stays the
     initialiser 0.0, so range 0 is bit-identical to 0.11.0). prepare zeroes
@@ -191,6 +193,7 @@ public:
             slot[i].reset();
             slot[i].dynOffsetDb = 0.0;
             place[i] = Placement::stereo;
+            dynTarget = 0.0;
             off[i] = true;
         }
 
@@ -433,6 +436,16 @@ public:
         band disarms. */
     void setDynOffset (double offsetDb) noexcept
     {
+        // Click fix (2026-11-17): during a crossfade only the incoming slot
+        // follows; the outgoing one keeps its offset until it is retired.
+        dynTarget = offsetDb;
+
+        if (fading)
+        {
+            slot[1 - cur].dynOffsetDb = offsetDb;
+            return;
+        }
+
         slot[0].dynOffsetDb = offsetDb;
         slot[1].dynOffsetDb = offsetDb;
     }
@@ -557,6 +570,7 @@ private:
     template <typename DesignerType>
     void configure (int index, const BandSettings& settings, Placement placement, DesignerType& designer) noexcept
     {
+        slot[index].dynOffsetDb = dynTarget;
         slot[index].snapTo (settings, designer);
         slot[index].reset();
         place[index] = placement;
@@ -649,6 +663,7 @@ private:
     void finishFade (DesignerType& designer) noexcept
     {
         retire (cur, designer);
+        slot[cur].dynOffsetDb = dynTarget;     // the frozen outgoing slot takes the latest offset
         cur = 1 - cur;
         stopFade();
     }
@@ -686,6 +701,8 @@ private:
     unsigned long latchedStarted = 0;
     unsigned long sleepCount = 0;
     unsigned long wakeCount = 0;
+
+    double dynTarget = 0.0;             // the latest setDynOffset value (0.0 until a band is armed)
 };
 
 } // namespace eq
