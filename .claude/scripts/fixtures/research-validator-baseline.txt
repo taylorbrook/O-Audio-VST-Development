@@ -1,0 +1,29 @@
+# research-validator-baseline.txt — frozen validator baseline (D-09)
+#
+# The research docs that fail .claude/hooks/validators/validate-research-frontmatter.py
+# against schema 1.1.0 today. bash .claude/scripts/check-research-corpus.sh
+# (CHECK 1) tolerates exactly these failures and no others.
+#
+# THIS LIST MAY ONLY SHRINK. Never add a path to make the corpus check pass:
+# fix the doc's frontmatter instead. CHECK 1 fails when
+#   - a doc not listed here fails the validator (new failure),
+#   - a listed doc now passes (remove it from this list),
+#   - a listed path is not on disk,
+#   - a path is listed twice, or the list is not LC_ALL=C sorted.
+# Phases 29 and 33 shrink it; Phase 33 empties it (comment lines only).
+#
+# Format: one repo-relative path per line, LC_ALL=C sorted. Lines starting
+# with # and blank lines are ignored.
+research/O-Bowed-market-research.md
+research/O-Formant-market-research.md
+research/O-Reed-market-research.md
+research/O-Wind-market-research.md
+research/bow-string-friction-models.md
+research/framework-updates-2026-07.md
+research/gain-staging-metering-loudness-textbook-research.md
+research/gain-staging-plugin-market-research.md
+research/granular-synthesis-2026-update.md
+research/o-tapestop-continuous-mode.md
+research/serum-2-feature-breakdown-competitive-analysis.md
+research/voice-synthesis-realism.md
+research/wavetable-synthesis-3d-geometry.md
