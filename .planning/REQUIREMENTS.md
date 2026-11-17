@@ -118,12 +118,67 @@ Deferred — tracked, not in this roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (filled by roadmapper) | | |
+| TOOL-01 | Phase 26 | Pending |
+| TOOL-02 | Phase 26 | Pending |
+| TOOL-03 | Phase 26 | Pending |
+| TOOL-04 | Phase 26 | Pending |
+| TOOL-05 | Phase 26 | Pending |
+| TOOL-06 | Phase 26 | Pending |
+| TOOL-07 | Phase 26 | Pending |
+| TOOL-08 | Phase 27 | Pending |
+| TOOL-09 | Phase 26 | Pending |
+| LINT-01 | Phase 27 | Pending |
+| LINT-02 | Phase 27 | Pending |
+| LINT-03 | Phase 27 | Pending |
+| LINT-04 | Phase 33 | Pending |
+| LINT-05 | Phase 33 | Pending |
+| HUB-01 | Phase 28 | Pending |
+| HUB-02 | Phase 28 | Pending |
+| HUB-03 | Phase 28 | Pending |
+| FIX-01 | Phase 29 | Pending |
+| FIX-02 | Phase 29 | Pending |
+| FIX-03 | Phase 29 | Pending |
+| FIX-04 | Phase 29 | Pending |
+| FIX-05 | Phase 29 | Pending |
+| FIX-06 | Phase 29 | Pending |
+| STAT-01 | Phase 29 | Pending |
+| STAT-02 | Phase 29 | Pending |
+| STAT-03 | Phase 29 | Pending |
+| STAT-04 | Phase 33 | Pending |
+| PROM-01 | Phase 30 | Pending |
+| PROM-02 | Phase 30 | Pending |
+| PROM-03 | Phase 30 | Pending |
+| PROM-04 | Phase 30 | Pending |
+| PROM-05 | Phase 30 | Pending |
+| PROM-06 | Phase 30 | Pending |
+| PROM-07 | Phase 30 | Pending |
+| DSP-01 | Phase 31 | Pending |
+| DSP-02 | Phase 31 | Pending |
+| DSP-03 | Phase 31 | Pending |
+| DSP-04 | Phase 31 | Pending |
+| DSP-05 | Phase 31 | Pending |
+| DSP-06 | Phase 31 | Pending |
+| DSP-07 | Phase 31 | Pending |
+| DSP-08 | Phase 31 | Pending |
+| DSP-09 | Phase 31 | Pending |
+| INFRA-01 | Phase 32 | Pending |
+| INFRA-02 | Phase 32 | Pending |
+| INFRA-03 | Phase 32 | Pending |
+| INFRA-04 | Phase 32 | Pending |
+| INFRA-05 | Phase 32 | Pending |
+| INFRA-06 | Phase 32 | Pending |
+| EDGE-01 | Phase 33 | Pending |
+| EDGE-02 | Phase 33 | Pending |
+| EDGE-03 | Phase 33 | Pending |
+| EDGE-04 | Phase 33 | Pending |
 
 **Coverage:**
 - v1 requirements: 53 total
-- Mapped to phases: 0 (pending roadmap)
+- Mapped to phases: 53 ✓
+- Unmapped: 0
+- Per phase: 26: 8, 27: 4, 28: 3, 29: 9, 30: 7, 31: 9, 32: 6, 33: 7
+- Future requirements (FUT-*): not mapped (deferred)
 
 ---
 *Requirements defined: 2026-11-17*
-*Last updated: 2026-11-17 after initial definition*
+*Last updated: 2026-11-17 after roadmap creation (Phases 26-33, 53/53 mapped)*

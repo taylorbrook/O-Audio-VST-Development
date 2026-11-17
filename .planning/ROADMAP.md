@@ -7,9 +7,20 @@
 - ✅ **v1.2 Agent Intelligence & Resource Orchestration** -- Phases 10-13 (shipped 2026-02-06)
 - ✅ **v1.3 System Modernization** -- Phases 14-17 (shipped 2026-02-10)
 - ✅ **v1.4 System Hygiene & Quality Gates** -- Phases 18-22 (shipped 2026-03-07)
-- ✅ **v1.5 Microtonal Shared Module & Suite Propagation** -- Phases 23-25 (shipped 2026-04-27) -- see [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md)
+- ✅ **v1.5 Microtonal Shared Module & Suite Propagation** -- Phases 23-25 (shipped 2026-04-27)
+- 🚧 **v1.6 Research Corpus Refresh** -- Phases 26-33 (in progress, started 2026-11-17)
+
+**Previous milestones:** summaries in [MILESTONES.md](MILESTONES.md); full phase details in `milestones/vX.Y-ROADMAP.md` (e.g. [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md)).
+
+## Overview
+
+Make `research/` trustworthy again. The research tooling has been silently broken for months (index frozen since 2026-08-20, discovery/injection crashing with `KeyError: 'stages'` since ~2026-03), so no research doc has reached a stage agent in ~8 months and ~60% of the corpus has drifted. The milestone repairs the tooling first, fencing known-wrong docs off before injection is switched back on. It then pins a report-only lint to fixture commit `8f348be1` and writes three hub docs. After that, every existing doc is corrected in one pass per file-ownership cluster while the gap docs (promotions, DSP, infra) are written concurrently as create-only work. Close-out generates 49/49 plugin coverage, makes `status` required and turns the lint strict. Docs and research tooling only: no plugin source changes. Inputs: `.planning/research/AUDIT-2026-11-17.md`, `.planning/research/SUMMARY.md` (+ STACK / FEATURES / ARCHITECTURE / PITFALLS).
 
 ## Phases
+
+**Phase Numbering:**
+- Integer phases (26, 27, ...): Planned milestone work (continues from v1.5, which ended at Phase 25)
+- Decimal phases (26.1, 26.2): Urgent insertions (marked with INSERTED)
 
 <details>
 <summary>✅ v1.0 MVP (Phases 1-7) -- SHIPPED 2026-02-01</summary>
@@ -74,7 +85,176 @@ See [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md) for full details.
 
 </details>
 
+### 🚧 v1.6 Research Corpus Refresh (In Progress)
+
+**Milestone Goal:** Make `research/` trustworthy again. Repair the broken research tooling, correct wrong code and facts, add status banners, fill the research gaps the 49 plugins depend on, and add a drift guard so the corpus cannot silently rot again.
+
+- [ ] **Phase 26: Index & Discovery Repair** - Index rebuilds completely, discovery/injection work again, schema 1.1.0, known-wrong docs fenced off with `needs-fix`, one-command corpus check
+- [ ] **Phase 27: Corpus Contract & Lint Baseline** - `research/README.md` contract plus a report-only lint (patterns, citations, staleness) proven on fixture `8f348be1`
+- [ ] **Phase 28: Hub Docs** - RT-safety traps, AGPL licensing + dependencies, host/format quirks as canonical anchored hubs
+- [ ] **Phase 29: Correction Pass by Cluster** - Every existing doc corrected in one pass per file across 6 disjoint ownership clusters (code, facts, banners, frontmatter)
+- [ ] **Phase 30: Promoted Plugin Research** - Seven plugin-proven techniques distilled into plugin-agnostic docs with `promoted_from` provenance
+- [ ] **Phase 31: DSP Technique Gap Docs** - Nine DSP technique docs covering the plugins and families with no research
+- [ ] **Phase 32: Infrastructure Docs** - CI/signing, test-gate map, preset migration, French i18n, JUCE 9/CLAP evaluation, accessibility stub
+- [ ] **Phase 33: Close-Out & Drift-Guard Enforcement** - Generated 49/49 coverage audit, `status` required, strict lint, final index, out-of-research fixes (registry.yaml last)
+
+**Execution order:** 26 → 27 → 28 → {29 ∥ 30 ∥ 31 ∥ 32} → 33. Phases 29–32 may run concurrently: 29 edits existing docs within disjoint clusters, and 30–32 only create new files.
+
+#### Milestone Rules (apply to every v1.6 phase)
+
+These constraints are part of every phase's definition of done. Plans restate the ones they touch.
+
+**Commit discipline (shared checkout, trunk-based on `main`):**
+- Re-run `git branch --show-current && git status --short` immediately before every commit. Do not rely on a snapshot taken at session start.
+- Path-scoped commits only, naming files explicitly: `git commit -- research/<file>.md .claude/scripts/<file>.py`. Never `git add -A` / `git commit -a`. Never use a directory pathspec (`research/`, `.claude/`).
+- **Never stage `.claude/` wholesale.** `.claude/agent-memory/*` holds another session's edits. `.claude/compaction-snapshot.md` and `.planning/state.json` are untracked and not ours.
+- New files must be `git add`ed explicitly, because pathspec commits skip untracked files. Confirm every new file appears in `git show --stat`.
+- `.claude/resource-index.json` and `.claude/frontmatter-issues.txt` are rewritten by the hook on every research edit. Parallel agents never stage them. The **orchestrator** regenerates them (full rescan, order-independent) and commits them **once per wave**.
+- Never commit: `modules/registry.yaml` (except EDGE-04's own commit), `plugins/O-GrainScatter/.planning/improvements/adaptive-grain-length/nielsen-dafx26.txt`, `plugins/O-GranulatorInstrument/.planning/stages/3-gui/gate-report.json`, the O-ParametricEQ dynamic-eq files, or any other `plugins/` path.
+- Before editing an existing doc, run `git log 8f348be1..HEAD -- <doc>` to detect edits by another session.
+
+**Content discipline:**
+- No plugin source changes. No renaming or moving research docs (~1,380 inbound links). Keep `research/` flat.
+- Frontmatter edits are line-level inserts, never a YAML re-dump. Additive sweeps must show zero-deletion `git diff --numstat`.
+- Bash/Python sweeps bypass the PostToolUse hooks, so **every plan ends by running the corpus-check command** (TOOL-09; Phase 27 adds the lint to it).
+- Never run `verify-freshness.py --all`. Set `last_verified` / `juce_version` only on docs actually verified this milestone.
+- Derive versions and counts from repo sources (`.github/juce-version.txt`, CMake FetchContent tags, `modules/registry.yaml`, deduplicated PLUGINS.md) and write them with an as-of date.
+- Cite memory by slug, never by absolute path. Never copy memory text verbatim. No secrets (team ID, signing identity, emails) in the public repo.
+- Re-verify every audit row before acting on it and record it as confirmed / refuted / changed. Locate text by token with a hit-count gate, not by line number.
+
+### Phase 26: Index & Discovery Repair
+**Goal**: Stage agents receive research again. The index rebuilds completely, discovery and injection return ranked results without crashing, and known-wrong docs are fenced off before injection switches back on.
+**Depends on**: Nothing (first v1.6 phase; v1.5 shipped)
+**Requirements**: TOOL-01, TOOL-02, TOOL-03, TOOL-04, TOOL-05, TOOL-06, TOOL-07, TOOL-09
+**Success Criteria** (what must be TRUE):
+  1. `inject-context.py --stage 2 --agent dsp-agent --plugin O-ParametricEQ` exits 0 with a non-empty `<research_context>` and no "Context injection failed" on stderr. `discover-resources.py --stage 2 --role dsp` no longer raises `KeyError`. A doc whose `plugins:` lists the target plugin outranks an otherwise-tied doc, and two consecutive runs return the same order.
+  2. All 17 docs in the audit's Category 1 table carry `status: needs-fix`, landed in the same commit that re-enables discovery or earlier. None appears in any discovery output. `superseded` docs are excluded, and `stale` / `historical` / `snapshot` docs rank below otherwise-equal `current` docs.
+  3. With a deliberately invalid fixture doc present, the generator skips it, names it on stderr and still writes the index. On the real tree, the indexed count equals the number of indexable `research/` docs (`i18n-zh-hans-localization` and `O-Contrabass-bass-waveguide-stability` fixed). A no-op regeneration leaves `.claude/resource-index.json` byte-identical.
+  4. Schema 1.1.0 (`status`, `superseded_by`, `stale_reason`, `plugins`, `promoted_from`, `last_verified`, `juce_version`, plus domains licensing / ci / testing / i18n / accessibility / host-quirks) is the validator's only contract. The validator exits 2 on a fixture with a bad domain, a 501-character summary and a mixed-case keyword. It accepts `type: reference` and `domain: licensing`. The generator copies the new fields into the index. Writes to `.md` files outside `<root>/research/` trigger no research hook.
+  5. `verify-freshness.py` reports 8.0.15, read from `.github/juce-version.txt`, and `--all` refuses to stamp. The single corpus-check command exits 0 on the tree and non-zero when any one of its checks is broken. It runs the validator over all docs, runs the generator with stderr visible, runs the discovery smoke test and asserts the indexed count.
+**Plans**: TBD
+**Parallelism**: Serial, single owner. Every file is shared tooling: `.claude/scripts/{generate-resource-index,discover-resources,inject-context,verify-freshness}.py`, `.claude/hooks/regenerate-manifest.py`, `.claude/hooks/validators/validate-research-frontmatter.py`, `.claude/resource-index.schema.json`. Schema, validator and generator change in the same commit.
+**Commit notes**: Name each tooling file in the pathspec. Include `.claude/settings.json` only if a hook entry actually changes. Insert the `needs-fix` flags line by line into the 17 Category 1 docs (zero-deletion numstat), in or before the discovery re-enable commit. Keep fixture docs where the generator does not scan them, so they are never indexed or committed into `research/`.
+
+### Phase 27: Corpus Contract & Lint Baseline
+**Goal**: The corpus has a written contract and a report-only drift-guard lint that provably catches the audit's known defects. Every later wave then has a trustworthy acceptance check, pinned before any positives are removed.
+**Depends on**: Phase 26 (schema 1.1.0 fields, shared parsing, corpus-check command)
+**Requirements**: TOOL-08, LINT-01, LINT-02, LINT-03
+**Success Criteria** (what must be TRUE):
+  1. `research/README.md` exists and stays out of the index. It documents the frontmatter fields and `status` values. It gives the banner template (directly under the H1, before the first `##`), the "Corrected" callout and the per-line suppression syntax (mandatory reason). It sets the citation rules: memory by slug and never absolute paths, repo paths, pin files, external URL + fetch date or `[UNVERIFIED]`. Its hub table reserves anchor IDs for the three Phase 28 hubs.
+  2. `research-lint.py` (rules as data in `research-lint-rules.yaml`), run against fixture commit `8f348be1`, reports at least the audit's known-positive count for every Category 1 pattern rule (e.g. `getLatencySamples` override, default `DryWetMixer`, default-ctor `IIR::Filter`, audio-thread `Coefficients::make*`, stock `Synthesiser`, unchunked oversampler). Each count matches an independent `git grep -c` on that commit. `--self-test` passes every rule's bad and good sample, and a suppression without a reason is itself reported as an error.
+  3. The citation checker reports all three defects in a fixture doc: a nonexistent repo path, a missing memory slug, and `umappp 3.2.0` against the 3.3.2 pin. It reports zero on a clean doc and skips the memory-slug check silently when the memory directory is absent.
+  4. The staleness rule flags a doc whose `juce_version` differs from `.github/juce-version.txt` and a doc whose `last_verified` is older than the threshold. It stays quiet on a doc verified today against 8.0.15.
+  5. A warn-only baseline lint report for HEAD is saved under `.planning/`, and the lint exits 0 in report mode. The corpus-check command now runs the lint in report mode.
+**Plans**: TBD
+**Parallelism**: The first plan fixes the suppression and anchor-ID syntax. After that, two plans may run in parallel on disjoint new files: (a) the README contract, and (b) `.claude/scripts/research-lint.py` + `research-lint-rules.yaml` + citation and staleness rules. The corpus-check update lands after (b).
+**Commit notes**: `git add` each new file explicitly (README, lint script, rules YAML, test fixtures) and confirm with `git show --stat`. Name the corpus-check script change individually.
+
+### Phase 28: Hub Docs
+**Goal**: RT-safety traps, AGPL licensing and dependencies, and host/format quirks each have one canonical, source-verified home with stable anchors. Corrections and gap docs link to it instead of re-explaining.
+**Depends on**: Phase 27 (contract, anchor scheme, citation checker, lint rule IDs)
+**Requirements**: HUB-01, HUB-02, HUB-03
+**Success Criteria** (what must be TRUE):
+  1. `research/juce8-realtime-safety-traps.md` has one anchored entry per HUB-01 trap (8 entries). Each entry has symptom, wrong, right, detection gate, per-plugin open/fixed matrix, lint regex and memory slug. Each cites the JUCE 8.0.15 symbol and file in `~/JUCE` it was verified against, noting the two NE-patched VST3 files. Every rule in `research-lint-rules.yaml` points at an existing hub anchor.
+  2. `research/agpl-licensing-dependencies.md` states the AGPL-3.0 position and PWYW context. It lists permitted dependencies: SAF per-module licences read from source headers (resolving the `saf_sofa_reader` ISC vs GPLv2 disagreement), VST3 SDK MIT, JUCE licence tiers, and Essentia/IEM as now usable. It records JUCE 8.0.16/8.0.17 as a deferred decision and labels legal conclusions as project position, not advice.
+  3. `research/host-format-quirks.md` covers Logic surround (named formats only, 7.1 device order vs buffer order), sidechain (AU unrouted key bus = silence, base-bypass leak), Dorico keyswitch / NE behaviour (including live mid-note NE dropped), VST3 nested parameter writes and AU cache behaviour. Every entry carries a memory slug or repo-path citation.
+  4. All three hubs pass the validator, citation checker and lint with 0 errors. The README hub table lists their final anchors, and the corpus-check command exits 0.
+**Plans**: TBD
+**Parallelism**: Three agents in parallel, one new hub file each. The RT-hub agent also owns the hub-anchor fields of `research-lint-rules.yaml`. Only the orchestrator edits the README hub table, after all three hubs land.
+**Commit notes**: Each agent adds and commits only its own hub file. At wave close the orchestrator commits README + rules YAML + `resource-index.json` / `frontmatter-issues.txt`. Hubs carry rules and fixes only. Evidence logs stay in memory.
+
+### Phase 29: Correction Pass by Cluster
+**Goal**: Every existing research doc tells the truth: wrong code fixed in place, facts aligned with the repo, stale and pre-build docs bannered with what actually shipped, and every doc carrying valid frontmatter. Each file gets a single pass.
+**Depends on**: Phase 27 (fixture-pinned lint baseline recorded before positives are removed), Phase 28 (hub anchors to link to)
+**Concurrency**: May run concurrently with Phases 30, 31 and 32. They only create new files and never edit existing docs.
+**Requirements**: FIX-01, FIX-02, FIX-03, FIX-04, FIX-05, FIX-06, STAT-01, STAT-02, STAT-03
+**Success Criteria** (what must be TRUE):
+  1. No doc still carries `status: needs-fix`. Every Category 1 snippet is either corrected in place under a "Corrected" callout, with a record of compiled-against-8.0.15 vs illustrative, or replaced by a pointer to shipped code (path + grep token). `research-lint.py --report` shows 0 non-allowlisted errors on every corrected doc.
+  2. Every JUCE-version, pluginval, dependency-pin, module-version and plugin-count hit is classified in the plan summaries as historical / current claim / instruction, with no bulk replace. `git diff 8f348be1 -- research | grep '^-.*8\.0\.4'` lists only lines reclassified as current claims.
+  3. All domain corrections are in place, and the citation checker is green on every touched doc:
+     - Licensing docs (flucoma, SAF, spatial, per-grain, plugin-development-without-juce, licensing-distribution) drop pre-AGPL advice and link to HUB-02 anchors.
+     - ML docs state umappp 3.3.2, ANIRA 2.1.0 FetchContent + ORT 1.19.2 with Contents/Frameworks embedding, and the real O-Texture inference path.
+     - The Dorico doc states note-expression 1.1.2 with 13 consumers and the mid-note NE limitation.
+     - Spatial docs carry the Logic 7.1 / device-order measurements and DBAP for irregular arrays.
+     - The WebView canonical example shows `withBackend(webview2)` + `withUserDataFolder()`, with the `emitEventIfBrowserIsVisible` thread-safety claim marked unverified.
+  4. Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1 and an "As built" section. `microtonality-comprehensive-database` is `superseded`, with forward links. Every market/competitor doc is `status: snapshot` with an as-of date and no new market content.
+  5. Every research doc passes the validator, including the 13 with no frontmatter and the 2 partial ones. The regenerated index covers 100% of indexable docs, and the corpus-check command exits 0.
+**Plans**: TBD
+**Parallelism**: Plan 01 writes an ownership manifest under `.planning/` that assigns every existing `research/` file to exactly one cluster. Then six agents run in parallel on disjoint clusters:
+  1. effects / latency / spectral / glitch / stutter
+  2. synthesis / physmod / wavetable / voice
+  3. platform / WebView / licensing / framework / repo-audit / i18n-zh
+  4. spatial / microtonal / Dorico, including the microtonality dedupe
+  5. ML / granular / concatenative / generative
+  6. market snapshots (date stamp + frontmatter only)
+
+  Each agent does every edit type for its own files in one pass. See-also links into another cluster's doc, or into a new gap doc, go to that cluster's link-request list under `.planning/` for Phase 33 to apply.
+**Commit notes**: Each cluster commits `git commit -- research/<named files>` with only its manifest files. Verify with `git show --stat` against the manifest. The orchestrator commits the index/issues files once per wave.
+
+### Phase 30: Promoted Plugin Research
+**Goal**: Seven techniques proven in shipped plugins exist as plugin-agnostic research docs, with traceable provenance and as-built rather than pre-build numbers.
+**Depends on**: Phase 27 (citation checker), Phase 28 (hub anchors)
+**Concurrency**: May run concurrently with Phases 29, 31 and 32 (create-only).
+**Requirements**: PROM-01, PROM-02, PROM-03, PROM-04, PROM-05, PROM-06, PROM-07
+**Success Criteria** (what must be TRUE):
+  1. Seven new docs exist: adaptive grain length, band-limited mipmap + polyphase reader, spectral diffusion freeze, audio-rate pulsar grains, generative spatial trajectories, `grain-engine` as built, and live-input + sample-based polyphonic granular. Each has `plugins:`, `status` and a `promoted_from: <path>@<sha>` for which `git cat-file -e <sha>:<path>` succeeds.
+  2. Each doc's numbers and "As built" section come from the source SUMMARY's Deviations, naming plugin + version, not from pre-build RESEARCH targets. The `grain-engine` doc records actual per-consumer adoption verified against plugin CMake/source.
+  3. The adaptive-grain-length doc cites Nielsen (DAFx26) by title, authors and DOI. `git log --all -- '*nielsen-dafx26.txt'` is empty, and no passage is copied from the paper.
+  4. No commit in this phase touches `plugins/`, so the plugin-local originals are unchanged. All seven docs pass the validator, citation checker and lint with 0 errors, and each runs 150–400 lines (hard ceiling 600).
+**Plans**: TBD
+**Parallelism**: 2–3 agents split the seven docs, e.g. granular family (PROM-01, -02, -04, -06, -07) and spectral/spatial (PROM-03, -05). Create-only: agents never edit existing docs. Cross-links go to the link-request list for Phase 33.
+**Commit notes**: `git add research/<new-file>.md` explicitly for each doc. Never stage the untracked plugin files (`nielsen-dafx26.txt`, the O-GranulatorInstrument `gate-report.json`). Read plugin-local sources at a pinned SHA. Never write back-links into `plugins/`.
+
+### Phase 31: DSP Technique Gap Docs
+**Goal**: The DSP families the suite relies on, and the plugins that have no research anywhere, get grounded technique docs distilled from shipped code, modules and memory.
+**Depends on**: Phase 27 (citation checker), Phase 28 (RT-safety and host-quirks hub anchors)
+**Concurrency**: May run concurrently with Phases 29, 30 and 32 (create-only).
+**Requirements**: DSP-01, DSP-02, DSP-03, DSP-04, DSP-05, DSP-06, DSP-07, DSP-08, DSP-09
+**Success Criteria** (what must be TRUE):
+  1. New docs cover all nine DSP topics. DSP-01 may span up to three docs (mid/side, sidechain, Linkwitz-Riley multiband). Each doc's `plugins:` names the suite plugins it covers. Together they cover O-Comp, O-MultiBandCompressor, O-AnalogEQ, O-MicrotonalSampler, O-simpleSubtractive, O-simpleAdditive, O-simpleSampler, O-simpleBeatmaker and O-simplePhysicalModelSynth.
+  2. Each doc names its repo sources (module / plugin source paths) on the first screen. The citation checker is green: every repo path resolves, every memory slug exists, every version matches its pin, and every external fact carries a URL + fetch date or `[UNVERIFIED]`.
+  3. RT traps are linked to hub anchors, not re-explained. The voice-allocation doc links the `Synthesiser` voice-steal entry and describes the WtSynthesiser port. The sidechain material links the host-format-quirks sidechain anchor. The lint reports 0 errors.
+  4. Each doc runs 150–400 lines (hard ceiling 600) and passes the validator, and the corpus-check command exits 0.
+**Plans**: TBD
+**Parallelism**: 2–3 agents by family. Create-only.
+  - dynamics / stereo / metering: DSP-01, DSP-07, DSP-08
+  - synthesis: DSP-02, DSP-03, DSP-04, DSP-09
+  - instruments / voicing: DSP-05, DSP-06
+**Commit notes**: `git add` each new doc explicitly. Do not edit existing docs. Queue see-also requests for Phase 33.
+
+### Phase 32: Infrastructure Docs
+**Goal**: Cross-cutting engineering knowledge (CI/signing, test gates, preset migration, French i18n, JUCE 9/CLAP, accessibility) lives in `research/` as a public, linkable projection of memory and the enforcing files.
+**Depends on**: Phase 26 (new `domain` values), Phase 27 (citation checker), Phase 28 (licensing and host-quirks hubs)
+**Concurrency**: May run concurrently with Phases 29, 30 and 31 (create-only).
+**Requirements**: INFRA-01, INFRA-02, INFRA-03, INFRA-04, INFRA-05, INFRA-06
+**Success Criteria** (what must be TRUE):
+  1. Six new docs exist, using the new `domain` values (ci, testing, i18n, accessibility, ...). All are indexed and pass the validator, citation checker and lint with 0 errors.
+  2. The CI/signing doc links the enforcing files (`.github/workflows/*`, CLAUDE.md, the publish skill) for tag glob, runner image, signing ladder and notary failures instead of restating their steps. A grep of the doc finds no team ID, signing identity or email address.
+  3. The test/gate methodology doc is a map in which every row is gate type → one-line rule → memory slug. Every slug resolves, and no memory paragraph is copied.
+  4. The preset/state doc covers preset-manager hooks, per-param version gates, ValueTree type loss and skew, with module/file citations. The French i18n doc covers lint, glossary and width budgets and links its zh-Hans counterpart.
+  5. The JUCE 9/CLAP doc is an evaluation only: what shipped, what is missing, migration cost and unknowns, each external fact with URL + fetch date. It recommends no migration this milestone. The accessibility doc is a bannered stub with the current state of WebView plugin editors and open questions, naming the VoiceOver/Narrator probe as the next step.
+**Plans**: TBD
+**Parallelism**: 2 agents. One writes internally sourced docs (INFRA-01..04). The other writes external-research docs (INFRA-05, INFRA-06), where web research is allowed and the output is an evaluation or stub. Create-only.
+**Commit notes**: `git add` each new doc explicitly. Do not edit existing docs. The orchestrator commits the index/issues files once per wave.
+
+### Phase 33: Close-Out & Drift-Guard Enforcement
+**Goal**: The refreshed corpus is locked in. Coverage of all 49 plugins is generated and checkable, `status` is required, the lint is strict for every touched doc, and the out-of-research pointers and memory files agree with the corpus.
+**Depends on**: Phase 29, Phase 30, Phase 31, Phase 32 (all complete)
+**Requirements**: LINT-04, LINT-05, STAT-04, EDGE-01, EDGE-02, EDGE-03, EDGE-04
+**Success Criteria** (what must be TRUE):
+  1. `generate-coverage-audit.py` regenerates `research/coverage-audit.md` with marker-fenced generated sections; hand-written parts stay byte-identical. It lists 49/49 deduplicated PLUGINS.md plugins, each mapped to ≥ 1 research doc via `plugins:`, with promoted docs reverse-linked via `promoted_from`, and it excludes itself from its own scan. `--check` exits 0 on the committed file and non-zero after a hand edit inside a fenced section.
+  2. `status` is required in the schema and validator, and 0 docs are missing it. `research-lint.py --strict` exits 0 for every doc touched since `8f348be1`. The final index regeneration gives indexed count == indexable docs, and the corpus-check command exits 0.
+  3. `troubleshooting/patterns/juce8-critical-patterns.md` has one pointer line to the RT-safety hub, with no traps copied in. The spike skill reference `.claude/skills/spike-findings-VST-development/references/vst3-note-expression-dorico.md` no longer presents the cross-block noteId map as built, and its JUCE 8.0.4 references are corrected or marked historical.
+  4. Memory files `critical_anira_dylib_distribution` (2.0.3 → 2.1.0) and `pattern_bulk_edit_crlf_universal_newline` (actual CRLF file count) are corrected in place outside git, and nothing from memory is committed.
+  5. The `modules/registry.yaml:387` patch citation (8.0.9 → the current note-expression patch) is corrected in the milestone's final commit, which contains only that file and follows a fresh `git status` / `git diff modules/registry.yaml` re-check. If another session still has the file dirty, the fix is recorded as skipped.
+**Plans**: TBD
+**Parallelism**: Serial, single owner. It touches shared files: schema, validator, lint config, `coverage-audit.md`, the README hub table and cross-cluster see-also edits. This phase also applies the queued link requests from Phases 29–32.
+**Commit notes**: Name the spike-skill file and `juce8-critical-patterns.md` individually; never stage `.claude/` wholesale. Memory edits need no commit. EDGE-04 is last and alone: `git commit -- modules/registry.yaml`, only after confirming the diff contains no foreign hunks.
+
 ## Progress
+
+**Execution Order:**
+26 → 27 → 28 → {29 ∥ 30 ∥ 31 ∥ 32} → 33. Decimal insertions run between their surrounding integers.
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -84,9 +264,17 @@ See [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md) for full details.
 | 14-17 | v1.3 | 14/14 | Complete | 2026-02-10 |
 | 18-22 | v1.4 | 13/13 | Complete | 2026-03-07 |
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
+| 26. Index & Discovery Repair | v1.6 | 0/TBD | Not started | - |
+| 27. Corpus Contract & Lint Baseline | v1.6 | 0/TBD | Not started | - |
+| 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
+| 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
+| 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
+| 31. DSP Technique Gap Docs | v1.6 | 0/TBD | Not started | - |
+| 32. Infrastructure Docs | v1.6 | 0/TBD | Not started | - |
+| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/TBD | Not started | - |
 
-**Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped.
+**Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.
 
 ---
 *Roadmap created: 2026-01-30*
-*Last updated: 2026-04-27 -- v1.5 shipped and archived*
+*Last updated: 2026-11-17 -- v1.6 Research Corpus Refresh roadmap created (Phases 26-33, 53/53 requirements mapped)*

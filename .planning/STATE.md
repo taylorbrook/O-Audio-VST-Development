@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Research Corpus Refresh
 status: planning
-last_updated: "2026-11-17T16:42:40.704Z"
+last_updated: "2026-11-17T18:00:00.000Z"
 last_activity: 2026-11-17
 progress:
-  total_phases: 0
+  total_phases: 8
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,31 +17,33 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-04-27)
+See: .planning/PROJECT.md (updated 2026-11-17)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** None — v1.5 shipped. Awaiting `/gsd-new-milestone` for v1.6.
+**Current focus:** Phase 26 — Index & Discovery Repair (v1.6 Research Corpus Refresh)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-11-17 — Milestone v1.6 started
+Phase: 26 of 33 (Index & Discovery Repair) — v1.6 phase 1 of 8, not started
+Plan: — (not planned yet)
+Status: Ready to plan
+Last activity: 2026-11-17 — v1.6 roadmap created (Phases 26-33, 53/53 requirements mapped)
+
+Progress: [░░░░░░░░░░] 0% (v1.6: 0/8 phases)
 
 ## Carry-Forward
 
 - **BL-01** (Phase 25 UAT): Retest Windows installer on non-admin Windows account with UAC elevation via separate admin credential. Persisted in `.planning/phases/25-package-docs/25-HUMAN-UAT.md`.
 
-Next: `/gsd-new-milestone` to begin v1.6 milestone planning.
+Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 
 ## Performance Metrics
 
-**Cumulative (v1.0-v1.4):**
+**Cumulative (v1.0-v1.5):**
 
-- Total phases completed: 22
-- Total plans completed: 72
-- Total requirements satisfied: 108
+- Total phases completed: 25
+- Total plans completed: 80
+- Total requirements satisfied: 141
 
 **By Milestone:**
 
@@ -52,7 +54,8 @@ Next: `/gsd-new-milestone` to begin v1.6 milestone planning.
 | v1.2 | 10-13 | 12 | 15 | 2 days |
 | v1.3 | 14-17 | 14 | 22 | 3 days |
 | v1.4 | 18-22 | 13 | 23 | 2 days |
-| v1.5 | 23-25 | TBD | 33 | in progress |
+| v1.5 | 23-25 | 16 | 33 | 4 days |
+| v1.6 | 26-33 | TBD | 53 | in progress |
 
 **v1.4 Plan Metrics:**
 
@@ -106,6 +109,15 @@ v1.5 decisions (to be logged as phase execution progresses):
 - [Phase 25]: Plan 25-03 (internal docs) complete: research/microtonal-dorico-integration.md authored as single combined developer-facing technical reference (554 lines; audience: internal-dev-only per DOCS-05; 4 H2 sections DOCS-01..04). DOCS-01 grounded in NoteExpression.h + NoteExpression_VST3.cpp (two-TU split, dispatch slots g_neUpdate/g_neQuery, applyPendingTuning composition order). DOCS-02 reframed for Path B (Library Manager Import + per-channel assignment; ~269 Hz verification). DOCS-03 covers kScoreLibrary 48-container schema requirement (v2-defect lesson; cd2c2c6 fragment), explicit-import rationale (D-01), skipped <pluginNames> rationale (D-02), kVST3NoteExpression invariant. DOCS-04 9-row symptom-cause-fix table. One Rule-3 fix (literal-grep gate compliance — Path A residue strings rephrased; semantic content preserved). 1 atomic commit 8091d64. DOCS-01..05 satisfied; all 9 Phase 25 requirements complete; phase ready for verification.
 - [quick-260904-q4j]: Z8 scoped to plain U+0020 only, so its zero stays checkable against an independent scan on the same predicate (D-02)
 - [quick-260904-q4j]: maskLatin widened on two axes with the residual blindness (Han + ASCII period + Latin, unspaced) disclosed in the file rather than left silent (D-01)
+
+v1.6 roadmap decisions (2026-11-17):
+
+- Order: 26 tooling repair → 27 contract + lint baseline → 28 hubs → {29 corrections ∥ 30 promotions ∥ 31 DSP gap docs ∥ 32 infra docs} → 33 close-out. Gap-doc phases are create-only, so they may run concurrently with the cluster correction pass.
+- `needs-fix` flags on the 17 Category 1 docs land with (or before) the discovery re-enable in Phase 26, so reactivated injection never serves known-wrong code.
+- Lint stays warn-only with a baseline (fixture `8f348be1`) until Phase 33; `status` becomes required and the lint strict only at close-out.
+- Citation checker ships in Phase 27, before any gap-doc wave.
+- All out-of-research fixes (EDGE-01..04) are in Phase 33; EDGE-04 `modules/registry.yaml:387` is the milestone's last commit, alone, or skipped if another session still has the file dirty.
+- Commit discipline for every phase: path-scoped commits naming files; never stage `.claude/` wholesale; `git add` new files explicitly; orchestrator commits `.claude/resource-index.json` + `.claude/frontmatter-issues.txt` once per wave.
 
 ### Pending Todos
 
@@ -216,13 +228,11 @@ v1.5 decisions (to be logged as phase execution progresses):
 
 ## Session Continuity
 
-Last session: 2026-11-09T18:59:48.189Z
-Stopped at: context exhaustion at 77% (2026-11-09)
+Last session: 2026-11-17
+Stopped at: v1.6 roadmap created (Phases 26-33) — awaiting user approval
 Resume file: None
 
-Next: `/clear` then `/gsd-execute-phase 25` to run Plan 25-03 (internal developer-reference notes — DOCS-01..DOCS-05). Phase 25 closes when 25-03 lands; v1.5 ship gate ready.
+Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
 
 ---
-*v1.4 shipped 2026-03-07. v1.5 Microtonal Shared Module & Suite Propagation started 2026-04-24. Running total: 5 milestones shipped, 22 phases, 64 plans, 108 requirements. v1.5 adds 3 phases (23-25) and 33 requirements.*
-
-**Planned Phase:** 24 (propagate) — 8 plans — 2026-04-26T05:25:14.989Z
+*v1.5 shipped 2026-04-27. v1.6 Research Corpus Refresh started 2026-11-17. Running total: 6 milestones shipped, 25 phases, 80 plans, 141 requirements. v1.6 adds 8 phases (26-33) and 53 requirements.*
