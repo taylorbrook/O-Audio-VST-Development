@@ -9,6 +9,7 @@ keywords:
   - microtonality
   - pad-synthesis
   - morphing
+status: needs-fix
 ---
 # Research Findings: Wavetable Synthesis for O-IntonationPad
 

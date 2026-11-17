@@ -14,6 +14,7 @@ keywords:
   - wind-instrument
   - embouchure
   - overblowing
+status: needs-fix
 ---
 
 # Flute Physical Model: JUCE 8 Implementation Research

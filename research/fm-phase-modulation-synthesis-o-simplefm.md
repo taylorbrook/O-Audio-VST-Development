@@ -21,6 +21,7 @@ keywords:
   - chowning
 stages: [0, 2]
 agents: [dsp, research]
+status: needs-fix
 ---
 
 # FM / Phase-Modulation Synthesis — Research for O-simpleFM
