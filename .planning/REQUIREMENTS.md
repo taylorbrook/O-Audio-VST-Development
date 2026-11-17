@@ -14,7 +14,7 @@
 - [x] **TOOL-03**: The frontmatter validator reads `.claude/resource-index.schema.json` as the single contract (no divergent type/keyword limits) and exits 2 so errors reach Claude; research hooks fire only on `<root>/research/` paths.
 - [x] **TOOL-04**: Schema 1.1.0 adds `status`, `superseded_by`, `stale_reason`, `plugins`, `promoted_from`, `last_verified`, `juce_version`, and extends `domain` with licensing, ci, testing, i18n, accessibility, host-quirks; generator passes the new fields through.
 - [ ] **TOOL-05**: Discovery is status-aware (excludes `superseded` and `needs-fix`, demotes `stale`/`historical`/`snapshot`) and plugin-aware (score boost when `plugins` contains the target plugin, deterministic tiebreak).
-- [ ] **TOOL-06**: `verify-freshness.py` reads the JUCE pin from `.github/juce-version.txt`; blind `--all` stamping is removed or refuses to run.
+- [x] **TOOL-06**: `verify-freshness.py` reads the JUCE pin from `.github/juce-version.txt`; blind `--all` stamping is removed or refuses to run.
 - [ ] **TOOL-07**: All audit Category 1 docs carry `status: needs-fix` before (or in the same change as) discovery is re-enabled, so known-wrong code is never injected.
 - [ ] **TOOL-08**: `research/README.md` documents the corpus contract: frontmatter fields, status values, banner template (directly under H1, before first `##`), "Corrected" callout, citation rules (memory by slug, never absolute paths), hub table.
 - [ ] **TOOL-09**: One command runs the full corpus check (validator over all docs, generator with stderr visible, discovery smoke test, indexed-count assertion) and is used as the acceptance check at the end of every plan.
@@ -123,7 +123,7 @@ Deferred — tracked, not in this roadmap.
 | TOOL-03 | Phase 26 | Complete |
 | TOOL-04 | Phase 26 | Complete |
 | TOOL-05 | Phase 26 | Pending |
-| TOOL-06 | Phase 26 | Pending |
+| TOOL-06 | Phase 26 | Complete |
 | TOOL-07 | Phase 26 | Pending |
 | TOOL-08 | Phase 27 | Pending |
 | TOOL-09 | Phase 26 | Pending |
