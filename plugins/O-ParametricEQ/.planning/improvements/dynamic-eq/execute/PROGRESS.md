@@ -470,3 +470,30 @@ The control fails DY-xg only. **22 / 24 caught**:
 | G10j | 17.43 % |
 | G10k | 3.375 % |
 | G10l | 1.237 % |
+
+### Taylor call (W2): re-arm onset scored as detector motion, 2026-11-17
+
+No DSP change. A band that arms through a crossfade (Low Cut -> Bell, re-enable, band un-bypass) starts its detector from rest, so the offset's onset during the fade-in is detector motion. It is now scored like DY-k.
+
+- **DY-xg** keeps the 2.0x d2 limit on the disarm step only (A -> B, 1.10 / 1.18x). The B -> A figures stay printed: 8.4 / 36.6x at 50 Hz.
+- **DY-xga** (new): `fadeDynRefRender`.
+  - The reference: the outgoing side is static (`refApply`, or the dry input). The incoming Bell is designed on every sample along the band's own offset trajectory (`getBandDynLiveDb`, read per K block from the onset), from rest at the fade's first sample, and mixed by `refFadeWeight`.
+  - Scope: 3 kinds x 50 Hz / 1 kHz x 8 onset phases over one 50 Hz period.
+  - Gate: local 5 ms-frame kappa <= 4.0x the reference, and <= -80 dB re peak from it.
+  - Result: **48 / 48, worst 1.01x, worst error -89.3 dB.**
+- **DY-xgan** (control): the hard step, the same trajectory with each tick's design applied at once, must read > 4.0x on every 50 Hz onset: **24 / 24, least 13.6x.**
+  - The reference fed a wrong trajectory (offset held at 0.0) reads 1.3 - 21x depending on onset phase, so it is printed, not gated.
+  - At 1 kHz the onset is invisible against a static fade (about 1x either way), so the control is the 50 Hz set.
+- DY-xe's re-enable / un-bypass onsets (5.9 / 24.6x d2 at 50 Hz) are covered by DY-xga. DY-xe keeps gating the disarm direction.
+
+### Hands-on list (from W2)
+
+- The 50 Hz **range / threshold edit steps** read **4 - 66x d2** against the held renders: range -12 <> 0 is 21 - 66x, threshold -30 <> -10 is 3.7 - 5.1x. They are **ungated by spec**: DY-xe scores edits by local kappa at 1 kHz (1.5 - 1.9x). This is a 5 ms raised-cosine move of up to 12 dB on a low tone. Listen for it on bass material when automating range or threshold.
+- Auto Threshold after a reset: now within 0.5 dB of steady after 0.34 s. Check the feel on vocals (De-ess) at transport start.
+
+### Gates after the re-arm call (fresh objects, `w2-rearm/`)
+
+- **Render: default 225 PASS / 0 FAIL, `--long` 225 / 0.** That is 197 + 28 DY rows.
+- Designer: 150 / 0 / 18.
+- I1 holds: sessions 16 / 16 against 0.5.0, `sessions.sha` byte-identical to `w2/`; XR-lid PASS; V1 PASS; N1e HASH `6274ff9b5b0e488a`.
+- No DSP change since `c70d8665`, so the G10 readings in `w3-g10-fix/` stand.

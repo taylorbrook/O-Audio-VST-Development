@@ -413,7 +413,9 @@
       DY-x / DY-xg / DY-xp  step rows with dynamics active: within the gain types / to a
               gainless type / placement; DY-xr the Q12 resets + the outgoing-slot freeze
               through the hooks; DY-xe edit steps (range, threshold, enable, band bypass;
-              click fix "targeted + edit slew", Taylor's call 2026-11-17)
+              click fix "targeted + edit slew", Taylor's call 2026-11-17); DY-xga the re-arm
+              onsets (Low Cut -> Bell, re-enable, un-bypass) scored as detector motion against
+              fadeDynRefRender (kappa <= 4.0x, <= -80 dB), DY-xgan the hard-step control
       DY-s    wake / sleep counts of a 0 dB dynamic band
       DY-nan, DY-blk, DY-ag, DY-a / DY-an
 
@@ -20830,7 +20832,11 @@ namespace
             const juce::String name = fmtG (tones[j.tone], 4) + " Hz, block " + juce::String (j.block);
             const double rd = ratioOf (q.dEng, q.dHeld), rk = ratioOf (q.kEng, q.kHeld), rh = ratioOf (q.dHard, q.dHeld);
 
-            d2[ri].check (q.valid && rd <= 2.0, name + ": d2 " + fmtG (rd, 3) + "x");
+            // DY-xg (Taylor's call 2026-11-17): the disarm step (A -> B) keeps the
+            // 2.0x d2 limit; the re-arm onset (B -> A) is detector motion, scored
+            // against a same-trajectory reference in DY-xga.
+            const double rdGated = ri == 0 ? ratioOf (q.dAB, q.dHeld) : rd;
+            d2[ri].check (q.valid && rdGated <= 2.0, name + ": d2 " + fmtG (rdGated, 3) + "x" + (ri == 0 ? " (disarm step)" : ""));
 
             if (j.tone == 1)
             {
@@ -20848,7 +20854,7 @@ namespace
 
         const char* const xNames[3] =
         {
-            "DY-xg  dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 <> Low Cut (a gainless type: the outgoing slot frozen, the release slewed; re-arm from a reset detector)",
+            "DY-xg  dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 <> Low Cut (a gainless type: the outgoing slot frozen, the release slewed; (a) is the disarm step A -> B: the re-arm onset is DY-xga)",
             "DY-x   dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 <> High Shelf +6 (within the gain types: the key filter resets, the envelope is kept)",
             "DY-xp  dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 Stereo <> Mid (a placement change resets the key filter; the envelope is kept)"
         };
@@ -21097,6 +21103,234 @@ namespace
              "DY-xe  edit steps under a tone on a settled dynamic Bell +6 (range -12 <> 0, threshold -30 <> -10, enable, band bypass), 50 Hz / 1 kHz x blocks 32 / 512: 1 kHz local kappa <= 2.5x held, level within 0.1 dB 60 - 95 ms after each step; the enable / bypass disarm step d2 <= 2.0x at both tones; hard control (the offset step at once / hardStepRender) >= 10x at 1 kHz, block 512",
              "kappa " + kap.detail() + "; d2 " + d2.detail() + "; level " + lvl.detail() + "; hard " + hard.detail() + "; stimulus " + live.detail());
         info ("DY-xe readings: " + fig);
+    }
+
+    //==========================================================================
+    // DY-xga: the re-arm onset scored as detector motion (Taylor's call
+    // 2026-11-17). A band that arms through a crossfade (Low Cut -> Bell,
+    // re-enable, band un-bypass) starts its detector from rest; the onset of
+    // its offset during the 20 ms fade-in is detector motion. It is scored
+    // like DY-k: against fadeDynRefRender, the outgoing side static (or the
+    // dry input) and the incoming Bell designed on every sample along the
+    // band's own offset trajectory, mixed by the re-stated fade weight.
+    //==========================================================================
+    /** fadeRefRender's outgoing chain (static, from sample 0) and an incoming
+        chain from rest at fadeStart, designed on every sample along
+        `trajectory` (one value per tick from fadeStart; the configured value
+        before it is 0.0, the dynRefRender convention), mixed by
+        refFadeWeight over fadeLength. hard: each tick's design at once. */
+    std::array<std::vector<double>, 2> fadeDynRefRender (const std::vector<double>& inL, const std::vector<double>& inR, double rate, int grid,
+                                                         const eq::BandInput& from, const eq::BandInput& to, const std::vector<double>& trajectory,
+                                                         size_t fadeStart, int fadeLength, bool hard)
+    {
+        if (inL.size() != inR.size() || trajectory.empty() || grid < 1)
+            return {};
+
+        const auto designer = designerFor (rate);
+        auto outgoing = std::make_unique<RefChain>();
+        auto incoming = std::make_unique<RefChain>();
+        prepareRefChain (*outgoing, *designer, from);
+
+        std::array<std::vector<double>, 2> out { std::vector<double> (inL.size(), 0.0), std::vector<double> (inL.size(), 0.0) };
+        double designed = std::numeric_limits<double>::quiet_NaN();
+        const auto offsetAt = [&trajectory] (size_t t) { return trajectory[std::min (t, trajectory.size() - 1)]; };
+
+        for (size_t i = 0; i < inL.size(); ++i)
+        {
+            double al = 0.0, ar = 0.0;
+            refApply (*outgoing, from, true, inL[i], inR[i], al, ar);
+
+            if (i < fadeStart)
+            {
+                out[0][i] = al;
+                out[1][i] = ar;
+                continue;
+            }
+
+            const size_t n = i - fadeStart;
+            const size_t t = n / (size_t) grid;
+            const int j = (int) (n % (size_t) grid);
+            const double oCur = offsetAt (t), oPrev = t == 0 ? 0.0 : offsetAt (t - 1);
+            const double gCur = dyGain (to.settings.gainDbEff, oCur), gPrev = dyGain (to.settings.gainDbEff, oPrev);
+            double g = gCur;
+
+            if (! hard && ! (oCur == oPrev) && j < grid - 1)
+                g = gPrev + (double) (j + 1) / (double) grid * (gCur - gPrev);
+
+            if (! (g == designed))
+            {
+                eq::BandSettings st = to.settings;
+                st.gainDbEff = g;
+                eq::BandDesign d {};
+                designer->design (st, d);
+                incoming->numSections = juce::jlimit (0, (int) eq::maxSections, d.numSections);
+
+                for (int k = 0; k < incoming->numSections; ++k)
+                    incoming->runtime[k] = eq::toRuntime (d.params[(size_t) k]);
+
+                designed = g;
+            }
+
+            double bl = 0.0, br = 0.0;
+            refApply (*incoming, to, true, inL[i], inR[i], bl, br);
+
+            if (n < (size_t) fadeLength)
+            {
+                const double w = refFadeWeight ((int) n, fadeLength);
+                out[0][i] = al + w * (bl - al);
+                out[1][i] = ar + w * (br - ar);
+            }
+            else
+            {
+                out[0][i] = bl;
+                out[1][i] = br;
+            }
+        }
+
+        return out;
+    }
+
+    struct DyRearmReading
+    {
+        bool valid = false;
+        double kEng = 0.0, kRef = 0.0, kWrong = 0.0, kHard = 0.0, errDb = 0.0, offSpan = 0.0;
+    };
+
+    /** kind 0: Low Cut -> Bell; 1: band enabled off -> on; 2: band bypass on ->
+        off. The band starts in the gainless / inactive state (never armed:
+        the state a re-arm finds once its release has ended: detector at rest,
+        offset 0.0) and arms once at onset (a tick, blocks of K). */
+    DyRearmReading dyRearmRun (Processor& p, int kind, double tone, int onset)
+    {
+        const double rate = kStepRate;
+        const int grid = harnessGrid (rate);
+        const int length = onset + (int) std::lround (0.25 * rate);
+        const auto input = stepStimulus (tone, rate, length);
+
+        const DynSet dyn = dynSet (-12.0f, -30.0f, false, 10.0f, 150.0f);
+        DyXCfg armed { makeSpec (kBell, (float) tone, 6.0f, 1.0f, 1, kStereo), dyn };
+        DyXCfg before = armed;
+
+        if (kind == 0)
+            before.spec = makeSpec (kLowCut, (float) tone, 0.0f, 1.0f, 3, kStereo);
+        else if (kind == 1)
+            before.enabled = false;
+        else
+            before.bandBypass = true;
+
+        const Handles h = handlesOf (p);
+        const DynHandleSet dh = dynHandlesOf (p);
+        dyClear (h, dh);
+        storeDyX (h, dh, before);
+
+        std::vector<double> trajectory;
+        const auto output = renderWith (p, input, rate, grid, [grid] (int, int) { return grid; },
+                                        [&] (BlockInfo& current)
+                                        {
+                                            if (current.position > onset)
+                                                trajectory.push_back ((double) p.getBandDynLiveDb (0));
+
+                                            storeDyX (h, dh, current.position >= onset ? armed : before);
+                                        });
+        trajectory.push_back ((double) p.getBandDynLiveDb (0));
+        p.releaseResources();
+
+        eq::BandInput from = eq::makeBandInput (rawBandSpec (before.spec, before.enabled), 100.0f, 0.0);
+        from.active = from.active && ! before.bandBypass;
+        const eq::BandInput to = eq::makeBandInput (rawBandSpec (armed.spec), 100.0f, 0.0);
+        const auto inL = widened (input, 0), inR = widened (input, 1);
+        const int fade = refFadeLength (rate);
+
+        const auto ref = fadeDynRefRender (inL, inR, rate, grid, from, to, trajectory, (size_t) onset, fade, false);
+        const auto hard = fadeDynRefRender (inL, inR, rate, grid, from, to, trajectory, (size_t) onset, fade, true);
+        const auto wrong = fadeDynRefRender (inL, inR, rate, grid, from, to, std::vector<double> (trajectory.size(), 0.0), (size_t) onset, fade, false);
+
+        DyRearmReading q;
+
+        if (ref[0].size() != (size_t) length || hard[0].size() != (size_t) length || wrong[0].size() != (size_t) length)
+            return q;
+
+        const auto a = (size_t) std::max (1, onset - (int) std::lround (0.05 * rate));
+        const auto kOf = [&] (const std::vector<double>& l, const std::vector<double>& r)
+        {
+            return std::max (localKappa (l, rate, a, l.size()), localKappa (r, rate, a, r.size()));
+        };
+
+        q.kEng = kOf (widened (output, 0), widened (output, 1));
+        q.kRef = kOf (ref[0], ref[1]);
+        q.kHard = kOf (hard[0], hard[1]);
+        q.kWrong = kOf (wrong[0], wrong[1]);
+        q.errDb = errorReDb (output, ref, (int) a, length);
+        q.offSpan = std::abs (*std::min_element (trajectory.begin(), trajectory.end()));
+        q.valid = allFinite (output) && q.kRef > 0.0 && q.kWrong > 0.0;
+        return q;
+    }
+
+    void dyRearmRows()
+    {
+        struct Job { int kind, tone, phase; };
+        std::vector<Job> jobs;
+        const double tones[2] = { 50.0, 1000.0 };
+        const char* const kinds[3] = { "Low Cut -> Bell", "re-enable", "un-bypass" };
+
+        for (int kind = 0; kind < 3; ++kind)
+            for (int t = 0; t < 2; ++t)
+                for (int phase = 0; phase < 8; ++phase)
+                    jobs.push_back ({ kind, t, phase });
+
+        const int workers = workerCount ((int) jobs.size());
+        std::vector<std::unique_ptr<Processor>> pool;
+
+        for (int w = 0; w < workers; ++w)
+            pool.push_back (dyMake (2));
+
+        std::vector<DyRearmReading> readings (jobs.size());
+        parallelForWorkers ((int) jobs.size(), workers, [&] (int i, int w)
+        {
+            const auto& j = jobs[(size_t) i];
+            const int grid = harnessGrid (kStepRate);
+            // 8 onset phases over one 50 Hz period, on the tick grid.
+            const int onset = ((int) std::lround ((0.5 + (double) j.phase * 0.0025) * kStepRate) / grid) * grid;
+            readings[(size_t) i] = dyRearmRun (*pool[(size_t) w], j.kind, tones[j.tone], onset);
+        });
+
+        Tally k, control, live;
+        double worst = 0.0, leastWrong = 1.0e300, worstErr = -400.0;
+        juce::String fig;
+
+        for (size_t i = 0; i < jobs.size(); ++i)
+        {
+            const auto& j = jobs[i];
+            const auto& q = readings[i];
+            const juce::String name = juce::String (kinds[j.kind]) + ", " + fmtG (tones[j.tone], 4) + " Hz, phase " + juce::String (j.phase);
+            const double r = ratioOf (q.kEng, q.kRef), rw = ratioOf (q.kEng, q.kWrong), rh = ratioOf (q.kHard, q.kRef);
+
+            k.check (q.valid && r <= 4.0 && q.errDb <= -80.0, name + ": " + fmtG (r, 3) + "x, error " + fmtG (q.errDb, 3) + " dB");
+            live.check (q.offSpan >= 11.0, name + ": offset reached " + fmtG (q.offSpan, 4) + " dB");
+            worst = std::max (worst, std::isfinite (r) ? r : 1.0e9);
+            worstErr = std::max (worstErr, std::isfinite (q.errDb) ? q.errDb : 1.0e9);
+
+            // The control: the hard step (each tick's design applied at once, the
+            // same trajectory) must miss the 4.0x line at 50 Hz, where the onset
+            // moves the gain within the fade. (The reference fed a wrong
+            // trajectory, the offset held at 0.0, is printed: it reads 1.3 - 21x,
+            // by onset phase, so it is not a control on every reading.)
+            if (j.tone == 0)
+            {
+                control.check (rh > 4.0, name + ": hard step " + fmtG (rh, 3) + "x");
+                leastWrong = std::min (leastWrong, rh);
+            }
+
+            fig += (fig.isEmpty() ? "" : "; ") + name + " " + fmtG (r, 3) + "x (wrong " + fmtG (rw, 3) + "x, hard " + fmtG (rh, 3) + "x, err " + fmtG (q.errDb, 3) + " dB)";
+        }
+
+        row (k.bad == 0 && live.bad == 0 && k.total == 48,
+             "DY-xga re-arm onsets (Low Cut -> Bell, re-enable, un-bypass; Bell +6, range -12, thr -30, 10 / 150 ms) x 50 Hz / 1 kHz x 8 onset phases: local 5 ms-frame kappa <= 4.0x fadeDynRefRender fed the band's own offset trajectory, and <= -80 dB re peak from it (detector motion, Taylor's call 2026-11-17)",
+             k.detail() + "; worst " + fmtG (worst, 3) + "x; worst error " + fmtG (worstErr, 4) + " dB re peak; stimulus " + live.detail());
+        row (control.bad == 0 && control.total == 24,
+             "DY-xgan the hard-step control (the same trajectory, each tick's design at once, no interpolation) reads > 4.0x on every 50 Hz onset (control fires)",
+             control.detail() + "; least " + fmtG (leastWrong, 3) + "x");
+        info ("DY-xga readings: " + fig);
     }
 
     //==========================================================================
@@ -21543,6 +21777,7 @@ namespace
         dyModulationRows();
         dyStructuralRows();
         dyEditRows();
+        dyRearmRows();
         dySleepRows();
         dyRobustnessRows();
     }

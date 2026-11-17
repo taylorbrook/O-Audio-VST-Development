@@ -153,7 +153,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - **DY-ag:** AG target unchanged by detector motion.
 - **DY-a:** malloc_logger window, 0 allocations, planted control counted.
 - `--g10` modes **G10j / G10k / G10l** are added. They are not run in the default battery.
-**Verification:** [ ] Render 186 + new rows / 0 FAIL, default and `--long` (OPEN: 222 / 1 after Taylor's click-fix call, DY-xg re-arm onset at 50 Hz; see PROGRESS "Taylor calls (W2)"). [x] Every row's control fails as designed (`pattern_gate_stimulus_below_threshold_is_vacuous`).
+**Verification:** [x] Render 186 + new rows / 0 FAIL, default and `--long` (after Taylor's W2 calls; see PROGRESS "Taylor calls (W2)"). [x] Every row's control fails as designed (`pattern_gate_stimulus_below_threshold_is_vacuous`).
 **Dependencies:** 2.3 · **Effort:** Large
 
 #### Task 2.5: DSP mutants
