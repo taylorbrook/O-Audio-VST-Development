@@ -3,8 +3,8 @@
 # check-research-corpus.sh — research corpus gate (D-13, TOOL-09)
 #
 # Usage:
-#   bash .claude/scripts/check-research-corpus.sh              # run every check
-#   bash .claude/scripts/check-research-corpus.sh --self-test  # reserved (Plan 26-07)
+#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-9 (~5 s)
+#   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~1 min)
 #
 # WHAT THIS GATE CLAIMS
 #   CHECK 1 (validator baseline): every non-README research/**/*.md is run
@@ -41,6 +41,22 @@
 #     rank-a-untagged, rank-0-snapshot; injection (--root) shows
 #     [SNAPSHOT 2026-03], puts fixture B before fixture A, and never mentions
 #     fixture C (needs-fix) or fixture D (superseded).
+#
+# SELF-TEST (--self-test)
+#   Proves every CHECK above can go red (Pitfall 5: a gate that cannot fail
+#   reads the same as a clean corpus). For each case it copies the inputs this
+#   script reads into a fresh tree under its own mktemp directory, applies one
+#   single-point mutation there, and runs this script's default mode on the
+#   copy. S0 is the unmutated positive control and must exit 0, or the run is
+#   SELF-TEST INVALID. S1-S11 must each exit non-zero AND print their CHECK
+#   label on stderr. A mutation token must match exactly once in its copy, or
+#   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
+#   target must resolve under the self-test root, or the run aborts. The real
+#   tree is never mutated. Exit 0 only if S0 passes and S1-S11 are all caught.
+#   Report lines: 'S<n> <CHECK label>: caught' / 'NOT CAUGHT' /
+#   'MUTATION NOT APPLIED'.
+#   RULE: a new CHECK (Phase 27's lint included) must add a self-test case
+#   that turns it red, and a changed mutation token must be updated here.
 #
 # WHAT THIS GATE DOES NOT CLAIM
 #   * It says nothing about whether a doc's CONTENT is correct. Frontmatter
@@ -85,12 +101,11 @@ usage() {
     sed -n '3,7p' "$0" | sed 's/^# \{0,1\}//'
 }
 
+MODE=check
 case "${1:-}" in
     "") ;;
     -h|--help) usage; exit 0 ;;
-    --self-test)
-        echo -e "${RED}${TAG} --self-test is not implemented yet (Plan 26-07).${NC}" >&2
-        exit 1 ;;
+    --self-test) MODE=selftest ;;
     *) usage >&2; die "unknown argument: $1" ;;
 esac
 
@@ -103,8 +118,12 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -f "$BASELINE" ] || die "baseline not found: .claude/scripts/fixtures/research-validator-baseline.txt"
 
 WORK="$(mktemp -d)"
+ST_ROOT=""
 cleanup() {
     rm -rf "$WORK"
+    if [ -n "$ST_ROOT" ]; then
+        rm -rf "$ST_ROOT"
+    fi
 }
 trap cleanup EXIT
 
@@ -122,6 +141,200 @@ indent_list() {
         echo "    (none)"
     fi
 }
+
+# ------------------------------------------------------------------------------
+# --self-test: negative controls for CHECKs 1-9
+# ------------------------------------------------------------------------------
+# Abort unless the write target $1 resolves (physically) under $ST_ROOT.
+st_guard() {
+    local target="$1" dir
+    dir="$(cd "$(dirname "$target")" 2>/dev/null && pwd -P)" \
+        || die "self-test: cannot resolve the directory of $target"
+    case "$dir/" in
+        "$ST_ROOT"/*) ;;
+        *) die "self-test: refusing to write outside the self-test root ($ST_ROOT): $target" ;;
+    esac
+}
+
+# Copy every input this script reads into DEST (relative paths preserved).
+build_tree() {
+    local dest="$1" f
+    st_guard "$dest"
+    mkdir -p "$dest/.claude/scripts" "$dest/.claude/hooks/validators" "$dest/troubleshooting/patterns" || return 1
+    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh; do
+        cp "$REPO_ROOT/.claude/scripts/$f" "$dest/.claude/scripts/$f" || return 1
+    done
+    cp -R "$REPO_ROOT/.claude/scripts/fixtures" "$dest/.claude/scripts/fixtures" || return 1
+    cp "$REPO_ROOT/$VALIDATOR" "$dest/$VALIDATOR" || return 1
+    for f in resource-index.schema.json resource-index.json frontmatter-issues.txt; do
+        if [ -f "$REPO_ROOT/.claude/$f" ]; then
+            cp "$REPO_ROOT/.claude/$f" "$dest/.claude/$f" || return 1
+        fi
+    done
+    cp -R "$REPO_ROOT/research" "$dest/research" || return 1
+    for f in 1 2 3; do
+        cp "$REPO_ROOT/troubleshooting/patterns/stage-$f-patterns.md" "$dest/troubleshooting/patterns/" || return 1
+    done
+}
+
+# Replace MUT_OLD with MUT_NEW (env vars, so tokens need no shell quoting) in
+# FILE. The token must occur exactly once; bytes are otherwise preserved.
+mutate() {
+    local file="$1"
+    st_guard "$file"
+    if [ -L "$file" ]; then
+        die "self-test: refusing to mutate a symlink: $file"
+    fi
+    if [ ! -f "$file" ]; then
+        echo "    target not found: $file" >&2
+        return 1
+    fi
+    MUT_OLD="${MUT_OLD:-}" MUT_NEW="${MUT_NEW:-}" python3 - "$file" <<'PY'
+import os, sys
+path, old, new = sys.argv[1], os.environ["MUT_OLD"], os.environ["MUT_NEW"]
+with open(path, encoding="utf-8", newline="") as f:
+    text = f.read()
+n = text.count(old) if old else 0
+if n != 1:
+    print(f"    token {old!r} occurs {n} time(s) in {path}, expected exactly 1", file=sys.stderr)
+    sys.exit(1)
+with open(path, "w", encoding="utf-8", newline="") as f:
+    f.write(text.replace(old, new))
+PY
+}
+
+# Apply case ID's single-point mutation to the tree T.
+apply_mutation() {
+    local id="$1" t="$2" b
+    case "$id" in
+        S1) # a new failing doc in research/
+            st_guard "$t/research/selftest-invalid.md"
+            cp "$t/$FIXTURES/invalid-multi.md" "$t/research/selftest-invalid.md" ;;
+        S2) # a passing doc added to the baseline (first in LC_ALL=C order)
+            b="$t/.claude/scripts/fixtures/research-validator-baseline.txt"
+            st_guard "$b"
+            python3 - "$t" "$b" <<'PY'
+import os, sys
+root, base = sys.argv[1], sys.argv[2]
+with open(base, encoding="utf-8", newline="") as f:
+    lines = f.read().replace("\r", "").split("\n")
+head = [l for l in lines if not l.strip() or l.lstrip().startswith("#")]
+entries = [l for l in lines if l.strip() and not l.lstrip().startswith("#")]
+disk = []
+for d, _, files in os.walk(os.path.join(root, "research")):
+    for n in files:
+        if n.endswith(".md") and n != "README.md":
+            disk.append(os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/"))
+passing = sorted(set(disk) - set(entries), key=lambda s: s.encode("utf-8"))
+if not passing:
+    print("    no passing doc to add to the baseline", file=sys.stderr)
+    sys.exit(1)
+entries.append(passing[0])
+entries.sort(key=lambda s: s.encode("utf-8"))
+head = [l for l in head if l.strip()]
+with open(base, "w", encoding="utf-8", newline="") as f:
+    f.write("\n".join(head + entries) + "\n")
+print(f"    added {passing[0]}")
+PY
+            ;;
+        S3) MUT_OLD='EXIT_INVALID = 2' MUT_NEW='EXIT_INVALID = 0' \
+                mutate "$t/$VALIDATOR" ;;
+        S4) MUT_OLD='documents.append(entry)' MUT_NEW='pass' \
+                mutate "$t/$GENERATOR" ;;
+        S5) MUT_OLD='skipped.append((rel_path, reason))' MUT_NEW='sys.exit(3)' \
+                mutate "$t/$GENERATOR" ;;
+        S6) MUT_OLD='if index_unchanged(' MUT_NEW='if False and index_unchanged(' \
+                mutate "$t/$GENERATOR" ;;
+        S7) MUT_OLD='doc.get("stages", [])' MUT_NEW='doc["stages"]' \
+                mutate "$t/.claude/scripts/discover-resources.py" ;;
+        S8) MUT_OLD='STATUS_EXCLUDE = frozenset({"needs-fix", "superseded"})' MUT_NEW='STATUS_EXCLUDE = frozenset()' \
+                mutate "$t/.claude/scripts/discover-resources.py" ;;
+        S9) MUT_OLD='results.sort(key=result_sort_key)' MUT_NEW='results.sort(key=result_sort_key); __import__("random").shuffle(results)' \
+                mutate "$t/.claude/scripts/discover-resources.py" ;;
+        S10) MUT_OLD='WEIGHT_PLUGIN = 0.3' MUT_NEW='WEIGHT_PLUGIN = 0.0' \
+                mutate "$t/.claude/scripts/discover-resources.py" ;;
+        S11) MUT_OLD='def status_tag(result):' MUT_NEW=$'def status_tag(result):\n    return ""' \
+                mutate "$t/.claude/scripts/inject-context.py" ;;
+        *) echo "    unknown self-test case $id" >&2; return 1 ;;
+    esac
+}
+
+ST_CAUGHT=0
+ST_BAD=0
+
+# Build a fresh tree for case ID, mutate it (except S0), run the default mode
+# on the copy, and record whether LABEL turned red.
+run_case() {
+    local id="$1" label="$2" t="$ST_ROOT/$1" rc=0
+    if ! build_tree "$t"; then
+        echo "$id $label: MUTATION NOT APPLIED (tree copy failed)"
+        ST_BAD=$((ST_BAD + 1))
+        return 0
+    fi
+    if [ "$id" != "S0" ] && ! apply_mutation "$id" "$t"; then
+        echo "$id $label: MUTATION NOT APPLIED"
+        ST_BAD=$((ST_BAD + 1))
+        rm -rf "$t"
+        return 0
+    fi
+    (cd "$t" && bash "$t/.claude/scripts/check-research-corpus.sh" < /dev/null > "$ST_ROOT/$id.out" 2> "$ST_ROOT/$id.err") || rc=$?
+    rm -rf "$t"
+    if [ "$id" = "S0" ]; then
+        if [ "$rc" -eq 0 ]; then
+            echo "S0 $label: pass"
+        else
+            echo "S0 $label: FAILED (exit $rc)"
+            echo "SELF-TEST INVALID: positive control failed — the unmutated copy is not green, so every negative below would be vacuous. Its failure lines:"
+            { grep 'CHECK [0-9]' "$ST_ROOT/S0.err" || tail -20 "$ST_ROOT/S0.err"; } | sed 's/^/    /'
+            return 1
+        fi
+        return 0
+    fi
+    if [ "$rc" -ne 0 ] && grep -qF "$label" "$ST_ROOT/$id.err"; then
+        echo "$id $label: caught"
+        ST_CAUGHT=$((ST_CAUGHT + 1))
+    else
+        echo "$id $label: NOT CAUGHT (exit $rc; labels printed: $(grep -o 'CHECK [0-9] ([^)]*)' "$ST_ROOT/$id.err" | sort -u | tr '\n' ';' || true))"
+        ST_BAD=$((ST_BAD + 1))
+    fi
+}
+
+self_test() {
+    local start=$SECONDS
+    ST_ROOT="$(cd "$(mktemp -d)" && pwd -P)" || die "self-test: mktemp -d failed"
+    [ -n "$ST_ROOT" ] && [ -d "$ST_ROOT" ] || die "self-test: no temp root"
+    case "$ST_ROOT/" in
+        "$REPO_ROOT"/*) die "self-test: temp root $ST_ROOT is inside the repo" ;;
+    esac
+    echo "${TAG} self-test root: $ST_ROOT (never $REPO_ROOT)"
+
+    run_case S0 "positive control" || return 1
+    run_case S1 "CHECK 1 (validator baseline)"
+    run_case S2 "CHECK 1 (validator baseline)"
+    run_case S3 "CHECK 2 (validator fixtures)"
+    run_case S4 "CHECK 3 (generator count)"
+    run_case S5 "CHECK 4 (skip-and-report)"
+    run_case S6 "CHECK 5 (no-op regen)"
+    run_case S7 "CHECK 6 (discovery smoke)"
+    run_case S8 "CHECK 7 (status exclusion)"
+    run_case S9 "CHECK 8 (determinism)"
+    run_case S10 "CHECK 9 (ranking + tags)"
+    run_case S11 "CHECK 9 (ranking + tags)"
+
+    echo "${TAG} self-test: $ST_CAUGHT of 11 mutations caught, positive control passed, $((SECONDS - start)) s."
+    if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne 11 ]; then
+        echo -e "${RED}${TAG} SELF-TEST FAILED — $ST_BAD case(s) not caught or not applied.${NC}" >&2
+        return 1
+    fi
+    echo -e "${GREEN}${TAG} SELF-TEST PASS — every CHECK can fail.${NC}"
+    return 0
+}
+
+if [ "$MODE" = "selftest" ]; then
+    ST_RC=0
+    self_test || ST_RC=$?
+    exit "$ST_RC"
+fi
 
 # ------------------------------------------------------------------------------
 # CHECK 1 (validator baseline)
