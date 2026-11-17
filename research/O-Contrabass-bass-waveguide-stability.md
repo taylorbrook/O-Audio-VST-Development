@@ -1,24 +1,26 @@
 ---
 title: O-Contrabass — Low-Frequency Waveguide Stability and Bass-String Stiffness
 created: 2026-04-25
+domain: dsp
 juce_version: 8.0.4
 type: research
 keywords:
-  - digital waveguide
-  - bowed string
+  - digital-waveguide
+  - bowed-string
   - inharmonicity
-  - dispersion filter
-  - allpass cascade
-  - Thiran allpass
-  - Lagrange interpolation
-  - denormal prevention
+  - dispersion-filter
+  - allpass-cascade
+  - thiran-allpass
+  - lagrange-interpolation
+  - denormal-prevention
   - oversampling
-  - bass register
-  - O-Contrabass
+  - bass-register
+  - o-contrabass
 related:
   - bow-string-friction-models.md
   - O-Bowed-research-synthesis.md
   - O-Bowed-acoustic-instrument-research.md
+status: needs-fix
 ---
 
 # O-Contrabass — Low-Frequency Waveguide Stability and Bass-String Stiffness

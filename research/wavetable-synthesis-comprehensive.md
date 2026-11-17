@@ -9,6 +9,7 @@ keywords:
   - anti-aliasing
   - mipmap
   - interpolation
+status: needs-fix
 ---
 # Research Findings: Wavetable Synthesis -- Comprehensive Technical Reference
 
