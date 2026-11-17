@@ -17,6 +17,7 @@ finalized_version: 1
 brief_updated_from_mockup: true
 mockup_version_synced: 1
 brief_update_timestamp: "2026-11-13T02:26:56Z"
+activeMilestone: dynamic-eq
 contract_checksums:
   brief: sha256:6fbb1b97c9c64ca3f159a409f807f13c74cb16dab8d6ab14b6a1a13c2e6991ff
   parameter_spec: sha256:60e7cf7fc335929259b4930d156a4f0d91cfa3b0a9f26d751ec31c5328c6229f
