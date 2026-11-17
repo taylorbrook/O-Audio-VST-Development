@@ -2,9 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Research Corpus Refresh
+current_phase: 26
+current_phase_name: v1.6 phase 1 of 8, not started
 status: planning
-last_updated: "2026-11-17T18:00:00.000Z"
+stopped_at: Phase 26 context gathered
+last_updated: "2026-11-17T18:47:59.683Z"
 last_activity: 2026-11-17
+last_activity_desc: v1.6 roadmap created (Phases 26-33, 53/53 requirements mapped)
+state_head: 7e52cba513586a4d7174f13dc9bf03dfcf9decfa
 progress:
   total_phases: 8
   completed_phases: 0
@@ -228,9 +233,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-17
-Stopped at: v1.6 roadmap created (Phases 26-33) — awaiting user approval
-Resume file: None
+Last session: 2026-11-17T18:47:59.660Z
+Stopped at: Phase 26 context gathered
+Resume file: .planning/phases/26-index-discovery-repair/26-CONTEXT.md
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
 
