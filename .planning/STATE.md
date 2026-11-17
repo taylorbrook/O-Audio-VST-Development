@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 26
 current_phase_name: Index & Discovery Repair
 status: executing
-stopped_at: Completed 26-05-PLAN.md
-last_updated: "2026-11-17T21:47:30.305Z"
+stopped_at: Completed 26-06-PLAN.md
+last_updated: "2026-11-17T21:51:29.571Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 26 execution started
-state_head: cbe221c87c2ddc5e4dad4a7cf8a6974ecd5ceea0
+state_head: ccea0bea996c5ba05979703d795ed03ff05dfe57
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 7
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 ## Current Position
 
 Phase: 26 (Index & Discovery Repair) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-11-17 — Phase 26 execution started
 
@@ -97,6 +97,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 26 P03 | 1min | 2 tasks | 3 files |
 | Phase 26 P04 | 7min | 3 tasks | 3 files |
 | Phase 26 P05 | 5min | 3 tasks | 8 files |
+| Phase 26 P06 | 3min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -143,6 +144,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 26]: 26-05: discovery re-enable commit 56eaa053 carries the fenced 1.1.0 index (17 needs-fix); exclusion and .get defaults shipped in one save
 - [Phase 26]: 26-05: threshold compares round(score,4) so the boundary stays inclusive under float noise; relevance can exceed 1.0 with the +0.3 plugin boost
 - [Phase 26]: 26-05: version mismatch fails the manifest closed; an invalid entry is dropped with a loud warning, the rest still rank
+- [Phase 26]: 26-06: [SNAPSHOT yyyy-mm] tag month comes from created[:7], not last_verified; unknown statuses render no tag
+- [Phase 26]: 26-06: inject-context re-applies discover's STATUS_EXCLUDE as a second fence; every injection failure path prints 'Context injection failed' with type and doc, exit stays 0
 
 ### Pending Todos
 
@@ -253,8 +256,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-17T21:47:30.280Z
-Stopped at: Completed 26-05-PLAN.md
+Last session: 2026-11-17T21:51:29.544Z
+Stopped at: Completed 26-06-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
