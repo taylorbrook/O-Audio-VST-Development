@@ -11,7 +11,7 @@ Reliable collaborative workflow that produces professional-quality plugins — w
 ## Current State
 
 **Latest shipped:** v1.5 Microtonal Shared Module & Suite Propagation (2026-04-27)
-**In flight:** None — ready for v1.6 milestone planning via `/gsd-new-milestone`.
+**In flight:** v1.6 Research Corpus Refresh (started 2026-11-17).
 
 **System overview:**
 - 25 phases completed across 6 milestones
@@ -30,9 +30,9 @@ Reliable collaborative workflow that produces professional-quality plugins — w
 **Carry-forward:**
 - BL-01 Windows multi-account UAC test (`.planning/phases/25-package-docs/25-HUMAN-UAT.md`) — retest installer on non-admin Windows account with UAC elevation via separate admin credential.
 
-## Next Milestone Goals (v1.6)
+## Future Milestone Candidates (v1.7+)
 
-To be defined via `/gsd-new-milestone`. Candidate themes from carry-forward signals:
+Carried forward from v1.5 (v1.6 chose Research Corpus Refresh instead):
 - **Windows VST3 microtonal pipeline** beyond the installer canary (FUT-01)
 - **End-user manuals/quickstart** authoring on Ouaricon Audio sales website using DOCS-01..05 as source material (FUT-06)
 - **Additional NE types** beyond `kTuningTypeID` (per-note timbre, vibrato — FUT-02)
@@ -93,24 +93,24 @@ To be defined via `/gsd-new-milestone`. Candidate themes from carry-forward sign
 
 ### Active
 
-## Current Milestone: v1.5 Microtonal Shared Module & Suite Propagation
+## Current Milestone: v1.6 Research Corpus Refresh
 
-**Goal:** Promote the validated VST3 Note Expression pattern (O-Lyrica spikes 001–003) into a shared Ouaricon module and propagate Dorico microtonal playback across all pitched plugins, with every per-plugin rollout tracked through the standard `/improve` workflow.
+**Goal:** Make `research/` trustworthy again: correct code that won't compile or isn't real-time-safe, align facts with what shipped, fill the research gaps the 49 plugins depend on, and add tooling so the corpus can't silently drift again.
 
 **Target features:**
-- Shared microtonal module (candidate name `dsp/note-expression` — confirm via `/module-list`) extracted from cleaned spike code
-- O-Lyrica refactored as reference consumer, integrating the module with its existing `TuningEngine`
-- Module propagated to 7 pitched plugins via `/improve` — each with version bump, CHANGELOG entry, STATUS.md update, regression test
-- Pre-configured `.doricoexpmap` file bundled in every affected plugin's installer
-- Internal technical notes (developer reference, not end-user manuals) as source material for future website manual/quickstart authoring
+- Correctness fixes in effects/spectral/physmod/synthesis docs (`getLatencySamples` override, `setLatencySamples` from a non-processor, allocating `Coefficients::make*`, missing IIR / DryWetMixer / Synthesiser voice-steal / oversampler-overrun warnings)
+- Fact alignment: JUCE 8.0.15, AGPL-3.0 licensing framing, umappp 3.3.2 / ANIRA 2.1.0 / ORT 1.19.2, Logic surround measurements, note-expression 1.1.2 with 13 consumers, WebView2 `withBackend`, modernization-audit done/open status
+- Status banners + "as built" notes on briefs, plans and superseded docs; market docs date-stamped only (no fresh web research)
+- Index hygiene: frontmatter on the 13 docs that lack it, 100% resource-index coverage, coverage audit of all 49 plugins, microtonality-database dedupe
+- New docs: real-time-safe JUCE traps reference; DSP technique gaps; promoted plugin-local research; cross-cutting infra (licensing, CI/signing, test methodology, preset migration, host quirks, French i18n, accessibility, JUCE 9/CLAP)
+- Drift guard: `last_verified` / `juce_version` frontmatter, deprecated-pattern + staleness lint, scripted coverage-audit regeneration
 
 **Key context:**
-- Implementation bible: auto-loaded `spike-findings-VST-development` skill (synthesized from spikes 001–003, 2026-04-22/23)
-- Seed `microtonal-shared-module.md` triggered — O-Lyrica spike validated
-- Correlate NE by `noteId`, never by MIDI pitch (Dorico represents quarter-sharp C4 as `pitch=C#4, NE=-50¢`)
-- Apply per-voice tuning to `currentFrequency` before DSP `trigger(...)` to avoid attack-zipper
-- Per-plugin rollout uses `/improve` — no raw edits, all tracked with version + changelog
-- Local JUCE patch lives in-repo, re-applied on JUCE updates
+- Source: 4-cluster read-only audit of all 116 research docs (2026-11-17) — ~60% stale in some way
+- Docs and research tooling only — no plugin source changes; trunk-based on `main`, path-scoped commits (`research/`, `.claude/`)
+- Stale doc policy: keep history — banner + as-built section, not archive or full rewrite
+- Memory files are the authoritative source of JUCE traps; research docs should cite them, not contradict them
+- Also fix stale memory `critical_anira_dylib_distribution` (2.0.3 → 2.1.0)
 
 ### Deferred (v2+)
 
@@ -259,5 +259,22 @@ The Plugin Freedom System is a JUCE 8-based audio plugin development framework w
 | Write-back deduplication via key phrases | Avoid re-appending known patterns to memory files | ✓ Good — prevents memory bloat across sessions |
 | 5-field minimum frontmatter standard | Consistent metadata across all 64 research docs | ✓ Good — validator hook enforces going forward |
 
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
 ---
-*Last updated: 2026-04-27 — Phase 25 (package-docs) complete: canonical .doricolib + cross-platform installer bundling (8 plugins × macOS + Windows STRICT-PASS) + internal-dev technical reference. v1.5 milestone ready for ship audit; 1 HUMAN-UAT item carries forward (Windows multi-account UAC test for Inno Setup `{userappdata}` semantics).*
+*Last updated: 2026-11-17 after starting milestone v1.6*

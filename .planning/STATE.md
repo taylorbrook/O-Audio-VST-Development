@@ -1,19 +1,16 @@
 ---
-gsd_state_version: 1.0
-milestone: v1.5
-status: shipped
-stopped_at: Completed quick task 261029-md9
-last_updated: "2026-11-01T00:00:00.000Z"
-last_activity: 2026-11-01
-last_activity_desc: "Closed quick task 261029-md9: repo cleanup complete (28 findings closed; module convergence moves to /converge-modules)"
-state_head: 0a2fe9c7efc590f5acfc83f5bda62723ed220d89
+gsd_state_version: "1.0"
+milestone: v1.6
+milestone_name: Research Corpus Refresh
+status: planning
+last_updated: "2026-11-17T16:42:40.704Z"
+last_activity: 2026-11-17
 progress:
-  total_phases: 25
-  completed_phases: 25
-  total_plans: 80
-  completed_plans: 80
-  percent: 100
-milestone_name: Microtonal Shared Module & Suite Propagation
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -27,15 +24,10 @@ See: .planning/PROJECT.md (updated 2026-04-27)
 
 ## Current Position
 
-Milestone: v1.5 -- SHIPPED 2026-04-27
-Phase: All complete
-Plan: All complete
-Status: Milestone shipped and archived
-Last activity: 2026-11-01 - Closed quick task 261029-md9: repo cleanup complete (28 findings closed; module convergence moves to /converge-modules)
-Prior activity: 2026-09-04 - Completed quick task 260904-g5l: **zh-Hans Stage 3 (hard-case wave) COMPLETE** — O-Octagon v1.12.0, O-Bitrot v1.16.0, O-Chorus v1.6.2 (0 below ship bar), O-MicrotonalSampler v1.27.0; 758/758 zh rows at 'bt'; auval PASS ×4; 9 path-scoped commits. Structural findings for Stage 4 (full list in 260904-g5l-SUMMARY.md): author at 'mt' ALWAYS (premature 'bt' invisible to every gate); read ALL triples --verbose (default prints 12, zero of eight real findings ranked inside them); screen TERMS for two keys → one root co-occurring on a page (Dither/Jitter→抖动, Z5/F1/check-ui-labels all blind); correction loops need a FRESH blind reader + fresh salt; Chinese geometry failures are SHRINKS, and min-width pins are floors — 'already pinned' elements are NOT safe; --emit is table-scoped (no --only-mt); version truth is CMakeLists (quoted VERSION); MUST-FIX before Stage 4 gates i18n-zh-lint: maskLatin() Z1 false-positives on leading-dot extensions (.scl/.kbm, 12 plugins affected); ZH3-10 corrected inventory: 12 gate files hard-code two languages, all wave plugins. Standing: 31, 59, 19, 8, 2, 11, 72, O-Reed tuning tab.
-Earlier activity: 2026-09-04 - Completed quick task 260904-f2k: **the two zh tool defects fixed before Stage 3** — Z3 Traditional-only set rederived 4139→3198 (self-mapping TS keys like 像 U+50CF excluded; committed generator scripts/gen-zh-trad-only.js with --verify; 声像/乾 self-test controls added before regenerating, 8/9 RED → 9/9), i18n-zh-backtranslate --ingest now resolves the manifest beside the EMIT batch and refuses loudly (was inert), --emit row ids blinded (opaque 12-hex, per-batch salt, manifest.ids joins, 0 unjoinable). All three controls observed RED first; repo-wide Z3 unchanged at 0 (latent defect). Gates: check-i18n 43/43, i18n-zh-lint self-test 9/9. zh-Hans Stage 3 now unblocked; O-Chorus zh 'mt' bodies still queued (i18n-zh-backtranslate --emit O-Chorus); tip.language en/fr French re-review still open. Standing: 31, 59, 19, 8, 2, 11, 72, O-Reed tuning tab.
-
-Progress: [██████████] 100%
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-11-17 — Milestone v1.6 started
 
 ## Carry-Forward
 
@@ -224,8 +216,8 @@ v1.5 decisions (to be logged as phase execution progresses):
 
 ## Session Continuity
 
-Last session: 2026-09-05T02:10:09.383Z
-Stopped at: Completed quick task 260904-q4j
+Last session: 2026-11-09T18:59:48.189Z
+Stopped at: context exhaustion at 77% (2026-11-09)
 Resume file: None
 
 Next: `/clear` then `/gsd-execute-phase 25` to run Plan 25-03 (internal developer-reference notes — DOCS-01..DOCS-05). Phase 25 closes when 25-03 lands; v1.5 ship gate ready.
