@@ -195,12 +195,12 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - Per armed band: **span** = `offsetGainDb(gEff, rangeEff)`; **live** = `offsetGainDb(gEff, liveDb)` when |liveDb| ≥ 0.05 dB.
 - `sleeps` mirrors `!dynArmed`.
 - Packet adds `dyn: {armed, rangeDb, liveDb, auto}`, `liveSections/liveOnePoles`, and `spanSections/spanOnePoles` (present only when armed).
-**Verification:** [ ] Native diff rows (19 / 19) still pass for unarmed states. [ ] The packet for an unarmed band is byte-equal to 0.11.0.
+**Verification:** [x] Native diff rows (19 / 19) still pass for unarmed states. [x] The packet for an unarmed band is byte-equal to 0.11.0 (render DM-v1 / DM-v1n, DM-dyn / DM-dynn; execute/w4/).
 **Dependencies:** 2.3 · **Effort:** Medium
 
 #### Task 4.2: Editor relays + timer
 **Outcome:** `PluginEditor.h/.cpp`: 5 × 24 more relays and attachments in `BandRelays`, with relays declared before attachments. The 60 Hz timer emits `eqSections` when a live offset or armed flag changes. The `PeakHold`-style read covers the max over ticks only if the curve flickers: it is not needed for an offset, so the latest value is used.
-**Verification:** [ ] Editor bench 3.3 / 4.1 / 4.2 rows still ALL-PASS. [ ] Debug 0 assertions.
+**Verification:** [x] Editor bench 3.3 / 4.1 / 4.2 rows still ALL-PASS (316 params; execute/editor-bench, execute/w4/). [x] Debug 0 assertions.
 **Dependencies:** 1.1, 4.1 · **Effort:** Medium
 
 #### Task 4.3: G9 (b) extension

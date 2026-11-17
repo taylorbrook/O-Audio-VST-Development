@@ -544,6 +544,18 @@ private:
     /** dynamic-eq: reads band `band`'s five hint-2 raw values. */
     DynSnapshot readDynSnapshot (int band) const noexcept;
 
+    /** dynamic-eq display feed (DisplayModel, Task 4.1): the effective range
+        (range x gain_scale / 100, product then quotient in double, both
+        sanitised) and the Auto flag of a DynSnapshot. The same statements
+        as step 4's arming; message thread, never called by the audio path. */
+    struct DynDisplay
+    {
+        double rangeEffDb = 0.0;
+        bool autoOn = false;
+    };
+
+    DynDisplay readDynDisplay (const DynSnapshot&, float gainScaleRaw) const noexcept;
+
     /** dynamic-eq, at a control tick, BEFORE the bands' control ticks: the
         detector level of armed band `band`, the auto average, the gain
         computer, and the deadband publish (Dynamics.h). */

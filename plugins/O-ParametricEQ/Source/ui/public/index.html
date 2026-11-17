@@ -17,7 +17,8 @@
    response display takes the rest). Deviation from ui-design-rules Rule 4 by
    user decision.
 
-   196 host parameters, all bound through the JUCE 8 relay-state API. The C++
+   316 host parameters (196 v1 + 120 dyn since 0.12.0), all bound through the
+   JUCE 8 relay-state API. The C++
    NormalisableRange is the only range: this page holds no parameter ranges.
 
    The output meter is drawn by this page (#meter, Phase 3.3; CONTEXT U7 as
@@ -644,6 +645,10 @@ const KNOB_IDS = ['output_gain', 'gain_scale'];   // Family A knobs
 const BAND_SLIDERS = ['freq', 'gain', 'q'];       // WebSliderRelay per band
 const BAND_TOGGLES = ['enabled', 'bypass'];       // WebToggleButtonRelay per band
 const BAND_COMBOS  = ['type', 'slope', 'placement'];   // WebComboBoxRelay per band
+// dynamic-eq (0.12.0, hint 2): bound so every relay has its state; the strip
+// row that edits them is Wave 5.
+const DYN_SLIDERS  = ['dyn_range', 'dyn_threshold', 'dyn_attack', 'dyn_release'];   // WebSliderRelay per band
+const DYN_TOGGLES  = ['dyn_auto'];                                                  // WebToggleButtonRelay per band
 
 const MINUS = '−';
 
@@ -704,8 +709,8 @@ const TIPS_STORAGE_KEY   = 'opeq.tipsEnabled';
 
 const WIN_MIN_W = 800, WIN_MIN_H = 500, WIN_MAX_W = 1600, WIN_MAX_H = 1000;   // editor limits (C++ clamps too)
 
-const sliderState = {};           // id -> Juce SliderState   (74)
-const toggleState = {};           // id -> Juce ToggleState   (50)
+const sliderState = {};           // id -> Juce SliderState   (170 = 74 + 96 dyn)
+const toggleState = {};           // id -> Juce ToggleState   (74 = 50 + 24 dyn)
 const comboState  = {};           // id -> Juce ComboBoxState (72)
 let paramDefaults = null;         // { id: engineeringDefault } from getParameterDefaults
 
@@ -988,7 +993,7 @@ function bindToggle(juce, id) {
     btn.addEventListener('click', () => st.setValue(!st.getValue()));
 }
 
-// ── The 192 band parameters ─────────────────────────────────────────────────
+// ── The 312 band parameters (192 v1 + 120 dyn) ──────────────────────────────
 // One state per parameter, each listening to BOTH events. The strip, the chips
 // and the display repaint from the states; nothing is cached in between.
 function bindBandStates(juce) {
@@ -1017,6 +1022,18 @@ function bindBandStates(juce) {
         for (const k of BAND_COMBOS) {
             const st = juce.getComboBoxState(bid(b, k));
             comboState[bid(b, k)] = st;
+            st.valueChangedEvent.addListener(requestRender);
+            st.propertiesChangedEvent.addListener(requestRender);
+        }
+        for (const k of DYN_SLIDERS) {
+            const st = juce.getSliderState(bid(b, k));
+            sliderState[bid(b, k)] = st;
+            st.valueChangedEvent.addListener(requestRender);
+            st.propertiesChangedEvent.addListener(requestRender);
+        }
+        for (const k of DYN_TOGGLES) {
+            const st = juce.getToggleState(bid(b, k));
+            toggleState[bid(b, k)] = st;
             st.valueChangedEvent.addListener(requestRender);
             st.propertiesChangedEvent.addListener(requestRender);
         }
@@ -2644,7 +2661,7 @@ function init() {
     // Required: no browser context menu.
     document.addEventListener('contextmenu', (e) => { e.preventDefault(); return false; });
 
-    // 196 parameter states: 2 knobs + 2 toggles here, 192 band states below.
+    // 316 parameter states: 2 knobs + 2 toggles here, 312 band states below.
     try { KNOB_IDS.forEach((id) => bindKnob(Juce, id)); } catch (e) { console.error('knob binding failed:', e); }
     try { bindToggle(Juce, 'bypass'); bindToggle(Juce, 'auto_gain'); } catch (e) { console.error('toggle binding failed:', e); }
     try { bindBandStates(Juce); } catch (e) { console.error('band binding failed:', e); }
@@ -2668,7 +2685,7 @@ function init() {
 
     requestRender();
 
-    // pageReady: the 196 states are bound and getUiState is already queued
+    // pageReady: the 316 states are bound and getUiState is already queued
     // ahead of this call, so C++ may start its 30 Hz timer. Sent after the
     // first painted frame with that frame's performance.now() (editor timing log).
     requestAnimationFrame(() => requestAnimationFrame(() => { try { Juce.getNativeFunction('pageReady')(performance.now()).catch(() => {}); } catch (e) { console.warn('pageReady unavailable:', e); } }));

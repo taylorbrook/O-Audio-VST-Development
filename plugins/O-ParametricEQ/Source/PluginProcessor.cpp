@@ -817,6 +817,21 @@ OuariconParametricEQAudioProcessor::readDynSnapshot (int band) const noexcept
     return s;
 }
 
+OuariconParametricEQAudioProcessor::DynDisplay
+OuariconParametricEQAudioProcessor::readDynDisplay (const DynSnapshot& s, float gainScaleRaw) const noexcept
+{
+    // Step 4's statements (dynScale, rangeRaw, rangeProduct, rangeEff), restated
+    // for the display model; the audio path does not call this.
+    const double scale = eq::detail::sanitisedValue (gainScaleRaw, eq::rawScaleDefault, eq::rawScaleMin, eq::rawScaleMax);
+    const double rangeRaw = eq::detail::sanitisedValue (s.range, kDynRangeDefault, kDynRangeMin, kDynRangeMax);
+    const double rangeProduct = rangeRaw * scale;
+
+    DynDisplay d;
+    d.rangeEffDb = rangeProduct / 100.0;
+    d.autoOn = eq::detail::sanitisedToggle (s.autoOn);
+    return d;
+}
+
 void OuariconParametricEQAudioProcessor::tickDynamics (int band) noexcept
 {
     const auto ub = static_cast<std::size_t> (band);

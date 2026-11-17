@@ -497,3 +497,90 @@ No DSP change. A band that arms through a crossfade (Low Cut -> Bell, re-enable,
 - Designer: 150 / 0 / 18.
 - I1 holds: sessions 16 / 16 against 0.5.0, `sessions.sha` byte-identical to `w2/`; XR-lid PASS; V1 PASS; N1e HASH `6274ff9b5b0e488a`.
 - No DSP change since `c70d8665`, so the G10 readings in `w3-g10-fix/` stand.
+
+## Wave 4 (4.1–4.2)
+
+Run 2026-11-17 on HEAD `7bd95d8d` (tree moved to `65bca981` mid-run: other sessions' phase-26 docs and tooling, no O-ParametricEQ path). Tasks 4.1 and 4.2 only. Wave 5 has not started. Evidence: `execute/w4/`, bench copy `execute/editor-bench/`.
+
+### Gates
+
+| Check | Result |
+|---|---|
+| Native-function diff (page + preset-manager.js vs PluginEditor.cpp) | identical, **19 / 19** |
+| render default | **229 PASS / 0 FAIL** (225 + DM-v1, DM-v1n, DM-dyn, DM-dynn) |
+| render `--long` | **229 / 0** |
+| designer | 150 / 0 / 18 |
+| I1 | `w4/sessions.sha` byte-identical to `w2-rearm/`; sessions 16 / 16 vs 0.5.0; XR-lid / XR-lidn PASS; V1 PASS; N1e HASH `6274ff9b5b0e488a` |
+| params dump vs golden | byte-equal |
+| G9 (b) | PASS (static packets unchanged; live / span scoring is Task 4.3) |
+| editor bench Release (`rel-1`) | 3.3 **ALL-PASS** / 4.1 ALL-PASS / 4.2 ALL-PASS; cold 258.5 ms; E-props 316; E-bind-in / -out n 316 |
+| editor bench Debug `--live` | 3.3 / 4.1 / 4.2 ALL-PASS; **0 assertions, 0 leak lines** |
+| lockstate | 0 before, 0 after both runs |
+| UI gates | check-i18n ALL CHECKS PASS (49); fr-lint CLEAN; zh-lint 0 findings; check-ui-labels ALL CHECKS PASSED; boot-all-uis rc 0, O-ParametricEQ line identical to verify-4.2 |
+| build | VST3 / AU / harnesses / bench rc 0; no new warnings (harness: the 5 pre-existing) |
+
+### Task 4.1: DisplayModel
+
+- The change test per band: the 9-float snapshot (unchanged) + `DynSnapshot` (5 raw floats, bit pattern) + `liveTenths` = `lround (liveDb × 10)` while armed, else 0.
+- Static input / design are re-made only when the 9-float snapshot changes (the 0.11.0 code path). A dyn-only change re-sends the band without a static design (`getDesignCount` unchanged; span / live designs are counted separately in `getDynDesignCount`).
+- `armed` comes from the parameters, not the audio thread's flag: input active && gain type && |rangeEff| ≥ `kDynArmFloorDb`. So it is right with the transport stopped. `rangeEff` comes from a new private processor helper `readDynDisplay (DynSnapshot, gainScaleRaw)`: step 4's statements restated. It is never called on the audio path, and step 4 is untouched.
+- `liveDb` = `getBandDynLiveDb (b)`, read only while armed (non-finite → 0).
+- span = design at `offsetGainDb (gEff, rangeEff)`; live = design at `offsetGainDb (gEff, liveDb)` when |liveDb| ≥ 0.05 (`DisplayModel::liveDesignFloorDb`).
+- `sleeps()` now has `&& ! input.dynArmed`, and `e.input.dynArmed` is set from the armed rule. An armed 0 dB band is `active: true`.
+- New read accessors: `isBandDynArmed`, `getBandDynRangeDb`, `getBandDynLiveDb`, `hasLiveDesign`, `getSpanDesign`, `getLiveDesign`, `getDynDesignCount`.
+
+### Packet schema (for the Wave 5 page agent)
+
+Unarmed band: exactly the 0.11.0 packet, byte for byte:
+```
+{ band, type, placement, active, sections: [[g,k,mL,mB,mH]...], onePoles: [[G,cL,cH]...] }
+```
+(The editor overwrites `band` with the 1-based index, as before.)
+
+Armed band: the same six keys first, then in this order:
+```
+dyn:          { armed: true, rangeDb, liveDb, auto }
+spanSections: [[g,k,mL,mB,mH]...],  spanOnePoles: [[G,cL,cH]...]
+liveSections: [...],                liveOnePoles: [...]     // only while |liveDb| >= 0.05
+```
+- `dyn` is **absent** (not `armed: false`) for an unarmed band. Absent `dyn` = unarmed.
+- `rangeDb` is the EFFECTIVE range (range × gain_scale / 100), the span's offset. The raw range is on the relay.
+- `liveDb` is the engine's latest published offset (float → double), 0 at rest. Ring rule: solid at |liveDb| ≥ 0.1.
+- `auto` is the sanitised Auto toggle.
+- span / live arrays have the same shape and neutral-half rule as `sections` / `onePoles`, so `evalBand` reads them unchanged (wrap them as `{sections: pk.spanSections, onePoles: pk.spanOnePoles}`).
+- The span offset is clamped by `offsetGainDb` at ±60 (DM-dyn checks the +60 case).
+- No live keys ⇒ draw the composite from `sections` (static).
+- A packet replaces the band's previous one entirely: when live keys vanish (release to 0), the page must drop its live curve. `bandPackets[b] = pk` already does that.
+
+### Task 4.2: editor
+
+- `BandRelays` / `BandAttachments` gained `dyn_range`, `dyn_threshold` (slider), `dyn_auto` (toggle), `dyn_attack`, `dyn_release` (slider), in parameter-spec order. The relays are members of `BandRelays` (declared before the WebView and the attachments), registered in `addTo`. The totals are 316 relays + 316 attachments: 170 slider / 74 toggle / 72 combo.
+- `getParameterDefaults` now includes the 96 dyn slider IDs (170 total), for Wave 5's double-click reset.
+- Timer: no new code path. `poll()`'s change test now includes the live offset and armed state, so the 60 Hz timer emits `eqSections` for those bands. It uses the latest value (no PeakHold), as planned. At rest nothing is emitted: E-idle / E-eq-idle / E-idle33 stay 0.
+- **Page (minimal, noted):** `bindBandStates` now binds the 120 dyn states (`DYN_SLIDERS`, `DYN_TOGGLES`, stored in `sliderState` / `toggleState`, listening with `requestRender`). Comments are updated 196 → 316. Nothing is drawn from them and the packet's new fields are ignored. The reason: JUCE relays send `propertiesChanged` only when the frontend creates the state. Without the binding the page holds 196 states, and the bench's E-props / allProps (and so the whole cycle) cannot reach 316. No UI gate needed anything else.
+
+### Bench (`execute/editor-bench/`, copied from verify-4.2)
+
+- `BenchScript.h` expected 316; `Main.cpp` `absentFromGetParameters` reads 316 and no longer counts `bNN_dyn_range` as the "range" UI-state key. `verdict33.py`: E-props / E-bind-in / E-bind-out read 316.
+- **Deviation, E-bind-in reference:** the first run (`w4/bench-run1/`) failed E-bind-in on 1 / 316: `b21_dyn_threshold`, page −1.9495296 vs reference −1.9495332 (3.6e-6 dB). The reference was `convertFrom0to1 (getValue())` = from (to (from (v))). That re-round trip drifts by one normalised ULP on ~2 % of draws: the S1 finding, linear ranges included. The attachment sends from (v), which is the value `AudioParameterFloat` stores. The reference is now `f->get()` for floats, and the tolerances are unchanged. Re-run: nBad 0, **maxTextErr 0** (page = stored value exactly). The 196 v1 draws had passed by seed luck. Run 1 serves as the control: the old reference fails.
+
+### How the bench drives armed / moving bands (for 5.3)
+
+- States A / B (`stateA`, `stateB`) set every parameter: dyn range normalised 0.25 – 0.95 → about −15 … +27 dB, non-zero, so **A and B arm every enabled gain-type band**. Without audio the offsets never move: E-preset / E-bind see `dyn` + span keys, no live keys.
+- `neutral()` resets every parameter to its default (range 0 → nothing armed). Every 3.3 / 4.1 audio row starts from `neutral()`, so no existing row moves an offset. The Debug `--live` cycles feed noise from the post-tests state (neutral).
+- To move an offset for E-dyn-live / E-dyn-fps: `bandSet (b, type, hz, db, q)`, then `setS (bp (b, "dyn_range"), -12)`, `setS (bp (b, "dyn_threshold"), -30)`, `setS (bp (b, "dyn_attack"), 2)`, `setS (bp (b, "dyn_release"), 20)`. Then `feedStart (48000, 512, 2)` and `feedSine (hz, dB)` above threshold, and toggle `feeder.amp` from driver steps (e.g. every 100 ms between −40 and −6 dBFS) for continuous motion. Read `proc->getBandDynLiveDb (b - 1)` for the truth, and count `emits` (the `onEqSections` hook) for the emit rate.
+- An armed band in a held level settles inside the 0.02 dB deadband / one tenth, so it stops emitting: a moving row must keep modulating.
+
+### Render rows added (`--rowsdm` runs only these)
+
+- **DM-v1** PASS 1203 / 1203. 3 layouts × 16 states × 24 bands = 1152 packets, byte-equal (JSON) to `dmPacketV1`. `dmPacketV1` is 0.11.0's packetFor restated, fed a design made from `effectiveBandInput` with the 0.11.0 sleep rule. The states cover every unarmed form: dyn defaults, range 0, ±0.004, gainless type, disabled, bypassed, gain_scale 0. A dyn-only edit re-sends all 24 byte-equal with 0 designs; no edit → empty.
+- **DM-v1n** control 12 / 12: a flipped `active` and a 1e-9 coefficient change are seen. An armed band differs from v1, and equals v1 once its five dyn keys are stripped (the static half is unchanged).
+- **DM-dyn** 15 / 15: dyn fields; span incl. gain_scale 200 and the +60 clamp; key order; armed 0 dB active. Live at T + 6 = −5.998 dB, re-sent only when its tenth moves. Loud → −12. Silence → +0.0, no live keys. Range 0 / Low Cut → the 0.11.0 packet.
+- **DM-dynn** control 3 / 3.
+- Scratch mutants (run on edited copies; source restored, `cmp`): dyn keys on unarmed → DM-v1 + DM-dyn FAIL; sleeps without `! dynArmed` → DM-dyn; live left out of the change test → DM-dyn; span from the unscaled range → DM-dyn. 4 / 4 caught.
+
+### Notes for Wave 5
+
+- The page's create-band path (`index.html` near the `toggleState[bid(b,'enabled')].setValue(true)` block) does not reset the dyn params. A deleted band that is re-created keeps its old range / threshold / Auto. Decide in 5.1 whether delete or create resets them (the gestures would then need the same treatment as freq / gain / q).
+- The payload doc comment above `onEqSections` is still the 0.11.0 one (5.2 updates it; use the schema above).
+- `rangeDb` in `dyn` is effective; the strip's Range field shows the raw relay value.

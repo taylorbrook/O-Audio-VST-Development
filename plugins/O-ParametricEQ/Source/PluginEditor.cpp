@@ -27,7 +27,10 @@
 
       - The editor owns a DisplayModel (3.2): the 60 Hz timer polls it and
         emits `eqSections` for the bands that changed, all 24 after
-        requestEqSections.
+        requestEqSections. Since 0.12.0 (dynamic-eq Task 4.2) a band also
+        counts as changed when its dyn parameters, its armed state or, while
+        armed, its live offset (the latest published value, in tenths of a
+        dB) changes: DisplayModel's change test, so the same emit path.
       - The editor owns a SpectrumAnalyzer (3.3, PLAN-3.3 P2): building it
         registers the analyzer consumer, so the taps run only while an editor
         is open (and analyzerMode has their bit). The timer processes it on
@@ -67,9 +70,9 @@ namespace
         };
     }
 
-    /** Every WebSliderRelay parameter ID (74): the page asks for their defaults
-        in engineering units through getParameterDefaults. Built by loop, in
-        parameter-spec.md order. */
+    /** Every WebSliderRelay parameter ID (170 = 74 v1 + 96 dyn): the page asks
+        for their defaults in engineering units through getParameterDefaults.
+        Built by loop, in parameter-spec.md order. */
     juce::StringArray makeSliderIds()
     {
         juce::StringArray ids { "output_gain", "gain_scale" };
@@ -80,6 +83,10 @@ namespace
             ids.add (prefix + "freq");
             ids.add (prefix + "gain");
             ids.add (prefix + "q");
+            ids.add (prefix + "dyn_range");
+            ids.add (prefix + "dyn_threshold");
+            ids.add (prefix + "dyn_attack");
+            ids.add (prefix + "dyn_release");
         }
 
         return ids;
@@ -150,8 +157,8 @@ Editor::OuariconParametricEQAudioProcessorEditor (Processor& p)
         .withOptionsFrom (*gainScaleRelay)
         .withOptionsFrom (*autoGainRelay);
 
-    // 192 band relays. All 196 bound (RESEARCH-3.1 C1: painted page <= 274 ms
-    // cold in WKWebView; no selected-band fallback).
+    // 312 band relays (192 v1 + 120 dyn). All 316 bound (RESEARCH-3.1 C1:
+    // painted page <= 274 ms cold in WKWebView at 196; no selected-band fallback).
     for (auto& band : bandRelays)
         options = band->addTo (options);
 
@@ -432,7 +439,7 @@ Editor::addNativeFunctions (juce::WebBrowserComponent::Options options)
             complete (juce::var());
         });
 
-    // ── Page ready: its 196 states are bound, the UI state pull is queued ───
+    // ── Page ready: its 316 states are bound, the UI state pull is queued ───
     // Starts the 60 Hz timer (nothing is sent before the page exists). A page
     // reload calls it again: idempotent. The argument is the page's own
     // performance.now() at its first painted frame (timing log, P10).
@@ -675,6 +682,13 @@ void Editor::timerCallback()
     // the curve follows host edits with the transport stopped. Only the bands
     // that changed go out; all 24 after requestEqSections; nothing at all on a
     // tick with no change (idle traffic stays 0).
+    //
+    // dynamic-eq (Task 4.2): poll() also reports a band whose live offset moved
+    // by a tenth of a dB or whose armed state changed (DisplayModel.h,
+    // "Dynamics"). The latest published offset is read, no max over ticks: a
+    // gain offset does not flicker the way a meter peak does, so there is no
+    // PeakHold here. A moving armed band therefore emits at up to 60 Hz while
+    // audio runs; at rest (the offset settled, the transport stopped) nothing.
     //
     // emitEventIfBrowserIsVisible drops the event while the WebView component
     // is hidden, and poll() has already consumed the change by then. This

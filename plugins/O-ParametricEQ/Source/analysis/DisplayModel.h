@@ -30,7 +30,8 @@
     the closed forms (G9); nothing in the curve comes from processBlock, so
     it is right with the transport stopped.
 
-    Polling, not listeners. poll() reads the 196 parameter atomics through
+    Polling, not listeners. poll() reads the 196 v1 parameter atomics (and
+    since 0.12.0 the 120 dyn ones, see "Dynamics" below) through
     the processor's own raw-value cache (readBandSnapshot: the eight raw
     band values and the raw gain_scale, in the order the audio thread reads
     them), compares each band's nine-float snapshot by bit pattern with the
@@ -80,6 +81,31 @@
     the same ones into an absent half, with its flag false.)
     headerVar() -> { sampleRate, stereo, rateKnown }. allPackets() -> the 24
     packets in index order, for the page's init pull.
+
+    Dynamics (0.12.0, dynamic-eq Task 4.1). Besides the nine-float snapshot,
+    each band's change test holds its DynSnapshot (the five hint-2 raw
+    values, by bit pattern) and, while the band is armed, its live offset
+    quantised to 0.1 dB (round (liveDb x 10)). The static snapshot, its
+    design and the packet's `sections` / `onePoles` are the 0.11.0 ones: a
+    dyn-only change re-sends the band without re-designing it.
+      armed  = the engine's rule from the parameters (step 4): a gain type,
+               input active, |range x gain_scale / 100| >= kDynArmFloorDb.
+               From the parameters, not the audio thread's flag, so it is
+               right with the transport stopped.
+      liveDb = the processor's published offset (getBandDynLiveDb), read
+               only while armed; 0 otherwise.
+    Per armed band two extra designs, with the static settings and only the
+    effective gain changed through offsetGainDb (the engine's one sum):
+      span = offsetGainDb (gEff, rangeEff)   always while armed;
+      live = offsetGainDb (gEff, liveDb)     while armed and |liveDb| >= 0.05.
+    `active` uses sleeps(), which mirrors SlotBand::gainIsZero including its
+    `! dynArmed` term: an armed 0 dB band is active.
+    An armed band's packet appends, after onePoles and in this order:
+      dyn: { armed: true, rangeDb (rangeEff), liveDb, auto },
+      spanSections, spanOnePoles,
+      liveSections, liveOnePoles   (only while the live design exists).
+    An unarmed band's packet has none of them and is byte for byte the
+    0.11.0 packet (render row DM-v1).
 
     The display shows the target. The audio reaches it within one 20 ms
     ramp, or 50 ms for a crossfade under a listen pre-ramp; the page is told
@@ -149,14 +175,33 @@ public:
     /** The packet's `active`. */
     bool isBandActive (int band) const noexcept                     { return entryAt (band).active; }
 
+    /** dynamic-eq (Task 4.1): armed as of the last poll, the effective range,
+        the live offset the live design was made from, and whether a live
+        design exists. Span / live designs are valid only while armed (and,
+        for live, hasLiveDesign). */
+    bool isBandDynArmed (int band) const noexcept                   { return entryAt (band).dynArmed; }
+    double getBandDynRangeDb (int band) const noexcept              { return entryAt (band).rangeEffDb; }
+    double getBandDynLiveDb (int band) const noexcept               { return entryAt (band).liveDb; }
+    bool hasLiveDesign (int band) const noexcept                    { return entryAt (band).hasLive; }
+    const eq::BandDesign& getSpanDesign (int band) const noexcept   { return entryAt (band).spanDesign; }
+    const eq::BandDesign& getLiveDesign (int band) const noexcept   { return entryAt (band).liveDesign; }
+
+    /** |liveDb| at or above this draws a live design (Task 4.1). */
+    static constexpr double liveDesignFloorDb = 0.05;
+
     double getSampleRate() const noexcept   { return sampleRate; }
     bool isStereo() const noexcept          { return stereo; }
     bool isRateKnown() const noexcept       { return rateKnown; }
 
-    /** Bands designed since construction. */
+    /** Static designs since construction (the span / live designs are not
+        counted here). */
     int getDesignCount() const noexcept     { return designCount; }
 
-    /** The engine's sleep rule (SlotBand::gainIsZero), restated. */
+    /** Span and live designs since construction. */
+    int getDynDesignCount() const noexcept  { return dynDesignCount; }
+
+    /** The engine's sleep rule (SlotBand::gainIsZero), restated: a gain type
+        at exactly 0 dB effective gain and not dynArmed. */
     static bool sleeps (const eq::BandInput&) noexcept;
 
 private:
@@ -164,9 +209,21 @@ private:
     {
         std::array<float, 9> snapshot {};   // eight raw values + raw gain_scale, compared by bit pattern
         bool valid = false;
-        eq::BandInput input {};
+        eq::BandInput input {};             // effectiveBandInput; dynArmed set from the armed rule
         eq::BandDesign design {};
         bool active = false;
+
+        // dynamic-eq (Task 4.1)
+        std::array<float, 5> dynSnapshot {};   // the five hint-2 raw values, compared by bit pattern
+        bool dynValid = false;
+        int liveTenths = 0;                    // round (liveDb x 10) while armed, else 0
+        bool dynArmed = false;
+        bool autoOn = false;
+        double rangeEffDb = 0.0;
+        double liveDb = 0.0;
+        bool hasLive = false;
+        eq::BandDesign spanDesign {};
+        eq::BandDesign liveDesign {};
     };
 
     const Entry& entryAt (int band) const noexcept
@@ -184,6 +241,7 @@ private:
     bool rateKnown = false;
     bool designerReady = false;
     int designCount = 0;
+    int dynDesignCount = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DisplayModel)
 };

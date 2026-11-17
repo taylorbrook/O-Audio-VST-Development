@@ -21768,6 +21768,396 @@ namespace
        #endif
     }
 
+    //==========================================================================
+    // DM (dynamic-eq W4, Task 4.1): the display model's dynamic packets.
+    // DM-v1   an unarmed band's packet is byte for byte the 0.11.0 packet
+    //         (re-stated below from DisplayModel.cpp at 7bd95d8d), fed a
+    //         design made here from effectiveBandInput with the 0.11.0 sleep
+    //         rule; dyn-only edits re-send it unchanged and design nothing.
+    // DM-v1n  control: an armed band differs; the comparator sees a flipped
+    //         `active` and a 1e-9 relative coefficient change.
+    // DM-dyn  armed bands driven with audio: dyn / span / live fields against
+    //         designs made here (offsetGainDb re-stated as dyGain), the change
+    //         test (live in tenths), sleeps with ! dynArmed, release, disarm.
+    // DM-dynn control: the span designed without the range, and the live
+    //         design taken from the range instead of the live offset, miss.
+    //==========================================================================
+
+    /** DisplayModel::packetFor at 7bd95d8d (0.11.0), re-stated. */
+    juce::var dmPacketV1 (int band, const eq::BandDesign& design, const eq::BandInput& input, bool active)
+    {
+        juce::Array<juce::var> sections, onePoles;
+
+        for (int i = 0; i < design.numSections; ++i)
+        {
+            const eq::SectionParams& sp = design.params[(size_t) i];
+            juce::Array<juce::var> svf, onePole;
+
+            if (sp.hasSvf) svf = { sp.g, sp.k, sp.mL, sp.mB, sp.mH };
+            else           svf = { 1.0, 1.0, 1.0, 1.0, 1.0 };
+
+            if (sp.hasOnePole) onePole = { sp.G, sp.cL, sp.cH };
+            else               onePole = { 1.0, 1.0, 1.0 };
+
+            sections.add (juce::var (svf));
+            onePoles.add (juce::var (onePole));
+        }
+
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("band", band);
+        object->setProperty ("type", (int) input.settings.type);
+        object->setProperty ("placement", (int) input.placement);
+        object->setProperty ("active", active);
+        object->setProperty ("sections", juce::var (sections));
+        object->setProperty ("onePoles", juce::var (onePoles));
+        return juce::var (object);
+    }
+
+    /** The 0.11.0 recipe from the raw atomics: effectiveBandInput, a design at
+        the model's rate, active = input active and not (gain type at 0 dB). */
+    struct DmV1 { eq::BandInput input; eq::BandDesign design; bool active = false; };
+
+    DmV1 dmV1Of (const Handles& h, int b, double rate, bool stereo)
+    {
+        const BandHandles& hb = h.band[(size_t) b];
+        eq::RawBand raw;
+        raw.enabled = hb.enabled->load();
+        raw.bypass = hb.bypass->load();
+        raw.type = hb.type->load();
+        raw.freq = hb.freq->load();
+        raw.gain = hb.gain->load();
+        raw.q = hb.q->load();
+        raw.slope = hb.slope->load();
+        raw.placement = hb.placement->load();
+
+        DmV1 v;
+        v.input = eq::effectiveBandInput (raw, h.gainScale->load(), stereo);
+        designerFor (rate)->design (v.input.settings, v.design);
+        v.active = v.input.active && ! (eq::isGainType (v.input.settings.type) && v.input.settings.gainDbEff == 0.0);
+        return v;
+    }
+
+    juce::String dmJson (const juce::var& v) { return juce::JSON::toString (v, true); }
+
+    /** The packet without the five dynamic keys. */
+    juce::var dmStripDyn (const juce::var& v)
+    {
+        auto copy = juce::JSON::parse (dmJson (v));
+
+        if (auto* o = copy.getDynamicObject())
+            for (auto k : { "dyn", "spanSections", "spanOnePoles", "liveSections", "liveOnePoles" })
+                o->removeProperty (k);
+
+        return copy;
+    }
+
+    /** A design from a packet's named arrays (g9Parse on a re-keyed copy). */
+    bool dmParseNamed (const juce::var& packet, const char* sectionsKey, const char* onePolesKey, eq::BandDesign& out)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("sections", packet.getProperty (sectionsKey, juce::var()));
+        o->setProperty ("onePoles", packet.getProperty (onePolesKey, juce::var()));
+        G9Band pb;
+        bool finite = true;
+        const bool ok = g9Parse (juce::var (o), pb, finite);
+        out = pb.design;
+        return ok && finite;
+    }
+
+    void displayDynRowsXr()
+    {
+        section ("DM. display model: dynamic packets (dynamic-eq W4, Task 4.1)");
+
+        // ── DM-v1 / DM-v1n ──────────────────────────────────────────────────
+        {
+            Tally same, ctl;
+            int packets = 0, armedSeen = 0;
+            static const int gainless[4] = { kLowCut, kHighCut, kNotch, kBandPass };
+            struct Layout { double rate; int channels; };
+
+            for (const Layout lay : { Layout { 48000.0, 2 }, Layout { 96000.0, 2 }, Layout { 44100.0, 1 } })
+            {
+                auto p = dyMake (lay.channels);
+                const Handles h = handlesOf (*p);
+                const DynHandleSet dh = dynHandlesOf (*p);
+                p->prepareToPlay (lay.rate, 512);
+                auto model = std::make_unique<DisplayModel> (*p);
+
+                for (int state = 0; state < 16; ++state)
+                {
+                    juce::Random rng (0xD4A1000 + state * 7 + lay.channels);
+                    dyClear (h, dh);
+                    // States 12 ... 15: gain_scale 0 (every range scales to 0, unarmed).
+                    h.gainScale->store (state >= 12 ? 0.0f : 25.0f + 150.0f * rng.nextFloat());
+
+                    for (int b = 0; b < Processor::kNumBands; ++b)
+                    {
+                        BandSpec spec = makeSpec (rng.nextInt (8), 20.0f * std::pow (1000.0f, rng.nextFloat()),
+                                                  rng.nextInt (6) == 0 ? 0.0f : -24.0f + 48.0f * rng.nextFloat(),
+                                                  0.1f + 10.0f * rng.nextFloat(), rng.nextInt (8), rng.nextInt (5));
+                        eq::RawBand raw = rawBandSpec (spec);
+                        const float range = (rng.nextBool() ? -1.0f : 1.0f) * (1.0f + 29.0f * rng.nextFloat());
+                        DynSet dyn = dynSet (range, -60.0f * rng.nextFloat(), rng.nextBool(),
+                                             0.1f + 499.9f * rng.nextFloat(), 5.0f + 4995.0f * rng.nextFloat());
+
+                        // Every unarmed form: defaults, range 0, range under the
+                        // floor, a gainless type, disabled, band bypass (and the
+                        // gain_scale-0 states).
+                        switch (state >= 12 ? 6 : (b + state) % 6)
+                        {
+                            case 0: dyn = DynSet {}; break;
+                            case 1: dyn.range = 0.0f; break;
+                            case 2: dyn.range = (b % 2 == 0 ? 0.004f : -0.004f); break;
+                            case 3: raw.type = (float) gainless[(size_t) (b % 4)]; break;
+                            case 4: raw.enabled = 0.0f; break;
+                            case 5: raw.bypass = 1.0f; break;
+                            default: break;
+                        }
+
+                        storeRaw (h.band[(size_t) b], raw);
+                        storeDyn (dh[(size_t) b], dyn);
+                    }
+
+                    model->poll();
+                    const int designsBefore = model->getDesignCount();
+                    const int dynDesignsBefore = model->getDynDesignCount();
+
+                    for (int b = 0; b < Processor::kNumBands; ++b)
+                    {
+                        const DmV1 v = dmV1Of (h, b, model->getSampleRate(), lay.channels == 2);
+                        const auto packet = model->packetFor (b);
+                        const auto ref = dmPacketV1 (b, v.design, v.input, v.active);
+                        ++packets;
+                        armedSeen += model->isBandDynArmed (b) ? 1 : 0;
+                        same.check (dmJson (packet) == dmJson (ref),
+                                    "fs " + juce::String (lay.rate) + " state " + juce::String (state) + " band " + juce::String (b + 1) + ": "
+                                        + dmJson (packet).substring (0, 80) + " vs " + dmJson (ref).substring (0, 80));
+                    }
+
+                    // A dyn-only edit of every band: each re-sent, byte-equal, no design.
+                    for (int b = 0; b < Processor::kNumBands; ++b)
+                        dh[(size_t) b].attack->store (dh[(size_t) b].attack->load() == 3.0f ? 4.0f : 3.0f);
+
+                    const auto changed = model->poll();
+                    bool reSentSame = changed.size() == Processor::kNumBands;
+
+                    for (int b = 0; b < Processor::kNumBands; ++b)
+                    {
+                        const DmV1 v = dmV1Of (h, b, model->getSampleRate(), lay.channels == 2);
+                        reSentSame = reSentSame && dmJson (model->packetFor (b)) == dmJson (dmPacketV1 (b, v.design, v.input, v.active));
+                    }
+
+                    same.check (reSentSame && model->getDesignCount() == designsBefore && model->getDynDesignCount() == dynDesignsBefore,
+                                "dyn-only edit, state " + juce::String (state) + ": " + juce::String (changed.size()) + " re-sent, designs "
+                                    + juce::String (model->getDesignCount() - designsBefore) + " / " + juce::String (model->getDynDesignCount() - dynDesignsBefore));
+                    same.check (model->poll().isEmpty(), "no edit -> empty, state " + juce::String (state));
+
+                    // Controls on this state.
+                    if (state == 0)
+                    {
+                        const DmV1 v = dmV1Of (h, 0, model->getSampleRate(), lay.channels == 2);
+                        ctl.check (dmJson (dmPacketV1 (0, v.design, v.input, ! v.active)) != dmJson (model->packetFor (0)), "flipped active not seen");
+
+                        eq::BandDesign nudged = v.design;
+                        nudged.params[0].k *= (1.0 + 1.0e-9);
+                        nudged.params[0].G *= (1.0 + 1.0e-9);
+                        ctl.check (dmJson (dmPacketV1 (0, nudged, v.input, v.active)) != dmJson (model->packetFor (0)), "1e-9 coefficient change not seen");
+
+                        // Arm band 1 (a gain type, enabled, range -6 at a scale > 0).
+                        BandSpec arm = makeSpec (kBell, 900.0f, 3.0f, 1.2f, 1, kStereo);
+                        storeRaw (h.band[0], rawBandSpec (arm));
+                        storeDyn (dh[0], dynSet (-6.0f, -30.0f, false, 10.0f, 150.0f));
+                        model->poll();
+                        const DmV1 a = dmV1Of (h, 0, model->getSampleRate(), lay.channels == 2);
+                        const auto armedPacket = model->packetFor (0);
+                        ctl.check (model->isBandDynArmed (0) && dmJson (armedPacket) != dmJson (dmPacketV1 (0, a.design, a.input, a.active)),
+                                   "armed band 1 reads as the v1 packet");
+                        // ... and its static half is still the 0.11.0 packet.
+                        ctl.check (dmJson (dmStripDyn (armedPacket)) == dmJson (dmPacketV1 (0, a.design, a.input, a.active)),
+                                   "armed band 1 without its dyn keys differs from v1: " + dmJson (dmStripDyn (armedPacket)).substring (0, 120));
+                    }
+                }
+
+                p->releaseResources();
+            }
+
+            row (same.bad == 0 && armedSeen == 0 && packets == 3 * 16 * 24,
+                 "DM-v1  unarmed packets byte-equal to the 0.11.0 packetFor (re-stated) over 3 layouts (48 k / 96 k stereo, 44.1 k mono) x 16 states x 24 bands; every unarmed form (dyn defaults, range 0, +-0.004, gainless type, disabled, bypassed, gain_scale 0); a dyn-only edit re-sends all 24 byte-equal with no design; no edit -> empty",
+                 same.detail() + ", " + juce::String (packets) + " packets, armed " + juce::String (armedSeen));
+            row (ctl.bad == 0 && ctl.total == 12,
+                 "DM-v1n control: a flipped `active` and a 1e-9 coefficient change are seen; an armed band differs from v1, and equals it with its five dyn keys removed",
+                 ctl.detail());
+        }
+
+        // ── DM-dyn / DM-dynn ────────────────────────────────────────────────
+        {
+            Tally t, ctl;
+            const double rate = 48000.0, f = 1000.0;
+            const int block = 96;
+            auto p = dyMake (2);
+            const Handles h = handlesOf (*p);
+            const DynHandleSet dh = dynHandlesOf (*p);
+            dyClear (h, dh);
+
+            // Band 1: Bell 1 kHz Q 1 at 0 dB, range -12, thr -30, 100 / 100 ms
+            // (symmetric: the level is the tone's, so the offset sits mid-range).
+            storeRaw (h.band[0], rawBandSpec (makeSpec (kBell, (float) f, 0.0f, 1.0f, 1, kStereo)));
+            storeDyn (dh[0], dynSet (-12.0f, -30.0f, false, 100.0f, 100.0f));
+            // Band 2: High Shelf 4 kHz +6, range +6, Auto On (span +12, Auto in the packet).
+            storeRaw (h.band[1], rawBandSpec (makeSpec (kHighShelf, 4000.0f, 6.0f, 0.7f, 1, kStereo)));
+            storeDyn (dh[1], dynSet (6.0f, -20.0f, true, 10.0f, 150.0f));
+            // Band 3: Low Shelf 100 Hz +30 at range +30: span clamped at +60 by gain_scale 200 below.
+            storeRaw (h.band[2], rawBandSpec (makeSpec (kLowShelf, 100.0f, 30.0f, 0.7f, 1, kStereo)));
+            storeDyn (dh[2], dynSet (30.0f, -30.0f, false, 10.0f, 150.0f));
+
+            p->prepareToPlay (rate, block);
+            auto model = std::make_unique<DisplayModel> (*p);
+            const auto designer = designerFor (rate);
+
+            const auto designAt = [&designer, &model] (int b, double gainDb)
+            {
+                eq::BandSettings st = model->getBandInput (b).settings;
+                st.gainDbEff = gainDb;
+                eq::BandDesign d {};
+                designer->design (st, d);
+                return d;
+            };
+
+            const auto spanOk = [&] (int b, double expectRangeDb)
+            {
+                const auto pk = model->packetFor (b);
+                eq::BandDesign got {};
+                const double gEff = model->getBandInput (b).settings.gainDbEff;
+                return model->isBandDynArmed (b) && pk.hasProperty ("dyn") && (bool) pk["dyn"]["armed"]
+                    && (double) pk["dyn"]["rangeDb"] == expectRangeDb
+                    && dmParseNamed (pk, "spanSections", "spanOnePoles", got)
+                    && g9SameSections (got, designAt (b, dyGain (gEff, expectRangeDb)));
+            };
+
+            const auto liveState = [&] (int b) -> juce::String
+            {
+                const auto pk = model->packetFor (b);
+                return "liveDb " + fmtG ((double) pk["dyn"]["liveDb"], 5) + " engine " + fmtG ((double) p->getBandDynLiveDb (b), 5)
+                     + (pk.hasProperty ("liveSections") ? ", live" : ", no live");
+            };
+
+            const auto liveOk = [&] (int b)
+            {
+                const auto pk = model->packetFor (b);
+                const double live = (double) p->getBandDynLiveDb (b);
+                eq::BandDesign got {};
+                const bool want = ! (std::abs (live) < 0.05);
+                const bool has = pk.hasProperty ("liveSections") && pk.hasProperty ("liveOnePoles");
+                return (double) pk["dyn"]["liveDb"] == live && has == want
+                    && (! want || (dmParseNamed (pk, "liveSections", "liveOnePoles", got)
+                                   && g9SameSections (got, designAt (b, dyGain (model->getBandInput (b).settings.gainDbEff, live)))));
+            };
+
+            // Before audio: armed from the parameters, live 0 -> no live keys.
+            auto changed = model->poll();
+            t.check (changed.size() == 24, "first poll: " + juce::String (changed.size()));
+            t.check (spanOk (0, -12.0) && spanOk (1, 6.0) && spanOk (2, 30.0), "span before audio");
+            t.check (model->isBandActive (0) && model->getBandInput (0).settings.gainDbEff == 0.0,
+                     "armed 0 dB Bell is active (sleeps mirrors ! dynArmed; the 0.11.0 rule would read inactive)");
+            t.check (liveOk (0) && ! model->packetFor (0).hasProperty ("liveSections"), "before audio: " + liveState (0));
+            t.check ((bool) model->packetFor (1)["dyn"]["auto"] && ! (bool) model->packetFor (0)["dyn"]["auto"], "auto flags");
+            const auto keysOf = [] (const juce::var& v)
+            {
+                juce::StringArray k;
+                if (auto* o = v.getDynamicObject()) for (auto& nv : o->getProperties()) k.add (nv.name.toString());
+                return k.joinIntoString (",");
+            };
+            t.check (keysOf (model->packetFor (0)) == "band,type,placement,active,sections,onePoles,dyn,spanSections,spanOnePoles",
+                     "key order: " + keysOf (model->packetFor (0)));
+
+            // Gain scale 200: rangeEff doubles; band 3's span clamps at +60.
+            h.gainScale->store (200.0f);
+            model->poll();
+            t.check (spanOk (0, -24.0) && spanOk (1, 12.0) && spanOk (2, 60.0)
+                         && g9SameSections ([&] { eq::BandDesign d {}; dmParseNamed (model->packetFor (2), "spanSections", "spanOnePoles", d); return d; }(),
+                                            designAt (2, 60.0)),
+                     "gain_scale 200: range x 2, band 3 span at the +60 clamp");
+            h.gainScale->store (100.0f);
+            model->poll();
+
+            // A tone 6 dB over threshold: the offset settles near -6 (mid-range).
+            const double amplitude = std::pow (10.0, (-24.0 + 10.0 * std::log10 (2.0)) / 20.0);
+            double amp = amplitude;
+            std::int64_t clock = 0;
+            const auto gen = [&amp, f, rate] (std::int64_t n, int) { return (float) (amp * std::sin (2.0 * eq::pi * f * (double) n / rate)); };
+            const auto none = [] (const juce::AudioBuffer<float>&, int, int) {};
+
+            dyDrive (*p, 2, clock, (std::int64_t) (1.5 * rate), block, gen, none);
+            changed = model->poll();
+            const double liveMid = (double) p->getBandDynLiveDb (0);
+            t.check (changed.contains (0) && liveOk (0) && std::abs (liveMid + 6.0) < 1.0, "tone at T + 6: " + liveState (0));
+
+            // Controls: the span without the range, the live design from the range.
+            {
+                const auto pk = model->packetFor (0);
+                eq::BandDesign span {}, live {};
+                dmParseNamed (pk, "spanSections", "spanOnePoles", span);
+                dmParseNamed (pk, "liveSections", "liveOnePoles", live);
+                ctl.check (! g9SameSections (span, designAt (0, 0.0)), "span equals the static design");
+                ctl.check (! g9SameSections (live, designAt (0, -12.0)), "live equals the range's design");
+                ctl.check (! g9SameSections (live, span), "live equals span");
+            }
+
+            // No edit, no audio: empty. Steady tone (inside the deadband / the tenth): empty.
+            t.check (model->poll().isEmpty(), "no audio: empty");
+            dyDrive (*p, 2, clock, (std::int64_t) (0.2 * rate), block, gen, none);
+            const bool steadySame = std::lround ((double) p->getBandDynLiveDb (0) * 10.0) == std::lround (liveMid * 10.0);
+            const auto steady = model->poll();
+            t.check (steadySame ? ! steady.contains (0) : steady.contains (0),
+                     "steady tone: band 1 re-sent only when its tenth moved (" + fmtG ((double) p->getBandDynLiveDb (0), 6) + " vs " + fmtG (liveMid, 6) + ")");
+
+            // Louder: the offset reaches the range; then silence releases to exactly 0.
+            amp = 0.5;
+            dyDrive (*p, 2, clock, (std::int64_t) (1.0 * rate), block, gen, none);
+            changed = model->poll();
+            t.check (changed.contains (0) && liveOk (0) && std::abs ((double) p->getBandDynLiveDb (0) + 12.0) < 0.1, "tone loud: " + liveState (0));
+
+            amp = 0.0;
+            dyDrive (*p, 2, clock, (std::int64_t) (3.0 * rate), block, gen, none);
+            changed = model->poll();
+            t.check (changed.contains (0) && liveOk (0) && dyIsPlusZero ((double) p->getBandDynLiveDb (0))
+                         && ! model->packetFor (0).hasProperty ("liveSections") && spanOk (0, -12.0) && model->isBandActive (0),
+                     "silence: released to +0.0, no live keys, still armed and active: " + liveState (0));
+
+            // Disarm by range: the 0.11.0 packet (0 dB Bell: inactive, it sleeps).
+            dh[0].range->store (0.0f);
+            changed = model->poll();
+            {
+                const DmV1 v = dmV1Of (h, 0, rate, true);
+                t.check (changed.contains (0) && ! model->isBandDynArmed (0) && ! model->isBandActive (0)
+                             && dmJson (model->packetFor (0)) == dmJson (dmPacketV1 (0, v.design, v.input, v.active)),
+                         "range 0: the 0.11.0 packet, inactive");
+            }
+
+            // Re-arm, then a gainless type: unarmed, the 0.11.0 packet.
+            dh[0].range->store (-12.0f);
+            model->poll();
+            t.check (model->isBandDynArmed (0) && model->isBandActive (0), "re-armed");
+            h.band[0].type->store ((float) kLowCut);
+            changed = model->poll();
+            {
+                const DmV1 v = dmV1Of (h, 0, rate, true);
+                t.check (changed.contains (0) && ! model->isBandDynArmed (0)
+                             && dmJson (model->packetFor (0)) == dmJson (dmPacketV1 (0, v.design, v.input, v.active)),
+                         "Low Cut with range -12: the 0.11.0 packet");
+            }
+
+            p->releaseResources();
+
+            row (t.bad == 0,
+                 "DM-dyn armed packets: dyn {armed, rangeDb = range x gain_scale / 100, liveDb = the engine's, auto}; span = design at offsetGainDb (gEff, rangeEff) incl. the +60 clamp; live only at |liveDb| >= 0.05, = design at offsetGainDb (gEff, liveDb); key order; armed 0 dB is active; re-sent on a 0.1 dB move, not at rest; release -> no live keys; disarm by range / gainless type -> the 0.11.0 packet",
+                 t.detail() + ", live mid " + fmtG (liveMid, 4) + " dB");
+            row (ctl.bad == 0 && ctl.total == 3,
+                 "DM-dynn control: the span is not the static design, the live design is neither the range's nor the span's",
+                 ctl.detail());
+        }
+    }
+
     void dynRowsXr()
     {
         section ("DY. dynamic EQ (dynamic-eq W2, Task 2.4; RESEARCH Q14)");
@@ -22093,6 +22483,7 @@ int main (int argc, char** argv)
     bool rows41Only = false;
     bool rows42Only = false;
     bool rowsDyOnly = false;
+    bool rowsDmOnly = false;
     juce::File dumpSessionsDir;
     juce::File goldenDir (juce::String::fromUTF8 (GOLDEN_DIR));
 
@@ -22132,6 +22523,10 @@ int main (int argc, char** argv)
         {
             rowsDyOnly = true;   // dynamic-eq W2 Task 2.5 mutant runs: the DY rows (+ V1)
         }
+        else if (arg == "--rowsdm")
+        {
+            rowsDmOnly = true;   // dynamic-eq W4 Task 4.1: the DM rows only
+        }
         else if (arg == "--g10")
         {
             g10Only = true;      // PLAN-4.1 P5: the gated G10 mode only
@@ -22146,7 +22541,7 @@ int main (int argc, char** argv)
         }
         else
         {
-            std::fprintf (stderr, "usage: %s [--dump-params] [--golden-dir <dir>] [--long] [--dump-sessions <dir>] [--lid-dir <dir>] [--dump-g9 <dir>] [--rows33] [--g10] [--rows41] [--rows42] [--rowsdy]\n", argv[0]);
+            std::fprintf (stderr, "usage: %s [--dump-params] [--golden-dir <dir>] [--long] [--dump-sessions <dir>] [--lid-dir <dir>] [--dump-g9 <dir>] [--rows33] [--g10] [--rows41] [--rows42] [--rowsdy] [--rowsdm]\n", argv[0]);
             return 255;
         }
     }
@@ -22189,6 +22584,14 @@ int main (int argc, char** argv)
 
     if (g10Only)
         return g10Mode();
+
+    if (rowsDmOnly)
+    {
+        displayDynRowsXr();
+        std::printf ("\n%d PASS, %d FAIL\n", passes, failures);
+        std::fflush (stdout);
+        return juce::jmin (failures, 255);
+    }
 
     if (rowsDyOnly)
     {
@@ -22300,6 +22703,7 @@ int main (int argc, char** argv)
 
     // dynamic-eq W2 (Task 2.4)
     dynRowsXr();
+    displayDynRowsXr();
 
     listenAllocationRowsXr();
     cpuInfoListen();

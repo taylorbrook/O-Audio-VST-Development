@@ -23,11 +23,13 @@
     O-ParametricEQ - Editor (WebView UI), Phase 3.3
 
     Window: 960 x 600 default, resizable 800 x 500 to 1600 x 1000, aspect free.
-    Parameters: 196 host parameters = 196 relays + 196 attachments
-                (74 slider, 50 toggle, 72 combo). parameter-spec.md is the
-                contract.
+    Parameters: 316 host parameters = 316 relays + 316 attachments
+                (170 slider, 74 toggle, 72 combo). parameter-spec.md is the
+                contract. 0.12.0 (dynamic-eq Task 4.2) added the 120 hint-2
+                dyn relays (5 per band: range, threshold, attack, release
+                sliders; the auto toggle) to BandRelays / BandAttachments.
 
-    The 196 relays are built from loops over 24 bands. Each band is one
+    The 312 band relays are built from loops over 24 bands. Each band is one
     BandRelays / BandAttachments struct built from its ID prefix
     ("b01_" ... "b24_").
 
@@ -64,19 +66,25 @@ namespace opeq
     }
 
     //==========================================================================
-    /** The eight relays of one band, in parameter-spec.md order.
+    /** The thirteen relays of one band, in parameter-spec.md order: the
+        eight v1 ones, then the five hint-2 dyn ones (0.12.0).
         Constructed from the ID prefix; each relay name is the full parameter ID. */
     struct BandRelays
     {
         explicit BandRelays (const juce::String& prefix)
-            : enabledRelay   (prefix + "enabled"),
-              bypassRelay    (prefix + "bypass"),
-              typeRelay      (prefix + "type"),
-              freqRelay      (prefix + "freq"),
-              gainRelay      (prefix + "gain"),
-              qRelay         (prefix + "q"),
-              slopeRelay     (prefix + "slope"),
-              placementRelay (prefix + "placement")
+            : enabledRelay      (prefix + "enabled"),
+              bypassRelay       (prefix + "bypass"),
+              typeRelay         (prefix + "type"),
+              freqRelay         (prefix + "freq"),
+              gainRelay         (prefix + "gain"),
+              qRelay            (prefix + "q"),
+              slopeRelay        (prefix + "slope"),
+              placementRelay    (prefix + "placement"),
+              dynRangeRelay     (prefix + "dyn_range"),
+              dynThresholdRelay (prefix + "dyn_threshold"),
+              dynAutoRelay      (prefix + "dyn_auto"),
+              dynAttackRelay    (prefix + "dyn_attack"),
+              dynReleaseRelay   (prefix + "dyn_release")
         {
         }
 
@@ -88,8 +96,14 @@ namespace opeq
         juce::WebSliderRelay       qRelay;
         juce::WebComboBoxRelay     slopeRelay;
         juce::WebComboBoxRelay     placementRelay;
+        // dynamic-eq (0.12.0, hint 2)
+        juce::WebSliderRelay       dynRangeRelay;
+        juce::WebSliderRelay       dynThresholdRelay;
+        juce::WebToggleButtonRelay dynAutoRelay;
+        juce::WebSliderRelay       dynAttackRelay;
+        juce::WebSliderRelay       dynReleaseRelay;
 
-        /** Registers all eight with the WebView options. Every relay kind needs
+        /** Registers all thirteen with the WebView options. Every relay kind needs
             withOptionsFrom, toggles and combos included, or the page logs
             "unknown to the backend" and the control never updates. */
         [[nodiscard]] juce::WebBrowserComponent::Options
@@ -102,15 +116,20 @@ namespace opeq
                           .withOptionsFrom (gainRelay)
                           .withOptionsFrom (qRelay)
                           .withOptionsFrom (slopeRelay)
-                          .withOptionsFrom (placementRelay);
+                          .withOptionsFrom (placementRelay)
+                          .withOptionsFrom (dynRangeRelay)
+                          .withOptionsFrom (dynThresholdRelay)
+                          .withOptionsFrom (dynAutoRelay)
+                          .withOptionsFrom (dynAttackRelay)
+                          .withOptionsFrom (dynReleaseRelay);
         }
 
         JUCE_DECLARE_NON_COPYABLE (BandRelays)
     };
 
     //==========================================================================
-    /** The eight attachments of one band. Three-argument attachment constructors
-        (parameter, relay, undo manager) are required in JUCE 8. */
+    /** The thirteen attachments of one band (BandRelays order). Three-argument
+        attachment constructors (parameter, relay, undo manager) are required in JUCE 8. */
     struct BandAttachments
     {
         BandAttachments (juce::AudioProcessorValueTreeState& apvts,
@@ -123,7 +142,12 @@ namespace opeq
               gainAttachment      (*apvts.getParameter (prefix + "gain"),      relays.gainRelay,      nullptr),
               qAttachment         (*apvts.getParameter (prefix + "q"),         relays.qRelay,         nullptr),
               slopeAttachment     (*apvts.getParameter (prefix + "slope"),     relays.slopeRelay,     nullptr),
-              placementAttachment (*apvts.getParameter (prefix + "placement"), relays.placementRelay, nullptr)
+              placementAttachment (*apvts.getParameter (prefix + "placement"), relays.placementRelay, nullptr),
+              dynRangeAttachment     (*apvts.getParameter (prefix + "dyn_range"),     relays.dynRangeRelay,     nullptr),
+              dynThresholdAttachment (*apvts.getParameter (prefix + "dyn_threshold"), relays.dynThresholdRelay, nullptr),
+              dynAutoAttachment      (*apvts.getParameter (prefix + "dyn_auto"),      relays.dynAutoRelay,      nullptr),
+              dynAttackAttachment    (*apvts.getParameter (prefix + "dyn_attack"),    relays.dynAttackRelay,    nullptr),
+              dynReleaseAttachment   (*apvts.getParameter (prefix + "dyn_release"),   relays.dynReleaseRelay,   nullptr)
         {
         }
 
@@ -135,6 +159,12 @@ namespace opeq
         juce::WebSliderParameterAttachment       qAttachment;
         juce::WebComboBoxParameterAttachment     slopeAttachment;
         juce::WebComboBoxParameterAttachment     placementAttachment;
+        // dynamic-eq (0.12.0, hint 2)
+        juce::WebSliderParameterAttachment       dynRangeAttachment;
+        juce::WebSliderParameterAttachment       dynThresholdAttachment;
+        juce::WebToggleButtonParameterAttachment dynAutoAttachment;
+        juce::WebSliderParameterAttachment       dynAttackAttachment;
+        juce::WebSliderParameterAttachment       dynReleaseAttachment;
 
         JUCE_DECLARE_NON_COPYABLE (BandAttachments)
     };
@@ -229,7 +259,7 @@ private:
     std::unique_ptr<juce::WebSliderRelay>       outputGainRelay;
     std::unique_ptr<juce::WebSliderRelay>       gainScaleRelay;
     std::unique_ptr<juce::WebToggleButtonRelay> autoGainRelay;
-    // Bands (24 x 8 = 192), index 0 = band 1
+    // Bands (24 x 13 = 312: 8 v1 + 5 dyn), index 0 = band 1
     std::array<std::unique_ptr<opeq::BandRelays>, opeq::kNumBands> bandRelays;
 
     // 2. WEBVIEW SECOND (depends on relays)
@@ -243,7 +273,7 @@ private:
     std::unique_ptr<juce::WebSliderParameterAttachment>       outputGainAttachment;
     std::unique_ptr<juce::WebSliderParameterAttachment>       gainScaleAttachment;
     std::unique_ptr<juce::WebToggleButtonParameterAttachment> autoGainAttachment;
-    // Bands (24 x 8 = 192)
+    // Bands (24 x 13 = 312)
     std::array<std::unique_ptr<opeq::BandAttachments>, opeq::kNumBands> bandAttachments;
 
     // ------------------------------------------------------------------------
