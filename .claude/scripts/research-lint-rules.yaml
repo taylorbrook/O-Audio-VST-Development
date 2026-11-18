@@ -310,6 +310,9 @@ hubs:
       - host-dorico-note-expression
       - host-vst3-nested-param-write
       - host-au-cache
+      - host-logic-au-io-config-cache
+      - host-au-variant-shadowing
+      - host-dorico-playback-template
 
 repo_path_roots:
   - .claude/

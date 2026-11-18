@@ -77,7 +77,7 @@ findings:
     title: "Two staleness thresholds: `verify-freshness.py --check` uses 90 days, the lint and README use 180"
   - id: IN-06
     severity: info
-    disposition: deferred
+    disposition: fixed
     title: "CHECK 11 compares only anchor ids, not each anchor's hub file"
 open: 7
 total: 19
@@ -106,7 +106,7 @@ recorded: 2026-11-18T07:04:26.374Z
 | IN-03 | info | deferred | Phase 33 close-out or /gsd-code-review 27 --fix. Treat --only with an empty value as a usage error (exit 1) (not in the current review) |
 | IN-04 | info | deferred | Phase 33 close-out or /gsd-code-review 27 --fix. Report a future-dated last_verified (negative day count) instead of reading it as fresh; the LINT-03 boundary below zero (not in the current review) |
 | IN-05 | info | deferred | Phase 33 close-out. Align verify-freshness.py --check (90 days) with the lint and README (180 days, D-10); Phase 27 left verify-freshness's own threshold unchanged (27-PATTERNS) (not in the current review) |
-| IN-06 | info | deferred | Phase 28 (when the hub anchors land) or Phase 33. CHECK 11 should compare (anchor, hub file) pairs, not anchor ids alone (not in the current review) |
+| IN-06 | info | fixed | 28-04: CHECK 11 compares (anchor, hub file) pairs, proven by self-test S27 (red before, caught after); Phase 28 D-41 (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

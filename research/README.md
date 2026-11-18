@@ -211,6 +211,9 @@ Reserved anchors:
 | `host-dorico-note-expression` | `host-format-quirks.md` | Dorico VST3 Note Expression behaviour |
 | `host-vst3-nested-param-write` | `host-format-quirks.md` | A parameter written from inside a VST3 listener never reaches the host |
 | `host-au-cache` | `host-format-quirks.md` | AU cache behaviour |
+| `host-logic-au-io-config-cache` | `host-format-quirks.md` | Logic caches each AU's I/O configuration per plugin version |
+| `host-au-variant-shadowing` | `host-format-quirks.md` | Two dev-branded bundles of one plugin shadow each other in the AU registry |
+| `host-dorico-playback-template` | `host-format-quirks.md` | Dorico ignores a standalone expression map; ship a Playback Template |
 
 - The ids are reserved. Never rename or remove one: spoke docs link to them. Phase 28 may append anchors (registry first, then this table).
 - A lint rule's hub anchor is the hub prefix plus the rule id: rule `latency-override` documents its trap at `rt-latency-override`.
@@ -273,7 +276,7 @@ python3 .claude/scripts/research-lint.py --list-anchors           # reserved hub
 - **Memory directory.** `--memory-dir`, else the environment variable `RESEARCH_LINT_MEMORY_DIR`, else the auto-memory directory derived from the repo location in the Claude Code user configuration. Only its file names are read, and its location is never printed: the summary says `present` or `absent`. When it is absent, `memory-slug-missing` is skipped silently.
 - **Report mode.** The lint is warn-only: it exits 0 whatever it finds, error-severity findings included. Exit 1 means a usage or registry error (missing or invalid YAML, an empty rule list, a duplicate id, a malformed `--today`); nothing was linted.
 - The lint never writes to `research/`.
-- `bash .claude/scripts/check-research-corpus.sh` is the corpus acceptance check. Alongside the validator baseline and the index checks, CHECK 11 checks this file (present, unindexed, its anchor and rule tables equal to the registry) and CHECK 12 runs the lint: its self-test, the corpus in report mode (shown, never failed on findings) and the lint fixtures with their exact expected findings.
+- `bash .claude/scripts/check-research-corpus.sh` is the corpus acceptance check. Alongside the validator baseline and the index checks, CHECK 11 checks this file (present, unindexed, its anchor and rule tables equal to the registry) and CHECK 12 runs the lint: its self-test, the corpus in report mode (shown, never failed on findings) and the lint fixtures with their exact expected findings. CHECK 13 checks the hub files themselves: every reserved anchor appears exactly once, in its own hub file, directly above a heading, and no hub-form anchor line is unregistered.
 - The warn-only baseline for Phase 33 is `.planning/research-lint-baseline.json` (the `--json` report) and `.planning/research-lint-baseline.txt` (dated header, summary and every finding line).
 - Phase 33 makes the lint strict for touched docs and makes `status` required.
 - New or changed rules are edits to `.claude/scripts/research-lint-rules.yaml`, each with a bad and a good sample, then `--self-test`. Add a row to the table above in the same change.

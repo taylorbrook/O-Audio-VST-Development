@@ -3,8 +3,8 @@
 # check-research-corpus.sh — research corpus gate (D-13, TOOL-09)
 #
 # Usage:
-#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-12 (~6 s)
-#   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~4 min)
+#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-13 (~6 s)
+#   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~5 min)
 #
 # WHAT THIS GATE CLAIMS
 #   CHECK 1 (validator baseline): every non-README research/**/*.md is run
@@ -70,9 +70,10 @@
 #     1 and no README.md is in the index. The generator on a temp root holding
 #     README.md and valid-reference.md exits 0, indexes 1 doc and never names
 #     README.md on stderr (skipped before it is read). The README's reserved
-#     hub-anchor ids equal research-lint.py --list-anchors and its lint-rules
-#     table (id, severity) equals --list-rules, as sets with no duplicate
-#     (TOOL-08, SC1).
+#     hub-anchor table, as (anchor, hub file) pairs, equals research-lint.py
+#     --list-anchors (D-41, 27-REVIEW IN-06: a row naming the wrong hub file
+#     fails) and its lint-rules table (id, severity) equals --list-rules, as
+#     sets with no duplicate id (TOOL-08, SC1).
 #   CHECK 12 (lint report): research-lint.py --self-test exits 0, and the lint
 #     run on the corpus in report mode exits 0, lints exactly the CHECK 1 disk
 #     count, reads the JUCE pin in .github/juce-version.txt and resolves every
@@ -87,6 +88,14 @@
 #     one juce-version-stale, age-stale and never-verified. A temp doc stamped
 #     today with the pin, linted on the system date, gives no staleness
 #     finding. Every fixture run exits 0.
+#   CHECK 13 (hub anchors): every anchor research-lint.py --list-anchors
+#     prints appears exactly once across the non-README research docs, only
+#     in its own hub file, as a line matching the registry forms.anchor
+#     pattern outside a code fence (the lint's fence rule), with a heading
+#     (## to ######) as the very next line; and no anchor-form line in
+#     research/ is unregistered (D-40). The registry loader already rejects a
+#     rule whose hub anchor is not reserved, so this proves every lint rule
+#     points at an existing hub anchor (SC1).
 #
 # SELF-TEST (--self-test)
 #   Proves every CHECK above can go red (Pitfall 5: a gate that cannot fail
@@ -94,7 +103,7 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S26 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S30 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
@@ -201,7 +210,7 @@ indent_list() {
 }
 
 # ------------------------------------------------------------------------------
-# --self-test: negative controls for CHECKs 1-12
+# --self-test: negative controls for CHECKs 1-13
 # ------------------------------------------------------------------------------
 # Abort unless the write target $1 resolves (physically) under $ST_ROOT.
 st_guard() {
@@ -366,6 +375,14 @@ PY
                 mutate "$t/$LINT_RULES" ;;
         S26) MUT_OLD='return lint_run(registry, active, root, args.paths, args.json_path, ctx)' MUT_NEW='return 1 + lint_run(registry, active, root, args.paths, args.json_path, ctx)' \
                 mutate "$t/$LINT" ;;
+        S27) MUT_OLD='| `lic-pwyw` | `agpl-licensing-dependencies.md` |' MUT_NEW='| `lic-pwyw` | `host-format-quirks.md` |' \
+                mutate "$t/research/README.md" ;;
+        S28) MUT_OLD='<a id="rt-smoothedvalue-reset-nan"></a>' MUT_NEW='<a id="rt-smoothedvalue-reset-nan-x"></a>' \
+                mutate "$t/research/juce8-realtime-safety-traps.md" ;;
+        S29) MUT_OLD='<a id="host-au-cache"></a>' MUT_NEW=$'<a id="host-au-cache"></a>\nThis line separates the anchor from its heading.' \
+                mutate "$t/research/host-format-quirks.md" ;;
+        S30) MUT_OLD='<a id="lic-pwyw"></a>' MUT_NEW=$'<a id="rt-latency-override"></a>\n### Duplicate anchor\n\n<a id="lic-pwyw"></a>' \
+                mutate "$t/research/agpl-licensing-dependencies.md" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -449,6 +466,10 @@ self_test() {
     run_case S24 "CHECK 12 (lint report)"
     run_case S25 "CHECK 12 (lint report)"
     run_case S26 "CHECK 12 (lint report)"
+    run_case S27 "CHECK 11 (contract README)"
+    run_case S28 "CHECK 13 (hub anchors)"
+    run_case S29 "CHECK 13 (hub anchors)"
+    run_case S30 "CHECK 13 (hub anchors)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
     if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then
@@ -1420,7 +1441,8 @@ echo -e "${YELLOW}${TAG} CHECK 10: verify-freshness stamps only inside the front
 # research/README.md is the corpus contract (TOOL-08, SC1). It must exist with
 # its H1 on line 1, stay out of the index, be skipped by the generator before
 # it is read, and agree with the lint registry: its reserved hub-anchor table
-# equals --list-anchors and its lint-rules table (id, severity) equals
+# ((anchor, hub file) pairs) equals --list-anchors and its lint-rules table
+# (id, severity) equals
 # --list-rules. Where the two disagree the README is the doc that drifted.
 README_DOC="$REPO_ROOT/research/README.md"
 if [ ! -f "$README_DOC" ]; then
@@ -1464,18 +1486,24 @@ $(sed 's/^/    /' "$WORK/readme-index.out")"
 $(cat "$WORK/readme-gen.out" "$WORK/readme-gen.err" | sed 's/^/    /')"
     fi
 
-    # Reserved hub anchors: README table rows vs --list-anchors.
+    # Reserved hub anchors: README table rows vs --list-anchors, compared as
+    # (anchor, hub file) pairs (D-41, 27-REVIEW IN-06). A README row gives
+    # '<anchor> research/<hub file>' (the bare file cell prefixed), and
+    # --list-anchors gives '<anchor> <hub file>'. A row naming the wrong hub
+    # file, or whose file cell is not a backticked name (it falls out of the
+    # pair list), shows in the diff. The id list keeps the duplicate check.
     sed -E -n 's/^\| `((rt|lic|host)-[^`]*)`.*/\1/p' "$README_DOC" > "$WORK/readme-anchors.raw"
     LC_ALL=C sort "$WORK/readme-anchors.raw" > "$WORK/readme-anchors.txt"
+    sed -E -n 's/^\| `((rt|lic|host)-[^`]*)` \| `([^`]*)` \|.*/\1 research\/\3/p' "$README_DOC" | LC_ALL=C sort > "$WORK/readme-anchor-pairs.txt"
     LINT_LA_RC=0
     (cd "$REPO_ROOT" && python3 "$LINT" --list-anchors < /dev/null > "$WORK/lint-anchors.out" 2> "$WORK/lint-anchors.err") || LINT_LA_RC=$?
-    awk '{print $1}' "$WORK/lint-anchors.out" | LC_ALL=C sort > "$WORK/lint-anchors.txt"
+    awk '{print $1, $2}' "$WORK/lint-anchors.out" | LC_ALL=C sort > "$WORK/lint-anchor-pairs.txt"
     README_DUP_ANCHORS="$(LC_ALL=C uniq -d "$WORK/readme-anchors.txt")"
-    if [ "$LINT_LA_RC" -ne 0 ] || [ ! -s "$WORK/lint-anchors.txt" ]; then
+    if [ "$LINT_LA_RC" -ne 0 ] || [ ! -s "$WORK/lint-anchor-pairs.txt" ]; then
         fail_check "CHECK 11 (contract README): research-lint.py --list-anchors exited $LINT_LA_RC or printed nothing. Its stderr:
 $(sed 's/^/    /' "$WORK/lint-anchors.err")"
-    elif [ -n "$README_DUP_ANCHORS" ] || ! diff "$WORK/readme-anchors.txt" "$WORK/lint-anchors.txt" > "$WORK/anchors.diff"; then
-        fail_check "CHECK 11 (contract README): the README hub-anchor table differs from --list-anchors (< README, > registry; duplicates: ${README_DUP_ANCHORS:-none}):
+    elif [ -n "$README_DUP_ANCHORS" ] || ! diff "$WORK/readme-anchor-pairs.txt" "$WORK/lint-anchor-pairs.txt" > "$WORK/anchors.diff"; then
+        fail_check "CHECK 11 (contract README): the README hub-anchor table (anchor, hub file) pairs differ from --list-anchors (< README, > registry; duplicates: ${README_DUP_ANCHORS:-none}):
 $(sed 's/^/    /' "$WORK/anchors.diff")"
     fi
 
@@ -1613,6 +1641,95 @@ fi
 grep -E '^research-lint: |^  ' "$WORK/lint.out" || true
 LINT_FINDINGS="$(sed -n 's/^  Findings: //p' "$WORK/lint.out")"
 echo -e "${YELLOW}${TAG} CHECK 12: lint report mode — ${LINT_FINDINGS:-no findings line} (warn-only, never fails on findings).${NC}"
+
+# ------------------------------------------------------------------------------
+# CHECK 13 (hub anchors)
+# ------------------------------------------------------------------------------
+# The hub files themselves carry every reserved anchor (D-40). Each anchor
+# --list-anchors prints appears exactly once across the non-README research
+# docs, only in its own hub file, as a line matching the registry forms.anchor
+# pattern outside a code fence, with a heading (## to ######) as the very next
+# line; and no anchor-form line anywhere in research/ is unregistered. The
+# registry loader already rejects a rule whose hub anchor is not reserved, so
+# this also proves every lint rule points at an existing hub anchor (SC1).
+# Fences follow the lint's opener (up to 3 spaces, then 3+ backticks or
+# tildes; closed by the same character at least as long). Ids compare as exact
+# ASCII strings, so a case variant or an <a name=...> line is never an anchor.
+C13_LA_RC=0
+(cd "$REPO_ROOT" && python3 "$LINT" --list-anchors < /dev/null > "$WORK/c13-anchors.out" 2> "$WORK/c13-anchors.err") || C13_LA_RC=$?
+C13_RC=0
+if [ "$C13_LA_RC" -ne 0 ] || [ ! -s "$WORK/c13-anchors.out" ]; then
+    fail_check "CHECK 13 (hub anchors): research-lint.py --list-anchors exited $C13_LA_RC or printed nothing. Its stderr:
+$(sed 's/^/    /' "$WORK/c13-anchors.err")"
+else
+    python3 - "$REPO_ROOT" "$LINT_RULES" "$WORK/c13-anchors.out" > "$WORK/c13.out" 2>&1 <<'PY' || C13_RC=$?
+import os, re, sys
+import yaml
+
+root, rules, listing = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(os.path.join(root, rules), encoding="utf-8") as f:
+    form = re.compile(yaml.safe_load(f)["forms"]["anchor"]["pattern"])
+registered = {}
+with open(listing, encoding="utf-8") as f:
+    for line in f:
+        parts = line.split()
+        if len(parts) >= 2:
+            registered[parts[0]] = parts[1]
+fence_open = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+heading = re.compile(r"^#{2,6} \S")
+found = {}
+docs = []
+for d, dirs, files in os.walk(os.path.join(root, "research")):
+    dirs.sort()
+    for n in files:
+        if n.endswith(".md") and n != "README.md":
+            docs.append(os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/"))
+for rel in sorted(docs):
+    with open(os.path.join(root, rel), encoding="utf-8", newline="") as f:
+        lines = f.read().replace("\r\n", "\n").split("\n")
+    closer = None
+    for i, text in enumerate(lines):
+        if closer is not None:
+            if closer.match(text):
+                closer = None
+            continue
+        m = fence_open.match(text)
+        if m:
+            run = m.group(1)
+            closer = re.compile(r"^ {0,3}" + re.escape(run[0]) + "{" + str(len(run)) + ",}")
+            continue
+        a = form.match(text)
+        if a:
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            found.setdefault(a.group("id"), []).append((rel, i + 1, bool(heading.match(nxt))))
+problems = []
+for anchor in sorted(registered):
+    hub = registered[anchor]
+    hits = found.get(anchor, [])
+    if len(hits) != 1:
+        where = ", ".join(f"{r}:{l}" for r, l, _ in hits) or "nowhere"
+        problems.append(f"{anchor}: found {len(hits)} time(s) ({where}), expected once in {hub}")
+        continue
+    rel, line, above_heading = hits[0]
+    if rel != hub:
+        problems.append(f"{anchor}: found in {rel}:{line}, expected in its hub file {hub}")
+    if not above_heading:
+        problems.append(f"{anchor}: {rel}:{line} is not directly above a heading (next line is not '## '-'###### ')")
+for anchor in sorted(set(found) - set(registered)):
+    where = ", ".join(f"{r}:{l}" for r, l, _ in found[anchor])
+    problems.append(f"{anchor}: unregistered hub anchor at {where}")
+for p in problems:
+    print(p)
+print(f"checked {len(registered)}")
+sys.exit(1 if problems else 0)
+PY
+    if [ "$C13_RC" -ne 0 ]; then
+        fail_check "CHECK 13 (hub anchors): every --list-anchors anchor must appear exactly once, in its own hub file, as a forms.anchor line outside a code fence directly above a heading, and no hub-form anchor line may be unregistered. Problems:
+$(grep -v '^checked ' "$WORK/c13.out" | sed 's/^/    /')"
+    fi
+fi
+C13_COUNT="$(sed -n 's/^checked //p' "$WORK/c13.out" 2>/dev/null || true)"
+echo -e "${YELLOW}${TAG} CHECK 13: ${C13_COUNT:-0} reserved anchors, each once in its own hub file directly above a heading; no unregistered hub anchor.${NC}"
 
 # ------------------------------------------------------------------------------
 # Final report
