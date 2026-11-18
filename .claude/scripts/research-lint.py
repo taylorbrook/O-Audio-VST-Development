@@ -55,7 +55,9 @@ EXIT_CONFIG = 1
 
 RULE_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEVERITIES = ("error", "warn", "info")
-KINDS = ("pattern",)
+KINDS = ("pattern", "suppression")
+SUPPRESSION_CHECKS = ("missing-reason", "malformed", "unknown-rule", "unused")
+SUPPRESSION_REGEXES = ("valid", "bare", "like")
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
@@ -135,7 +137,39 @@ def _validate_rule(raw, index):
         if not isinstance(patterns, list) or not patterns:
             raise ConfigError(f"{where}: kind pattern needs a non-empty patterns list")
         rule["compiled"] = [_compile(p, f"{where} patterns[{i}]") for i, p in enumerate(patterns)]
+    elif kind == "suppression":
+        check = raw.get("check")
+        if check not in SUPPRESSION_CHECKS:
+            raise ConfigError(f"{where}: unknown suppression check {check!r} "
+                              f"(known: {', '.join(SUPPRESSION_CHECKS)})")
+        rule["check"] = check
     return rule
+
+
+def _load_forms(data, path):
+    """Compile the forms block. Returns {name: {...}}; absent forms are omitted."""
+    raw = data.get("forms")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ConfigError(f"rules file {path}: 'forms:' is not a mapping")
+    forms = {}
+    supp = raw.get("suppression")
+    if supp is not None:
+        if not isinstance(supp, dict):
+            raise ConfigError("forms.suppression is not a mapping")
+        compiled = {}
+        for key in SUPPRESSION_REGEXES:
+            if key not in supp:
+                raise ConfigError(f"forms.suppression: missing '{key}' regex")
+            compiled[key] = _compile(supp[key], f"forms.suppression.{key}")
+        for group in ("rule", "reason"):
+            if group not in compiled["valid"].groupindex:
+                raise ConfigError(f"forms.suppression.valid: needs a (?P<{group}>...) group")
+        if "rule" not in compiled["bare"].groupindex:
+            raise ConfigError("forms.suppression.bare: needs a (?P<rule>...) group")
+        forms["suppression"] = compiled
+    return forms
 
 
 def load_registry(path):
@@ -162,16 +196,25 @@ def load_registry(path):
     if not isinstance(raw_rules, list) or not raw_rules:
         raise ConfigError(f"rules file {path}: 'rules:' is missing or empty (no vacuous run)")
 
+    forms = _load_forms(data, path)
     rules = []
     seen = set()
+    checks = {}
     for index, raw in enumerate(raw_rules):
         rule = _validate_rule(raw, index)
         if rule["id"] in seen:
             raise ConfigError(f"duplicate rule id {rule['id']}")
         seen.add(rule["id"])
+        if rule["kind"] == "suppression":
+            if rule["check"] in checks:
+                raise ConfigError(f"suppression check {rule['check']} is bound to both "
+                                  f"{checks[rule['check']]} and {rule['id']}")
+            if "suppression" not in forms:
+                raise ConfigError(f"rule {rule['id']}: kind suppression needs forms.suppression")
+            checks[rule["check"]] = rule["id"]
         rules.append(rule)
 
-    return {"version": data.get("version"), "rules": rules}
+    return {"version": data.get("version"), "forms": forms, "rules": rules, "ids": seen}
 
 
 # --------------------------------------------------------------------------
@@ -202,6 +245,8 @@ class DocModel:
         self.fence_close = {}
         self.in_fence = set()
         self._map_fences()
+        self.excluded = set()      # body lines no pattern rule may match
+        self.suppressions = []     # dicts: line, cls, rule, reason, covers
 
     def _map_fences(self):
         n = len(self.lines)
@@ -246,21 +291,105 @@ def _finding(doc, lineno, rule):
 def run_pattern(doc, rule):
     found = []
     for lineno, text in doc.body():
+        if lineno in doc.excluded:
+            continue
         plain = html.unescape(text)
         if any(p.search(plain) for p in rule["compiled"]):
             found.append(_finding(doc, lineno, rule))
     return found
 
 
+def classify_suppressions(doc, registry):
+    """D-01 / D-02: classify suppression lines outside fences and attach scopes.
+
+    Each suppression is {line, cls, rule, reason, covers}; cls is 'honoured',
+    'missing-reason', 'malformed' or 'unknown-rule'. Only honoured ones cover
+    lines. Consecutive suppression lines stack onto the first following
+    non-suppression line; when that line opens a fence the scope is the whole
+    block, fence lines included. Every suppression line is excluded from
+    pattern rules.
+    """
+    form = registry["forms"].get("suppression")
+    if form is None:
+        return
+    stack = []
+    for lineno, text in doc.body():
+        stripped = text.strip()
+        if lineno in doc.in_fence or not form["like"].search(stripped):
+            if stack:
+                if lineno in doc.fence_close:
+                    covers = set(range(lineno, doc.fence_close[lineno] + 1))
+                else:
+                    covers = {lineno}
+                for supp in stack:
+                    if supp["cls"] == "honoured":
+                        supp["covers"] = covers
+                stack = []
+            continue
+        valid = form["valid"].match(stripped)
+        bare = form["bare"].match(stripped)
+        if valid and valid.group("reason").strip():
+            rule_id = valid.group("rule")
+            cls = "honoured" if rule_id in registry["ids"] else "unknown-rule"
+            supp = {"line": lineno, "cls": cls, "rule": rule_id,
+                    "reason": valid.group("reason"), "covers": set()}
+        elif valid or bare:
+            supp = {"line": lineno, "cls": "missing-reason",
+                    "rule": (valid or bare).group("rule"), "reason": None, "covers": set()}
+        else:
+            supp = {"line": lineno, "cls": "malformed", "rule": None, "reason": None, "covers": set()}
+        doc.suppressions.append(supp)
+        doc.excluded.add(lineno)
+        stack.append(supp)
+
+
+def _suppression_finding(doc, supp, rule):
+    finding = _finding(doc, supp["line"], rule)
+    finding["message"] = rule["message"].replace("{rule}", supp["rule"] or "-")
+    return finding
+
+
 RUNNERS = {"pattern": run_pattern}
 
 
-def lint_doc(doc, active):
+def lint_doc(doc, registry, active):
     """Return (findings, suppressed) for one doc over the active rules."""
-    findings = []
+    classify_suppressions(doc, registry)
+    raw = []
     for rule in active:
-        findings.extend(RUNNERS[rule["kind"]](doc, rule))
-    return findings, []
+        runner = RUNNERS.get(rule["kind"])
+        if runner:
+            raw.extend(runner(doc, rule))
+
+    # Honoured suppressions move covered findings of their rule to `suppressed`.
+    seen = set()
+    findings = []
+    suppressed = []
+    for f in raw:
+        key = (f["line"], f["rule"])
+        if key in seen:
+            continue
+        seen.add(key)
+        cover = [s for s in doc.suppressions
+                 if s["cls"] == "honoured" and s["rule"] == f["rule"] and f["line"] in s["covers"]]
+        if cover:
+            for s in cover:
+                s["used"] = True
+            suppressed.append({"path": f["path"], "line": f["line"], "rule": f["rule"],
+                               "reason": cover[0]["reason"]})
+        else:
+            findings.append(f)
+
+    # Suppression rules report at the suppression line itself.
+    active_ids = {r["id"] for r in active}
+    by_check = {r["check"]: r for r in active if r["kind"] == "suppression"}
+    for supp in doc.suppressions:
+        if supp["cls"] in by_check:
+            findings.append(_suppression_finding(doc, supp, by_check[supp["cls"]]))
+        elif (supp["cls"] == "honoured" and "unused" in by_check
+              and supp["rule"] in active_ids and not supp.get("used")):
+            findings.append(_suppression_finding(doc, supp, by_check["unused"]))
+    return findings, suppressed
 
 
 def sort_key(finding):
@@ -337,7 +466,7 @@ def self_test(registry):
             for n, text in enumerate(rule["samples"][side], 1):
                 name = f"{side}-{n}"
                 doc = DocModel(f"selftest/{rule['id']}/{name}.md", text)
-                findings, _ = lint_doc(doc, rules)
+                findings, _ = lint_doc(doc, registry, rules)
                 hits = [f for f in findings if f["rule"] == rule["id"]]
                 if side == "bad" and not hits:
                     failures.append(f"FAIL {rule['id']} {name}: no {rule['id']} finding")
@@ -394,7 +523,7 @@ def lint_run(registry, active, root, paths, json_path):
             unreadable += 1
             continue
         documents += 1
-        doc_findings, doc_suppressed = lint_doc(DocModel(shown, text), active)
+        doc_findings, doc_suppressed = lint_doc(DocModel(shown, text), registry, active)
         findings.extend(doc_findings)
         suppressed.extend(doc_suppressed)
     report(registry, active, documents, unreadable, findings, suppressed, json_path)

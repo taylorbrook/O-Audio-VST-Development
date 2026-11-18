@@ -22,8 +22,37 @@
 #   samples    bad: docs that must produce at least one finding of this rule
 #              good: docs that must produce none of this rule
 #              (each sample is a whole in-memory doc; --self-test runs them)
+#
+# Field reference, kind: suppression
+#   check      missing-reason | malformed | unknown-rule | unused; each check is
+#              bound to exactly one rule. The other fields are as above, minus
+#              patterns. "{rule}" in a message is replaced by the rule id the
+#              suppression names.
+#
+# Suppression grammar (D-01, D-02; forms.suppression below):
+#   The one honoured spelling is
+#       <!-- research-lint: allow <rule-id> reason="<text>" -->
+#   on its own line, outside any code fence, with a non-blank reason. It
+#   covers the next line, or every line of the fenced block (both fence lines
+#   included) when the next line opens a ``` or ~~~ fence. Consecutive
+#   suppression lines stack onto the first following non-suppression line.
+#   There is no per-file suppression. A suppression-shaped line inside a fence
+#   is code: neither honoured nor reported. Suppression lines are never matched
+#   by pattern rules.
+#     valid  the D-01 spelling; honoured when the reason is non-blank and the
+#            rule id is registered (else missing-reason / unknown-rule)
+#     bare   allow + rule id with no reason, reason="" or a whitespace-only
+#            reason: missing-reason
+#     like   any other HTML comment line naming research-lint: or lint-allow:
+#            (the em-dash and colon spellings included): malformed
 
 version: 1
+
+forms:
+  suppression:
+    valid: '^<!--\s*research-lint:\s*allow\s+(?P<rule>[a-z0-9]+(?:-[a-z0-9]+)*)\s+reason="(?P<reason>[^"]*)"\s*-->\s*$'
+    bare: '^<!--\s*research-lint:\s*allow\s+(?P<rule>[a-z0-9]+(?:-[a-z0-9]+)*)\s*(?:reason="\s*"\s*)?-->\s*$'
+    like: '^<!--.*(?:research-lint:|lint-allow:)'
 
 rules:
   - id: latency-override
@@ -46,4 +75,76 @@ rules:
           {
               setLatencySamples (64);
           }
+          ```
+
+  - id: suppression-missing-reason
+    kind: suppression
+    check: missing-reason
+    severity: error
+    message: 'suppression of {rule} has no reason and hides nothing; write <!-- research-lint: allow <rule-id> reason="<text>" --> (D-01)'
+    samples:
+      bad:
+        - |
+          <!-- research-lint: allow latency-override -->
+          int getLatencySamples() const override;
+        - |
+          <!-- research-lint: allow latency-override reason="" -->
+          int getLatencySamples() const override;
+        - |
+          <!-- research-lint: allow latency-override reason="  " -->
+          int getLatencySamples() const override;
+      good:
+        - |
+          <!-- research-lint: allow latency-override reason="quoted anti-pattern" -->
+          int getLatencySamples() const override;
+
+  - id: suppression-malformed
+    kind: suppression
+    check: malformed
+    severity: error
+    message: 'malformed suppression hides nothing; the only spelling is <!-- research-lint: allow <rule-id> reason="<text>" --> (D-01)'
+    samples:
+      bad:
+        - |
+          <!-- research-lint: allow latency-override — quoted anti-pattern -->
+          int getLatencySamples() const override;
+        - |
+          <!-- lint-allow: latency-override -->
+          int getLatencySamples() const override;
+      good:
+        - |
+          <!-- research-lint: allow latency-override reason="quoted anti-pattern" -->
+          int getLatencySamples() const override;
+
+  - id: suppression-unknown-rule
+    kind: suppression
+    check: unknown-rule
+    severity: error
+    message: 'suppression names unregistered rule id {rule} and hides nothing; use an id from research-lint-rules.yaml (D-01)'
+    samples:
+      bad:
+        - |
+          <!-- research-lint: allow no-such-rule reason="x" -->
+          Plain prose.
+      good:
+        - |
+          <!-- research-lint: allow latency-override reason="quoted anti-pattern" -->
+          int getLatencySamples() const override;
+
+  - id: suppression-unused
+    kind: suppression
+    check: unused
+    severity: warn
+    message: 'suppression of {rule} covers no {rule} finding; remove it (D-02 scope: next line, or the whole fenced block it precedes)'
+    samples:
+      bad:
+        - |
+          <!-- research-lint: allow latency-override reason="nothing follows" -->
+
+          Plain prose.
+      good:
+        - |
+          <!-- research-lint: allow latency-override reason="wrong-then-right pair" -->
+          ```cpp
+          int getLatencySamples() const override;
           ```
