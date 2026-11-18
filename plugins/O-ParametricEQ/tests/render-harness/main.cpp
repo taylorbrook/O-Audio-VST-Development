@@ -18617,7 +18617,7 @@ namespace
     // dynamic-eq W7 (Taylor call C2): De-ess appended as #14. FC1 now pins the
     // 13 v1 presets apart (kFactorySpecPin, untouched: they stay byte-identical)
     // and the whole 14-preset table (kFactorySpecPin14, moved for #14 only).
-    static constexpr const char* kFactorySpecPin14 = "4f935a15847fa4fe";   // + De-ess (dynamic-eq W7, 0.12.0)
+    static constexpr const char* kFactorySpecPin14 = "267bc28be68ae996";   // + De-ess (dynamic-eq W7, 0.12.0; threshold 0 dB rel, Taylor 2026-11-17)
 
     juce::String factorySpecCanonical (const std::vector<opeq::factory::PresetSpec>& specs)
     {
@@ -19310,7 +19310,7 @@ namespace
             struct Diag { double deepest = 0.0, meanInWindows = 0.0, autoAvg = 0.0, level = 0.0; };
 
             // thresholdRaw (INFO what-ifs only): overrides the preset's raw
-            // threshold after the load; NaN keeps the preset's -24 (+6 rel).
+            // threshold after the load; NaN keeps the preset's -30 (0 dB rel, Taylor 2026-11-17).
             const auto run = [rate] (const DeEssStimulus& s, bool staticBand, Diag* d, float thresholdRaw = std::numeric_limits<float>::quiet_NaN())
             {
                 auto p = makeBands (2, 0, mixedSpec);
@@ -19354,7 +19354,7 @@ namespace
 
             row (rLoud >= 4.0 && rQuiet <= 0.5 && vacuity,
                  "FC2d   De-ess on sibilance (48 kHz stereo, 512): pink \"voice\" rms 0.05 + 80 ms 6.5 kHz Q 2 band-noise bursts every 400 ms at +15 dB over the voice's own level in that band: the band (RBJ BP 6.5 kHz Q 2) is reduced by >= 4 dB over the bursts after 4 s; the voice alone by <= 0.5 dB",
-                 "sibilant " + fmtG (rLoud, 4) + " dB (" + diagText (dLoud) + "); voice alone " + fmtG (rQuiet, 3)
+                 "sibilant " + fmtG (rLoud, 4) + " dB (" + diagText (dLoud) + "); voice alone " + fmtG (rQuiet, 4)
                      + " dB (" + diagText (dQuiet) + "); " + juce::String ((int) loud.windows.size()) + " bursts scored");
 
             row (! (rControl >= 4.0),
@@ -19369,10 +19369,10 @@ namespace
                     info ("FC2d   bursts every " + fmtG (period * 1000.0, 4) + " ms at +" + fmtG (over, 3) + " dB: " + fmtG (r, 3) + " dB (" + diagText (d) + ")");
                 }
 
-            // What-ifs for Taylor (INFO, the preset is NOT changed): the same
-            // 400 ms / +15 dB bursts and the voice alone at a lower relative
-            // threshold.
-            for (const float thr : { -27.0f, -30.0f })
+            // What-ifs (INFO, the preset is NOT changed): the same 400 ms /
+            // +15 dB bursts and the voice alone at the higher relative
+            // thresholds weighed before Taylor's call (+6 rel was the plan's).
+            for (const float thr : { -27.0f, -24.0f })
             {
                 Diag d1, d2;
                 const double rs = run (loud, false, &d1, thr), rq = run (quiet, false, &d2, thr);

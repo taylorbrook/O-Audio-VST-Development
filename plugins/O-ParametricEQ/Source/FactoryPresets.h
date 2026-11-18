@@ -101,7 +101,7 @@ namespace opeq::factory
     /** dynamic-eq (0.12.0): the five dyn_ parameters of one band, in
         engineering units (dB, raw threshold dB, 0 / 1, ms, ms). With Auto on the
         threshold is still written RAW: the band reads raw + 30 as the offset
-        from its average (ParamText "dB rel"), so -24 raw is +6 dB rel. */
+        from its average (ParamText "dB rel"), so -30 raw is 0 dB rel. */
     inline void addDynamics (std::vector<Value>& out, int n, float rangeDb, float thresholdRawDb,
                              bool autoThreshold, float attackMs, float releaseMs)
     {
@@ -206,11 +206,13 @@ namespace opeq::factory
         // 14. dynamic-eq (0.12.0, Taylor call C2): the one dynamic preset,
         // appended so the 13 above stay byte-identical (FC1 pins them apart).
         // A 0 dB Bell that only moves above threshold: range -8 dB, Auto
-        // threshold on at +6 dB rel (raw -24), attack 1 ms, release 80 ms,
-        // Stereo. Static it is flat, so Auto gain has nothing to correct.
+        // threshold on at 0 dB rel (raw -30, the Auto default; Taylor
+        // 2026-11-17: +6 rel let dense sibilance raise the average over it,
+        // FC2d), attack 1 ms, release 80 ms, Stereo. Static it is flat, so
+        // Auto gain has nothing to correct.
         { auto& v = preset ("De-ess");
           addBand (v, 1, bell, 6500.0f, 0.0f, 2.0f, s12);
-          addDynamics (v, 1, -8.0f, -24.0f, true, 1.0f, 80.0f); }
+          addDynamics (v, 1, -8.0f, -30.0f, true, 1.0f, 80.0f); }
 
        #if OPEQ_TEST_HOOKS
         if (auto& edit = testSpecEdit())

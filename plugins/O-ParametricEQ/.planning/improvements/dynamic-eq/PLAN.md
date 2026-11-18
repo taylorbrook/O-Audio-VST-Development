@@ -266,14 +266,14 @@ Add 4 page mutants (ring on unarmed, static composite with live present, row hid
 #### Task 7.1: Append #14
 **Outcome:** `FactoryPresets.h` spec table gains "De-ess" at index 14, defined in engineering units via `convertTo0to1` (`pattern_factory_preset_normalized_ignores_skew`):
 - one Bell at 6.5 kHz, Q 2.0, gain 0
-- dyn range −8, Auto On, threshold −24 raw (= +6 rel), attack 1 ms, release 80 ms, Stereo
+- dyn range −8, Auto On, threshold −30 raw (= 0 dB rel; Taylor's call 2026-11-17, was −24 raw / +6 rel), attack 1 ms, release 80 ms, Stereo
 - all other bands off
 - **no output gain** (`feedback_presets_never_set_output_gain`)
 
 The bank hash changes, so the Factory/ refresh path rewrites the bank. The 13 existing presets stay byte-identical.
 **Verification:**
 - [x] FC1 spec pin updated for #14 only (the 13 v1 keep `dc778e7b20220d2d`; the 14-preset table `4f935a15847fa4fe`).
-- [ ] **OPEN (Taylor call)** FC2 invariant row for De-ess (FC2d red at the planned settings: 1.17 dB on +15 dB bursts every 400 ms; 4.23 dB at one burst a second; voice alone 0 dB; PROGRESS "Waves 6–8"): a sibilant stimulus (noise burst at 6.5 kHz) is reduced by ≥ 4 dB at the band, and a quiet one by ≤ 0.5 dB.
+- [x] FC2 invariant row for De-ess (FC2d; threshold 0 dB rel by Taylor's call 2026-11-17, was +6 rel: sibilant 5.22 dB, voice alone 0.48 dB; PROGRESS "Taylor calls (W7)"): a sibilant stimulus (noise burst at 6.5 kHz) is reduced by ≥ 4 dB at the band, and a quiet one by ≤ 0.5 dB.
 - [x] PN1 name fit in en / fr / zh (14 names).
 - [x] **DY-fp:** (13 / 13 bit-identical; control DY-fpn 13 / 13, 7 audio-eligible; no fix needed) each of the 13 v1 presets applied *after* an armed state renders SHA-equal to the same preset on a fresh instance. If it fails, the validated apply is not resetting unspecified params (`pattern_preset_apply_needs_reset_to_defaults`). Fix it in the processor's apply hook, not in the shared module.
 - [x] Real Factory/ holds 14 + sentinels and User/ is untouched (bank-hash `ccab6aabfc969e20`, 0.12.0; the 13 files byte-equal to 0.11.0 bar the version field; User/ still absent).

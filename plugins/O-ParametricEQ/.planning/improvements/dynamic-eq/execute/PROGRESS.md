@@ -876,4 +876,18 @@ Bench notes:
 
 ### Status
 
-W6, W7 (except FC2d) and W8 done; PLAN 6.1 / 7.1 (FC2 box open) / 8.1 ticked. **Open for Taylor:** FC2d (De-ess threshold, above). Wave 9 not started.
+W6, W7 (except FC2d) and W8 done; PLAN 6.1 / 7.1 (FC2 box open) / 8.1 ticked. FC2d was open for Taylor; resolved below.
+
+## Taylor calls (W7)
+
+**De-ess threshold 0 dB rel (raw −30, the Auto default), Taylor 2026-11-17.** Everything else as planned (Bell 6.5 kHz Q 2, range −8, Auto on, 1 / 80 ms, Stereo, no output gain). Option (a) of "Open: FC2d" above. Evidence: `w7b/`.
+
+- `FactoryPresets.h`: De-ess `addDynamics (v, 1, -8, -30, true, 1, 80)`; comments say why. Real Factory/ De-ess.json `b01_dyn_threshold` 0.5.
+- FC1: the 13 v1 keep `dc778e7b20220d2d`; the 14-preset pin moved for #14 only, `4f935a15847fa4fe` → **`267bc28be68ae996`**.
+- **FC2d PASS** at the unchanged stimulus (400 ms, +15 dB): sibilant **5.219 dB** (≥ 4; offset mean in the bursts −7.17 of −8), voice alone **0.4803 dB** (≤ 0.5; bar not touched), same in default and `--long`. FC2dn control 0 dB. INFO: +3 / +10 / +20 bursts 2.01 / 4.13 / 5.56 dB (400 ms), 2.57 / 5.65 / 5.94 dB (1 s); what-ifs kept for the record: +3 rel 3.14 dB, +6 rel 1.17 dB.
+- Note for the hands-on: voice alone is 0.02 dB inside its bar on this stimulus, so De-ess trims a sustained, sibilance-free voice by up to ~0.5 dB in that band (the offset reaches −8 on its loudest moments at 0 rel).
+- FP5k (preset-load transient) PASS 280 / 280, worst 1.118x (Telephone); DY-fp 13 / 13, DY-fpn 13 / 13.
+- Fresh objects (`w7b/`): render **233 PASS / 0 FAIL** default and **233 / 0** `--long`; designer 150 / 0 / 18; I1: `sessions.sha` byte-identical to `w5b/`, sessions 16 / 16 vs 0.5.0, N1e HASH `6274ff9b5b0e488a`, params dump = golden; G9 (b) PASS; UI gates + PN1 rc 0.
+- Real Factory/: 14 json + sentinels, `.bank-hash` `188f32a6de5fe1f1`, `.factory-version` 0.12.0; the 13 v1 files byte-equal to 0.11.0 bar the version field; User/ still absent.
+- CHANGELOG: the open De-ess item removed; "De-ess threshold 0 dB rel (Taylor, 2026-11-17)" under Changed. PLAN 7.1 FC2 box ticked; REQUIREMENTS note updated.
+- Not re-run: the editor bench (no page / editor change since `w7/rel-2`, only the preset's threshold value).
