@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
 status: executing
-stopped_at: Completed 27-05-PLAN.md
-last_updated: "2026-11-18T04:36:07.988Z"
+stopped_at: Completed 27-06-PLAN.md
+last_updated: "2026-11-18T04:45:43.851Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: 5263aff856f80603030695986a161250d73ad71e
+state_head: e497ef79d7373f027974c227cdfd6f4abc44e62c
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 16
-  completed_plans: 14
+  completed_plans: 15
   percent: 13
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-11-17 — Phase 27 execution started
 
@@ -106,6 +106,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 27 P03 | 3min | 2 tasks | 1 files |
 | Phase 27 P04 | 10 min | 3 tasks | 7 files |
 | Phase 27 P05 | 10min | 2 tasks | 7 files |
+| Phase 27 P06 | 9min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -172,6 +173,7 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 27]: 27-05: self-test samples carry per-sample context {text, context: {memory, pins, files}}; base self-test context is empty (hermetic, never reads the memory dir or plugin tree)
 - [Phase 27]: 27-05: dep-version attribution is paragraph-bounded nearest-name; unpinned names (ORT, JUCE, CMake, pluginval, Eigen) compete; pin on the line or naming line exempts (HEAD 13 -> 4 findings)
 - [Phase 27]: 27-05: repo_path_skip '^modules/juce_' (JUCE-tree paths); line-range strip accepts en dash
+- [Phase 27]: 27-06: staleness rules skip historical/snapshot/superseded (registry skip_status); never-verified at line 1, file-kind findings at the H1 line; --today strict YYYY-MM-DD
 
 ### Pending Todos
 
@@ -284,8 +286,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T04:36:07.907Z
-Stopped at: Completed 27-05-PLAN.md
+Last session: 2026-11-18T04:45:43.772Z
+Stopped at: Completed 27-06-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
