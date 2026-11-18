@@ -92,7 +92,7 @@ File key: RF `.claude/scripts/research_frontmatter.py` · VAL `.claude/hooks/val
 5. **T-26-30:** the validator has no catch-all of its own. An exception type other than the three the shared parser now handles would still exit 1, not 2.
 6. **T-26-29:** if the regen hook itself crashes (not the generator), REGEN:79-82 warns and exits 0, so that warning does not reach Claude.
 7. Line numbers in rows T-26-12, T-26-13, T-26-16, T-26-23, T-26-25 cite `check-research-corpus.sh` as it was before 26-08, which added 152 lines to that file. The cited code is unchanged; only its position moved.
-6. **T-26-31 (after 26-09):** the pre-flight and backstop cover the generator and the regen hook only. The validator has no pre-flight of its own, and a partial systemic failure that still indexes at least one doc writes a shrunken index and exits 0; CHECK 3's count equality is the only catch for that, and only when the gate is run.
+8. **T-26-31 (after 26-09):** the pre-flight and backstop cover the generator and the regen hook only. The validator has no pre-flight of its own, and a partial systemic failure that still indexes at least one doc writes a shrunken index and exits 0; CHECK 3's count equality is the only catch for that, and only when the gate is run.
 
 ---
 
