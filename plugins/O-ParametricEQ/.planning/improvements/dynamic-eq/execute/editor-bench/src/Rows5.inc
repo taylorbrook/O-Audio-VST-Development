@@ -19,7 +19,7 @@
     //                 enabled for the 4 gain types
     //   E-dyn-auto    the Threshold suffix flips with Auto (and survives a
     //                 language re-apply), and the page text = the host text
-    //   E-dyn-fps     24 armed bands moving + the 3.3 node drag: the E-fps line
+    //   E-dyn-fps8 / E-dyn-fps24  (two-tier, Taylor 2026-11-17; see addDynFpsRows)
     // ════════════════════════════════════════════════════════════════════════
 
     /** Modulates feeder.amp in dB (centre +- depth, sine at hz) from its own thread. */
@@ -452,10 +452,52 @@
             check ("Auto off, after a language re-apply: the suffix stays \"dB\" (no stale rel binding)", true, false);
         }
 
-        // ── E-dyn-fps: 24 armed bands moving + the 3.3 node drag ────────────
-        now ([this]
+        addDynFpsRows();
+    }
+
+    //==========================================================================
+    // E-dyn-fps two-tier (Taylor's call, 2026-11-17):
+    //   E-dyn-fps8   8 armed bands moving (4 Bells, 2 Low / 2 High Shelves at
+    //                24 / 36 / 48 dB/oct, one Mid), 1600 x 1000, Pre+Post on
+    //                noise, the 3.3 node drag: the E-fps line (17.5 / 25 ms).
+    //   E-dyn-fps24  the 24-band 96 dB/oct stress case: no regression against
+    //                the W5 page (bounds below, from repeated reference runs).
+    // Both record the drag's rAF intervals and draw() times (dragFor), and a
+    // liveness check that the armed bands really were re-sent during it.
+    //==========================================================================
+    // W5-reference bounds for E-dyn-fps24 (execute/w5b/fps-tier/summary.json): the
+    // W5 page (4754ea0c) read rAF median 20 - 22 ms and p99 26 - 28 ms over 6 runs
+    // alternated with this page (26 - 29 ms with the two earlier reference runs).
+    // Bound = the worst reference reading + the reference's own run-to-run spread:
+    // median 22 + 2 = 24 ms, p99 29 + 3 = 32 ms. Tighter than one 60 Hz frame on
+    // purpose: the planted control (draw() twice a frame) must fail it.
+    static constexpr double kFps24MedianMs = 24.0, kFps24P99Ms = 32.0;
+
+    void fpsScene (bool eight)
+    {
+        neutral();
+        if (eight)
         {
-            neutral();
+            // b05 ... b12: b, type, Hz, dB, Q, slope index, placement, range, attack, release
+            struct B { int b, type; double hz, db, q; int slope, place; double range, atk, rel; };
+            static const B bs[8] = { { 5, 1, 90.0, 3.0, 0.71, 3, 0, -6.0, 10.0, 80.0 },     // Low Shelf 24 dB/oct
+                                     { 6, 0, 220.0, -3.0, 1.2, 1, 0, -6.0, 5.0, 60.0 },     // Bell
+                                     { 7, 0, 650.0, 2.0, 1.0, 1, 3, -8.0, 5.0, 60.0 },      // Bell, Mid
+                                     { 8, 1, 400.0, -2.0, 0.71, 4, 0, 6.0, 10.0, 80.0 },    // Low Shelf 36 dB/oct
+                                     { 9, 0, 2500.0, -4.0, 2.0, 1, 0, -9.0, 2.0, 40.0 },    // Bell
+                                     { 10, 2, 6000.0, 3.0, 0.71, 5, 0, -6.0, 2.0, 40.0 },   // High Shelf 48 dB/oct
+                                     { 11, 0, 7500.0, 0.0, 3.0, 1, 0, -10.0, 1.0, 30.0 },   // Bell (de-ess style)
+                                     { 12, 2, 12000.0, 2.0, 0.71, 3, 0, -6.0, 2.0, 40.0 } }; // High Shelf 24 dB/oct
+            for (const auto& x : bs)
+            {
+                bandSet (x.b, x.type, x.hz, x.db, x.q, x.place);
+                setIndex (bp (x.b, "slope"), x.slope);
+                setS (bp (x.b, "dyn_threshold"), -45.0);
+                setS (bp (x.b, "dyn_attack"), x.atk); setS (bp (x.b, "dyn_release"), x.rel);
+            }
+        }
+        else
+        {
             static const int types[4] = { 0, 1, 2, 7 };
             for (int b = 1; b <= 24; ++b)
             {
@@ -464,50 +506,72 @@
                 setS (bp (b, "dyn_threshold"), -45.0);
                 setS (bp (b, "dyn_attack"), 2.0);  setS (bp (b, "dyn_release"), 20.0);
             }
-            feedNoise (0.1);
-            ampLfo.start (feeder, -20.0, 14.0, 2.0);
-        });
+        }
+    }
+
+    void armScene (bool eight)
+    {
+        if (eight)
+        {
+            static const double ranges[8] = { -6.0, -6.0, -8.0, 6.0, -9.0, -6.0, -10.0, -6.0 };
+            for (int i = 0; i < 8; ++i) setS (bp (5 + i, "dyn_range"), ranges[i]);
+        }
+        else
+            for (int b = 1; b <= 24; ++b) setS (bp (b, "dyn_range"), -12.0);
+    }
+
+    void addFpsTier (bool eight)
+    {
+        const juce::String row = eight ? "E-dyn-fps8" : "E-dyn-fps24";
+        const int nArmed = eight ? 8 : 24;
+        now ([this, eight] { fpsScene (eight); feedStart (48000.0, 512, 2); feedNoise (0.1); ampLfo.start (feeder, -20.0, 14.0, 2.0); });
         clickMode (3);
-        addNative ("dynfps-size", "resizeEditor", { 1600, 1000 }, [] (const juce::var&) {});
+        addNative ("dynfps-size" + row, "resizeEditor", { 1600, 1000 }, [] (const juce::var&) {});
         steps.push_back (sleep (800.0));
         readGeom();
-        // Reference (recorded, not gated): the same 24 bands and audio, UNARMED
-        // (range 0), the same drag. Separates the scene's cost from dynamics'.
         jsCall5 ("light", "done", { juce::var (true) }, [] (const juce::var&) {});
-        scriptedDrag ("dynfpsref", 5000.0, [this] (const juce::var& r) { put ("E-dyn-fps", "unarmedReference", r); });
-        now ([this] { for (int b = 1; b <= 24; ++b) setS (bp (b, "dyn_range"), -12.0); });
+        // Recorded, not gated: the same scene UNARMED (range 0), the same drag.
+        scriptedDrag ("ref" + row, 5000.0, [this, row] (const juce::var& r) { put (row, "unarmedReference", r); });
+        now ([this, eight] { armScene (eight); });
         steps.push_back (sleep (800.0));
+        auto e0 = std::make_shared<size_t> (0);
+        auto t0 = std::make_shared<double> (0.0);
+        now ([this, e0, t0] { *e0 = emits.size(); *t0 = nowMs(); });
+        scriptedDrag (row, 5000.0, [this, e0, t0, eight, row, nArmed] (const juce::var& r)
         {
-            auto e0 = std::make_shared<size_t> (0);
-            auto t0 = std::make_shared<double> (0.0);
-            now ([this, e0, t0] { *e0 = emits.size(); *t0 = nowMs(); });
-            scriptedDrag ("dynfps", 5000.0, [this, e0, t0] (const juce::var& r)
-            {
-                std::vector<double> iv; std::set<int> bandsSeen;
-                for (size_t i = *e0 + 1; i < emits.size(); ++i)
-                    if (emits[i - 1].t >= *t0 + 200.0 && emits[i].t <= *t0 + 4800.0)
-                    {
-                        iv.push_back (emits[i].t - emits[i - 1].t);
-                        for (int b : emits[i].bands) bandsSeen.insert (b);
-                    }
-                double maxAbs = 0;
-                for (int b = 0; b < 24; ++b) maxAbs = std::max (maxAbs, std::abs ((double) proc->getBandDynLiveDb (b)));
-                const auto s = statsVar (iv);
-                auto d = obj(); auto* o = d.getDynamicObject();
-                o->setProperty ("drag", r); o->setProperty ("emits", s); o->setProperty ("bandsInEmits", (int) bandsSeen.size());
-                o->setProperty ("maxAbsLiveDb", maxAbs);
-                put ("E-dyn-fps", "drawMedianMs", r["drawMedian"]); put ("E-dyn-fps", "drawP99Ms", r["drawP99"]);
-                verdict ("E-dyn-fps", "liveness: >= 20 bands re-sent during the drag (offsets moving), emits median <= 20 ms",
-                         bandsSeen.size() >= 20 && (int) s["n"] > 100 && (double) s["median"] <= 20.0, d);
-                verdict ("E-dyn-fps", "the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)",
+            std::vector<double> iv; std::set<int> bandsSeen;
+            for (size_t i = *e0 + 1; i < emits.size(); ++i)
+                if (emits[i - 1].t >= *t0 + 200.0 && emits[i].t <= *t0 + 4800.0)
+                {
+                    iv.push_back (emits[i].t - emits[i - 1].t);
+                    for (int b : emits[i].bands) bandsSeen.insert (b);
+                }
+            const auto s = statsVar (iv);
+            auto d = obj(); auto* o = d.getDynamicObject();
+            o->setProperty ("drag", r); o->setProperty ("emits", s); o->setProperty ("bandsInEmits", (int) bandsSeen.size());
+            put (row, "drawMedianMs", r["drawMedian"]); put (row, "drawP99Ms", r["drawP99"]);
+            put (row, "rafMedianMs", r["median"]); put (row, "rafP99Ms", r["p99"]);
+            verdict (row, "liveness: >= " + juce::String (nArmed - 1) + " of the " + juce::String (nArmed) + " armed bands re-sent during the drag, emits median <= 20 ms",
+                     (int) bandsSeen.size() >= nArmed - 1 && (int) s["n"] > 100 && (double) s["median"] <= 20.0, d);
+            if (eight)
+                verdict (row, "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms",
                          (int) r["n"] > 200 && (double) r["median"] <= 17.5 && (double) r["p99"] <= 25.0, d);
-            });
-        }
+            else
+                verdict (row, "no regression vs the W5 page (24-band stress): rAF median <= " + juce::String (kFps24MedianMs, 1)
+                              + " ms, p99 <= " + juce::String (kFps24P99Ms, 1) + " ms",
+                         (int) r["n"] > 150 && (double) r["median"] <= kFps24MedianMs && (double) r["p99"] <= kFps24P99Ms, d);
+        });
         jsCall5 ("light", "done", { juce::var (false) }, [] (const juce::var&) {});
         now ([this] { ampLfo.stop(); feeder.stop(); refModel->poll(); });
-        addNative ("dynfps-size-back", "resizeEditor", { 960, 600 }, [] (const juce::var&) {});
+        addNative ("dynfps-back" + row, "resizeEditor", { 960, 600 }, [] (const juce::var&) {});
         now ([this] { neutral(); });
         clickMode (2);
         steps.push_back (sleep (300.0));
         readGeom();
+    }
+
+    void addDynFpsRows()
+    {
+        addFpsTier (true);
+        addFpsTier (false);
     }

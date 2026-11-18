@@ -674,6 +674,8 @@ Polish picks, 2026-11-17 (all four, from "Visual notes for Taylor" above):
 3. **The dyn ring draws above the listen halo.** Paint order halo -> selection ring -> dyn ring -> node, and on a dynamic band the halo is clipped (even-odd) out of the ring's annulus, dr +- 1 px (the 1 px ring plus 0.5 px each side). The ring reads crisp where the halo (r + 5 +- 2) crosses it; the halo stays visible everywhere else (4-phase crops, `screens/crop-*-b1-f*.png`), and nothing under them is knocked out. **Deviation (flagged):** under reduced motion the halo is static at r + 5, which the r + 4.5 / r + 5.5 ring covered almost entirely (the listen state was invisible on a dynamic node); the static halo now sits at dr + 2.5 on a dynamic band (r + 5 otherwise, unchanged).
 4. **A ghost node at the live gain.** Hollow r 4.5 circle (node r 10 / 11.5), pigment alpha 0.9, 1.25 px, at (node frequency, gain x scale + liveDb), clamped to the plot like the node, shown only while |liveDb| >= 0.1 (`ghostPos`, `drawGhost`, drawn in a pass under every node). Interpretation: "static gain + liveDb" in nodePos's convention, so a Bell's ghost is exactly the live curve's peak (bench: 0.00 px), and a shelf's / tilt's sits at the live plateau gain, as the node sits at the static one (it floats off the curve's f0 point there, like the node; screens: band 2 High Shelf). `hitNode` never reads it: hover on it stays 'crosshair', a press goes to the plot.
 
+5. **E-dyn-fps two-tier: 8 bands to the 3.3 line, 24-band stress vs W5 reference, 2026-11-17.** Replaces the single E-dyn-fps row (open below). E-dyn-fps8 holds a realistic 8-band mix to the E-fps line; E-dyn-fps24 keeps the 24-band stress case as a no-regression gate against the W5 page, with a planted slowdown as its control. Results in "E-dyn-fps two-tier" at the end of this section.
+
 ### Frame cost
 
 - **Response y cache** (`ysCached`): the static and span y arrays are kept while the response object (respCached), the dB range and the plot / canvas height are unchanged; the band line reuses the static array when there is no live response, and the static line and the span's upper edge share it. Live y is mapped fresh.
@@ -772,3 +774,31 @@ Polish picks, 2026-11-17 (all four, from "Visual notes for Taylor" above):
 ### Not done here (by scope)
 
 Wave 6 (glossary, fr review, zh bodies, three i18n states, overrides regen) and later.
+
+### E-dyn-fps two-tier (Taylor's call 5)
+
+The single E-dyn-fps row above is superseded (its "Open" section stands as the record of why).
+
+- **E-dyn-fps8:** b05 ... b12 armed and moving: 4 Bells (one Mid), Low Shelves at 24 / 36 dB/oct, High Shelves at 48 / 24 dB/oct; ranges -6 ... -10 / +6; threshold -45; noise with a 2 Hz +-14 dB level LFO; 1600 x 1000, Pre+Post; the 3.3 node drag (band 12). Gate: rAF median <= 17.5 ms, p99 <= 25 ms, and >= 7 of the 8 bands re-sent during the drag. (7 of 8 are re-sent in every run, the dragged b12 included: one band's offset holds inside the 0.1 dB tenth. Liveness gate set at 7.)
+- **E-dyn-fps24:** the 24-band 96 dB/oct stress case as before, gated as no regression against the W5 page: **rAF median <= 24 ms, p99 <= 32 ms** (`kFps24MedianMs` / `kFps24P99Ms` in Rows5.inc).
+  - Bound = the worst W5 reading + the W5 page's own run-to-run spread. The W5 page (4754ea0c) read median 20 - 22 ms and p99 26 - 28 ms over 6 runs, alternated with this page on the same machine (`w5b/fps-tier.py`, `fps-tier/summary.json`). With the two earlier reference runs, p99 spans 26 - 29 ms. So the median bound is 22 + 2 = 24 ms, and the p99 bound is 29 + 3 = 32 ms.
+  - The margin is deliberately tighter than one 60 Hz frame (16.7 ms): a one-frame margin would let the control pass.
+- **Both rows** record an unarmed run of the same scene first (not gated). `--onlyfps` runs the two rows alone.
+
+Repeated `--onlyfps` Release runs (lockstate 0 throughout, 6 + 6 alternated):
+
+| Page | E-dyn-fps8 rAF median / p99 (draw()) | E-dyn-fps24 rAF median / p99 (draw()) |
+|---|---|---|
+| this page | **17 / 18 in all 6** (draw 3 / 4 - 6) | 19 - 22 / 27 - 30 (draw 12 / 13 - 14) |
+| W5 page | 17 / 18 - 19 in all 6 (draw 3 / 4 - 7) | 20 - 22 / 26 - 28 (draw 12 / 13 - 14) |
+| unarmed, same scene | 17 / 18 | 17 / 18 - 23 |
+
+**Control (`run-mutants5.py` XD, `RUNFLAGS=--onlyfps`):** a forced double draw (`draw(); draw();` per frame) **fails E-dyn-fps24 in both runs**: 30 / 40 and 30 / 38 ms (draw 21 / 22 - 23). The unmodified control in the same runner read 20 / 27. E-dyn-fps8 still passes under a double draw (draw 3 ms twice still fits a frame), so fps24 is the row that carries the slowdown control.
+
+**Full run (`run-all.sh`, lockstate 0 / 0):** Release `rel-1` 3.3 / 4.1 / 4.2 / **5.3 ALL-PASS**:
+- E-dyn-fps8 17 / 18 ms (draw 3 / 6);
+- E-dyn-fps24 17 / 23 ms (draw 9 / 10);
+- E-fps 17 / 18 ms, draw 8 / 9.
+
+Debug `--live`: ALL-PASS, **0 assertions, 0 leak lines** (E-dyn-fps8 17 / 18, E-dyn-fps24 17 / 25). Evidence: `w5b/bench/`, `w5b/bench-run-2.log`, `w5b/mut-XD*.log`. PLAN 5.3 ticked.
+

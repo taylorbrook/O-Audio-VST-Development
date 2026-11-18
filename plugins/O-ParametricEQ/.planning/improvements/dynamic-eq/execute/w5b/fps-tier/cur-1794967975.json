@@ -1,0 +1,439 @@
+{
+  "cycles": [
+    {
+      "cycle": 0,
+      "ctorMs": 91.88587498664856,
+      "shownMs": 101.527041673660278,
+      "openWidth": 960,
+      "openHeight": 600,
+      "scriptStartMs": 144.938125014305115,
+      "dclMs": 238.451458334922791,
+      "loadMs": 246.358250021934509,
+      "allPropsMs": 246.141499996185303,
+      "firstPaintMs": 275.32316666841507,
+      "secondFrameMs": 290.893708348274231,
+      "pageReadyMs": 290.861000001430511,
+      "allProps": {
+        "type": "allProps",
+        "pnow": 111,
+        "n": 316,
+        "evals": 631,
+        "posts": 320,
+        "check": {
+          "b01_freq": {
+            "start": 10,
+            "end": 30000,
+            "skew": 0.203214481472969,
+            "interval": 0,
+            "name": "B1 Freq"
+          },
+          "b24_freq": {
+            "start": 10,
+            "end": 30000,
+            "skew": 0.203214481472969,
+            "interval": 0,
+            "name": "B24 Freq"
+          },
+          "b01_type": {
+            "n": 8,
+            "choices": [
+              "Bell",
+              "Low Shelf",
+              "High Shelf",
+              "Low Cut",
+              "High Cut",
+              "Notch",
+              "Band Pass",
+              "Tilt Shelf"
+            ]
+          },
+          "b24_type": {
+            "n": 8,
+            "choices": [
+              "Bell",
+              "Low Shelf",
+              "High Shelf",
+              "Low Cut",
+              "High Cut",
+              "Notch",
+              "Band Pass",
+              "Tilt Shelf"
+            ]
+          }
+        }
+      },
+      "dcl": {
+        "type": "dcl",
+        "pnow": 103.000000000000014,
+        "evals": 0,
+        "posts": 320,
+        "props": 0
+      },
+      "console": {
+        "type": "secondFrame",
+        "pnow": 156,
+        "nWarn": 0,
+        "nErr": 0,
+        "unknownWarn": 0,
+        "warns": [],
+        "natives": {
+          "getUiState": 1,
+          "requestEqSections": 1,
+          "getParameterDefaults": 1,
+          "getUiLanguage": 1,
+          "getCurrentPreset": 1,
+          "getPresetList": 1,
+          "pageReady": 1
+        },
+        "nativeOrder": [
+          "getUiState",
+          "requestEqSections",
+          "getParameterDefaults",
+          "getUiLanguage",
+          "getCurrentPreset",
+          "getPresetList",
+          "pageReady"
+        ]
+      },
+      "pageReadyPnow": 156,
+      "eqInit": {
+        "first": {
+          "idx": 0,
+          "t": 172,
+          "n": 24,
+          "bands": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24
+          ],
+          "sampleRate": 48000,
+          "stereo": true,
+          "rateKnown": true,
+          "placement": [
+            4,
+            3,
+            2,
+            1,
+            0,
+            4,
+            3,
+            2,
+            1,
+            0,
+            4,
+            3,
+            2,
+            1,
+            0,
+            4,
+            3,
+            2,
+            1,
+            0,
+            4,
+            3,
+            2,
+            1
+          ],
+          "active": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "sections": 72
+        },
+        "eventsSoFar": 1,
+        "cppEmits": 1,
+        "pass": true
+      },
+      "close33": {
+        "listenBefore": -1,
+        "consumerBefore": true,
+        "modeBefore": 2,
+        "feeding": false,
+        "listenAfter": -1,
+        "consumerAfter": false
+      },
+      "closeMs": 0.612333357334137,
+      "cycleMs": 25170.469624996185303
+    }
+  ],
+  "presets": [],
+  "rows": {
+    "E-dyn-fps8": {
+      "unarmedReference": {
+        "type": "dragFor",
+        "pnow": 6698,
+        "id": "refE-dyn-fps8",
+        "moves": 252,
+        "n": 300,
+        "median": 17,
+        "p99": 18,
+        "max": 18,
+        "drawN": 300,
+        "drawMedian": 2,
+        "drawP99": 2.000000000000909
+      },
+      "drawMedianMs": 3,
+      "drawP99Ms": 6.000000000000909,
+      "rafMedianMs": 17,
+      "rafP99Ms": 18,
+      "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": {
+        "pass": true,
+        "detail": {
+          "drag": {
+            "type": "dragFor",
+            "pnow": 12531,
+            "id": "E-dyn-fps8",
+            "moves": 252,
+            "n": 300,
+            "median": 17,
+            "p99": 18,
+            "max": 19,
+            "drawN": 300,
+            "drawMedian": 3,
+            "drawP99": 6.000000000000909
+          },
+          "emits": {
+            "n": 255,
+            "median": 16.295666635036469,
+            "p99": 33.282124996185303,
+            "max": 33.455666661262512
+          },
+          "bandsInEmits": 7
+        }
+      },
+      "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": {
+        "pass": true,
+        "detail": {
+          "drag": {
+            "type": "dragFor",
+            "pnow": 12531,
+            "id": "E-dyn-fps8",
+            "moves": 252,
+            "n": 300,
+            "median": 17,
+            "p99": 18,
+            "max": 19,
+            "drawN": 300,
+            "drawMedian": 3,
+            "drawP99": 6.000000000000909
+          },
+          "emits": {
+            "n": 255,
+            "median": 16.295666635036469,
+            "p99": 33.282124996185303,
+            "max": 33.455666661262512
+          },
+          "bandsInEmits": 7
+        }
+      }
+    },
+    "E-dyn-fps24": {
+      "unarmedReference": {
+        "type": "dragFor",
+        "pnow": 18814,
+        "id": "refE-dyn-fps24",
+        "moves": 241,
+        "n": 301,
+        "median": 17,
+        "p99": 18,
+        "max": 20,
+        "drawN": 301,
+        "drawMedian": 7,
+        "drawP99": 8.000000000001819
+      },
+      "drawMedianMs": 12,
+      "drawP99Ms": 14,
+      "rafMedianMs": 19,
+      "rafP99Ms": 27,
+      "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": {
+        "pass": true,
+        "detail": {
+          "drag": {
+            "type": "dragFor",
+            "pnow": 24664,
+            "id": "E-dyn-fps24",
+            "moves": 239,
+            "n": 253,
+            "median": 19,
+            "p99": 27,
+            "max": 29,
+            "drawN": 253,
+            "drawMedian": 12,
+            "drawP99": 14
+          },
+          "emits": {
+            "n": 281,
+            "median": 16.361375033855438,
+            "p99": 17.559083342552185,
+            "max": 17.857291638851166
+          },
+          "bandsInEmits": 24
+        }
+      },
+      "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": {
+        "pass": true,
+        "detail": {
+          "drag": {
+            "type": "dragFor",
+            "pnow": 24664,
+            "id": "E-dyn-fps24",
+            "moves": 239,
+            "n": 253,
+            "median": 19,
+            "p99": 27,
+            "max": 29,
+            "drawN": 253,
+            "drawMedian": 12,
+            "drawP99": 14
+          },
+          "emits": {
+            "n": 281,
+            "median": 16.361375033855438,
+            "p99": 17.559083342552185,
+            "max": 17.857291638851166
+          },
+          "bandsInEmits": 24
+        }
+      }
+    },
+    "consoleAfterTests": {
+      "type": "console",
+      "pnow": 25032,
+      "nWarn": 0,
+      "nErr": 0,
+      "unknownWarn": 0,
+      "warns": [],
+      "input": [
+        {
+          "type": "pointerdown",
+          "trusted": false,
+          "x": 1300,
+          "y": 374,
+          "t": 1668,
+          "idle": false
+        },
+        {
+          "type": "pointerup",
+          "trusted": false,
+          "x": 1300,
+          "y": 374,
+          "t": 6673,
+          "idle": false
+        },
+        {
+          "type": "pointerdown",
+          "trusted": false,
+          "x": 1320,
+          "y": 414,
+          "t": 7502,
+          "idle": false
+        },
+        {
+          "type": "pointerup",
+          "trusted": false,
+          "x": 1320,
+          "y": 414,
+          "t": 12512,
+          "idle": false
+        },
+        {
+          "type": "pointerdown",
+          "trusted": false,
+          "x": 785,
+          "y": 562,
+          "t": 13771,
+          "idle": false
+        },
+        {
+          "type": "pointerup",
+          "trusted": false,
+          "x": 785,
+          "y": 562,
+          "t": 18786,
+          "idle": false
+        },
+        {
+          "type": "pointerdown",
+          "trusted": false,
+          "x": 803,
+          "y": 602,
+          "t": 19619,
+          "idle": false
+        },
+        {
+          "type": "pointerup",
+          "trusted": false,
+          "x": 803,
+          "y": 602,
+          "t": 24642,
+          "idle": false
+        }
+      ],
+      "natives": {
+        "getUiState": 1,
+        "requestEqSections": 1,
+        "getParameterDefaults": 1,
+        "getUiLanguage": 1,
+        "getCurrentPreset": 1,
+        "getPresetList": 1,
+        "pageReady": 1,
+        "setUiState": 5,
+        "resizeEditor": 4
+      }
+    }
+  },
+  "raf": null,
+  "timeouts": [],
+  "home": "/var/folders/z3/8kxfht9j7cg1ymgv69stdvwc0000gn/T/opeq-editor-bench-home | presets /var/folders/z3/8kxfht9j7cg1ymgv69stdvwc0000gn/T/opeq-editor-bench-home/Library/O-ParametricEQ/Presets",
+  "factory": "/var/folders/z3/8kxfht9j7cg1ymgv69stdvwc0000gn/T/opeq-editor-bench-home/Library/O-ParametricEQ/Presets/Factory | 13 json",
+  "realFactoryBefore": "/Users/taylorbrook/Library/O-ParametricEQ/Presets/Factory | .bank-hash:16:1794883122410,.factory-version:6:1794891957071,Air Shelf.json:240:1794891957070,De-Mud.json:322:1794891957069,Default.json:84:1794891957069,Gentle Master Tilt.json:327:1794891957070,Hum Notch 50 Hz.json:522:1794891957070,Hum Notch 60 Hz.json:521:1794891957070,Kick Tighten.json:591:1794891957069,L-R Pair Match.json:410:1794891957071,Mono Low End.json:232:1794891957071,Rumble Cut.json:196:1794891957070,Side Air.json:397:1794891957071,Telephone.json:466:1794891957070,Vocal Presence.json:617:1794891957069",
+  "realFactoryUntouched": true,
+  "presetsSaved": true,
+  "listenBandAtEnd": -1,
+  "failedChecks": [],
+  "build": "Release"
+}

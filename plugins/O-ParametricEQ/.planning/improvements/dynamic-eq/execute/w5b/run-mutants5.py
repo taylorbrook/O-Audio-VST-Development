@@ -45,6 +45,10 @@ MUTANTS = [
     # cost probes (reference only, not mutants): which part of draw() the WKWebView frame pays for
     ("xNoLive", "probe: live response not evaluated (static drawn)", None, "                live.set(b, L);\n", ""),
     ("xNoSpanStatic", "probe: no span fill and no static line", None, "            if (SP && !byp) {                   // span", "            if (false) {                   // span"),
+    # E-dyn-fps24's control (Taylor's two-tier call): a planted slowdown. Run with RUNFLAGS=--onlyfps.
+    ("XD", "planted slowdown: draw() twice per frame", "E-dyn-fps24",
+     "    try { draw(); } catch (e) { console.error('draw failed:', e); }",
+     "    try { draw(); draw(); } catch (e) { console.error('draw failed:', e); }"),
     ("M1", "ring on unarmed: bandDyn reports every band as armed (idle)", "E-dyn-ring",
      "if (!d || !d.armed) return null;",
      "if (!pk) return null; if (!d || !d.armed) return { armed: true, rangeDb: 0, liveDb: 0, auto: false };"),
@@ -121,7 +125,7 @@ def main():
         quiet()
         while lockstate() != "0":
             time.sleep(20)
-        sh(f"caffeinate -d -u -i '{exe}' --cycles 1 --reps 1 --idle 1 --nosize --onlydyn --out '{out}' -NSAppSleepDisabled YES",
+        sh(f"caffeinate -d -u -i '{exe}' --cycles 1 --reps 1 --idle 1 --nosize {os.environ.get('RUNFLAGS', '--onlydyn')} --out '{out}' -NSAppSleepDisabled YES",
            os.path.join(SCR, f"{mid}.log"))
         locked = lockstate() != "0"
         v = subprocess.run([sys.executable, os.path.join(BENCH, "verdict5.py"), out], capture_output=True, text=True).stdout

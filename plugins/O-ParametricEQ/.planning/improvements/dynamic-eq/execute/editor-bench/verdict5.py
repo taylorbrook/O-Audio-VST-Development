@@ -23,8 +23,10 @@ usage: python3 verdict5.py <bench.json> [--quiet]
                 em dash, row 2 visible in all 8.
   E-dyn-auto    5 checks: page text = host text, "rel" follows Auto, survives a
                 language re-apply both ways.
-  E-dyn-fps     24 armed bands moving + the node drag: rAF median <= 17.5 ms,
-                p99 <= 25 ms; >= 20 bands re-sent.
+  E-dyn-fps8    8 armed bands moving + the node drag: the 3.3 line, rAF
+                median <= 17.5 ms, p99 <= 25 ms; >= 7 bands re-sent.
+  E-dyn-fps24   the 24-band stress case: no regression vs the W5 reference
+                (kFps24MedianMs / kFps24P99Ms in Rows5.inc); >= 23 re-sent.
 Prints one line per row, then ALL-PASS or FAIL <rows>. Exit 0 / 1.
 """
 import json, sys
@@ -33,15 +35,15 @@ d = json.load(open(sys.argv[1]))
 quiet = "--quiet" in sys.argv
 r = d.get("rows", {})
 MIN = {"E-dyn-ring": 4, "E-dyn-sel": 2, "E-dyn-static": 4, "E-dyn-ghost": 6, "E-dyn-halo": 3,
-       "E-dyn-live": 3, "E-dyn-off": 8, "E-dyn-auto": 5, "E-dyn-fps": 2}
+       "E-dyn-live": 3, "E-dyn-off": 8, "E-dyn-auto": 5, "E-dyn-fps8": 2, "E-dyn-fps24": 2}
 fails, lines = [], []
 for name, need in MIN.items():
     cs = {k: v for k, v in r.get(name, {}).items() if isinstance(v, dict) and "pass" in v}
     bad = [k for k, v in cs.items() if not v["pass"]]
     ok = len(cs) >= need and not bad
     note = f"{len(cs) - len(bad)}/{len(cs)}"
-    if name == "E-dyn-fps":
-        det = next((c.get("detail", {}) for k, c in cs.items() if k.startswith("the E-fps line")), {})
+    if name in ("E-dyn-fps8", "E-dyn-fps24"):
+        det = next((c.get("detail", {}) for k, c in cs.items() if not k.startswith("liveness")), {})
         dr = det.get("drag", {})
         note += f"  rAF median {dr.get('median')} / p99 {dr.get('p99')} ms; draw() {dr.get('drawMedian')} / {dr.get('drawP99')} ms; bands re-sent {det.get('bandsInEmits')}"
     if bad:

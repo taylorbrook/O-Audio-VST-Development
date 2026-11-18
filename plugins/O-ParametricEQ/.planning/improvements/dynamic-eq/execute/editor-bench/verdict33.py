@@ -140,7 +140,7 @@ chk("E-cycle33", bool(closes) and all(c.get("listenAfter") == -1 and c.get("cons
 # PLAN-4.1 copy: the 4.1 rows' failures are verdict41.py's (they would otherwise
 # also fail this 3.3 regression line). Everything else counts as before.
 ROWS41 = ("E-del-listen", "E-listen33-aria", "E-tipfade", "E-tip-lang", "E-tip-v13", "E-preset-listen",
-          "E-dyn-ring", "E-dyn-sel", "E-dyn-static", "E-dyn-ghost", "E-dyn-halo", "E-dyn-live", "E-dyn-off", "E-dyn-auto", "E-dyn-fps")   # scored by verdict41 / verdict5
+          "E-dyn-ring", "E-dyn-sel", "E-dyn-static", "E-dyn-ghost", "E-dyn-halo", "E-dyn-live", "E-dyn-off", "E-dyn-auto", "E-dyn-fps", "E-dyn-fps8", "E-dyn-fps24")   # scored by verdict41 / verdict5
 fc = [f for f in d.get("failedChecks", []) if not f.startswith(tuple(x + " / " for x in ROWS41))]
 chk("bench failedChecks empty", not fc, "; ".join(fc)[:400])
 

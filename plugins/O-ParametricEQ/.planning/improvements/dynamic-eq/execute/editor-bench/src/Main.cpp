@@ -102,6 +102,7 @@ namespace
         bool sizeTest = true;
         bool live = false;
         bool no41 = false;
+        bool onlyFps = false;        // E-dyn-fps8 / -fps24 alone (repeat runs, the slowdown control)
         bool onlyDyn = false;        // dynamic-eq 5.3: --onlydyn runs the E-dyn-* rows alone (development, page mutants)
         bool only41 = false;         // PLAN-4.1: --only41 runs the 4.1 rows alone (development)           // PLAN-4.1: --no41 runs the 3.1 - 3.3 rows only
         bool diagAudio = false;      // PLAN-3.3 E-cycle-dbg: cycles >= 1 run with noise, Pre+Post and listen on
@@ -536,9 +537,10 @@ private:
     {
         steps.push_back (sleep (300.0));
 
-        if (cfg.onlyDyn)
+        if (cfg.onlyDyn || cfg.onlyFps)
         {
-            addTests5();
+            if (cfg.onlyFps) { now ([this] { neutral(); feeder.stop(); }); steps.push_back (sleep (200.0)); readGeom(); addDynFpsRows(); }
+            else addTests5();
             steps.push_back ([this] { bench ("console", {}); return true; });
             steps.push_back (waitFor ("console", 3000.0));
             steps.push_back ([this] { if (events.count ("console")) setRow ("consoleAfterTests", events["console"].second); return true; });
@@ -1403,6 +1405,7 @@ public:
             else if (a == "--no41")    c.no41 = true;
             else if (a == "--only41")  c.only41 = true;
             else if (a == "--onlydyn") c.onlyDyn = true;
+            else if (a == "--onlyfps") c.onlyFps = true;
             else if (a == "--diag-audio") { c.diagAudio = true; c.tests = false; }
             else if (a == "--out")    { c.out = juce::File (next); ++i; }
         }

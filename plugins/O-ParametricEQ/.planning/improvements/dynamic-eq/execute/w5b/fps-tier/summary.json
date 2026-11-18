@@ -1,0 +1,350 @@
+[
+ {
+  "page": "cur",
+  "file": "cur-1794967975.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 6.000000000000909,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 19,
+   "rafP99": 27,
+   "drawMedian": 12,
+   "drawP99": 14,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "w5",
+  "file": "w5-1794968001.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 4.000000000000909,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 21,
+   "rafP99": 28,
+   "drawMedian": 12,
+   "drawP99": 13.000000000003638,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "cur",
+  "file": "cur-1794968027.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 4,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 22,
+   "rafP99": 28,
+   "drawMedian": 12,
+   "drawP99": 14,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "w5",
+  "file": "w5-1794968053.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 4.000000000000909,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 20,
+   "rafP99": 26,
+   "drawMedian": 12,
+   "drawP99": 13.999999999996362,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "cur",
+  "file": "cur-1794968079.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 4.000000000000909,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 20,
+   "rafP99": 30,
+   "drawMedian": 12.000000000003638,
+   "drawP99": 14.000000000003638,
+   "refRafMedian": 17,
+   "refRafP99": 23,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "w5",
+  "file": "w5-1794968104.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 6.000000000000909,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 21,
+   "rafP99": 27,
+   "drawMedian": 12,
+   "drawP99": 14,
+   "refRafMedian": 17,
+   "refRafP99": 19,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "cur",
+  "file": "cur-1794968130.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 4,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 20,
+   "rafP99": 27,
+   "drawMedian": 12,
+   "drawP99": 13.000000000003638,
+   "refRafMedian": 17,
+   "refRafP99": 21,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "w5",
+  "file": "w5-1794968156.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 19,
+   "drawMedian": 3,
+   "drawP99": 6,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 21,
+   "rafP99": 28,
+   "drawMedian": 12,
+   "drawP99": 14,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "cur",
+  "file": "cur-1794968182.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 4.000000000001819,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 21,
+   "rafP99": 29,
+   "drawMedian": 12,
+   "drawP99": 13.000000000003638,
+   "refRafMedian": 17,
+   "refRafP99": 21,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "w5",
+  "file": "w5-1794968208.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 7,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 22,
+   "rafP99": 26,
+   "drawMedian": 12,
+   "drawP99": 13,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "cur",
+  "file": "cur-1794968234.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 4,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 22,
+   "rafP99": 27,
+   "drawMedian": 12,
+   "drawP99": 14,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ },
+ {
+  "page": "w5",
+  "file": "w5-1794968259.json",
+  "lockedAfter": false,
+  "E-dyn-fps8": {
+   "rafMedian": 17,
+   "rafP99": 18,
+   "drawMedian": 3,
+   "drawP99": 4,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 7 of the 8 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms": true
+   }
+  },
+  "E-dyn-fps24": {
+   "rafMedian": 22,
+   "rafP99": 26,
+   "drawMedian": 12,
+   "drawP99": 13.000000000003638,
+   "refRafMedian": 17,
+   "refRafP99": 18,
+   "checks": {
+    "liveness: >= 23 of the 24 armed bands re-sent during the drag, emits median <= 20 ms": true,
+    "no regression vs the W5 page (24-band stress): rAF median <= 99.0 ms, p99 <= 99.0 ms": true
+   }
+  }
+ }
+]
