@@ -9,7 +9,10 @@ research-lint-rules.yaml beside this script (D-03); this script holds no rule
 of its own. It loads the registry with yaml.safe_load, validates it, and runs
 each rule over the body lines of every non-README .md file under research/
 (frontmatter is never linted). Suppressions follow D-01/D-02; banner and
-callout lines are never matched by pattern rules (D-07).
+callout lines are never matched by pattern rules (D-07). A pattern rule may
+carry a `caveat` ({pattern, window}) or `enclosing` ({pattern, ok}) check; a
+hit it clears is downgraded to info with " (caveat nearby)" appended, never
+dropped, and still counts in matched and reported.
 
 The lint never writes, rewrites or auto-fixes a research doc. Its only write
 is the file named by --json.
@@ -104,6 +107,32 @@ def _samples(rule, where):
         if not isinstance(items, list) or not items or not all(isinstance(s, str) for s in items):
             raise ConfigError(f"{where}: needs at least one {side} sample (list of strings)")
         out[side] = items
+    caveat = samples.get("caveat")
+    if caveat is not None:
+        if not isinstance(caveat, list) or not caveat or not all(isinstance(s, str) for s in caveat):
+            raise ConfigError(f"{where}: caveat samples must be a non-empty list of strings")
+        out["caveat"] = caveat
+    return out
+
+
+def _downgrade_fields(raw, where):
+    """Compile the optional caveat / enclosing fields of a pattern rule."""
+    out = {"caveat": None, "enclosing": None}
+    caveat = raw.get("caveat")
+    if caveat is not None:
+        if not isinstance(caveat, dict):
+            raise ConfigError(f"{where}: caveat must be a mapping with pattern and window")
+        window = caveat.get("window")
+        if isinstance(window, bool) or not isinstance(window, int) or window < 1:
+            raise ConfigError(f"{where}: caveat window must be a positive integer (got {window!r})")
+        out["caveat"] = {"pattern": _compile(caveat.get("pattern"), f"{where} caveat.pattern"),
+                         "window": window}
+    enclosing = raw.get("enclosing")
+    if enclosing is not None:
+        if not isinstance(enclosing, dict):
+            raise ConfigError(f"{where}: enclosing must be a mapping with pattern and ok")
+        out["enclosing"] = {"pattern": _compile(enclosing.get("pattern"), f"{where} enclosing.pattern"),
+                            "ok": _compile(enclosing.get("ok"), f"{where} enclosing.ok")}
     return out
 
 
@@ -143,7 +172,11 @@ def _validate_rule(raw, index):
         if not isinstance(patterns, list) or not patterns:
             raise ConfigError(f"{where}: kind pattern needs a non-empty patterns list")
         rule["compiled"] = [_compile(p, f"{where} patterns[{i}]") for i, p in enumerate(patterns)]
+        rule.update(_downgrade_fields(raw, where))
     elif kind == "suppression":
+        for field in ("caveat", "enclosing"):
+            if raw.get(field) is not None:
+                raise ConfigError(f"{where}: {field} applies to kind pattern only")
         check = raw.get("check")
         if check not in SUPPRESSION_CHECKS:
             raise ConfigError(f"{where}: unknown suppression check {check!r} "
@@ -358,14 +391,44 @@ def _finding(doc, lineno, rule):
     }
 
 
+CAVEAT_SUFFIX = " (caveat nearby)"
+
+
+def _caveated(doc, lineno, rule):
+    """True when the rule's caveat or enclosing check downgrades the hit at lineno.
+
+    caveat     any body line within +/-window of the hit matches the pattern
+    enclosing  the nearest body line at or above the hit matching the pattern
+               also matches ok
+    """
+    caveat = rule.get("caveat")
+    if caveat:
+        lo = max(doc.body_start, lineno - caveat["window"])
+        hi = min(len(doc.lines), lineno + caveat["window"])
+        if any(caveat["pattern"].search(html.unescape(doc.lines[n - 1])) for n in range(lo, hi + 1)):
+            return True
+    enclosing = rule.get("enclosing")
+    if enclosing:
+        for n in range(lineno, doc.body_start - 1, -1):
+            text = html.unescape(doc.lines[n - 1])
+            if enclosing["pattern"].search(text):
+                return bool(enclosing["ok"].search(text))
+    return False
+
+
 def run_pattern(doc, rule):
+    """Findings of one pattern rule. A caveated hit is downgraded, never dropped."""
     found = []
     for lineno, text in doc.body():
         if lineno in doc.excluded:
             continue
         plain = html.unescape(text)
         if any(p.search(plain) for p in rule["compiled"]):
-            found.append(_finding(doc, lineno, rule))
+            finding = _finding(doc, lineno, rule)
+            if _caveated(doc, lineno, rule):
+                finding["severity"] = "info"
+                finding["message"] += CAVEAT_SUFFIX
+            found.append(finding)
     return found
 
 
@@ -543,6 +606,7 @@ def self_test(registry):
     failures = []
     bad_caught = 0
     good_clean = 0
+    caveated = 0
     for rule in rules:
         for side in ("bad", "good"):
             for n, text in enumerate(rule["samples"][side], 1):
@@ -559,6 +623,18 @@ def self_test(registry):
                     bad_caught += 1
                 else:
                     good_clean += 1
+        for n, text in enumerate(rule["samples"].get("caveat", []), 1):
+            doc = DocModel(f"selftest/{rule['id']}/caveat-{n}.md", text)
+            findings, _ = lint_doc(doc, registry, rules)
+            hits = [f for f in findings if f["rule"] == rule["id"]]
+            loud = [f for f in hits if f["severity"] != "info" or not f["message"].endswith(CAVEAT_SUFFIX)]
+            if not hits:
+                failures.append(f"FAIL {rule['id']} caveat-{n}: no {rule['id']} finding (a caveat downgrades, never drops)")
+            elif loud:
+                lines = ", ".join(str(f["line"]) for f in loud)
+                failures.append(f"FAIL {rule['id']} caveat-{n}: not downgraded at line {lines}")
+            else:
+                caveated += 1
     form_count = 0
     for name, form in registry["forms"].items():
         for side in ("good", "bad"):
@@ -576,7 +652,7 @@ def self_test(registry):
     for line in failures:
         print(line)
     print(f"Self-test: {len(rules)} rules, {bad_caught} bad caught, "
-          f"{good_clean} good clean, {form_count} form samples")
+          f"{good_clean} good clean, {caveated} caveat downgraded, {form_count} form samples")
     return EXIT_CONFIG if failures else EXIT_OK
 
 
