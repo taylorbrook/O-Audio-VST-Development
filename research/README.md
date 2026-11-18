@@ -6,6 +6,53 @@ This file is the contract every research doc follows. The lint (`.claude/scripts
 
 README files are never research docs. The index generator, the validator and regeneration hooks, the corpus check and the lint all skip any file named `README.md`, so this file carries no frontmatter and is never injected into agent context.
 
+## Frontmatter fields
+
+Every research doc opens with a YAML frontmatter block. Schema 1.1.0 (`.claude/resource-index.schema.json`, `$defs.DocumentEntry`) is the source of truth; this table copies it.
+
+| Field | Required | Type | Limits |
+|-------|----------|------|--------|
+| `path` | generated | string | `research/<name>.md`. Written into the index by the generator; never write it in a doc. |
+| `title` | yes | string | 1–150 characters |
+| `created` | yes | date string | `YYYY-MM-DD` |
+| `last_verified` | no | date string | `YYYY-MM-DD`; set only by `verify-freshness.py` (see [Staleness](#staleness)) |
+| `juce_version` | no | string | `X.Y.Z`, digits only (e.g. `"8.0.15"`); quote it so YAML keeps it a string |
+| `summary` | no | string | 10–500 characters |
+| `domain` | yes | enum | `dsp`, `ui`, `architecture`, `tooling`, `market-research`, `ml`, `spatial-audio`, `cross-platform`, `licensing`, `ci`, `testing`, `i18n`, `accessibility`, `host-quirks` |
+| `type` | yes | enum | `research`, `algorithm`, `guide`, `market-research`, `deep-research`, `reference`, `research-synthesis` |
+| `keywords` | yes | list of strings | 3–20 items, each `^[a-z0-9-]+$` (lowercase, hyphenated) |
+| `stages` | no | list of integers | at least 1 item, each 0–4 |
+| `agents` | no | list of enum | at least 1 item, each `dsp`, `ui`, `build` or `research` |
+| `status` | no (until Phase 33) | enum | one of the 8 [status values](#status-values); absent reads as `current` |
+| `superseded_by` | no | list of strings | at least 1 unique item, each a repo-relative `research/<name>.md` path with no whitespace |
+| `stale_reason` | no | string | 10–300 characters; one sentence on why the doc is stale, historical, superseded or needs a fix |
+| `plugins` | no | list of strings | at least 1 unique item, each `O-<Name>` as in `PLUGINS.md` (`^O-[A-Za-z][A-Za-z0-9]*$`) |
+| `promoted_from` | no | string | `<path>@<sha>`, sha 7–40 lowercase hex characters |
+
+- No other field is allowed; an unknown field fails validation.
+- Length limits (`title`, `summary`, `stale_reason`) count Python code points (`len()`), not bytes or display width.
+- Edit frontmatter with line-level inserts and replacements. Never load and re-dump the YAML: a re-dump reorders keys, rewrites quoting and churns every diff.
+- A doc with no frontmatter (or one missing a required field) is skipped by the index and listed in `.claude/scripts/fixtures/research-validator-baseline.txt` until it is fixed. That list may only shrink; fix the doc, never add it to the list.
+
+## Status values
+
+`status` is optional until Phase 33. An absent `status` reads as `current`.
+
+| Value | Meaning | Banner Word | Discovery effect |
+|-------|---------|-------------|------------------|
+| `current` | Correct for the code as it is today | none | normal |
+| `needs-fix` | Contains advice known to be wrong; not yet corrected | `Needs-fix` | excluded |
+| `as-built-noted` | The design differs from what shipped; the banner and `## As Built` explain the drift | `As-built-noted` | normal |
+| `plan-unbuilt` | Describes a plan that was never built | `Plan-unbuilt` | demoted ×0.5 |
+| `stale` | Written against an older JUCE or dependency version and not re-verified | `Stale` | demoted ×0.5 |
+| `historical` | Kept as a record of a past decision or state; not current guidance | `Historical` | demoted ×0.5 |
+| `snapshot` | A dated snapshot (market scan, audit) correct as of its `created` date | `Snapshot` | demoted ×0.5 |
+| `superseded` | Replaced by the docs in `superseded_by` | `Superseded` | excluded |
+
+- **Excluded** docs never appear in discovery output or injected context. **Demoted** docs have their relevance score multiplied by 0.5, which drops a full match out of the primary tier.
+- Injected context tags every non-current doc: `[AS-BUILT NOTED]`, `[PLAN-UNBUILT]`, `[STALE]`, `[HISTORICAL]`, `[SNAPSHOT yyyy-mm]`.
+- `superseded` requires `superseded_by`. Every non-current status should carry a `stale_reason` and a [status banner](#status-banner).
+
 ## Status banner
 
 A doc whose `status` is anything other than `current` carries one banner line. It is a plain blockquote, directly under the H1 and before the first `##`:
@@ -77,6 +124,45 @@ Errors and warnings:
 - Any other spelling is an error (`suppression-malformed`) and hides nothing. That includes the two legacy spellings from early planning: a reason written after an em dash instead of `reason="..."`, and a colon-style allow comment that does not start with `research-lint:`.
 - A suppression that covers no finding of its rule is a warning (`suppression-unused`). Remove it.
 
+## Citations
+
+Every concrete claim (a version, a measurement, a file, an API behaviour) carries one of these anchors. Nothing else counts as a source.
+
+**Memory.** Project auto-memory is cited inline, next to the claim it backs, by slug:
+
+```markdown
+The default constructor is first-order (memory: `critical_iir_filter_default_ctor_is_first_order`).
+```
+
+- The slug is the memory file name without `.md`, in backticks, inside `(memory: ...)`. This is the one form the citation checker reads.
+- Never cite memory by absolute or home-relative path. The auto-memory directory lives in the Claude Code user configuration on the author's machine, outside this repo; its location is never written into a research doc.
+- Never copy memory text into a doc. Cite the slug and state the claim in the doc's own words.
+
+**Repo paths.** Repo-relative, in backticks (`plugins/O-Bells/Source/PluginProcessor.cpp`, not an absolute path). The path must resolve in the repo with its exact case; add a grep token when the claim is about a specific line.
+
+**Versions.** Take version facts from pin files, never from memory or another doc:
+
+- JUCE: `.github/juce-version.txt`.
+- Fetched dependencies (umappp, nanoflann, anira): the `GIT_TAG` in the plugin's `FetchContent_Declare` block in `plugins/<Name>/CMakeLists.txt`.
+
+**External facts.** A URL plus the date it was fetched, for example `(https://example.com/spec, fetched 2026-11-17)`.
+
+**Otherwise** tag the claim `[UNVERIFIED]`. An unverified claim is allowed; an unmarked one is not.
+
+## Staleness
+
+- **Version (main signal).** A doc's `juce_version` is compared to `.github/juce-version.txt` as an exact string. A mismatch is reported by `juce-version-stale`.
+- **Age (backstop).** A `last_verified` date more than **180 days** before today is reported by `age-stale`. Age is whole calendar days.
+- **Unstamped.** A doc missing `last_verified` or `juce_version` (or both) is reported once by `never-verified`.
+- **Exempt.** `historical`, `snapshot` and `superseded` docs are not checked for staleness. An absent `status` reads as `current` and is checked.
+- **Stamping.** After actually re-checking a doc against the current code and pins, stamp it with:
+
+  ```bash
+  python3 .claude/scripts/verify-freshness.py research/<doc>.md
+  ```
+
+  It sets `last_verified` to today and `juce_version` to the pin in `.github/juce-version.txt`, inside the frontmatter only. It rewrites existing lines and never adds one, so a doc missing either field needs a `last_verified:` and a `juce_version:` line inserted into its frontmatter before it is stamped. Batch stamping is disabled: `--all` refuses with exit 1, because it marked unchecked docs as verified. Never hand-edit `last_verified`.
+
 ## Hub anchors
 
 Phase 28 writes three hub docs. Spoke docs link into them by fixed anchor ids, which are reserved here and in the `hubs:` section of `.claude/scripts/research-lint-rules.yaml`.
@@ -128,3 +214,60 @@ Reserved anchors:
 - The ids are reserved. Never rename or remove one: spoke docs link to them. Phase 28 may append anchors (registry first, then this table).
 - A lint rule's hub anchor is the hub prefix plus the rule id: rule `latency-override` documents its trap at `rt-latency-override`.
 - A spoke links to an entry as `[<anchor-id>](<hub file name>#<anchor-id>)`, for example `[rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)`.
+
+## Lint rules
+
+`python3 .claude/scripts/research-lint.py --list-rules` is authoritative. This table lists every Phase 27 rule id; an id that `--list-rules` does not print yet is reserved and lands with its rule. Rule ids are never renamed: they appear in suppressions, the baseline report and hub anchors.
+
+| Rule id | Severity | What it checks |
+|---------|----------|----------------|
+| `latency-override` | error | Code that overrides `getLatencySamples()`, which is non-virtual in JUCE 8.0.15; report latency with `setLatencySamples()` in `prepareToPlay()` |
+| `setlatency-outside-processor` | warn | `setLatencySamples()` called from a class that is not an `AudioProcessor` |
+| `latency-int-cast` | warn | An `(int)` cast of an oversampler's `getLatencyInSamples()`; the latency is fractional |
+| `drywet-default-ctor` | error | A default-constructed `DryWetMixer` member, which ignores `setWetLatency()` |
+| `iir-default-ctor` | warn | A default-constructed `IIR::Filter` member or array (first-order until assigned; the assignment allocates) |
+| `coeffs-make-rt` | warn | A `Coefficients::make*` call, which allocates, with no audio-thread caveat nearby |
+| `stock-synthesiser` | warn | Use of the stock `juce::Synthesiser`, whose voice steal allocates |
+| `oversampler-no-chunk` | warn | `processSamplesUp()` with no chunking of oversized host blocks nearby |
+| `suppression-missing-reason` | error | A suppression with no reason, `reason=""` or a whitespace-only reason |
+| `suppression-malformed` | error | A suppression-like comment in any spelling other than the one [suppression form](#suppressing-a-lint-finding) |
+| `suppression-unknown-rule` | error | A suppression naming a rule id that is not registered |
+| `suppression-unused` | warn | A suppression that covers no finding of its rule |
+| `repo-path-missing` | error | A backticked repo-relative path that does not resolve in the repo with its exact case |
+| `memory-slug-missing` | error | A `(memory: ...)` citation whose slug has no memory file (skipped silently when the memory directory is absent) |
+| `memory-path-cited` | error | A line naming the auto-memory directory by absolute or home-relative path |
+| `dep-version-mismatch` | warn | A version literal next to a pinned dependency name (umappp, nanoflann, anira) that differs from its pin |
+| `juce-version-stale` | warn | `juce_version` differs from `.github/juce-version.txt` |
+| `age-stale` | warn | `last_verified` more than 180 days before today |
+| `never-verified` | warn | A doc missing `last_verified` or `juce_version` (one finding per doc) |
+| `banner-mismatch` | error | A non-current `status` without a matching [status banner](#status-banner) as the first line under the H1, or a banner on a doc whose `status` is absent or `current` |
+| `superseded-target-missing` | error | A `superseded_by` entry that does not exist or names the doc itself |
+
+- A pattern hit with an explaining caveat nearby (for example an audio-thread note next to a `Coefficients::make*` call) is reported at `info` instead of its rule's severity. It still counts as a hit.
+- Pattern rules read body lines only; frontmatter is never matched. HTML entities are decoded before matching.
+
+Encoding and comparison:
+
+- Rule ids, anchor ids and memory slugs compare as exact, case-sensitive strings. `RT-latency-override` is not `rt-latency-override`.
+- The banner and callout separator is the em dash U+2014 (`—`). An en dash (U+2013) or a hyphen does not match.
+- The banner Word compares to `status` case-insensitively, with hyphens kept: `Needs-fix` matches `needs-fix`; `Needsfix` and `Needs fix` do not.
+- Length limits in the schema count Python code points (`len()`).
+
+## Running the lint
+
+```bash
+python3 .claude/scripts/research-lint.py                          # lint every non-README doc under research/
+python3 .claude/scripts/research-lint.py research/<doc>.md        # lint named docs
+python3 .claude/scripts/research-lint.py --only <id>,<id>         # run only these rule ids
+python3 .claude/scripts/research-lint.py --json <file>            # also write a JSON report
+python3 .claude/scripts/research-lint.py --self-test              # check every rule's bad/good samples and every form sample
+python3 .claude/scripts/research-lint.py --list-rules             # registered rules
+python3 .claude/scripts/research-lint.py --list-anchors           # reserved hub anchors
+```
+
+- Findings print one per line as `<path>:<line>: <severity> <rule-id> <message>`, followed by a summary block (docs linted, findings by severity, suppressed, count per rule).
+- **Report mode.** The lint is warn-only: it exits 0 whatever it finds, error-severity findings included. Exit 1 means a usage or registry error (missing or invalid YAML, an empty rule list, a duplicate id); nothing was linted.
+- The lint never writes to `research/`.
+- `bash .claude/scripts/check-research-corpus.sh` is the corpus acceptance check. It runs the lint in report mode alongside the validator baseline and the index checks.
+- Phase 33 makes the lint strict for touched docs and makes `status` required.
+- New or changed rules are edits to `.claude/scripts/research-lint-rules.yaml`, each with a bad and a good sample, then `--self-test`. Add a row to the table above in the same change.
