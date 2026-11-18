@@ -47,6 +47,16 @@ in the rule's `skip_status` (an absent status reads as current):
                   juce_version is absent
 The run date is --today YYYY-MM-DD, else the system date.
 
+File rules (kind file, D-05 / D-06) run a built-in check over the whole doc
+and report once, at the H1 line (line 1 when there is no H1):
+    banner             the first non-blank body line after the H1 (before
+                       any '## ' line) is the status banner (forms.banner):
+                       required, with its Word lowercased equal to a present
+                       non-current status and a markdown link pointer;
+                       forbidden when status is absent or current
+    superseded-target  every superseded_by entry names an existing file
+                       under --root (exact case) that is not the doc itself
+
 The memory directory is --memory-dir, else env RESEARCH_LINT_MEMORY_DIR, else
 ~/.claude/projects/<PROJECT_ROOT with every non-alphanumeric character
 replaced by '-'>/memory, derived at run time. Only its file names are read
@@ -106,10 +116,14 @@ EXIT_CONFIG = 1
 
 RULE_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEVERITIES = ("error", "warn", "info")
-KINDS = ("pattern", "suppression", "citation", "staleness")
+KINDS = ("pattern", "suppression", "citation", "staleness", "file")
 SUPPRESSION_CHECKS = ("missing-reason", "malformed", "unknown-rule", "unused")
 CITATION_CHECKS = ("repo-path", "memory-slug", "memory-path", "dep-version")
 STALENESS_CHECKS = ("juce-version", "age", "never-verified")
+FILE_CHECKS = ("banner", "superseded-target")
+H1_LINE = re.compile(r"^# ")
+H2_LINE = re.compile(r"^## ")
+MARKDOWN_LINK = re.compile(r"\[[^\]]+\]\([^)\s]+\)")
 CONTEXT_KEYS = ("memory", "pins", "files", "today", "juce_pin")
 JUCE_PIN_REL = ".github/juce-version.txt"
 JUCE_PIN_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
@@ -319,7 +333,7 @@ def _validate_rule(raw, index):
             if raw.get(field) is not None:
                 raise ConfigError(f"{where}: {field} applies to kind pattern only")
         known = {"suppression": SUPPRESSION_CHECKS, "citation": CITATION_CHECKS,
-                 "staleness": STALENESS_CHECKS}[kind]
+                 "staleness": STALENESS_CHECKS, "file": FILE_CHECKS}[kind]
         check = raw.get("check")
         if check not in known:
             raise ConfigError(f"{where}: unknown {kind} check {check!r} (known: {', '.join(known)})")
@@ -503,7 +517,7 @@ def load_registry(path):
     seen = set()
     checks = {}
     citation_checks = {}
-    staleness_checks = {}
+    bound_checks = {}
     for index, raw in enumerate(raw_rules):
         rule = _validate_rule(raw, index)
         if rule["id"] in seen:
@@ -523,11 +537,14 @@ def load_registry(path):
             if rule["check"] == "memory-slug" and "memory_citation" not in forms:
                 raise ConfigError(f"rule {rule['id']}: check memory-slug needs forms.memory_citation")
             citation_checks[rule["check"]] = rule["id"]
-        if rule["kind"] == "staleness":
-            if rule["check"] in staleness_checks:
-                raise ConfigError(f"staleness check {rule['check']} is bound to both "
-                                  f"{staleness_checks[rule['check']]} and {rule['id']}")
-            staleness_checks[rule["check"]] = rule["id"]
+        if rule["kind"] in ("staleness", "file"):
+            bound = bound_checks.setdefault(rule["kind"], {})
+            if rule["check"] in bound:
+                raise ConfigError(f"{rule['kind']} check {rule['check']} is bound to both "
+                                  f"{bound[rule['check']]} and {rule['id']}")
+            if rule["kind"] == "file" and rule["check"] == "banner" and "banner" not in forms:
+                raise ConfigError(f"rule {rule['id']}: check banner needs forms.banner")
+            bound[rule["check"]] = rule["id"]
         rule["anchor"] = None
         if rule["hub"] is not None:
             hub = hub_by_id.get(rule["hub"])
@@ -1076,6 +1093,75 @@ STALENESS_RUNNERS = {
 }
 
 
+def _h1_line(doc):
+    """Line of the first body H1 outside fences, or None."""
+    for lineno, text in doc.body():
+        if lineno not in doc.in_fence and H1_LINE.match(text):
+            return lineno
+    return None
+
+
+def _banner_word(status):
+    """The banner Word for a status: first letter capitalised, hyphens kept."""
+    return status[:1].upper() + status[1:]
+
+
+def check_banner(doc, rule, ctx, registry):
+    """D-05 / D-06: a non-current status needs its banner as the first non-blank
+    line under the H1 (before any '##'); an absent or current status has none."""
+    status = _status(doc)
+    needs = status is not None and status != "current"
+    h1 = _h1_line(doc)
+    candidate = None
+    if h1 is not None:
+        for lineno in range(h1 + 1, len(doc.lines) + 1):
+            text = doc.lines[lineno - 1]
+            if text.strip():
+                if not H2_LINE.match(text):
+                    candidate = text
+                break
+    match = registry["forms"]["banner"]["pattern"].search(candidate) if candidate else None
+    problem = None
+    if needs:
+        word = _banner_word(status)
+        if h1 is None:
+            problem = f"status {status} needs a banner '> **Status: {word}** — ...' but the doc has no H1"
+        elif match is None:
+            problem = f"status {status} has no banner '> **Status: {word}** — ...' as the first line under the H1"
+        elif match.group("word").lower() != status:
+            problem = f"banner Word {match.group('word')} does not match status {status} (expected {word})"
+        elif not MARKDOWN_LINK.search(candidate):
+            problem = f"banner for status {status} has no markdown link pointer (superseded_by target or As Built)"
+    elif match is not None:
+        problem = f"banner '{match.group('word')}' on a doc whose status is {status or 'absent'} (current docs carry none)"
+    if problem is None:
+        return []
+    return [_citation_finding(doc, h1 or 1, rule, problem=problem)]
+
+
+def check_superseded_target(doc, rule, ctx, registry):
+    """Every superseded_by entry must resolve under --root and not name the doc itself."""
+    targets = (doc.frontmatter or {}).get("superseded_by")
+    if targets is None:
+        return []
+    if not isinstance(targets, list):
+        targets = [targets]
+    bad = []
+    for target in targets:
+        rel = str(target).strip()
+        if not rel or rel == doc.display or not ctx.path_resolves(rel):
+            bad.append(rel or repr(target))
+    if not bad:
+        return []
+    return [_citation_finding(doc, _h1_line(doc) or 1, rule, targets=", ".join(bad))]
+
+
+FILE_RUNNERS = {
+    "banner": check_banner,
+    "superseded-target": check_superseded_target,
+}
+
+
 CITATION_RUNNERS = {
     "repo-path": check_repo_path,
     "memory-slug": check_memory_slug,
@@ -1098,6 +1184,8 @@ def lint_doc(doc, registry, active, ctx=None):
         elif rule["kind"] == "staleness":
             if _status(doc) not in rule["skip_status"]:
                 raw.extend(STALENESS_RUNNERS[rule["check"]](doc, rule, ctx, registry))
+        elif rule["kind"] == "file":
+            raw.extend(FILE_RUNNERS[rule["check"]](doc, rule, ctx, registry))
 
     # Honoured suppressions move covered findings of their rule to `suppressed`.
     seen = set()

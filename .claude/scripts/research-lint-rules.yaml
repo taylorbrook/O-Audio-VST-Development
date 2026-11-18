@@ -178,6 +178,29 @@
 #   may carry context.today (a date) and context.juce_pin (x.y.z or null);
 #   the self-test base context has no run date and no pin.
 #
+# Field reference, kind: file (D-05 / D-06)
+#   check      a built-in check over the whole doc; each is bound to exactly
+#              one rule; one finding per doc, at the H1 line (line 1 when the
+#              doc has no H1)
+#                banner             the candidate is the first non-blank body
+#                                   line after the H1, unless it is a '## '
+#                                   line. When the frontmatter status is
+#                                   present and not current, the candidate
+#                                   must match forms.banner, its Word
+#                                   lowercased must equal the status, and it
+#                                   must hold a markdown link [text](target)
+#                                   as the pointer. When the status is absent
+#                                   or current, a candidate matching
+#                                   forms.banner is itself a mismatch. A
+#                                   GitHub alert (> [!WARNING]) never matches.
+#                superseded-target  every superseded_by entry (string or list)
+#                                   names an existing file under --root (exact
+#                                   case, as for repo-path) and is not the
+#                                   doc's own repo-relative path
+#   message    {problem} (banner) and {targets} (superseded-target) are
+#              replaced with the finding's values
+#   Samples may carry context.files (the tree superseded_by resolves against).
+#
 # Hubs (D-03, D-04): the three Phase 28 hubs and their reserved anchor ids.
 # A rule's hub anchor is <hub prefix><rule id>; it must be reserved here.
 # Phase 28 may append anchors; never rename or remove one (spoke docs link to
@@ -1024,3 +1047,145 @@ rules:
           ---
 
           # Superseded and unstamped
+
+  - id: banner-mismatch
+    kind: file
+    check: banner
+    severity: error
+    message: "{problem} (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)"
+    samples:
+      bad:
+        - |
+          ---
+          title: "No banner"
+          status: stale
+          ---
+
+          # No banner
+
+          Prose first.
+        # the Word must be the status
+        - |
+          ---
+          title: "Wrong Word"
+          status: stale
+          ---
+
+          # Wrong Word
+
+          > **Status: Superseded** — replaced by a newer survey. See [the survey](new-survey.md).
+        # GitHub alert syntax is never a banner
+        - |
+          ---
+          title: "Alert syntax"
+          status: needs-fix
+          ---
+
+          # Alert syntax
+
+          > [!WARNING] Needs fix
+        # the banner must come before the first '##'
+        - |
+          ---
+          title: "Late banner"
+          status: stale
+          ---
+
+          # Late banner
+
+          ## Background
+
+          > **Status: Stale** — written against JUCE 8.0.4. See [As built](#as-built).
+        # the pointer is a markdown link
+        - |
+          ---
+          title: "No pointer"
+          status: stale
+          ---
+
+          # No pointer
+
+          > **Status: Stale** — written against JUCE 8.0.4. See As built.
+        # a current doc (status absent) carries no banner
+        - |
+          ---
+          title: "Banner on a current doc"
+          ---
+
+          # Banner on a current doc
+
+          > **Status: Stale** — written against JUCE 8.0.4. See [As built](#as-built).
+      good:
+        # the CONTEXT banner example of record, directly under the H1
+        - |
+          ---
+          title: "Stale doc"
+          status: stale
+          ---
+
+          # Stale doc
+
+          > **Status: Stale** — written against JUCE 8.0.4. See [As built](#as-built).
+
+          ## As built
+        - |
+          ---
+          title: "Needs-fix doc"
+          status: needs-fix
+          ---
+
+          # Needs-fix doc
+
+          > **Status: Needs-fix** — known-wrong code. See [As built](#as-built).
+        - |
+          ---
+          title: "Current doc"
+          status: current
+          ---
+
+          # Current doc
+
+          Prose, no banner.
+
+  - id: superseded-target-missing
+    kind: file
+    check: superseded-target
+    severity: error
+    message: "superseded_by names {targets}, which does not exist under the repo root or is this doc; name an existing replacement"
+    samples:
+      bad:
+        - text: |
+            ---
+            title: "Missing target"
+            status: superseded
+            superseded_by: [research/gone.md]
+            ---
+
+            # Missing target
+
+            > **Status: Superseded** — replaced. See [the new doc](new.md).
+          context: {files: [research/new.md]}
+        # the doc itself (a self-test sample's path is selftest/<rule>/<side>-<n>.md)
+        - text: |
+            ---
+            title: "Self target"
+            status: superseded
+            superseded_by: [selftest/superseded-target-missing/bad-2.md]
+            ---
+
+            # Self target
+
+            > **Status: Superseded** — replaced. See [the new doc](new.md).
+          context: {files: [research/new.md, selftest/superseded-target-missing/bad-2.md]}
+      good:
+        - text: |
+            ---
+            title: "Existing target"
+            status: superseded
+            superseded_by: [research/new.md]
+            ---
+
+            # Existing target
+
+            > **Status: Superseded** — replaced. See [the new doc](new.md).
+          context: {files: [research/new.md]}
