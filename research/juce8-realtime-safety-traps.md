@@ -263,7 +263,7 @@ public:
 
 private:
     juce::dsp::Oversampling<float> oversampling;
-    int maxBlock = 0;
+    int maxBlock = 512;   // never 0: a processBlock before prepareToPlay must still advance
 };
 ```
 

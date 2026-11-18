@@ -53,10 +53,10 @@ recorded: 2026-11-18T19:54:53.607Z
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
 | WR-01 | warning | fixed | 1ae98211 (tag definition separated from the measured O-Octagon output order, cited to OutputOrder.h) |
-| WR-02 | warning | fixed | 1ae98211 (maxBlock floored with juce::jmax (1, samplesPerBlock), as the shipped fixes do) |
+| WR-02 | warning | fixed | 1ae98211 (maxBlock floored with juce::jmax (1, samplesPerBlock)) and the follow-up commit (member default 512, not 0, as the shipped fixes do; found by the verifier) |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
-| IN-03 | info | open | - |
+| IN-03 | info | open | Opening bullet corrected (8.0.16 String input, 8.0.17 parsers); the surfaces table still has no 8.0.16 String-input row |
 | IN-04 | info | open | - |
 | IN-05 | info | open | - |
 | IN-06 | info | open | - |

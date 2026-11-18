@@ -30,7 +30,7 @@ status: current
 - O-Orbit builds only SAF's ISC core modules; `saf_sofa_reader` is ISC, `saf_tracker` and `saf_hades` are GPL-2.0-or-later, and all three are switched off. See [lic-saf-module-licences](#lic-saf-module-licences).
 - The VST3 SDK bundled in JUCE 8.0.15 is MIT-licensed (Steinberg); the old proprietary-or-GPLv3 terms no longer apply. See [lic-vst3-sdk-licence](#lic-vst3-sdk-licence).
 - JUCE is dual-licensed AGPLv3 or commercial EULA (Starter, Indie, Pro, Educational); the project uses the AGPLv3 option, so no tier or revenue limit applies. See [lic-juce-licence-tiers](#lic-juce-licence-tiers).
-- JUCE 8.0.16 and 8.0.17 harden XML, JSON, WAV and AIFF parsing; the pin stays 8.0.15, a deferred decision owned by the maintainer. See [lic-juce-security-releases](#lic-juce-security-releases).
+- JUCE 8.0.16 hardens String input and 8.0.17 hardens XML, JSON, WAV and AIFF parsing; the pin stays 8.0.15, a deferred decision owned by the maintainer. See [lic-juce-security-releases](#lic-juce-security-releases).
 
 ## How this hub is sourced
 
