@@ -57,19 +57,19 @@ findings:
     title: "batch_update reads files without error handling"
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "An impossible date in any doc crashes the generator and validator, and the regen hook hides it"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Regen hook ignores the generator's exit code"
   - id: IN-06
     severity: info
-    disposition: open
+    disposition: skipped
     title: "Generator checks for jsonschema but not PyYAML"
-open: 16
+open: 13
 total: 16
-recorded: 2026-11-18T00:28:32.832Z
+recorded: 2026-11-18T00:28:44.757Z
 ---
 
 # Phase 26: Code Review Disposition
@@ -89,9 +89,9 @@ recorded: 2026-11-18T00:28:32.832Z
 | IN-04 | info | open | - |
 | IN-05 | info | open | - |
 | IN-07 | info | open | - |
-| CR-01 | critical | open | - (not in the current review) |
-| WR-04 | warning | open | - (not in the current review) |
-| IN-06 | info | open | - (not in the current review) |
+| CR-01 | critical | fixed | 26-08: 8910562b; confirmed by re-review 2026-11-18 (not in the current review) |
+| WR-04 | warning | fixed | 26-08: 03a137eb; confirmed by re-review 2026-11-18 (but see CR-03) (not in the current review) |
+| IN-06 | info | skipped | not fixed; re-filed as CR-03 in the 2026-11-18 re-review (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
