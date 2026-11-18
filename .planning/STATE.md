@@ -5,11 +5,11 @@ milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
 status: planning
-stopped_at: Phase 26 complete, ready to plan Phase 27
-last_updated: "2026-11-18T01:25:27.215Z"
+stopped_at: Phase 27 context gathered
+last_updated: "2026-11-18T02:30:35.700Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 26 complete, transitioned to Phase 27
-state_head: 7a9f9f83f3d9e1f7a1a5078e82eabe34a87ddee0
+state_head: 40bfbfdec63e6e7cee72b693e60fe3a54467ad75
 progress:
   total_phases: 8
   completed_phases: 1
@@ -268,9 +268,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T01:10:56.638Z
-Stopped at: Phase 26 complete, ready to plan Phase 27
-Resume file: None
+Last session: 2026-11-18T02:30:35.654Z
+Stopped at: Phase 27 context gathered
+Resume file: .planning/phases/27-corpus-contract-lint-baseline/27-CONTEXT.md
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
 
