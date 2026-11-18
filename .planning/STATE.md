@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
 status: executing
-stopped_at: Completed 27-07-PLAN.md
-last_updated: "2026-11-18T06:40:22.092Z"
+stopped_at: Completed 27-08-PLAN.md
+last_updated: "2026-11-18T06:50:08.550Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: a33f8a502057b8246996a4af72de25787f36f6ea
+state_head: 4165098de62aaf4c6adc36cd82305f594a700530
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 18
-  completed_plans: 16
+  completed_plans: 17
   percent: 13
 ---
 
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 27 (Corpus Contract & Lint Baseline) — READY TO EXECUTE
-Plan: 7 of 7
+Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
+Plan: 9 of 9
 Status: Ready to execute
 Last activity: 2026-11-17 — Phase 27 execution started
 
@@ -108,6 +108,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 27 P05 | 10min | 2 tasks | 7 files |
 | Phase 27 P06 | 9min | 3 tasks | 8 files |
 | Phase 27 P07 | 15 min | 3 tasks | 4 files |
+| Phase 27 P08 | 4 min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -177,6 +178,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 27]: 27-06: staleness rules skip historical/snapshot/superseded (registry skip_status); never-verified at line 1, file-kind findings at the H1 line; --today strict YYYY-MM-DD
 - [Phase 27]: 27-07: CHECK 12 fails only when the lint cannot run cleanly or a lint fixture drifts; corpus finding counts never fail the gate (warn-only until Phase 33)
 - [Phase 27]: 27-07: lint baseline = HEAD 27b9742b, --today 2026-11-17, derived memory dir: 101 docs, 21 rules, 309 findings (.planning/research-lint-baseline.{json,txt})
+- [Phase 27]: 27-08: coeffs-make-rt exempts legacy juce::IIRCoefficients via (?<!IIR) lookbehind, per occurrence (value type, no allocation)
+- [Phase 27]: 27-08: iir-default-ctor caveat accepts only fix evidence (before prepare( note or D-07 Corrected callout linking rt-iir-default-ctor); coeffs-make-rt caveat drops bare prepare
 
 ### Pending Todos
 
@@ -289,8 +292,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T04:58:04.475Z
-Stopped at: Completed 27-07-PLAN.md
+Last session: 2026-11-18T06:50:08.459Z
+Stopped at: Completed 27-08-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
