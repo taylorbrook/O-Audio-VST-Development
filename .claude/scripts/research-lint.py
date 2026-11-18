@@ -1308,8 +1308,16 @@ def self_test(registry):
                 doc = DocModel(f"selftest/{rule['id']}/{name}.md", sample["text"])
                 findings, _ = lint_doc(doc, registry, rules, base.for_sample(sample["context"]))
                 hits = [f for f in findings if f["rule"] == rule["id"]]
+                # 29 D-35: a bad sample must stay loud. When every finding of
+                # its rule is caveat-downgraded, a too-wide caveat is clearing
+                # the defect the sample exists to prove (27-REVIEW WR-05/WR-06).
+                downgraded = [f for f in hits
+                              if f["severity"] == "info" and f["message"].endswith(CAVEAT_SUFFIX)]
                 if side == "bad" and not hits:
                     failures.append(f"FAIL {rule['id']} {name}: no {rule['id']} finding")
+                elif side == "bad" and len(downgraded) == len(hits):
+                    lines = ", ".join(str(f["line"]) for f in hits)
+                    failures.append(f"FAIL {rule['id']} {name}: only downgraded findings (line {lines})")
                 elif side == "good" and hits:
                     lines = ", ".join(str(f["line"]) for f in hits)
                     failures.append(f"FAIL {rule['id']} {name}: unexpected finding at line {lines}")

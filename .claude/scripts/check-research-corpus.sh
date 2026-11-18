@@ -103,7 +103,7 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S30 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S32 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
@@ -383,6 +383,14 @@ PY
                 mutate "$t/research/host-format-quirks.md" ;;
         S30) MUT_OLD='<a id="lic-pwyw"></a>' MUT_NEW=$'<a id="rt-latency-override"></a>\n### Duplicate anchor\n\n<a id="lic-pwyw"></a>' \
                 mutate "$t/research/agpl-licensing-dependencies.md" ;;
+        # S31/S32 (29 D-35): re-widening a caveat to its pre-fix form must turn
+        # CHECK 12 red, because the 27-REVIEW WR-06 / WR-05 reproducers are bad
+        # samples and --self-test fails a bad sample whose findings are all
+        # caveat-downgraded. MUT_OLD is the exact narrowed caveat pattern line.
+        S31) MUT_OLD="      pattern: '^> \*\*Corrected \d{4}-\d{2}-\d{2}\*\* — .*\(\S*#rt-iir-default-ctor\)|(?i:seed\w*\s+(real\s+)?second-order\s+coefficients[^.]*before\s+\`?prepare\s*\()'" MUT_NEW="      pattern: '(?i)before\s+prepare\s*\(|rt-iir-default-ctor'" \
+                mutate "$t/$LINT_RULES" ;;
+        S32) MUT_OLD="      pattern: '(?i)(on|from|to)\s+the\s+message\s+thread|off\s+the\s+audio\s+thread'" MUT_NEW="      pattern: '(?i)audio thread|allocat|message thread'" \
+                mutate "$t/$LINT_RULES" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -470,6 +478,8 @@ self_test() {
     run_case S28 "CHECK 13 (hub anchors)"
     run_case S29 "CHECK 13 (hub anchors)"
     run_case S30 "CHECK 13 (hub anchors)"
+    run_case S31 "CHECK 12 (lint report)"
+    run_case S32 "CHECK 12 (lint report)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
     if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then

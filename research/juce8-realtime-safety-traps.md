@@ -410,7 +410,7 @@ As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`:
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
 
-**Lint rule:** `iir-default-ctor` (warn): a filter member or array declared with no constructor argument, and the backticked filter class in prose; a "before prepare" note or this anchor within 10 lines downgrades the hit to info.
+**Lint rule:** `iir-default-ctor` (warn): a filter member or array declared with no constructor argument, and the backticked filter class in prose; a Corrected callout linking this anchor, or a note that real second-order coefficients are seeded before `prepare (`, within 10 lines downgrades the hit to info; a bare link to this anchor does not.
 
 **Memory:** `critical_iir_filter_default_ctor_is_first_order`.
 
@@ -429,6 +429,7 @@ void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
 ```
 
 **Right:** Compiled against JUCE 8.0.15, 2026-11-18.
+<!-- research-lint: allow iir-default-ctor reason="the entry's compiled Right snippet: prepare() assigns second-order ArrayCoefficients before filter.prepare(), so the member is seeded" -->
 ```cpp
 struct PeakBand
 {
@@ -451,6 +452,7 @@ struct PeakBand
 };
 ```
 
+<!-- research-lint: allow coeffs-make-rt reason="the entry's Verified against prose cites the allocating maker as JUCE source evidence; it is not code to follow" -->
 **Verified against:** `modules/juce_dsp/processors/juce_IIRFilter.cpp`: `IIR::Coefficients::makePeakFilter` (like every `Coefficients` maker) returns `*new Coefficients (ArrayCoeffs::makePeakFilter (...))`, and `IIR::ArrayCoefficients::makePeakFilter` returns a `std::array`. `modules/juce_dsp/processors/juce_IIRFilter_Impl.h`: `IIR::Coefficients::assignImpl`, used by the `std::array` assignment operator, calls `clearQuick` and `ensureStorageAllocated` with at least 8, so assigning in place reuses storage that already exists. The assignment must go through that operator: copying raw taps over the stored values breaks, because the stored form has `a0` divided out (memory: `pattern_arraycoefficients_rt_safe_iir`).
 
 **Detection gate:** an allocation gate whose stimulus automates the filter parameters, so coefficients change during the measured blocks [UNVERIFIED]. The lint rule below catches maker calls in docs.
@@ -470,7 +472,7 @@ As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`:
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
 
-**Lint rule:** `coeffs-make-rt` (warn): a `Coefficients` maker call that is not the `ArrayCoefficients` form; a nearby mention of the audio thread, allocation or the message thread downgrades it to info.
+**Lint rule:** `coeffs-make-rt` (warn): a `Coefficients` maker call that is not the `ArrayCoefficients` form; a note within 10 lines that the call runs on, from or to the message thread, or off the audio thread, downgrades it to info; a mention of the audio thread or of allocation does not.
 
 **Memory:** `pattern_arraycoefficients_rt_safe_iir`.
 

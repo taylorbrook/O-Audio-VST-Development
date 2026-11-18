@@ -34,7 +34,9 @@
 #              hit that matches pattern (e.g. a class / struct line) is the
 #              hit's enclosing scope; when that line also matches ok the hit
 #              is downgraded as for caveat. No enclosing line: no downgrade.
-#   samples    bad: docs that must produce at least one finding of this rule
+#   samples    bad: docs that must produce at least one finding of this rule,
+#              and not only caveat-downgraded ones (a bad sample whose findings
+#              of this rule are all downgraded fails the self-test)
 #              good: docs that must produce none of this rule
 #              caveat: optional; docs whose findings of this rule must all be
 #              downgraded (info, " (caveat nearby)"), at least one finding
@@ -508,11 +510,17 @@ rules:
     # A nearby prepare call, a coefficients assignment or ArrayCoefficients is
     # not evidence of the fix: the first biquad assignment is the trap, and
     # ArrayCoefficients does not prevent it (memory slug
-    # critical_iir_filter_default_ctor_is_first_order). Only a note that
-    # coefficients are seeded before prepare(, or a D-07 Corrected callout
-    # linking the rule's hub anchor, downgrades a hit (27-REVIEW CR-02).
+    # critical_iir_filter_default_ctor_is_first_order). Only fix evidence
+    # downgrades a hit (27-REVIEW CR-02, WR-06; 29 D-35): a D-07 Corrected
+    # callout line ending in a link to #rt-iir-default-ctor (anchor matched
+    # case-sensitively), or a note that real second-order coefficients are
+    # seeded before prepare(. A bare hub link, the hub's own <a id> line, a
+    # mis-cased anchor or a contrary "before prepare()" comment no longer
+    # downgrades. Residual: one callout still covers every hit in its 10-line
+    # window; per-declaration scoping needs an engine change, deferred to
+    # Phase 33 with WR-07.
     caveat:
-      pattern: '(?i)before\s+prepare\s*\(|rt-iir-default-ctor'
+      pattern: '^> \*\*Corrected \d{4}-\d{2}-\d{2}\*\* — .*\(\S*#rt-iir-default-ctor\)|(?i:seed\w*\s+(real\s+)?second-order\s+coefficients[^.]*before\s+`?prepare\s*\()'
       window: 10
     samples:
       bad:
@@ -528,6 +536,19 @@ rules:
           ```
         - |
           - JUCE `juce::dsp::IIR::Filter` for modal resonators
+        # 27-REVIEW WR-06: a bare hub link next to unfixed code is not a fix
+        - |
+          Trap: see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
+
+          ```cpp
+          juce::dsp::IIR::Filter<float> lowpass;
+          ```
+        # 27-REVIEW WR-06: a contrary "before prepare()" comment is not a fix
+        - |
+          ```cpp
+          juce::dsp::IIR::Filter<float> lowpass;
+          // BUG: assigning biquad coefficients before prepare() still changes the order
+          ```
       good:
         - |
           ```cpp
@@ -560,8 +581,12 @@ rules:
       # value type holding float[5] (juce_IIRFilter.h:156), so it does not
       # allocate either. Both are exempt per occurrence (27-REVIEW CR-01).
       - '(?<!Array)(?<!IIR)Coefficients(<[^>]*>)?::make\w+'
+    # Only evidence that the call is off the audio thread downgrades a hit
+    # (27-REVIEW WR-05; 29 D-35). "audio thread" names where the defect lives
+    # and "allocat" matches the rule's own diagnosis, so neither counts; do not
+    # add prepareToPlay back (27-REVIEW CR-02).
     caveat:
-      pattern: '(?i)audio thread|allocat|message thread'
+      pattern: '(?i)(on|from|to)\s+the\s+message\s+thread|off\s+the\s+audio\s+thread'
       window: 10
     samples:
       bad:
@@ -575,6 +600,15 @@ rules:
         - |
           ```cpp
           auto legacy = juce::IIRCoefficients::makeLowPass (fs, 800.0); auto c = juce::dsp::IIR::Coefficients<float>::makeLowPass (fs, 800.0f);
+          ```
+        # 27-REVIEW WR-05: an "audio thread" comment in processBlock is not a fix
+        - |
+          ```cpp
+          void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
+          {
+              // audio thread: update the EQ every block
+              *filter.coefficients = *juce::dsp::IIR::Coefficients<float>::makePeakFilter (fs, f, q, g);
+          }
           ```
       good:
         - |
