@@ -10,7 +10,10 @@ Each document is validated on its own against $defs.DocumentEntry in
 code the validator hook uses). A failing document is skipped and named, with
 its reasons, on stderr and in .claude/frontmatter-issues.txt. It never blocks
 the rest of the index: an unexpected per-doc exception is reported the same
-way, as 'unexpected error: <ExceptionType>: <message>'.
+way, as 'unexpected error: <ExceptionType>: <message>'. A failure that is not
+a property of one doc (PyYAML missing, a schema that fails the metaschema
+check) stops the run in the pre-flight with exit 1 before any doc is read, so
+the existing index is kept and the regen hook reports it.
 
 A no-op regeneration rewrites nothing: when the documents are unchanged the
 index (and its `generated` timestamp) and the issues file stay byte-identical.
@@ -42,8 +45,33 @@ SCHEMA_REF = "./resource-index.schema.json"
 ISSUES_DATE_PREFIX = re.compile(r"^\[\d{4}-\d{2}-\d{2}\] ")
 
 
+def first_line(err):
+    """First line of an exception's message, or 'unknown error' when it is empty."""
+    return (str(err).strip().splitlines() or ["unknown error"])[0]
+
+
+def preflight(schema):
+    """Exit 1 before any doc is read when PyYAML is missing or the schema is unusable."""
+    try:
+        import yaml  # noqa: F401
+    except ImportError as err:
+        print("Error: PyYAML is required to build the research index: "
+              f"{type(err).__name__}: {first_line(err)}", file=sys.stderr)
+        sys.exit(1)
+    try:
+        import jsonschema
+        jsonschema.Draft202012Validator.check_schema(schema)
+        research_frontmatter.entry_errors({"path": "research/preflight.md"}, schema)
+    except Exception as err:
+        print(f"Error: Cannot use schema at {SCHEMA_PATH}: "
+              f"{type(err).__name__}: {first_line(err)}", file=sys.stderr)
+        sys.exit(1)
+    return schema
+
+
 def load_schema():
-    """Load the schema, or exit 1 when it or jsonschema is unavailable."""
+    """Load the schema and run the pre-flight, or exit 1 when the schema file,
+    jsonschema or PyYAML is unavailable, or the schema is unusable."""
     try:
         import jsonschema  # noqa: F401
     except ImportError:
@@ -51,10 +79,11 @@ def load_schema():
               "against .claude/resource-index.schema.json", file=sys.stderr)
         sys.exit(1)
     try:
-        return research_frontmatter.load_schema(SCHEMA_PATH)
+        schema = research_frontmatter.load_schema(SCHEMA_PATH)
     except (OSError, ValueError) as e:
         print(f"Error: Cannot load schema at {SCHEMA_PATH}: {e}", file=sys.stderr)
         sys.exit(1)
+    return preflight(schema)
 
 
 def read_entry(md_file, rel_path, schema):
