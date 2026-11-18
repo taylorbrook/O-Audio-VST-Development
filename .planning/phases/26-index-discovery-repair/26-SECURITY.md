@@ -11,7 +11,7 @@ created: "2026-11-17"
 # Phase 26 — Security
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.
-> Register authored at plan time (seven `<threat_model>` blocks). Verified after execution by `gsd-security-auditor` against the code, live runs and commit history. `block_on: high`.
+> Register authored at plan time (eight `<threat_model>` blocks). Verified after execution by `gsd-security-auditor` against the code, live runs and commit history. `block_on: high`.
 
 ---
 
@@ -36,7 +36,7 @@ File key: RF `.claude/scripts/research_frontmatter.py` · VAL `.claude/hooks/val
 | T-26-01 | Elevation of Privilege | `parse_frontmatter_text` | medium | mitigate | RF:56 `yaml.safe_load`; no `yaml.load(`, `unsafe_load`, `full_load` or `Loader=` in any phase Python file; VAL:73 and GEN:66 go through RF | closed |
 | T-26-02 | Tampering | `is_research_doc_path` guards | medium | mitigate | RF:162-170 resolves before `is_relative_to`; used at VAL:117, REGEN:45; `..` traversal and `.planning/research` paths return False; CHECK 2 | closed |
 | T-26-03 | Denial of Service | Generator whole-index abort | high | mitigate | GEN:137-144 validates per doc, skips and names bad docs; CHECK 4 | closed |
-| T-26-04 | Repudiation | `regenerate-manifest` stderr | medium | mitigate | REGEN:51-67 captures output, forwards lines naming the edited doc, prints exception type, exits 0 | closed |
+| T-26-04 | Repudiation | `regenerate-manifest` stderr | medium | mitigate | REGEN:55-60 captures output, :73-77 forwards lines naming the edited doc, :79-80 prints exception type. Since 26-08 (03a137eb) a non-zero generator exit is no longer swallowed: REGEN:64-71 prints the may-be-stale warning and exits 2 (see T-26-29) | closed |
 | T-26-05 | Denial of Service | Validator exit 2 on other trees | medium | mitigate | VAL:36 `EXIT_INVALID = 2` and root guard VAL:116-117 landed together in cfd69eb8; CHECK 2 confirms silence outside root and firing inside | closed |
 | T-26-06 | Tampering | Category 1 docs → prompts | high | mitigate | Fence commits fca724f8, c9817aab, 16a5be22, 335d66a0 all precede 56eaa053 (discovery re-enable); 17 docs carry one `status: needs-fix` line | closed |
 | T-26-07 | Tampering | Shared-checkout commits (26-02) | high | mitigate | Each of the 3 commits changes exactly 5 declared docs | closed |
@@ -56,11 +56,18 @@ File key: RF `.claude/scripts/research_frontmatter.py` · VAL `.claude/hooks/val
 | T-26-21 | Spoofing | Non-current doc shown as current | medium | mitigate | `status_tag` INJ:81-95 used at :268, :288, :425; CHECK 9; self-test S11 | closed |
 | T-26-22 | Tampering | Prompt injection inside doc text | low | accept | See Accepted Risks Log R-02 | closed |
 | T-26-23 | Tampering | Self-test leaking into the real tree | high | mitigate | CC:149-157 `st_guard`, CC:182-187 `mutate` refuses symlinks, CC:306-308 refuses a temp root inside the repo; 160 real files hash-identical across a self-test run | closed |
-| T-26-24 | Repudiation | Checks that cannot fail | medium | mitigate | CC:196-200, :274-276 MUTATION NOT APPLIED; CC:282-290 SELF-TEST INVALID; CC:325 requires 11 caught | closed |
+| T-26-24 | Repudiation | Checks that cannot fail | medium | mitigate | CC:196-200, :274-276 MUTATION NOT APPLIED; CC:282-290 SELF-TEST INVALID; CC:348 requires 14 caught (11 before 26-08) | closed |
 | T-26-25 | Tampering | Flagged docs returning after a regression | high | mitigate | CHECK 7 (CC:673-725) 5 stages × 4 roles at threshold 0 with exact count; CHECK 9 fixtures C and D; self-test S8 | closed |
 | T-26-26 | Tampering | Shared-checkout commits (26-03) | high | mitigate | db8cdb46 1 file, 335d66a0 2 files, all declared. Renumbered from a duplicate T-26-07 before execution | closed |
 | T-26-27 | Tampering | Shared-checkout commits (26-05) | high | mitigate | 56eaa053 = DISC + index + issues file; 18ede9a6 = 5 fixtures; 9edde1e8 = DISC. Renumbered from a duplicate T-26-07 before execution | closed |
-| T-26-SC | Tampering | Package installs (all 7 plans) | low | accept | See Accepted Risks Log R-03 | closed |
+| T-26-28 | Denial of Service | Impossible date aborts the whole index (CR-01) | high | mitigate | RF:66-68 `except (ValueError, TypeError, RecursionError)` returns `invalid YAML value: <Type>: <first line>`; GEN:73-75 per-doc catch-all `unexpected error:`; CHECK 4 (CC:623-650) skips and names `invalid-date.md`; self-test S12, S13 | closed |
+| T-26-29 | Repudiation | Regen hook ignoring the generator exit code (WR-04) | high | mitigate | REGEN:64-71 warning + last 5 stderr lines + `sys.exit(2)`; CHECK 4 regen sub-check (CC:691-707); self-test S14 | closed |
+| T-26-30 | Repudiation | Validator exiting 1 on a parser exception | medium | mitigate | Closed at the shared parser (RF:66-68); VAL unchanged; CHECK 2 (CC:511-536) asserts exit 2 in CLI, multi-path CLI and in-root hook mode; self-test S12 (see residual note 5) | closed |
+| T-26-31 | Denial of Service | `read_entry` catch-all masking a systemic failure | medium | mitigate | GEN:75 distinct `unexpected error:` prefix; CHECK 3 count equality (self-test S4) goes red if every doc fails | closed |
+| T-26-32 | Tampering | Gate temp roots running copied hooks | high | mitigate | CC:440-446 `build_hook_root` DEST under `$WORK` (CC:133 `mktemp -d`, CC:141 trap cleanup); self-test run on 2026-11-18 left `research/`, `.claude/scripts`, `.claude/hooks` with no diff | closed |
+| T-26-33 | Denial of Service | Exit-2 noise on every research edit | medium | mitigate | REGEN:71 exit 2 sits only inside `if proc.returncode != 0:` (REGEN:64), after the root guard REGEN:49-50; skips still exit 0 (REGEN:82) | closed |
+| T-26-34 | Tampering | Shared-checkout commits (26-08) | high | mitigate | 8910562b = fixture + GEN + RF; 03a137eb = REGEN; 9f6dcc3c = CC. All declared, nothing else | closed |
+| T-26-SC | Tampering | Package installs (all 8 plans) | low | accept | See Accepted Risks Log R-03 | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
 *Severity: critical > high > medium > low — only open threats at or above workflow.security_block_on count toward threats_open*
@@ -77,6 +84,9 @@ File key: RF `.claude/scripts/research_frontmatter.py` · VAL `.claude/hooks/val
 1. **T-26-17:** the index version check runs only when `jsonschema` is installed (DISC:163). Without it, DISC:189-199 scores whatever index it finds. The plan allowed this and `jsonschema` is installed here. Fix would be to move the version check above that branch.
 2. **T-26-22:** `extract_content` takes the first body section that fits the budget, which can be a later `##` section, so the stated limit ("title, summary, one section") is slightly wider than it reads.
 3. **T-26-13:** running the gate writes `.claude/scripts/__pycache__` into the real tree. It is gitignored, so the `git status` cleanliness check cannot see it.
+5. **T-26-30:** the validator has no catch-all of its own. An exception type other than the three the shared parser now handles would still exit 1, not 2.
+6. **T-26-29:** if the regen hook itself crashes (not the generator), REGEN:79-82 warns and exits 0, so that warning does not reach Claude.
+7. Line numbers in rows T-26-12, T-26-13, T-26-16, T-26-23, T-26-25 cite `check-research-corpus.sh` as it was before 26-08, which added 152 lines to that file. The cited code is unchanged; only its position moved.
 4. **T-26-12:** nothing in code stops a newly failing doc being added to the baseline in the same edit; only the file header and review prevent it.
 
 ---
@@ -100,6 +110,7 @@ Acceptance was written into each plan's threat register at plan time and the sta
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-11-17 | 28 (27 numbered + T-26-SC, which appears in all 7 plans) | 28 | 0 | gsd-security-auditor |
+| 2026-11-18 | 35 (34 numbered + T-26-SC); 7 new from gap closure 26-08 | 35 | 0 | execute-phase orchestrator, L1 grep-depth (ASVS 1 short-circuit; no auditor run) |
 
 ---
 
@@ -111,3 +122,11 @@ Acceptance was written into each plan's threat register at plan time and the sta
 - [x] `status: verified` set in frontmatter
 
 **Approval:** verified 2026-11-17
+
+## Security Audit 2026-11-18
+
+| Metric | Count |
+|---|---|
+| Threats found | 35 |
+| Closed | 35 |
+| Open | 0 |
