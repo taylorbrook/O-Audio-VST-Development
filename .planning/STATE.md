@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
 status: executing
-stopped_at: Completed 27-04-PLAN.md
-last_updated: "2026-11-18T04:23:04.308Z"
+stopped_at: Completed 27-05-PLAN.md
+last_updated: "2026-11-18T04:36:07.988Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: e9e432f1366f7bf4a1ee4807aa5312a9ec18eb67
+state_head: 5263aff856f80603030695986a161250d73ad71e
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 16
-  completed_plans: 13
+  completed_plans: 14
   percent: 13
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
 Last activity: 2026-11-17 — Phase 27 execution started
 
@@ -105,6 +105,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 27 P02 | 7min | 3 tasks | 7 files |
 | Phase 27 P03 | 3min | 2 tasks | 1 files |
 | Phase 27 P04 | 10 min | 3 tasks | 7 files |
+| Phase 27 P05 | 10min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -168,6 +169,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 27]: 27-03: research/README.md documents the registry as it runs (plan-unbuilt demoted x0.5; callout hub path may carry ../; anchors rt-/lic-/host- only)
 - [Phase 27]: 27-04: Category 1 caveats downgrade to info ' (caveat nearby)', never drop; matched/reported unaffected
 - [Phase 27]: 27-04: setlatency-outside-processor matches calls with an argument only; coeffs-make-rt excludes ArrayCoefficients::make* (the RT-safe fix)
+- [Phase 27]: 27-05: self-test samples carry per-sample context {text, context: {memory, pins, files}}; base self-test context is empty (hermetic, never reads the memory dir or plugin tree)
+- [Phase 27]: 27-05: dep-version attribution is paragraph-bounded nearest-name; unpinned names (ORT, JUCE, CMake, pluginval, Eigen) compete; pin on the line or naming line exempts (HEAD 13 -> 4 findings)
+- [Phase 27]: 27-05: repo_path_skip '^modules/juce_' (JUCE-tree paths); line-range strip accepts en dash
 
 ### Pending Todos
 
@@ -280,8 +284,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T04:23:04.226Z
-Stopped at: Completed 27-04-PLAN.md
+Last session: 2026-11-18T04:36:07.907Z
+Stopped at: Completed 27-05-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
