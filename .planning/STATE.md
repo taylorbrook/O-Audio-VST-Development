@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
 status: executing
-stopped_at: Completed 27-03-PLAN.md
-last_updated: "2026-11-18T04:10:53.230Z"
+stopped_at: Completed 27-04-PLAN.md
+last_updated: "2026-11-18T04:23:04.308Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: beb61041ae9828f23ac87427ddeee3ff63650553
+state_head: e9e432f1366f7bf4a1ee4807aa5312a9ec18eb67
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 16
-  completed_plans: 12
+  completed_plans: 13
   percent: 13
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-11-17 — Phase 27 execution started
 
@@ -104,6 +104,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 27 P01 | 40min | 3 tasks | 8 files |
 | Phase 27 P02 | 7min | 3 tasks | 7 files |
 | Phase 27 P03 | 3min | 2 tasks | 1 files |
+| Phase 27 P04 | 10 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -165,6 +166,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 27]: 27-02: banner and callout lines outside fences are excluded from pattern rules; suppression lines too
 - [Phase 27]: 27-02: forms.anchor prefix set is (rt|lic|host); a new hub must extend it
 - [Phase 27]: 27-03: research/README.md documents the registry as it runs (plan-unbuilt demoted x0.5; callout hub path may carry ../; anchors rt-/lic-/host- only)
+- [Phase 27]: 27-04: Category 1 caveats downgrade to info ' (caveat nearby)', never drop; matched/reported unaffected
+- [Phase 27]: 27-04: setlatency-outside-processor matches calls with an argument only; coeffs-make-rt excludes ArrayCoefficients::make* (the RT-safe fix)
 
 ### Pending Todos
 
@@ -277,8 +280,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T04:10:53.154Z
-Stopped at: Completed 27-03-PLAN.md
+Last session: 2026-11-18T04:23:04.226Z
+Stopped at: Completed 27-04-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).

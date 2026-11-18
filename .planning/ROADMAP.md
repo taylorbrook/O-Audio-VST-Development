@@ -178,7 +178,7 @@ Plans:
   3. The citation checker reports all three defects in a fixture doc: a nonexistent repo path, a missing memory slug, and `umappp 3.2.0` against the 3.3.2 pin. It reports zero on a clean doc and skips the memory-slug check silently when the memory directory is absent.
   4. The staleness rule flags a doc whose `juce_version` differs from `.github/juce-version.txt` and a doc whose `last_verified` is older than the threshold. It stays quiet on a doc verified today against 8.0.15.
   5. A warn-only baseline lint report for HEAD is saved under `.planning/`, and the lint exits 0 in report mode. The corpus-check command now runs the lint in report mode.
-**Plans:** 3/7 plans executed (6 waves; 27-03 and 27-04 run in parallel in wave 3)
+**Plans:** 4/7 plans executed (6 waves; 27-03 and 27-04 run in parallel in wave 3)
 
 Plans:
 **Wave 1**
@@ -189,7 +189,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 27-03-PLAN.md — `research/README.md` corpus contract (TOOL-08), checked against the lint's `--list-anchors` and `--list-rules`
-- [ ] 27-04-PLAN.md — The other seven Category 1 pattern rules and the `8f348be1` fixture-commit test (counts ≥ audit and equal to an independent `git grep`, negative controls)
+- [x] 27-04-PLAN.md — The other seven Category 1 pattern rules and the `8f348be1` fixture-commit test (counts ≥ audit and equal to an independent `git grep`, negative controls)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 27-05-PLAN.md — Citation checker (LINT-02): repo paths, memory slugs (silent skip when the memory directory is absent), dependency versions against pins; SC3 fixtures
@@ -317,7 +317,7 @@ Plans:
 | 18-22 | v1.4 | 13/13 | Complete | 2026-03-07 |
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
-| 27. Corpus Contract & Lint Baseline | v1.6 | 3/7 | In Progress | - |
+| 27. Corpus Contract & Lint Baseline | v1.6 | 4/7 | In Progress | - |
 | 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
