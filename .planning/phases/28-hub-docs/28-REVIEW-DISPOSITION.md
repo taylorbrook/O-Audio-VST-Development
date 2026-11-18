@@ -5,11 +5,11 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "host-logic-7-1-device-order gives the wrong channel order for `kAudioChannelLayoutTag_Emagic_Default_7_1`, contradicting the cited JUCE header and the sibling entry"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "rt-oversampler-no-chunk \"Right\" snippet loops forever on the audio thread when `maxBlock` is 0"
   - id: IN-01
     severity: info
@@ -43,17 +43,17 @@ findings:
     severity: info
     disposition: open
     title: "rt-setlatency-outside-processor marks plugins \"fixed\" that never had the defect"
-open: 10
+open: 8
 total: 10
-recorded: 2026-11-18T19:54:45.389Z
+recorded: 2026-11-18T19:54:53.607Z
 ---
 
 # Phase 28: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
+| WR-01 | warning | fixed | 1ae98211 (tag definition separated from the measured O-Octagon output order, cited to OutputOrder.h) |
+| WR-02 | warning | fixed | 1ae98211 (maxBlock floored with juce::jmax (1, samplesPerBlock), as the shipped fixes do) |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
