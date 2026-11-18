@@ -1,8 +1,8 @@
 ---
 title: "Delay Effects Comprehensive Implementation Guide"
 created: 2026-01-12
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Complete knowledge base for delay effect implementation in JUCE audio plugins, covering circular buffers, fractional delay interpolation, ping-pong, tape, analog/BBD, multi-tap, and reverse delays with feedback networks, modulation, tempo sync, and ducking techniques."
 domain: dsp
 type: guide
@@ -18,8 +18,7 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
-status: needs-fix
-stale_reason: "References deprecated API: getLatencySamples() const override (non-virtual in JUCE 8)"
+status: current
 ---
 
 # Delay Effects - Comprehensive Implementation Guide
@@ -414,12 +413,13 @@ From ValhallaDelay:
 
 ### 7.3 BBD Modeling Components
 
+> **Corrected 2026-11-18** — the anti-alias filter was default-constructed (first-order) and never seeded; a `prepare()` now assigns second-order coefficients before the filter's `prepare()`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
 ```cpp
 class BBDDelay {
     // Core delay
     juce::dsp::DelayLine<float> delayLine;
 
-    // Anti-aliasing filter (models BBD clock filter)
+    // Anti-aliasing filter (models BBD clock filter); seeded in prepare()
     juce::dsp::IIR::Filter<float> antiAliasFilter;  // ~8kHz lowpass
 
     // Compander (noise reduction artifacts)
@@ -429,6 +429,13 @@ class BBDDelay {
     float clockNoise = 0.0f;
 
 public:
+    void prepare(const juce::dsp::ProcessSpec& spec) {
+        // seed real second-order coefficients before prepare(), so the order never changes later
+        *antiAliasFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(spec.sampleRate, 8000.0f);
+        antiAliasFilter.prepare(spec);
+        delayLine.prepare(spec);
+    }
+
     float processSample(float input) {
         // 1. Apply input compression (compander encode)
         float compressed = compress(input);
@@ -1091,11 +1098,16 @@ for (int ch = 0; ch < numChannels; ++ch) {
 
 ### 15.1 Simple Stereo Delay with Feedback
 
+> **Corrected 2026-11-18** — the mixer was default-constructed, so a later `setWetLatency()` would be ignored; it is built with its maximum wet latency. See [rt-drywet-default-ctor](juce8-realtime-safety-traps.md#rt-drywet-default-ctor).
+>
+> **Corrected 2026-11-18** — the feedback filter was default-constructed and given biquad coefficients after `prepare()`, so its first processed sample re-sized its state; each channel's filter is now seeded before `prepare()`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
 ```cpp
 class StereoDelay : public juce::AudioProcessor {
+    static constexpr int maxWetLatency = 4096;   // >= any value passed to setWetLatency()
+
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> delayLine;
-    juce::dsp::DryWetMixer<float> dryWetMixer;
-    juce::dsp::IIR::Filter<float> feedbackFilter;
+    juce::dsp::DryWetMixer<float> dryWetMixer { maxWetLatency };
+    std::array<juce::dsp::IIR::Filter<float>, 2> feedbackFilters;   // one per channel; seeded in prepareToPlay()
     juce::SmoothedValue<float> smoothedDelay;
 
     float feedback = 0.5f;
@@ -1113,9 +1125,11 @@ public:
         dryWetMixer.prepare(spec);
         dryWetMixer.reset();
 
-        feedbackFilter.prepare(spec);
-        *feedbackFilter.coefficients = *juce::dsp::IIR::Coefficients<float>::
-            makeLowPass(sampleRate, filterFreq);
+        // seed real second-order coefficients before prepare(), so the order never changes later
+        for (auto& filter : feedbackFilters) {
+            *filter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(sampleRate, filterFreq);
+            filter.prepare(spec);
+        }
 
         smoothedDelay.reset(sampleRate, 0.05);  // 50ms smoothing
     }
@@ -1126,18 +1140,18 @@ public:
         juce::dsp::AudioBlock<float> block(buffer);
         dryWetMixer.pushDrySamples(block);
 
-        const int numChannels = buffer.getNumChannels();
+        const int numChannels = juce::jmin(buffer.getNumChannels(), 2);
         const int numSamples = buffer.getNumSamples();
 
-        for (int ch = 0; ch < numChannels; ++ch) {
-            auto* data = buffer.getWritePointer(ch);
+        for (int i = 0; i < numSamples; ++i) {
+            const float currentDelay = smoothedDelay.getNextValue();   // once per sample, both channels
 
-            for (int i = 0; i < numSamples; ++i) {
-                float currentDelay = smoothedDelay.getNextValue();
+            for (int ch = 0; ch < numChannels; ++ch) {
+                auto* data = buffer.getWritePointer(ch);
                 float delayed = delayLine.popSample(ch, currentDelay);
 
                 // Filter in feedback path
-                float filtered = feedbackFilter.processSample(delayed);
+                float filtered = feedbackFilters[(size_t) ch].processSample(delayed);
 
                 // tanh limiting prevents runaway
                 float toDelay = std::tanh(data[i] + filtered * feedback);
@@ -1154,11 +1168,12 @@ public:
 
 ### 15.2 Ping-Pong Delay
 
+> **Corrected 2026-11-18** — the mixer was default-constructed, so a later `setWetLatency()` would be ignored; it is built with its maximum wet latency. See [rt-drywet-default-ctor](juce8-realtime-safety-traps.md#rt-drywet-default-ctor).
 ```cpp
 class PingPongDelay {
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd>
         delayLeft, delayRight;
-    juce::dsp::DryWetMixer<float> mixer;
+    juce::dsp::DryWetMixer<float> mixer { 4096 };   // sized: maximum wet latency, so setWetLatency() is honoured
 
     float crossFeedback = 0.6f;
     float delayTimeSamples;
@@ -1199,12 +1214,16 @@ public:
 
 ### 15.3 Tape Delay with Modulation
 
+> **Corrected 2026-11-18** — both filters were default-constructed and given biquad coefficients after `prepare()`, so their first processed sample re-sized their state; each channel's filters are now seeded before `prepare()`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
+>
+> **Corrected 2026-11-18** — the mixer was default-constructed, so a later `setWetLatency()` would be ignored; it is built with its maximum wet latency. See [rt-drywet-default-ctor](juce8-realtime-safety-traps.md#rt-drywet-default-ctor).
 ```cpp
 class TapeDelay {
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Thiran> delayLine;
-    juce::dsp::IIR::Filter<float> lowpassFilter;  // HF rolloff
-    juce::dsp::IIR::Filter<float> headBumpFilter; // Low-end resonance
-    juce::dsp::DryWetMixer<float> mixer;
+    // one filter per channel (IIR::Filter is mono); both seeded in prepare()
+    std::array<juce::dsp::IIR::Filter<float>, 2> lowpassFilters;   // HF rolloff
+    std::array<juce::dsp::IIR::Filter<float>, 2> headBumpFilters;  // Low-end resonance
+    juce::dsp::DryWetMixer<float> mixer { 4096 };   // sized: maximum wet latency, so setWetLatency() is honoured
 
     // Modulation state
     float wowPhase = 0.0f;
@@ -1226,16 +1245,17 @@ public:
         delayLine.setMaximumDelayInSamples(spec.sampleRate * 2);
         delayLine.prepare(spec);
 
-        // HF rolloff (~8kHz for tape character)
-        lowpassFilter.prepare(spec);
-        *lowpassFilter.coefficients = *juce::dsp::IIR::Coefficients<float>::
-            makeLowPass(spec.sampleRate, 8000.0f);
-
-        // Head bump (~80Hz peaking)
-        headBumpFilter.prepare(spec);
-        *headBumpFilter.coefficients = *juce::dsp::IIR::Coefficients<float>::
-            makePeakFilter(spec.sampleRate, 80.0f, 0.7f,
-                          juce::Decibels::decibelsToGain(3.0f));
+        // seed real second-order coefficients before prepare(), so the order never changes later
+        using ArrayCoeffs = juce::dsp::IIR::ArrayCoefficients<float>;
+        for (auto& f : lowpassFilters) {       // HF rolloff (~8kHz for tape character)
+            *f.coefficients = ArrayCoeffs::makeLowPass(spec.sampleRate, 8000.0f);
+            f.prepare(spec);
+        }
+        for (auto& f : headBumpFilters) {      // Head bump (~80Hz peaking)
+            *f.coefficients = ArrayCoeffs::makePeakFilter(spec.sampleRate, 80.0f, 0.7f,
+                                                          juce::Decibels::decibelsToGain(3.0f));
+            f.prepare(spec);
+        }
 
         mixer.prepare(spec);
     }
@@ -1253,8 +1273,8 @@ public:
         float delayed = delayLine.popSample(channel, modulatedDelay);
 
         // Apply tape character
-        delayed = lowpassFilter.processSample(delayed);    // HF rolloff
-        delayed = headBumpFilter.processSample(delayed);   // Head bump
+        delayed = lowpassFilters[(size_t) channel].processSample(delayed);    // HF rolloff
+        delayed = headBumpFilters[(size_t) channel].processSample(delayed);   // Head bump
 
         // Saturation in feedback path
         float saturated = std::tanh(delayed * (1.0f + saturationAmount));
@@ -1323,14 +1343,21 @@ class DelayProcessor {
 
 ### 16.3 Latency Reporting
 
+> **Corrected 2026-11-18** — the override was removed; `getLatencySamples()` is non-virtual in 8.0.15, the echo time is not latency, and `DryWetMixer` has no latency getter. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
 ```cpp
-int getLatencySamples() const override {
-    // Report latency for host compensation
-    int latency = 0;
-    latency += static_cast<int>(delayLine.getDelay());  // If fixed delay
-    latency += mixer.getLatencyInSamples();              // DryWetMixer latency
-    return latency;
-}
+class DelayProcessor : public juce::AudioProcessor {
+public:
+    void prepareToPlay(double sampleRate, int samplesPerBlock) override {
+        // ... prepare the delay line, filters and mixer ...
+
+        // Report only latency the host must compensate (a look-ahead or oversampling stage).
+        // The echo time is the effect, not latency, and DryWetMixer adds none.
+        setLatencySamples(extraLatencySamples);   // the host reads getLatencySamples()
+    }
+
+private:
+    int extraLatencySamples = 0;   // 0 for a plain delay
+};
 ```
 
 ---
