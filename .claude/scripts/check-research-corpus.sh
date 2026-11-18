@@ -4,7 +4,7 @@
 #
 # Usage:
 #   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-12 (~6 s)
-#   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~2 min)
+#   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~4 min)
 #
 # WHAT THIS GATE CLAIMS
 #   CHECK 1 (validator baseline): every non-README research/**/*.md is run
@@ -66,11 +66,27 @@
 #     whose keys sit only in a body YAML fence, stays byte-identical and
 #     parse_last_verified() reads nothing from it; F3's frontmatter is stamped
 #     and its body fence left alone (review CR-02).
+#   CHECK 11 (contract README): research/README.md exists with an H1 on line
+#     1 and no README.md is in the index. The generator on a temp root holding
+#     README.md and valid-reference.md exits 0, indexes 1 doc and never names
+#     README.md on stderr (skipped before it is read). The README's reserved
+#     hub-anchor ids equal research-lint.py --list-anchors and its lint-rules
+#     table (id, severity) equals --list-rules, as sets with no duplicate
+#     (TOOL-08, SC1).
 #   CHECK 12 (lint report): research-lint.py --self-test exits 0, and the lint
 #     run on the corpus in report mode exits 0, lints exactly the CHECK 1 disk
 #     count, reads the JUCE pin in .github/juce-version.txt and resolves every
 #     dependency pin ('Pins unresolved: 0'). Its summary block is printed.
 #     Finding counts never fail the gate (warn-only until Phase 33, LINT-04).
+#     The lint fixtures, all with --today 2026-11-17 and the memory stub dir
+#     .claude/scripts/fixtures/lint-memory: lint-suppression.md equals its
+#     .expected file; cite-bad.md gives exactly one repo-path-missing,
+#     memory-slug-missing and dep-version-mismatch, and with an absent memory
+#     dir exactly the two non-memory findings with empty stderr; cite-clean.md
+#     gives none; stale-juce.md, stale-age.md and stale-never.md give exactly
+#     one juce-version-stale, age-stale and never-verified. A temp doc stamped
+#     today with the pin, linted on the system date, gives no staleness
+#     finding. Every fixture run exits 0.
 #
 # SELF-TEST (--self-test)
 #   Proves every CHECK above can go red (Pitfall 5: a gate that cannot fail
@@ -78,7 +94,7 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S19 and S26 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S26 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
@@ -336,6 +352,18 @@ PY
                 mutate "$t/$GENERATOR" ;;
         S19) MUT_OLD='return research_frontmatter.FRONTMATTER_PATTERN.match(content)' MUT_NEW='return re.match(r"(.*)", content, re.DOTALL)' \
                 mutate "$t/$FRESHNESS" ;;
+        S20) MUT_OLD='if f.name != "README.md"' MUT_NEW='if True' \
+                mutate "$t/$GENERATOR" ;;
+        S21) MUT_OLD='| `host-au-cache` |' MUT_NEW='| `host-au-cache-renamed` |' \
+                mutate "$t/research/README.md" ;;
+        S22) MUT_OLD="      - 'getLatencySamples\(\)\s*(const\s*)?(noexcept\s*)?override'" MUT_NEW="      - 'zzzqqq-latency-override-broken'" \
+                mutate "$t/$LINT_RULES" ;;
+        S23) MUT_OLD='if valid and valid.group("reason").strip():' MUT_NEW='if valid:' \
+                mutate "$t/$LINT" ;;
+        S24) MUT_OLD='"""D-08 citations outside fences whose slug is not a memory file name."""' MUT_NEW=$'"""D-08 citations outside fences whose slug is not a memory file name."""\n    return []' \
+                mutate "$t/$LINT" ;;
+        S25) MUT_OLD='max_age_days: 180' MUT_NEW='max_age_days: 100000' \
+                mutate "$t/$LINT_RULES" ;;
         S26) MUT_OLD='return lint_run(registry, active, root, args.paths, args.json_path, ctx)' MUT_NEW='return 1 + lint_run(registry, active, root, args.paths, args.json_path, ctx)' \
                 mutate "$t/$LINT" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
@@ -414,6 +442,12 @@ self_test() {
     run_case S17 "CHECK 4 (skip-and-report)"
     run_case S18 "CHECK 4 (skip-and-report)"
     run_case S19 "CHECK 10 (freshness confinement)"
+    run_case S20 "CHECK 11 (contract README)"
+    run_case S21 "CHECK 11 (contract README)"
+    run_case S22 "CHECK 12 (lint report)"
+    run_case S23 "CHECK 12 (lint report)"
+    run_case S24 "CHECK 12 (lint report)"
+    run_case S25 "CHECK 12 (lint report)"
     run_case S26 "CHECK 12 (lint report)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
@@ -1381,6 +1415,88 @@ fi
 echo -e "${YELLOW}${TAG} CHECK 10: verify-freshness stamps only inside the frontmatter (3 temp docs).${NC}"
 
 # ------------------------------------------------------------------------------
+# CHECK 11 (contract README)
+# ------------------------------------------------------------------------------
+# research/README.md is the corpus contract (TOOL-08, SC1). It must exist with
+# its H1 on line 1, stay out of the index, be skipped by the generator before
+# it is read, and agree with the lint registry: its reserved hub-anchor table
+# equals --list-anchors and its lint-rules table (id, severity) equals
+# --list-rules. Where the two disagree the README is the doc that drifted.
+README_DOC="$REPO_ROOT/research/README.md"
+if [ ! -f "$README_DOC" ]; then
+    fail_check "CHECK 11 (contract README): research/README.md not found."
+else
+    case "$(head -1 "$README_DOC")" in
+        "# "*) ;;
+        *) fail_check "CHECK 11 (contract README): line 1 of research/README.md is not an H1 ('# '): '$(head -1 "$README_DOC")'" ;;
+    esac
+
+    if ! python3 - "$INDEX" > "$WORK/readme-index.out" 2>&1 <<'PY'
+import json, os, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        docs = json.load(f).get("documents", [])
+except Exception as e:
+    print(f"index unreadable: {type(e).__name__}: {e}")
+    sys.exit(1)
+bad = [d.get("path") for d in docs if os.path.basename(str(d.get("path"))) == "README.md"]
+if bad:
+    print("indexed: " + ", ".join(map(str, bad)))
+    sys.exit(1)
+PY
+    then
+        fail_check "CHECK 11 (contract README): a README.md is in .claude/resource-index.json:
+$(sed 's/^/    /' "$WORK/readme-index.out")"
+    fi
+
+    # Exclusion probe: the generator on a temp root holding only README.md and
+    # one valid doc indexes the valid doc alone and never names README.md (it
+    # is skipped before it is read, not read and then rejected).
+    RM="$WORK/readmeroot"
+    mkdir -p "$RM/research"
+    cp "$README_DOC" "$RM/research/README.md"
+    cp "$REPO_ROOT/$FIXTURES/valid-reference.md" "$RM/research/valid-reference.md"
+    README_GEN_RC=0
+    (cd "$REPO_ROOT" && python3 "$GENERATOR" --root "$RM" < /dev/null > "$WORK/readme-gen.out" 2> "$WORK/readme-gen.err") || README_GEN_RC=$?
+    if [ "$README_GEN_RC" -ne 0 ] || ! grep -q 'Documents indexed: 1$' "$WORK/readme-gen.out" \
+        || grep -qF 'README.md' "$WORK/readme-gen.err"; then
+        fail_check "CHECK 11 (contract README): the generator on a root holding README.md and valid-reference.md exited $README_GEN_RC, expected 0 with 'Documents indexed: 1' and no README.md on stderr. It said:
+$(cat "$WORK/readme-gen.out" "$WORK/readme-gen.err" | sed 's/^/    /')"
+    fi
+
+    # Reserved hub anchors: README table rows vs --list-anchors.
+    sed -E -n 's/^\| `((rt|lic|host)-[^`]*)`.*/\1/p' "$README_DOC" > "$WORK/readme-anchors.raw"
+    LC_ALL=C sort "$WORK/readme-anchors.raw" > "$WORK/readme-anchors.txt"
+    LINT_LA_RC=0
+    (cd "$REPO_ROOT" && python3 "$LINT" --list-anchors < /dev/null > "$WORK/lint-anchors.out" 2> "$WORK/lint-anchors.err") || LINT_LA_RC=$?
+    awk '{print $1}' "$WORK/lint-anchors.out" | LC_ALL=C sort > "$WORK/lint-anchors.txt"
+    README_DUP_ANCHORS="$(LC_ALL=C uniq -d "$WORK/readme-anchors.txt")"
+    if [ "$LINT_LA_RC" -ne 0 ] || [ ! -s "$WORK/lint-anchors.txt" ]; then
+        fail_check "CHECK 11 (contract README): research-lint.py --list-anchors exited $LINT_LA_RC or printed nothing. Its stderr:
+$(sed 's/^/    /' "$WORK/lint-anchors.err")"
+    elif [ -n "$README_DUP_ANCHORS" ] || ! diff "$WORK/readme-anchors.txt" "$WORK/lint-anchors.txt" > "$WORK/anchors.diff"; then
+        fail_check "CHECK 11 (contract README): the README hub-anchor table differs from --list-anchors (< README, > registry; duplicates: ${README_DUP_ANCHORS:-none}):
+$(sed 's/^/    /' "$WORK/anchors.diff")"
+    fi
+
+    # Lint rules: README (id, severity) rows vs --list-rules.
+    sed -E -n 's/^\| `([a-z0-9-]+)` \| (error|warn|info) \|.*/\1 \2/p' "$README_DOC" | LC_ALL=C sort > "$WORK/readme-rules.txt"
+    LINT_LR_RC=0
+    (cd "$REPO_ROOT" && python3 "$LINT" --list-rules < /dev/null > "$WORK/lint-rules.out" 2> "$WORK/lint-rules.err") || LINT_LR_RC=$?
+    awk '{print $1, $3}' "$WORK/lint-rules.out" | LC_ALL=C sort > "$WORK/lint-rules.txt"
+    README_DUP_RULES="$(awk '{print $1}' "$WORK/readme-rules.txt" | LC_ALL=C uniq -d)"
+    if [ "$LINT_LR_RC" -ne 0 ] || [ ! -s "$WORK/lint-rules.txt" ]; then
+        fail_check "CHECK 11 (contract README): research-lint.py --list-rules exited $LINT_LR_RC or printed nothing. Its stderr:
+$(sed 's/^/    /' "$WORK/lint-rules.err")"
+    elif [ -n "$README_DUP_RULES" ] || ! diff "$WORK/readme-rules.txt" "$WORK/lint-rules.txt" > "$WORK/rules.diff"; then
+        fail_check "CHECK 11 (contract README): the README lint-rules table (id, severity) differs from --list-rules (< README, > registry; duplicates: ${README_DUP_RULES:-none}):
+$(sed 's/^/    /' "$WORK/rules.diff")"
+    fi
+fi
+
+echo -e "${YELLOW}${TAG} CHECK 11: README contract present, unindexed, anchors and rules match the registry.${NC}"
+
+# ------------------------------------------------------------------------------
 # CHECK 12 (lint report)
 # ------------------------------------------------------------------------------
 # research-lint.py in report mode (SC5). Findings are shown, never failed on:
@@ -1412,6 +1528,84 @@ if [ "$LINT_JUCE" != "$LINT_PIN" ]; then
 fi
 if ! grep -qx '  Pins unresolved: 0' "$WORK/lint.out"; then
     fail_check "CHECK 12 (lint report): dependency pins unresolved. The lint said: $(grep '^  Pins unresolved:' "$WORK/lint.out" || echo '(no Pins unresolved line)')"
+fi
+
+# Fixture expectations. Every run is dated (--today 2026-11-17) so the
+# staleness rules see the same day on every machine, and uses the memory stub
+# dir unless the case is about an absent one. Only the lint fixtures are linted
+# here: the validator and ranking fixtures carry findings by design.
+LINT_TODAY="2026-11-17"
+# Lint fixture $2 (under $FIXTURES) into $WORK/fx-$1.{out,err}; FX_RC = exit.
+lint_fixture() {
+    local tag="$1" doc="$2"
+    shift 2
+    FX_RC=0
+    (cd "$REPO_ROOT" && python3 "$LINT" --today "$LINT_TODAY" "$@" "$doc" \
+        < /dev/null > "$WORK/fx-$tag.out" 2> "$WORK/fx-$tag.err") || FX_RC=$?
+}
+# Finding lines of $1 reduced to '<line> <severity> <rule-id>'.
+fx_findings() {
+    sed -E -n 's/^[^ ]+:([0-9]+): (error|warn|info) ([a-z0-9-]+)( .*)?$/\1 \2 \3/p' "$1"
+}
+# Rule ids of the findings in $1, sorted, comma-joined.
+fx_rules() {
+    fx_findings "$1" | awk '{print $3}' | LC_ALL=C sort | paste -sd, -
+}
+fx_show() {
+    cat "$WORK/fx-$1.out" "$WORK/fx-$1.err" | sed 's/^/    /'
+}
+lint_fixture supp "$FIXTURES/lint-suppression.md" --memory-dir "$REPO_ROOT/$LINT_MEMORY"
+fx_findings "$WORK/fx-supp.out" > "$WORK/fx-supp.got"
+tr -d '\r' < "$REPO_ROOT/$FIXTURES/lint-suppression.expected" | sed '/^[[:space:]]*$/d' > "$WORK/fx-supp.want"
+if [ "$FX_RC" -ne 0 ] || ! diff "$WORK/fx-supp.want" "$WORK/fx-supp.got" > "$WORK/fx-supp.diff"; then
+    fail_check "CHECK 12 (lint report): lint-suppression.md exited $FX_RC; its findings differ from lint-suppression.expected (< expected, > got):
+$(sed 's/^/    /' "$WORK/fx-supp.diff")"
+fi
+
+lint_fixture citebad "$FIXTURES/cite-bad.md" --memory-dir "$REPO_ROOT/$LINT_MEMORY"
+if [ "$FX_RC" -ne 0 ] || [ "$(fx_rules "$WORK/fx-citebad.out")" != "dep-version-mismatch,memory-slug-missing,repo-path-missing" ]; then
+    fail_check "CHECK 12 (lint report): cite-bad.md with the memory stub dir exited $FX_RC, expected 0 with exactly one repo-path-missing, memory-slug-missing and dep-version-mismatch. It said:
+$(fx_show citebad)"
+fi
+
+lint_fixture citenomem "$FIXTURES/cite-bad.md" --memory-dir "$WORK/no-memory-dir"
+if [ "$FX_RC" -ne 0 ] || [ "$(fx_rules "$WORK/fx-citenomem.out")" != "dep-version-mismatch,repo-path-missing" ] \
+    || [ -s "$WORK/fx-citenomem.err" ] || ! grep -qx '  Memory dir: absent' "$WORK/fx-citenomem.out"; then
+    fail_check "CHECK 12 (lint report): cite-bad.md with an absent memory dir exited $FX_RC, expected 0 with exactly repo-path-missing and dep-version-mismatch, 'Memory dir: absent' and empty stderr. It said:
+$(fx_show citenomem)"
+fi
+
+lint_fixture citeclean "$FIXTURES/cite-clean.md" --memory-dir "$REPO_ROOT/$LINT_MEMORY"
+if [ "$FX_RC" -ne 0 ] || [ -n "$(fx_rules "$WORK/fx-citeclean.out")" ] || ! grep -q '^  Findings: 0 ' "$WORK/fx-citeclean.out"; then
+    fail_check "CHECK 12 (lint report): cite-clean.md exited $FX_RC, expected 0 with zero findings. It said:
+$(fx_show citeclean)"
+fi
+
+for fx in stale-juce:juce-version-stale stale-age:age-stale stale-never:never-verified; do
+    fx_doc="${fx%%:*}"
+    fx_rule="${fx#*:}"
+    lint_fixture "$fx_doc" "$FIXTURES/$fx_doc.md" --memory-dir "$REPO_ROOT/$LINT_MEMORY"
+    if [ "$FX_RC" -ne 0 ] || [ "$(fx_rules "$WORK/fx-$fx_doc.out")" != "$fx_rule" ]; then
+        fail_check "CHECK 12 (lint report): $fx_doc.md exited $FX_RC, expected 0 with exactly one $fx_rule finding. It said:
+$(fx_show "$fx_doc")"
+    fi
+done
+
+# A doc verified today against the pin, linted with the system date (no
+# --today): no staleness finding.
+LINT_DAY="$(date +%Y-%m-%d)"
+printf -- '---\ntitle: "Fresh lint doc"\ncreated: %s\nlast_verified: %s\njuce_version: "%s"\n---\n\n# Fresh lint doc\n\nVerified today against the pin.\n' \
+    "$LINT_DAY" "$LINT_DAY" "$LINT_PIN" > "$WORK/fresh-lint.md"
+FX_RC=0
+(cd "$REPO_ROOT" && python3 "$LINT" --memory-dir "$REPO_ROOT/$LINT_MEMORY" "$WORK/fresh-lint.md" \
+    < /dev/null > "$WORK/fx-fresh.out" 2> "$WORK/fx-fresh.err") || FX_RC=$?
+FX_FRESH=",$(fx_rules "$WORK/fx-fresh.out"),"
+case "$FX_FRESH" in
+    *,juce-version-stale,*|*,age-stale,*|*,never-verified,*) FX_RC="${FX_RC}+staleness" ;;
+esac
+if [ "$FX_RC" != "0" ]; then
+    fail_check "CHECK 12 (lint report): a doc stamped today ($LINT_DAY) with juce_version $LINT_PIN gave '$FX_RC' (exit code, '+staleness' when a staleness rule fired), expected 0 and no staleness finding. It said:
+$(fx_show fresh)"
 fi
 
 # The report summary, shown every run (the finding lines are in --json form

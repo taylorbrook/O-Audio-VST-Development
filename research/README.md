@@ -153,7 +153,8 @@ The default constructor is first-order (memory: `critical_iir_filter_default_cto
 
 - **Version (main signal).** A doc's `juce_version` is compared to `.github/juce-version.txt` as an exact string. A mismatch is reported by `juce-version-stale`.
 - **Age (backstop).** A `last_verified` date more than **180 days** before today is reported by `age-stale`. Age is whole calendar days.
-- **Unstamped.** A doc missing `last_verified` or `juce_version` (or both) is reported once by `never-verified`.
+- **Unstamped.** A doc missing `last_verified` or `juce_version` (or both) is reported once by `never-verified`, at line 1. A doc with no frontmatter, invalid YAML frontmatter or an unparseable `last_verified` (including a date with a time) is reported the same way.
+- **Where.** `juce-version-stale` is reported at the frontmatter `juce_version:` line and `age-stale` at the `last_verified:` line. The version comparison is an exact string, so a newer version is reported too. With a missing or malformed pin file the version check is skipped and the lint's summary says `JUCE pin: unresolved`.
 - **Exempt.** `historical`, `snapshot` and `superseded` docs are not checked for staleness. An absent `status` reads as `current` and is checked.
 - **Stamping.** After actually re-checking a doc against the current code and pins, stamp it with:
 
@@ -217,33 +218,33 @@ Reserved anchors:
 
 ## Lint rules
 
-`python3 .claude/scripts/research-lint.py --list-rules` is authoritative. This table lists every Phase 27 rule id; an id that `--list-rules` does not print yet is reserved and lands with its rule. Rule ids are never renamed: they appear in suppressions, the baseline report and hub anchors.
+`python3 .claude/scripts/research-lint.py --list-rules` is authoritative. This table lists all 21 registered rule ids with their severity; the corpus check (CHECK 11) fails when the table and `--list-rules` disagree on an id or a severity. Rule ids are never renamed: they appear in suppressions, the baseline report and hub anchors.
 
 | Rule id | Severity | What it checks |
 |---------|----------|----------------|
-| `latency-override` | error | Code that overrides `getLatencySamples()`, which is non-virtual in JUCE 8.0.15; report latency with `setLatencySamples()` in `prepareToPlay()` |
-| `setlatency-outside-processor` | warn | `setLatencySamples()` called from a class that is not an `AudioProcessor` |
+| `latency-override` | error | Code that overrides `getLatencySamples()`, which is non-virtual in JUCE 8.0.15 (report latency with `setLatencySamples()` in `prepareToPlay()`), and backticked prose telling the reader to override it or report through it |
+| `setlatency-outside-processor` | warn | A `setLatencySamples(<arg>)` call (with an argument; empty-paren prose naming the API is not matched) from a class or struct that is not an `AudioProcessor`; inside an enclosing class whose declaration names `AudioProcessor` it is reported at `info` |
 | `latency-int-cast` | warn | An `(int)` cast of an oversampler's `getLatencyInSamples()`; the latency is fractional |
 | `drywet-default-ctor` | error | A default-constructed `DryWetMixer` member, which ignores `setWetLatency()` |
-| `iir-default-ctor` | warn | A default-constructed `IIR::Filter` member or array (first-order until assigned; the assignment allocates) |
-| `coeffs-make-rt` | warn | A `Coefficients::make*` call, which allocates, with no audio-thread caveat nearby |
-| `stock-synthesiser` | warn | Use of the stock `juce::Synthesiser`, whose voice steal allocates |
-| `oversampler-no-chunk` | warn | `processSamplesUp()` with no chunking of oversized host blocks nearby |
+| `iir-default-ctor` | warn | A default-constructed `IIR::Filter` member, array, declarator list or container (first-order until assigned; the assignment allocates), and backticked `IIR::Filter` prose; reported at `info` when `prepare`, a coefficients assignment or `ArrayCoefficients` is within 10 lines |
+| `coeffs-make-rt` | warn | A `Coefficients::make*` call, which allocates (`ArrayCoefficients::make*` returns a `std::array` and is exempt); reported at `info` when an audio-thread, allocation, prepare or message-thread note is within 10 lines |
+| `stock-synthesiser` | warn | Use of the stock `juce::Synthesiser`, whose voice steal allocates, including backticked bare `Synthesiser` prose |
+| `oversampler-no-chunk` | warn | A `processSamplesUp()` call or backticked `dsp::Oversampling` prose; reported at `info` when chunking of oversized host blocks (`jmin`, chunk, `getMaximumBlockSize`, max block, sub-block) is mentioned within 15 lines |
 | `suppression-missing-reason` | error | A suppression with no reason, `reason=""` or a whitespace-only reason |
 | `suppression-malformed` | error | A suppression-like comment in any spelling other than the one [suppression form](#suppressing-a-lint-finding) |
 | `suppression-unknown-rule` | error | A suppression naming a rule id that is not registered |
 | `suppression-unused` | warn | A suppression that covers no finding of its rule |
-| `repo-path-missing` | error | A backticked repo-relative path that does not resolve in the repo with its exact case |
-| `memory-slug-missing` | error | A `(memory: ...)` citation whose slug has no memory file (skipped silently when the memory directory is absent) |
-| `memory-path-cited` | error | A line naming the auto-memory directory by absolute or home-relative path |
-| `dep-version-mismatch` | warn | A version literal next to a pinned dependency name (umappp, nanoflann, anira) that differs from its pin |
+| `repo-path-missing` | error | A backticked token under one of the registry's `repo_path_roots` (case-sensitive top-level dirs) that does not resolve in the repo with its exact case, in prose and fences. Tokens holding `*`, `?`, `{`, `<` or `$`, and `modules/juce_*` tokens, are skipped; a `:<line>[-<line>]` suffix and a `#anchor` are stripped; a path whose `..` leaves the repo is missing |
+| `memory-slug-missing` | error | A ``(memory: `<slug>`)`` citation outside code fences whose slug is not a memory file name (exact case; skipped silently when the memory directory is absent) |
+| `memory-path-cited` | error | A line, in prose or a fence, naming the auto-memory directory by path: any `.claude/projects/<x>/memory` path, or `~`, `$HOME` or absolute `.claude/memory` |
+| `dep-version-mismatch` | warn | A version literal attributed to a pinned dependency (umappp, nanoflann, anira) that differs from its pin. The name is on the same line or within 3 previous lines of the same paragraph; heading, list-item and table-row lines are attributed from their own line only, and the unpinned names (ORT, ONNX Runtime, onnxruntime, JUCE, CMake, pluginval, Eigen) compete for a literal |
 | `juce-version-stale` | warn | `juce_version` differs from `.github/juce-version.txt` |
 | `age-stale` | warn | `last_verified` more than 180 days before today |
-| `never-verified` | warn | A doc missing `last_verified` or `juce_version` (one finding per doc) |
+| `never-verified` | warn | A doc with no or invalid frontmatter, a missing or unparseable `last_verified`, or a missing `juce_version` (one finding per doc, at line 1) |
 | `banner-mismatch` | error | A non-current `status` without a matching [status banner](#status-banner) as the first line under the H1, or a banner on a doc whose `status` is absent or `current` |
 | `superseded-target-missing` | error | A `superseded_by` entry that does not exist or names the doc itself |
 
-- A pattern hit with an explaining caveat nearby (for example an audio-thread note next to a `Coefficients::make*` call) is reported at `info` instead of its rule's severity. It still counts as a hit.
+- A pattern hit with an explaining caveat nearby (for example an audio-thread note next to a `Coefficients::make*` call) is reported at `info` instead of its rule's severity, with ` (caveat nearby)` appended. It is downgraded, never cleared: it still counts as a hit and still appears in the report.
 - Pattern rules read body lines only; frontmatter is never matched. HTML entities are decoded before matching.
 
 Encoding and comparison:
@@ -260,14 +261,19 @@ python3 .claude/scripts/research-lint.py                          # lint every n
 python3 .claude/scripts/research-lint.py research/<doc>.md        # lint named docs
 python3 .claude/scripts/research-lint.py --only <id>,<id>         # run only these rule ids
 python3 .claude/scripts/research-lint.py --json <file>            # also write a JSON report
+python3 .claude/scripts/research-lint.py --today YYYY-MM-DD       # run date for the staleness rules (default: the system date)
+python3 .claude/scripts/research-lint.py --memory-dir <dir>       # memory directory for the slug check
 python3 .claude/scripts/research-lint.py --self-test              # check every rule's bad/good samples and every form sample
 python3 .claude/scripts/research-lint.py --list-rules             # registered rules
 python3 .claude/scripts/research-lint.py --list-anchors           # reserved hub anchors
 ```
 
-- Findings print one per line as `<path>:<line>: <severity> <rule-id> <message>`, followed by a summary block (docs linted, findings by severity, suppressed, count per rule).
-- **Report mode.** The lint is warn-only: it exits 0 whatever it finds, error-severity findings included. Exit 1 means a usage or registry error (missing or invalid YAML, an empty rule list, a duplicate id); nothing was linted.
+- Findings print one per line as `<path>:<line>: <severity> <rule-id> <message>`, followed by a summary block: `Documents linted`, `Findings` (by severity), `Suppressed`, `Memory dir: present|absent`, `Pins unresolved: <n>`, `JUCE pin: <x.y.z>|unresolved`, then one `rule <id>: <n>` line per rule. `--json` writes the same report with repo-relative paths; its `summary` holds `errors`, `warnings`, `infos`, `suppressed`, `memory_dir`, `pins_unresolved` and `juce_pin`.
+- **Run date.** `--today` takes `YYYY-MM-DD` only; any other value is a usage error (exit 1). Age staleness depends on the run date, so a saved report names the date it was run with.
+- **Memory directory.** `--memory-dir`, else the environment variable `RESEARCH_LINT_MEMORY_DIR`, else the auto-memory directory derived from the repo location in the Claude Code user configuration. Only its file names are read, and its location is never printed: the summary says `present` or `absent`. When it is absent, `memory-slug-missing` is skipped silently.
+- **Report mode.** The lint is warn-only: it exits 0 whatever it finds, error-severity findings included. Exit 1 means a usage or registry error (missing or invalid YAML, an empty rule list, a duplicate id, a malformed `--today`); nothing was linted.
 - The lint never writes to `research/`.
-- `bash .claude/scripts/check-research-corpus.sh` is the corpus acceptance check. It runs the lint in report mode alongside the validator baseline and the index checks.
+- `bash .claude/scripts/check-research-corpus.sh` is the corpus acceptance check. Alongside the validator baseline and the index checks, CHECK 11 checks this file (present, unindexed, its anchor and rule tables equal to the registry) and CHECK 12 runs the lint: its self-test, the corpus in report mode (shown, never failed on findings) and the lint fixtures with their exact expected findings.
+- The warn-only baseline for Phase 33 is `.planning/research-lint-baseline.json` (the `--json` report) and `.planning/research-lint-baseline.txt` (dated header, summary and every finding line).
 - Phase 33 makes the lint strict for touched docs and makes `status` required.
 - New or changed rules are edits to `.claude/scripts/research-lint-rules.yaml`, each with a bad and a good sample, then `--self-test`. Add a row to the table above in the same change.
