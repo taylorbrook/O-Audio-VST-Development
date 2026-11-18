@@ -132,7 +132,7 @@ These constraints are part of every phase's definition of done. Plans restate th
   3. With a deliberately invalid fixture doc present, the generator skips it, names it on stderr and still writes the index. On the real tree, the indexed count equals the number of indexable `research/` docs (`i18n-zh-hans-localization` and `O-Contrabass-bass-waveguide-stability` fixed). A no-op regeneration leaves `.claude/resource-index.json` byte-identical.
   4. Schema 1.1.0 (`status`, `superseded_by`, `stale_reason`, `plugins`, `promoted_from`, `last_verified`, `juce_version`, plus domains licensing / ci / testing / i18n / accessibility / host-quirks) is the validator's only contract. The validator exits 2 on a fixture with a bad domain, a 501-character summary and a mixed-case keyword. It accepts `type: reference` and `domain: licensing`. The generator copies the new fields into the index. Writes to `.md` files outside `<root>/research/` trigger no research hook.
   5. `verify-freshness.py` reports 8.0.15, read from `.github/juce-version.txt`, and `--all` refuses to stamp. The single corpus-check command exits 0 on the tree and non-zero when any one of its checks is broken. It runs the validator over all docs, runs the generator with stderr visible, runs the discovery smoke test and asserts the indexed count.
-**Plans:** 7/7 plans executed (serial, waves 1–7)
+**Plans:** 7/8 plans executed (serial, waves 1–8; 26-08 is gap closure)
 
 Plans:
 **Wave 1**
@@ -155,6 +155,9 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [x] 26-07-PLAN.md — Corpus check v2 (smoke, 20-query exclusion sweep, determinism, fixture ranking + tags) and `--self-test` negative controls
+
+**Wave 8** *(gap closure, blocked on Wave 7 completion)*
+- [ ] 26-08-PLAN.md — Gap closure (CR-01, WR-04): impossible frontmatter date skipped and named instead of crashing the generator and validator, regen hook exits 2 on generator failure, gate CHECK 2/4 coverage + self-test S12–S14
 
 **Cross-cutting constraints:** <!-- gsd:generated -->
 - discover-resources.py is not touched by this plan and still exits non-zero with KeyError: 'stages'.
