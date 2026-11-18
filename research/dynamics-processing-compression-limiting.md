@@ -1,7 +1,8 @@
 ---
 title: "Dynamics Processing: Compression & Limiting"
 created: 2026-03-07
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Comprehensive technical reference for dynamics processing in audio plugins, covering compressor topologies (VCA, FET, optical, vari-mu), multiband crossover design, sidechain filtering, look-ahead, limiting, and JUCE implementation with real-time safety considerations."
 domain: dsp
 type: guide
@@ -18,7 +19,7 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
-status: needs-fix
+status: current
 ---
 
 # Dynamics Processing: Compression & Limiting
@@ -551,9 +552,9 @@ void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
         float scLevel = (std::abs(scLeft) + std::abs(scRight)) * 0.5f;
         float gainReduction = computeGainReduction(scLevel);
 
-        // Apply to main audio channels
-        buffer.getSample(0, sample) *= gainReduction;
-        buffer.getSample(1, sample) *= gainReduction;
+        // Apply to main audio channels (getSample() returns a copy; write through the pointer)
+        buffer.getWritePointer(0)[sample] *= gainReduction;
+        buffer.getWritePointer(1)[sample] *= gainReduction;
     }
 }
 ```
@@ -609,19 +610,19 @@ Some compressors use frequency-weighted detection curves (e.g., K-weighting from
 
 Look-ahead delays the audio path relative to the sidechain, allowing the compressor to react before transients arrive:
 
+> **Corrected 2026-11-18** — the helper called `setLatencySamples()`, which only an `AudioProcessor` has; it now returns its look-ahead and the processor reports it. See [rt-setlatency-outside-processor](juce8-realtime-safety-traps.md#rt-setlatency-outside-processor).
 ```cpp
-class LookAheadCompressor
+class LookAheadCompressor   // helper: computes the look-ahead, cannot report it
 {
 public:
     void prepare(double sampleRate, float lookAheadMs)
     {
-        int delaySamples = static_cast<int>(lookAheadMs * 0.001f * sampleRate);
+        delaySamples = static_cast<int>(lookAheadMs * 0.001f * sampleRate);
         delayLine.resize(delaySamples, 0.0f);
         writePos = 0;
-
-        // Report latency to host DAW
-        setLatencySamples(delaySamples);
     }
+
+    int getLookAheadSamples() const noexcept { return delaySamples; }
 
     float process(float input)
     {
@@ -642,9 +643,23 @@ public:
 
 private:
     std::vector<float> delayLine;
+    int delaySamples = 0;
     int writePos = 0;
     EnvelopeDetector envelopeDetector;
     GainComputer gainComputer;
+};
+
+class LookAheadProcessor : public juce::AudioProcessor
+{
+public:
+    void prepareToPlay(double sampleRate, int) override
+    {
+        compressor.prepare(sampleRate, 5.0f);                  // 5 ms look-ahead
+        setLatencySamples(compressor.getLookAheadSamples());   // the processor reports it
+    }
+
+private:
+    LookAheadCompressor compressor;
 };
 ```
 
@@ -707,45 +722,43 @@ public:
         // 3-band crossover using 4th-order Linkwitz-Riley
         lowCrossover.prepare(spec);
         highCrossover.prepare(spec);
+        lowAllpass.prepare(spec);
 
         lowCrossover.setCutoffFrequency(lowFreq);
         highCrossover.setCutoffFrequency(highFreq);
+        lowAllpass.setType(juce::dsp::LinkwitzRileyFilterType::allpass);
+        lowAllpass.setCutoffFrequency(highFreq);   // keeps the low band in phase with mid + high
     }
 
-    void process(juce::AudioBuffer<float>& input,
+    // lowBand, midBand and highBand are sized in prepareToPlay(); nothing is allocated here
+    void process(const juce::AudioBuffer<float>& input,
                  juce::AudioBuffer<float>& lowBand,
                  juce::AudioBuffer<float>& midBand,
                  juce::AudioBuffer<float>& highBand)
     {
-        // First split: low vs (mid+high)
-        lowBand.makeCopyOf(input);
-        auto tempMidHigh = input; // copy
+        // processSample() with two outputs returns the low-pass and high-pass halves of one split;
+        // process (context) returns only the single type set with setType()
+        for (int ch = 0; ch < input.getNumChannels(); ++ch)
+        {
+            const auto* in = input.getReadPointer(ch);
+            auto* low  = lowBand.getWritePointer(ch);
+            auto* mid  = midBand.getWritePointer(ch);
+            auto* high = highBand.getWritePointer(ch);
 
-        auto lowBlock = juce::dsp::AudioBlock<float>(lowBand);
-        auto midHighBlock = juce::dsp::AudioBlock<float>(tempMidHigh);
-
-        // Linkwitz-Riley splits into LP and HP simultaneously
-        lowCrossover.process(
-            juce::dsp::ProcessContextNonReplacing<float>(
-                juce::dsp::AudioBlock<float>(input),
-                lowBlock));
-
-        // Second split: mid vs high
-        midBand.makeCopyOf(tempMidHigh);
-        highBand.makeCopyOf(tempMidHigh);
-
-        auto midBlock = juce::dsp::AudioBlock<float>(midBand);
-        auto highBlock = juce::dsp::AudioBlock<float>(highBand);
-
-        highCrossover.process(
-            juce::dsp::ProcessContextNonReplacing<float>(
-                juce::dsp::AudioBlock<float>(tempMidHigh),
-                midBlock));
+            for (int i = 0; i < input.getNumSamples(); ++i)
+            {
+                float lowSplit = 0.0f, midHigh = 0.0f;
+                lowCrossover.processSample(ch, in[i], lowSplit, midHigh);    // split at lowFreq
+                highCrossover.processSample(ch, midHigh, mid[i], high[i]);   // split at highFreq
+                low[i] = lowAllpass.processSample(ch, lowSplit);
+            }
+        }
     }
 
 private:
     juce::dsp::LinkwitzRileyFilter<float> lowCrossover;
     juce::dsp::LinkwitzRileyFilter<float> highCrossover;
+    juce::dsp::LinkwitzRileyFilter<float> lowAllpass;
     float lowFreq = 200.0f;
     float highFreq = 4000.0f;
 };
@@ -809,39 +822,56 @@ A limiter is a compressor with a very high ratio (typically 10:1 to infinity:1) 
 
 Standard sample-peak limiting misses peaks that occur between samples during DA conversion. True peak limiting requires oversampling:
 
+> **Corrected 2026-11-18** — `process()` passed the whole host block to the oversampler, which is sized for the prepared block; it now runs in chunks of at most that size. See [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk).
+>
+> **Corrected 2026-11-18** — the fractional oversampler latency was truncated with an `(int)` cast; the helper returns it as a float and the processor rounds it. See [rt-latency-int-cast](juce8-realtime-safety-traps.md#rt-latency-int-cast).
+>
+> **Corrected 2026-11-18** — the helper called `setLatencySamples()`, which only an `AudioProcessor` has; the processor now reports the limiter's latency. See [rt-setlatency-outside-processor](juce8-realtime-safety-traps.md#rt-setlatency-outside-processor).
 ```cpp
-class TruePeakLimiter
+class TruePeakLimiter   // helper: returns its latency, the processor reports it
 {
 public:
     void prepare(double sampleRate, int blockSize)
     {
         // 4x oversampling for true peak detection
-        oversampler.initProcessing((size_t)blockSize);
-        setLatencySamples((int)oversampler.getLatencyInSamples());
+        maxBlock = juce::jmax(1, blockSize);   // 0 would stall the chunk loop below
+        oversampler.initProcessing((size_t)maxBlock);
     }
+
+    // fractional for this filter; the processor rounds it
+    float getLatencyInSamples() const noexcept { return oversampler.getLatencyInSamples(); }
 
     void process(juce::AudioBuffer<float>& buffer)
     {
         auto block = juce::dsp::AudioBlock<float>(buffer);
-        auto oversampledBlock = oversampler.processSamplesUp(block);
+        const int numSamples = buffer.getNumSamples();   // may exceed maxBlock
 
-        // Process at oversampled rate
-        for (size_t ch = 0; ch < oversampledBlock.getNumChannels(); ++ch)
+        // the oversampler is sized for maxBlock: split longer host blocks into chunks
+        for (int start = 0; start < numSamples; start += maxBlock)
         {
-            auto* samples = oversampledBlock.getChannelPointer(ch);
-            for (size_t i = 0; i < oversampledBlock.getNumSamples(); ++i)
-            {
-                float level = std::abs(samples[i]);
-                float gainReduction = computeLimiterGain(level);
-                samples[i] *= gainReduction;
-            }
-        }
+            const int n = juce::jmin(maxBlock, numSamples - start);
+            auto sub = block.getSubBlock((size_t)start, (size_t)n);
+            auto oversampledBlock = oversampler.processSamplesUp(sub);
 
-        oversampler.processSamplesDown(block);
+            // Process at oversampled rate
+            for (size_t ch = 0; ch < oversampledBlock.getNumChannels(); ++ch)
+            {
+                auto* samples = oversampledBlock.getChannelPointer(ch);
+                for (size_t i = 0; i < oversampledBlock.getNumSamples(); ++i)
+                {
+                    float level = std::abs(samples[i]);
+                    float gainReduction = computeLimiterGain(level);
+                    samples[i] *= gainReduction;
+                }
+            }
+
+            oversampler.processSamplesDown(sub);
+        }
     }
 
 private:
     juce::dsp::Oversampling<float> oversampler{2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR};
+    int maxBlock = 512;   // never 0: a process() before prepare() must still advance
 
     float computeLimiterGain(float level)
     {
@@ -852,6 +882,19 @@ private:
     }
 
     float ceilingdB = -0.3f; // Standard mastering ceiling
+};
+
+class LimiterProcessor : public juce::AudioProcessor
+{
+public:
+    void prepareToPlay(double sampleRate, int samplesPerBlock) override
+    {
+        limiter.prepare(sampleRate, samplesPerBlock);
+        setLatencySamples(juce::roundToInt(limiter.getLatencyInSamples()));   // round, never truncate
+    }
+
+private:
+    TruePeakLimiter limiter;
 };
 ```
 
@@ -887,9 +930,8 @@ Parallel compression (also called "New York compression") blends uncompressed si
 ```cpp
 void processParallelCompression(juce::AudioBuffer<float>& buffer, float mixAmount)
 {
-    // Copy dry signal
-    juce::AudioBuffer<float> dryBuffer;
-    dryBuffer.makeCopyOf(buffer);
+    // Copy dry signal into dryBuffer, a member sized in prepareToPlay(); no allocation here
+    dryBuffer.makeCopyOf(buffer, true);
 
     // Apply heavy compression to wet signal
     compressor.process(buffer); // heavy ratio, fast attack
@@ -1124,20 +1166,29 @@ Use JUCE's SIMD support for processing multiple samples simultaneously:
 ```cpp
 void processBlockSIMD(juce::AudioBuffer<float>& buffer)
 {
+    using Register = juce::dsp::SIMDRegister<float>;
     auto numSamples = buffer.getNumSamples();
-    constexpr int simdSize = juce::dsp::SIMDRegister<float>::size();
+    constexpr int simdSize = (int)Register::size();
 
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
     {
         auto* data = buffer.getWritePointer(ch);
+        int i = 0;
 
-        for (int i = 0; i <= numSamples - simdSize; i += simdSize)
+        // fromRawArray() and copyToRawArray() need SIMD-aligned pointers; host buffers need not be
+        for (; i < numSamples && ! Register::isSIMDAligned(data + i); ++i)
+            data[i] = std::abs(data[i]);
+
+        for (; i <= numSamples - simdSize; i += simdSize)
         {
-            auto samples = juce::dsp::SIMDRegister<float>::fromRawArray(data + i);
-            auto abs = samples.abs();
+            auto samples = Register::fromRawArray(data + i);
+            auto abs = Register::abs(samples);   // abs() is static
             // Vectorized level detection...
             abs.copyToRawArray(data + i);
         }
+
+        for (; i < numSamples; ++i)   // tail shorter than one register
+            data[i] = std::abs(data[i]);
     }
 }
 ```
@@ -1220,7 +1271,7 @@ void prepareToPlay(double sampleRate, int samplesPerBlock) override
 ### JUCE Resources
 - `juce::dsp::Compressor<float>` source in `juce_dsp/processors/juce_Compressor.h`
 - `juce::dsp::LinkwitzRileyFilter` for multiband crossover design
-- `juce::dsp::Oversampling` for true peak detection
+- `juce::dsp::Oversampling` for true peak detection; process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk))
 
 ---
 
