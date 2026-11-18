@@ -30,6 +30,15 @@ rule's `check:` field against a LintContext built once per run:
                  name on the line or within dep_window previous body lines of
                  the same paragraph) that differs from the pin read from the
                  repo at run start
+Staleness rules (kind staleness, LINT-03 / D-10 / D-11) run a built-in check
+named by `check:` over the doc's frontmatter, skipping a doc whose status is
+in the rule's `skip_status` (an absent status reads as current):
+    juce-version  juce_version (str(), quotes stripped) differs from the JUCE
+                  pin read from <root>/.github/juce-version.txt as an exact
+                  string; skipped when the doc has no juce_version or the pin
+                  is unresolved
+The run date is --today YYYY-MM-DD, else the system date.
+
 The memory directory is --memory-dir, else env RESEARCH_LINT_MEMORY_DIR, else
 ~/.claude/projects/<PROJECT_ROOT with every non-alphanumeric character
 replaced by '-'>/memory, derived at run time. Only its file names are read
@@ -54,6 +63,7 @@ Output contract (stdout):
       Suppressed: S
       Memory dir: present|absent
       Pins unresolved: P
+      JUCE pin: <x.y.z>|unresolved
       rule <id>: <reported>        (one per active rule, registry order)
 
 Findings sort by (path as UTF-8 bytes, line, rule id); two findings of one
@@ -64,6 +74,7 @@ repo-relative paths.
 Usage:
     python3 .claude/scripts/research-lint.py [paths...] [--root DIR]
         [--rules FILE] [--only IDS] [--json FILE] [--memory-dir DIR]
+        [--today YYYY-MM-DD]
         [--self-test] [--list-rules] [--list-anchors]
 """
 
@@ -73,6 +84,7 @@ import json
 import os
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -86,10 +98,15 @@ EXIT_CONFIG = 1
 
 RULE_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEVERITIES = ("error", "warn", "info")
-KINDS = ("pattern", "suppression", "citation")
+KINDS = ("pattern", "suppression", "citation", "staleness")
 SUPPRESSION_CHECKS = ("missing-reason", "malformed", "unknown-rule", "unused")
 CITATION_CHECKS = ("repo-path", "memory-slug", "memory-path", "dep-version")
-CONTEXT_KEYS = ("memory", "pins", "files")
+STALENESS_CHECKS = ("juce-version",)
+CONTEXT_KEYS = ("memory", "pins", "files", "today", "juce_pin")
+JUCE_PIN_REL = ".github/juce-version.txt"
+JUCE_PIN_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
+FRONTMATTER_KEY = "^{}:"
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 REPO_ROOT_ENTRY = re.compile(r"^[A-Za-z0-9._-]+/$")
 PIN_FILE = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
 BACKTICK_TOKEN = re.compile(r"`([^`\s]+)`")
@@ -141,6 +158,8 @@ def _sample_context(raw, where):
             an absent directory
     pins    mapping {dependency name: pinned version}
     files   list of repo-relative file paths standing in for the tree
+    today   the run date (YAML date or YYYY-MM-DD string)
+    juce_pin  the JUCE pin (x.y.z), or null for an unresolved pin
     """
     if not isinstance(raw, dict):
         raise ConfigError(f"{where}: context must be a mapping")
@@ -165,7 +184,29 @@ def _sample_context(raw, where):
         if not isinstance(files, list) or not all(isinstance(f, str) and PIN_FILE.match(f) for f in files):
             raise ConfigError(f"{where}: context.files must be a list of repo-relative paths")
         out["files"] = list(files)
+    if "today" in raw:
+        today = _as_date(raw["today"])
+        if today is None:
+            raise ConfigError(f"{where}: context.today must be a YYYY-MM-DD date")
+        out["today"] = today
+    if "juce_pin" in raw:
+        pin = raw["juce_pin"]
+        if pin is not None and (not isinstance(pin, str) or not JUCE_PIN_PATTERN.match(pin)):
+            raise ConfigError(f"{where}: context.juce_pin must be an x.y.z version or null")
+        out["juce_pin"] = pin
     return out
+
+
+def _as_date(value):
+    """A date from a YAML date or a YYYY-MM-DD string, else None (never raises)."""
+    if isinstance(value, date) and not hasattr(value, "hour"):
+        return value
+    if isinstance(value, str) and ISO_DATE.match(value.strip()):
+        try:
+            return date.fromisoformat(value.strip())
+        except ValueError:
+            return None
+    return None
 
 
 def _sample_items(items, where, side, contexts):
@@ -269,7 +310,8 @@ def _validate_rule(raw, index):
         for field in ("caveat", "enclosing"):
             if raw.get(field) is not None:
                 raise ConfigError(f"{where}: {field} applies to kind pattern only")
-        known = SUPPRESSION_CHECKS if kind == "suppression" else CITATION_CHECKS
+        known = {"suppression": SUPPRESSION_CHECKS, "citation": CITATION_CHECKS,
+                 "staleness": STALENESS_CHECKS}[kind]
         check = raw.get("check")
         if check not in known:
             raise ConfigError(f"{where}: unknown {kind} check {check!r} (known: {', '.join(known)})")
@@ -282,6 +324,16 @@ def _validate_rule(raw, index):
                 rule["compiled"] = [_compile(p, f"{where} patterns[{i}]") for i, p in enumerate(patterns)]
             elif patterns is not None:
                 raise ConfigError(f"{where}: patterns apply to check memory-path only")
+        elif raw.get("patterns") is not None:
+            raise ConfigError(f"{where}: patterns do not apply to kind {kind}")
+        if kind == "staleness":
+            skip = raw.get("skip_status") or []
+            if not isinstance(skip, list) or not all(isinstance(x, str) and RULE_ID.match(x) for x in skip):
+                raise ConfigError(f"{where}: skip_status must be a list of status values")
+            rule["skip_status"] = set(skip)
+    for field in ("skip_status",):
+        if kind != "staleness" and raw.get(field) is not None:
+            raise ConfigError(f"{where}: {field} applies to kind staleness only")
     return rule
 
 
@@ -434,6 +486,7 @@ def load_registry(path):
     seen = set()
     checks = {}
     citation_checks = {}
+    staleness_checks = {}
     for index, raw in enumerate(raw_rules):
         rule = _validate_rule(raw, index)
         if rule["id"] in seen:
@@ -453,6 +506,11 @@ def load_registry(path):
             if rule["check"] == "memory-slug" and "memory_citation" not in forms:
                 raise ConfigError(f"rule {rule['id']}: check memory-slug needs forms.memory_citation")
             citation_checks[rule["check"]] = rule["id"]
+        if rule["kind"] == "staleness":
+            if rule["check"] in staleness_checks:
+                raise ConfigError(f"staleness check {rule['check']} is bound to both "
+                                  f"{staleness_checks[rule['check']]} and {rule['id']}")
+            staleness_checks[rule["check"]] = rule["id"]
         rule["anchor"] = None
         if rule["hub"] is not None:
             hub = hub_by_id.get(rule["hub"])
@@ -536,6 +594,18 @@ def load_pins(registry, root):
     return pins, unresolved
 
 
+def read_juce_pin(root):
+    """The JUCE pin in <root>/.github/juce-version.txt (stripped, MAJOR.MINOR.PATCH),
+    else None: a missing, unreadable or malformed pin file skips juce-version-stale."""
+    if root is None:
+        return None
+    try:
+        pin = (Path(root) / JUCE_PIN_REL).read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return pin if JUCE_PIN_PATTERN.match(pin) else None
+
+
 class LintContext:
     """Per-run data the citation checks resolve against.
 
@@ -545,19 +615,25 @@ class LintContext:
     pins_unresolved  names whose pin could not be read
     files            None (resolve against the filesystem under root) or a
                      set of repo-relative file paths (self-test samples)
+    today            the run date (staleness), or None to skip date checks
+    juce_pin         the JUCE pin (x.y.z), or None when unresolved
     """
 
-    def __init__(self, root=None, memory_slugs=None, pins=None, pins_unresolved=None, files=None):
+    def __init__(self, root=None, memory_slugs=None, pins=None, pins_unresolved=None, files=None,
+                 today=None, juce_pin=None):
         self.root = Path(root) if root is not None else None
         self.memory_slugs = memory_slugs
         self.pins = pins or {}
         self.pins_unresolved = list(pins_unresolved or [])
         self.files = None if files is None else set(files)
+        self.today = today
+        self.juce_pin = juce_pin
         self._listing = {}
 
     def for_sample(self, context):
         """A copy with a self-test sample's context applied."""
-        ctx = LintContext(self.root, self.memory_slugs, self.pins, self.pins_unresolved, self.files)
+        ctx = LintContext(self.root, self.memory_slugs, self.pins, self.pins_unresolved, self.files,
+                          self.today, self.juce_pin)
         context = context or {}
         if "memory" in context:
             ctx.memory_slugs = context["memory"]
@@ -565,6 +641,10 @@ class LintContext:
             ctx.pins = {name: {"version": v, "file": "sample context"} for name, v in context["pins"].items()}
         if "files" in context:
             ctx.files = set(context["files"])
+        if "today" in context:
+            ctx.today = context["today"]
+        if "juce_pin" in context:
+            ctx.juce_pin = context["juce_pin"]
         return ctx
 
     def _names(self, parts):
@@ -909,6 +989,43 @@ def check_dep_version(doc, rule, ctx, registry):
     return found
 
 
+def _frontmatter_line(doc, key):
+    """Line of the frontmatter key `key:`, else 1."""
+    pattern = re.compile(FRONTMATTER_KEY.format(re.escape(key)))
+    for lineno in range(2, max(2, doc.body_start - 1)):
+        if pattern.match(doc.lines[lineno - 1]):
+            return lineno
+    return 1
+
+
+def _status(doc):
+    """The doc's frontmatter status, or None (absent reads as current)."""
+    status = (doc.frontmatter or {}).get("status")
+    return None if status is None else str(status).strip()
+
+
+def _scalar(value):
+    """A frontmatter scalar as a plain string: str(), whitespace and quotes stripped."""
+    return str(value).strip().strip("\"'")
+
+
+def check_juce_version(doc, rule, ctx, registry):
+    """LINT-03 / D-10: juce_version differs from the pin in .github/juce-version.txt."""
+    value = (doc.frontmatter or {}).get("juce_version")
+    if value is None or ctx.juce_pin is None:
+        return []
+    found = _scalar(value)
+    if found == ctx.juce_pin:
+        return []
+    return [_citation_finding(doc, _frontmatter_line(doc, "juce_version"), rule,
+                              found=found, pin=ctx.juce_pin)]
+
+
+STALENESS_RUNNERS = {
+    "juce-version": check_juce_version,
+}
+
+
 CITATION_RUNNERS = {
     "repo-path": check_repo_path,
     "memory-slug": check_memory_slug,
@@ -928,6 +1045,9 @@ def lint_doc(doc, registry, active, ctx=None):
             raw.extend(run_pattern(doc, rule))
         elif rule["kind"] == "citation":
             raw.extend(CITATION_RUNNERS[rule["check"]](doc, rule, ctx, registry))
+        elif rule["kind"] == "staleness":
+            if _status(doc) not in rule["skip_status"]:
+                raw.extend(STALENESS_RUNNERS[rule["check"]](doc, rule, ctx, registry))
 
     # Honoured suppressions move covered findings of their rule to `suppressed`.
     seen = set()
@@ -996,6 +1116,7 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
     memory_state = "absent" if ctx.memory_slugs is None else "present"
     out.append(f"  Memory dir: {memory_state}")
     out.append(f"  Pins unresolved: {len(ctx.pins_unresolved)}")
+    out.append(f"  JUCE pin: {ctx.juce_pin or 'unresolved'}")
     for rule in active:
         out.append(f"  rule {rule['id']}: {counts[rule['id']]['reported']}")
     print("\n".join(out))
@@ -1014,6 +1135,7 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
                 "suppressed": len(suppressed),
                 "memory_dir": memory_state,
                 "pins_unresolved": len(ctx.pins_unresolved),
+                "juce_pin": ctx.juce_pin,
             },
         }
         try:
@@ -1031,8 +1153,9 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
 def self_test(registry):
     """Run every rule's samples as in-memory docs with all rules active.
 
-    Hermetic: the base context has no memory directory; a sample's context
-    supplies what it needs, so the run never reads the developer's memory dir.
+    Hermetic: the base context has no memory directory, no run date and no
+    JUCE pin; a sample's context supplies what it needs, so the run never
+    reads the developer's memory dir, the clock or the repo's pin file.
     """
     rules = registry["rules"]
     base = LintContext(files=())
@@ -1160,11 +1283,18 @@ def main(argv=None):
     parser.add_argument("--memory-dir", metavar="DIR",
                         help=f"memory directory for D-08 slug checks (default: env {MEMORY_DIR_ENV}, "
                              "else this repo's auto-memory dir; absent = check skipped)")
+    parser.add_argument("--today", metavar="YYYY-MM-DD",
+                        help="run date for the staleness rules (default: the system date)")
     parser.add_argument("--self-test", action="store_true", help="run every rule's bad/good samples")
     parser.add_argument("--list-rules", action="store_true", help="print the registered rules")
     parser.add_argument("--list-anchors", action="store_true",
                         help="print the reserved hub anchors as '<anchor-id> <hub-file>'")
     args = parser.parse_args(argv)
+    today = date.today()
+    if args.today is not None:
+        today = _as_date(args.today)
+        if today is None:
+            fail("--today must be YYYY-MM-DD")
 
     try:
         registry = load_registry(args.rules)
@@ -1184,7 +1314,8 @@ def main(argv=None):
             active = [r for r in active if r["id"] in wanted]
         root = Path(args.root)
         pins, unresolved = load_pins(registry, root)
-        ctx = LintContext(root, memory_slugs(resolve_memory_dir(args.memory_dir)), pins, unresolved)
+        ctx = LintContext(root, memory_slugs(resolve_memory_dir(args.memory_dir)), pins, unresolved,
+                          today=today, juce_pin=read_juce_pin(root))
         return lint_run(registry, active, root, args.paths, args.json_path, ctx)
     except ConfigError as err:
         fail(str(err))

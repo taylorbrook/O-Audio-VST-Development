@@ -140,6 +140,28 @@
 # Banner and callout lines outside fences are never matched by pattern rules
 # (D-07: a callout names a trap; it is never itself a hit).
 #
+# Field reference, kind: staleness (LINT-03, D-10 / D-11)
+#   check        a built-in check over the doc's frontmatter; each is bound to
+#                exactly one rule. Report only: no rule writes, stamps or
+#                suggests a last_verified / juce_version value (stamping is
+#                verify-freshness.py, per file, after real verification).
+#                  juce-version  juce_version, as str() with whitespace and
+#                                quotes stripped (an unquoted YAML float 8.0
+#                                reads "8.0"), differs from the JUCE pin as an
+#                                exact string (older and newer both differ).
+#                                The pin is <root>/.github/juce-version.txt,
+#                                stripped, MAJOR.MINOR.PATCH; a missing or
+#                                malformed pin file skips the check and the
+#                                summary prints "JUCE pin: unresolved". A doc
+#                                with no juce_version is never-verified's.
+#                                Reported at the frontmatter juce_version line.
+#   skip_status  statuses whose docs the check skips (an absent status reads
+#                as current, so unstamped docs are covered)
+#   message      {found} and {pin} are replaced with the finding's values
+#   The run date is --today YYYY-MM-DD (default: the system date). Samples
+#   may carry context.today (a date) and context.juce_pin (x.y.z or null);
+#   the self-test base context has no run date and no pin.
+#
 # Hubs (D-03, D-04): the three Phase 28 hubs and their reserved anchor ids.
 # A rule's hub anchor is <hub prefix><rule id>; it must be reserved here.
 # Phase 28 may append anchors; never rename or remove one (spoke docs link to
@@ -785,3 +807,66 @@ rules:
             | umappp | v3.2.0 | v3.3.2 | LOW |
             | pluginval | 1.0.4 | 1.0.4 | none |
           context: {pins: {umappp: 3.3.2}}
+
+  - id: juce-version-stale
+    kind: staleness
+    check: juce-version
+    severity: warn
+    skip_status: [historical, snapshot, superseded]
+    message: "juce_version {found} differs from the JUCE pin {pin} (.github/juce-version.txt)"
+    samples:
+      bad:
+        - text: |
+            ---
+            title: "Old pin"
+            juce_version: "8.0.4"
+            ---
+
+            # Old pin
+          context: {juce_pin: 8.0.15}
+        # an unquoted YAML float reads "8.0"; it is not the pin
+        - text: |
+            ---
+            title: "Float version"
+            juce_version: 8.0
+            ---
+
+            # Float version
+          context: {juce_pin: 8.0.15}
+        # newer than the pin differs too: the comparison is exact, not ordered
+        - text: |
+            ---
+            title: "Newer than the pin"
+            juce_version: "9.0.0"
+            ---
+
+            # Newer than the pin
+          context: {juce_pin: 8.0.15}
+      good:
+        - text: |
+            ---
+            title: "At the pin"
+            juce_version: "8.0.15"
+            ---
+
+            # At the pin
+          context: {juce_pin: 8.0.15}
+        # a historical doc records the version it was written against
+        - text: |
+            ---
+            title: "Historical record"
+            status: historical
+            juce_version: "8.0.4"
+            ---
+
+            # Historical record
+          context: {juce_pin: 8.0.15}
+        # an unresolved pin skips the check
+        - text: |
+            ---
+            title: "Old pin, no pin file"
+            juce_version: "8.0.4"
+            ---
+
+            # Old pin, no pin file
+          context: {juce_pin: null}
