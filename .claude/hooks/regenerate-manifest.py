@@ -4,7 +4,11 @@
 Fires only for non-README .md files under <root>/research/ (never for
 .planning/research/ or plugins/*/.planning/research/). Generator stderr lines
 that name the edited doc (for example its skip reason) are forwarded to stderr.
-Always exits 0: the hook never blocks an edit.
+Exits 2 when the generator exits non-zero, with a may-be-stale warning and the
+generator's last stderr lines: Claude Code shows a PostToolUse hook's stderr to
+Claude only on exit 2, and the edit has already been applied, so nothing is
+blocked. Otherwise exits 0, including after a regeneration that skipped docs
+(the validator hook reports the edited doc's own errors with exit 2).
 """
 
 import json
@@ -54,6 +58,17 @@ def main():
             capture_output=True,
             text=True,
         )
+
+        # A failed generator run leaves the index stale: say so, and exit 2 so
+        # Claude sees it. The warning does not depend on what the generator printed.
+        if proc.returncode != 0:
+            sys.stderr.write(
+                f"Warning: regenerate-manifest: generator exited {proc.returncode}; "
+                ".claude/resource-index.json may be stale\n"
+            )
+            for line in (proc.stderr or "").splitlines(keepends=True)[-5:]:
+                sys.stderr.write(line if line.endswith("\n") else line + "\n")
+            sys.exit(2)
 
         # Forward the generator's lines about the edited doc (skip reason etc.)
         rel_path = Path(file_path).resolve().relative_to(project_root.resolve()).as_posix()
