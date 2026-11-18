@@ -5,11 +5,11 @@ titles: json
 findings:
   - id: CR-02
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "verify-freshness rewrites lines outside the frontmatter and can delete a frontmatter line"
   - id: CR-04
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "The pre-flight misses a valid-schema `$ref`, and every doc that carries the referencing field drops out of the index with exit 0"
   - id: WR-01
     severity: warning
@@ -79,7 +79,7 @@ findings:
     severity: info
     disposition: skipped
     title: "Generator checks for jsonschema but not PyYAML"
-open: 15
+open: 13
 total: 19
 recorded: 2026-11-18T01:21:02.873Z
 ---
@@ -88,8 +88,8 @@ recorded: 2026-11-18T01:21:02.873Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-02 | critical | open | - |
-| CR-04 | critical | open | - |
+| CR-02 | critical | fixed | 27-01: 27e7edfd (fix), 265fadd4 (CHECK 10 gate) |
+| CR-04 | critical | fixed | 27-01: e6cf3ec1 (fix), 42ae888e (CHECK 4 R1/R2 gate) |
 | WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
 | WR-03 | warning | open | - |
