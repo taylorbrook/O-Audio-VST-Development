@@ -13301,6 +13301,8 @@ namespace
         return text;
     }
 
+    int g9DynDump (const juce::File& dir, int& expected);   // dynamic-eq Task 4.3 (defined after the DM rows)
+
     void displayRowsXr()
     {
         section ("XR-g9 / XR-dm. the display model and G9 (a) (Phase 2.6: UI-02 C++ half; C1; PLAN-2.6 P8, T9)");
@@ -13382,6 +13384,7 @@ namespace
 
             put (stereoOut, "s");
             put (monoOut, "m");
+            written += g9DynDump (g9DumpDir, expected);   // dynamic-eq Task 4.3: dNNN.json, armed draws
             std::printf ("G9B dump: %d of %d files in %s\n", written, expected, g9DumpDir.getFullPathName().toRawUTF8());
             std::fflush (stdout);
             std::_Exit (written == expected && expected > 0 ? 0 : 1);
@@ -22156,6 +22159,169 @@ namespace
                  "DM-dynn control: the span is not the static design, the live design is neither the range's nor the span's",
                  ctl.detail());
         }
+    }
+
+    //==========================================================================
+    // --dump-g9, dynamic-eq Task 4.3: the armed draws for tests/g9b. Per rate,
+    // 8 stereo + 1 mono g9Draw configurations; ~75 % of the enabled gain-type
+    // bands armed (range +-2 ... 24, threshold -54 ... -24, Auto on 1 in 4,
+    // attack 1 ... 20 ms, release 20 ... 300 ms), 0.6 s of independent L / R
+    // noise (amplitude 0.35) in 512-sample blocks, then a fresh DisplayModel
+    // polls. Each draw writes dNNN.json: the s / m schema (rate, stereo,
+    // header, packets incl. dyn / span / live keys, grid) plus
+    //   cpp      the composite with every band that has live keys composed from
+    //            them (composeFromPackets over the live-substituted designs),
+    //   cppSpan  { "band": [[re, im] ...] } the span design per armed band,
+    //   cppLive  { "band": [[re, im] ...] } the live design per band with live keys,
+    // on the unit circle at the grid. Returns the number written.
+    //==========================================================================
+    constexpr int kG9DynStereoPerRate = 8, kG9DynMonoPerRate = 1;
+
+    int g9DynDump (const juce::File& dir, int& expected)
+    {
+        int written = 0, index = 0;
+        char buf[64];
+
+        const auto pairs = [&buf] (const eq::BandDesign& d, const std::vector<double>& grid, double rate)
+        {
+            std::string s = "[";
+
+            for (size_t k = 0; k < grid.size(); ++k)
+            {
+                const Cd h = eq::bandResponseAtZ (d, std::polar (1.0, 2.0 * eq::pi * grid[k] / rate));
+                std::snprintf (buf, sizeof (buf), "%s[%.17g,%.17g]", k ? "," : "", h.real(), h.imag());
+                s += buf;
+            }
+
+            return s + "]";
+        };
+
+        for (int r = 0; r < 5; ++r)
+        {
+            const double rate = kG9Rates[r];
+            Xorshift draw;
+            draw.state = 0x4479D90000000000ull ^ (std::uint64_t) kG9Rates[r];
+
+            for (int d = 0; d < kG9DynStereoPerRate + kG9DynMonoPerRate; ++d, ++index)
+            {
+                ++expected;
+                const bool stereo = d < kG9DynStereoPerRate;
+                const int channels = stereo ? 2 : 1;
+                const G9Config c = g9Draw (draw);
+
+                auto p = dyMake (channels);
+                const Handles h = handlesOf (*p);
+                const DynHandleSet dh = dynHandlesOf (*p);
+                dyClear (h, dh);
+
+                for (int b = 0; b < Processor::kNumBands; ++b)
+                {
+                    storeRaw (h.band[(size_t) b], c.raw[(size_t) b]);
+                    const int type = (int) c.raw[(size_t) b].type;
+                    const bool gainType = type == kBell || type == kLowShelf || type == kHighShelf || type == kTilt;
+
+                    if (b < c.numBands && gainType && draw.uniform() < 0.75)
+                    {
+                        const float sign = draw.uniform() < 0.5 ? -1.0f : 1.0f;
+                        const float range = sign * (float) (2.0 + 22.0 * draw.uniform());
+                        const float threshold = (float) (-54.0 + 30.0 * draw.uniform());
+                        const bool autoOn = draw.uniform() < 0.25;
+                        const float attack = (float) (1.0 + 19.0 * draw.uniform());
+                        const float release = (float) (20.0 + 280.0 * draw.uniform());
+                        storeDyn (dh[(size_t) b], dynSet (range, threshold, autoOn, attack, release));
+                    }
+                }
+
+                p->prepareToPlay (rate, 512);
+                Xorshift noise[2];
+                noise[0].state = 0x6E6F697365300000ull ^ (std::uint64_t) index;
+                noise[1].state = 0x6E6F697365310000ull ^ (std::uint64_t) index;
+                std::int64_t clock = 0;
+                dyDrive (*p, channels, clock, (std::int64_t) (0.6 * rate), 512,
+                         [&noise] (std::int64_t, int ch) { return (float) (0.35 * (2.0 * noise[ch & 1].uniform() - 1.0)); },
+                         dyNoAfter);
+
+                auto model = std::make_unique<DisplayModel> (*p);
+                model->poll();
+
+                std::vector<G9Band> bands ((size_t) Processor::kNumBands);
+                std::vector<double> grid;
+                for (const double f : g9Grid (rate)) grid.push_back (f);
+                std::string spanJson = "{", liveJson = "{";
+                bool ok = true;
+
+                for (int b = 0; b < Processor::kNumBands; ++b)
+                {
+                    const juce::var packet = model->packetFor (b);
+                    bool finite = true;
+                    ok = ok && g9Parse (packet, bands[(size_t) b], finite) && finite;
+
+                    if (bands[(size_t) b].active)
+                    {
+                        const double f = model->getBandInput (b).settings.freqHz;
+                        if (f >= 10.0 && f <= 30000.0 && f < 0.5 * rate)
+                            grid.push_back (f);
+                    }
+                }
+
+                std::vector<G9Band> live = bands;
+
+                for (int b = 0; b < Processor::kNumBands; ++b)
+                {
+                    const juce::var packet = model->packetFor (b);
+                    eq::BandDesign design {};
+
+                    if (packet.hasProperty ("liveSections"))
+                    {
+                        ok = ok && dmParseNamed (packet, "liveSections", "liveOnePoles", design);
+                        live[(size_t) b].design = design;
+                        liveJson += (liveJson.size() > 1 ? ",\"" : "\"") + std::to_string (b + 1) + "\":" + pairs (design, grid, rate);
+                    }
+
+                    if (packet.hasProperty ("spanSections"))
+                    {
+                        ok = ok && dmParseNamed (packet, "spanSections", "spanOnePoles", design);
+                        spanJson += (spanJson.size() > 1 ? ",\"" : "\"") + std::to_string (b + 1) + "\":" + pairs (design, grid, rate);
+                    }
+                }
+
+                std::string s = "{\"rate\":" + std::to_string (rate) + ",\"stereo\":" + (stereo ? "true" : "false");
+                s += ",\"header\":" + juce::JSON::toString (model->headerVar(), true).toStdString();
+                s += ",\"packets\":" + juce::JSON::toString (model->allPackets(), true).toStdString();
+                s += ",\"grid\":[";
+
+                for (size_t k = 0; k < grid.size(); ++k)
+                {
+                    std::snprintf (buf, sizeof (buf), "%s%.17g", k ? "," : "", grid[k]);
+                    s += buf;
+                }
+
+                s += "],\"cpp\":[";
+
+                for (size_t k = 0; k < grid.size(); ++k)
+                {
+                    const auto c4 = composeFromPackets (live, std::polar (1.0, 2.0 * eq::pi * grid[k] / rate));
+                    s += k ? ",[" : "[";
+
+                    for (int q = 0; q < 4; ++q)
+                    {
+                        std::snprintf (buf, sizeof (buf), "%s%.17g,%.17g", q ? "," : "", c4[(size_t) q].real(), c4[(size_t) q].imag());
+                        s += buf;
+                    }
+
+                    s += "]";
+                }
+
+                s += "],\"cppSpan\":" + spanJson + "},\"cppLive\":" + liveJson + "}}";
+                p->releaseResources();
+
+                const auto file = dir.getChildFile ("d" + juce::String (index).paddedLeft ('0', 3) + ".json");
+                if (ok && file.replaceWithText (s, false, false, "\n"))
+                    ++written;
+            }
+        }
+
+        return written;
     }
 
     void dynRowsXr()

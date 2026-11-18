@@ -1,0 +1,206 @@
+[
+ {
+  "id": "control",
+  "description": "unmodified Source copy, same runner",
+  "row": null,
+  "verdict5": "FAIL E-dyn-fps",
+  "failing": [
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": null,
+  "controlPass": false,
+  "evidence": "[PASS] E-dyn-ring  4/4 | [PASS] E-dyn-sel  2/2 | [PASS] E-dyn-static  4/4 | [PASS] E-dyn-ghost  6/6 | [PASS] E-dyn-halo  3/3 | [PASS] E-dyn-live  3/3 | [PASS] E-dyn-off  8/8 | [PASS] E-dyn-auto  5/5 | [FAIL] E-dyn-fps  1/2  rAF median 20 / p99 29 ms; draw() 12 / 14 ms; bands re-sent 24  failing: the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "w5head",
+  "description": "the W5 page at HEAD (reference numbers only)",
+  "row": null,
+  "verdict5": "FAIL E-dyn-sel,E-dyn-static,E-dyn-ghost,E-dyn-halo,E-dyn-fps",
+  "failing": [
+   "E-dyn-sel",
+   "E-dyn-static",
+   "E-dyn-ghost",
+   "E-dyn-halo",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-static / b03 (live): one static line, pigment alpha 0.45, 1 px, solid, within 1 px of the static response at 1.4 kHz",
+   "E-dyn-static / the static line is stroked before (under) the live line",
+   "E-dyn-ghost / b03: one hollow r 4.5 ghost (pigment 0.9, stroke only) at x = f0 and y within 1 px of gain + liveDb AND of the live response at f0",
+   "E-dyn-ghost / the ghost is painted under the node (earlier op)",
+   "E-dyn-ghost / a press on the ghost goes to the plot: b03 unchanged, a new band created there",
+   "E-dyn-sel / b03 selected: node r 11.5, ink selection ring r + 3, one dyn ring at r + 5.5 (2.5 px outside the selection ring)",
+   "E-dyn-halo / the halo is clipped out of the ring's annulus (even-odd: plot rect, ring r +- 1)",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": null,
+  "controlPass": false,
+  "evidence": "[PASS] E-dyn-ring  4/4 | [FAIL] E-dyn-sel  1/2  failing: b03 selected: node r 11.5, ink selection ring r + 3, one dyn ring at r + 5.5 (2.5 px outside the selection ring) | [FAIL] E-dyn-static  2/4  failing: b03 (live): one static line, pigment alpha 0.45, 1 px, solid, within 1 px of the static response at 1.4 kHz; the static line is stroked before (under) the live line | [FAIL] E-dyn-ghost  3/6  failing: b03: one hollow r 4.5 ghost (pigment 0.9, stroke only) at x = f0 and y within 1 px of gain + liveDb AND of the live response at f0; the ghost is painted under the node (earlier op); a press on the ghost goes to the plot: b03 unchanged, a new band created there | [FAIL] E-dyn-halo  2/3  failing: the halo is clipped out of the ring's annulus (even-odd: plot rect, ring r +- 1) | [PASS] E-dyn-live  3/3 | [PASS] E-dyn-off  8/8 | [PASS] E-dyn-auto  5/5 | [FAIL] E-dyn-fps  1/2  rAF median 22 / p99 26 ms; draw() 12 / 13.000000000003638 ms; bands re-sent 24  failing: the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "M1",
+  "description": "ring on unarmed: bandDyn reports every band as armed (idle)",
+  "row": "E-dyn-ring",
+  "verdict5": "FAIL E-dyn-ring,E-dyn-fps",
+  "failing": [
+   "E-dyn-ring",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-ring / b05 unarmed: no dyn ring",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-ring  3/4  failing: b05 unarmed: no dyn ring | failing checks: E-dyn-ring / b05 unarmed: no dyn ring; E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "M2",
+  "description": "static composite with live present: composeSum without the live map",
+  "row": "E-dyn-live",
+  "verdict5": "FAIL E-dyn-live,E-dyn-fps",
+  "failing": [
+   "E-dyn-live",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-live / the composite at f0 is within 1 px of the composition with b03's LIVE response (and > 5 px from the static one)",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-live  2/3  failing: the composite at f0 is within 1 px of the composition with b03's LIVE response (and > 5 px from the static one) | failing checks: E-dyn-live / the composite at f0 is within 1 px of the composition with b03's LIVE response (and > 5 px from the static one); E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "M3",
+  "description": "row 2 hidden instead of disabled on the gainless types",
+  "row": "E-dyn-off",
+  "verdict5": "FAIL E-dyn-off,E-dyn-fps",
+  "failing": [
+   "E-dyn-off",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-off / type 3 (gainless): row 2 visible, hatched .off, aria-disabled, —",
+   "E-dyn-off / type 4 (gainless): row 2 visible, hatched .off, aria-disabled, —",
+   "E-dyn-off / type 5 (gainless): row 2 visible, hatched .off, aria-disabled, —",
+   "E-dyn-off / type 6 (gainless): row 2 visible, hatched .off, aria-disabled, —",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-off  4/8  failing: type 3 (gainless): row 2 visible, hatched .off, aria-disabled, —; type 4 (gainless): row 2 visible, hatched .off, aria-disabled, —; type 5 (gainless): row 2 visible, hatched .off, aria-disabled, —; type 6 (gainless): row 2 visible, hatched .off, aria-disabled, — | failing checks: E-dyn-off / type 3 (gainless): row 2 visible, hatched .off, aria-disabled, —; E-dyn-off / type 4 (gainless): row 2 visible, hatched .off, aria-disabled, —; E-dyn-off / type 5 (gainless): row 2 visible, hatched .off, aria-disabled, —; E-dyn-off / type 6 (gainless): row 2 visible, hatched .off, aria-disabled, —; E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "M4",
+  "description": "suffix stale: paintUnit keeps the 'dB rel' label binding when Auto goes off",
+  "row": "E-dyn-auto",
+  "verdict5": "FAIL E-dyn-auto,E-dyn-fps",
+  "failing": [
+   "E-dyn-auto",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-auto / Auto off again: \"-24.0 dB\"",
+   "E-dyn-auto / Auto off, after a language re-apply: the suffix stays \"dB\" (no stale rel binding)",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-auto  3/5  failing: Auto off again: \"-24.0 dB\"; Auto off, after a language re-apply: the suffix stays \"dB\" (no stale rel binding) | failing checks: E-dyn-auto / Auto off again: \"-24.0 dB\"; E-dyn-auto / Auto off, after a language re-apply: the suffix stays \"dB\" (no stale rel binding); E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "P1",
+  "description": "polish 1 undone: the selected dyn ring at r + 4.5",
+  "row": "E-dyn-sel",
+  "verdict5": "FAIL E-dyn-sel,E-dyn-fps",
+  "failing": [
+   "E-dyn-sel",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-sel / b03 selected: node r 11.5, ink selection ring r + 3, one dyn ring at r + 5.5 (2.5 px outside the selection ring)",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-sel  1/2  failing: b03 selected: node r 11.5, ink selection ring r + 3, one dyn ring at r + 5.5 (2.5 px outside the selection ring) | failing checks: E-dyn-sel / b03 selected: node r 11.5, ink selection ring r + 3, one dyn ring at r + 5.5 (2.5 px outside the selection ring); E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "P2",
+  "description": "polish 2 undone: no static line under a live curve",
+  "row": "E-dyn-static",
+  "verdict5": "FAIL E-dyn-static,E-dyn-fps",
+  "failing": [
+   "E-dyn-static",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-static / b03 (live): one static line, pigment alpha 0.45, 1 px, solid, within 1 px of the static response at 1.4 kHz",
+   "E-dyn-static / the static line is stroked before (under) the live line",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-static  2/4  failing: b03 (live): one static line, pigment alpha 0.45, 1 px, solid, within 1 px of the static response at 1.4 kHz; the static line is stroked before (under) the live line | failing checks: E-dyn-static / b03 (live): one static line, pigment alpha 0.45, 1 px, solid, within 1 px of the static response at 1.4 kHz; E-dyn-static / the static line is stroked before (under) the live line; E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "P3",
+  "description": "polish 3 undone: the halo painted above the dyn ring (and unclipped)",
+  "row": "E-dyn-halo",
+  "verdict5": "FAIL E-dyn-halo,E-dyn-fps",
+  "failing": [
+   "E-dyn-halo",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-halo / the dyn ring is painted after (above) the halo",
+   "E-dyn-halo / the halo is clipped out of the ring's annulus (even-odd: plot rect, ring r +- 1)",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-halo  1/3  failing: the dyn ring is painted after (above) the halo; the halo is clipped out of the ring's annulus (even-odd: plot rect, ring r +- 1) | failing checks: E-dyn-halo / the dyn ring is painted after (above) the halo; E-dyn-halo / the halo is clipped out of the ring's annulus (even-odd: plot rect, ring r +- 1); E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ },
+ {
+  "id": "P4",
+  "description": "polish 4: the ghost is a handle (hitNode reads ghostPos)",
+  "row": "E-dyn-ghost",
+  "verdict5": "FAIL E-dyn-ghost",
+  "failing": [
+   "E-dyn-ghost"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-ghost / hover: no 'grab' on the ghost (not a handle), 'grab' on the node (control)",
+   "E-dyn-ghost / a press on the ghost goes to the plot: b03 unchanged, a new band created there"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-ghost  4/6  failing: hover: no 'grab' on the ghost (not a handle), 'grab' on the node (control); a press on the ghost goes to the plot: b03 unchanged, a new band created there | failing checks: E-dyn-ghost / hover: no 'grab' on the ghost (not a handle), 'grab' on the node (control); E-dyn-ghost / a press on the ghost goes to the plot: b03 unchanged, a new band created there"
+ },
+ {
+  "id": "P4b",
+  "description": "polish 4: the ghost at the static gain (liveDb dropped)",
+  "row": "E-dyn-ghost",
+  "verdict5": "FAIL E-dyn-ghost,E-dyn-fps",
+  "failing": [
+   "E-dyn-ghost",
+   "E-dyn-fps"
+  ],
+  "lockedDuringRun": false,
+  "failedChecks": [
+   "E-dyn-ghost / b03: one hollow r 4.5 ghost (pigment 0.9, stroke only) at x = f0 and y within 1 px of gain + liveDb AND of the live response at f0",
+   "E-dyn-ghost / vacuity: the ghost is > 20 px from the node (the offset moved it)",
+   "E-dyn-ghost / hover: no 'grab' on the ghost (not a handle), 'grab' on the node (control)",
+   "E-dyn-ghost / a press on the ghost goes to the plot: b03 unchanged, a new band created there",
+   "E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+  ],
+  "caught": true,
+  "evidence": "[FAIL] E-dyn-ghost  2/6  failing: b03: one hollow r 4.5 ghost (pigment 0.9, stroke only) at x = f0 and y within 1 px of gain + liveDb AND of the live response at f0; vacuity: the ghost is > 20 px from the node (the offset moved it); hover: no 'grab' on the ghost (not a handle), 'grab' on the node (control); a press on the ghost goes to the plot: b03 unchanged, a new band created there | failing checks: E-dyn-ghost / b03: one hollow r 4.5 ghost (pigment 0.9, stroke only) at x = f0 and y within 1 px of gain + liveDb AND of the live response at f0; E-dyn-ghost / vacuity: the ghost is > 20 px from the node (the offset moved it); E-dyn-ghost / hover: no 'grab' on the ghost (not a handle), 'grab' on the node (control); E-dyn-ghost / a press on the ghost goes to the plot: b03 unchanged, a new band created there; E-dyn-fps / the E-fps line with 24 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms (draw() recorded)"
+ }
+]

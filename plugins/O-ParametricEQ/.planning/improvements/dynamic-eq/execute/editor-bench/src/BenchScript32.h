@@ -28,6 +28,9 @@ static const char* kBenchScript32 = R"JS(
   be.emitByBackend = function (eventId, str) {
     prevEmit.call(be, eventId, str);           // the page's listener runs inside
     if (eventId !== 'eqSections') return;
+    // dynamic-eq 5.3: Q.light skips the bench's own second JSON.parse of the
+    // payload (24 armed bands = ~100 KB a frame), so E-dyn-fps measures the page.
+    if (Q.light) { Q.eq.push({ idx: Q.eq.length, t: performance.now(), n: -1, bands: [] }); return; }
     let d = null;
     try { d = JSON.parse(str); } catch (e) {}
     const bands = d && Array.isArray(d.bands) ? d.bands : [];

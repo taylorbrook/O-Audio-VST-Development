@@ -41,6 +41,8 @@
 #include "BenchScript32.h"
 #include "BenchScript33.h"
 #include "BenchScript41.h"
+#include "BenchScript5.h"
+#include <set>
 #include <mutex>
 #include <chrono>
 #include <pthread/qos.h>
@@ -100,6 +102,7 @@ namespace
         bool sizeTest = true;
         bool live = false;
         bool no41 = false;
+        bool onlyDyn = false;        // dynamic-eq 5.3: --onlydyn runs the E-dyn-* rows alone (development, page mutants)
         bool only41 = false;         // PLAN-4.1: --only41 runs the 4.1 rows alone (development)           // PLAN-4.1: --no41 runs the 3.1 - 3.3 rows only
         bool diagAudio = false;      // PLAN-3.3 E-cycle-dbg: cycles >= 1 run with noise, Pre+Post and listen on
         juce::File out;
@@ -254,7 +257,7 @@ public:
         curIsA = false;
 
         opeq::bench::hooks().userScript = juce::String (kBenchScript) + juce::String (kBenchScript32) + juce::String (kBenchScript33)
-                                        + juce::String (kBenchScript41);
+                                        + juce::String (kBenchScript41) + juce::String (kBenchScript5);
         opeq::bench::hooks().onAnalyzerEmit = [this] (int tap, const juce::Array<int>& v) { onAnalyzerEmit (tap, v); };
         opeq::bench::hooks().onOutputLevel = [this] (const juce::Array<int>& v) { onOutputLevel (v); };
         opeq::bench::hooks().onReport = [this] (const juce::var& v, double t) { onBench (v, t); };
@@ -277,6 +280,7 @@ public:
     ~Driver() override
     {
         stopTimer();
+        ampLfo.stop();
         feeder.stop();
         opeq::bench::hooks().onAnalyzerEmit = nullptr;
         opeq::bench::hooks().onOutputLevel = nullptr;
@@ -532,6 +536,15 @@ private:
     {
         steps.push_back (sleep (300.0));
 
+        if (cfg.onlyDyn)
+        {
+            addTests5();
+            steps.push_back ([this] { bench ("console", {}); return true; });
+            steps.push_back (waitFor ("console", 3000.0));
+            steps.push_back ([this] { if (events.count ("console")) setRow ("consoleAfterTests", events["console"].second); return true; });
+            return;
+        }
+
         if (cfg.only41)   // PLAN-4.1 development / quick mutant check: the 4.1 rows alone
         {
             addTests41();
@@ -625,6 +638,7 @@ private:
         addTests32();
         addTests33();
         if (! cfg.no41) addTests41();
+        addTests5();   // dynamic-eq 5.3 + W5 polish
 
         steps.push_back ([this] { bench ("console", {}); return true; });
         steps.push_back (waitFor ("console", 3000.0));
@@ -1290,6 +1304,7 @@ private:
    #include "Rows32.inc"
    #include "Rows33.inc"
    #include "Rows41.inc"
+   #include "Rows5.inc"
 
     void timerCallback() override
     {
@@ -1387,6 +1402,7 @@ public:
             else if (a == "--live")    c.live = true;
             else if (a == "--no41")    c.no41 = true;
             else if (a == "--only41")  c.only41 = true;
+            else if (a == "--onlydyn") c.onlyDyn = true;
             else if (a == "--diag-audio") { c.diagAudio = true; c.tests = false; }
             else if (a == "--out")    { c.out = juce::File (next); ++i; }
         }

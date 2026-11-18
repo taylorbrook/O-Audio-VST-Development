@@ -660,3 +660,115 @@ Run 2026-11-17 on HEAD `9a0e2db1` (fca2c618 + other sessions' commits, no O-Para
 ### Not done here (by scope)
 
 4.3 (G9 live / span + control 7), 5.3 (E-dyn-* rows, 4 page mutants), Wave 6 (glossary, fr review, zh bodies, three i18n states appended last, overrides regen).
+
+## Wave 5 polish + 4.3 + 5.3
+
+Run 2026-11-17 on HEAD `4754ea0c` (tree moved to `9dc68876` mid-run: other sessions' commits, no O-ParametricEQ path). Page + harness + bench only; no C++ audio or editor change. Evidence: `execute/w5b/` (logs, `screens/`, `bench/`, `tools/shoot.js`, `run-mutants5.py`, `mutants5-results.json`).
+
+### Taylor calls (W5)
+
+Polish picks, 2026-11-17 (all four, from "Visual notes for Taylor" above):
+
+1. **Separate the selected rings.** The dyn ring on a SELECTED dynamic node sits at r + 5.5 (17 px), 2.5 px outside the ink selection ring (r + 3); r + 4.5 otherwise (`DYN_RING_SEL_PX` / `DYN_RING_PX`).
+2. **A thin static line.** A band drawing a live curve also strokes its static response: band pigment, alpha **0.45**, 1 px, solid, under the live line. On the paper that is 1.80 - 2.22 : 1 over the 8 pigments, against 2.72 - 4.05 : 1 for the live line (alpha 0.72), so it reads and stays subordinate. It reuses the cached static y array (below), so it costs one stroke.
+3. **The dyn ring draws above the listen halo.** Paint order halo -> selection ring -> dyn ring -> node, and on a dynamic band the halo is clipped (even-odd) out of the ring's annulus, dr +- 1 px (the 1 px ring plus 0.5 px each side). The ring reads crisp where the halo (r + 5 +- 2) crosses it; the halo stays visible everywhere else (4-phase crops, `screens/crop-*-b1-f*.png`), and nothing under them is knocked out. **Deviation (flagged):** under reduced motion the halo is static at r + 5, which the r + 4.5 / r + 5.5 ring covered almost entirely (the listen state was invisible on a dynamic node); the static halo now sits at dr + 2.5 on a dynamic band (r + 5 otherwise, unchanged).
+4. **A ghost node at the live gain.** Hollow r 4.5 circle (node r 10 / 11.5), pigment alpha 0.9, 1.25 px, at (node frequency, gain x scale + liveDb), clamped to the plot like the node, shown only while |liveDb| >= 0.1 (`ghostPos`, `drawGhost`, drawn in a pass under every node). Interpretation: "static gain + liveDb" in nodePos's convention, so a Bell's ghost is exactly the live curve's peak (bench: 0.00 px), and a shelf's / tilt's sits at the live plateau gain, as the node sits at the static one (it floats off the curve's f0 point there, like the node; screens: band 2 High Shelf). `hitNode` never reads it: hover on it stays 'crosshair', a press goes to the plot.
+
+### Frame cost
+
+- **Response y cache** (`ysCached`): the static and span y arrays are kept while the response object (respCached), the dB range and the plot / canvas height are unchanged; the band line reuses the static array when there is no live response, and the static line and the span's upper edge share it. Live y is mapped fresh.
+- Headless (`w5/tools/fps.js`, 1600 x 1000, 24 x 8 sections, 60 Hz packets, 5 s): callback median / p99 **static 0.8 - 0.9 / 1.0 - 1.1 ms, dyn (24 armed, live moving) 2.2 - 2.5 / 2.9 - 3.0 ms** (W5: 1.0 / 1.3 and 2.1 - 2.2 / 3.1 - 3.7). Frame rate identical (281 - 287 frames / 5 s).
+- Real WKWebView, **E-fps (3.3 row) unchanged: rAF 17.0 / 20.0 ms, draw() 8 / 9 ms** (W5: 17.0 / 19.0, 8 / 9); E-draw 7 / 9 ms.
+- **E-dyn-fps FAILS the E-fps line** (open, below).
+
+### Task 4.3: G9 (b) live / span + control 7
+
+- `--dump-g9` also writes **45 armed draws** `dNNN.json` (render harness `g9DynDump`, after the DM rows): per rate 8 stereo + 1 mono g9Draw configurations, ~75 % of the enabled gain-type bands armed (range +-2 ... 24, threshold -54 ... -24, Auto 1 in 4, attack 1 - 20 ms, release 20 - 300 ms), 0.6 s of independent L / R noise in 512 blocks, then a fresh DisplayModel poll. `cpp` = composeFromPackets over the live-substituted designs; `cppSpan` / `cppLive` = each band's span / live design on the unit circle. The 260 s / m draws are unchanged.
+- `g9b.mjs`: the composite through the lifted `composeSum` with draw()'s live map (armed `dyn` + `liveSections`), and each span / live response through the lifted `evalBand`, at 0.01 dB and XR-g9's floors (per band: within 80 dB of its own maximum, >= -120 dB).
+
+| Check | Result |
+|---|---|
+| static draws (unchanged) | worst 1.37e-8 dB, 148 956 points; controls 1 - 6 as before |
+| dynamic composite | **worst 2.9e-8 dB** over 23 303 points, 0 NaN |
+| span responses | **6.0e-10 dB** over 42 918 points (208 bands) |
+| live responses | **1.4e-10 dB** over 36 735 points (178 bands) |
+| vacuity | 45 draws, every rate + mono; 178 live / 208 span bands; largest \|liveDb\| 23.4 dB |
+| **control 7** (composite from static while live packets exist) | **misses by 65.3 dB** (> 0.05) |
+
+`tests/g9b/run.sh`: **G9 (b) PASS** (README updated).
+
+### Task 5.3: editor bench rows
+
+`editor-bench/src/Rows5.inc` + `BenchScript5.h` (+ `verdict5.py`; `--onlydyn` runs them alone). The page's module scope is closed, so the rows read what draw() PAINTS: a paint log of `#curve` (paths, arcs, clips, stroke / fill state, op order), installed only while a log runs (wrapping moveTo / lineTo for the whole session cost every point and would charge the bench to E-fps). Scene: b03 Bell 1 kHz +3 range -12 thr -20 (a -6 dBFS 1 kHz sine holds it at -12), b05 Bell 4 kHz unarmed, b07 High Shelf 8 kHz armed but idle (liveDb 0).
+
+| Row | Release `rel-1` |
+|---|---|
+| E-dyn-ring | PASS 4 / 4: b03 one solid ring r 14.5; b07 one dashed r 14.5; b05 none |
+| E-dyn-sel (polish 1) | PASS 2 / 2: selected b03 node 11.5, selection ring 14.5, dyn ring **17.0 (gap 2.5 px)**; b07 14.5 |
+| E-dyn-static (polish 2) | PASS 4 / 4: static line y 175.589 vs 175.590 wanted, live 222.635 vs 222.632; under the live line; none on b05 / b07 |
+| E-dyn-ghost (polish 4) | PASS 6 / 6: ghost (478.59, 240.15) = wanted (gain + liveDb) = live response at f0, 70 px from the node, under it; none on b05 / b07; hover 'crosshair' (node 'grab'); a press on it creates a band at the plot, b03 unchanged |
+| E-dyn-halo (polish 3) | PASS 3 / 3: halo op 60 < ring op 62; halo clip even-odd, rect + radii 18 / 16 around the ring at 17 |
+| E-dyn-live | PASS 3 / 3: composite at f0 241.748 vs 241.748 (static 171.5); C++ emits b03 129 in 2.8 s, median 16.3 ms; 180 draws / 3 s, live line in 180, y moved on 127 of 131 b03 packets, over 43.9 px |
+| E-dyn-off | PASS 8 / 8 (row 2 visible in all; gainless hatched, aria-disabled, em dash) |
+| E-dyn-auto | PASS 5 / 5: page = host ("-24.0 dB" / "+6.0 dB rel"), the unit's label binding follows Auto, and survives a language re-apply both ways (read synchronously after the apply too) |
+| **E-dyn-fps** | **FAIL 1 / 2**: rAF median **18** / p99 **42** ms (line 17.5 / 25), draw() 9 / 35; liveness PASS (24 bands re-sent, emits median 16.4 ms). Unarmed reference, same scene and drag: 17 / 18 ms, draw() 3 / 5 |
+
+- 3.3 / 4.1 / 4.2 rows: **ALL-PASS** Release and Debug (`verdict33.py` now leaves the E-dyn-* failedChecks to verdict5, as it does the 4.1 rows). Debug `--live`: **0 assertions, 0 leak lines**; its E-dyn rows as Release, E-dyn-fps 20 / 34 ms. Lockstate 0 before, 0 after.
+- `BenchScript32.h`: `Q.light` skips the bench's own second JSON.parse of each eqSections payload during E-dyn-fps (~100 KB a frame with 24 armed bands). It did not move the numbers.
+
+### Page mutants (`w5b/run-mutants5.py`, `--onlydyn`, scratch Source copy, lockstate gated)
+
+| Id | Mutant | Row | Caught |
+|---|---|---|---|
+| M1 | ring on unarmed (bandDyn reports every band armed, idle) | E-dyn-ring | yes |
+| M2 | static composite with live present (composeSum without the live map) | E-dyn-live | yes |
+| M3 | row 2 hidden instead of disabled on gainless types | E-dyn-off | yes |
+| M4 | suffix stale (paintUnit keeps the 'unit.dbRel' binding after Auto off) | E-dyn-auto | yes (after the row was tightened: the first version read the text a frame after the re-apply, when render() had already repainted "dB", and missed it) |
+| P1 | selected dyn ring at r + 4.5 | E-dyn-sel | yes |
+| P2 | no static line | E-dyn-static | yes |
+| P3 | halo painted after (above) the ring, unclipped | E-dyn-halo | yes |
+| P4 | ghost is a handle (hitNode reads ghostPos) | E-dyn-ghost | yes |
+| P4b | ghost at the static gain | E-dyn-ghost | yes |
+
+**9 / 9 caught.** The control passes every E-dyn row except E-dyn-fps. The W5 page at HEAD (reference run) fails E-dyn-sel / -static / -ghost / -halo (the polish rows), as it should.
+
+### Open: E-dyn-fps, Taylor call
+
+24 armed 96 dB/oct bands (Bell / shelves / Tilt, placements L / R / M / S) all moving, Pre+Post on noise, 1600 x 1000, the 3.3 node drag:
+
+| Run | rAF median / p99 | draw() median / p99 |
+|---|---|---|
+| unarmed reference, same scene | 17 / 18 - 21 ms | 3 - 7 / 5 - 9 |
+| W5 page at HEAD (no polish) | 22 / 26 - 29 | 12 - 13 / 13 - 15 |
+| this page, `--onlydyn` runs | 20 - 24 / 27 - 31 | 12 - 14 / 13 - 16 |
+| this page, full Release run | 18 / 42 | 9 / 35 |
+
+- The polish costs about 1 ms of draw() at most; the W5 dynamics themselves miss the line. The W5 headless reading (Chromium, 2.1 ms) did not predict WKWebView.
+- WKWebView probes (one piece removed each): span fill -1 ms, static line -0 to 1, wash -0 to 1, live evaluation -1, span + static -2. JS maths is not the cost (the y cache moved nothing); the extra time is spread over the per-band paths and the per-frame packet size (24 bands x 3 designs each tick, the unarmed reference re-sends only band 12).
+- Options: (i) accept the stress case and gate E-dyn-fps at "unchanged vs the W5 reference"; (ii) a coarser grid for the live / span / static paths of dynamic bands (4 px instead of 2; visual change); (iii) re-send live designs at 30 Hz from the editor when more than N bands are moving (C++ editor change). Not changed here.
+
+### Gates (`w5b/`)
+
+| Check | Result |
+|---|---|
+| render default / `--long` | **229 / 0**, 229 / 0 |
+| designer | 150 / 0 / 18 |
+| I1 | `sessions.sha` byte-identical to `w5/`; sessions 16 / 16 vs 0.5.0; N1e HASH `6274ff9b5b0e488a`; params dump = golden |
+| G9 (b) | **PASS** incl. control 7 (`tests/g9b/run.sh`) |
+| check-i18n | ALL CHECKS PASS (49) |
+| fr-lint / zh-lint | CLEAN / 0 findings |
+| check-ui-labels | ALL CHECKS PASSED |
+| boot-all-uis `--strict-tips` | rc 0; O-ParametricEQ line identical to W5 (aria 34, i18n 37) |
+| PN1 | PASS |
+| screenshots | `w5b/screens/`: 960 x 600 and 800 x 500, en, `sel` (b1 selected + listened), `unsel` (b1 listened, b4 selected), both with reduced motion (`-rm`), + 4x crops (`crop-*`, the halo at 4 phases); overflow 0, no page errors; each looked at |
+
+### Visual notes for Taylor
+
+1. A shelf's ghost sits at the live plateau gain, not on the curve at f0 (the node convention): band 2 High Shelf +3.4 live floats ~1.7 dB above its curve at 6.5 kHz.
+2. On a 0 dB band the static line lies on the 0 dB grid line and does not show (intended).
+3. The animated halo is cut where it crosses the ring; at the crossing phase it reads as passing under the ring (crops f0 - f3).
+4. Reduced-motion halo moved outside the ring on dynamic bands (deviation in call 3).
+
+### Not done here (by scope)
+
+Wave 6 (glossary, fr review, zh bodies, three i18n states, overrides regen) and later.

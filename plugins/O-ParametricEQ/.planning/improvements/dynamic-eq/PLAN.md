@@ -205,7 +205,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 
 #### Task 4.3: G9 (b) extension
 **Outcome:** `--dump-g9` also dumps live and span packets with the C++ closed form. `g9b.mjs` scores them at 0.01 dB. New control 7: "composite drawn from static when a live packet exists" must miss by > 0.05 dB.
-**Verification:** [ ] `tests/g9b/run.sh` PASS and 7 / 7 controls (plus the existing ones).
+**Verification:** [x] `tests/g9b/run.sh` PASS and 7 / 7 controls (plus the existing ones) (45 armed draws `dNNN.json`; composite / span / live worst 2.9e-8 / 6.0e-10 / 1.4e-10 dB; control 7 misses by 65.3 dB; execute/w5b/).
 **Dependencies:** 4.1, 5.2 (the page evaluator path) · **Effort:** Medium
 
 ---
@@ -242,7 +242,7 @@ Settled in research and not reopened: no lookahead (latency stays 0); Gain Scale
 - **E-dyn-fps:** 24 armed bands moving ≥ the E-fps line.
 
 Add 4 page mutants (ring on unarmed, static composite with live present, row hidden instead of disabled, suffix stale).
-**Verification:** [ ] Release + Debug ALL-PASS, mutants caught. Lockstate checked first (`pattern_locked_screen_throttles_wkwebview_bench`).
+**Verification:** [ ] Release + Debug ALL-PASS, mutants caught. Lockstate checked first (`pattern_locked_screen_throttles_wkwebview_bench`). Status (execute/w5b/): every row ALL-PASS (+ 4 polish rows E-dyn-sel / -static / -ghost / -halo) EXCEPT **E-dyn-fps** (rAF median 18-24 ms vs 17.5; the same scene unarmed reads 17 ms; the W5 page at HEAD fails it too): open, Taylor call. Mutants 9 / 9 caught (PLAN's 4 + P1 - P4 + P4b); Debug 0 assertions, 0 leaks; lockstate 0 / 0.
 **Dependencies:** 5.1, 5.2 · **Effort:** Medium
 
 ---

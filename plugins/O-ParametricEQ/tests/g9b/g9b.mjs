@@ -32,6 +32,20 @@
 //     placement, while the 0.7.0 composeSum (composeSum-0.7.0.js) fed the same
 //     stub misses by > 0.05 dB, (6) the `active` filter removed.
 //
+// Dynamic draws (dynamic-eq Task 4.3): the dump also holds 45 dNNN.json (per
+// rate 8 stereo + 1 mono, armed bands driven by noise; render harness
+// g9DynDump). For those, at the same floors and 0.01 dB:
+//   - the composite: the lifted composeSum with draw()'s live map (every band
+//     whose packet has `dyn.armed` and `liveSections` enters at its live
+//     response) against `cpp`, composeFromPackets over the live designs;
+//   - each armed band's span response (spanSections / spanOnePoles through the
+//     lifted evalBand) against `cppSpan`, and each live response against
+//     `cppLive` (per band: within 80 dB of its own maximum, >= -120 dB);
+//   - vacuity: 45 draws, every rate and the mono set, >= 40 live and >= 40 span
+//     bands, a live offset of >= 3 dB somewhere;
+//   - control 7: the composite drawn from static (composeSum without the live
+//     map) while live packets exist misses `cpp` by > 0.05 dB.
+//
 // Exit 0 PASS, 1 FAIL, 2 usage / input error.
 
 import fs from 'node:fs';
@@ -139,8 +153,20 @@ function run(d, variant, opts = {}) {
         bands.push(b);
     }
     if (opts.order) bands = opts.order(bands, bandPackets);
+    // draw()'s live map: armed bands whose packet carries live sections.
+    let live;
+    if (opts.live) {
+        live = new Map();
+        for (const b of bands) {
+            const pk = bandPackets[b];
+            if (!(pk && pk.dyn && pk.dyn.armed && Array.isArray(pk.liveSections))) continue;
+            const L = { re: new Float64Array(n), im: new Float64Array(n) };
+            P.evalBand({ sections: pk.liveSections, onePoles: pk.liveOnePoles }, d.grid, L.re, L.im);
+            live.set(b, L);
+        }
+    }
     const views = d.stereo ? 4 : 1, out = [];
-    for (let v = 0; v < views; v++) out.push(P.composeSum(bands, responses, n, v));
+    for (let v = 0; v < views; v++) out.push(live ? P.composeSum(bands, responses, n, v, live) : P.composeSum(bands, responses, n, v));
     return out;
 }
 
@@ -229,6 +255,58 @@ for (const [name, set, variant, opts] of controls) {
     const before = score(mono, 'old070', { activeOnly: true });
     check(before.worst > CONTROL_DB,
         `control 5b: the 0.7.0 composeSum fed the same relay placements misses by ${before.worst.toFixed(3)} dB > ${CONTROL_DB} dB (${before.at})`);
+}
+
+// ── Dynamic draws (Task 4.3) ────────────────────────────────────────────────
+{
+    const dfiles = fs.existsSync(dumpDir) ? fs.readdirSync(dumpDir).filter((f) => /^d\d{3}\.json$/.test(f)).sort() : [];
+    const dyn = dfiles.map((f) => ({ name: f, ...JSON.parse(fs.readFileSync(path.join(dumpDir, f), 'utf8')) }));
+    console.log(`G9 (b) dynamic: ${dyn.length} armed draws`);
+    check(dyn.length === 45, `vacuity: 45 dynamic draws in the dump (found ${dyn.length})`);
+    check(RATES.every((r) => dyn.some((d) => d.header.sampleRate === r)), 'vacuity: every rate has dynamic draws');
+    check(dyn.some((d) => !d.stereo), 'vacuity: the mono set has dynamic draws');
+
+    const comp = score(dyn, 'ship', { live: true });
+    check(comp.worst <= GATE_DB, `G9 (b) dynamic composite (live map) worst ${comp.worst.toExponential(3)} dB <= ${GATE_DB} dB over ${comp.scored} points (${comp.at})`);
+    check(comp.nan === 0, `dynamic composite: no NaN below Nyquist (${comp.nan})`);
+
+    // Per band: the page's evalBand on the span / live arrays against the C++ design.
+    const P = variants.ship({ bandPackets: [], relay: () => 0 });
+    let nLive = 0, nSpan = 0, maxLive = 0;
+    const per = { span: { worst: 0, scored: 0, nan: 0, at: '' }, live: { worst: 0, scored: 0, nan: 0, at: '' } };
+    for (const d of dyn) {
+        P.setRate(d.header.sampleRate);
+        const n = d.grid.length;
+        for (const pk of d.packets) {
+            const b = String(pk.band + 1);
+            if (pk.dyn) maxLive = Math.max(maxLive, Math.abs(Number(pk.dyn.liveDb)));
+            for (const [kind, secs, ops, ref] of [['span', pk.spanSections, pk.spanOnePoles, d.cppSpan[b]],
+                                                  ['live', pk.liveSections, pk.liveOnePoles, d.cppLive[b]]]) {
+                if (!Array.isArray(secs)) { if (ref) per[kind].nan++; continue; }
+                if (!ref) { per[kind].nan++; continue; }
+                kind === 'span' ? nSpan++ : nLive++;
+                const R = { re: new Float64Array(n), im: new Float64Array(n) };
+                P.evalBand({ sections: secs, onePoles: ops }, d.grid, R.re, R.im);
+                const c = ref.map((z) => cppDb(z[0], z[1])), top = Math.max(...c);
+                for (let i = 0; i < n; i++) {
+                    const a = P.magDb(R.re[i], R.im[i]);
+                    if (Number.isNaN(a)) { per[kind].nan++; continue; }
+                    if (c[i] < top - 80 || c[i] < -120) continue;
+                    const e = Math.abs(a - c[i]);
+                    per[kind].scored++;
+                    if (e > per[kind].worst) { per[kind].worst = e; per[kind].at = `${d.name} band ${b} ${d.grid[i].toFixed(3)} Hz: C++ ${c[i].toFixed(4)}, page ${a.toFixed(4)}`; }
+                }
+            }
+        }
+    }
+    check(nLive >= 40 && nSpan >= 40, `vacuity: ${nLive} live and ${nSpan} span bands (>= 40 each)`);
+    check(maxLive >= 3, `vacuity: largest |liveDb| ${maxLive.toFixed(2)} dB >= 3 dB`);
+    for (const kind of ['span', 'live'])
+        check(per[kind].worst <= GATE_DB && per[kind].nan === 0 && per[kind].scored > 10000,
+              `G9 (b) ${kind} responses worst ${per[kind].worst.toExponential(3)} dB <= ${GATE_DB} dB over ${per[kind].scored} points, ${per[kind].nan} mismatched / NaN (${per[kind].at})`);
+
+    const c7 = score(dyn, 'ship', {});
+    check(c7.worst > CONTROL_DB, `control 7 the composite drawn from static while live packets exist: worst ${c7.worst.toFixed(3)} dB > ${CONTROL_DB} dB (${c7.scored} points)`);
 }
 
 console.log(failures.length ? `\nG9 (b) FAIL (${failures.length})` : '\nG9 (b) PASS');

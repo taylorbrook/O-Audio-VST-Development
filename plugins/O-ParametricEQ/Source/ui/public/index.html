@@ -710,7 +710,16 @@ const DYN_TOGGLES  = ['dyn_auto'];                                              
 // Auto threshold On reads the threshold relative to the band's average:
 // shown = raw + 30 ("rel"), as the host text does (ParamText.h dynThreshold).
 const DYN_REL_OFFSET_DB = 30;
-const DYN_RING_LIVE_DB  = 0.1;    // node ring solid at |liveDb| >= this, dashed below
+const DYN_RING_LIVE_DB  = 0.1;    // node ring solid at |liveDb| >= this, dashed below; the ghost shows from here
+// W5 polish (Taylor, 2026-11-17). The dyn ring sits at r + 4.5, and at r + 5.5
+// on the SELECTED node, clear of the ink selection ring (r + 3, 1.2 px). The
+// static curve of a band playing a live response is a faint 1 px pigment line:
+// alpha 0.45 is 1.80 - 2.22 : 1 on the paper over the 8 pigments, against
+// 2.72 - 4.05 : 1 for the live line (0.72). The live-gain ghost is a hollow
+// r 4.5 marker (the node is r 10 / 11.5), never a handle.
+const DYN_RING_PX = 4.5, DYN_RING_SEL_PX = 5.5;
+const DYN_STATIC_LINE_ALPHA = 0.45;
+const DYN_GHOST_R = 4.5;
 
 const MINUS = '−';
 
@@ -799,6 +808,7 @@ let displaySampleRate = 0;        // from eqSections; 0 = no curve data yet
 // sections move: its static and span curves are then reused. The live curve is
 // never cached (it misses every frame, and caching it measured slower).
 const respCache = new Map();
+const yCache = new Map();                          // ysCached: response y arrays by kind + band
 let analyzerPre = null, analyzerPost = null;         // 256 dBFS points (span p: 10 x 3000^(p/256) Hz), NaN above Nyquist
 let renderQueued = false;
 let pulseRaf = 0;
@@ -1696,6 +1706,19 @@ function respCached(b, kind, sections, onePoles, freqs) {
     return R;
 }
 
+// The y of a cached response (respCached returns the same R object while it
+// is unchanged): kept while R, the dB range and the plot / canvas height are
+// the same. Static and span curves cost one log per point only when they
+// change; the live curve is mapped fresh. Read-only for callers.
+function ysCached(key, R, n, lim) {
+    const c = yCache.get(key);
+    if (c && c.R === R && c.range === ui.range && c.plotH === plotH && c.canvasH === canvasH && c.ys.length === n) return c.ys;
+    const ys = new Array(n);
+    for (let i = 0; i < n; i++) ys[i] = lim(gy(magDb(R.re[i], R.im[i])));
+    yCache.set(key, { R, range: ui.range, plotH, canvasH, ys });
+    return ys;
+}
+
 function magDb(re, im) {
     const m2 = re * re + im * im;
     if (Number.isNaN(m2)) return NaN;                 // above Nyquist: not drawn
@@ -1853,21 +1876,36 @@ function drawAnalyzer(cx) {
     if (ui.analyzer >= 2) drawAnalyzerTrace(cx, analyzerPost, 0.28, 0.40, false);
 }
 
+// Layers, bottom to top: the listen halo, the selection ring, the dyn ring, the
+// node. The halo (r + 5 +- 2) sweeps across the dyn ring's radius, so on a
+// dynamic band it is clipped out of the ring's own annulus (the 1 px ring plus
+// 0.5 px each side): the ring reads above the halo as it passes, the halo
+// stays visible everywhere else, and nothing under them is knocked out.
 function drawNode(cx, b, t) {
     const [x, y] = nodePos(b), c = pigment(b);
     const sel = b === ui.selected, hov = b === ui.hover, byp = bandBool(b, 'bypass'), r = sel ? 11.5 : 10;
+    const dyn = bandDyn(b), dr = r + (sel ? DYN_RING_SEL_PX : DYN_RING_PX);
     if (ui.listen === b) {                      // listening: halo (static under reduced motion)
+        cx.save();
+        if (dyn) {                              // everything but the ring's annulus (even-odd)
+            cx.beginPath(); cx.rect(0, 0, canvasW, canvasH);
+            cx.arc(x, y, dr + 1, 0, 6.2832); cx.closePath();
+            cx.arc(x, y, dr - 1, 0, 6.2832); cx.closePath();
+            cx.clip('evenodd');
+        }
         cx.strokeStyle = rgba(c, 0.55); cx.lineWidth = 1.2;
-        const pr = r + 5 + (reducedMotion ? 0 : 2 * Math.sin(t * 5));
+        // Static (reduced motion): r + 5, or just outside a dyn ring, which
+        // would otherwise cover the whole of a still halo.
+        const pr = reducedMotion ? (dyn ? dr + 2.5 : r + 5) : r + 5 + 2 * Math.sin(t * 5);
         cx.beginPath(); cx.arc(x, y, pr, 0, 6.2832);
         if (reducedMotion) cx.setLineDash([2, 2]);
         cx.stroke(); cx.setLineDash([]);
+        cx.restore();
     }
     if (sel) { cx.strokeStyle = '#3C2F2F'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(x, y, r + 3, 0, 6.2832); cx.stroke(); }
-    const dyn = bandDyn(b);
     if (dyn) {                                  // dynamic band: pigment ring, solid while the offset moves the band
         cx.strokeStyle = c; cx.lineWidth = 1;
-        cx.beginPath(); cx.arc(x, y, r + 4.5, 0, 6.2832);
+        cx.beginPath(); cx.arc(x, y, dr, 0, 6.2832);
         if (!(Math.abs(dyn.liveDb) >= DYN_RING_LIVE_DB)) cx.setLineDash([2, 2]);
         cx.stroke(); cx.setLineDash([]);
     }
@@ -1901,6 +1939,27 @@ function bandDyn(b) {
     if (!d || !d.armed) return null;
     const live = Number(d.liveDb);
     return { armed: true, rangeDb: Number(d.rangeDb) || 0, liveDb: Number.isFinite(live) ? live : 0, auto: !!d.auto };
+}
+
+// The live-gain ghost: where the node would sit at the band's live offset,
+// i.e. the node's frequency and its gain + liveDb (nodePos's convention: a
+// Bell's ghost is the live curve's peak, a shelf's sits at the live plateau),
+// clamped to the plot like the node. Shown only while the offset moves the
+// band (|liveDb| >= DYN_RING_LIVE_DB). Drawn, never hit: hitNode reads
+// nodePos only, so a press on the ghost goes to whatever is under it.
+function ghostPos(b) {
+    const dyn = bandDyn(b);
+    if (!dyn || !(Math.abs(dyn.liveDb) >= DYN_RING_LIVE_DB) || !TYPE_HAS_GAIN[bandChoice(b, 'type')]) return null;
+    const x = fx(clamp(bandValue(b, 'freq'), AXIS_FMIN, AXIS_FMAX));
+    const y = clamp(gy(bandValue(b, 'gain') * gainScale() + dyn.liveDb), PLOT_MARGIN.t, PLOT_MARGIN.t + plotH);
+    return [x, y];
+}
+
+function drawGhost(cx, b) {
+    const p = ghostPos(b);
+    if (!p) return;
+    cx.strokeStyle = rgba(pigment(b), 0.9); cx.lineWidth = 1.25;
+    cx.beginPath(); cx.arc(p[0], p[1], DYN_GHOST_R, 0, 6.2832); cx.stroke();
 }
 
 // Hover / drag readout, clamped inside the plot. Numbers, units and channel
@@ -1985,13 +2044,12 @@ function draw() {
             if (!S) continue;
             const R = live.get(b) || S;           // the band curve plays the live response when there is one
             const c = pigment(b), sel = b === ui.selected, byp = bandBool(b, 'bypass');
-            const ys = new Array(n);
-            for (let i = 0; i < n; i++) ys[i] = lim(gy(magDb(R.re[i], R.im[i])));
+            const yS = ysCached('s' + b, S, n, lim);
+            let ys = yS;
+            if (R !== S) { ys = new Array(n); for (let i = 0; i < n; i++) ys[i] = lim(gy(magDb(R.re[i], R.im[i]))); }
             const SP = span.get(b);
             if (SP && !byp) {                   // span: static to static + range, pigment wash
-                const ya = new Array(n), yb = new Array(n);
-                for (let i = 0; i < n; i++) { ya[i] = lim(gy(magDb(S.re[i], S.im[i]))); yb[i] = lim(gy(magDb(SP.re[i], SP.im[i]))); }
-                if (traceBetween(cx, xs, ya, yb)) { cx.fillStyle = rgba(c, 0.10); cx.fill(); }
+                if (traceBetween(cx, xs, yS, ysCached('p' + b, SP, n, lim))) { cx.fillStyle = rgba(c, 0.10); cx.fill(); }
             }
             if (ui.listen === b) {
                 const xc = fx(clamp(bandValue(b, 'freq'), AXIS_FMIN, AXIS_FMAX));
@@ -2004,6 +2062,10 @@ function draw() {
                 const k = sel ? 1.5 : 1, g = cx.createLinearGradient(0, M.t, 0, M.t + plotH);
                 g.addColorStop(0, rgba(c, 0.27 * k)); g.addColorStop(0.5, rgba(c, 0.07 * k)); g.addColorStop(1, rgba(c, 0.27 * k));
                 if (tracePath(cx, xs, ys, y0)) { cx.fillStyle = g; cx.fill(); }
+            }
+            if (R !== S && !byp) {              // live response drawn: the static one as a faint 1 px line under it
+                tracePath(cx, xs, yS);
+                cx.strokeStyle = rgba(c, DYN_STATIC_LINE_ALPHA); cx.lineWidth = 1; cx.stroke();
             }
             tracePath(cx, xs, ys);
             cx.strokeStyle = rgba(c, byp ? 0.7 : sel ? 0.95 : 0.72); cx.lineWidth = sel ? 1.4 : 1;
@@ -2027,6 +2089,7 @@ function draw() {
     cx.restore();
 
     const order = bands.slice().sort((a, b) => (a === ui.selected) - (b === ui.selected));
+    for (const b of order) drawGhost(cx, b);   // under every node
     for (const b of order) drawNode(cx, b, t);
     const ro = ui.drag ? ui.drag.b : ui.hover;
     if (ro && bandOn(ro)) drawReadout(cx, ro);

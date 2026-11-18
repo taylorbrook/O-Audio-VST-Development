@@ -1,4 +1,5 @@
 #!/bin/bash
+# dynamic-eq 5.3: + the E-dyn-* rows (Rows5.inc, verdict5.py).
 # PLAN-4.2: copied from execute-4.1/editor-bench; + E-listen42 (verdict42.py), Shift-drags in E-listen33.
 # PLAN-4.1 T26: the 3.3 run, one Release process by default (RUNS=1: the 3.3 rows as
 # regression + the 4.1 rows, verdict33.py and verdict41.py on the same JSON), then
@@ -41,6 +42,6 @@ run dbg "$DBG" --cycles 10 --reps 2 --idle 2 --live
 echo "dbg assertions: $(grep -c 'JUCE Assertion' "$B/results/dbg.log")"
 echo "dbg leak lines: $(grep -ci 'leak' "$B/results/dbg.log")"
 for f in "$B"/results/rel-*.json; do
-  echo "== $(basename "$f"): 3.3 rows $(python3 "$B/verdict33.py" "$f" --quiet) | 4.1 rows $(python3 "$B/verdict41.py" "$f" --quiet) | 4.2 rows $(python3 "$B/verdict42.py" "$f" --quiet)"
+  echo "== $(basename "$f"): 3.3 rows $(python3 "$B/verdict33.py" "$f" --quiet) | 4.1 rows $(python3 "$B/verdict41.py" "$f" --quiet) | 4.2 rows $(python3 "$B/verdict42.py" "$f" --quiet) | 5.3 rows $(python3 "$B/verdict5.py" "$f" --quiet)"
 done
-echo "== dbg.json: 3.3 rows $(python3 "$B/verdict33.py" "$B/results/dbg.json" --quiet --live) | 4.1 rows $(python3 "$B/verdict41.py" "$B/results/dbg.json" --quiet) | 4.2 rows $(python3 "$B/verdict42.py" "$B/results/dbg.json" --quiet)"
+echo "== dbg.json: 3.3 rows $(python3 "$B/verdict33.py" "$B/results/dbg.json" --quiet --live) | 4.1 rows $(python3 "$B/verdict41.py" "$B/results/dbg.json" --quiet) | 4.2 rows $(python3 "$B/verdict42.py" "$B/results/dbg.json" --quiet) | 5.3 rows $(python3 "$B/verdict5.py" "$B/results/dbg.json" --quiet)"
