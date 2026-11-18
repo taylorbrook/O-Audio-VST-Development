@@ -11,8 +11,8 @@
       "suppressed": 0
     },
     "coeffs-make-rt": {
-      "matched": 52,
-      "reported": 52,
+      "matched": 22,
+      "reported": 22,
       "suppressed": 0
     },
     "dep-version-mismatch": {
@@ -138,14 +138,6 @@
       "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
       "path": "research/2d-vowel-morph-xy-pad.md",
       "rule": "juce-version-stale",
-      "severity": "warn"
-    },
-    {
-      "line": 697,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/2d-vowel-morph-xy-pad.md",
-      "rule": "coeffs-make-rt",
       "severity": "warn"
     },
     {
@@ -277,14 +269,6 @@
       "severity": "warn"
     },
     {
-      "line": 213,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/O-Contrabass-body-acoustics.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
       "line": 289,
       "memory": "critical_iir_filter_default_ctor_is_first_order",
       "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
@@ -295,18 +279,18 @@
     {
       "line": 359,
       "memory": "critical_iir_filter_default_ctor_is_first_order",
-      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
       "path": "research/O-Contrabass-body-acoustics.md",
       "rule": "iir-default-ctor",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 390,
       "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
       "path": "research/O-Contrabass-body-acoustics.md",
       "rule": "coeffs-make-rt",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 441,
@@ -319,18 +303,18 @@
     {
       "line": 448,
       "memory": "critical_iir_filter_default_ctor_is_first_order",
-      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
       "path": "research/O-Contrabass-body-acoustics.md",
       "rule": "iir-default-ctor",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 450,
       "memory": "critical_iir_filter_default_ctor_is_first_order",
-      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
       "path": "research/O-Contrabass-body-acoustics.md",
       "rule": "iir-default-ctor",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 1,
@@ -517,22 +501,6 @@
       "severity": "error"
     },
     {
-      "line": 637,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/bass-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 640,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/bass-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
       "line": 978,
       "memory": "pattern_oversampler_overruns_on_oversized_host_block",
       "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
@@ -571,22 +539,6 @@
       "path": "research/chorus-modulation-effects.md",
       "rule": "juce-version-stale",
       "severity": "warn"
-    },
-    {
-      "line": 789,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/chorus-modulation-effects.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 793,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/chorus-modulation-effects.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
     },
     {
       "line": 4,
@@ -642,70 +594,6 @@
       "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
       "path": "research/consonant-noise-synthesis.md",
       "rule": "juce-version-stale",
-      "severity": "warn"
-    },
-    {
-      "line": 785,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/consonant-noise-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 787,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/consonant-noise-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 789,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/consonant-noise-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 791,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/consonant-noise-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 797,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/consonant-noise-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 799,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/consonant-noise-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 801,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/consonant-noise-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 803,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/consonant-noise-synthesis.md",
-      "rule": "coeffs-make-rt",
       "severity": "warn"
     },
     {
@@ -823,10 +711,10 @@
     {
       "line": 1098,
       "memory": "critical_iir_filter_default_ctor_is_first_order",
-      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
       "path": "research/delay-effects-comprehensive-guide.md",
       "rule": "iir-default-ctor",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 1161,
@@ -947,22 +835,6 @@
       "path": "research/dynamics-processing-compression-limiting.md",
       "rule": "banner-mismatch",
       "severity": "error"
-    },
-    {
-      "line": 573,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/dynamics-processing-compression-limiting.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 585,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/dynamics-processing-compression-limiting.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
     },
     {
       "line": 623,
@@ -1167,10 +1039,10 @@
     {
       "line": 70,
       "memory": "critical_iir_filter_default_ctor_is_first_order",
-      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
       "path": "research/flute-waveguide-juce8-implementation.md",
       "rule": "iir-default-ctor",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 97,
@@ -1413,30 +1285,6 @@
       "severity": "warn"
     },
     {
-      "line": 770,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/glottal-pulse-modeling-deep-dive.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 774,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/glottal-pulse-modeling-deep-dive.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 1033,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/glottal-pulse-modeling-deep-dive.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
       "line": 1,
       "memory": null,
       "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
@@ -1531,30 +1379,6 @@
       "path": "research/mallet-percussion-physical-modeling.md",
       "rule": "banner-mismatch",
       "severity": "error"
-    },
-    {
-      "line": 450,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/mallet-percussion-physical-modeling.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 454,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/mallet-percussion-physical-modeling.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 727,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/mallet-percussion-physical-modeling.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
     },
     {
       "line": 943,
@@ -1655,10 +1479,10 @@
     {
       "line": 611,
       "memory": "critical_iir_filter_default_ctor_is_first_order",
-      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
       "path": "research/microtonality-implementation-juce.md",
       "rule": "iir-default-ctor",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 719,
@@ -1839,10 +1663,10 @@
     {
       "line": 693,
       "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
       "path": "research/parametric-eq-filter-design.md",
       "rule": "coeffs-make-rt",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 697,
@@ -2303,10 +2127,10 @@
     {
       "line": 854,
       "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
       "path": "research/stutter-effects/path-c-playhead-modulator.md",
       "rule": "coeffs-make-rt",
-      "severity": "info"
+      "severity": "warn"
     },
     {
       "line": 857,
@@ -2389,54 +2213,6 @@
       "severity": "warn"
     },
     {
-      "line": 428,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/tremolo-amplitude-modulation.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 430,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/tremolo-amplitude-modulation.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 686,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place (caveat nearby)",
-      "path": "research/tremolo-amplitude-modulation.md",
-      "rule": "coeffs-make-rt",
-      "severity": "info"
-    },
-    {
-      "line": 687,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/tremolo-amplitude-modulation.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 688,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/tremolo-amplitude-modulation.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 689,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/tremolo-amplitude-modulation.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
       "line": 1,
       "memory": null,
       "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
@@ -2474,22 +2250,6 @@
       "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
       "path": "research/vocal-formant-synthesis.md",
       "rule": "juce-version-stale",
-      "severity": "warn"
-    },
-    {
-      "line": 849,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/vocal-formant-synthesis.md",
-      "rule": "coeffs-make-rt",
-      "severity": "warn"
-    },
-    {
-      "line": 970,
-      "memory": "pattern_arraycoefficients_rt_safe_iir",
-      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
-      "path": "research/vocal-formant-synthesis.md",
-      "rule": "coeffs-make-rt",
       "severity": "warn"
     },
     {
@@ -2583,12 +2343,12 @@
   ],
   "summary": {
     "errors": 42,
-    "infos": 27,
+    "infos": 5,
     "juce_pin": "8.0.15",
     "memory_dir": "present",
     "pins_unresolved": 0,
     "suppressed": 0,
-    "warnings": 240
+    "warnings": 232
   },
   "suppressed": [],
   "version": 1
