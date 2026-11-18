@@ -15,6 +15,13 @@
 #   message    finding text printed after the rule id
 #   memory     optional memory slug appended as "(memory: <slug>)"; omit when none
 #   hub        optional hub id; the rule's reserved anchor is <hub prefix><id>
+#   audit      optional tag. category-1 marks the audit Category 1 rules that
+#              tests/test-research-lint-fixture-commit.sh proves on fixture
+#              commit 8f348be1 (LINT-01 / SC2): lint count == independent
+#              git grep -P, every audit row in
+#              fixtures/research-lint-known-positives.txt reported. Their
+#              patterns must therefore be valid in both Python re and PCRE
+#              (no possessive quantifiers, no \Z).
 #   patterns   list of Python regexes (single-quoted YAML strings), compiled with
 #              re.ASCII and searched against html.unescape(line) for every body
 #              line (frontmatter is never linted). Two matches on one line give
@@ -172,17 +179,35 @@ rules:
   - id: latency-override
     kind: pattern
     severity: error
+    audit: category-1
     hub: rt
     message: "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()"
     patterns:
+      # the override itself, on one line
       - 'getLatencySamples\(\)\s*(const\s*)?(noexcept\s*)?override'
+      # a definition at line start: a hiding definition, or one whose
+      # const / override qualifier sits on the next line
+      - '^\s*(virtual\s+)?int\s+getLatencySamples\s*\(\s*\)'
+      # backticked prose instructing an override or reporting through it
+      - '([Oo]verrid(e|es|ing)|[Ii]mplement(s|ing)?|[Rr]eport[^.`]*\bvia)\s+`(juce::AudioProcessor::)?getLatencySamples\s*\(\s*\)`'
     samples:
       bad:
         - |
           ```cpp
           int getLatencySamples() const override { return 64; }
           ```
+        - |
+          ```cpp
+          int getLatencySamples() const
+              override { return fftSize; }
+          ```
+        - |
+          - **Report to host**: Override `getLatencySamples()` to return `fftSize`
+        - |
+          **Latency:** Minimum latency = FFT size samples. Report to host via `getLatencySamples()`.
       good:
+        - |
+          In JUCE 8, `getLatencySamples()` is non-virtual. Use `setLatencySamples()` in `prepareToPlay()`.
         - |
           ```cpp
           void prepareToPlay (double sampleRate, int samplesPerBlock) override
@@ -194,6 +219,32 @@ rules:
           > **Corrected 2026-11-17** — quoted int getLatencySamples() const override was removed. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
           ```cpp
           void prepareToPlay (double, int) override { setLatencySamples (64); }
+          ```
+
+  - id: drywet-default-ctor
+    kind: pattern
+    severity: error
+    audit: category-1
+    hub: rt
+    memory: critical_default_drywetmixer_ignores_setwetlatency
+    message: "default-constructed DryWetMixer (juce_DryWetMixer.h:68) has no wet-latency buffer, so setWetLatency() does nothing; construct it with DryWetMixer(int maximumWetLatencyInSamples) (:71)"
+    patterns:
+      # a member or local declared with no constructor argument (or with {})
+      - 'DryWetMixer<[^>]+>\s+\w+\s*(\{\s*\}\s*)?;'
+    samples:
+      bad:
+        - |
+          ```cpp
+          juce::dsp::DryWetMixer<float> mixer;
+          ```
+        - |
+          ```cpp
+          juce::dsp::DryWetMixer<float> dryWetMixer {};
+          ```
+      good:
+        - |
+          ```cpp
+          juce::dsp::DryWetMixer<float> mixer { 4096 };   // maximumWetLatencyInSamples
           ```
 
   - id: suppression-missing-reason

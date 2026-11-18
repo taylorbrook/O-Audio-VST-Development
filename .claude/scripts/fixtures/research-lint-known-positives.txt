@@ -1,0 +1,38 @@
+# research-lint known positives on fixture commit 8f348be1 (LINT-01 / SC2)
+#
+# Purpose: every row of the 2026-11-17 audit's Category 1 table
+# (.planning/research/AUDIT-2026-11-17.md), re-verified on fixture commit
+# 8f348be1, the milestone-start tree that still holds the positives. Phases
+# 29+ remove them; tests/test-research-lint-fixture-commit.sh re-runs this
+# proof so a zero on a later tree is trusted only because these rows fired
+# here.
+#
+# Format: one row per line, five tab-separated columns
+#   status  rule  path  line  token-or-reason
+# status
+#   confirmed     the audit's line holds the defect token at 8f348be1
+#   changed       the defect is real, on a nearby line; `line` is the real
+#                 8f348be1 line (the audit cited a range or an offset line)
+#   refuted       no defect of this rule at that place; column 5 says why
+#   not-lintable  the defect is real but no line regex can see it; column 5
+#                 says why and who fixes it
+# For confirmed / changed rows the test asserts that column 5 (a literal
+# substring) sits on line `line` of `git show 8f348be1:<path>` and that the
+# lint reports <path>:<line> under <rule>. For refuted / not-lintable rows,
+# `line` is the audit's line (or - when the audit gave none).
+#
+# Rows are re-verified by token, never by line number on HEAD: line numbers
+# refer to 8f348be1 only. Do not "fix" a row because HEAD moved.
+
+confirmed	latency-override	research/delay-effects-comprehensive-guide.md	1327	getLatencySamples() const override
+confirmed	latency-override	research/fft-artifact-prevention.md	599	getLatencySamples() const override
+confirmed	latency-override	research/fft-artifact-prevention.md	605	getLatencySamples() const override
+confirmed	latency-override	research/fft-processing-best-practices.md	303	getLatencySamples() override
+confirmed	latency-override	research/fft-processing-best-practices.md	615	getLatencySamples() override
+confirmed	latency-override	research/fft-processing-best-practices.md	299	Override `getLatencySamples()`
+confirmed	latency-override	research/spectral-sequencer-research.md	374	via `getLatencySamples()`
+confirmed	latency-override	research/spectral-sequencer-research.md	544	getLatencySamples() const override
+confirmed	drywet-default-ctor	research/delay-effects-comprehensive-guide.md	1097	DryWetMixer<float> dryWetMixer;
+confirmed	drywet-default-ctor	research/delay-effects-comprehensive-guide.md	1161	DryWetMixer<float> mixer;
+confirmed	drywet-default-ctor	research/delay-effects-comprehensive-guide.md	1207	DryWetMixer<float> mixer;
+confirmed	drywet-default-ctor	research/reverb-comprehensive-research.md	661	DryWetMixer<float> dryWetMixer;
