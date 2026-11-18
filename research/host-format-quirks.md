@@ -16,6 +16,8 @@ keywords:
   - keyswitch
   - au-cache
 summary: "Canonical record of host and plugin-format behaviour the suite depends on: Logic surround formats and 7.1 channel order, AU sidechain and bypass behaviour, Logic's per-version I/O cache, Dorico keyswitches, Note Expression and Playback Templates, VST3 nested parameter writes, and the macOS AU cache. Projected from memory and shipped code, with no new host testing."
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 stages: [1, 2, 4]
 agents: [dsp, build]
 status: current
@@ -28,11 +30,15 @@ status: current
 - Logic's 7.1 physical output order is not JUCE's buffer order; keep an identity speaker-to-buffer map and never assert a 1..8 ping order. See [host-logic-7-1-device-order](#host-logic-7-1-device-order).
 - An AU host hands an unrouted sidechain bus silence with the bus enabled; decide external keying on signal presence, not bus state. See [host-au-unrouted-sidechain-silence](#host-au-unrouted-sidechain-silence).
 - JUCE's base bypass passes a sidechain that is the main input bus straight to the output; override `processBlockBypassed()` to clear every channel. See [host-bypass-sidechain-leak](#host-bypass-sidechain-leak).
-- Logic caches an AU's I/O configuration per plugin version; a new bus needs a version bump, not a cache clear. See [host-logic-au-io-config-cache](#host-logic-au-io-config-cache).
+- After an AU reinstall, kill the registrar and clear the AU caches; Logic's per-version I/O cache survives that and needs a version bump. See [host-au-cache](#host-au-cache) and [host-logic-au-io-config-cache](#host-logic-au-io-config-cache).
+- Two dev-branded bundles of one plugin share an AU triple, and the first installed pins the registry slot; sweep the alternate variant on install. See [host-au-variant-shadowing](#host-au-variant-shadowing).
+- Dorico keyswitches fail silently at three layers: the expression map's schema, the plugin's trigger defaults and the project's saved instance. See [host-dorico-keyswitch-routing](#host-dorico-keyswitch-routing).
+- The note-expression module applies Dorico's per-note tuning at note-on only; a live mid-note Note Expression change is dropped. See [host-dorico-note-expression](#host-dorico-note-expression).
+- Dorico ignores a standalone expression-map drop-in; ship a Playback Template or `.doricolib` library, then apply it to the project. See [host-dorico-playback-template](#host-dorico-playback-template).
 
 ## Where each quirk was observed
 
-Each host cell reads `observed` (memory or shipped code records the behaviour in that host), `not tested` (nobody checked) or `n/a` (the format does not apply). Nothing here is claimed for a host or host version that is not recorded; a host update that changes a behaviour needs a new observation, not an edit from memory.
+Each host cell reads `observed` (memory or shipped code records the behaviour in that host), `not tested` (nobody checked) or `n/a` (the format, or the host feature the entry is about, does not apply there). `any AU host` counts `auval` as an AU host. Nothing here is claimed for a host or host version that is not recorded; a host update that changes a behaviour needs a new observation, not an edit from memory.
 
 | Entry | Logic AU | Dorico VST3 | any VST3 host | any AU host |
 |---|---|---|---|---|
@@ -42,6 +48,11 @@ Each host cell reads `observed` (memory or shipped code records the behaviour in
 | [host-au-unrouted-sidechain-silence](#host-au-unrouted-sidechain-silence) | observed | n/a | n/a | not tested |
 | [host-bypass-sidechain-leak](#host-bypass-sidechain-leak) | not tested | not tested | not tested | not tested |
 | [host-logic-au-io-config-cache](#host-logic-au-io-config-cache) | observed | n/a | n/a | not tested |
+| [host-au-cache](#host-au-cache) | observed | n/a | n/a | observed |
+| [host-au-variant-shadowing](#host-au-variant-shadowing) | observed | not tested | not tested | observed |
+| [host-dorico-keyswitch-routing](#host-dorico-keyswitch-routing) | n/a | observed | n/a | n/a |
+| [host-dorico-note-expression](#host-dorico-note-expression) | n/a | observed | not tested | not tested |
+| [host-dorico-playback-template](#host-dorico-playback-template) | n/a | observed | n/a | n/a |
 
 The bypass row reads `not tested` everywhere because that entry comes from the JUCE wrapper source and a render-harness gate, not from a host session. A JUCE behaviour an entry states was read in the local JUCE 8.0.15 checkout (the pin in `.github/juce-version.txt`) and is cited by JUCE-relative path and symbol.
 
@@ -196,3 +207,123 @@ The lint does not check this matrix; Phase 33's coverage audit is the next refre
 **Applies to:** any AU plugin whose bus layout changes after Logic has scanned it at the same version; recorded for O-Comp when its sidechain bus was added at 1.10.0 (memory: `critical_logic_caches_au_io_config_per_version`). As of `1bf1f3da` (`2026-11-18`). The workaround is a release step, not plugin code, so there is no matrix.
 
 **Source:** (memory: `critical_logic_caches_au_io_config_per_version`); `plugins/O-Comp/CHANGELOG.md` (grep `## [1.10.1]`).
+
+<a id="host-au-cache"></a>
+### The macOS AU cache and registrar keep serving the old plugin
+
+**Host and format:** macOS AU, every AU host on the machine, including Logic Pro and `auval`. The clear-and-reinstall sequence is the project rule in `CLAUDE.md`, section "Plugin Cache Clearing"; no macOS or host version is recorded.
+
+**Symptom:** after a rebuild and reinstall, a host or `auval` still finds the previous build: an old version, old behaviour or a missing plugin. The first `auval` after a cache clear is slow because it rescans every AU on the machine: 17 minutes once, 83 seconds in two later runs (memory: `pattern_cold_auval_after_install_rescans_registry`).
+
+**Cause:** macOS keeps AU component registrations in user cache directories and in the memory of the `AudioComponentRegistrar` daemon. Killing the daemon discards its whole scan, not one plugin's entry, so the next lookup rebuilds the registry (memory: `pattern_cold_auval_after_install_rescans_registry`). Two caches sit outside this one: Logic's per-version I/O configuration cache (see [host-logic-au-io-config-cache](#host-logic-au-io-config-cache)) and an alternate-variant bundle left on disk (see [host-au-variant-shadowing](#host-au-variant-shadowing)).
+
+**What to do:** after every AU build, kill `AudioComponentRegistrar`, clear the AU caches, remove the old and alternate-variant bundles, then install fresh, as `CLAUDE.md` section "Plugin Cache Clearing" sets out. Prefer `./scripts/build-and-install.sh <PluginName>`: its Phase 4 removes the old and alternate-variant bundles and its Phase 6 clears `~/Library/Caches/AudioUnitCache` and kills the registrar (`scripts/build-and-install.sh`, grep `AudioComponentRegistrar`). The `CLAUDE.md` sequence also removes `~/Library/Caches/com.apple.audiounits.cache`, which the script's Phase 6 does not, as of `1bf1f3da` (`2026-11-18`). If the host still shows stale behaviour, quit it completely and restart it (`CLAUDE.md`, section Testing Requirements).
+
+**How to detect:** validate the one plugin with a targeted `auval -v <type> <subtype> <manufacturer>`, run in the background after the last install of a batch and budgeted at about two minutes (memory: `pattern_cold_auval_after_install_rescans_registry`). `auval -a` aborts on the maintainer's machine before listing any of the suite's AUs (memory: `pattern_auval_a_sigabrt_native_instruments_tcc`). A bug that reproduces in Logic but not offline or in the Standalone points at a stale host instance before a code defect (memory: `pattern_stale_host_instance_vs_offline_repro`).
+
+**Applies to:** every plugin built with an AU target on macOS. The workaround lives in `scripts/build-and-install.sh` and `CLAUDE.md`, not in plugin code, so there is no matrix (as of `1bf1f3da`, `2026-11-18`).
+
+**Source:** `CLAUDE.md` (section "Plugin Cache Clearing"); `scripts/build-and-install.sh` (grep `phase_6_clear_daw_caches`); (memory: `pattern_cold_auval_after_install_rescans_registry`).
+
+<a id="host-au-variant-shadowing"></a>
+### Two dev-branded bundles of one plugin shadow each other in the AU registry
+
+**Host and format:** macOS AU registry, seen in Logic Pro and `auval`. Recorded on O-Prism 1.17.4 (2026-05-06); no Logic version is recorded (memory: `critical_dev_release_variant_shadowing`).
+
+**Symptom:** Logic shows the older bundle's version, and the newer bundle never appears as a separate entry; `auval -a` lists the same AU triple twice (memory: `critical_dev_release_variant_shadowing`).
+
+**Cause:** a local build uses dev branding: manufacturer code `OuDv` and the product-name suffix `-dev` (`CMakeLists.txt`, grep `OUARICON_DEV_SUFFIX`). The suffix changes the bundle and display name but not the AU type, subtype or manufacturer code, so an unsuffixed bundle left from a local build made before the suffix existed and a current `-dev` bundle register under one triple, and the one installed first holds the registry slot (memory: `critical_dev_release_variant_shadowing`). A CI release build uses manufacturer code `OuAu` (`CMakeLists.txt`, grep `OuAu`), so at `1bf1f3da` a release bundle and a dev bundle do not share a triple, although the note in `CLAUDE.md` says they do.
+
+**What to do:** before installing, remove both `<Name>` and `<Name>-dev` bundles from the VST3 and Components folders, as `CLAUDE.md` section "Plugin Cache Clearing" shows, or run `./scripts/build-and-install.sh <PluginName>`, whose Phase 4 sweeps the alternate variant and warns when it finds one (`scripts/build-and-install.sh`, grep `ALTERNATE-variant`). Then clear the AU cache (see [host-au-cache](#host-au-cache)).
+
+**How to detect:** list the Components folder for both bundle names and compare their `CFBundleShortVersionString`; a duplicate triple in `auval` output is the registry-side sign. An `ALTERNATE-variant` warning from the install script for a plugin you did not expect means that plugin was shadowed too (memory: `critical_dev_release_variant_shadowing`).
+
+**Applies to:** any plugin installed locally both before and after the `-dev` suffix was introduced; recorded for O-Prism, whose 1.17.4 release added the alternate-variant sweep (`plugins/O-Prism/CHANGELOG.md`, grep `## [1.17.4]`). The fix lives in the install script, not plugin code, so there is no matrix (as of `1bf1f3da`, `2026-11-18`).
+
+**Source:** (memory: `critical_dev_release_variant_shadowing`); `scripts/build-and-install.sh` (grep `ALTERNATE-variant`); `CMakeLists.txt` (grep `OUARICON_MANUFACTURER_CODE`); `CLAUDE.md` (section "Plugin Cache Clearing").
+
+## Dorico
+
+<a id="host-dorico-keyswitch-routing"></a>
+### Dorico keyswitches fail silently at three layers
+
+**Host and format:** Dorico 6, VST3, an expression map whose techniques switch with `kKeySwitch` actions. Recorded on O-MicrotonalSampler 1.16.0 to 1.16.2 (memory: `critical_dorico_keyswitch_routing`).
+
+**Symptom:** Dorico plays the part, but the plugin never changes technique on a keyswitch, and no layer logs an error (memory: `critical_dorico_keyswitch_routing`).
+
+**Cause:** each of three layers can absorb the keyswitch on its own (memory: `critical_dorico_keyswitch_routing`):
+
+1. The library file. Each playing-technique combination in `playbacktemplatedeps.doricolib` needs `<exclusionGroup>1</exclusionGroup>`, or Dorico's mutual exclusion never fires the switch out of the default technique. The top-level microtonal fields must stay top-level (memory: `critical_dorico_microtonal_top_level_fields`).
+2. The plugin's trigger defaults. A keyswitch gate that defaults off, or a technique count that defaults to 1 and clamps every keyswitch to slot 0, absorbs a correctly routed keyswitch.
+3. The project. Dorico saves each instance's parameter values in the project and restores them over the plugin's defaults, so a changed default reaches only fresh instances. A Playback Template can also be loaded into Dorico's library but never applied to the open project; staves left on a template whose maps switch by controller change never emit a keyswitch.
+
+**What to do:** check all three layers together, not one at a time: compare the map's schema with a factory map that uses keyswitches, check every trigger parameter's default, and test in a fresh instance by applying the plugin's Playback Template to the project, which also re-creates the endpoint (memory: `critical_dorico_keyswitch_routing`).
+
+**How to detect:** Dorico's `application.log` records which template was applied ("Applying playback template"), separately from the "Loading" lines of a template that was only ingested; if it names another template, the plugin's was never applied (memory: `critical_dorico_keyswitch_routing`).
+
+**Applies to:** O-MicrotonalSampler, the only plugin at `1bf1f3da` (`2026-11-18`) whose Dorico map switches by keyswitch: `plugins/O-MicrotonalSampler/Resources/dorico/EndpointConfigs/O-MicrotonalSampler/playbacktemplatedeps.doricolib` (grep `kKeySwitch`), with an exclusion group on every combination (grep `<exclusionGroup>1</exclusionGroup>`). Since 1.23.3 its keyswitches are opt-in: `kDefaultKsEnabled` is false in `plugins/O-MicrotonalSampler/Source/TechniqueDefaults.h`, so a fresh instance ignores Dorico keyswitches until Keyswitch Enabled is turned on (memory: `project_o_microtonalsampler_keyswitch_optin_default`). That default is deliberate and supersedes the older advice to default the gate on.
+
+**Source:** (memory: `critical_dorico_keyswitch_routing`); (memory: `project_o_microtonalsampler_keyswitch_optin_default`); `plugins/O-MicrotonalSampler/CHANGELOG.md` (grep `## [1.23.3]`).
+
+<a id="host-dorico-note-expression"></a>
+### Dorico's per-note tuning reaches the plugin at note-on only
+
+**Host and format:** Dorico, VST3 Note Expression (`kTuningTypeID`), through the suite's patched JUCE 8.0.15 VST3 wrapper and the `note-expression` module 1.1.2. Dorico microtonal playback passed its smoke tests on O-Lyrica, the module's reference plugin (memory: `project_o_lyrica_spike_reference`).
+
+**Symptom:** a tuning that Dorico sends with the note-on plays correctly, but a Note Expression change for a note that started in an earlier block is dropped, and two sounding notes on one MIDI pitch share one tuning (memory: `pattern_note_expression_module_same_block_pitch_keyed`).
+
+**Cause:** upstream JUCE drops Note Expression events and note ids when it converts VST3 events to MIDI. The suite's patch forwards the raw events to `VST3ClientExtensions::onVst3RawEvent` first; it lives in the override copies `vendored/JUCE-overrides/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp` and `vendored/JUCE-overrides/modules/juce_audio_processors_headless/utilities/juce_VST3ClientExtensions.h`, which differ from pristine JUCE 8.0.15 (grep `JUCE-NE-PATCH`). The module then keys its pending-tuning table by MIDI pitch (`modules/tuning/note-expression/cpp/NoteExpression.h`, grep `using PendingTuningTable`), maps note ids to pitches from the current block's note-ons only (`modules/tuning/note-expression/cpp/vst3/NoteExpression_VST3.cpp`, grep `noteIdToPitch`), and consumes each entry once at note-on (grep `exchange (0.0` in `NoteExpression.h`). Dorico sends a quarter-sharp C4 as pitch C#4 with a negative tuning offset, so correlation must go through the note id (`modules/tuning/note-expression/README.md`, grep `never by pitch`).
+
+**What to do:** for note-on tuning, which is what Dorico playback needs, use the module as it is. A plugin that needs live mid-note changes, or per-note-id rather than per-pitch tuning, overrides `onVst3RawEvent`, calls the base, and copies each event into a fixed array it reads in the same block; clear that copy in `processBlockBypassed()` too (memory: `pattern_note_expression_module_same_block_pitch_keyed`).
+
+**How to detect:** render-harness rows that change a note's tuning in a later block, and that play two note ids on one pitch, expose the module-table path (memory: `pattern_note_expression_module_same_block_pitch_keyed`).
+
+**Open question:** how Dorico delivers microtonal playback to a plugin hosted as AU, which has no VST3 Note Expression, is open: `.planning/research/questions.md`, Q1. [UNVERIFIED] No Dorico experiment was run for this hub.
+
+**Applies to:**
+
+As of `1bf1f3da` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: the module row covers its consumers (O-Bassoon, O-Bells, O-Bowed, O-Contrabass, O-Formant, O-IntonationPad, O-Lyrica, O-MicrotonalSampler, O-Prism, O-Reed, O-Strata, O-Wind); a plugin row is an owner that adds the stamped path.
+
+| Plugin / module | Status | Fixed in | Evidence |
+|---|---|---|---|
+| modules/tuning/note-expression | open | unrecorded | `modules/tuning/note-expression/cpp/NoteExpression.h` (grep `using PendingTuningTable`) |
+| O-GranulatorInstrument | fixed | unrecorded | `plugins/O-GranulatorInstrument/Source/PluginProcessor.h` (grep `the stamped NE path`) |
+
+The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
+
+**Source:** (memory: `pattern_note_expression_module_same_block_pitch_keyed`); `modules/tuning/note-expression/cpp/vst3/NoteExpression_VST3.cpp` (grep `updatePendingFromEvents`); `vendored/JUCE-overrides/MANIFEST.txt`; `.planning/research/questions.md` (Q1).
+
+<a id="host-dorico-playback-template"></a>
+### Dorico ignores a standalone expression map; ship a Playback Template
+
+**Host and format:** Dorico 6, VST3 plugins that ship Dorico configuration. Recorded 2026-04-26 (memory: `critical_dorico_distribution_mechanism`).
+
+**Symptom:** a schema-valid `.doricoexpmap` file dropped into Dorico's user expression-map folder never appears in Dorico, and nothing is logged (memory: `critical_dorico_distribution_mechanism`).
+
+**Cause:** Dorico's score library does not ingest standalone expression-map drop-ins, and its UI imports only `.doricolib` libraries and Cubase expression maps. A Playback Template bundles the plugin (by VST3 class id), channel assignment, embedded expression maps and microtonal routing into one importable artefact (memory: `critical_dorico_distribution_mechanism`).
+
+**What to do:** ship a Playback Template (a template spec plus its `playbacktemplatedeps.doricolib`) or a `.doricolib` library. Keep the top-level microtonal fields in every expression-map definition, and bump a definition's version after editing it, because Dorico caches by entity id and version (memory: `critical_dorico_microtonal_top_level_fields`). After importing, apply the template to the project; loaded is not applied (see [host-dorico-keyswitch-routing](#host-dorico-keyswitch-routing)).
+
+**How to detect:** Dorico's `application.log` shows "Loading Extra Library" when a library was read after a full restart, and "Applying playback template" when a template was applied (memory: `critical_dorico_microtonal_top_level_fields`; memory: `critical_dorico_keyswitch_routing`).
+
+**Applies to:** as of `1bf1f3da` (`2026-11-18`), O-Contrabass and O-MicrotonalSampler ship a Playback Template (`plugins/O-Contrabass/Resources/dorico/PlaybackTemplateSpecs/O-Contrabass/playbacktemplatespec.xml`, `plugins/O-MicrotonalSampler/Resources/dorico/PlaybackTemplateSpecs/O-MicrotonalSampler/playbacktemplatespec.xml`), and the note-expression module ships a library for its consumers (`modules/tuning/note-expression/resources/library/Ouaricon-VST3-NoteExpression.doricolib`, grep `kVST3NoteExpression`). No tracked file is a standalone `.doricoexpmap`. The workaround is a shipped resource, not plugin code, so there is no matrix.
+
+**Source:** (memory: `critical_dorico_distribution_mechanism`); `modules/tuning/note-expression/install-microtonal-suite.cmake.in`; `modules/tuning/note-expression/resources/README-microtonal-suite.txt`.
+
+## Related traps (memory only)
+
+Further host- and format-facing traps, cited by slug only; read the memory file for the detail.
+
+- A bug seen in Logic but not offline or in the Standalone is usually a stale host instance (memory: `pattern_stale_host_instance_vs_offline_repro`).
+- A retire queue that counts process calls never drains while the host stops calling the audio thread (memory: `pattern_generation_reaper_freezes_when_host_idles_audio_thread`).
+- Dorico drops microtonal pitch to 12-TET when an expression map loses its top-level microtonal fields (memory: `critical_dorico_microtonal_top_level_fields`).
+- The first `auval` after an install rescans the whole AU registry (memory: `pattern_cold_auval_after_install_rescans_registry`).
+- `auval -a` aborts on the maintainer's machine; validate with a targeted `auval -v` (memory: `pattern_auval_a_sigabrt_native_instruments_tcc`).
+- Engine state pushed only in the process call is lost when it changes while the host has the plugin bypassed (memory: `pattern_engine_state_synced_only_in_processblock_lost_when_bypassed`).
+- A VST3 raw parameter value read back after a host write is JUCE's cached, unsnapped value (memory: `pattern_vst3_raw_value_is_cached_unsnapped_host_value_gate_roundtrip_on_decoded`).
+- A plugin's session chunk inside a pedalboard VST3 raw state has its own framing (memory: `pattern_pedalboard_vst3_raw_state_framing`).
+- Multichannel buffer order is channel-type bit order, not the initializer order or the CoreAudio order (memory: `critical_audiochannelset_is_a_bitset_not_an_order`).
+- A multichannel plugin in the Standalone on a 3- to 7-channel interface keeps a wide layout over a narrow buffer (memory: `pattern_standalone_canonical_channelset_oob`).
+- `auval`'s stereo-in, mono-out configuration hands a mono output bus a 2-channel buffer (memory: `pattern_stereo_in_mono_out_buffer_width_lies`).
+- A host block larger than the prepared size overruns an oversampler (memory: `pattern_oversampler_overruns_on_oversized_host_block`); see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk).
+- The install script builds only the VST3 and AU targets, so the Standalone can show an old UI (memory: `pattern_build_install_skips_standalone_stale_ui`).
