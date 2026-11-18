@@ -3,7 +3,7 @@
 # check-research-corpus.sh — research corpus gate (D-13, TOOL-09)
 #
 # Usage:
-#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-10 (~5 s)
+#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-12 (~6 s)
 #   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~2 min)
 #
 # WHAT THIS GATE CLAIMS
@@ -66,6 +66,11 @@
 #     whose keys sit only in a body YAML fence, stays byte-identical and
 #     parse_last_verified() reads nothing from it; F3's frontmatter is stamped
 #     and its body fence left alone (review CR-02).
+#   CHECK 12 (lint report): research-lint.py --self-test exits 0, and the lint
+#     run on the corpus in report mode exits 0, lints exactly the CHECK 1 disk
+#     count, reads the JUCE pin in .github/juce-version.txt and resolves every
+#     dependency pin ('Pins unresolved: 0'). Its summary block is printed.
+#     Finding counts never fail the gate (warn-only until Phase 33, LINT-04).
 #
 # SELF-TEST (--self-test)
 #   Proves every CHECK above can go red (Pitfall 5: a gate that cannot fail
@@ -73,11 +78,11 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S19 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S19 and S26 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
-#   tree is never mutated. Exit 0 only if S0 passes and S1-S19 are all caught.
+#   tree is never mutated. Exit 0 only if S0 passes and every S<n> is caught.
 #   Report lines: 'S<n> <CHECK label>: caught' / 'NOT CAUGHT' /
 #   'MUTATION NOT APPLIED'.
 #   RULE: a new CHECK (Phase 27's lint included) must add a self-test case
@@ -86,8 +91,8 @@
 # WHAT THIS GATE DOES NOT CLAIM
 #   * It says nothing about whether a doc's CONTENT is correct. Frontmatter
 #     that validates can still describe code that no longer exists.
-#   * The content lint (research-lint.py) arrives in Phase 27, in the marked
-#     slot before the final report.
+#   * Lint findings are reported, never failed on (warn-only until Phase 33,
+#     LINT-04).
 #
 # NOTES
 #   Targets bash 3.2 (the macOS system bash) — no bash-4 constructs.
@@ -115,6 +120,9 @@ GENERATOR=".claude/scripts/generate-resource-index.py"
 REGEN_HOOK=".claude/hooks/regenerate-manifest.py"
 FRESHNESS=".claude/scripts/verify-freshness.py"
 FIXTURES=".claude/scripts/fixtures/research"
+LINT=".claude/scripts/research-lint.py"
+LINT_RULES=".claude/scripts/research-lint-rules.yaml"
+LINT_MEMORY=".claude/scripts/fixtures/lint-memory"
 INDEX="$REPO_ROOT/.claude/resource-index.json"
 ISSUES="$REPO_ROOT/.claude/frontmatter-issues.txt"
 BASELINE="$REPO_ROOT/.claude/scripts/fixtures/research-validator-baseline.txt"
@@ -147,6 +155,9 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -f "$REPO_ROOT/$FIXTURES/invalid-date.md" ] || die "fixture not found: $FIXTURES/invalid-date.md"
 [ -f "$REPO_ROOT/$FIXTURES/valid-reference.md" ] || die "fixture not found: $FIXTURES/valid-reference.md"
 [ -f "$BASELINE" ] || die "baseline not found: .claude/scripts/fixtures/research-validator-baseline.txt"
+[ -f "$REPO_ROOT/$LINT" ] || die "research-lint not found: $LINT"
+[ -f "$REPO_ROOT/$LINT_RULES" ] || die "lint registry not found: $LINT_RULES"
+[ -d "$REPO_ROOT/$LINT_MEMORY" ] || die "lint memory stub dir not found: $LINT_MEMORY"
 
 WORK="$(mktemp -d)"
 ST_ROOT=""
@@ -174,7 +185,7 @@ indent_list() {
 }
 
 # ------------------------------------------------------------------------------
-# --self-test: negative controls for CHECKs 1-10
+# --self-test: negative controls for CHECKs 1-12
 # ------------------------------------------------------------------------------
 # Abort unless the write target $1 resolves (physically) under $ST_ROOT.
 st_guard() {
@@ -192,9 +203,30 @@ build_tree() {
     local dest="$1" f
     st_guard "$dest"
     mkdir -p "$dest/.claude/scripts" "$dest/.claude/hooks/validators" "$dest/troubleshooting/patterns" "$dest/.github" || return 1
-    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh verify-freshness.py; do
+    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh verify-freshness.py research-lint.py research-lint-rules.yaml; do
         cp "$REPO_ROOT/.claude/scripts/$f" "$dest/.claude/scripts/$f" || return 1
     done
+    # The lint reads each dependency pin (registry pins[].file) from the tree;
+    # copy those files too, or the copy reports 'Pins unresolved' and S0 fails.
+    local pin_list="$dest.pins" pf
+    st_guard "$pin_list"
+    python3 - "$dest/$LINT_RULES" > "$pin_list" <<'PY' || return 1
+import sys, yaml
+with open(sys.argv[1], encoding="utf-8") as f:
+    data = yaml.safe_load(f)
+for pin in data.get("pins") or []:
+    print(pin["file"])
+PY
+    while IFS= read -r pf; do
+        [ -n "$pf" ] || continue
+        case "$pf" in
+            /*|*..*) echo "    refusing pin path $pf" >&2; return 1 ;;
+        esac
+        mkdir -p "$dest/$(dirname "$pf")" || return 1
+        st_guard "$dest/$pf"
+        cp "$REPO_ROOT/$pf" "$dest/$pf" || return 1
+    done < "$pin_list"
+    rm -f "$pin_list"
     cp "$REPO_ROOT/.github/juce-version.txt" "$dest/.github/juce-version.txt" || return 1
     cp -R "$REPO_ROOT/.claude/scripts/fixtures" "$dest/.claude/scripts/fixtures" || return 1
     cp "$REPO_ROOT/$VALIDATOR" "$dest/$VALIDATOR" || return 1
@@ -304,6 +336,8 @@ PY
                 mutate "$t/$GENERATOR" ;;
         S19) MUT_OLD='return research_frontmatter.FRONTMATTER_PATTERN.match(content)' MUT_NEW='return re.match(r"(.*)", content, re.DOTALL)' \
                 mutate "$t/$FRESHNESS" ;;
+        S26) MUT_OLD='return lint_run(registry, active, root, args.paths, args.json_path, ctx)' MUT_NEW='return 1 + lint_run(registry, active, root, args.paths, args.json_path, ctx)' \
+                mutate "$t/$LINT" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -380,6 +414,7 @@ self_test() {
     run_case S17 "CHECK 4 (skip-and-report)"
     run_case S18 "CHECK 4 (skip-and-report)"
     run_case S19 "CHECK 10 (freshness confinement)"
+    run_case S26 "CHECK 12 (lint report)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
     if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then
@@ -1345,8 +1380,45 @@ fi
 
 echo -e "${YELLOW}${TAG} CHECK 10: verify-freshness stamps only inside the frontmatter (3 temp docs).${NC}"
 
-# --- PHASE 27 LINT SLOT (report mode) ---
-# Phase 27 appends `python3 .claude/scripts/research-lint.py --report` here.
+# ------------------------------------------------------------------------------
+# CHECK 12 (lint report)
+# ------------------------------------------------------------------------------
+# research-lint.py in report mode (SC5). Findings are shown, never failed on:
+# the lint is warn-only until Phase 33 (LINT-04). The check fails only when the
+# lint cannot run cleanly: its own self-test fails, the corpus run exits
+# non-zero, it lints a different doc count than CHECK 1 found on disk, it reads
+# a different JUCE pin, or a dependency pin is unresolved.
+LINT_ST_RC=0
+(cd "$REPO_ROOT" && python3 "$LINT" --self-test < /dev/null > "$WORK/lint-st.out" 2> "$WORK/lint-st.err") || LINT_ST_RC=$?
+if [ "$LINT_ST_RC" -ne 0 ] || ! grep -q '^Self-test: ' "$WORK/lint-st.out"; then
+    fail_check "CHECK 12 (lint report): research-lint.py --self-test exited $LINT_ST_RC, expected 0 with a 'Self-test:' line. Its output:
+$(cat "$WORK/lint-st.out" "$WORK/lint-st.err" | sed 's/^/    /')"
+fi
+
+LINT_RC=0
+(cd "$REPO_ROOT" && python3 "$LINT" --json "$WORK/lint.json" < /dev/null > "$WORK/lint.out" 2> "$WORK/lint.err") || LINT_RC=$?
+LINT_PIN="$(tr -d '[:space:]' < "$REPO_ROOT/.github/juce-version.txt")"
+LINT_DOCS="$(sed -n 's/^  Documents linted: //p' "$WORK/lint.out")"
+LINT_JUCE="$(sed -n 's/^  JUCE pin: //p' "$WORK/lint.out")"
+if [ "$LINT_RC" -ne 0 ]; then
+    fail_check "CHECK 12 (lint report): research-lint.py on the corpus exited $LINT_RC, expected 0 (report mode never fails on findings). Its stderr:
+$(sed 's/^/    /' "$WORK/lint.err")"
+fi
+if [ "$LINT_DOCS" != "$DISK_COUNT" ]; then
+    fail_check "CHECK 12 (lint report): the lint linted '${LINT_DOCS:-no Documents linted line}' docs, expected $DISK_COUNT (CHECK 1 disk count)."
+fi
+if [ "$LINT_JUCE" != "$LINT_PIN" ]; then
+    fail_check "CHECK 12 (lint report): the lint read JUCE pin '${LINT_JUCE:-no JUCE pin line}', expected '$LINT_PIN' (.github/juce-version.txt)."
+fi
+if ! grep -qx '  Pins unresolved: 0' "$WORK/lint.out"; then
+    fail_check "CHECK 12 (lint report): dependency pins unresolved. The lint said: $(grep '^  Pins unresolved:' "$WORK/lint.out" || echo '(no Pins unresolved line)')"
+fi
+
+# The report summary, shown every run (the finding lines are in --json form
+# in the baseline; here only the counts).
+grep -E '^research-lint: |^  ' "$WORK/lint.out" || true
+LINT_FINDINGS="$(sed -n 's/^  Findings: //p' "$WORK/lint.out")"
+echo -e "${YELLOW}${TAG} CHECK 12: lint report mode — ${LINT_FINDINGS:-no findings line} (warn-only, never fails on findings).${NC}"
 
 # ------------------------------------------------------------------------------
 # Final report
