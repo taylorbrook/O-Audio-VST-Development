@@ -277,4 +277,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-17 after starting milestone v1.6*
+*Last updated: 2026-11-18 after Phase 26 (Index & Discovery Repair: TOOL-01..07 and TOOL-09 complete; research discovery and injection re-enabled behind the 1.1.0 schema, 17 needs-fix docs fenced, `check-research-corpus.sh` is the corpus acceptance gate)*

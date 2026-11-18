@@ -22,10 +22,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-17)
+See: .planning/PROJECT.md (updated 2026-11-18)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** Phase 26 — Index & Discovery Repair
+**Current focus:** Phase 27 — Corpus Contract & Lint Baseline
 
 ## Current Position
 
@@ -163,6 +163,8 @@ v1.6 roadmap decisions (2026-11-17):
 2. ~~APVTS Meta-Flag audit across O-Lyrica~~ — **DOWNGRADED 2026-04-26**: O-Lyrica is the validated spike/reference plugin (Phase 23 Plans 01-05) and PASSES all substantive runtime + Dorico gates. The auval parameter-meta-flag finding (parameter ID 1275870432) is a benign tool-static-check artifact, not a defect. Optional cosmetic 1-line fix only if a release-pipeline code-signing audit surfaces it. See `.planning/phases/24-propagate/deferred-items.md` DEF-24-01 [DOWNGRADED].
 
 ### Blockers/Concerns
+
+- ⚠️ [Phase 26] Code review findings left open in `26-REVIEW-DISPOSITION.md` (15 open): **CR-04** — a schema that uses a `$ref` into `$defs` passes the generator pre-flight but shrinks the index with exit 0 (88 → 31 in scratch; the real schema has no such `$ref`; fix: build the `entry_errors()` validator from the full schema and make the pre-flight probe visit every property) — fix before Phase 27 touches the same code. **CR-02** — `verify-freshness.py` rewrites lines outside the frontmatter. WR-07 — the frontmatter validator has no pre-flight.
 
 - **RESOLVED 2026-04-25 by Plan 23-05.** AU build was broken module-wide (D-23-04-A). Two-TU split with custom-deleter pimpl + dispatch slots restores clean OLyrica_VST3 + OLyrica_AU + OLyrica_Standalone link. Per-format module-source convention prevents Phase 24 plugins from regressing into the same defect class. Phase 24 unblocked.
 
