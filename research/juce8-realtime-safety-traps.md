@@ -241,7 +241,7 @@ public:
 
     void prepareToPlay (double, int samplesPerBlock) override
     {
-        maxBlock = samplesPerBlock;
+        maxBlock = juce::jmax (1, samplesPerBlock);   // 0 would stall the loop below
         oversampling.initProcessing ((size_t) maxBlock);
         setLatencySamples ((int) std::round (oversampling.getLatencyInSamples()));
     }
