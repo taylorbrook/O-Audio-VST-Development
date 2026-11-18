@@ -1,7 +1,8 @@
 ---
 title: "Chorus & Modulation Effects"
 created: 2026-03-07
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Complete technical reference for chorus and modulation effects in audio plugins, covering LFO-modulated delay, ensemble chorus, dimension-style chorus, BBD emulation, flanger, phaser, and vibrato with JUCE implementation examples."
 domain: dsp
 type: guide
@@ -18,6 +19,8 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
+plugins: [O-Chorus]
+status: current
 ---
 
 # Chorus & Modulation Effects
@@ -179,6 +182,14 @@ public:
         increment = freq / (float)sr;
     }
 
+    // Start the cycle at this point (0-1); call after prepare(), which resets the phase
+    void setPhaseOffset(float offset01)
+    {
+        phase = offset01 - std::floor(offset01);
+    }
+
+    float getCurrentValue() const { return currentValue; } // last process() output
+
     float process()
     {
         float output = 0.0f;
@@ -212,6 +223,7 @@ public:
         phase += increment;
         if (phase >= 1.0f) phase -= 1.0f;
 
+        currentValue = output;
         return output;
     }
 
@@ -223,6 +235,7 @@ private:
     float increment = 0.0f;
     float lastPhase = 0.0f;
     float randomValue = 0.0f;
+    float currentValue = 0.0f;
 };
 ```
 
@@ -725,6 +738,7 @@ public:
     {
         delayLine.prepare(sampleRate, 20.0f);
         lfo.prepare(sampleRate);
+        lfo.setFrequency(rate); // without a rate the LFO stays at 0 and nothing modulates
         sr = sampleRate;
     }
 
@@ -793,6 +807,8 @@ public:
             juce::IIRCoefficients::makeBandPass(sampleRate, 15000.0, 5.0));
 
         delayLine.prepare(sampleRate, maxDelayMs);
+        lfo.prepare(sampleRate);
+        lfo.setFrequency(0.5f); // without a rate the LFO stays at 0 and nothing modulates
     }
 
     float process(float input)
@@ -899,9 +915,12 @@ JUCE provides a basic chorus in the DSP module:
 
 ```cpp
 juce::dsp::Chorus<float> chorus;
+size_t maxBlock = 512; // prepared block size; never 0
 
 void prepareToPlay(double sampleRate, int samplesPerBlock) override
 {
+    maxBlock = (size_t)juce::jmax(1, samplesPerBlock);
+
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
     spec.maximumBlockSize = (juce::uint32)samplesPerBlock;
@@ -918,9 +937,17 @@ void prepareToPlay(double sampleRate, int samplesPerBlock) override
 void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
 {
     auto block = juce::dsp::AudioBlock<float>(buffer);
-    chorus.process(juce::dsp::ProcessContextReplacing<float>(block));
+    const auto numSamples = block.getNumSamples(); // may exceed the prepared size
+
+    for (size_t start = 0; start < numSamples; start += maxBlock)
+    {
+        auto sub = block.getSubBlock(start, juce::jmin(maxBlock, numSamples - start));
+        chorus.process(juce::dsp::ProcessContextReplacing<float>(sub));
+    }
 }
 ```
+
+`Chorus::prepare` sizes the chorus's delay-time buffer to `maximumBlockSize`, and `Chorus::process` checks a longer block with a `jassert` only (`modules/juce_dsp/widgets/juce_Chorus.h`), so a host block longer than the prepared size writes past that buffer in a Release build. In the harness (JUCE 8.0.15, 2026-11-18), one 1024-sample block after `prepare` at 256 crashed under Guard Malloc; the same block split into 256-sample sub-blocks did not. The loop above splits it the same way as for the oversampler ([rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk)).
 
 ### 11.2 Limitations of juce::dsp::Chorus
 
@@ -929,8 +956,9 @@ void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
 - No BBD emulation
 - No stereo phase offset
 - Limited modulation depth range
+- Linear delay interpolation (`DelayLineInterpolationTypes::Linear` in `juce_Chorus.h`), which §13.3 lists as a chorus pitfall
 
-For a production chorus plugin (O-Chorus), custom implementation is essential.
+For a production chorus plugin (O-Chorus), custom implementation is essential. O-Chorus ships its own engine: `plugins/O-Chorus/Source/DSP/ChorusEngine.h` (grep `Multi-voice BBD-style chorus`).
 
 ---
 
@@ -1051,15 +1079,16 @@ void prepareToPlay(double sampleRate, int samplesPerBlock) override
 For simple sine LFOs, use a phasor with `sin()` lookup rather than computing `std::sin()` every sample:
 
 ```cpp
-// Efficient sine LFO using polynomial approximation
+// Efficient sine LFO: JUCE's Pade approximation, valid for -pi..pi
 float fastSin(float phase01)
 {
-    float x = phase01 * 2.0f - 1.0f; // Map [0,1] to [-1,1]
-    // Bhaskara approximation: accurate to ~0.1%
-    float x2 = x * x;
-    return x * (1.0f - x2 * (0.1666666f - x2 * 0.00833333f));
+    // sin(pi - 2 pi p) == sin(2 pi p), and the argument stays in -pi..pi for p in [0, 1)
+    float x = juce::MathConstants<float>::pi * (1.0f - 2.0f * phase01);
+    return juce::dsp::FastMathApproximations::sin(x);
 }
 ```
+
+Measured in the harness (JUCE 8.0.15, 2026-11-18): the largest difference from `std::sin (2 pi p)` over one cycle is 1.1e-5.
 
 ### 13.3 Common Pitfalls
 
@@ -1095,7 +1124,7 @@ float fastSin(float phase01)
 - Eventide H3000 (1986) -- multi-voice chorus/harmonizer
 
 ### JUCE Resources
-- `juce::dsp::Chorus` source in `juce_dsp/processors/juce_Chorus.h`
+- `juce::dsp::Chorus` source in `juce_dsp/widgets/juce_Chorus.h`
 - `juce::dsp::DelayLine` for delay buffer management
 - `juce::dsp::Oscillator` for LFO generation
 
