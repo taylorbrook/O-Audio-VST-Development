@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Research Corpus Refresh
-current_phase: 28
-current_phase_name: Hub Docs
-status: verifying
-stopped_at: Completed 28-04-PLAN.md
-last_updated: "2026-11-18T19:42:23.758Z"
+current_phase: 29
+current_phase_name: Correction Pass by Cluster
+status: planning
+stopped_at: Phase 28 complete, ready to plan Phase 29
+last_updated: "2026-11-18T20:06:03.056Z"
 last_activity: 2026-11-18
-last_activity_desc: Phase 28 execution started
-state_head: aa43fb5e2f43169933b0917ad32c3ee56004cf23
+last_activity_desc: Phase 28 complete, transitioned to Phase 29
+state_head: d5c6fb131e965ad8d8e6b2e8da329f92f7ef605c
 progress:
   total_phases: 8
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 22
   completed_plans: 22
-  percent: 25
+  percent: 38
 ---
 
 # Project State
@@ -29,12 +29,12 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 28 (Hub Docs) — EXECUTING
-Plan: 4 of 4
-Status: Phase complete — ready for verification
-Last activity: 2026-11-18 — Phase 28 execution started
+Phase: 29 — Correction Pass by Cluster
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-18 — Phase 28 complete, transitioned to Phase 29
 
-Progress: [███░░░░░░░] 25% (v1.6: 0/8 phases)
+Progress: [████░░░░░░] 38% (v1.6: 0/8 phases)
 
 ## Carry-Forward
 
@@ -311,7 +311,7 @@ v1.6 roadmap decisions (2026-11-17):
 ## Session Continuity
 
 Last session: 2026-11-18T19:42:23.581Z
-Stopped at: Completed 28-04-PLAN.md
+Stopped at: Phase 28 complete, ready to plan Phase 29
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 28` (Hub Docs).

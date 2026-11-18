@@ -91,7 +91,7 @@ See [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md) for full details.
 
 - [x] **Phase 26: Index & Discovery Repair** - Index rebuilds completely, discovery/injection work again, schema 1.1.0, known-wrong docs fenced off with `needs-fix`, one-command corpus check (completed 2026-11-17)
 - [x] **Phase 27: Corpus Contract & Lint Baseline** - `research/README.md` contract plus a report-only lint (patterns, citations, staleness) proven on fixture `8f348be1` (completed 2026-11-18)
-- [ ] **Phase 28: Hub Docs** - RT-safety traps, AGPL licensing + dependencies, host/format quirks as canonical anchored hubs
+- [x] **Phase 28: Hub Docs** - RT-safety traps, AGPL licensing + dependencies, host/format quirks as canonical anchored hubs (completed 2026-11-18)
 - [ ] **Phase 29: Correction Pass by Cluster** - Every existing doc corrected in one pass per file across 6 disjoint ownership clusters (code, facts, banners, frontmatter)
 - [ ] **Phase 30: Promoted Plugin Research** - Seven plugin-proven techniques distilled into plugin-agnostic docs with `promoted_from` provenance
 - [ ] **Phase 31: DSP Technique Gap Docs** - Nine DSP technique docs covering the plugins and families with no research
@@ -217,7 +217,7 @@ Plans:
   2. `research/agpl-licensing-dependencies.md` states the AGPL-3.0 position and PWYW context. It lists permitted dependencies: SAF per-module licences read from source headers (resolving the `saf_sofa_reader` ISC vs GPLv2 disagreement), VST3 SDK MIT, JUCE licence tiers, and Essentia/IEM as now usable. It records JUCE 8.0.16/8.0.17 as a deferred decision and labels legal conclusions as project position, not advice.
   3. `research/host-format-quirks.md` covers Logic surround (named formats only, 7.1 device order vs buffer order), sidechain (AU unrouted key bus = silence, base-bypass leak), Dorico keyswitch / NE behaviour (including live mid-note NE dropped), VST3 nested parameter writes and AU cache behaviour. Every entry carries a memory slug or repo-path citation.
   4. All three hubs pass the validator, citation checker and lint with 0 errors. The README hub table lists their final anchors, and the corpus-check command exits 0.
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 plans complete
 - [x] 28-01-PLAN.md
 - [x] 28-02-PLAN.md
 - [x] 28-03-PLAN.md
@@ -328,7 +328,7 @@ Plans:
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
 | 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | Complete    | 2026-11-18 |
-| 28. Hub Docs | v1.6 | 4/4 | In Progress | - |
+| 28. Hub Docs | v1.6 | 4/4 | Complete    | 2026-11-18 |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
 | 31. DSP Technique Gap Docs | v1.6 | 0/TBD | Not started | - |
