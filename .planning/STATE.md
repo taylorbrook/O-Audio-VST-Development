@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Phase 29 context gathered
-last_updated: "2026-11-18T21:46:38.455Z"
+stopped_at: Completed 29-01-PLAN.md
+last_updated: "2026-11-18T22:13:24.609Z"
 last_activity: 2026-11-18
-last_activity_desc: Phase 28 complete, transitioned to Phase 29
-state_head: bc27d88528d5cee1812ec063fccceef8daf4ef47
+last_activity_desc: Phase 29 execution started
+state_head: 81f52613bc479b1c13c0bb319abfc089dfd30099
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 22
+  completed_plans: 23
   percent: 38
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 29 (Correction Pass by Cluster) — READY TO EXECUTE
-Plan: Not started
+Phase: 29 (Correction Pass by Cluster) — EXECUTING
+Plan: 2 of 24
 Status: Ready to execute
-Last activity: 2026-11-18 — Phase 28 complete, transitioned to Phase 29
+Last activity: 2026-11-18 — Phase 29 execution started
 
 Progress: [████░░░░░░] 38% (v1.6: 3/8 phases)
 
@@ -40,9 +40,9 @@ Progress: [████░░░░░░] 38% (v1.6: 3/8 phases)
 
 - **BL-01** (Phase 25 UAT): Retest Windows installer on non-admin Windows account with UAC elevation via separate admin credential. Persisted in `.planning/phases/25-package-docs/25-HUMAN-UAT.md`.
 
-- **Phase 27 review, 7 open findings** (27-REVIEW-DISPOSITION.md): WR-05..WR-08, IN-07..IN-09 from the 2026-11-18 incremental review. Verifier ruled them non-blocking (no occurrence on a corpus line today); they sit on the caveat / exemption blocks Phase 29 correctors edit, so disposition or fix them before the first Phase 29 plan (`/gsd-code-review 27 --fix`).
+- **Phase 27 review findings, deferred to Phase 33** (27-REVIEW-DISPOSITION.md, open: 0): WR-05 / WR-06 fixed in 29-01 (c571f363); WR-07, WR-08, IN-07..IN-09 deferred to Phase 33 close-out (29 D-37). Residual: one Corrected callout still covers every iir-default-ctor hit in its 10-line window (engine change, with WR-07).
 
-- **Phase 28 review, 8 open Info findings** (28-REVIEW-DISPOSITION.md): IN-01..IN-08; WR-01 / WR-02 fixed (1ae98211, d5c6fb13). Verifier ruled them non-blocking. Triage before Phase 29 spokes link in: IN-03 (licensing surfaces table has no 8.0.16 String-input row) and IN-08 (`rt-setlatency-outside-processor` table marks four never-affected plugins "fixed").
+- **Phase 28 review findings, deferred to Phase 33** (28-REVIEW-DISPOSITION.md, open: 0): IN-03 / IN-08 fixed in 29-01 (d667bc0e); IN-01, IN-02, IN-04..IN-07 deferred to Phase 33 close-out (29 D-37).
 
 - **Phase 28 open plugin defects for `/improve`** (28-04-SUMMARY "Open items", hub matrices): O-Wind and O-Strata oversampler block overrun; O-Detune and O-Orbit first second-order IIR coefficients assigned in `processBlock`; O-Texture sidechain leak on host bypass; stock `Synthesiser` voice-steal allocation in 10 plugins; 10 plugins unclassified in the IIR table.
 
@@ -122,6 +122,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 28 P02 | 14 min | 3 tasks | 1 files |
 | Phase 28 P03 | 11 min | 3 tasks | 1 files |
 | Phase 28 P04 | 15 min | 3 tasks | 6 files |
+| Phase 29 P01 | 10 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -204,6 +205,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 28]: 28-03: keyswitch entry records O-MicrotonalSampler's opt-in ks_enabled default (1.23.3) as superseding the older default-on Layer-2 advice
 - [Phase 28]: 28-03: O-Texture marked open in host-bypass-sidechain-leak (instrument, sidechain is main input, no processBlockBypassed override) - unrecorded defect for /improve
 - [Phase 28]: 28-04: D-40 is a separate CHECK 13 (hub anchors); CHECK 11 compares (anchor, hub file) pairs (D-41), IN-06 fixed in aa43fb5e
+- [Phase 29]: 29-01: iir-default-ctor / coeffs-make-rt caveats accept fix evidence only; the iir seeding note may backtick prepare()
+- [Phase 29]: 29-01: research-lint --self-test fails a bad sample whose findings are all caveat-downgraded; corpus self-test S31/S32 guard both caveats
+- [Phase 29]: 29-01: 29-MANIFEST.md frozen at a57a9cd6 is the only ownership source for Phase 29; 29-gate.py is the per-plan acceptance gate
 
 ### Pending Todos
 
@@ -316,9 +320,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T20:19:06.987Z
-Stopped at: Phase 29 context gathered
-Resume file: .planning/phases/29-correction-pass-by-cluster/29-CONTEXT.md
+Last session: 2026-11-18T22:13:24.448Z
+Stopped at: Completed 29-01-PLAN.md
+Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 
