@@ -155,9 +155,25 @@
 #                                summary prints "JUCE pin: unresolved". A doc
 #                                with no juce_version is never-verified's.
 #                                Reported at the frontmatter juce_version line.
+#                  age           last_verified (an unquoted YAML date or a
+#                                quoted YYYY-MM-DD string) is more than
+#                                params.max_age_days whole calendar days
+#                                before the run date: (today - last_verified)
+#                                .days on dates, no time of day or timezone.
+#                                An absent or unparseable last_verified is
+#                                never-verified's. Reported at the frontmatter
+#                                last_verified line.
+#                  never-verified  one finding (never two) at line 1 when the
+#                                frontmatter is absent or invalid,
+#                                last_verified is absent or unparseable, or
+#                                juce_version is absent. Without it the other
+#                                two rules are blind to unstamped docs.
 #   skip_status  statuses whose docs the check skips (an absent status reads
 #                as current, so unstamped docs are covered)
-#   message      {found} and {pin} are replaced with the finding's values
+#   params       check-specific settings; age needs max_age_days (D-10: 180)
+#   message      {found} {pin} (juce-version), {date} {days} {max_age_days}
+#                (age) and {missing} (never-verified) are replaced with the
+#                finding's values
 #   The run date is --today YYYY-MM-DD (default: the system date). Samples
 #   may carry context.today (a date) and context.juce_pin (x.y.z or null);
 #   the self-test base context has no run date and no pin.
@@ -870,3 +886,141 @@ rules:
 
             # Old pin, no pin file
           context: {juce_pin: null}
+
+  - id: age-stale
+    kind: staleness
+    check: age
+    severity: warn
+    skip_status: [historical, snapshot, superseded]
+    params: {max_age_days: 180}
+    message: "last_verified {date} is {days} days old (threshold {max_age_days}); re-verify and restamp with verify-freshness.py"
+    samples:
+      bad:
+        # 181 days: one past the threshold
+        - text: |
+            ---
+            title: "Old stamp"
+            last_verified: 2026-01-01
+            juce_version: "8.0.15"
+            ---
+
+            # Old stamp
+          context: {today: 2026-07-01, juce_pin: 8.0.15}
+        # a quoted date string is parsed like the unquoted YAML date
+        - text: |
+            ---
+            title: "Quoted old stamp"
+            last_verified: '2026-01-01'
+            juce_version: "8.0.15"
+            ---
+
+            # Quoted old stamp
+          context: {today: 2026-11-17, juce_pin: 8.0.15}
+      good:
+        # exactly 180 days: at the threshold, not past it
+        - text: |
+            ---
+            title: "Stamp at the threshold"
+            last_verified: 2026-01-01
+            juce_version: "8.0.15"
+            ---
+
+            # Stamp at the threshold
+          context: {today: 2026-06-30, juce_pin: 8.0.15}
+        # a snapshot records a moment; its age is not drift
+        - text: |
+            ---
+            title: "Snapshot"
+            status: snapshot
+            last_verified: 2025-01-01
+            juce_version: "8.0.15"
+            ---
+
+            # Snapshot
+          context: {today: 2026-11-17, juce_pin: 8.0.15}
+        # an unparseable date is never-verified's, not age-stale's
+        - text: |
+            ---
+            title: "Unparseable stamp"
+            last_verified: "soon"
+            juce_version: "8.0.15"
+            ---
+
+            # Unparseable stamp
+          context: {today: 2026-11-17, juce_pin: 8.0.15}
+
+  - id: never-verified
+    kind: staleness
+    check: never-verified
+    severity: warn
+    skip_status: [historical, snapshot, superseded]
+    message: "never verified ({missing}); verify against the JUCE pin and stamp with verify-freshness.py (D-11)"
+    samples:
+      bad:
+        # both fields missing: one finding, never two
+        - |
+          ---
+          title: "Unstamped"
+          ---
+
+          # Unstamped
+        - |
+          # No frontmatter
+
+          Body only.
+        - |
+          ---
+          title: "No date"
+          juce_version: "8.0.15"
+          ---
+
+          # No date
+        - |
+          ---
+          title: "No version"
+          last_verified: 2026-11-17
+          ---
+
+          # No version
+        - |
+          ---
+          title: "Unparseable stamp"
+          last_verified: "soon"
+          juce_version: "8.0.15"
+          ---
+
+          # Unparseable stamp
+        # an impossible calendar date makes the frontmatter invalid
+        - |
+          ---
+          title: "Impossible date"
+          last_verified: 2026-02-30
+          juce_version: "8.0.15"
+          ---
+
+          # Impossible date
+      good:
+        - |
+          ---
+          title: "Stamped"
+          last_verified: 2026-11-17
+          juce_version: "8.0.15"
+          ---
+
+          # Stamped
+        - |
+          ---
+          title: "Quoted stamp"
+          last_verified: '2026-11-17'
+          juce_version: "8.0.15"
+          ---
+
+          # Quoted stamp
+        # a superseded doc is retired, not re-verified
+        - |
+          ---
+          title: "Superseded and unstamped"
+          status: superseded
+          ---
+
+          # Superseded and unstamped

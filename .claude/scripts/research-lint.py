@@ -30,6 +30,7 @@ rule's `check:` field against a LintContext built once per run:
                  name on the line or within dep_window previous body lines of
                  the same paragraph) that differs from the pin read from the
                  repo at run start
+
 Staleness rules (kind staleness, LINT-03 / D-10 / D-11) run a built-in check
 named by `check:` over the doc's frontmatter, skipping a doc whose status is
 in the rule's `skip_status` (an absent status reads as current):
@@ -37,6 +38,13 @@ in the rule's `skip_status` (an absent status reads as current):
                   pin read from <root>/.github/juce-version.txt as an exact
                   string; skipped when the doc has no juce_version or the pin
                   is unresolved
+    age           last_verified (a YAML date or a YYYY-MM-DD string) is more
+                  than the rule's params.max_age_days whole calendar days
+                  before the run date; skipped when last_verified is absent or
+                  unparseable (never-verified owns those)
+    never-verified  one finding (never two) when the frontmatter is absent or
+                  invalid, last_verified is absent or unparseable, or
+                  juce_version is absent
 The run date is --today YYYY-MM-DD, else the system date.
 
 The memory directory is --memory-dir, else env RESEARCH_LINT_MEMORY_DIR, else
@@ -101,7 +109,7 @@ SEVERITIES = ("error", "warn", "info")
 KINDS = ("pattern", "suppression", "citation", "staleness")
 SUPPRESSION_CHECKS = ("missing-reason", "malformed", "unknown-rule", "unused")
 CITATION_CHECKS = ("repo-path", "memory-slug", "memory-path", "dep-version")
-STALENESS_CHECKS = ("juce-version",)
+STALENESS_CHECKS = ("juce-version", "age", "never-verified")
 CONTEXT_KEYS = ("memory", "pins", "files", "today", "juce_pin")
 JUCE_PIN_REL = ".github/juce-version.txt"
 JUCE_PIN_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
@@ -331,7 +339,16 @@ def _validate_rule(raw, index):
             if not isinstance(skip, list) or not all(isinstance(x, str) and RULE_ID.match(x) for x in skip):
                 raise ConfigError(f"{where}: skip_status must be a list of status values")
             rule["skip_status"] = set(skip)
-    for field in ("skip_status",):
+            params = raw.get("params") or {}
+            if not isinstance(params, dict):
+                raise ConfigError(f"{where}: params must be a mapping")
+            if check == "age":
+                limit = params.get("max_age_days")
+                if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+                    raise ConfigError(f"{where}: check age needs params.max_age_days, "
+                                      f"a non-negative integer (got {limit!r})")
+            rule["params"] = dict(params)
+    for field in ("skip_status", "params"):
         if kind != "staleness" and raw.get(field) is not None:
             raise ConfigError(f"{where}: {field} applies to kind staleness only")
     return rule
@@ -1021,8 +1038,41 @@ def check_juce_version(doc, rule, ctx, registry):
                               found=found, pin=ctx.juce_pin)]
 
 
+def check_age(doc, rule, ctx, registry):
+    """D-10: last_verified more than params.max_age_days whole days before the run date."""
+    verified = _as_date((doc.frontmatter or {}).get("last_verified"))
+    if verified is None or ctx.today is None:
+        return []
+    days = (ctx.today - verified).days
+    limit = rule["params"]["max_age_days"]
+    if days <= limit:
+        return []
+    return [_citation_finding(doc, _frontmatter_line(doc, "last_verified"), rule,
+                              date=verified.isoformat(), days=days, max_age_days=limit)]
+
+
+def check_never_verified(doc, rule, ctx, registry):
+    """D-11: no usable last_verified or no juce_version; one finding per doc at line 1."""
+    fm = doc.frontmatter
+    if fm is None:
+        missing = ["frontmatter absent or invalid"]
+    else:
+        missing = []
+        if fm.get("last_verified") is None:
+            missing.append("last_verified missing")
+        elif _as_date(fm.get("last_verified")) is None:
+            missing.append("last_verified unparseable")
+        if fm.get("juce_version") is None:
+            missing.append("juce_version missing")
+    if not missing:
+        return []
+    return [_citation_finding(doc, 1, rule, missing=", ".join(missing))]
+
+
 STALENESS_RUNNERS = {
     "juce-version": check_juce_version,
+    "age": check_age,
+    "never-verified": check_never_verified,
 }
 
 
