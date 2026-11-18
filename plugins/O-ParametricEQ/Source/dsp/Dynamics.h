@@ -247,11 +247,18 @@ public:
         input with its EFFECTIVE placement. The filter is designed from
         listenInputFor (band) only when those settings differ from the ones it
         holds (state kept); the ballistics are recomputed only when a time
-        changed. Type and placement changes are the caller's to reset (Q12). */
+        changed. Type and placement changes are the caller's to reset (Q12).
+        One thing is done here: the right follower runs on Stereo only, so on
+        the way back to Stereo it takes the kept envelope (pL) instead of the
+        level it held when the band last left Stereo (0.12.1). */
     template <typename DesignerType>
     void configure (const BandInput& band, double attack, double release, DesignerType& designer) noexcept
     {
         const BandInput key = listenInputFor (band);
+
+        if (band.placement == Placement::stereo && placement != Placement::stereo)
+            pR = pL;
+
         placement = band.placement;
 
         if (! designed || ! sameSettings (key.settings, keySettings))

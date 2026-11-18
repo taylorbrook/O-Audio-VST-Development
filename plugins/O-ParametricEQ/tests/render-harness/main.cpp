@@ -21307,10 +21307,82 @@ namespace
 
                 p->releaseResources();
             }
+
+            // 0.12.1 (verify Issue 1): Stereo -> Left -> Stereo with a level
+            // history on the right lane only. The right follower runs on
+            // Stereo alone; back on Stereo it must not read its old value.
+            {
+                const Handles h = handlesOf (*p);
+                const DynHandleSet dh = dynHandlesOf (*p);
+                DyXCfg left = rows[0].a;
+                left.spec = makeSpec (kBell, 1000.0f, 6.0f, 1.0f, 1, kLeft);
+                dyClear (h, dh);
+                storeDyX (h, dh, rows[0].a);
+                p->prepareToPlay (rate, grid);
+                std::int64_t clock = 0;
+                const auto rightOnly = [&input] (std::int64_t n, int ch) { return ch == 1 ? input.getSample (0, (int) (n % input.getNumSamples())) : 0.0f; };
+                const auto silence = [] (std::int64_t, int) { return 0.0f; };
+
+                dyDrive (*p, 2, clock, (std::int64_t) (0.5 * rate), grid, rightOnly, dyNoAfter);
+                const double levelLoud = p->getBandDynLevelDb (0), offLoud = p->getBandDynOffsetDb (0);
+
+                storeDyX (h, dh, left);
+                dyDrive (*p, 2, clock, (std::int64_t) (3.0 * rate), grid, silence, dyNoAfter);
+                const double levelLeft = p->getBandDynLevelDb (0);
+
+                storeDyX (h, dh, rows[0].a);
+                dyDrive (*p, 2, clock, grid, grid, silence, dyNoAfter);
+                const double levelBack = p->getBandDynLevelDb (0);
+                dyDrive (*p, 2, clock, (std::int64_t) (0.010 * rate), grid, silence, dyNoAfter);
+                const double offBack = p->getBandDynOffsetDb (0);
+
+                resets.check (offLoud <= -11.0 && levelLoud >= -20.0 && levelLeft <= -60.0 && levelBack <= -60.0
+                                  && dyIsPlusZero (offBack) && p->isBandDynArmed (0),
+                              "Stereo (right lane loud) -> Left (3 s silent) -> Stereo (silent): level " + fmtG (levelLoud, 4) + " -> " + fmtG (levelLeft, 4)
+                                  + " -> " + fmtG (levelBack, 4) + " (want <= -60: no stale right follower), offset " + fmtG (offLoud, 4)
+                                  + " -> " + fmtJ (offBack) + " 10 ms later (want +0.0)");
+
+                p->releaseResources();
+            }
+
+            // 0.12.1 (verify Issue 2, mutant V10): the end of the fade to
+            // bypass releases the dynamics. Fully bypassed, nothing runs, so
+            // the hooks read what the fade's end left.
+            {
+                const Handles h = handlesOf (*p);
+                const DynHandleSet dh = dynHandlesOf (*p);
+                dyClear (h, dh);
+                storeDyX (h, dh, rows[0].a);
+                p->prepareToPlay (rate, grid);
+                std::int64_t clock = 0;
+                const auto gen = [&input] (std::int64_t n, int ch) { return input.getSample (ch, (int) (n % input.getNumSamples())); };
+
+                dyDrive (*p, 2, clock, (std::int64_t) (0.5 * rate), grid, gen, dyNoAfter);
+                const double levelBefore = p->getBandDynLevelDb (0), offBefore = p->getBandDynOffsetDb (0), avgBefore = p->getBandDynAutoAvgDb (0);
+
+                h.bypass->store (1.0f);
+                dyDrive (*p, 2, clock, (std::int64_t) (0.100 * rate), grid, gen, dyNoAfter);
+                const double level = p->getBandDynLevelDb (0), off = p->getBandDynOffsetDb (0), avg = p->getBandDynAutoAvgDb (0);
+                const float live = p->getBandDynLiveDb (0);
+
+                resets.check (offBefore <= -11.0 && std::isfinite (avgBefore) && levelBefore >= -20.0
+                                  && dyIsPlusZero (off) && level == kDyRestDb && std::isnan (avg) && live == 0.0f,
+                              "bypass, 100 ms later: level " + fmtG (levelBefore, 4) + " -> " + fmtG (level, 4) + " (want rest), offset " + fmtG (offBefore, 4)
+                                  + " -> " + fmtJ (off) + " (want +0.0), avg " + fmtG (avgBefore, 4) + " -> " + fmtG (avg, 4) + " (want unseeded), live " + fmtG ((double) live, 4));
+
+                // Un-bypass: the detector starts from rest (one tick of attack).
+                h.bypass->store (0.0f);
+                dyDrive (*p, 2, clock, grid, grid, gen, dyNoAfter);
+                const double levelAfter = p->getBandDynLevelDb (0);
+                resets.check (levelAfter <= levelBefore - 10.0,
+                              "un-bypass, first block: level " + fmtG (levelAfter, 4) + " (want >= 10 dB under " + fmtG (levelBefore, 4) + ": from rest)");
+
+                p->releaseResources();
+            }
         }
 
         row (resets.bad == 0,
-             "DY-xr  Q12 + click fix through the hooks: -> gainless: level -300, avg unseeded, disarmed, the outgoing slot's offset frozen, +0.0 after the fade; type within the gain types and placement: envelope kept (placement re-seeds the average); re-arm from rest",
+             "DY-xr  Q12 + click fix through the hooks: -> gainless: level -300, avg unseeded, disarmed, the outgoing slot's offset frozen, +0.0 after the fade; type within the gain types and placement: envelope kept (placement re-seeds the average); re-arm from rest; Stereo -> Left -> Stereo reads no stale right follower; a full bypass leaves offset +0.0, level -300, avg unseeded",
              resets.detail());
     }
 

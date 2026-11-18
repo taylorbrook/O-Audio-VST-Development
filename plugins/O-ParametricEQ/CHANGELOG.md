@@ -1,5 +1,17 @@
 # O-ParametricEQ Changelog
 
+## [0.12.1] - 2026-11-18
+
+Two items left open by the dynamic-eq verification.
+
+### Fixed
+- A dynamic band switched from Stereo to Left, Right, Mid or Side and later back to Stereo could dip (or lift) by up to its full range for one release time, with nothing in the input to explain it. On Stereo the detector follows left and right separately and takes the louder; the right follower only runs on Stereo, so it kept the level it held when the band left Stereo and read it again on the way back. It now starts from the band's current envelope when the band returns to Stereo.
+
+### Testing
+- DY-xr gained a Stereo → Left → Stereo check with a level history on the right lane only (before the fix: −6.72 dB read after 3 s of silence; now −300 dB, offset +0.0).
+- DY-xr now gates the reset at the end of the fade to bypass: 100 ms into a bypass the offset is +0.0, the detector is at rest and the Auto average is unseeded, and the first block after un-bypass starts from rest. The code was already right; nothing checked it (verify mutant V10 survived). V10 and a mutant that removes the fix above now both fail DY-xr.
+- Sessions and presets are unaffected: the audio at range 0 and on bands that never change placement is bit-identical to 0.12.0.
+
 ## [0.12.0] - 2026-11-17
 
 Dynamic EQ on the Bell, Low Shelf, High Shelf and Tilt Shelf bands (improvement milestone dynamic-eq).
