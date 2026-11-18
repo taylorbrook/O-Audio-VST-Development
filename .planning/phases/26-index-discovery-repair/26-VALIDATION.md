@@ -21,7 +21,7 @@ created: "2026-11-17"
 | **Config file** | none |
 | **Quick run command** | `bash .claude/scripts/check-research-corpus.sh` |
 | **Full suite command** | `bash .claude/scripts/check-research-corpus.sh && bash .claude/scripts/check-research-corpus.sh --self-test && bash .claude/scripts/tests/test-schema-passthrough.sh && bash .claude/scripts/tests/test-verify-freshness.sh` |
-| **Estimated runtime** | quick ~4 s; full ~80 s (self-test ~70 s) |
+| **Estimated runtime** | quick ~4 s; full ~95 s (self-test ~85 s) |
 
 Test 1 (`test-schema-passthrough.sh`) needs the `jsonschema` Python package, because the generator itself does; without it the test fails loudly rather than skipping.
 
@@ -32,7 +32,7 @@ Test 1 (`test-schema-passthrough.sh`) needs the `jsonschema` Python package, bec
 - **After every task commit:** Run `bash .claude/scripts/check-research-corpus.sh`
 - **After every plan wave:** Run the full suite command
 - **Before `/gsd-verify-work`:** Full suite must be green
-- **Max feedback latency:** 80 seconds
+- **Max feedback latency:** 95 seconds
 
 ---
 
@@ -40,14 +40,14 @@ Test 1 (`test-schema-passthrough.sh`) needs the `jsonschema` Python package, bec
 
 | Requirement | Covered by | Negative control | Status |
 |-------------|------------|------------------|--------|
-| TOOL-01 | CHECK 3 (generator count), CHECK 4 (skip-and-report, incl. impossible-date fixture, injected per-doc exception, regen-hook failure path) | S4, S5, S13, S14 | COVERED |
+| TOOL-01 | CHECK 3 (generator count), CHECK 4 (skip-and-report, incl. impossible-date fixture, injected per-doc exception, regen-hook failure path, PyYAML-shadowed and broken-schema systemic runs, no-index backstop probe) | S4, S5, S13, S14, S15, S16 | COVERED |
 | TOOL-02 | CHECK 6 (discovery smoke) | S7 | COVERED |
 | TOOL-03 | CHECK 1 (validator baseline), CHECK 2 (validator fixtures incl. `invalid-date.md`, exit 2, hook scope) | S1, S2, S3, S12 | COVERED |
 | TOOL-04 | CHECK 2 (validator accepts every 1.1.0 field) + `tests/test-schema-passthrough.sh` (generator passes all seven fields through; six new domains index) | fixture minus `plugins:` → `FAIL passthrough plugins` | COVERED (gap filled) |
 | TOOL-05 | CHECK 7 (status exclusion), CHECK 8 (determinism), CHECK 9 (ranking + tags) | S8, S9, S10, S11 | COVERED |
 | TOOL-06 | `tests/test-verify-freshness.sh` (21 cases: pin from file, bad pin refused, `--all` refused in 11 orderings, old default gone) | pre-phase script from git history → 20 FAIL lines | COVERED (gap filled) |
 | TOOL-07 | CHECK 7 (17 needs-fix/superseded docs excluded across 20 stage × role queries) | S8 | COVERED |
-| TOOL-09 | The command itself: CHECKs 1–9 and `--self-test` (14 of 14 mutations caught, positive control passes) | `--self-test` | COVERED |
+| TOOL-09 | The command itself: CHECKs 1–9 and `--self-test` (16 of 16 mutations caught, positive control passes) | `--self-test` | COVERED |
 
 ---
 
@@ -77,6 +77,9 @@ Test 1 (`test-schema-passthrough.sh`) needs the `jsonschema` Python package, bec
 | 26-08-01 | 08 | 8 | TOOL-01, TOOL-03 | T-26-04 | integration | `check-research-corpus.sh` (CHECK 2, CHECK 4: impossible-date fixture) + `--self-test` S12, S13 | ✅ | ✅ green |
 | 26-08-02 | 08 | 8 | TOOL-01 | T-26-04 | integration | `check-research-corpus.sh` (CHECK 4: regen-hook failure path) + `--self-test` S14 | ✅ | ✅ green |
 | 26-08-03 | 08 | 8 | TOOL-09 | T-26-04 | integration | `check-research-corpus.sh --self-test` (14 of 14) | ✅ | ✅ green |
+| 26-09-01 | 09 | 9 | TOOL-01 | T-26-31, T-26-37 | integration | `check-research-corpus.sh` (CHECK 4: PyYAML-shadowed and broken-schema systemic sub-checks; CHECK 3, 5 on the real tree) + `--self-test` S15 | ✅ | ✅ green |
+| 26-09-02 | 09 | 9 | TOOL-01 | T-26-31, T-26-36 | integration | `check-research-corpus.sh` (CHECK 4: backstop probe, incl. the one-doc-still-indexes step) + `--self-test` S16 | ✅ | ✅ green |
+| 26-09-03 | 09 | 9 | TOOL-09 | T-26-35 | integration | `check-research-corpus.sh --self-test` (16 of 16; superseded the 14-of-14 total in 26-08-03) | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -106,7 +109,7 @@ Existing infrastructure covers all phase requirements. The two gap tests were ad
 - [x] Sampling continuity: no 3 consecutive tasks without automated verify
 - [x] Wave 0 covers all MISSING references
 - [x] No watch-mode flags
-- [x] Feedback latency < 90s
+- [x] Feedback latency < 100s
 - [x] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** approved 2026-11-17
