@@ -3,7 +3,7 @@ title: "SpectralToolbox Plugin Synopses"
 created: 2026-02-03
 last_verified: 2026-02-06
 juce_version: "8.0.4"
-summary: "Product synopses for spectral processing plugins including O-SpectralShaper, O-FreqPulse, and related tools, covering target users, competitive landscape, key differentiators, and estimated pricing."
+summary: "Pre-build product synopses for O-SpectralShaper and O-FreqPulse, covering target users, competitive landscape, key differentiators, technical approach, and estimated pricing."
 domain: market-research
 type: market-research
 keywords:
@@ -16,9 +16,14 @@ keywords:
   - market-positioning
 stages: [0]
 agents: [research]
+status: as-built-noted
+stale_reason: "Both synopses shipped as separate engines: O-SpectralShaper 1.10.3 has its own 512-point STFT and O-FreqPulse 1.20.2 uses time-domain crossovers, so the shared STFT engine was never built."
+plugins: [O-SpectralShaper, O-FreqPulse]
 ---
 
 # SpectralToolbox Plugin Synopses
+
+> **Status: As-built-noted** — both synopses shipped as separate engines: O-SpectralShaper 1.10.3 has its own 512-point STFT and O-FreqPulse 1.20.2 uses time-domain crossovers, so the shared STFT engine was never built. See [As built](#as-built).
 
 *Generated from deep research: 2026-02-02*
 
@@ -136,3 +141,16 @@ Building one creates reusable infrastructure for the other. Recommended approach
 *Full research documents available at:*
 - `research/spectral-transient-shaper-research.md`
 - `research/spectral-sequencer-research.md`
+
+## As Built
+
+Verified 2026-11-18 at `f824d48d`.
+
+Both plugins are installed, not published, at the versions below (`CMakeLists.txt`); the newest release tags are `O-SpectralShaper-v1.8.0` and `O-FreqPulse-v1.19.0`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| O-SpectralShaper | shipped differently | 1.10.3 | 512-point FFT at 50% overlap, not 1024 at 75%; 32 log bands, spectrogram with transient overlay and drawable attack / sustain curves as planned; the lookahead control exists but is inert | `plugins/O-SpectralShaper/Source/STFTProcessor.h` (grep `FFT_SIZE = 512`) | Lookahead inert, a known limitation since 1.3.2 (`plugins/O-SpectralShaper/CHANGELOG.md`, grep `Lookahead is currently inert`) |
+| O-FreqPulse | shipped differently | 1.20.2 | 4 bands split by time-domain Linkwitz-Riley crossovers at zero latency, no FFT; no spectral freeze steps or drawable masks | `plugins/O-FreqPulse/Source/PluginProcessor.h` (grep `LinkwitzRileyFilter`) | none |
+| Shared STFT engine | never built | n/a | Not built as of 2026-11-18; the STFT is local to O-SpectralShaper | `plugins/O-SpectralShaper/Source/STFTProcessor.h` (grep `class STFTProcessor`) | n/a |
+| Build order (O-FreqPulse first) | not followed | n/a | Both were built in parallel; their first commits landed on 2026-02-03, and O-SpectralShaper 1.0.0 (2026-02-03) preceded O-FreqPulse 1.0.0 (2026-02-04) | `plugins/O-SpectralShaper/CHANGELOG.md` (grep `[1.0.0]`) | n/a |
