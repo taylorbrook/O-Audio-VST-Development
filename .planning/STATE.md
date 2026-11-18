@@ -5,11 +5,11 @@ milestone_name: Research Corpus Refresh
 current_phase: 28
 current_phase_name: Hub Docs
 status: executing
-stopped_at: Completed 28-02-PLAN.md
-last_updated: "2026-11-18T19:12:58.370Z"
+stopped_at: Completed 28-03-PLAN.md
+last_updated: "2026-11-18T19:25:10.631Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 28 execution started
-state_head: 6918655f0a734eecc625c1bc459429fd1ea35ce8
+state_head: 0f6927fa2bfa1d00fb7eb62e036b6bf17beeff42
 progress:
   total_phases: 8
   completed_phases: 2
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 28 (Hub Docs) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 28 execution started
 
@@ -114,6 +114,7 @@ Next: `/gsd-discuss-phase 28` (Hub Docs).
 | Phase 27 P09 | 5min | 2 tasks | 3 files |
 | Phase 28 P01 | 50 min | 3 tasks | 1 files |
 | Phase 28 P02 | 14 min | 3 tasks | 1 files |
+| Phase 28 P03 | 11 min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -192,6 +193,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 28]: 28-02: saf_sofa_reader settled ISC from its header; only saf_tracker / saf_hades are GPL-2.0-or-later, all disabled in O-Orbit
 - [Phase 28]: 28-02: anira and its fetched deps are build-only rows (O-Texture fetches anira solely for the ONNX Runtime download)
 - [Phase 28]: 28-02: /add-licensing recorded as removed at HEAD; CLAUDE.md reference reported to user, not edited
+- [Phase 28]: 28-03: host-au-variant-shadowing written from source - release branding is OuAu, so only an unsuffixed pre-suffix local build and a -dev build (both OuDv) share a triple; CLAUDE.md's same-triple note reported, not edited
+- [Phase 28]: 28-03: keyswitch entry records O-MicrotonalSampler's opt-in ks_enabled default (1.23.3) as superseding the older default-on Layer-2 advice
+- [Phase 28]: 28-03: O-Texture marked open in host-bypass-sidechain-leak (instrument, sidechain is main input, no processBlockBypassed override) - unrecorded defect for /improve
 
 ### Pending Todos
 
@@ -304,8 +308,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T19:12:58.262Z
-Stopped at: Completed 28-02-PLAN.md
+Last session: 2026-11-18T19:25:10.521Z
+Stopped at: Completed 28-03-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 28` (Hub Docs).
