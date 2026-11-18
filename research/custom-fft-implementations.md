@@ -1,8 +1,8 @@
 ---
 title: "Custom FFT Implementations for Audio Plugins"
 created: 2026-02-04
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Guide to FFT libraries beyond JUCE's built-in implementation, comparing Apple Accelerate/vDSP, Intel IPP, FFTW3, PFFFT, and KissFFT with integration patterns, performance benchmarks, and real-time safety considerations."
 domain: dsp
 type: guide
@@ -17,6 +17,7 @@ keywords:
   - performance
 stages: [2]
 agents: [dsp]
+status: current
 ---
 
 # Custom FFT Implementations for Audio Plugins
@@ -48,6 +49,8 @@ A guide to FFT libraries beyond JUCE's built-in implementation, with integration
 
 JUCE's built-in FFT is convenient but not the fastest option. For plugins that heavily rely on FFT (convolution reverbs, vocoders, spectrum analyzers), a faster FFT implementation can significantly reduce CPU load.
 
+In JUCE 8.0.15, `juce::dsp::FFT` runs the highest-priority engine compiled in (`modules/juce_dsp/frequency/juce_FFT.cpp`). On macOS and iOS that is `AppleFFT`, which calls vDSP (`vDSP_fft_zrip`) whenever `JUCE_USE_VDSP_FRAMEWORK` is 1, its default in `juce_dsp.cpp`; elsewhere it is JUCE's own `FFTFallback` unless FFTW (`JUCE_DSP_USE_SHARED_FFTW` or `JUCE_DSP_USE_STATIC_FFTW`), Intel MKL or IPP is enabled. So on Apple platforms the built-in FFT and a direct vDSP integration run the same transform. As of `8e4b38be` (2026-11-18), every suite plugin with an FFT uses `juce::dsp::FFT`, and none links FFTW, IPP, PFFFT or KissFFT.
+
 ### Performance Impact
 
 | Plugin Type | FFT Impact | Benefit from Optimization |
@@ -73,7 +76,7 @@ JUCE's built-in FFT is convenient but not the fastest option. For plugins that h
 
 | Library | Platform | License | Speed | Real-time Safe | JUCE Integration |
 |---------|----------|---------|-------|----------------|------------------|
-| **JUCE Built-in** | All | GPL/Commercial | Good | Yes | Native |
+| **JUCE Built-in** | All | AGPLv3/Commercial | Good | Yes | Native |
 | **Apple vDSP** | macOS/iOS | Free | Excellent | Yes | Easy |
 | **Intel IPP** | x86/x64 | Free/Commercial | Excellent | Mostly | Moderate |
 | **FFTW3** | All | GPL/Commercial | Excellent | Planning issues | Moderate |
@@ -87,15 +90,14 @@ On **Intel x86/x64**:
 2. FFTW3 (with PATIENT planning)
 3. Apple vDSP (when running on Mac)
 4. PFFFT
-5. JUCE Built-in
+5. JUCE Built-in (`FFTFallback` on Windows and Linux; vDSP on an Intel Mac)
 6. KissFFT
 
 On **Apple Silicon (M1/M2/M3)**:
-1. Apple vDSP (fastest - native optimization)
+1. Apple vDSP (fastest - native optimization); JUCE's built-in FFT calls it too
 2. PFFFT (ARM NEON)
-3. JUCE Built-in
-4. KissFFT
-5. (IPP not available)
+3. KissFFT
+4. (IPP not available)
 
 ---
 
@@ -421,6 +423,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE fftw3f)
 ### Licensing Warning
 
 FFTW is **GPL-licensed**. Using it in a closed-source plugin requires purchasing a commercial license from MIT.
+
+The suite's plugins are AGPL-3.0, and JUCE is used under its AGPLv3 option ([lic-juce-licence-tiers](agpl-licensing-dependencies.md#lic-juce-licence-tiers)); whether any library here may be linked is decided in [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies).
 
 ---
 
@@ -821,6 +825,8 @@ void benchmark(IFFTProcessor& fft, const std::string& name)
 | KissFFT | 5.2 µs | 11.0 µs | 24.0 µs | 54.0 µs |
 
 **Note**: Actual performance varies with hardware, optimization flags, and specific use case.
+
+The JUCE Built-in rows have no recorded source and are [UNVERIFIED]: on both Macs above, `juce::dsp::FFT` runs the same vDSP transform as the Apple vDSP row (see [Overview](#why-consider-alternative-fft-libraries)).
 
 ---
 
