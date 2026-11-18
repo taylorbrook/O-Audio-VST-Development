@@ -65,7 +65,7 @@ findings:
     title: "`first_line()` is duplicated, and neither copy bounds the message length"
   - id: CR-03
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "The 26-08 per-doc catch-all turns failures that hit every doc into an empty index, with exit 0 from both the generator and the regen hook"
   - id: CR-01
     severity: critical
@@ -79,9 +79,9 @@ findings:
     severity: info
     disposition: skipped
     title: "Generator checks for jsonschema but not PyYAML"
-open: 16
+open: 15
 total: 19
-recorded: 2026-11-18T01:20:51.850Z
+recorded: 2026-11-18T01:21:02.873Z
 ---
 
 # Phase 26: Code Review Disposition
@@ -103,7 +103,7 @@ recorded: 2026-11-18T01:20:51.850Z
 | IN-05 | info | open | - |
 | IN-07 | info | open | - |
 | IN-08 | info | open | - |
-| CR-03 | critical | open | - (not in the current review) |
+| CR-03 | critical | fixed | 26-09: 2268b9c4, 472ae7b0, 2c919ca1; confirmed by re-review 2026-11-18; leftovers re-filed as CR-04 and WR-07 (not in the current review) |
 | CR-01 | critical | fixed | 26-08: 8910562b; confirmed by re-review 2026-11-18 (not in the current review) |
 | WR-04 | warning | fixed | 26-08: 03a137eb; confirmed by re-review 2026-11-18 (but see CR-03) (not in the current review) |
 | IN-06 | info | skipped | not fixed; re-filed as CR-03 in the 2026-11-18 re-review (not in the current review) |
