@@ -3,10 +3,13 @@
 research-lint: report-only drift-guard lint for the research corpus.
 
 Rules are data. Every rule (id, kind, severity, message, memory, hub,
-patterns, samples) lives in research-lint-rules.yaml beside this script
-(D-03); this script holds no rule of its own. It loads the registry with
-yaml.safe_load, validates it, and runs each rule over the body lines of every
-non-README .md file under research/ (frontmatter is never linted).
+patterns, samples), every contract form (suppression, banner, callout,
+anchor, memory citation) and every reserved hub anchor lives in
+research-lint-rules.yaml beside this script (D-03); this script holds no rule
+of its own. It loads the registry with yaml.safe_load, validates it, and runs
+each rule over the body lines of every non-README .md file under research/
+(frontmatter is never linted). Suppressions follow D-01/D-02; banner and
+callout lines are never matched by pattern rules (D-07).
 
 The lint never writes, rewrites or auto-fixes a research doc. Its only write
 is the file named by --json.
@@ -58,6 +61,9 @@ SEVERITIES = ("error", "warn", "info")
 KINDS = ("pattern", "suppression")
 SUPPRESSION_CHECKS = ("missing-reason", "malformed", "unknown-rule", "unused")
 SUPPRESSION_REGEXES = ("valid", "bare", "like")
+# Forms whose lines (outside fences) no pattern rule may match (D-07).
+EXCLUDED_FORMS = ("banner", "callout")
+HUB_FILE = re.compile(r"^research/[^\s]+\.md$")
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
@@ -147,29 +153,80 @@ def _validate_rule(raw, index):
 
 
 def _load_forms(data, path):
-    """Compile the forms block. Returns {name: {...}}; absent forms are omitted."""
+    """Compile the forms block. Returns {name: {...}}; absent forms are omitted.
+
+    forms.suppression holds the valid / bare / like regexes; every other form
+    holds one `pattern`. Every form carries good and bad samples.
+    """
     raw = data.get("forms")
     if raw is None:
         return {}
     if not isinstance(raw, dict):
         raise ConfigError(f"rules file {path}: 'forms:' is not a mapping")
     forms = {}
-    supp = raw.get("suppression")
-    if supp is not None:
-        if not isinstance(supp, dict):
-            raise ConfigError("forms.suppression is not a mapping")
-        compiled = {}
-        for key in SUPPRESSION_REGEXES:
-            if key not in supp:
-                raise ConfigError(f"forms.suppression: missing '{key}' regex")
-            compiled[key] = _compile(supp[key], f"forms.suppression.{key}")
-        for group in ("rule", "reason"):
-            if group not in compiled["valid"].groupindex:
-                raise ConfigError(f"forms.suppression.valid: needs a (?P<{group}>...) group")
-        if "rule" not in compiled["bare"].groupindex:
-            raise ConfigError("forms.suppression.bare: needs a (?P<rule>...) group")
-        forms["suppression"] = compiled
+    for name, spec in raw.items():
+        where = f"forms.{name}"
+        if not isinstance(spec, dict):
+            raise ConfigError(f"{where} is not a mapping")
+        if name == "suppression":
+            compiled = {}
+            for key in SUPPRESSION_REGEXES:
+                if key not in spec:
+                    raise ConfigError(f"{where}: missing '{key}' regex")
+                compiled[key] = _compile(spec[key], f"{where}.{key}")
+            for group in ("rule", "reason"):
+                if group not in compiled["valid"].groupindex:
+                    raise ConfigError(f"{where}.valid: needs a (?P<{group}>...) group")
+            if "rule" not in compiled["bare"].groupindex:
+                raise ConfigError(f"{where}.bare: needs a (?P<rule>...) group")
+        else:
+            compiled = {"pattern": _compile(spec.get("pattern"), f"{where}.pattern")}
+        compiled["samples"] = _samples(spec, where)
+        forms[name] = compiled
     return forms
+
+
+def _load_hubs(data, forms):
+    """Validate the hubs block (D-03, D-04). Returns (hubs, {anchor: hub file})."""
+    raw = data.get("hubs")
+    if raw is None:
+        return [], {}
+    if not isinstance(raw, list):
+        raise ConfigError("'hubs:' is not a list")
+    anchor_form = forms.get("anchor", {}).get("pattern")
+    hubs = []
+    anchors = {}
+    for index, hub in enumerate(raw):
+        if not isinstance(hub, dict):
+            raise ConfigError(f"hubs[{index}]: not a mapping")
+        hub_id = hub.get("id")
+        if not isinstance(hub_id, str) or not RULE_ID.match(hub_id):
+            raise ConfigError(f"hubs[{index}]: id {hub_id!r} is not a lowercase slug")
+        if any(h["id"] == hub_id for h in hubs):
+            raise ConfigError(f"duplicate hub id {hub_id}")
+        where = f"hub {hub_id}"
+        hub_file = hub.get("file")
+        if not isinstance(hub_file, str) or not HUB_FILE.match(hub_file):
+            raise ConfigError(f"{where}: file {hub_file!r} is not a research/<name>.md path")
+        prefix = hub.get("prefix")
+        if not isinstance(prefix, str) or not prefix.endswith("-") or not RULE_ID.match(prefix[:-1]):
+            raise ConfigError(f"{where}: prefix {prefix!r} is not '<slug>-'")
+        reserved = hub.get("anchors")
+        if not isinstance(reserved, list) or not reserved:
+            raise ConfigError(f"{where}: anchors must be a non-empty list")
+        for anchor in reserved:
+            if not isinstance(anchor, str) or not anchor.startswith(prefix):
+                raise ConfigError(f"{where}: anchor {anchor!r} does not start with {prefix}")
+            if not RULE_ID.match(anchor):
+                raise ConfigError(f"{where}: anchor {anchor!r} is not a lowercase hyphenated slug")
+            if anchor_form and not anchor_form.search(f'<a id="{anchor}"></a>'):
+                raise ConfigError(f"{where}: anchor {anchor!r} does not match forms.anchor")
+            if anchor in anchors:
+                raise ConfigError(f"anchor {anchor} is reserved twice")
+            anchors[anchor] = hub_file
+        hubs.append({"id": hub_id, "file": hub_file, "prefix": prefix,
+                     "title": hub.get("title"), "anchors": list(reserved)})
+    return hubs, anchors
 
 
 def load_registry(path):
@@ -197,6 +254,8 @@ def load_registry(path):
         raise ConfigError(f"rules file {path}: 'rules:' is missing or empty (no vacuous run)")
 
     forms = _load_forms(data, path)
+    hubs, anchors = _load_hubs(data, forms)
+    hub_by_id = {h["id"]: h for h in hubs}
     rules = []
     seen = set()
     checks = {}
@@ -212,9 +271,20 @@ def load_registry(path):
             if "suppression" not in forms:
                 raise ConfigError(f"rule {rule['id']}: kind suppression needs forms.suppression")
             checks[rule["check"]] = rule["id"]
+        rule["anchor"] = None
+        if rule["hub"] is not None:
+            hub = hub_by_id.get(rule["hub"])
+            if hub is None:
+                raise ConfigError(f"rule {rule['id']}: hub {rule['hub']!r} is not a registered hub")
+            anchor = hub["prefix"] + rule["id"]
+            if anchor not in hub["anchors"]:
+                raise ConfigError(f"rule {rule['id']}: hub anchor {anchor} is not reserved in hub "
+                                  f"{hub['id']} ({hub['file']})")
+            rule["anchor"] = anchor
         rules.append(rule)
 
-    return {"version": data.get("version"), "forms": forms, "rules": rules, "ids": seen}
+    return {"version": data.get("version"), "forms": forms, "hubs": hubs,
+            "anchors": anchors, "rules": rules, "ids": seen}
 
 
 # --------------------------------------------------------------------------
@@ -343,6 +413,17 @@ def classify_suppressions(doc, registry):
         stack.append(supp)
 
 
+def classify_forms(doc, registry):
+    """D-07: banner and callout lines outside fences are excluded from pattern rules."""
+    patterns = [registry["forms"][name]["pattern"] for name in EXCLUDED_FORMS
+                if name in registry["forms"]]
+    if not patterns:
+        return
+    for lineno, text in doc.body():
+        if lineno not in doc.in_fence and any(p.search(text) for p in patterns):
+            doc.excluded.add(lineno)
+
+
 def _suppression_finding(doc, supp, rule):
     finding = _finding(doc, supp["line"], rule)
     finding["message"] = rule["message"].replace("{rule}", supp["rule"] or "-")
@@ -355,6 +436,7 @@ RUNNERS = {"pattern": run_pattern}
 def lint_doc(doc, registry, active):
     """Return (findings, suppressed) for one doc over the active rules."""
     classify_suppressions(doc, registry)
+    classify_forms(doc, registry)
     raw = []
     for rule in active:
         runner = RUNNERS.get(rule["kind"])
@@ -478,6 +560,19 @@ def self_test(registry):
                 else:
                     good_clean += 1
     form_count = 0
+    for name, form in registry["forms"].items():
+        for side in ("good", "bad"):
+            for n, text in enumerate(form["samples"][side], 1):
+                form_count += 1
+                if name == "suppression":
+                    m = form["valid"].match(text.strip())
+                    matched = bool(m and m.group("reason").strip())
+                else:
+                    matched = bool(form["pattern"].search(text))
+                if side == "good" and not matched:
+                    failures.append(f"FAIL form {name} good-{n}: does not match")
+                elif side == "bad" and matched:
+                    failures.append(f"FAIL form {name} bad-{n}: matches")
     for line in failures:
         print(line)
     print(f"Self-test: {len(rules)} rules, {bad_caught} bad caught, "
@@ -487,7 +582,15 @@ def self_test(registry):
 
 def list_rules(registry):
     for rule in registry["rules"]:
-        print(f"{rule['id']} {rule['kind']} {rule['severity']} - {rule['memory'] or '-'}")
+        print(f"{rule['id']} {rule['kind']} {rule['severity']} "
+              f"{rule['anchor'] or '-'} {rule['memory'] or '-'}")
+    return EXIT_OK
+
+
+def list_anchors(registry):
+    for hub in registry["hubs"]:
+        for anchor in hub["anchors"]:
+            print(f"{anchor} {hub['file']}")
     return EXIT_OK
 
 
@@ -546,6 +649,8 @@ def main(argv=None):
     parser.add_argument("--json", dest="json_path", metavar="FILE", help="also write the JSON report to FILE")
     parser.add_argument("--self-test", action="store_true", help="run every rule's bad/good samples")
     parser.add_argument("--list-rules", action="store_true", help="print the registered rules")
+    parser.add_argument("--list-anchors", action="store_true",
+                        help="print the reserved hub anchors as '<anchor-id> <hub-file>'")
     args = parser.parse_args(argv)
 
     try:
@@ -554,6 +659,8 @@ def main(argv=None):
             return self_test(registry)
         if args.list_rules:
             return list_rules(registry)
+        if args.list_anchors:
+            return list_anchors(registry)
         active = registry["rules"]
         if args.only:
             wanted = [i.strip() for i in args.only.split(",") if i.strip()]
