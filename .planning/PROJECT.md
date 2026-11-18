@@ -277,4 +277,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-18 after Phase 27 (Corpus Contract & Lint Baseline: TOOL-08 and LINT-01..03 complete; `research/README.md` is the corpus contract, `research-lint.py` runs report-only inside `check-research-corpus.sh` with rules as data, proven on fixture `8f348be1`; warn-only HEAD baseline pinned at 279 findings in `.planning/research-lint-baseline.*` before any positives are removed)*
+*Last updated: 2026-11-18 after Phase 28 (Hub Docs: HUB-01..03 complete; `research/juce8-realtime-safety-traps.md`, `research/agpl-licensing-dependencies.md` and `research/host-format-quirks.md` are the canonical hubs, 27 reserved anchors (rt 9, lic 7, host 11) proven present by CHECK 13 and matched to the README by CHECK 11 pairs, gate self-test 30 of 30, `test-hub-structure.sh` guards per-entry fields; `/add-licensing` found removed at HEAD, source-vs-memory disagreements queued for Phase 33)*

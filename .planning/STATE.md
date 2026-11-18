@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-18)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** Phase 28 — Hub Docs
+**Current focus:** Phase 29 — Correction Pass by Cluster
 
 ## Current Position
 
@@ -34,7 +34,7 @@ Plan: Not started
 Status: Ready to plan
 Last activity: 2026-11-18 — Phase 28 complete, transitioned to Phase 29
 
-Progress: [████░░░░░░] 38% (v1.6: 0/8 phases)
+Progress: [████░░░░░░] 38% (v1.6: 3/8 phases)
 
 ## Carry-Forward
 
@@ -42,7 +42,13 @@ Progress: [████░░░░░░] 38% (v1.6: 0/8 phases)
 
 - **Phase 27 review, 7 open findings** (27-REVIEW-DISPOSITION.md): WR-05..WR-08, IN-07..IN-09 from the 2026-11-18 incremental review. Verifier ruled them non-blocking (no occurrence on a corpus line today); they sit on the caveat / exemption blocks Phase 29 correctors edit, so disposition or fix them before the first Phase 29 plan (`/gsd-code-review 27 --fix`).
 
-Next: `/gsd-discuss-phase 28` (Hub Docs).
+- **Phase 28 review, 8 open Info findings** (28-REVIEW-DISPOSITION.md): IN-01..IN-08; WR-01 / WR-02 fixed (1ae98211, d5c6fb13). Verifier ruled them non-blocking. Triage before Phase 29 spokes link in: IN-03 (licensing surfaces table has no 8.0.16 String-input row) and IN-08 (`rt-setlatency-outside-processor` table marks four never-affected plugins "fixed").
+
+- **Phase 28 open plugin defects for `/improve`** (28-04-SUMMARY "Open items", hub matrices): O-Wind and O-Strata oversampler block overrun; O-Detune and O-Orbit first second-order IIR coefficients assigned in `processBlock`; O-Texture sidechain leak on host bypass; stock `Synthesiser` voice-steal allocation in 10 plugins; 10 plugins unclassified in the IIR table.
+
+- **Phase 28 doc drift outside the corpus**: project `CLAUDE.md` still advertises `/add-licensing` (removed June 2026) and says dev / release bundles share one AU triple (source: `OuDv` vs `OuAu`); six memory entries disagree with source (28-01 / 28-02 / 28-03 SUMMARYs) — memory corrections are Phase 33 work. Build-risk notes in `28-hub-docs/deferred-items.md` (ONNX Runtime download 404, umappp deps on `master`, no THIRD-PARTY-NOTICES.md).
+
+Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 
 ## Performance Metrics
 
@@ -314,7 +320,7 @@ Last session: 2026-11-18T19:42:23.581Z
 Stopped at: Phase 28 complete, ready to plan Phase 29
 Resume file: None
 
-Next: `/clear` then `/gsd-discuss-phase 28` (Hub Docs).
+Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 
 ---
 *v1.5 shipped 2026-04-27. v1.6 Research Corpus Refresh started 2026-11-17. Running total: 6 milestones shipped, 25 phases, 80 plans, 141 requirements. v1.6 adds 8 phases (26-33) and 53 requirements.*
