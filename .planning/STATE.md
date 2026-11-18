@@ -40,7 +40,9 @@ Progress: [███░░░░░░░] 25% (v1.6: 0/8 phases)
 
 - **BL-01** (Phase 25 UAT): Retest Windows installer on non-admin Windows account with UAC elevation via separate admin credential. Persisted in `.planning/phases/25-package-docs/25-HUMAN-UAT.md`.
 
-Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
+- **Phase 27 review, 7 open findings** (27-REVIEW-DISPOSITION.md): WR-05..WR-08, IN-07..IN-09 from the 2026-11-18 incremental review. Verifier ruled them non-blocking (no occurrence on a corpus line today); they sit on the caveat / exemption blocks Phase 29 correctors edit, so disposition or fix them before the first Phase 29 plan (`/gsd-code-review 27 --fix`).
+
+Next: `/gsd-discuss-phase 28` (Hub Docs).
 
 ## Performance Metrics
 
@@ -299,7 +301,7 @@ Last session: 2026-11-18T06:57:13.172Z
 Stopped at: Phase 27 complete, ready to plan Phase 28
 Resume file: None
 
-Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
+Next: `/clear` then `/gsd-discuss-phase 28` (Hub Docs).
 
 ---
 *v1.5 shipped 2026-04-27. v1.6 Research Corpus Refresh started 2026-11-17. Running total: 6 milestones shipped, 25 phases, 80 plans, 141 requirements. v1.6 adds 8 phases (26-33) and 53 requirements.*

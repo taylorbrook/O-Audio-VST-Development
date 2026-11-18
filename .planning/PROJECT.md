@@ -277,4 +277,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-18 after Phase 26 (Index & Discovery Repair: TOOL-01..07 and TOOL-09 complete; research discovery and injection re-enabled behind the 1.1.0 schema, 17 needs-fix docs fenced, `check-research-corpus.sh` is the corpus acceptance gate)*
+*Last updated: 2026-11-18 after Phase 27 (Corpus Contract & Lint Baseline: TOOL-08 and LINT-01..03 complete; `research/README.md` is the corpus contract, `research-lint.py` runs report-only inside `check-research-corpus.sh` with rules as data, proven on fixture `8f348be1`; warn-only HEAD baseline pinned at 279 findings in `.planning/research-lint-baseline.*` before any positives are removed)*
