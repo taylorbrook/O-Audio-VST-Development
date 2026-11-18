@@ -1,7 +1,8 @@
 ---
 title: "Parametric EQ & Filter Design"
 created: 2026-03-07
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Complete technical reference for parametric equalizer and digital filter design in audio plugins, covering biquad cascades, analog prototype design (Butterworth, Chebyshev, Bessel), bilinear transform frequency warping, cramping compensation, matched analog response techniques, and JUCE implementation."
 domain: dsp
 type: guide
@@ -18,7 +19,7 @@ keywords:
   - iir-filter
 stages: [0, 1, 2]
 agents: [dsp, research]
-status: needs-fix
+status: current
 ---
 
 # Parametric EQ & Filter Design
@@ -39,7 +40,7 @@ This document covers digital filter design for parametric equalizers, from funda
 - Biquad (second-order IIR) filters are the standard building block for parametric EQs
 - The bilinear transform introduces frequency warping that compresses the response near Nyquist
 - Cramping compensation and matched analog response techniques restore natural high-frequency behavior
-- JUCE provides `dsp::IIR::Filter` and `dsp::StateVariableTPTFilter` for filter implementations
+- JUCE provides `dsp::IIR::Filter` and `dsp::StateVariableTPTFilter` for filter implementations. Seed real second-order coefficients before `prepare()` (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 - Cascading biquad sections requires careful gain staging and coefficient ordering
 - State Variable Topology Preserving Transform (SVT/TPT) filters offer better modulation behavior
 
@@ -668,6 +669,7 @@ For most plugin EQs, the SVF/TPT approach (as implemented in JUCE's `StateVariab
 
 ### 11.1 juce::dsp::IIR::Filter
 
+> **Corrected 2026-11-18** — each band was built with an allocating `Coefficients::make*` call and assigned to a `coefficients` member that `ProcessorDuplicator` does not have; `ArrayCoefficients::make*` results are now assigned in place to its `state`. See [rt-coeffs-make-rt](juce8-realtime-safety-traps.md#rt-coeffs-make-rt).
 ```cpp
 #include <juce_dsp/juce_dsp.h>
 
@@ -689,20 +691,23 @@ public:
 
     void updateFilters(double sampleRate)
     {
+        // a std::array, assigned in place: the shared state keeps its storage and its order
+        using ArrayCoeffs = juce::dsp::IIR::ArrayCoefficients<float>;
+
         // Low shelf
-        *filters[0].coefficients = *juce::dsp::IIR::Coefficients<float>::makeLowShelf(
+        *filters[0].state = ArrayCoeffs::makeLowShelf(
             sampleRate, 100.0f, 0.707f, juce::Decibels::decibelsToGain(lowShelfGain));
 
         // Parametric band 1
-        *filters[1].coefficients = *juce::dsp::IIR::Coefficients<float>::makePeakFilter(
+        *filters[1].state = ArrayCoeffs::makePeakFilter(
             sampleRate, band1Freq, band1Q, juce::Decibels::decibelsToGain(band1Gain));
 
         // Parametric band 2
-        *filters[2].coefficients = *juce::dsp::IIR::Coefficients<float>::makePeakFilter(
+        *filters[2].state = ArrayCoeffs::makePeakFilter(
             sampleRate, band2Freq, band2Q, juce::Decibels::decibelsToGain(band2Gain));
 
         // High shelf
-        *filters[3].coefficients = *juce::dsp::IIR::Coefficients<float>::makeHighShelf(
+        *filters[3].state = ArrayCoeffs::makeHighShelf(
             sampleRate, 8000.0f, 0.707f, juce::Decibels::decibelsToGain(highShelfGain));
     }
 
@@ -748,6 +753,7 @@ svtFilter.setResonance(0.707f);
 
 ### 12.1 Multi-Band EQ Processor
 
+> **Corrected 2026-11-18** — `updateAllBands()` runs from `processBlock()` and built every band with an allocating `Coefficients::make*` call; it now assigns `ArrayCoefficients::make*` results in place. See [rt-coeffs-make-rt](juce8-realtime-safety-traps.md#rt-coeffs-make-rt).
 ```cpp
 class ParametricEQProcessor : public juce::AudioProcessor
 {
@@ -802,34 +808,37 @@ private:
     std::array<FilterType, NumBands> bands;
     juce::AudioProcessorValueTreeState apvts;
 
-    void updateAllBands()
+    void updateAllBands()   // called from processBlock()
     {
+        // a std::array, assigned in place: no allocation, and each band keeps its order
+        using ArrayCoeffs = juce::dsp::IIR::ArrayCoefficients<float>;
+
         // Band 0: Low cut (HP)
         float lpFreq = apvts.getRawParameterValue("lc_freq")->load();
-        *bands[0].state = *juce::dsp::IIR::Coefficients<float>::makeHighPass(sr, lpFreq, 0.707f);
+        *bands[0].state = ArrayCoeffs::makeHighPass(sr, lpFreq, 0.707f);
 
         // Band 1: Low shelf
         float lsFreq = apvts.getRawParameterValue("ls_freq")->load();
         float lsGain = apvts.getRawParameterValue("ls_gain")->load();
-        *bands[1].state = *juce::dsp::IIR::Coefficients<float>::makeLowShelf(
+        *bands[1].state = ArrayCoeffs::makeLowShelf(
             sr, lsFreq, 0.707f, juce::Decibels::decibelsToGain(lsGain));
 
         // Band 2: Mid peak
         float midFreq = apvts.getRawParameterValue("mid_freq")->load();
         float midGain = apvts.getRawParameterValue("mid_gain")->load();
         float midQ = apvts.getRawParameterValue("mid_q")->load();
-        *bands[2].state = *juce::dsp::IIR::Coefficients<float>::makePeakFilter(
+        *bands[2].state = ArrayCoeffs::makePeakFilter(
             sr, midFreq, midQ, juce::Decibels::decibelsToGain(midGain));
 
         // Band 3: High shelf
         float hsFreq = apvts.getRawParameterValue("hs_freq")->load();
         float hsGain = apvts.getRawParameterValue("hs_gain")->load();
-        *bands[3].state = *juce::dsp::IIR::Coefficients<float>::makeHighShelf(
+        *bands[3].state = ArrayCoeffs::makeHighShelf(
             sr, hsFreq, 0.707f, juce::Decibels::decibelsToGain(hsGain));
 
         // Band 4: High cut (LP)
         float hcFreq = apvts.getRawParameterValue("hc_freq")->load();
-        *bands[4].state = *juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, hcFreq, 0.707f);
+        *bands[4].state = ArrayCoeffs::makeLowPass(sr, hcFreq, 0.707f);
     }
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
@@ -886,8 +895,9 @@ std::vector<float> computeMagnitudeResponse(
             std::complex<double> ejw(std::cos(w), -std::sin(w));
             std::complex<double> e2jw = ejw * ejw;
 
-            std::complex<double> num = c[0] + c[1] * ejw + c[2] * e2jw;
-            std::complex<double> den = 1.0 + c[3] * ejw + c[4] * e2jw;
+            // stored as b0, b1, b2, a1, a2 (float); std::complex<double> needs double operands
+            std::complex<double> num = (double) c[0] + (double) c[1] * ejw + (double) c[2] * e2jw;
+            std::complex<double> den = 1.0 + (double) c[3] * ejw + (double) c[4] * e2jw;
 
             magnitudes[i] *= (float)std::abs(num / den);
         }
@@ -923,6 +933,10 @@ void updateCoefficientsSmoothed(
 ```
 
 **Better approach:** Use JUCE's `SmoothedValue` for parameter smoothing before coefficient calculation, rather than smoothing the coefficients directly.
+
+**Trap: switching filter type, or parking a low-pass as bypass.**
+
+- **Symptom:** a tone control that switches one biquad between filter families (low-pass to shelf), with or without `reset()`, clicks on the switch; parking a biquad low-pass just under Nyquist as its "bypass" setting clicks worse on the next coefficient change. **Rule:** use a TPT SVF (`StateVariableTPTFilter`) for anything swept, keep every stage running (an idle shelf sits at 0 dB instead of being switched out), and smooth the control. **Source:** (memory: `pattern_biquad_family_switch_and_near_nyquist_park_click`), `plugins/O-simpleReverb/Source/PluginProcessor.h` (grep `warmFilter`).
 
 ### 13.2 Block-Based vs. Sample-Based Processing
 
@@ -989,7 +1003,7 @@ void antiDenormal(float& value)
 
 ### Software References
 - Cytomic (Andrew Simper): SVF/TPT filter implementations used in industry-standard plugins
-- JUCE `dsp::IIR::Filter` and `dsp::StateVariableTPTFilter` source code
+- JUCE `dsp::IIR::Filter` and `dsp::StateVariableTPTFilter` source code. Seed real second-order coefficients before `prepare()` (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 - Analog Devices: Filter Design Tool (online coefficient calculator)
 
 ### Classic Hardware EQ References
