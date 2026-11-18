@@ -16,6 +16,8 @@ keywords:
   - smoothed-value
   - allocation
 summary: "Canonical, source-verified home for the JUCE 8 real-time safety traps: latency reporting, fractional oversampler latency, oversized host blocks, DryWetMixer wet latency, IIR filter order and coefficient allocation, stock Synthesiser voice stealing and SmoothedValue NaN. Each entry gives the wrong and right form, the JUCE 8.0.15 source it was checked against, a compiled fix and a per-plugin status table."
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 stages: [0, 2, 4]
 agents: [dsp, research]
 status: current
