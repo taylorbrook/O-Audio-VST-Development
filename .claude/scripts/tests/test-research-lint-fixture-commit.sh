@@ -17,14 +17,21 @@
 #       fixtures/research-lint-known-positives.txt has its token on its stated
 #       SHA line and is reported by the lint at that path:line under its rule;
 #       reported >= the rule's audit rows.
+#   (g2) negative / refuted rows: every negative row of the fixture has its
+#       token on its stated SHA line, and no negative row and no refuted row
+#       with a numeric line is reported by the lint at that path:line under
+#       its rule. Guards before the loop fail when the fixture holds no
+#       negative row, or a negative row names a rule the proof does not run.
 #   (h) planted control: the rule's first bad sample planted into the
 #       extracted tree raises its matched count by at least 1.
 #
 # Env overrides (negative controls): SHA (default 8f348be1), RULES (default
-# the repo registry), KNOWN (default the repo known-positives fixture).
+# the repo registry, e.g. a pre-fix registry copy), KNOWN (default the repo
+# known-positives fixture, e.g. one without negative rows or with a
+# negative row for a rule outside category-1).
 # Reads the repo with git only; writes only under mktemp -d. Never touches
 # research/. Prints PASS / FAIL lines and `rule <id>: lint=<n> grep=<n>
-# audit=<n>`; exit 0 only with no FAIL.
+# audit=<n> negative=<n>`; exit 0 only with no FAIL.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
@@ -110,6 +117,18 @@ count_of() {  # count_of <json> <rule> <field>
 # known-positive rows: status<TAB>rule<TAB>path<TAB>line<TAB>token-or-reason
 grep -v '^#' "$KNOWN" | grep -v '^[[:space:]]*$' > "$T/known" 2>/dev/null || : > "$T/known"
 
+# precision-floor guards: an empty negative set, or a negative row for a rule
+# the proof does not run, would let (g2) pass without checking anything
+awk -F'\t' '$1 == "negative"' "$T/known" > "$T/neg.all"
+if [ ! -s "$T/neg.all" ]; then
+  fail "known-positives fixture has no negative row (the precision floor would be vacuous)"
+fi
+while IFS="$(printf '\t')" read -r status krule path line token; do
+  if ! grep -qx -- "$krule" "$T/meta/ids"; then
+    fail "negative row $krule $path:$line names a rule the proof does not run"
+  fi
+done < "$T/neg.all"
+
 while read -r rule; do
   [ -n "$rule" ] || continue
   # (f) independent count
@@ -151,7 +170,28 @@ while read -r rule; do
     if grep -qx "$path:$line" "$T/lint.$rule"; then :
     else fail "known positive $status $rule $path:$line not reported by the lint"; fi
   done < "$T/kp.$rule"
-  echo "rule $rule: lint=$reported grep=$indep audit=$audit"
+
+  # (g2) negative rows and numeric-line refuted rows must not be reported
+  negative=0; g2fail=$FAILED
+  awk -F'\t' -v r="$rule" '$2 == r && ($1 == "negative" || ($1 == "refuted" && $4 ~ /^[0-9]+$/))' \
+    "$T/known" > "$T/neg.$rule"
+  while IFS="$(printf '\t')" read -r status krule path line token; do
+    negative=$((negative+1))
+    if [ "$status" = "negative" ]; then
+      text=$(g show "${SHA}:$path" 2>/dev/null | sed -n "${line}p")
+      case "$text" in
+        *"$token"*) ;;
+        *) fail "negative row $rule $path:$line: token '$token' not on that $SHA line" "line: $text";;
+      esac
+    fi
+    if grep -qx "$path:$line" "$T/lint.$rule"; then
+      fail "$status row $rule $path:$line is reported but must not be reported"
+    fi
+  done < "$T/neg.$rule"
+  echo "rule $rule: lint=$reported grep=$indep audit=$audit negative=$negative"
+  if [ "$negative" -ge 1 ] && [ "$FAILED" -eq "$g2fail" ]; then
+    pass "rule $rule: $negative negative / refuted rows not reported"
+  fi
   if [ "$reported" -ge "$audit" ] && [ "$audit" -ge 1 ]; then pass "rule $rule: lint $reported >= audit rows $audit"
   else fail "rule $rule: lint $reported < audit rows $audit (or no audit row)"; fi
 

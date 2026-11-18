@@ -542,8 +542,10 @@ rules:
     message: "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place"
     patterns:
       # ArrayCoefficients::make*() returns a std::array (no allocation): it is
-      # the fix, not the trap
-      - '(?<!Array)Coefficients(<[^>]*>)?::make\w+'
+      # the fix, not the trap. Legacy juce::IIRCoefficients::make*() returns a
+      # value type holding float[5] (juce_IIRFilter.h:156), so it does not
+      # allocate either. Both are exempt per occurrence (27-REVIEW CR-01).
+      - '(?<!Array)(?<!IIR)Coefficients(<[^>]*>)?::make\w+'
     caveat:
       pattern: '(?i)audio thread|allocat|prepare|message thread'
       window: 10
@@ -556,10 +558,18 @@ rules:
               *filter.coefficients = *juce::dsp::IIR::Coefficients<float>::makePeakFilter (fs, freq, q, gain);
           }
           ```
+        - |
+          ```cpp
+          auto legacy = juce::IIRCoefficients::makeLowPass (fs, 800.0); auto c = juce::dsp::IIR::Coefficients<float>::makeLowPass (fs, 800.0f);
+          ```
       good:
         - |
           ```cpp
           *filter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (fs, freq, q, gain);
+          ```
+        - |
+          ```cpp
+          lowFilter.setCoefficients (juce::IIRCoefficients::makeLowPass (sampleRate, 800.0));
           ```
       caveat:
         - |

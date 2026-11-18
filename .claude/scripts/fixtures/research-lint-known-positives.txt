@@ -16,11 +16,16 @@
 #   refuted       no defect of this rule at that place; column 5 says why
 #   not-lintable  the defect is real but no line regex can see it; column 5
 #                 says why and who fixes it
+#   negative      a line the rule must NOT report (a precision control, not an
+#                 audit row); column 5 is a literal token on that 8f348be1 line
 # For confirmed / changed rows the test asserts that column 5 (a literal
 # substring) sits on line `line` of `git show 8f348be1:<path>` and that the
 # lint reports <path>:<line> under <rule>. For refuted / not-lintable rows,
 # `line` is the audit's line (or - when the audit gave none); a not-lintable
-# row's `rule` is - because no rule's defect class covers it.
+# row's `rule` is - because no rule's defect class covers it, and it is not
+# checked. For negative rows the test asserts the same token check and that
+# the lint does NOT report <path>:<line> under <rule>; a refuted row with a
+# numeric line is also asserted unreported under its rule.
 #
 # Rows are re-verified by token, never by line number on HEAD: line numbers
 # refer to 8f348be1 only. Do not "fix" a row because HEAD moved.
@@ -70,3 +75,42 @@ not-lintable	-	research/dsp-click-prevention-debugging.md	605	unsourced claim th
 not-lintable	-	research/dsp-click-prevention-debugging.md	-	missing traps (SmoothedValue::reset keeps a NaN, base bypass leaks the sidechain): an absence, no line holds it; owner Phase 29 FIX-01
 not-lintable	-	research/wavetable-synthesis-o-intonationpad.md	818	juce::ADSR named with no note of the ADSR trap: the defect is the missing caveat, and every ADSR mention would match; owner Phase 29 FIX-01
 not-lintable	-	research/wavetable-synthesis-comprehensive.md	1339	juce::ADSR named with no note of the ADSR trap: the defect is the missing caveat, and every ADSR mention would match; owner Phase 29 FIX-01
+
+# Negative rows (precision floor), source 27-REVIEW CR-01: legacy
+# juce::IIRCoefficients is a value class in JUCE 8.0.15
+# (juce_IIRFilter.h:156 holds `float coefficients[5]`, make* return by value),
+# so IIRCoefficients::make*() does not allocate and coeffs-make-rt must not
+# report it. One row per hit of
+#   git grep -n -P 'IIRCoefficients(<[^>]*>)?::make\w+' 8f348be1 -- 'research/*.md' ':(exclude,glob)**/README.md'
+# column 5 the first IIRCoefficients::make<Name> on that line; sorted
+# LC_ALL=C by path, then numeric line.
+negative	coeffs-make-rt	research/2d-vowel-morph-xy-pad.md	697	IIRCoefficients::makeBandPass
+negative	coeffs-make-rt	research/O-Contrabass-body-acoustics.md	212	IIRCoefficients::makeBandPass
+negative	coeffs-make-rt	research/bass-synthesis.md	636	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/bass-synthesis.md	639	IIRCoefficients::makeBandPass
+negative	coeffs-make-rt	research/chorus-modulation-effects.md	789	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/chorus-modulation-effects.md	793	IIRCoefficients::makeBandPass
+negative	coeffs-make-rt	research/consonant-noise-synthesis.md	785	IIRCoefficients::makePeakFilter
+negative	coeffs-make-rt	research/consonant-noise-synthesis.md	787	IIRCoefficients::makePeakFilter
+negative	coeffs-make-rt	research/consonant-noise-synthesis.md	789	IIRCoefficients::makeHighPass
+negative	coeffs-make-rt	research/consonant-noise-synthesis.md	791	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/consonant-noise-synthesis.md	797	IIRCoefficients::makePeakFilter
+negative	coeffs-make-rt	research/consonant-noise-synthesis.md	799	IIRCoefficients::makePeakFilter
+negative	coeffs-make-rt	research/consonant-noise-synthesis.md	801	IIRCoefficients::makeHighPass
+negative	coeffs-make-rt	research/consonant-noise-synthesis.md	803	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/dynamics-processing-compression-limiting.md	572	IIRCoefficients::makeHighPass
+negative	coeffs-make-rt	research/dynamics-processing-compression-limiting.md	584	IIRCoefficients::makeHighPass
+negative	coeffs-make-rt	research/glottal-pulse-modeling-deep-dive.md	770	IIRCoefficients::makeBandPass
+negative	coeffs-make-rt	research/glottal-pulse-modeling-deep-dive.md	774	IIRCoefficients::makeHighShelf
+negative	coeffs-make-rt	research/glottal-pulse-modeling-deep-dive.md	1033	IIRCoefficients::makeBandPass
+negative	coeffs-make-rt	research/mallet-percussion-physical-modeling.md	449	IIRCoefficients::makeBandPass
+negative	coeffs-make-rt	research/mallet-percussion-physical-modeling.md	453	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/mallet-percussion-physical-modeling.md	726	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/tremolo-amplitude-modulation.md	428	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/tremolo-amplitude-modulation.md	430	IIRCoefficients::makeHighPass
+negative	coeffs-make-rt	research/tremolo-amplitude-modulation.md	686	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/tremolo-amplitude-modulation.md	687	IIRCoefficients::makeLowPass
+negative	coeffs-make-rt	research/tremolo-amplitude-modulation.md	688	IIRCoefficients::makeHighPass
+negative	coeffs-make-rt	research/tremolo-amplitude-modulation.md	689	IIRCoefficients::makeHighPass
+negative	coeffs-make-rt	research/vocal-formant-synthesis.md	849	IIRCoefficients::makePeakFilter
+negative	coeffs-make-rt	research/vocal-formant-synthesis.md	970	IIRCoefficients::makePeakFilter
