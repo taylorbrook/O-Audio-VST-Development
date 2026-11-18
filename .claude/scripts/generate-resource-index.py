@@ -12,8 +12,11 @@ its reasons, on stderr and in .claude/frontmatter-issues.txt. It never blocks
 the rest of the index: an unexpected per-doc exception is reported the same
 way, as 'unexpected error: <ExceptionType>: <message>'. A failure that is not
 a property of one doc (PyYAML missing, a schema that fails the metaschema
-check) stops the run in the pre-flight with exit 1 before any doc is read, so
-the existing index is kept and the regen hook reports it. If no doc is indexed
+check, or a subschema the pre-flight probe cannot pass, such as a dangling
+'#/$defs/...' reference) stops the run in the pre-flight with exit 1 before any
+doc is read, so the existing index is kept and the regen hook reports it. The
+probe (PREFLIGHT_PROBE) carries a valid value for every DocumentEntry property,
+so the pre-flight walks every DocumentEntry subschema, $ref targets included. If no doc is indexed
 and at least one was skipped with 'unexpected error:', the generator exits 1
 and leaves the index and the issues file as they were; a run where every skip
 is a per-doc defect still writes its (possibly empty) index with exit 0.
@@ -47,6 +50,28 @@ SCHEMA_PATH = SCRIPT_DIR.parent / "resource-index.schema.json"
 SCHEMA_REF = "./resource-index.schema.json"
 ISSUES_DATE_PREFIX = re.compile(r"^\[\d{4}-\d{2}-\d{2}\] ")
 
+# One schema-valid value per DocumentEntry property (fixtures/research/
+# valid-reference.md's field set). preflight() validates it, so every
+# subschema is walked once before any doc is read, $ref targets included.
+PREFLIGHT_PROBE = {
+    "path": "research/preflight.md",
+    "title": "Pre-flight probe",
+    "created": "2026-01-01",
+    "last_verified": "2026-01-01",
+    "juce_version": "0.0.0",
+    "summary": "Pre-flight probe entry covering every DocumentEntry property.",
+    "domain": "dsp",
+    "type": "reference",
+    "keywords": ["preflight", "probe", "schema"],
+    "stages": [2],
+    "agents": ["dsp"],
+    "status": "current",
+    "superseded_by": ["research/preflight-target.md"],
+    "stale_reason": "Pre-flight probe value, never written to the index.",
+    "plugins": ["O-ParametricEQ"],
+    "promoted_from": "research/preflight.md@0000000",
+}
+
 
 def first_line(err):
     """First line of an exception's message, or 'unknown error' when it is empty."""
@@ -54,7 +79,13 @@ def first_line(err):
 
 
 def preflight(schema):
-    """Exit 1 before any doc is read when PyYAML is missing or the schema is unusable."""
+    """Exit 1 before any doc is read when PyYAML is missing or the schema is unusable.
+
+    The schema is unusable when it fails the metaschema check, or when
+    PREFLIGHT_PROBE misses a DocumentEntry property or does not validate.
+    Validating the full probe walks every DocumentEntry subschema, $ref targets
+    included, so a reference that cannot resolve stops the run here.
+    """
     try:
         import yaml  # noqa: F401
     except ImportError as err:
@@ -64,7 +95,13 @@ def preflight(schema):
     try:
         import jsonschema
         jsonschema.Draft202012Validator.check_schema(schema)
-        research_frontmatter.entry_errors({"path": "research/preflight.md"}, schema)
+        properties = schema["$defs"]["DocumentEntry"]["properties"]
+        missing = [name for name in properties if name not in PREFLIGHT_PROBE]
+        if missing:
+            raise ValueError(f"preflight probe does not cover property {missing[0]}")
+        errors = research_frontmatter.entry_errors(PREFLIGHT_PROBE, schema)
+        if errors:
+            raise ValueError(f"preflight probe rejected: {errors[0]}")
     except Exception as err:
         print(f"Error: Cannot use schema at {SCHEMA_PATH}: "
               f"{type(err).__name__}: {first_line(err)}", file=sys.stderr)

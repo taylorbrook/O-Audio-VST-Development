@@ -136,6 +136,10 @@ def entry_errors(entry, schema, require_path=True):
     Length limits are Python code-point counts (len()), here and nowhere else.
     With require_path=False, `path` is dropped from properties and required,
     for validating a document by itself rather than as an index entry.
+
+    The validator is rooted at a document holding the schema's $defs (with
+    DocumentEntry replaced by the definition above) and a $ref to it.
+    Local '#/$defs/<name>' references inside DocumentEntry resolve.
     """
     try:
         import jsonschema
@@ -151,7 +155,8 @@ def entry_errors(entry, schema, require_path=True):
         definition["properties"].pop("path", None)
         definition["required"] = [r for r in definition.get("required", []) if r != "path"]
 
-    validator = jsonschema.Draft202012Validator(definition)
+    root = {"$defs": {**schema["$defs"], "DocumentEntry": definition}, "$ref": "#/$defs/DocumentEntry"}
+    validator = jsonschema.Draft202012Validator(root)
     return sorted(_format_error(e) for e in validator.iter_errors(entry))
 
 

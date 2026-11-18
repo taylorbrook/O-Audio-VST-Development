@@ -66,11 +66,11 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S16 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S18 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
-#   tree is never mutated. Exit 0 only if S0 passes and S1-S16 are all caught.
+#   tree is never mutated. Exit 0 only if S0 passes and S1-S18 are all caught.
 #   Report lines: 'S<n> <CHECK label>: caught' / 'NOT CAUGHT' /
 #   'MUTATION NOT APPLIED'.
 #   RULE: a new CHECK (Phase 27's lint included) must add a self-test case
@@ -287,17 +287,24 @@ PY
                 mutate "$t/$GENERATOR" ;;
         S16) MUT_OLD='if not documents and unexpected:' MUT_NEW='if False:' \
                 mutate "$t/$GENERATOR" ;;
+        S17) MUT_OLD='validator = jsonschema.Draft202012Validator(root)' MUT_NEW='validator = jsonschema.Draft202012Validator(definition)' \
+                mutate "$t/.claude/scripts/research_frontmatter.py" ;;
+        S18) MUT_OLD='errors = research_frontmatter.entry_errors(PREFLIGHT_PROBE, schema)' MUT_NEW='errors = research_frontmatter.entry_errors({"path": "research/preflight.md"}, schema)' \
+                mutate "$t/$GENERATOR" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
 
 ST_CAUGHT=0
+ST_TOTAL=0
 ST_BAD=0
 
 # Build a fresh tree for case ID, mutate it (except S0), run the default mode
 # on the copy, and record whether LABEL turned red.
 run_case() {
     local id="$1" label="$2" t="$ST_ROOT/$1" rc=0
+    # Every registered negative case counts toward the expected total.
+    [ "$id" = "S0" ] || ST_TOTAL=$((ST_TOTAL + 1))
     if ! build_tree "$t"; then
         echo "$id $label: MUTATION NOT APPLIED (tree copy failed)"
         ST_BAD=$((ST_BAD + 1))
@@ -357,9 +364,11 @@ self_test() {
     run_case S14 "CHECK 4 (skip-and-report)"
     run_case S15 "CHECK 4 (skip-and-report)"
     run_case S16 "CHECK 4 (skip-and-report)"
+    run_case S17 "CHECK 4 (skip-and-report)"
+    run_case S18 "CHECK 4 (skip-and-report)"
 
-    echo "${TAG} self-test: $ST_CAUGHT of 16 mutations caught, positive control passed, $((SECONDS - start)) s."
-    if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne 16 ]; then
+    echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
+    if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then
         echo -e "${RED}${TAG} SELF-TEST FAILED — $ST_BAD case(s) not caught or not applied.${NC}" >&2
         return 1
     fi
