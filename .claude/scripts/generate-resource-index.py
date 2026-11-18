@@ -13,7 +13,10 @@ the rest of the index: an unexpected per-doc exception is reported the same
 way, as 'unexpected error: <ExceptionType>: <message>'. A failure that is not
 a property of one doc (PyYAML missing, a schema that fails the metaschema
 check) stops the run in the pre-flight with exit 1 before any doc is read, so
-the existing index is kept and the regen hook reports it.
+the existing index is kept and the regen hook reports it. If no doc is indexed
+and at least one was skipped with 'unexpected error:', the generator exits 1
+and leaves the index and the issues file as they were; a run where every skip
+is a per-doc defect still writes its (possibly empty) index with exit 0.
 
 A no-op regeneration rewrites nothing: when the documents are unchanged the
 index (and its `generated` timestamp) and the issues file stay byte-identical.
@@ -177,6 +180,14 @@ def generate_manifest(root):
             continue
         documents.append(entry)
 
+    # A failure that hits every doc must not replace a good index with an empty
+    # one. Per-doc defects alone still write an empty index (impossible-date-only root).
+    unexpected = [path for path, why in skipped if why.startswith("unexpected error:")]
+    if not documents and unexpected:
+        print(f"Error: no doc indexed and {len(unexpected)} of {len(md_files)} skipped "
+              "with an unexpected error; index not written", file=sys.stderr)
+        sys.exit(1)
+
     # Sort by path string for deterministic output
     documents.sort(key=lambda d: d["path"])
     skipped.sort()
@@ -206,7 +217,7 @@ def generate_manifest(root):
 
     # Report
     print(f"  Documents indexed: {len(documents)}")
-    print(f"  Files skipped (invalid frontmatter): {len(skipped)}")
+    print(f"  Files skipped: {len(skipped)}")
 
     return manifest
 
