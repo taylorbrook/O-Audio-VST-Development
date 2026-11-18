@@ -1,7 +1,8 @@
 ---
 title: "Detuning & Pitch Thickening Algorithms"
 created: 2026-03-07
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Complete technical reference for detuning and pitch thickening effects in audio plugins, covering micro-detuning, unison voice management, stereo widening via detuning, pitch shifting techniques, and JUCE implementation for chorus-like thickening without modulation."
 domain: dsp
 type: algorithm
@@ -17,6 +18,8 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
+plugins: [O-Detune]
+status: current
 ---
 
 # Detuning & Pitch Thickening Algorithms
@@ -218,8 +221,9 @@ public:
 
             output += sample * window;
 
-            // Advance grain
-            grainPhases[g] += pitchRatio;
+            // Advance grain: the delay changes by (1 - pitchRatio) per sample,
+            // so the read position moves at pitchRatio samples per sample
+            grainPhases[g] += 1.0f - pitchRatio;
             if (grainPhases[g] >= (float)buffer.size())
                 grainPhases[g] -= (float)buffer.size();
 
@@ -360,8 +364,8 @@ public:
     {
         buffer[writePos] = input;
 
-        // Read position moves at different speed than write
-        float readSpeed = 1.0f - (pitchRatio - 1.0f);
+        // Read position moves at pitchRatio samples per sample; write moves at 1
+        float readSpeed = pitchRatio;
         readPhase += readSpeed;
 
         // Wrap read position within buffer
@@ -419,6 +423,8 @@ private:
     float crossfadePos = 0.0f;
 };
 ```
+
+This snippet shows only the mixing stage: `crossfadePos` never advances and both lines start at the same read position, so as written it returns `delay1` alone. A working version starts `delay2` half a buffer away from `delay1` and moves `crossfadePos` so that each line is faded out while its read position crosses the write position.
 
 ---
 
@@ -734,7 +740,8 @@ private:
     {
         for (int v = 0; v < count; ++v)
         {
-            float position = (float)v / (float)(count - 1); // 0 to 1
+            // 0 to 1; one voice sits in the centre (0 / 0 would be NaN)
+            float position = count > 1 ? (float)v / (float)(count - 1) : 0.5f;
             voiceDetune[v] = (position - 0.5f) * 2.0f;      // -1 to +1
             voicePan[v] = position;                           // L to R
             voicePreDelay[v] = 5.0f + position * 15.0f;      // 5-20 ms
@@ -803,7 +810,7 @@ smoothedDetune.reset(sampleRate, 0.05); // 50 ms smoothing time
 ### JUCE Resources
 - `juce::dsp::FFT` for phase vocoder implementations
 - `juce::SmoothedValue` for parameter smoothing
-- `juce::dsp::Oversampling` for quality improvement
+- `juce::dsp::Oversampling` for quality improvement; process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk))
 
 ---
 
