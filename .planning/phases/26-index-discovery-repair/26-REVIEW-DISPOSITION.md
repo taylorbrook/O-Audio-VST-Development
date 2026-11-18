@@ -3,14 +3,14 @@ phase: 26
 review: 26-REVIEW.md
 titles: json
 findings:
-  - id: CR-01
-    severity: critical
-    disposition: open
-    title: "An impossible date in any doc crashes the generator and validator, and the regen hook hides it"
   - id: CR-02
     severity: critical
     disposition: open
     title: "verify-freshness rewrites lines outside the frontmatter and can delete a frontmatter line"
+  - id: CR-03
+    severity: critical
+    disposition: open
+    title: "The 26-08 per-doc catch-all turns failures that hit every doc into an empty index, with exit 0 from both the generator and the regen hook"
   - id: WR-01
     severity: warning
     disposition: open
@@ -22,11 +22,7 @@ findings:
   - id: WR-03
     severity: warning
     disposition: open
-    title: "`--juce-version` override is not validated"
-  - id: WR-04
-    severity: warning
-    disposition: open
-    title: "Regen hook ignores the generator's exit code"
+    title: "The `--juce-version` override is not validated"
   - id: WR-05
     severity: warning
     disposition: open
@@ -34,11 +30,11 @@ findings:
   - id: WR-06
     severity: warning
     disposition: open
-    title: "Hard-coded-literal check in test-verify-freshness skips any line containing `#`"
+    title: "The hard-coded-literal check in test-verify-freshness skips any line containing `#`"
   - id: IN-01
     severity: info
     disposition: open
-    title: "discover-resources CLI tracebacks (exit 1) on a non-UTF-8 manifest"
+    title: "discover-resources CLI fails with a traceback (exit 1) on a non-UTF-8 manifest"
   - id: IN-02
     severity: info
     disposition: open
@@ -46,38 +42,45 @@ findings:
   - id: IN-03
     severity: info
     disposition: open
-    title: "Self-test summary always says \"positive control passed\""
+    title: "The self-test summary always says \"positive control passed\""
   - id: IN-04
     severity: info
     disposition: open
-    title: "\"Updated … (JUCE x)\" printed when no juce_version line exists"
+    title: "\"Updated … (JUCE x)\" is printed when no juce_version line exists"
   - id: IN-05
     severity: info
     disposition: open
-    title: "Index `path` pattern admits `..`, and inject-context reads whatever the index names"
-  - id: IN-06
-    severity: info
-    disposition: open
-    title: "Generator checks for jsonschema but not PyYAML"
+    title: "The index `path` pattern admits `..`, and inject-context reads whatever path the index names"
   - id: IN-07
     severity: info
     disposition: open
     title: "batch_update reads files without error handling"
-open: 15
-total: 15
-recorded: 2026-11-17T22:56:58.427Z
+  - id: CR-01
+    severity: critical
+    disposition: open
+    title: "An impossible date in any doc crashes the generator and validator, and the regen hook hides it"
+  - id: WR-04
+    severity: warning
+    disposition: open
+    title: "Regen hook ignores the generator's exit code"
+  - id: IN-06
+    severity: info
+    disposition: open
+    title: "Generator checks for jsonschema but not PyYAML"
+open: 16
+total: 16
+recorded: 2026-11-18T00:28:32.832Z
 ---
 
 # Phase 26: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | open | - |
 | CR-02 | critical | open | - |
+| CR-03 | critical | open | - |
 | WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
 | WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
 | WR-05 | warning | open | - |
 | WR-06 | warning | open | - |
 | IN-01 | info | open | - |
@@ -85,8 +88,10 @@ recorded: 2026-11-17T22:56:58.427Z
 | IN-03 | info | open | - |
 | IN-04 | info | open | - |
 | IN-05 | info | open | - |
-| IN-06 | info | open | - |
 | IN-07 | info | open | - |
+| CR-01 | critical | open | - (not in the current review) |
+| WR-04 | warning | open | - (not in the current review) |
+| IN-06 | info | open | - (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
