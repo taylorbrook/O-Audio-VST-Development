@@ -29,9 +29,9 @@
 
 ### Hub Docs (HUB)
 
-- [ ] **HUB-01**: `research/juce8-realtime-safety-traps.md` — one entry per trap (oversampling latency/fractional compensation, oversampler block overrun, DryWetMixer latency, IIR default ctor, Synthesiser voice-steal allocation, `Coefficients::make*` allocation, SmoothedValue NaN, `getLatencySamples`/`setLatencySamples`), each verified against JUCE 8.0.15 source, with symptom / wrong / right / detection gate / per-plugin open-fixed matrix / lint regex / memory slug.
-- [ ] **HUB-02**: `research/agpl-licensing-dependencies.md` — AGPL-3.0 position and PWYW context, permitted dependencies (SAF per-module licences from source headers, VST3 SDK MIT, JUCE licence tiers, Essentia/IEM now usable), JUCE 8.0.16/8.0.17 security releases noted as a deferred decision; legal conclusions marked as project position.
-- [ ] **HUB-03**: `research/host-format-quirks.md` — Logic surround (named formats, 7.1 device vs buffer order) and sidechain (AU unrouted bus silence, bypass leak), Dorico keyswitch/NE behaviour, VST3 nested parameter writes, AU cache behaviour.
+- [x] **HUB-01**: `research/juce8-realtime-safety-traps.md` — one entry per trap (oversampling latency/fractional compensation, oversampler block overrun, DryWetMixer latency, IIR default ctor, Synthesiser voice-steal allocation, `Coefficients::make*` allocation, SmoothedValue NaN, `getLatencySamples`/`setLatencySamples`), each verified against JUCE 8.0.15 source, with symptom / wrong / right / detection gate / per-plugin open-fixed matrix / lint regex / memory slug.
+- [x] **HUB-02**: `research/agpl-licensing-dependencies.md` — AGPL-3.0 position and PWYW context, permitted dependencies (SAF per-module licences from source headers, VST3 SDK MIT, JUCE licence tiers, Essentia/IEM now usable), JUCE 8.0.16/8.0.17 security releases noted as a deferred decision; legal conclusions marked as project position.
+- [x] **HUB-03**: `research/host-format-quirks.md` — Logic surround (named formats, 7.1 device vs buffer order) and sidechain (AU unrouted bus silence, bypass leak), Dorico keyswitch/NE behaviour, VST3 nested parameter writes, AU cache behaviour.
 
 ### Corrections (FIX)
 
@@ -132,9 +132,9 @@ Deferred — tracked, not in this roadmap.
 | LINT-03 | Phase 27 | Complete |
 | LINT-04 | Phase 33 | Pending |
 | LINT-05 | Phase 33 | Pending |
-| HUB-01 | Phase 28 | Pending |
-| HUB-02 | Phase 28 | Pending |
-| HUB-03 | Phase 28 | Pending |
+| HUB-01 | Phase 28 | Complete |
+| HUB-02 | Phase 28 | Complete |
+| HUB-03 | Phase 28 | Complete |
 | FIX-01 | Phase 29 | Pending |
 | FIX-02 | Phase 29 | Pending |
 | FIX-03 | Phase 29 | Pending |

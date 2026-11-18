@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 28
 current_phase_name: Hub Docs
-status: executing
-stopped_at: Completed 28-03-PLAN.md
-last_updated: "2026-11-18T19:25:10.631Z"
+status: verifying
+stopped_at: Completed 28-04-PLAN.md
+last_updated: "2026-11-18T19:42:23.758Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 28 execution started
-state_head: 0f6927fa2bfa1d00fb7eb62e036b6bf17beeff42
+state_head: aa43fb5e2f43169933b0917ad32c3ee56004cf23
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 22
-  completed_plans: 20
+  completed_plans: 22
   percent: 25
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 Phase: 28 (Hub Docs) — EXECUTING
 Plan: 4 of 4
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-18 — Phase 28 execution started
 
 Progress: [███░░░░░░░] 25% (v1.6: 0/8 phases)
@@ -115,6 +115,7 @@ Next: `/gsd-discuss-phase 28` (Hub Docs).
 | Phase 28 P01 | 50 min | 3 tasks | 1 files |
 | Phase 28 P02 | 14 min | 3 tasks | 1 files |
 | Phase 28 P03 | 11 min | 3 tasks | 1 files |
+| Phase 28 P04 | 15 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -196,6 +197,7 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 28]: 28-03: host-au-variant-shadowing written from source - release branding is OuAu, so only an unsuffixed pre-suffix local build and a -dev build (both OuDv) share a triple; CLAUDE.md's same-triple note reported, not edited
 - [Phase 28]: 28-03: keyswitch entry records O-MicrotonalSampler's opt-in ks_enabled default (1.23.3) as superseding the older default-on Layer-2 advice
 - [Phase 28]: 28-03: O-Texture marked open in host-bypass-sidechain-leak (instrument, sidechain is main input, no processBlockBypassed override) - unrecorded defect for /improve
+- [Phase 28]: 28-04: D-40 is a separate CHECK 13 (hub anchors); CHECK 11 compares (anchor, hub file) pairs (D-41), IN-06 fixed in aa43fb5e
 
 ### Pending Todos
 
@@ -308,8 +310,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T19:25:10.521Z
-Stopped at: Completed 28-03-PLAN.md
+Last session: 2026-11-18T19:42:23.581Z
+Stopped at: Completed 28-04-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 28` (Hub Docs).
