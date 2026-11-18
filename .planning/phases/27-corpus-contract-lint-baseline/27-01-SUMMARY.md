@@ -123,3 +123,12 @@ None.
 ## Threat Flags
 
 None. All plants and stamps run under `$WORK`, the self-test root or mktemp scratch roots.
+
+## Requirements
+
+LINT-01 and LINT-03 were not marked complete. This plan only protects them: the lint and the staleness rule land in 27-02+. `requirements.mark-complete` was run and then reverted, so REQUIREMENTS.md is unchanged.
+
+## Self-Check: PASSED
+
+- All 8 key files exist on disk.
+- Commits 42ae888e, e6cf3ec1, 265fadd4, 27e7edfd, 1866d324 and a4b74b13 are all ancestors of HEAD.

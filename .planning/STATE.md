@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
 status: executing
-stopped_at: Phase 27 context gathered
-last_updated: "2026-11-18T03:20:34.604Z"
+stopped_at: Completed 27-01-PLAN.md
+last_updated: "2026-11-18T03:55:46.611Z"
 last_activity: 2026-11-17
-last_activity_desc: Phase 26 complete, transitioned to Phase 27
-state_head: b10f77c78cbb5385e77579a3b17031a0e358e43b
+last_activity_desc: Phase 27 execution started
+state_head: a4b74b13557f0e3b3641ea949b99ce8af53a6e5e
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 16
-  completed_plans: 9
+  completed_plans: 10
   percent: 13
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 27 (Corpus Contract & Lint Baseline) — READY TO EXECUTE
-Plan: Not started
+Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-11-17 — Phase 26 complete, transitioned to Phase 27
+Last activity: 2026-11-17 — Phase 27 execution started
 
 Progress: [█░░░░░░░░░] 13% (v1.6: 0/8 phases)
 
@@ -101,6 +101,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 26 P07 | 8 min | 3 tasks | 1 files |
 | Phase 26 P08 | 6min | 3 tasks | 5 files |
 | Phase 26 P09 | 6min | 3 tasks | 2 files |
+| Phase 27 P01 | 40min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -156,6 +157,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 26]: 26-09: generator backstop fires on 'no doc indexed AND >=1 unexpected error: skip' (real corpus 12 no-frontmatter + 89 unexpected; 'every skip unexpected' would never fire)
 - [Phase 26]: 26-09: corpus self-test now 16 cases (S15 pre-flight, S16 backstop); Phase 27 lint case becomes S17, total 17
 - [Phase 26]: 26-09: CR-03 fixed for generator + regen hook path only; validator pre-flight left for a human decision
+- [Phase 27]: 27-01: CHECK 10 is freshness confinement; the lint report CHECK takes 11 and its self-test cases start at S20
+- [Phase 27]: 27-01: entry_errors validator rooted at {$defs, $ref: #/$defs/DocumentEntry}; PREFLIGHT_PROBE must cover every DocumentEntry property (schema edits that add a property must extend it)
 
 ### Pending Todos
 
@@ -268,9 +271,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T02:30:35.654Z
-Stopped at: Phase 27 context gathered
-Resume file: .planning/phases/27-corpus-contract-lint-baseline/27-CONTEXT.md
+Last session: 2026-11-18T03:55:46.531Z
+Stopped at: Completed 27-01-PLAN.md
+Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
 
