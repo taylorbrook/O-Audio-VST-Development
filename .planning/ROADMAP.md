@@ -200,10 +200,10 @@ Plans:
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 27-07-PLAN.md — Corpus check CHECK 11 (README contract) and CHECK 12 (lint in report mode), self-test S20–S26, warn-only HEAD baseline under `.planning/`
 
-**Wave 7** *(blocked on Wave 6 completion; gap closure)*
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 27-08-PLAN.md — Gap closure: CR-01 (`coeffs-make-rt` exempts legacy `IIRCoefficients`), CR-02 (caveats accept only fix evidence), WR-02 (fixture-commit proof asserts severity and negative rows); README rule rows updated
 
-**Wave 8** *(blocked on Wave 7 completion; gap closure)*
+**Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 27-09-PLAN.md — Gap closure: re-run the HEAD baseline with its delta pinned to the rule fix, record dispositions for all 12 review findings, full regression
 **Parallelism**: The first plan fixes the suppression and anchor-ID syntax. After that, two plans may run in parallel on disjoint new files: (a) the README contract, and (b) `.claude/scripts/research-lint.py` + `research-lint-rules.yaml` + citation and staleness rules. The corpus-check update lands after (b).
 **Commit notes**: `git add` each new file explicitly (README, lint script, rules YAML, test fixtures) and confirm with `git show --stat`. Name the corpus-check script change individually.
