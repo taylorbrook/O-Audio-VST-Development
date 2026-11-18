@@ -1,7 +1,8 @@
 ---
 title: "Tremolo & Amplitude Modulation"
 created: 2026-03-07
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Complete technical reference for tremolo and amplitude modulation effects in audio plugins, covering bias tremolo, optical tremolo, harmonic tremolo, ring modulation, auto-pan, and analog circuit emulation with JUCE implementation."
 domain: dsp
 type: guide
@@ -17,6 +18,8 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
+plugins: [O-Tremolo]
+status: current
 ---
 
 # Tremolo & Amplitude Modulation
@@ -128,6 +131,9 @@ public:
     }
 
     void setRate(float rateHz) { increment = rateHz / (float)sr; }
+
+    // Jump to a point in the cycle (0-1), e.g. from the host position (9.2)
+    void setPhase(float newPhase01) { phase = newPhase01 - std::floor(newPhase01); }
 
     float process()
     {
@@ -269,6 +275,7 @@ public:
     void prepare(double sampleRate)
     {
         lfo.prepare(sampleRate);
+        lfo.setRate(rateHz); // without a rate the LFO stays at 0 and nothing modulates
     }
 
     float process(float input)
@@ -290,6 +297,7 @@ public:
 
     float depth = 0.5f;
     float biasRange = 0.3f; // How much the bias shifts
+    float rateHz = 5.0f;    // LFO rate; set before prepare()
 
 private:
     TremoloLFO lfo;
@@ -347,6 +355,7 @@ public:
     {
         sr = sampleRate;
         lfo.prepare(sampleRate);
+        lfo.setRate(rateHz);
 
         // LDR time constants
         float attackMs = 10.0f;
@@ -376,6 +385,7 @@ public:
     }
 
     float depth = 0.7f;
+    float rateHz = 5.0f; // LFO rate; set before prepare()
 
 private:
     TremoloLFO lfo;
@@ -421,20 +431,20 @@ public:
     {
         sr = sampleRate;
         lfo.prepare(sampleRate);
+        lfo.setRate(rateHz);
 
-        // Crossover filter: split around 800 Hz
-        float crossoverFreq = 800.0f;
-        lowFilter.setCoefficients(
-            juce::IIRCoefficients::makeLowPass(sampleRate, crossoverFreq));
-        highFilter.setCoefficients(
-            juce::IIRCoefficients::makeHighPass(sampleRate, crossoverFreq));
+        // Crossover: split around 800 Hz. The Linkwitz-Riley bands sum flat;
+        // a second-order Butterworth low-pass and high-pass at one frequency
+        // cancel at the crossover instead
+        crossover.prepare({ sampleRate, 1, 1 });
+        crossover.setCutoffFrequency(800.0f);
     }
 
     float process(float input)
     {
         // Split into low and high bands
-        float lowBand = lowFilter.processSingleSampleRaw(input);
-        float highBand = highFilter.processSingleSampleRaw(input);
+        float lowBand = 0.0f, highBand = 0.0f;
+        crossover.processSample(0, input, lowBand, highBand);
 
         // Modulate each band with opposite-phase LFO
         float lfoValue = lfo.process();
@@ -445,14 +455,16 @@ public:
     }
 
     float depth = 0.7f;
+    float rateHz = 5.0f; // LFO rate; set before prepare()
 
 private:
     TremoloLFO lfo;
-    juce::IIRFilter lowFilter;
-    juce::IIRFilter highFilter;
+    juce::dsp::LinkwitzRileyFilter<float> crossover;
     double sr = 44100.0;
 };
 ```
+
+Measured in the harness (JUCE 8.0.15, 2026-11-18) at depth 0: a pair of `IIRCoefficients::makeLowPass` and `makeHighPass` filters at 800 Hz, added together, took an 800 Hz sine 114 dB down; the Linkwitz-Riley split stays within 0.02 dB from 50 Hz to 20 kHz.
 
 ### 6.4 Why It Sounds Like a Phaser
 
@@ -540,6 +552,7 @@ public:
     void prepare(double sampleRate)
     {
         lfo.prepare(sampleRate);
+        lfo.setRate(rateHz);
     }
 
     void process(float inputL, float inputR, float& outL, float& outR)
@@ -559,6 +572,7 @@ public:
     }
 
     float depth = 1.0f; // 0 = no pan, 1 = full L-R sweep
+    float rateHz = 1.0f; // LFO rate; set before prepare()
 
 private:
     TremoloLFO lfo;
@@ -635,8 +649,10 @@ void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
                 tempoSync.setTempo(*bpm, currentDivision);
             }
 
-            // For tight sync, use the playhead position directly
-            if (auto ppq = position->getPpqPosition())
+            // For tight sync, use the playhead position directly, but only while
+            // playing: a stopped transport that keeps reporting one position
+            // would restart the LFO at every block
+            if (auto ppq = position->getPpqPosition(); ppq.hasValue() && position->getIsPlaying())
             {
                 // Reset LFO phase based on bar position for drift-free sync
                 double ppqPos = *ppq;
@@ -682,11 +698,9 @@ public:
         ldrReleaseCoeff = std::exp(-1.0f / (0.1f * (float)sampleRate));
         ldrState = 0.0f;
 
-        // Crossover for harmonic mode
-        lowFilter[0].setCoefficients(juce::IIRCoefficients::makeLowPass(sampleRate, 800.0));
-        lowFilter[1].setCoefficients(juce::IIRCoefficients::makeLowPass(sampleRate, 800.0));
-        highFilter[0].setCoefficients(juce::IIRCoefficients::makeHighPass(sampleRate, 800.0));
-        highFilter[1].setCoefficients(juce::IIRCoefficients::makeHighPass(sampleRate, 800.0));
+        // Crossover for harmonic mode (Linkwitz-Riley: the bands sum flat, see 6.3)
+        crossover.prepare({ sampleRate, (juce::uint32)samplesPerBlock, 2 });
+        crossover.setCutoffFrequency(800.0f);
     }
 
     void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
@@ -740,7 +754,7 @@ private:
     float ldrReleaseCoeff = 0.0f;
 
     // Harmonic mode
-    juce::IIRFilter lowFilter[2], highFilter[2];
+    juce::dsp::LinkwitzRileyFilter<float> crossover;
 
     void processStandard(juce::AudioBuffer<float>& buffer, int sample,
                          float lfoValue, float depth)
@@ -774,10 +788,9 @@ private:
 
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         {
-            float input = buffer.getSample(ch, sample);
-            float low = lowFilter[ch].processSingleSampleRaw(input) * lowGain;
-            float high = highFilter[ch].processSingleSampleRaw(input) * highGain;
-            buffer.setSample(ch, sample, low + high);
+            float low = 0.0f, high = 0.0f;
+            crossover.processSample(ch, buffer.getSample(ch, sample), low, high);
+            buffer.setSample(ch, sample, low * lowGain + high * highGain);
         }
     }
 
@@ -811,8 +824,8 @@ For simple tremolo, the LFO computation is trivial (a single `sin()` per sample)
 // Phasor-based sine approximation (faster than std::sin)
 float fastSine(float phase)
 {
-    // Parabolic sine approximation (accurate to ~0.06%)
-    float x = phase * 2.0f - 1.0f; // [-1, 1]
+    // Parabolic sine approximation (largest error 0.0011, measured)
+    float x = 1.0f - phase * 2.0f; // [1, -1]: sin(pi * x) == sin(2 pi phase)
     float y = 4.0f * x * (1.0f - std::abs(x));
     // Refinement for better accuracy
     return y * (0.775f + 0.225f * std::abs(y));
