@@ -7,10 +7,10 @@ findings:
     severity: critical
     disposition: open
     title: "verify-freshness rewrites lines outside the frontmatter and can delete a frontmatter line"
-  - id: CR-03
+  - id: CR-04
     severity: critical
     disposition: open
-    title: "The 26-08 per-doc catch-all turns failures that hit every doc into an empty index, with exit 0 from both the generator and the regen hook"
+    title: "The pre-flight misses a valid-schema `$ref`, and every doc that carries the referencing field drops out of the index with exit 0"
   - id: WR-01
     severity: warning
     disposition: open
@@ -31,6 +31,10 @@ findings:
     severity: warning
     disposition: open
     title: "The hard-coded-literal check in test-verify-freshness skips any line containing `#`"
+  - id: WR-07
+    severity: warning
+    disposition: open
+    title: "The validator still has no schema pre-flight: a broken schema crashes it with a traceback and exit 1 (CR-03 residual)"
   - id: IN-01
     severity: info
     disposition: open
@@ -55,6 +59,14 @@ findings:
     severity: info
     disposition: open
     title: "batch_update reads files without error handling"
+  - id: IN-08
+    severity: info
+    disposition: open
+    title: "`first_line()` is duplicated, and neither copy bounds the message length"
+  - id: CR-03
+    severity: critical
+    disposition: open
+    title: "The 26-08 per-doc catch-all turns failures that hit every doc into an empty index, with exit 0 from both the generator and the regen hook"
   - id: CR-01
     severity: critical
     disposition: fixed
@@ -67,9 +79,9 @@ findings:
     severity: info
     disposition: skipped
     title: "Generator checks for jsonschema but not PyYAML"
-open: 13
-total: 16
-recorded: 2026-11-18T00:28:44.757Z
+open: 16
+total: 19
+recorded: 2026-11-18T01:20:51.850Z
 ---
 
 # Phase 26: Code Review Disposition
@@ -77,18 +89,21 @@ recorded: 2026-11-18T00:28:44.757Z
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
 | CR-02 | critical | open | - |
-| CR-03 | critical | open | - |
+| CR-04 | critical | open | - |
 | WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
 | WR-03 | warning | open | - |
 | WR-05 | warning | open | - |
 | WR-06 | warning | open | - |
+| WR-07 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
 | IN-04 | info | open | - |
 | IN-05 | info | open | - |
 | IN-07 | info | open | - |
+| IN-08 | info | open | - |
+| CR-03 | critical | open | - (not in the current review) |
 | CR-01 | critical | fixed | 26-08: 8910562b; confirmed by re-review 2026-11-18 (not in the current review) |
 | WR-04 | warning | fixed | 26-08: 03a137eb; confirmed by re-review 2026-11-18 (but see CR-03) (not in the current review) |
 | IN-06 | info | skipped | not fixed; re-filed as CR-03 in the 2026-11-18 re-review (not in the current review) |
