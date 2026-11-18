@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 26
 current_phase_name: Index & Discovery Repair
-status: executing
-stopped_at: Completed 26-08-PLAN.md
-last_updated: "2026-11-18T00:57:24.395Z"
+status: verifying
+stopped_at: Completed 26-09-PLAN.md
+last_updated: "2026-11-18T01:10:56.667Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 26 execution started
-state_head: 9dc6887696492ca2a6ec1f3b786b06a02cd0f7d6
+state_head: 2c919ca1516562cd00031336aab0feb6c8a22b1d
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 
 ## Current Position
 
-Phase: 26 (Index & Discovery Repair) — READY TO EXECUTE
-Plan: 8 of 8
-Status: Ready to execute
+Phase: 26 (Index & Discovery Repair) — EXECUTING
+Plan: 9 of 9
+Status: Phase complete — ready for verification
 Last activity: 2026-11-17 — Phase 26 execution started
 
 Progress: [░░░░░░░░░░] 0% (v1.6: 0/8 phases)
@@ -100,6 +100,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 26 P06 | 3min | 2 tasks | 1 files |
 | Phase 26 P07 | 8 min | 3 tasks | 1 files |
 | Phase 26 P08 | 6min | 3 tasks | 5 files |
+| Phase 26 P09 | 6min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -152,6 +153,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 26]: check-research-corpus.sh --self-test: S0 positive control plus 11 token-keyed single-point mutations on temp copies; a new CHECK must add a self-test case
 - [Phase 26]: 26-08: regen hook exits 2 only on a non-zero generator exit; exit 2 on skipped docs (STACK.md suggestion) not adopted, since the 13 baseline docs would make every research edit exit 2
 - [Phase 26]: 26-08: CR-01 fixed once in the shared parser (ValueError/TypeError/RecursionError -> invalid YAML value); validator source unchanged, no validator-side catch-all (flagged for human decision)
+- [Phase 26]: 26-09: generator backstop fires on 'no doc indexed AND >=1 unexpected error: skip' (real corpus 12 no-frontmatter + 89 unexpected; 'every skip unexpected' would never fire)
+- [Phase 26]: 26-09: corpus self-test now 16 cases (S15 pre-flight, S16 backstop); Phase 27 lint case becomes S17, total 17
+- [Phase 26]: 26-09: CR-03 fixed for generator + regen hook path only; validator pre-flight left for a human decision
 
 ### Pending Todos
 
@@ -262,8 +266,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T00:20:49.968Z
-Stopped at: Completed 26-08-PLAN.md
+Last session: 2026-11-18T01:10:56.638Z
+Stopped at: Completed 26-09-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
