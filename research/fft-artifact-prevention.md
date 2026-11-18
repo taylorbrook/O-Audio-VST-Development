@@ -1,8 +1,8 @@
 ---
 title: "FFT Audio Artifact Prevention Guide"
 created: 2026-02-04
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Comprehensive reference for understanding, diagnosing, and preventing artifacts in FFT-based audio processing, covering spectral leakage, discontinuity artifacts, phase issues, transient smearing, modulation artifacts, and diagnostic techniques."
 domain: dsp
 type: research
@@ -16,8 +16,7 @@ keywords:
   - transient-smearing
 stages: [2, 3]
 agents: [dsp]
-status: needs-fix
-stale_reason: "References deprecated API: getLatencySamples() const override (non-virtual in JUCE 8)"
+status: current
 ---
 
 # FFT Audio Artifact Prevention Guide
@@ -594,18 +593,13 @@ void smoothSpectrally(float* magnitudes, int numBins, int kernelSize)
 
 ### Minimum Latency Calculation
 
+> **Corrected 2026-11-18** — two `getLatencySamples()` overrides were removed; it is non-virtual in 8.0.15, so the value below is reported with `setLatencySamples()` in `prepareToPlay()`, as in Reporting Latency Correctly. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
 ```cpp
 // Latency = FFT size (for look-ahead buffering)
-int getLatencySamples() const override
-{
-    return fftSize;
-}
+int latencySamples = fftSize;
 
 // For some architectures, latency = FFT size + hop size
-int getLatencySamples() const override
-{
-    return fftSize + hopSize;
-}
+latencySamples = fftSize + hopSize;
 ```
 
 ### Zero-Latency Approximation
@@ -638,6 +632,7 @@ class LowLatencyFFT
 
 ### Reporting Latency Correctly
 
+<!-- research-lint: allow setlatency-outside-processor reason="prepareToPlay() and updateLatency() are AudioProcessor members here; the enclosing-class check reads the earlier LowLatencyFFT helper (27 WR-01 false warn)" -->
 ```cpp
 void prepareToPlay(double sampleRate, int samplesPerBlock) override
 {
@@ -652,10 +647,9 @@ void prepareToPlay(double sampleRate, int samplesPerBlock) override
 void updateLatency(int newLatency)
 {
     currentLatency = newLatency;
-    setLatencySamples(currentLatency);
 
-    // Notify host of change
-    updateHostDisplay();
+    // Report to host; setLatencySamples() notifies the host when the value changes
+    setLatencySamples(currentLatency);
 }
 ```
 
@@ -688,9 +682,8 @@ void processBlock(AudioBuffer<float>& buffer)
 {
     if (nullTestMode)
     {
-        // Store original
-        AudioBuffer<float> original;
-        original.makeCopyOf(buffer);
+        // Store original (a member buffer sized in prepareToPlay(), so no allocation here)
+        original.makeCopyOf(buffer, true);
 
         // Process
         processFFT(buffer);
