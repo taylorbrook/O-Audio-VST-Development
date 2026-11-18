@@ -26,8 +26,18 @@
 #              re.ASCII and searched against html.unescape(line) for every body
 #              line (frontmatter is never linted). Two matches on one line give
 #              one finding.
+#   caveat     optional {pattern, window}: when any body line within +/-window
+#              lines of a hit matches pattern (a Python regex), the hit is
+#              downgraded: severity info, message + " (caveat nearby)". It is
+#              never dropped and still counts in matched and reported.
+#   enclosing  optional {pattern, ok}: the nearest body line at or above the
+#              hit that matches pattern (e.g. a class / struct line) is the
+#              hit's enclosing scope; when that line also matches ok the hit
+#              is downgraded as for caveat. No enclosing line: no downgrade.
 #   samples    bad: docs that must produce at least one finding of this rule
 #              good: docs that must produce none of this rule
+#              caveat: optional; docs whose findings of this rule must all be
+#              downgraded (info, " (caveat nearby)"), at least one finding
 #              (each sample is a whole in-memory doc; --self-test runs them)
 #
 # Field reference, kind: suppression
@@ -221,6 +231,70 @@ rules:
           void prepareToPlay (double, int) override { setLatencySamples (64); }
           ```
 
+  - id: setlatency-outside-processor
+    kind: pattern
+    severity: warn
+    audit: category-1
+    hub: rt
+    message: "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()"
+    patterns:
+      # a call with an argument; `setLatencySamples()` with empty parens is
+      # prose naming the API, not a call (it takes an int)
+      - 'setLatencySamples\s*\(\s*[^)\s]'
+    enclosing:
+      pattern: '^\s*(class|struct)\s+\w+'
+      ok: 'AudioProcessor'
+    samples:
+      bad:
+        - |
+          ```cpp
+          struct TruePeakLimiter
+          {
+              void prepare (double sampleRate, int blockSize)
+              {
+                  setLatencySamples (n);
+              }
+          };
+          ```
+      good:
+        - |
+          Report the look-ahead with `setLatencySamples()` in `prepareToPlay()`.
+      caveat:
+        - |
+          ```cpp
+          class Proc : public juce::AudioProcessor
+          {
+              void prepareToPlay (double, int) override { setLatencySamples (n); }
+          };
+          ```
+
+  - id: latency-int-cast
+    kind: pattern
+    severity: warn
+    audit: category-1
+    hub: rt
+    memory: critical_juce_oversampling_4x_fir_latency_is_fractional
+    message: "an (int) cast truncates the oversampler's fractional getLatencyInSamples() (4x FIR = 59.5); round it explicitly (std::round / std::ceil) and compensate the remainder, or build the Oversampling with useIntegerLatency = true"
+    patterns:
+      - '\(int\)\s*\w*[Oo]versampl\w*.*getLatencyInSamples'
+      # a C-style or static_cast<int> applied straight to getLatencyInSamples()
+      - '(\(int\)|static_cast<int>)\s*\(?\s*[\w.>-]*getLatencyInSamples\s*\('
+    samples:
+      bad:
+        - |
+          ```cpp
+          setLatencySamples((int)oversampler.getLatencyInSamples());
+          ```
+        - |
+          ```cpp
+          setLatencySamples (static_cast<int> (os->getLatencyInSamples()));
+          ```
+      good:
+        - |
+          ```cpp
+          setLatencySamples ((int) std::round (oversampler.getLatencyInSamples()));
+          ```
+
   - id: drywet-default-ctor
     kind: pattern
     severity: error
@@ -245,6 +319,153 @@ rules:
         - |
           ```cpp
           juce::dsp::DryWetMixer<float> mixer { 4096 };   // maximumWetLatencyInSamples
+          ```
+
+  - id: iir-default-ctor
+    kind: pattern
+    severity: warn
+    audit: category-1
+    hub: rt
+    memory: critical_iir_filter_default_ctor_is_first_order
+    message: "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()"
+    patterns:
+      # member / local declarations with no constructor argument: one name,
+      # C arrays, {} and comma-separated declarator lists
+      - 'IIR::Filter<[^>]+>\s+\w+(\s*\[[^\]]*\])*(\s*\{\s*\})?(\s*,\s*\w+(\s*\[[^\]]*\])*(\s*\{\s*\})?)*\s*;'
+      # containers of default-constructed filters
+      - '(std::(array|vector)|OwnedArray)\s*<[^;]*IIR::Filter'
+      # backticked prose recommending the class
+      - '`(juce::)?(dsp::)?IIR::Filter(<[^>`]*>)?`'
+    caveat:
+      pattern: 'prepare|coefficients\s*=|ArrayCoefficients'
+      window: 10
+    samples:
+      bad:
+        - |
+          ```cpp
+          juce::dsp::IIR::Filter<float> lowpass;
+          ```
+        - |
+          ```cpp
+          std::array<juce::dsp::IIR::Filter<float>, 8> modes;
+          juce::dsp::IIR::Filter<float> bridgeFilter, nutFilter;
+          juce::dsp::IIR::Filter<float> biquads[16][2];
+          ```
+        - |
+          - JUCE `juce::dsp::IIR::Filter` for modal resonators
+      good:
+        - |
+          ```cpp
+          void process (juce::dsp::IIR::Filter<float>& filter, float x);
+          ```
+      caveat:
+        - |
+          ```cpp
+          juce::dsp::IIR::Filter<float> lowpass;
+
+          // host thread, before the audio thread runs:
+          lowpass.coefficients = makeSecondOrderLowPass (fs, 1000.0f);
+          ```
+
+  - id: coeffs-make-rt
+    kind: pattern
+    severity: warn
+    audit: category-1
+    hub: rt
+    memory: pattern_arraycoefficients_rt_safe_iir
+    message: "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place"
+    patterns:
+      # ArrayCoefficients::make*() returns a std::array (no allocation): it is
+      # the fix, not the trap
+      - '(?<!Array)Coefficients(<[^>]*>)?::make\w+'
+    caveat:
+      pattern: '(?i)audio thread|allocat|prepare|message thread'
+      window: 10
+    samples:
+      bad:
+        - |
+          ```cpp
+          void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+          {
+              *filter.coefficients = *juce::dsp::IIR::Coefficients<float>::makePeakFilter (fs, freq, q, gain);
+          }
+          ```
+      good:
+        - |
+          ```cpp
+          *filter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (fs, freq, q, gain);
+          ```
+      caveat:
+        - |
+          Coefficient objects allocate; build them on the message thread.
+          ```cpp
+          auto c = juce::dsp::IIR::Coefficients<float>::makeLowPass (fs, 1000.0f);
+          ```
+
+  - id: stock-synthesiser
+    kind: pattern
+    severity: warn
+    audit: category-1
+    hub: rt
+    memory: critical_juce_synthesiser_voice_steal_allocates
+    message: "the stock juce::Synthesiser allocates on every voice steal in JUCE 8.0.15 (Array::clear frees); port WtSynthesiser.h or pre-size the voice bookkeeping"
+    patterns:
+      - 'juce::Synthesiser\b'
+      - '\bSynthesiser\s+\w+\s*;'
+      # backticked bare class name in prose
+      - '`Synthesiser`'
+    samples:
+      bad:
+        - |
+          ```cpp
+          juce::Synthesiser synth;
+          ```
+        - |
+          - **8 polyphonic voices** (JUCE `Synthesiser` with 8 `WavetableVoice` instances)
+      good:
+        - |
+          ```cpp
+          WtSynthesiser synth;
+          juce::MPESynthesiser mpeSynth;
+          class Voice : public juce::SynthesiserVoice {};
+          ```
+
+  - id: oversampler-no-chunk
+    kind: pattern
+    severity: warn
+    audit: category-1
+    hub: rt
+    memory: pattern_oversampler_overruns_on_oversized_host_block
+    message: "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)"
+    patterns:
+      - 'processSamplesUp\s*\('
+      # backticked prose recommending the JUCE oversampler
+      - '`(juce::)?dsp::Oversampling(<[^>`]*>)?`'
+    caveat:
+      pattern: '(?i)jmin|chunk|getMaximumBlockSize|maxBlock|subBlock'
+      window: 15
+    samples:
+      bad:
+        - |
+          ```cpp
+          auto up = oversampler.processSamplesUp (block);
+          ```
+        - |
+          2x oversampling via `juce::dsp::Oversampling<float>` with `filterHalfBandPolyphaseIIR`.
+      good:
+        - |
+          ```cpp
+          oversampler.processSamplesDown (block);
+          ```
+      caveat:
+        - |
+          ```cpp
+          for (int start = 0; start < numSamples; start += maxBlock)
+          {
+              const int n = juce::jmin (maxBlock, numSamples - start);
+              auto sub = block.getSubBlock ((size_t) start, (size_t) n);
+              auto up = oversampler.processSamplesUp (sub);
+          }
           ```
 
   - id: suppression-missing-reason

@@ -19,7 +19,8 @@
 # For confirmed / changed rows the test asserts that column 5 (a literal
 # substring) sits on line `line` of `git show 8f348be1:<path>` and that the
 # lint reports <path>:<line> under <rule>. For refuted / not-lintable rows,
-# `line` is the audit's line (or - when the audit gave none).
+# `line` is the audit's line (or - when the audit gave none); a not-lintable
+# row's `rule` is - because no rule's defect class covers it.
 #
 # Rows are re-verified by token, never by line number on HEAD: line numbers
 # refer to 8f348be1 only. Do not "fix" a row because HEAD moved.
@@ -36,3 +37,36 @@ confirmed	drywet-default-ctor	research/delay-effects-comprehensive-guide.md	1097
 confirmed	drywet-default-ctor	research/delay-effects-comprehensive-guide.md	1161	DryWetMixer<float> mixer;
 confirmed	drywet-default-ctor	research/delay-effects-comprehensive-guide.md	1207	DryWetMixer<float> mixer;
 confirmed	drywet-default-ctor	research/reverb-comprehensive-research.md	661	DryWetMixer<float> dryWetMixer;
+confirmed	setlatency-outside-processor	research/dynamics-processing-compression-limiting.md	819	setLatencySamples((int)oversampler.getLatencyInSamples());
+confirmed	latency-int-cast	research/dynamics-processing-compression-limiting.md	819	(int)oversampler.getLatencyInSamples()
+confirmed	iir-default-ctor	research/delay-effects-comprehensive-guide.md	423	IIR::Filter<float> antiAliasFilter;
+confirmed	iir-default-ctor	research/delay-effects-comprehensive-guide.md	1098	IIR::Filter<float> feedbackFilter;
+confirmed	iir-default-ctor	research/delay-effects-comprehensive-guide.md	1205	IIR::Filter<float> lowpassFilter;
+confirmed	iir-default-ctor	research/flute-waveguide-juce8-implementation.md	69	`juce::dsp::IIR::Filter`
+confirmed	iir-default-ctor	research/O-Contrabass-body-acoustics.md	447	std::array<juce::dsp::IIR::Filter<float>, kNumModes> modes;
+confirmed	iir-default-ctor	research/O-Contrabass-body-acoustics.md	449	IIR::Filter<float> dryHP;
+confirmed	iir-default-ctor	research/mallet-percussion-physical-modeling.md	942	`juce::dsp::IIR::Filter` for modal resonators
+confirmed	coeffs-make-rt	research/parametric-eq-filter-design.md	692	*juce::dsp::IIR::Coefficients<float>::makeLowShelf(
+confirmed	coeffs-make-rt	research/parametric-eq-filter-design.md	696	*juce::dsp::IIR::Coefficients<float>::makePeakFilter(
+confirmed	coeffs-make-rt	research/parametric-eq-filter-design.md	700	*juce::dsp::IIR::Coefficients<float>::makePeakFilter(
+confirmed	coeffs-make-rt	research/parametric-eq-filter-design.md	704	*juce::dsp::IIR::Coefficients<float>::makeHighShelf(
+confirmed	coeffs-make-rt	research/parametric-eq-filter-design.md	808	*juce::dsp::IIR::Coefficients<float>::makeHighPass(
+confirmed	coeffs-make-rt	research/parametric-eq-filter-design.md	813	*juce::dsp::IIR::Coefficients<float>::makeLowShelf(
+confirmed	coeffs-make-rt	research/parametric-eq-filter-design.md	820	*juce::dsp::IIR::Coefficients<float>::makePeakFilter(
+confirmed	coeffs-make-rt	research/parametric-eq-filter-design.md	826	*juce::dsp::IIR::Coefficients<float>::makeHighShelf(
+confirmed	stock-synthesiser	research/fm-phase-modulation-synthesis-o-simplefm.md	47	`juce::Synthesiser`
+refuted	stock-synthesiser	research/fm-phase-modulation-synthesis-o-simplefm.md	188	line 188 is the voice class `FMVoice : juce::SynthesiserVoice`, not the stock Synthesiser; the doc's stock-Synthesiser use is the :47 row, and :177/:180 ('Synthesiser owner', 'Synthesiser subclass' in a file tree) carry no class-level token
+confirmed	stock-synthesiser	research/flute-waveguide-juce8-implementation.md	209	managed by `juce::Synthesiser`
+confirmed	oversampler-no-chunk	research/fm-phase-modulation-synthesis-o-simplefm.md	147	`juce::dsp::Oversampling<float>`
+confirmed	oversampler-no-chunk	research/flute-waveguide-juce8-implementation.md	102	`juce::dsp::Oversampling<float>`
+changed	oversampler-no-chunk	research/O-Contrabass-bass-waveguide-stability.md	451	oversampler.processSamplesUp(hostBlock)
+changed	oversampler-no-chunk	research/bass-synthesis.md	977	oversampler.processSamplesUp(block)
+changed	oversampler-no-chunk	research/physical-modeling-commercial-analog-modeling-ml-approaches.md	1226	oversampler.processSamplesUp(block)
+not-lintable	-	research/parametric-eq-filter-design.md	-	missing trap (biquad family-switch click, LP parked near Nyquist): an absence, no line holds it; owner Phase 29 FIX-01
+not-lintable	-	research/O-Contrabass-body-acoustics.md	357	'JUCE 8.0.4 idioms' is version prose, not a Category 1 code pattern (juce-version-mention class, 27-05/06); owner Phase 29 FIX-01
+not-lintable	-	research/O-Contrabass-bass-waveguide-stability.md	402	Lagrange3rd-only advice vs the plugins' Thiran/Lagrange mix is a design judgement, not a token; owner Phase 29 FIX-01
+not-lintable	-	research/reverb-comprehensive-research.md	-	doc centres on juce::dsp::Reverb instead of the suite FDN reverb-unit module: a framing problem across the doc, not a line; owner Phase 29 FIX-01
+not-lintable	-	research/dsp-click-prevention-debugging.md	605	unsourced claim that juce::dsp::Gain allocates with channels > 1: needs a source check against JUCE 8.0.15, no regex can judge it; owner Phase 29 FIX-01
+not-lintable	-	research/dsp-click-prevention-debugging.md	-	missing traps (SmoothedValue::reset keeps a NaN, base bypass leaks the sidechain): an absence, no line holds it; owner Phase 29 FIX-01
+not-lintable	-	research/wavetable-synthesis-o-intonationpad.md	818	juce::ADSR named with no note of the ADSR trap: the defect is the missing caveat, and every ADSR mention would match; owner Phase 29 FIX-01
+not-lintable	-	research/wavetable-synthesis-comprehensive.md	1339	juce::ADSR named with no note of the ADSR trap: the defect is the missing caveat, and every ADSR mention would match; owner Phase 29 FIX-01
