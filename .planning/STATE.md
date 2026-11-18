@@ -4,16 +4,16 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
-status: verifying
+status: executing
 stopped_at: Completed 27-07-PLAN.md
-last_updated: "2026-11-18T04:58:04.556Z"
+last_updated: "2026-11-18T06:40:22.092Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: 681e50ca30d5a35834eed42cce43ad3e09408b75
+state_head: a33f8a502057b8246996a4af72de25787f36f6ea
 progress:
   total_phases: 8
   completed_phases: 1
-  total_plans: 16
+  total_plans: 18
   completed_plans: 16
   percent: 13
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
+Phase: 27 (Corpus Contract & Lint Baseline) — READY TO EXECUTE
 Plan: 7 of 7
-Status: Phase complete — ready for verification
+Status: Ready to execute
 Last activity: 2026-11-17 — Phase 27 execution started
 
 Progress: [█░░░░░░░░░] 13% (v1.6: 0/8 phases)
