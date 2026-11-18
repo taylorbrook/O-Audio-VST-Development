@@ -3,8 +3,8 @@
 # check-research-corpus.sh — research corpus gate (D-13, TOOL-09)
 #
 # Usage:
-#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-9 (~5 s)
-#   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~1 min)
+#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-10 (~5 s)
+#   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~2 min)
 #
 # WHAT THIS GATE CLAIMS
 #   CHECK 1 (validator baseline): every non-README research/**/*.md is run
@@ -59,6 +59,13 @@
 #     rank-a-untagged, rank-0-snapshot; injection (--root) shows
 #     [SNAPSHOT 2026-03], puts fixture B before fixture A, and never mentions
 #     fixture C (needs-fix) or fixture D (superseded).
+#   CHECK 10 (freshness confinement): verify-freshness.py stamps three temp
+#     docs under the scratch directory (never research/). F1's empty
+#     'last_verified:' becomes 'last_verified: <today>' and its juce_version
+#     line 'juce_version: "<pin>"' with the line count and body unchanged; F2,
+#     whose keys sit only in a body YAML fence, stays byte-identical and
+#     parse_last_verified() reads nothing from it; F3's frontmatter is stamped
+#     and its body fence left alone (review CR-02).
 #
 # SELF-TEST (--self-test)
 #   Proves every CHECK above can go red (Pitfall 5: a gate that cannot fail
@@ -106,6 +113,7 @@ TAG="[check-research-corpus]"
 VALIDATOR=".claude/hooks/validators/validate-research-frontmatter.py"
 GENERATOR=".claude/scripts/generate-resource-index.py"
 REGEN_HOOK=".claude/hooks/regenerate-manifest.py"
+FRESHNESS=".claude/scripts/verify-freshness.py"
 FIXTURES=".claude/scripts/fixtures/research"
 INDEX="$REPO_ROOT/.claude/resource-index.json"
 ISSUES="$REPO_ROOT/.claude/frontmatter-issues.txt"
@@ -133,6 +141,8 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -f "$REPO_ROOT/$VALIDATOR" ] || die "validator not found: $VALIDATOR"
 [ -f "$REPO_ROOT/$GENERATOR" ] || die "generator not found: $GENERATOR"
 [ -f "$REPO_ROOT/$REGEN_HOOK" ] || die "regen hook not found: $REGEN_HOOK"
+[ -f "$REPO_ROOT/$FRESHNESS" ] || die "verify-freshness not found: $FRESHNESS"
+[ -f "$REPO_ROOT/.github/juce-version.txt" ] || die "JUCE pin not found: .github/juce-version.txt"
 [ -f "$REPO_ROOT/$FIXTURES/invalid-multi.md" ] || die "fixture not found: $FIXTURES/invalid-multi.md"
 [ -f "$REPO_ROOT/$FIXTURES/invalid-date.md" ] || die "fixture not found: $FIXTURES/invalid-date.md"
 [ -f "$REPO_ROOT/$FIXTURES/valid-reference.md" ] || die "fixture not found: $FIXTURES/valid-reference.md"
@@ -164,7 +174,7 @@ indent_list() {
 }
 
 # ------------------------------------------------------------------------------
-# --self-test: negative controls for CHECKs 1-9
+# --self-test: negative controls for CHECKs 1-10
 # ------------------------------------------------------------------------------
 # Abort unless the write target $1 resolves (physically) under $ST_ROOT.
 st_guard() {
@@ -181,10 +191,11 @@ st_guard() {
 build_tree() {
     local dest="$1" f
     st_guard "$dest"
-    mkdir -p "$dest/.claude/scripts" "$dest/.claude/hooks/validators" "$dest/troubleshooting/patterns" || return 1
-    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh; do
+    mkdir -p "$dest/.claude/scripts" "$dest/.claude/hooks/validators" "$dest/troubleshooting/patterns" "$dest/.github" || return 1
+    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh verify-freshness.py; do
         cp "$REPO_ROOT/.claude/scripts/$f" "$dest/.claude/scripts/$f" || return 1
     done
+    cp "$REPO_ROOT/.github/juce-version.txt" "$dest/.github/juce-version.txt" || return 1
     cp -R "$REPO_ROOT/.claude/scripts/fixtures" "$dest/.claude/scripts/fixtures" || return 1
     cp "$REPO_ROOT/$VALIDATOR" "$dest/$VALIDATOR" || return 1
     cp "$REPO_ROOT/$REGEN_HOOK" "$dest/$REGEN_HOOK" || return 1
@@ -324,7 +335,7 @@ run_case() {
         else
             echo "S0 $label: FAILED (exit $rc)"
             echo "SELF-TEST INVALID: positive control failed — the unmutated copy is not green, so every negative below would be vacuous. Its failure lines:"
-            { grep 'CHECK [0-9]' "$ST_ROOT/S0.err" || tail -20 "$ST_ROOT/S0.err"; } | sed 's/^/    /'
+            { grep 'CHECK [0-9][0-9]*' "$ST_ROOT/S0.err" || tail -20 "$ST_ROOT/S0.err"; } | sed 's/^/    /'
             return 1
         fi
         return 0
@@ -333,7 +344,7 @@ run_case() {
         echo "$id $label: caught"
         ST_CAUGHT=$((ST_CAUGHT + 1))
     else
-        echo "$id $label: NOT CAUGHT (exit $rc; labels printed: $(grep -o 'CHECK [0-9] ([^)]*)' "$ST_ROOT/$id.err" | sort -u | tr '\n' ';' || true))"
+        echo "$id $label: NOT CAUGHT (exit $rc; labels printed: $(grep -o 'CHECK [0-9][0-9]* ([^)]*)' "$ST_ROOT/$id.err" | sort -u | tr '\n' ';' || true))"
         ST_BAD=$((ST_BAD + 1))
     fi
 }
@@ -1253,6 +1264,83 @@ $(failed_lines "$WORK/rank-inject.err")"
 fi
 
 echo -e "${YELLOW}${TAG} CHECK 9: fixture ranking B > A > snapshot, snapshot tagged, C and D excluded.${NC}"
+
+# ------------------------------------------------------------------------------
+# CHECK 10 (freshness confinement)
+# ------------------------------------------------------------------------------
+# verify-freshness.py stamps last_verified / juce_version inside the leading
+# frontmatter block only (review CR-02). Three docs under $WORK/fresh, never
+# the real tree: F1 has an empty 'last_verified:' above its juce_version line,
+# F2 has no keys in its frontmatter but both in a body YAML fence, F3 has both
+# keys in its frontmatter and a 'last_verified:' line in a body fence.
+FR="$WORK/fresh"
+mkdir -p "$FR"
+FENCE='```'
+printf -- '---\ntitle: "Freshness F1"\nlast_verified:\njuce_version: "8.0.0"\n---\n\nF1 body line one.\nF1 body line two.\n' > "$FR/f1.md"
+printf -- '---\ntitle: "Freshness F2"\n---\n\n# F2\n\n%syaml\nlast_verified: 2020-01-01\njuce_version: "8.0.0"\n%s\n' "$FENCE" "$FENCE" > "$FR/f2.md"
+printf -- '---\ntitle: "Freshness F3"\nlast_verified: 2020-01-01\njuce_version: "8.0.0"\n---\n\n# F3\n\n%syaml\nlast_verified: 2020-01-02\n%s\n' "$FENCE" "$FENCE" > "$FR/f3.md"
+
+# Everything after the closing '---' line of the frontmatter in $1.
+fresh_body() {
+    awk 'b {print; next} NR > 1 && /^---$/ {b = 1}' "$1"
+}
+for n in 1 2 3; do
+    fresh_body "$FR/f$n.md" > "$FR/f$n.body.before"
+done
+FR_LINES1="$(wc -l < "$FR/f1.md" | tr -d '[:space:]')"
+FR_SUM2="$(index_sum "$FR/f2.md")"
+FR_PIN="$(tr -d '[:space:]' < "$REPO_ROOT/.github/juce-version.txt")"
+FR_DAY0="$(date +%Y-%m-%d)"
+# Stamp one doc (absolute path $1); stdout/stderr go to $WORK/fresh.<name>.
+fresh_run() {
+    python3 -B "$REPO_ROOT/$FRESHNESS" "$1" < /dev/null \
+        > "$WORK/fresh.$(basename "$1").out" 2> "$WORK/fresh.$(basename "$1").err"
+}
+FR_RC1=0; fresh_run "$FR/f1.md" || FR_RC1=$?
+FR_RC2=0; fresh_run "$FR/f2.md" || FR_RC2=$?
+FR_RC3=0; fresh_run "$FR/f3.md" || FR_RC3=$?
+FR_DAY1="$(date +%Y-%m-%d)"
+
+# True when $1 holds the whole line 'last_verified: <run day>'.
+fresh_stamped() {
+    grep -qx "last_verified: $FR_DAY0" "$1" || grep -qx "last_verified: $FR_DAY1" "$1"
+}
+fresh_doc() {
+    sed 's/^/    /' "$1"
+}
+
+if [ "$FR_RC1" -ne 0 ] || ! fresh_stamped "$FR/f1.md" || ! grep -qx "juce_version: \"$FR_PIN\"" "$FR/f1.md" \
+    || [ "$(wc -l < "$FR/f1.md" | tr -d '[:space:]')" != "$FR_LINES1" ] \
+    || ! fresh_body "$FR/f1.md" | cmp -s - "$FR/f1.body.before"; then
+    fail_check "CHECK 10 (freshness confinement): F1 (empty last_verified above juce_version) exited $FR_RC1, expected 0 with whole lines 'last_verified: $FR_DAY0' and 'juce_version: \"$FR_PIN\"', $FR_LINES1 lines and the body unchanged. The doc after the run:
+$(fresh_doc "$FR/f1.md")"
+fi
+if [ "$FR_RC2" -ne 0 ] || [ "$(index_sum "$FR/f2.md")" != "$FR_SUM2" ]; then
+    fail_check "CHECK 10 (freshness confinement): F2 (keys only in a body YAML fence) exited $FR_RC2, expected 0 with the doc byte-identical. The doc after the run:
+$(fresh_doc "$FR/f2.md")"
+fi
+if [ "$FR_RC3" -ne 0 ] || ! fresh_stamped "$FR/f3.md" || ! grep -qx "juce_version: \"$FR_PIN\"" "$FR/f3.md" \
+    || ! fresh_body "$FR/f3.md" | cmp -s - "$FR/f3.body.before"; then
+    fail_check "CHECK 10 (freshness confinement): F3 (stamped frontmatter, body fence with last_verified) exited $FR_RC3, expected 0 with the frontmatter stamped and the body unchanged. The doc after the run:
+$(fresh_doc "$FR/f3.md")"
+fi
+if ! python3 -B - "$REPO_ROOT/$FRESHNESS" "$FR/f2.md" > "$WORK/fresh-parse.out" 2>&1 <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("freshness_under_test", sys.argv[1])
+vf = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vf)
+got = vf.parse_last_verified(Path(sys.argv[2]))
+if got != (None, None):
+    print(f"parse_last_verified(F2) returned {got!r}, expected (None, None)")
+    sys.exit(1)
+PY
+then
+    fail_check "CHECK 10 (freshness confinement): F2 parse_last_verified read the body fence:
+$(sed 's/^/    /' "$WORK/fresh-parse.out")"
+fi
+
+echo -e "${YELLOW}${TAG} CHECK 10: verify-freshness stamps only inside the frontmatter (3 temp docs).${NC}"
 
 # --- PHASE 27 LINT SLOT (report mode) ---
 # Phase 27 appends `python3 .claude/scripts/research-lint.py --report` here.
