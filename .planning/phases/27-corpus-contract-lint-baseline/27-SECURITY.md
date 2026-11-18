@@ -10,7 +10,7 @@ created: "2026-11-17"
 # Phase 27 — Security
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.
-> Register authored at plan time (all 7 plans carry a `<threat_model>`). ASVS level 1: mitigations verified at grep depth.
+> Register authored at plan time (all 9 plans carry a `<threat_model>`). ASVS level 1: mitigations verified at grep depth.
 
 ---
 
@@ -50,6 +50,14 @@ created: "2026-11-17"
 | T-27-18 | Tampering | CHECK 11 / CHECK 12 | medium | mitigate | CHECK 11/12 run under $WORK; self-test under st_guard root; research/ and fixtures/ clean | closed |
 | T-27-19 | Information Disclosure | .planning/research-lint-baseline.* | medium | mitigate | .planning/research-lint-baseline.{json,txt}: 0 home-path hits | closed |
 | T-27-20 | Repudiation | commits in a shared checkout | medium | mitigate | 44 path-scoped 27-0x commits since 3f27934a; none touches plugins/ | closed |
+| T-27-21 | Repudiation | fixture-commit proof (Category 1 rules) | high | mitigate | test-research-lint-fixture-commit.sh:200 fails an audit row reported at info; :222 fails a reported negative / refuted row; :149 empty-negative guard; :153 foreign-rule guard; red against the c6f60a03 registry (5 + 30) | closed |
+| T-27-22 | Tampering | test-research-lint-fixture-commit.sh | low | mitigate | test-research-lint-fixture-commit.sh:48 mktemp -d + trap; planted sample written under $T/tree only; repo read through git | closed |
+| T-27-23 | Spoofing | iir-default-ctor caveat (`rt-iir-default-ctor` as fix evidence) | low | accept | Downgrade to info never clears the hit; it stays in the report and baseline (AR-27-02) | closed |
+| T-27-24 | Repudiation | commits in a shared checkout (27-08) | medium | mitigate | 4 path-scoped 27-08 commits (ea962a4c..87d68ba4); none touches plugins/ | closed |
+| T-27-25 | Information Disclosure | .planning/research-lint-baseline.* (regenerated) | medium | mitigate | .planning/research-lint-baseline.{json,txt}: 0 `$HOME` / `/Users/` hits after the 27-09 re-run | closed |
+| T-27-26 | Repudiation | baseline contents | medium | mitigate | 27-09 verify: .txt body diffed against a fresh lint run; other-19-rules set equal to 27c938cc (238 == 238); two runs `cmp`-identical | closed |
+| T-27-27 | Repudiation | 27-REVIEW-DISPOSITION.md | medium | mitigate | Fixed rows cite ea962a4c / fc621335 (resolve); 9 deferred rows carry reason + owner; frontmatter == table (`open: 0`) | closed |
+| T-27-28 | Tampering | commits in a shared checkout (27-09) | medium | mitigate | 4 path-scoped 27-09 commits (0f358ee8..a2af0373); resource-index / frontmatter-issues not staged; none touches plugins/ | closed |
 | T-27-SC | Tampering | npm/pip/cargo installs | low | accept | No package installs in any plan of this phase | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
@@ -63,6 +71,7 @@ created: "2026-11-17"
 | Risk ID | Threat Ref | Rationale | Accepted By | Date |
 |---------|------------|-----------|-------------|------|
 | AR-27-01 | T-27-SC | No package installs in this phase; PyYAML and jsonschema were already present | plan-time disposition (all 7 plans) | 2026-11-17 |
+| AR-27-02 | T-27-23 | A hub-anchor link beside unfixed code downgrades an iir-default-ctor hit to info but never clears it; the hit stays in the report and baseline, and D-07 places the callout only above corrected code | plan-time disposition (27-08) | 2026-11-17 |
 
 *Accepted risks do not resurface in future audit runs.*
 
@@ -73,6 +82,7 @@ created: "2026-11-17"
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-11-17 | 21 | 21 | 0 | execute-phase orchestrator (L1 grep-depth; SUMMARY threat flags: none) |
+| 2026-11-17 | 29 | 29 | 0 | execute-phase orchestrator, after gap plans 27-08 / 27-09 (L1 grep-depth; T-27-21..28 added) |
 
 ---
 
@@ -84,3 +94,11 @@ created: "2026-11-17"
 - [x] `status: verified` set in frontmatter
 
 **Approval:** verified 2026-11-17
+
+## Security Audit 2026-11-18
+
+| Metric | Count |
+|---|---|
+| Threats found | 29 |
+| Closed | 29 |
+| Open | 0 |
