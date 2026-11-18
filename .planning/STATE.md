@@ -5,11 +5,11 @@ milestone_name: Research Corpus Refresh
 current_phase: 28
 current_phase_name: Hub Docs
 status: planning
-stopped_at: Phase 27 complete, ready to plan Phase 28
-last_updated: "2026-11-18T07:09:30.829Z"
+stopped_at: Phase 28 context gathered
+last_updated: "2026-11-18T15:10:33.551Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 27 complete, transitioned to Phase 28
-state_head: 75815624d8bc7d13e8855800b796dbaa89c8a78b
+state_head: d48290cb4e516ac73d3b724a2da43775043f2128
 progress:
   total_phases: 8
   completed_phases: 2
@@ -297,9 +297,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T06:57:13.172Z
-Stopped at: Phase 27 complete, ready to plan Phase 28
-Resume file: None
+Last session: 2026-11-18T15:10:33.408Z
+Stopped at: Phase 28 context gathered
+Resume file: .planning/phases/28-hub-docs/28-CONTEXT.md
 
 Next: `/clear` then `/gsd-discuss-phase 28` (Hub Docs).
 
