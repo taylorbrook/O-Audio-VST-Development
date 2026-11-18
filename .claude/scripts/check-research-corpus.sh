@@ -16,13 +16,23 @@
 #   CHECK 2 (validator fixtures): the invalid fixture exits 2 with exactly its
 #     three named errors, the valid fixture exits 0 silently, hook mode stays
 #     silent for a path outside <root>/research/, and the shared path predicate
-#     rejects .planning/research/ while accepting research/.
+#     rejects .planning/research/ while accepting research/. The impossible-date
+#     fixture (created: 2026-02-30) exits 2 with one 'invalid YAML value:
+#     ValueError' error on its own, a CLI call with it first still reports
+#     invalid-multi.md's three errors after it (4 in total), and hook mode on an
+#     in-root copy (temp root) exits 2 with the same named error.
 #   CHECK 3 (generator count): the generator runs on the real tree with its
 #     output shown, exits 0, reports 'Documents indexed: N' with N EQUAL to
 #     docs on disk minus baseline entries, and skips exactly the baseline docs.
 #   CHECK 4 (skip-and-report): on a temp root holding the research tree plus
-#     the invalid fixture, the generator exits 0, names the fixture on stderr,
-#     still writes the index, and leaves the fixture out of it.
+#     the invalid fixture and the impossible-date fixture, the generator exits
+#     0, names both on stderr (the date one as 'invalid YAML value: ValueError'),
+#     still writes the index, and leaves both out of it. A probe that makes the
+#     parser raise RuntimeError proves read_entry() turns any per-doc exception
+#     into an 'unexpected error: RuntimeError' skip. On a temp hook root the
+#     regen hook exits 0 for the impossible-date doc (index documents []),
+#     exits 2 with 'generator exited 1' and 'may be stale' once the schema is
+#     removed, and stays silent with exit 0 for an out-of-root path.
 #   CHECK 5 (no-op regen): a second generator run one second later leaves the
 #     index and the issues file byte-identical (no timestamp churn).
 #   CHECK 6 (discovery smoke): inject-context.py --stage 2 --agent dsp-agent
@@ -48,11 +58,11 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S11 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S14 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
-#   tree is never mutated. Exit 0 only if S0 passes and S1-S11 are all caught.
+#   tree is never mutated. Exit 0 only if S0 passes and S1-S14 are all caught.
 #   Report lines: 'S<n> <CHECK label>: caught' / 'NOT CAUGHT' /
 #   'MUTATION NOT APPLIED'.
 #   RULE: a new CHECK (Phase 27's lint included) must add a self-test case
@@ -87,6 +97,7 @@ TAG="[check-research-corpus]"
 
 VALIDATOR=".claude/hooks/validators/validate-research-frontmatter.py"
 GENERATOR=".claude/scripts/generate-resource-index.py"
+REGEN_HOOK=".claude/hooks/regenerate-manifest.py"
 FIXTURES=".claude/scripts/fixtures/research"
 INDEX="$REPO_ROOT/.claude/resource-index.json"
 ISSUES="$REPO_ROOT/.claude/frontmatter-issues.txt"
@@ -113,7 +124,9 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -d "$REPO_ROOT/research" ] || die "research directory not found: $REPO_ROOT/research"
 [ -f "$REPO_ROOT/$VALIDATOR" ] || die "validator not found: $VALIDATOR"
 [ -f "$REPO_ROOT/$GENERATOR" ] || die "generator not found: $GENERATOR"
+[ -f "$REPO_ROOT/$REGEN_HOOK" ] || die "regen hook not found: $REGEN_HOOK"
 [ -f "$REPO_ROOT/$FIXTURES/invalid-multi.md" ] || die "fixture not found: $FIXTURES/invalid-multi.md"
+[ -f "$REPO_ROOT/$FIXTURES/invalid-date.md" ] || die "fixture not found: $FIXTURES/invalid-date.md"
 [ -f "$REPO_ROOT/$FIXTURES/valid-reference.md" ] || die "fixture not found: $FIXTURES/valid-reference.md"
 [ -f "$BASELINE" ] || die "baseline not found: .claude/scripts/fixtures/research-validator-baseline.txt"
 
@@ -166,6 +179,7 @@ build_tree() {
     done
     cp -R "$REPO_ROOT/.claude/scripts/fixtures" "$dest/.claude/scripts/fixtures" || return 1
     cp "$REPO_ROOT/$VALIDATOR" "$dest/$VALIDATOR" || return 1
+    cp "$REPO_ROOT/$REGEN_HOOK" "$dest/$REGEN_HOOK" || return 1
     for f in resource-index.schema.json resource-index.json frontmatter-issues.txt; do
         if [ -f "$REPO_ROOT/.claude/$f" ]; then
             cp "$REPO_ROOT/.claude/$f" "$dest/.claude/$f" || return 1
@@ -255,6 +269,12 @@ PY
                 mutate "$t/.claude/scripts/discover-resources.py" ;;
         S11) MUT_OLD='def status_tag(result):' MUT_NEW=$'def status_tag(result):\n    return ""' \
                 mutate "$t/.claude/scripts/inject-context.py" ;;
+        S12) MUT_OLD='except (ValueError, TypeError, RecursionError) as e:' MUT_NEW='except (TypeError, RecursionError) as e:' \
+                mutate "$t/.claude/scripts/research_frontmatter.py" ;;
+        S13) MUT_OLD='except Exception as e:' MUT_NEW='except ZeroDivisionError as e:' \
+                mutate "$t/$GENERATOR" ;;
+        S14) MUT_OLD='if proc.returncode != 0:' MUT_NEW='if False:' \
+                mutate "$t/$REGEN_HOOK" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -320,9 +340,12 @@ self_test() {
     run_case S9 "CHECK 8 (determinism)"
     run_case S10 "CHECK 9 (ranking + tags)"
     run_case S11 "CHECK 9 (ranking + tags)"
+    run_case S12 "CHECK 2 (validator fixtures)"
+    run_case S13 "CHECK 4 (skip-and-report)"
+    run_case S14 "CHECK 4 (skip-and-report)"
 
-    echo "${TAG} self-test: $ST_CAUGHT of 11 mutations caught, positive control passed, $((SECONDS - start)) s."
-    if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne 11 ]; then
+    echo "${TAG} self-test: $ST_CAUGHT of 14 mutations caught, positive control passed, $((SECONDS - start)) s."
+    if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne 14 ]; then
         echo -e "${RED}${TAG} SELF-TEST FAILED — $ST_BAD case(s) not caught or not applied.${NC}" >&2
         return 1
     fi
@@ -410,6 +433,19 @@ fi
 FAIL_COUNT="$(wc -l < "$WORK/failing.txt" | tr -d '[:space:]')"
 echo -e "${YELLOW}${TAG} CHECK 1: $DISK_COUNT docs validated, $FAIL_COUNT failing, baseline $BASE_COUNT.${NC}"
 
+# Build a minimal project root at DEST (always under $WORK) holding copies of
+# the parser, generator, both hooks and the schema, plus the impossible-date
+# fixture as DEST/research/invalid-date.md. The copied hooks and scripts take
+# their project root from their own location, so they never touch the real tree.
+build_hook_root() {
+    local dest="$1" f
+    mkdir -p "$dest/.claude/scripts" "$dest/.claude/hooks/validators" "$dest/research" || return 1
+    for f in .claude/scripts/research_frontmatter.py "$GENERATOR" "$VALIDATOR" "$REGEN_HOOK" .claude/resource-index.schema.json; do
+        cp "$REPO_ROOT/$f" "$dest/$f" || return 1
+    done
+    cp "$REPO_ROOT/$FIXTURES/invalid-date.md" "$dest/research/invalid-date.md" || return 1
+}
+
 # ------------------------------------------------------------------------------
 # CHECK 2 (validator fixtures)
 # ------------------------------------------------------------------------------
@@ -467,6 +503,44 @@ if [ -n "$HOOK_CONTROL" ]; then
     fi
 fi
 
+# Impossible calendar date (created: 2026-02-30): PyYAML raises ValueError, which
+# the shared parser must report, not crash on. Needle is the version-stable
+# prefix, never Python's own message text.
+# (a) CLI, the fixture alone: exit 2, exactly one error, named.
+FX_RC=0
+(cd "$REPO_ROOT" && python3 "$VALIDATOR" "$FIXTURES/invalid-date.md" < /dev/null > /dev/null 2> "$WORK/fx-date.err") || FX_RC=$?
+FX_ERRORS="$(awk '/^FRONTMATTER ERROR \[/{n++} END{print n+0}' "$WORK/fx-date.err")"
+if [ "$FX_RC" -ne 2 ] || [ "$FX_ERRORS" -ne 1 ] \
+    || ! grep '^FRONTMATTER ERROR \[' "$WORK/fx-date.err" | grep -qF 'invalid YAML value: ValueError'; then
+    fail_check "CHECK 2 (validator fixtures): invalid-date.md exited $FX_RC with $FX_ERRORS FRONTMATTER ERROR line(s), expected exit 2 and exactly 1 line naming 'invalid YAML value: ValueError'. Its stderr:
+$(sed 's/^/    /' "$WORK/fx-date.err")"
+fi
+
+# (b) CLI, impossible date first, then invalid-multi.md: the run must go on
+# past the date (1 + 3 errors), not stop at it.
+FX_RC=0
+(cd "$REPO_ROOT" && python3 "$VALIDATOR" "$FIXTURES/invalid-date.md" "$FIXTURES/invalid-multi.md" < /dev/null > /dev/null 2> "$WORK/fx-date-multi.err") || FX_RC=$?
+FX_ERRORS="$(awk '/^FRONTMATTER ERROR \[/{n++} END{print n+0}' "$WORK/fx-date-multi.err")"
+if [ "$FX_RC" -ne 2 ] || [ "$FX_ERRORS" -ne 4 ] \
+    || ! grep -qF "[$FIXTURES/invalid-date.md]" "$WORK/fx-date-multi.err" \
+    || ! grep -qF "[$FIXTURES/invalid-multi.md]" "$WORK/fx-date-multi.err"; then
+    fail_check "CHECK 2 (validator fixtures): invalid-date.md + invalid-multi.md in one call exited $FX_RC with $FX_ERRORS FRONTMATTER ERROR line(s), expected exit 2 and 4 lines naming both files. Its stderr:
+$(sed 's/^/    /' "$WORK/fx-date-multi.err")"
+fi
+
+# (c) Hook mode on an in-root copy (temp hook root): exit 2, named error.
+if ! build_hook_root "$WORK/hookroot-val"; then
+    fail_check "CHECK 2 (validator fixtures): could not build the temp hook root $WORK/hookroot-val."
+else
+    FX_RC=0
+    hook_payload "$WORK/hookroot-val/research/invalid-date.md" \
+        | python3 "$WORK/hookroot-val/$VALIDATOR" > /dev/null 2> "$WORK/fx-date-hook.err" || FX_RC=$?
+    if [ "$FX_RC" -ne 2 ] || ! grep -qF 'invalid YAML value: ValueError' "$WORK/fx-date-hook.err"; then
+        fail_check "CHECK 2 (validator fixtures): hook mode on an in-root impossible-date doc exited $FX_RC, expected 2 naming 'invalid YAML value: ValueError'. Its stderr:
+$(sed 's/^/    /' "$WORK/fx-date-hook.err")"
+    fi
+fi
+
 # Shared path predicate: .planning/research/ is out, research/ is in.
 if ! (cd "$REPO_ROOT" && python3 - "$REPO_ROOT" <<'PY'
 import sys
@@ -483,7 +557,7 @@ PY
 $(sed 's/^/    /' "$WORK/fx-pred.out")"
 fi
 
-echo -e "${YELLOW}${TAG} CHECK 2: validator fixtures, hook scope and path predicate checked.${NC}"
+echo -e "${YELLOW}${TAG} CHECK 2: validator fixtures (impossible-date fixture included, CLI and hook mode), hook scope and path predicate checked.${NC}"
 
 # ------------------------------------------------------------------------------
 # CHECK 3 (generator count)
@@ -546,6 +620,7 @@ T="$WORK/skiproot"
 mkdir -p "$T"
 cp -R "$REPO_ROOT/research" "$T/research"
 cp "$REPO_ROOT/$FIXTURES/invalid-multi.md" "$T/research/invalid-multi.md"
+cp "$REPO_ROOT/$FIXTURES/invalid-date.md" "$T/research/invalid-date.md"
 
 SKIP_RC=0
 (cd "$REPO_ROOT" && python3 "$GENERATOR" --root "$T" < /dev/null > "$WORK/skip.out" 2> "$WORK/skip.err") || SKIP_RC=$?
@@ -555,6 +630,10 @@ $(sed 's/^/    /' "$WORK/skip.err")"
 fi
 if ! grep -q '^Warning: skipped research/invalid-multi\.md: ' "$WORK/skip.err"; then
     fail_check "CHECK 4 (skip-and-report): generator stderr does not name research/invalid-multi.md."
+fi
+if ! grep -q '^Warning: skipped research/invalid-date\.md: invalid YAML value: ValueError' "$WORK/skip.err"; then
+    fail_check "CHECK 4 (skip-and-report): generator stderr does not name research/invalid-date.md as 'invalid YAML value: ValueError'. Its skip lines:
+$(grep 'invalid-date' "$WORK/skip.err" | sed 's/^/    /' || true)"
 fi
 if [ ! -f "$T/.claude/resource-index.json" ]; then
     fail_check "CHECK 4 (skip-and-report): no index written at <temp root>/.claude/resource-index.json."
@@ -567,6 +646,8 @@ expected = int(sys.argv[2])
 problems = []
 if "research/invalid-multi.md" in paths:
     problems.append("index contains research/invalid-multi.md")
+if "research/invalid-date.md" in paths:
+    problems.append("index contains research/invalid-date.md")
 if len(docs) != expected:
     problems.append(f"index holds {len(docs)} docs, expected {expected}")
 for p in problems:
@@ -578,7 +659,69 @@ then
 $(sed 's/^/    /' "$WORK/skip-index.out")"
 fi
 
-echo -e "${YELLOW}${TAG} CHECK 4: invalid fixture skipped and reported on a temp root.${NC}"
+# Per-doc exception probe: make the parser raise inside read_entry(). The
+# generator must turn it into an 'unexpected error:' skip reason, not crash.
+if ! python3 -B - "$REPO_ROOT/$GENERATOR" "$REPO_ROOT/$FIXTURES/valid-reference.md" > "$WORK/probe.out" 2>&1 <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("gen_under_test", sys.argv[1])
+gen = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gen)
+schema = gen.load_schema()
+def boom(content):
+    raise RuntimeError("check-research-corpus probe")
+gen.research_frontmatter.parse_frontmatter_text = boom
+result = gen.read_entry(Path(sys.argv[2]), "research/probe.md", schema)
+entry, reason = result
+if entry is None and isinstance(reason, str) and reason.startswith("unexpected error: RuntimeError"):
+    sys.exit(0)
+print(f"read_entry returned {result!r}")
+sys.exit(1)
+PY
+then
+    fail_check "CHECK 4 (skip-and-report): read_entry let a per-doc exception escape or gave the wrong reason (expected 'unexpected error: RuntimeError'):
+$(sed 's/^/    /' "$WORK/probe.out")"
+fi
+
+# Regen hook on a temp hook root. Run 1: a successful regeneration that skips
+# the impossible-date doc exits 0, forwards its skip line, writes documents [].
+# Run 2: with the schema gone the generator exits 1, so the hook must exit 2
+# with the may-be-stale warning. Run 3: an out-of-root path stays silent, exit 0.
+HR="$WORK/hookroot-regen"
+if ! build_hook_root "$HR"; then
+    fail_check "CHECK 4 (skip-and-report): could not build the temp hook root $HR."
+else
+    HK_RC=0
+    hook_payload "$HR/research/invalid-date.md" \
+        | python3 "$HR/$REGEN_HOOK" > /dev/null 2> "$WORK/regen1.err" || HK_RC=$?
+    if [ "$HK_RC" -ne 0 ] \
+        || ! grep -qF 'skipped research/invalid-date.md: invalid YAML value: ValueError' "$WORK/regen1.err" \
+        || ! python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1], encoding="utf-8"))["documents"] == [] else 1)' \
+            "$HR/.claude/resource-index.json" > /dev/null 2>&1; then
+        fail_check "CHECK 4 (skip-and-report): regen hook run 1 (impossible-date doc, working generator) exited $HK_RC, expected 0 with the skip line forwarded and an index of documents []. Its stderr:
+$(sed 's/^/    /' "$WORK/regen1.err")"
+    fi
+
+    rm -f "$HR/.claude/resource-index.schema.json"
+    HK_RC=0
+    hook_payload "$HR/research/invalid-date.md" \
+        | python3 "$HR/$REGEN_HOOK" > /dev/null 2> "$WORK/regen2.err" || HK_RC=$?
+    if [ "$HK_RC" -ne 2 ] || ! grep -qF 'generator exited 1' "$WORK/regen2.err" \
+        || ! grep -qF 'may be stale' "$WORK/regen2.err"; then
+        fail_check "CHECK 4 (skip-and-report): regen hook run 2 (failing generator) exited $HK_RC, expected 2 with 'generator exited 1' and 'may be stale'. Its stderr:
+$(sed 's/^/    /' "$WORK/regen2.err")"
+    fi
+
+    HK_RC=0
+    hook_payload "$HR/.planning/research/x.md" \
+        | python3 "$HR/$REGEN_HOOK" > /dev/null 2> "$WORK/regen3.err" || HK_RC=$?
+    if [ "$HK_RC" -ne 0 ] || [ -s "$WORK/regen3.err" ]; then
+        fail_check "CHECK 4 (skip-and-report): regen hook run 3 (out-of-root path) exited $HK_RC, expected 0 with empty stderr. Its stderr:
+$(sed 's/^/    /' "$WORK/regen3.err")"
+    fi
+fi
+
+echo -e "${YELLOW}${TAG} CHECK 4: invalid and impossible-date fixtures skipped and reported on a temp root; per-doc exception probe and regen hook (success, failure, out-of-root) checked.${NC}"
 
 # ------------------------------------------------------------------------------
 # CHECK 5 (no-op regen)
