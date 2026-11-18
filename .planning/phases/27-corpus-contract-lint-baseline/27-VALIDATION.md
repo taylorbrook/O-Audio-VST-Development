@@ -59,7 +59,12 @@ Supporting test scripts: `.claude/scripts/tests/test-research-lint-fixture-commi
 | 27-06-03 | 06 | 5 | LINT-03 | — | N/A | self-test | `research-lint.py --self-test` (banner-mismatch, superseded-target-missing samples) | ✅ | ✅ green |
 | 27-07-01 | 07 | 6 | LINT-01..03 | — | N/A | gate + mutation | CHECK 12 core; S26 | ✅ | ✅ green |
 | 27-07-02 | 07 | 6 | TOOL-08, LINT-01..03 | — | N/A | mutation | `check-research-corpus.sh --self-test` S20–S25 | ✅ | ✅ green |
-| 27-07-03 | 07 | 6 | LINT-01..03 (SC5) | — | N/A | gate | CHECK 12 report on HEAD (309 findings, matches `.planning/research-lint-baseline.txt`) | ✅ | ✅ green |
+| 27-07-03 | 07 | 6 | LINT-01..03 (SC5) | — | N/A | gate | CHECK 12 report on HEAD (309 findings at 27-07; superseded by 27-09-01, 279, matches `.planning/research-lint-baseline.txt`) | ✅ | ✅ green |
+| 27-08-01 | 08 | 7 | LINT-01 (CR-01, WR-02) | — | N/A | fixture-commit proof + negative controls | `tests/test-research-lint-fixture-commit.sh` (`coeffs-make-rt: lint=22 grep=22 audit=8 negative=30`); red against the c6f60a03 registry (30 must-not-be-reported); red with no negative row / a foreign-rule negative row | ✅ | ✅ green |
+| 27-08-02 | 08 | 7 | LINT-01 (CR-02, WR-02) | — | N/A | fixture-commit proof + self-test | `tests/test-research-lint-fixture-commit.sh` (8 rules at error / warn, 0 at info); red against c6f60a03 (5 at-info); `research-lint.py --self-test` (54 bad, 43 good, 5 caveat downgraded); HEAD `--only iir-default-ctor,coeffs-make-rt` = (19, 22, 0) | ✅ | ✅ green |
+| 27-08-03 | 08 | 7 | LINT-01, TOOL-08 (protects) | — | N/A | gate | `check-research-corpus.sh` CHECK 11 (README rule rows vs registry) | ✅ | ✅ green |
+| 27-09-01 | 09 | 8 | LINT-01 (SC5) | — | No home path in baseline | baseline assertion + diff | counts tuple (101, 21, 42, 232, 5, 22, 19) on `.planning/research-lint-baseline.json`; other-19-rules set equal to 27c938cc (238 == 238); `.txt` body == fresh lint run; no `$HOME` / `/Users/` | ✅ | ✅ green |
+| 27-09-02 | 09 | 8 | LINT-01 | — | N/A | structure check + full regression | disposition parser (12 ids, 3 fixed / 9 deferred, `open: 0`, SHAs resolve); fixture-commit proof; `check-research-corpus.sh` and `--self-test` (26 of 26) | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -67,6 +72,12 @@ Runs observed at validation time (2026-11-17): `check-research-corpus.sh` exit 0
 `research-lint.py --self-test` exit 0 (21 rules, 53 bad caught, 42 good clean);
 `test-research-lint-fixture-commit.sh` exit 0; `test-verify-freshness.sh` exit 0.
 `check-research-corpus.sh --self-test` (26 of 26) is taken from the 27-07 executor run, not re-run here.
+
+Re-audit after gap-closure plans 27-08 / 27-09 (2026-11-17): `test-research-lint-fixture-commit.sh` exit 0, 0 FAIL,
+`coeffs-make-rt: lint=22 grep=22 audit=8 negative=30`; `research-lint.py --self-test` exit 0 (21 rules, 54 bad caught,
+43 good clean, 5 caveat downgraded, 29 form samples); `check-research-corpus.sh` exit 0; `test-verify-freshness.sh` exit 0;
+baseline JSON 279 findings (42 / 232 / 5). `check-research-corpus.sh --self-test` (26 of 26) is taken from the 27-09
+executor run, not re-run here.
 
 ---
 
@@ -97,6 +108,14 @@ All phase behaviors have automated verification.
 
 | Metric | Count |
 |--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+## Validation Audit 2026-11-18
+
+| Metric | Count |
+|---|---|
 | Gaps found | 0 |
 | Resolved | 0 |
 | Escalated | 0 |
