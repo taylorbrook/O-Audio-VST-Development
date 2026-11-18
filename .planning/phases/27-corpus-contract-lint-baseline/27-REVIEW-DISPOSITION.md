@@ -9,31 +9,31 @@ findings:
     title: "`setlatency-outside-processor` enclosing `ok` is a substring match: `AudioProcessorEditor` scope downgrades a defect to `info` (re-reported, unchanged)"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`coeffs-make-rt` caveat still matches the trap's own context: an \"audio thread\" comment inside `processBlock` downgrades the defect to `info`"
   - id: WR-06
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`iir-default-ctor` caveat is a ±10-line text match, wider than the README says: a plain hub link, a contrary comment, or another filter's callout downgrades an unfixed filter"
   - id: WR-07
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "`(?<!IIR)` exempts any `…IIRCoefficients::make*`, not only JUCE's legacy class; a user alias of `dsp::IIR::Coefficients<float>` is silently unmatched"
   - id: WR-08
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "Step (g)'s severity assertion fails open: only the literal `info` fails, so an empty or unknown severity passes as \"error / warn\""
   - id: IN-07
     severity: info
-    disposition: open
+    disposition: deferred
     title: "The header says the precision floor \"can never be vacuous\", but 6 of 8 category-1 rules have no negative or refuted row"
   - id: IN-08
     severity: info
-    disposition: open
+    disposition: deferred
     title: "Step (g) prints \"all N audit rows reported at error / warn\" even when some rows were not reported or their token check failed"
   - id: IN-09
     severity: info
-    disposition: open
+    disposition: deferred
     title: "A refuted row whose rule is not a category-1 rule is silently never checked"
   - id: CR-01
     severity: critical
@@ -79,7 +79,7 @@ findings:
     severity: info
     disposition: fixed
     title: "CHECK 11 compares only anchor ids, not each anchor's hub file"
-open: 7
+open: 0
 total: 19
 recorded: 2026-11-18T07:04:26.374Z
 ---
@@ -89,13 +89,13 @@ recorded: 2026-11-18T07:04:26.374Z
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
 | WR-01 | warning | deferred | Phase 33 close-out (before LINT-04 strict) or /gsd-code-review 27 --fix. Needs an engine change to the enclosing search (bound it to the hit's fence, anchor ok on the AudioProcessor base, treat a prepareToPlay definition as processor scope), outside this gap's rule-data scope; non-blocking per 27-VERIFICATION (every audit row still at warn or higher). Known false warns in the 27-09 baseline: fft-artifact-prevention.md:648 and :655, saf-juce-integration-guide.md:1049, dsp-click-prevention-debugging.md:382, O-Contrabass-bass-waveguide-stability.md:477. These are correct prepareToPlay code; Phase 29 correctors do not rewrite them for this rule (re-reported unchanged by the 2026-11-18 incremental review; deferral carried over by the orchestrator after the ledger dropped it on a title change) |
-| WR-05 | warning | open | - |
-| WR-06 | warning | open | - |
-| WR-07 | warning | open | - |
-| WR-08 | warning | open | - |
-| IN-07 | info | open | - |
-| IN-08 | info | open | - |
-| IN-09 | info | open | - |
+| WR-05 | warning | fixed | 29-01: c571f363 (caveat keeps only on/from/to the message thread or off the audio thread; the reproducer is a bad sample; self-test fails a downgraded bad sample; corpus self-test S32) |
+| WR-06 | warning | fixed | 29-01: c571f363 (caveat keeps only a Corrected callout to #rt-iir-default-ctor or a seeding note; link-only and contrary-comment reproducers are bad samples; corpus self-test S31). Per-declaration scoping (one callout still covers its 10-line window) needs an engine change and is deferred with WR-07 to Phase 33 |
+| WR-07 | warning | deferred | Phase 33 close-out (29 D-37) |
+| WR-08 | warning | deferred | Phase 33 close-out (29 D-37) |
+| IN-07 | info | deferred | Phase 33 close-out (29 D-37) |
+| IN-08 | info | deferred | Phase 33 close-out (29 D-37) |
+| IN-09 | info | deferred | Phase 33 close-out (29 D-37) |
 | CR-01 | critical | fixed | 27-08: ea962a4c (coeffs-make-rt exempts legacy juce::IIRCoefficients; 30 negative rows pin it in the 8f348be1 proof) (not in the current review) |
 | CR-02 | critical | fixed | 27-08: fc621335 (caveats keep only fix evidence; proof step (g) fails an audit row at info) (not in the current review) |
 | WR-02 | warning | fixed | 27-08: ea962a4c (negative and refuted rows must not be reported; vacuity guard), fc621335 (severity assertion; header says (f) proves the engine, not the patterns); WR-01's prepareToPlay rows join the negative set when WR-01 is fixed (not in the current review) |
