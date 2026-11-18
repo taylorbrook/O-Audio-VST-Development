@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 28
 current_phase_name: Hub Docs
 status: executing
-stopped_at: Phase 28 context gathered
-last_updated: "2026-11-18T17:03:34.349Z"
+stopped_at: Completed 28-01-PLAN.md
+last_updated: "2026-11-18T18:57:56.079Z"
 last_activity: 2026-11-18
-last_activity_desc: Phase 27 complete, transitioned to Phase 28
-state_head: 6222bdf06e228b81becfc70a11ac6cb82a114c1e
+last_activity_desc: Phase 28 execution started
+state_head: 7f6f9d07869c4821d9999ea26937fc2a1c9bc315
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 22
-  completed_plans: 18
+  completed_plans: 19
   percent: 25
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-18)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** Phase 27 — Corpus Contract & Lint Baseline
+**Current focus:** Phase 28 — Hub Docs
 
 ## Current Position
 
-Phase: 28 (Hub Docs) — READY TO EXECUTE
-Plan: Not started
+Phase: 28 (Hub Docs) — EXECUTING
+Plan: 2 of 4
 Status: Ready to execute
-Last activity: 2026-11-18 — Phase 27 complete, transitioned to Phase 28
+Last activity: 2026-11-18 — Phase 28 execution started
 
 Progress: [███░░░░░░░] 25% (v1.6: 0/8 phases)
 
@@ -112,6 +112,7 @@ Next: `/gsd-discuss-phase 28` (Hub Docs).
 | Phase 27 P07 | 15 min | 3 tasks | 4 files |
 | Phase 27 P08 | 4 min | 3 tasks | 4 files |
 | Phase 27 P09 | 5min | 2 tasks | 3 files |
+| Phase 28 P01 | 50 min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -185,6 +186,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 27]: 27-08: iir-default-ctor caveat accepts only fix evidence (before prepare( note or D-07 Corrected callout linking rt-iir-default-ctor); coeffs-make-rt caveat drops bare prepare
 - [Phase 27]: 27-09: HEAD lint baseline re-run at --today 2026-11-17 so the delta vs 27b9742b is the CR-01 / CR-02 rule change alone (coeffs-make-rt 52 -> 22, info 27 -> 5; 238 other findings identical)
 - [Phase 27]: 27-09: 27-REVIEW dispositions recorded - CR-01, CR-02, WR-02 fixed (27-08 ea962a4c, fc621335); WR-01, WR-03, WR-04, IN-01..IN-06 deferred with owners (Phase 28 / 29 / 33, pin-bump plan, or /gsd-code-review 27 --fix); open: 0
+- [Phase 28]: RT hub: IIR matrix lists only traced owners; 10 owners named as not classified for Phase 33
+- [Phase 28]: RT hub: SmoothedValue NaN memory overstates persistence; source recovers after one ramp (route to Phase 33 memory fix)
 
 ### Pending Todos
 
@@ -297,9 +300,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T15:10:33.408Z
-Stopped at: Phase 28 context gathered
-Resume file: .planning/phases/28-hub-docs/28-CONTEXT.md
+Last session: 2026-11-18T18:57:55.983Z
+Stopped at: Completed 28-01-PLAN.md
+Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 28` (Hub Docs).
 

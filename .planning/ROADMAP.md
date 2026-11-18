@@ -217,7 +217,11 @@ Plans:
   2. `research/agpl-licensing-dependencies.md` states the AGPL-3.0 position and PWYW context. It lists permitted dependencies: SAF per-module licences read from source headers (resolving the `saf_sofa_reader` ISC vs GPLv2 disagreement), VST3 SDK MIT, JUCE licence tiers, and Essentia/IEM as now usable. It records JUCE 8.0.16/8.0.17 as a deferred decision and labels legal conclusions as project position, not advice.
   3. `research/host-format-quirks.md` covers Logic surround (named formats only, 7.1 device order vs buffer order), sidechain (AU unrouted key bus = silence, base-bypass leak), Dorico keyswitch / NE behaviour (including live mid-note NE dropped), VST3 nested parameter writes and AU cache behaviour. Every entry carries a memory slug or repo-path citation.
   4. All three hubs pass the validator, citation checker and lint with 0 errors. The README hub table lists their final anchors, and the corpus-check command exits 0.
-**Plans**: TBD
+**Plans**: 1/4 plans executed
+- [x] 28-01-PLAN.md
+- [ ] 28-02-PLAN.md
+- [ ] 28-03-PLAN.md
+- [ ] 28-04-PLAN.md
 **Parallelism**: Three agents in parallel, one new hub file each. The RT-hub agent also owns the hub-anchor fields of `research-lint-rules.yaml`. Only the orchestrator edits the README hub table, after all three hubs land.
 **Commit notes**: Each agent adds and commits only its own hub file. At wave close the orchestrator commits README + rules YAML + `resource-index.json` / `frontmatter-issues.txt`. Hubs carry rules and fixes only. Evidence logs stay in memory.
 
@@ -324,7 +328,7 @@ Plans:
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
 | 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | Complete    | 2026-11-18 |
-| 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
+| 28. Hub Docs | v1.6 | 1/4 | In Progress | - |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
 | 31. DSP Technique Gap Docs | v1.6 | 0/TBD | Not started | - |
