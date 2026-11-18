@@ -260,7 +260,7 @@
     }
 
     // ── C++-side eqSections emissions (bench hook) ──────────────────────────
-    struct Emit { double t; juce::Array<int> bands; };
+    struct Emit { double t; juce::Array<int> bands; std::array<float, 24> live {}; };   // live: every band's getBandDynLiveDb at receipt (E-dyn-fps8 motion check)
     std::vector<Emit> emits;            // since the editor was opened
     std::vector<std::pair<int, double>> eqPaints;   // (JS eq idx, C++ receipt ms)
     std::vector<double> lagFreqChanges; // C++ ms of the lag band's freq changes

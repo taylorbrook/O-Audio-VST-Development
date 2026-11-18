@@ -262,7 +262,7 @@ public:
         opeq::bench::hooks().onAnalyzerEmit = [this] (int tap, const juce::Array<int>& v) { onAnalyzerEmit (tap, v); };
         opeq::bench::hooks().onOutputLevel = [this] (const juce::Array<int>& v) { onOutputLevel (v); };
         opeq::bench::hooks().onReport = [this] (const juce::var& v, double t) { onBench (v, t); };
-        opeq::bench::hooks().onEqSections = [this] (const juce::Array<int>& b) { emits.push_back ({ nowMs(), b }); };
+        opeq::bench::hooks().onEqSections = [this] (const juce::Array<int>& b) { emits.push_back ({ nowMs(), b }); if (proc != nullptr) for (int k = 0; k < 24; ++k) emits.back().live[(size_t) k] = proc->getBandDynLiveDb (k); };
         gestures->onValue = [this] (int i) { if (i == lagParamIndex) lagFreqChanges.push_back (nowMs()); };
 
         window = std::make_unique<BenchWindow>();

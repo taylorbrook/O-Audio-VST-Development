@@ -256,7 +256,7 @@ Add 4 page mutants (ring on unarmed, static composite with live present, row hid
 - fr drafts by Claude are marked `reviewed: false` for these keys only; the rest of fr stays reviewed. zh is authored at `'mt'`.
 - `tests/i18n-states.json`: three states **appended last** (dynamics enabled, Auto on, gainless disabled), with the probe state-count pin bumped (`pattern_i18n_states_new_state_goes_last`).
 - `tests/ui-stub/generic-overrides.json` regenerated via `gen-overrides.py`.
-**Verification:** [ ] All five UI gates 0. [ ] check-i18n green. [ ] Suite lints 0. [ ] fr lint gate green.
+**Verification:** [x] All five UI gates 0. [x] check-i18n green. [x] Suite lints 0. [x] fr lint gate green. (execute/w6/: glossaries + 3 states appended (8 measured; check-ui-labels has no state-count pin for this plugin, SUMMARY-3.1), overrides 96 skewed sliders; screens 24 / 24 overflow 0, row-2 text slack >= 5.2 px.)
 **Dependencies:** 5.1, 5.2 · **Effort:** Medium
 
 ---

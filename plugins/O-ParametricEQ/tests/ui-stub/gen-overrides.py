@@ -8,8 +8,9 @@ gen-overrides.py -- writes tests/ui-stub/generic-overrides.json (PLAN-3.1 P8).
 The generic UI stub (scripts/ui-stub/generic-juce-stub.js) seeds slider ranges
 from .planning/params.tsv, which carries no skew (the stub then uses skew 1),
 and gives every combo four one-character choices. This file supplies what the
-TSV cannot: the 48 frequency / Q sliders' real start / end / skew / interval
-and the 72 combos' real choice lists and default indices.
+TSV cannot: the 96 skewed sliders' real start / end / skew / interval (48
+frequency / Q, and since 0.12.0 the 48 dynamics attack / release, W6) and the
+72 combos' real choice lists and default indices.
 
 Nothing here is typed by hand. The sources, all generated from the processor:
 
@@ -24,7 +25,8 @@ Nothing here is typed by hand. The sources, all generated from the processor:
                              the dump is taken live instead and must equal the
                              committed file byte for byte.
   .planning/parameter-spec.md  the contract: cross-check only (choice lists,
-                             the six-digit skews).
+                             the six-digit skews of freq, q, dyn_attack and
+                             dyn_release).
 
 The golden prints floats with 9 significant digits, which identifies the
 float32 exactly; each number is rounded to float32 here and written as that
@@ -52,7 +54,8 @@ GOLDEN_TSV = PLUGIN / "tests" / "golden" / "params.tsv"
 SPEC_MD = PLUGIN / ".planning" / "parameter-spec.md"
 OUT = HERE / "generic-overrides.json"
 
-EXPECTED = 196
+EXPECTED = 316   # 196 v1 + 120 dyn (0.12.0)
+SKEWED = ("freq", "q", "dyn_attack", "dyn_release")
 errors = []
 
 
@@ -120,7 +123,7 @@ def spec_choices(spec):
 
 def spec_skews(spec):
     out = {}
-    for field in ("freq", "q"):
+    for field in SKEWED:
         m = re.search(r"### bNN_" + field + r"\n(?:.*\n)*?- \*\*Skew Factor:\*\* .*-> skew ([0-9.]+)", spec)
         if not m:
             fail(f"parameter-spec.md: no skew for bNN_{field}")
@@ -129,9 +132,18 @@ def spec_skews(spec):
     return out
 
 
-def num(text):
-    m = re.search(r"-?\d+(?:\.\d+)?", text or "")
-    return float(m.group(0)) if m else None
+def text_matches(text, value):
+    """True when a host text (ParamText.h since 4.1: "30.0 kHz", "0.03", "10.0 ms")
+    names `value` to its own display precision: the number times 1000 for kHz,
+    within half a unit of its last printed decimal (W6: the 0.12.0 params.tsv
+    carries the 4.1 host text, which rounds)."""
+    m = re.search(r"(-?\d+)(?:\.(\d+))?", text or "")
+    if not m:
+        return False
+    mult = 1000.0 if "kHz" in text else 1.0
+    shown = float(m.group(0)) * mult
+    tol = 0.5 * 10.0 ** -(len(m.group(2) or "")) * mult
+    return abs(shown - value) <= tol * (1.0 + 1e-9) + 1e-6 * max(1.0, abs(value))
 
 
 def main(argv):
@@ -179,20 +191,18 @@ def main(argv):
 
         if kind == "Float":
             start, end = f32(g["start"]), f32(g["end"])
-            lo, hi = num(d["textAtMin"]), num(d["textAtMax"])
-            if lo is None or hi is None or abs(lo - start) > 1e-6 * max(1.0, abs(start)) \
-                    or abs(hi - end) > 1e-6 * max(1.0, abs(end)):
+            if not text_matches(d["textAtMin"], start) or not text_matches(d["textAtMax"], end):
                 fail(f"{pid}: getText at 0 / 1 ({d['textAtMin']}, {d['textAtMax']}) vs range {start} .. {end}")
 
             field = pid.split("_", 1)[1] if pid.startswith("b") else None
-            if field not in ("freq", "q"):
+            if field not in SKEWED:
                 continue   # linear: the TSV path's skew 1 is already right
 
             skew = f32(g["skew"])
             if field in skews_spec and abs(skew - skews_spec[field]) > 1e-6:
                 fail(f"{pid}: skew {skew} vs parameter-spec.md {skews_spec[field]}")
             if abs(skew - 1.0) < 1e-9:
-                fail(f"{pid}: skew 1 -- a frequency / Q slider must be skewed")
+                fail(f"{pid}: skew 1 -- a frequency / Q / attack / release slider must be skewed")
 
             entry = {
                 "start": start,
@@ -202,8 +212,7 @@ def main(argv):
                 "def": f32(g["defaultRaw"]),
                 "label": d.get("label", ""),
             }
-            dt = num(d["defaultText"])
-            if dt is None or abs(dt - entry["def"]) > 1e-4 * max(1.0, abs(entry["def"])):
+            if not text_matches(d["defaultText"], entry["def"]):
                 fail(f"{pid}: defaultText {d['defaultText']} vs defaultRaw {entry['def']}")
             sliders[pid] = entry
 
@@ -219,10 +228,10 @@ def main(argv):
                 fail(f"{pid}: choices {choices} vs parameter-spec.md {choices_spec[field]}")
             combos[pid] = {"choices": choices, "def": index}
 
-    if counts.get("Float") != 74 or counts.get("Bool") != 50 or counts.get("Choice") != 72:
-        fail(f"type counts {counts}, expected Float 74 / Bool 50 / Choice 72")
-    if len(sliders) != 48:
-        fail(f"{len(sliders)} frequency / Q sliders, expected 48")
+    if counts.get("Float") != 170 or counts.get("Bool") != 74 or counts.get("Choice") != 72:
+        fail(f"type counts {counts}, expected Float 170 / Bool 74 / Choice 72")
+    if len(sliders) != 96:
+        fail(f"{len(sliders)} skewed sliders (frequency / Q / attack / release), expected 96")
     if len(combos) != 72:
         fail(f"{len(combos)} combos, expected 72")
 
@@ -238,9 +247,9 @@ def main(argv):
             "The generic stub seeds sliders from .planning/params.tsv, which has no skew (the stub "
             "uses 1), and gives every combo four one-character choices. With skew 1 the page's "
             "typed-entry write ((hz - start) / (end - start)) ^ skew lands on the wrong normalised "
-            "value and the frequency / Q labels and readouts are measured at values the plugin never "
-            "shows, so the label and typed-entry checks would be vacuous. These are the 48 frequency / "
-            "Q sliders' real ranges and the 72 combos' real choice lists and default indices, from "
+            "value and the frequency / Q / attack / release labels and readouts are measured at values the plugin never "
+            "shows, so the label and typed-entry checks would be vacuous. These are the 96 skewed sliders' "
+            "(frequency, Q, dynamics attack and release) real ranges and the 72 combos' real choice lists and default indices, from "
             "the processor's own dumps (float32 values written as the doubles the relays send)."
         ),
         "_source": {

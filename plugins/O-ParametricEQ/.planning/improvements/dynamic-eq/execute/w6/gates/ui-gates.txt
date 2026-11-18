@@ -1,0 +1,9 @@
+check-i18n rc 0
+fr-lint rc 0
+fr-lint-all rc 0
+zh-lint rc 0
+zh-lint-all rc 0
+ui-labels rc 0
+boot rc 0
+pn1 rc 0
+DONE

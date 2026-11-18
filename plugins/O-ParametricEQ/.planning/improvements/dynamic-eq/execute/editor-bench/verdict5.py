@@ -24,7 +24,8 @@ usage: python3 verdict5.py <bench.json> [--quiet]
   E-dyn-auto    5 checks: page text = host text, "rel" follows Auto, survives a
                 language re-apply both ways.
   E-dyn-fps8    8 armed bands moving + the node drag: the 3.3 line, rAF
-                median <= 17.5 ms, p99 <= 25 ms; >= 7 bands re-sent.
+                median <= 17.5 ms, p99 <= 25 ms; all 8 bands re-sent and
+                every live offset spans >= 0.5 dB over the drag (W6).
   E-dyn-fps24   the 24-band stress case: no regression vs the W5 reference
                 (kFps24MedianMs / kFps24P99Ms in Rows5.inc); >= 23 re-sent.
 Prints one line per row, then ALL-PASS or FAIL <rows>. Exit 0 / 1.

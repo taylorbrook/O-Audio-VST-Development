@@ -40,10 +40,11 @@
 //    Changes: zh Analyzer 频谱分析仪 (the instrument, not the act), zh Pre /
 //    Post 处理前 / 处理后 (a bare 前 / 后 reads front / back), fr Mid signal
 //    Signal central.
-// 0.12.0 (dynamic-eq W5): the Dynamics row's keys (dyn-*, label.dynamics,
-//    unit.dbRel, label.readoutDyn) are fr DRAFTS at reviewed: false (the two
-//    unit tokens sameAsEn) and English bodies under glossary titles in zh,
-//    until dynamic-eq Wave 6 reviews and writes them.
+// 0.12.0 (dynamic-eq): the Dynamics row's keys (dyn-*, label.dynamics,
+//    unit.dbRel, label.readoutDyn). W6 settled the terms in both glossaries
+//    first, then wrote zh (at 'mt') and revised Claude's fr drafts; fr stays
+//    reviewed: false for THESE keys only, until Taylor reads them in the
+//    0.12.0 hands-on. Every other fr row is still reviewed: true.
 
 export const LANGUAGES = ['en', 'fr', 'zh-Hans'];
 
@@ -279,38 +280,39 @@ export const I18N = Object.freeze({
               reviewed: 'mt' },
     },
 
-    // ── Strip row 2, Dynamics (0.12.0, dynamic-eq W5) ───────────────────────
-    // DRAFTS until dynamic-eq Wave 6 (glossary first, then fr / zh): fr is a
-    // Claude draft at reviewed: false (written in W5 so fr-lint stays at 0);
-    // zh carries the glossary title over the English body, at 'mt'.
+    // ── Strip row 2, Dynamics (0.12.0, dynamic-eq) ──────────────────────────
+    // Terms from the suite glossaries (dynamic-eq W6 added dynamics / range /
+    // auto threshold; threshold, attack, release were already settled). fr:
+    // Claude's draft, revised in W6, at reviewed: false until Taylor reads it
+    // in the 0.12.0 hands-on. zh at 'mt'.
     'dyn-auto': {
         en: { t: 'Auto threshold',
               b: 'When on, the threshold follows the band’s own average level, and Threshold reads relative to it ("rel"): 0.0 dB rel sits at the average. When off, Threshold is an absolute level. Bell, shelf and tilt shapes only.' },
         fr: { t: 'Seuil auto',
-              b: 'Activé, le seuil suit le niveau moyen de la bande elle-même, et le seuil se lit par rapport à lui («\u00A0rel\u00A0»)\u00A0: 0,0\u00A0dB rel correspond à la moyenne. Désactivé, le seuil est un niveau absolu. Formes en cloche, en plateau et inclinées uniquement.',
+              b: 'Activé, le seuil suit le niveau moyen de la bande elle-même et se lit par rapport à ce niveau («\u00A0rel\u00A0»)\u00A0: 0,0\u00A0dB rel correspond à la moyenne. Désactivé, le seuil est un niveau absolu. Formes en cloche, en plateau et inclinées uniquement.',
               reviewed: false },
         'zh-Hans': { t: '自动阈值',
-              b: 'When on, the threshold follows the band’s own average level, and Threshold reads relative to it ("rel"): 0.0 dB rel sits at the average. When off, Threshold is an absolute level. Bell, shelf and tilt shapes only.',
+              b: '开启时，阈值跟随该频段自身的平均电平，阈值读数相对于这一平均电平（“rel”）：0.0 dB rel 即位于平均电平。关闭时，阈值为绝对电平。仅适用于钟形、搁架和倾斜形状。',
               reviewed: 'mt' },
     },
     'dyn-threshold': {
         en: { t: 'Threshold',
               b: 'The level above which the band’s gain starts to move, from -60 to 0 dB, or from -30 to +30 dB relative to the average with Auto threshold on. The detector hears this band’s own region of the input, before the equalizer: Listen plays what the detector hears.' },
         fr: { t: 'Seuil',
-              b: 'Le niveau au-dessus duquel le gain de la bande commence à varier, de \u221260 à 0\u00A0dB, ou de \u221230 à +30\u00A0dB par rapport à la moyenne avec le seuil auto activé. Le détecteur entend la zone de la bande elle-même dans l’entrée, avant l’égaliseur\u00A0: le bouton Écoute fait entendre ce qu’entend le détecteur.',
+              b: 'Le niveau au-dessus duquel le gain de la bande commence à varier, de \u221260 à 0\u00A0dB, ou de \u221230 à +30\u00A0dB par rapport à la moyenne lorsque le seuil auto est activé. Le détecteur entend la zone propre à cette bande, prise à l’entrée, avant l’égaliseur\u00A0: Écoute fait entendre ce qu’entend le détecteur.',
               reviewed: false },
         'zh-Hans': { t: '阈值',
-              b: 'The level above which the band’s gain starts to move, from -60 to 0 dB, or from -30 to +30 dB relative to the average with Auto threshold on. The detector hears this band’s own region of the input, before the equalizer: Listen plays what the detector hears.',
+              b: '频段增益开始变化的电平，范围 -60 至 0 dB；开启自动阈值时，为相对于平均电平的 -30 至 +30 dB。检测器听到的是输入中该频段自身的区域，位于均衡器之前：监听播放的正是检测器听到的声音。',
               reviewed: 'mt' },
     },
     'dyn-range': {
         en: { t: 'Range',
               b: 'How far the band’s gain moves once the level is over the threshold, from -30 to +30 dB: negative cuts more as the level rises, positive boosts more. At 0 dB the band is static. Gain scale scales it with the gain. Bell, shelf and tilt shapes only.' },
         fr: { t: 'Plage',
-              b: 'L’amplitude du mouvement du gain de la bande une fois le niveau au-dessus du seuil, de \u221230 à +30\u00A0dB\u00A0: négative, elle coupe davantage quand le niveau monte\u00A0; positive, elle accentue davantage. À 0\u00A0dB, la bande est statique. L’échelle de gain la met à l’échelle avec le gain. Formes en cloche, en plateau et inclinées uniquement.',
+              b: 'L’étendue du déplacement du gain de la bande une fois le niveau au-dessus du seuil, de \u221230 à +30\u00A0dB\u00A0: négative, la bande coupe davantage à mesure que le niveau monte\u00A0; positive, elle accentue davantage. À 0\u00A0dB, la bande est statique. L’échelle de gain la met à l’échelle avec le gain. Formes en cloche, en plateau et inclinées uniquement.',
               reviewed: false },
         'zh-Hans': { t: '范围',
-              b: 'How far the band’s gain moves once the level is over the threshold, from -30 to +30 dB: negative cuts more as the level rises, positive boosts more. At 0 dB the band is static. Gain scale scales it with the gain. Bell, shelf and tilt shapes only.',
+              b: '电平超过阈值后频段增益的变化幅度，范围 -30 至 +30 dB：负值时电平越高衰减越多，正值时电平越高提升越多。为 0 dB 时频段保持静态。增益缩放会将它与增益一同缩放。仅适用于钟形、搁架和倾斜形状。',
               reviewed: 'mt' },
     },
     'dyn-attack': {
@@ -320,17 +322,17 @@ export const I18N = Object.freeze({
               b: 'La vitesse à laquelle le détecteur suit un niveau qui monte, de 0,1 à 500\u00A0ms.',
               reviewed: false },
         'zh-Hans': { t: '起音',
-              b: 'How fast the detector follows a rising level, from 0.1 to 500 ms.',
+              b: '检测器跟随电平上升的速度，范围 0.1 至 500 ms。',
               reviewed: 'mt' },
     },
     'dyn-release': {
         en: { t: 'Release',
               b: 'How fast the detector lets go once the level falls, from 5 to 5000 ms.' },
         fr: { t: 'Relâchement',
-              b: 'La vitesse à laquelle le détecteur relâche quand le niveau baisse, de 5 à 5000\u00A0ms.',
+              b: 'La vitesse à laquelle le détecteur lâche prise une fois que le niveau baisse, de 5 à 5000\u00A0ms.',
               reviewed: false },
-        'zh-Hans': { t: '释放',
-              b: 'How fast the detector lets go once the level falls, from 5 to 5000 ms.',
+        'zh-Hans': { t: '释音',
+              b: '电平下降后检测器回落的速度，范围 5 至 5000 ms。',
               reviewed: 'mt' },
     },
 });
@@ -356,12 +358,14 @@ export const LABELS = Object.freeze({
                           fr: { t: 'Les 24 bandes sont toutes utilisées', reviewed: true },
                           'zh-Hans': { t: '全部 24 个频段均已使用', reviewed: 'mt' } },
 
-    // ── Strip row 2, Dynamics (0.12.0). fr drafts / zh titles until Wave 6 ─────
+    // ── Strip row 2, Dynamics (0.12.0). fr reviewed: false (Taylor reads it in
+    //    the 0.12.0 hands-on); zh at 'mt'. "dB rel" / "dB dyn" stay as written in
+    //    every language (glossaries: the host prints the same "dB rel"). ───────
     'label.dynamics':   { en: { t: 'Dynamics' }, fr: { t: 'Dynamique', reviewed: false }, 'zh-Hans': { t: '动态', reviewed: 'mt' } },
     // The relative threshold's unit (Auto threshold on), in the field's unit span.
-    'unit.dbRel':       { en: { t: 'dB rel' }, fr: { t: 'dB rel', reviewed: false, sameAsEn: true }, 'zh-Hans': { t: 'dB rel', reviewed: 'mt' } },
+    'unit.dbRel':       { en: { t: 'dB rel' }, fr: { t: 'dB rel', reviewed: false, sameAsEn: true }, 'zh-Hans': { t: 'dB rel', reviewed: 'mt', sameAsEn: true } },
     // The display readout's dynamics token: the band's live offset.
-    'label.readoutDyn': { en: { t: '{db} dB dyn' }, fr: { t: '{db} dB dyn', reviewed: false, sameAsEn: true }, 'zh-Hans': { t: '{db} dB dyn', reviewed: 'mt' } },
+    'label.readoutDyn': { en: { t: '{db} dB dyn' }, fr: { t: '{db} dB dyn', reviewed: false, sameAsEn: true }, 'zh-Hans': { t: '{db} dB dyn', reviewed: 'mt', sameAsEn: true } },
 
     // ── Analyzer segments (Off is ui.off) ───────────────────────────────────
     'opt.analyzer.pre':     { en: { t: 'Pre' },      fr: { t: 'Pré',      reviewed: true }, 'zh-Hans': { t: '处理前', reviewed: 'mt' } },

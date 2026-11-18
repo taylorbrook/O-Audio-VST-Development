@@ -1,0 +1,1802 @@
+[
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "label.dynamics",
+  "text": "Dynamics",
+  "w": 57.13,
+  "box": 124,
+  "slack": 66.87
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "dyn-threshold",
+  "text": "Threshold",
+  "w": 66.83,
+  "box": 72,
+  "slack": 5.17
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "dyn-range",
+  "text": "Range",
+  "w": 38.3,
+  "box": 60,
+  "slack": 21.7
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "dyn-attack",
+  "text": "Attack",
+  "w": 42.81,
+  "box": 56,
+  "slack": 13.19
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "dyn-release",
+  "text": "Release",
+  "w": 46.05,
+  "box": 88,
+  "slack": 41.95
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "btn-dyn-auto",
+  "text": "Auto threshold",
+  "w": 100.48,
+  "box": 110,
+  "slack": 9.52
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "field-dyn_threshold",
+  "text": "−60.0dB",
+  "w": 42.14,
+  "box": 64,
+  "slack": 21.86
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 52,
+  "slack": 9.86
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": false,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "Dynamics",
+  "w": 57.13,
+  "box": 124,
+  "slack": 66.87
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "Threshold",
+  "w": 66.83,
+  "box": 72,
+  "slack": 5.17
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "Range",
+  "w": 38.3,
+  "box": 60,
+  "slack": 21.7
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "Attack",
+  "w": 42.81,
+  "box": 56,
+  "slack": 13.19
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "Release",
+  "w": 46.05,
+  "box": 88,
+  "slack": 41.95
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "Auto threshold",
+  "w": 100.48,
+  "box": 110,
+  "slack": 9.52
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "+30.0dB rel",
+  "w": 54.22,
+  "box": 64,
+  "slack": 9.78
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "+30.0dB",
+  "w": 42,
+  "box": 52,
+  "slack": 10
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "Dynamics",
+  "w": 57.13,
+  "box": 124,
+  "slack": 66.87
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "Threshold",
+  "w": 66.83,
+  "box": 72,
+  "slack": 5.17
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "Range",
+  "w": 38.3,
+  "box": 60,
+  "slack": 21.7
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "Attack",
+  "w": 42.81,
+  "box": 56,
+  "slack": 13.19
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "Release",
+  "w": 46.05,
+  "box": 88,
+  "slack": 41.95
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "Auto threshold",
+  "w": 100.48,
+  "box": 110,
+  "slack": 9.52
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "−30.0dB rel",
+  "w": 54.36,
+  "box": 64,
+  "slack": 9.64
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 52,
+  "slack": 9.86
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "label.dynamics",
+  "text": "Dynamique",
+  "w": 66.53,
+  "box": 124,
+  "slack": 57.47
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "dyn-threshold",
+  "text": "Seuil",
+  "w": 30.33,
+  "box": 72,
+  "slack": 41.67
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "dyn-range",
+  "text": "Plage",
+  "w": 34.13,
+  "box": 60,
+  "slack": 25.87
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "dyn-attack",
+  "text": "Attaque",
+  "w": 50.16,
+  "box": 56,
+  "slack": 5.84
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "dyn-release",
+  "text": "Relâchement",
+  "w": 82.03,
+  "box": 88,
+  "slack": 5.97
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "btn-dyn-auto",
+  "text": "Seuil auto",
+  "w": 63.98,
+  "box": 110,
+  "slack": 46.02
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "field-dyn_threshold",
+  "text": "−60.0dB",
+  "w": 42.14,
+  "box": 64,
+  "slack": 21.86
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 52,
+  "slack": 9.86
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": false,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "Dynamique",
+  "w": 66.53,
+  "box": 124,
+  "slack": 57.47
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "Seuil",
+  "w": 30.33,
+  "box": 72,
+  "slack": 41.67
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "Plage",
+  "w": 34.13,
+  "box": 60,
+  "slack": 25.87
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "Attaque",
+  "w": 50.16,
+  "box": 56,
+  "slack": 5.84
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "Relâchement",
+  "w": 82.03,
+  "box": 88,
+  "slack": 5.97
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "Seuil auto",
+  "w": 63.98,
+  "box": 110,
+  "slack": 46.02
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "+30.0dB rel",
+  "w": 54.22,
+  "box": 64,
+  "slack": 9.78
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "+30.0dB",
+  "w": 42,
+  "box": 52,
+  "slack": 10
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "Dynamique",
+  "w": 66.53,
+  "box": 124,
+  "slack": 57.47
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "Seuil",
+  "w": 30.33,
+  "box": 72,
+  "slack": 41.67
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "Plage",
+  "w": 34.13,
+  "box": 60,
+  "slack": 25.87
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "Attaque",
+  "w": 50.16,
+  "box": 56,
+  "slack": 5.84
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "Relâchement",
+  "w": 82.03,
+  "box": 88,
+  "slack": 5.97
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "Seuil auto",
+  "w": 63.98,
+  "box": 110,
+  "slack": 46.02
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "−30.0dB rel",
+  "w": 54.36,
+  "box": 64,
+  "slack": 9.64
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 52,
+  "slack": 9.86
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "label.dynamics",
+  "text": "动态",
+  "w": 21.33,
+  "box": 124,
+  "slack": 102.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "dyn-threshold",
+  "text": "阈值",
+  "w": 21.33,
+  "box": 72,
+  "slack": 50.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "dyn-range",
+  "text": "范围",
+  "w": 21.33,
+  "box": 60,
+  "slack": 38.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "dyn-attack",
+  "text": "起音",
+  "w": 21.33,
+  "box": 56,
+  "slack": 34.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "dyn-release",
+  "text": "释音",
+  "w": 21.33,
+  "box": 88,
+  "slack": 66.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "btn-dyn-auto",
+  "text": "自动阈值",
+  "w": 42.64,
+  "box": 110,
+  "slack": 67.36
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "field-dyn_threshold",
+  "text": "−60.0dB",
+  "w": 42.14,
+  "box": 64,
+  "slack": 21.86
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 52,
+  "slack": 9.86
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "动态",
+  "w": 21.33,
+  "box": 124,
+  "slack": 102.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "阈值",
+  "w": 21.33,
+  "box": 72,
+  "slack": 50.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "范围",
+  "w": 21.33,
+  "box": 60,
+  "slack": 38.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "起音",
+  "w": 21.33,
+  "box": 56,
+  "slack": 34.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "释音",
+  "w": 21.33,
+  "box": 88,
+  "slack": 66.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "自动阈值",
+  "w": 42.64,
+  "box": 110,
+  "slack": 67.36
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "+30.0dB rel",
+  "w": 54.22,
+  "box": 64,
+  "slack": 9.78
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "+30.0dB",
+  "w": 42,
+  "box": 52,
+  "slack": 10
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "动态",
+  "w": 21.33,
+  "box": 124,
+  "slack": 102.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "阈值",
+  "w": 21.33,
+  "box": 72,
+  "slack": 50.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "范围",
+  "w": 21.33,
+  "box": 60,
+  "slack": 38.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "起音",
+  "w": 21.33,
+  "box": 56,
+  "slack": 34.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "释音",
+  "w": 21.33,
+  "box": 88,
+  "slack": 66.67
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "自动阈值",
+  "w": 42.64,
+  "box": 110,
+  "slack": 67.36
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "−30.0dB rel",
+  "w": 54.36,
+  "box": 64,
+  "slack": 9.64
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 52,
+  "slack": 9.86
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 48,
+  "slack": 13.89
+ },
+ {
+  "size": "800x500",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 80,
+  "slack": 42.52
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "label.dynamics",
+  "text": "Dynamics",
+  "w": 57.13,
+  "box": 132,
+  "slack": 74.87
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "dyn-threshold",
+  "text": "Threshold",
+  "w": 66.83,
+  "box": 96,
+  "slack": 29.17
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "dyn-range",
+  "text": "Range",
+  "w": 38.3,
+  "box": 96,
+  "slack": 57.7
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "dyn-attack",
+  "text": "Attack",
+  "w": 42.81,
+  "box": 96,
+  "slack": 53.19
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "dyn-release",
+  "text": "Release",
+  "w": 46.05,
+  "box": 100,
+  "slack": 53.95
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "btn-dyn-auto",
+  "text": "Auto threshold",
+  "w": 100.48,
+  "box": 118,
+  "slack": 17.52
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "field-dyn_threshold",
+  "text": "−60.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": false,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "Dynamics",
+  "w": 57.13,
+  "box": 132,
+  "slack": 74.87
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "Threshold",
+  "w": 66.83,
+  "box": 96,
+  "slack": 29.17
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "Range",
+  "w": 38.3,
+  "box": 96,
+  "slack": 57.7
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "Attack",
+  "w": 42.81,
+  "box": 96,
+  "slack": 53.19
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "Release",
+  "w": 46.05,
+  "box": 100,
+  "slack": 53.95
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "Auto threshold",
+  "w": 100.48,
+  "box": 118,
+  "slack": 17.52
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "+30.0dB rel",
+  "w": 54.22,
+  "box": 88,
+  "slack": 33.78
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "+30.0dB",
+  "w": 42,
+  "box": 88,
+  "slack": 46
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "Dynamics",
+  "w": 57.13,
+  "box": 132,
+  "slack": 74.87
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "Threshold",
+  "w": 66.83,
+  "box": 96,
+  "slack": 29.17
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "Range",
+  "w": 38.3,
+  "box": 96,
+  "slack": 57.7
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "Attack",
+  "w": 42.81,
+  "box": 96,
+  "slack": 53.19
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "Release",
+  "w": 46.05,
+  "box": 100,
+  "slack": 53.95
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "Auto threshold",
+  "w": 100.48,
+  "box": 118,
+  "slack": 17.52
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "−30.0dB rel",
+  "w": 54.36,
+  "box": 88,
+  "slack": 33.64
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "en",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "label.dynamics",
+  "text": "Dynamique",
+  "w": 66.53,
+  "box": 132,
+  "slack": 65.47
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "dyn-threshold",
+  "text": "Seuil",
+  "w": 30.33,
+  "box": 96,
+  "slack": 65.67
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "dyn-range",
+  "text": "Plage",
+  "w": 34.13,
+  "box": 96,
+  "slack": 61.87
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "dyn-attack",
+  "text": "Attaque",
+  "w": 50.16,
+  "box": 96,
+  "slack": 45.84
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "dyn-release",
+  "text": "Relâchement",
+  "w": 82.03,
+  "box": 100,
+  "slack": 17.97
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "btn-dyn-auto",
+  "text": "Seuil auto",
+  "w": 63.98,
+  "box": 118,
+  "slack": 54.02
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "field-dyn_threshold",
+  "text": "−60.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": false,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "Dynamique",
+  "w": 66.53,
+  "box": 132,
+  "slack": 65.47
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "Seuil",
+  "w": 30.33,
+  "box": 96,
+  "slack": 65.67
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "Plage",
+  "w": 34.13,
+  "box": 96,
+  "slack": 61.87
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "Attaque",
+  "w": 50.16,
+  "box": 96,
+  "slack": 45.84
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "Relâchement",
+  "w": 82.03,
+  "box": 100,
+  "slack": 17.97
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "Seuil auto",
+  "w": 63.98,
+  "box": 118,
+  "slack": 54.02
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "+30.0dB rel",
+  "w": 54.22,
+  "box": 88,
+  "slack": 33.78
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "+30.0dB",
+  "w": 42,
+  "box": 88,
+  "slack": 46
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "Dynamique",
+  "w": 66.53,
+  "box": 132,
+  "slack": 65.47
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "Seuil",
+  "w": 30.33,
+  "box": 96,
+  "slack": 65.67
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "Plage",
+  "w": 34.13,
+  "box": 96,
+  "slack": 61.87
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "Attaque",
+  "w": 50.16,
+  "box": 96,
+  "slack": 45.84
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "Relâchement",
+  "w": 82.03,
+  "box": 100,
+  "slack": 17.97
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "Seuil auto",
+  "w": 63.98,
+  "box": 118,
+  "slack": 54.02
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "−30.0dB rel",
+  "w": 54.36,
+  "box": 88,
+  "slack": 33.64
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "fr",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "label.dynamics",
+  "text": "动态",
+  "w": 21.33,
+  "box": 132,
+  "slack": 110.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "dyn-threshold",
+  "text": "阈值",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "dyn-range",
+  "text": "范围",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "dyn-attack",
+  "text": "起音",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "dyn-release",
+  "text": "释音",
+  "w": 21.33,
+  "box": 100,
+  "slack": 78.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "btn-dyn-auto",
+  "text": "自动阈值",
+  "w": 42.64,
+  "box": 118,
+  "slack": 75.36
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "field-dyn_threshold",
+  "text": "−60.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": false,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "动态",
+  "w": 21.33,
+  "box": 132,
+  "slack": 110.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "阈值",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "范围",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "起音",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "释音",
+  "w": 21.33,
+  "box": 100,
+  "slack": 78.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "自动阈值",
+  "w": 42.64,
+  "box": 118,
+  "slack": 75.36
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "+30.0dB rel",
+  "w": 54.22,
+  "box": 88,
+  "slack": 33.78
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "+30.0dB",
+  "w": 42,
+  "box": 88,
+  "slack": 46
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "label.dynamics",
+  "text": "动态",
+  "w": 21.33,
+  "box": 132,
+  "slack": 110.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-threshold",
+  "text": "阈值",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-range",
+  "text": "范围",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-attack",
+  "text": "起音",
+  "w": 21.33,
+  "box": 96,
+  "slack": 74.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "dyn-release",
+  "text": "释音",
+  "w": 21.33,
+  "box": 100,
+  "slack": 78.67
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "btn-dyn-auto",
+  "text": "自动阈值",
+  "w": 42.64,
+  "box": 118,
+  "slack": 75.36
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_threshold",
+  "text": "−30.0dB rel",
+  "w": 54.36,
+  "box": 88,
+  "slack": 33.64
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_range",
+  "text": "−30.0dB",
+  "w": 42.14,
+  "box": 88,
+  "slack": 45.86
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_attack",
+  "text": "0.10ms",
+  "w": 34.11,
+  "box": 88,
+  "slack": 53.89
+ },
+ {
+  "size": "960x600",
+  "lang": "zh-Hans",
+  "auto": true,
+  "el": "field-dyn_release",
+  "text": "5000ms",
+  "w": 37.48,
+  "box": 92,
+  "slack": 54.52
+ }
+]

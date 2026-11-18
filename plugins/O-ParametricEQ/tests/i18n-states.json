@@ -22,5 +22,23 @@
     "name": "all 24 bands in use, plot clicked near its right edge (U5 bands-full tip at the pointer)",
     "eval": "const s = window.__stubStates; for (let b = 1; b <= 24; b++) s.toggles.get('b' + String(b).padStart(2, '0') + '_enabled').setValue(true); const c = document.getElementById('curve'), r = c.getBoundingClientRect(); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: r.right - 24, clientY: r.top + r.height * 0.85 }));",
     "note": "Appended last (the state pass flips every toggle after each state). The tip hides after 1.6 s; the gate's per-language probes run inside that window."
+  },
+  {
+    "name": "band 1 Bell, dynamics enabled, Auto threshold off (row 2 \"Dynamics\": caption, toggle, four fields in dB / ms)",
+    "click": "#chips .chip[data-b=\"1\"]",
+    "eval": "const s = window.__stubStates; s.toggles.get('b01_enabled').setValue(true); s.toggles.get('b01_bypass') && s.toggles.get('b01_bypass').setValue(false); s.combos.get('b01_type').setChoiceIndex(0); s.toggles.get('b01_dyn_auto').setValue(false); s.sliders.get('b01_dyn_range').setNormalisedValue(0.4);",
+    "note": "dynamic-eq W6. Appended last (the state pass flips every toggle after each state, so every toggle this state needs is set explicitly)."
+  },
+  {
+    "name": "band 1 Bell, Auto threshold ON (the Threshold unit reads \"dB rel\")",
+    "click": "#chips .chip[data-b=\"1\"]",
+    "eval": "const s = window.__stubStates; s.toggles.get('b01_enabled').setValue(true); s.toggles.get('b01_bypass') && s.toggles.get('b01_bypass').setValue(false); s.combos.get('b01_type').setChoiceIndex(0); s.toggles.get('b01_dyn_auto').setValue(true); s.sliders.get('b01_dyn_range').setNormalisedValue(0.4);",
+    "note": "dynamic-eq W6."
+  },
+  {
+    "name": "band 1 Notch (gainless): row 2 disabled, hatched, em dashes, not hidden",
+    "click": "#chips .chip[data-b=\"1\"]",
+    "eval": "const s = window.__stubStates; s.toggles.get('b01_enabled').setValue(true); s.toggles.get('b01_bypass') && s.toggles.get('b01_bypass').setValue(false); s.combos.get('b01_type').setChoiceIndex(5); s.toggles.get('b01_dyn_auto').setValue(false);",
+    "note": "dynamic-eq W6. The fourth state's Low Cut also disables row 2; Notch covers a second gainless type."
   }
 ]

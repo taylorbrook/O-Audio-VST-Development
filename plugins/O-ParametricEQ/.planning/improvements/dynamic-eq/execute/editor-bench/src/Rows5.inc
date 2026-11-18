@@ -478,21 +478,24 @@
         neutral();
         if (eight)
         {
-            // b05 ... b12: b, type, Hz, dB, Q, slope index, placement, range, attack, release
-            struct B { int b, type; double hz, db, q; int slope, place; double range, atk, rel; };
-            static const B bs[8] = { { 5, 1, 90.0, 3.0, 0.71, 3, 0, -6.0, 10.0, 80.0 },     // Low Shelf 24 dB/oct
-                                     { 6, 0, 220.0, -3.0, 1.2, 1, 0, -6.0, 5.0, 60.0 },     // Bell
-                                     { 7, 0, 650.0, 2.0, 1.0, 1, 3, -8.0, 5.0, 60.0 },      // Bell, Mid
-                                     { 8, 1, 400.0, -2.0, 0.71, 4, 0, 6.0, 10.0, 80.0 },    // Low Shelf 36 dB/oct
-                                     { 9, 0, 2500.0, -4.0, 2.0, 1, 0, -9.0, 2.0, 40.0 },    // Bell
-                                     { 10, 2, 6000.0, 3.0, 0.71, 5, 0, -6.0, 2.0, 40.0 },   // High Shelf 48 dB/oct
-                                     { 11, 0, 7500.0, 0.0, 3.0, 1, 0, -10.0, 1.0, 30.0 },   // Bell (de-ess style)
-                                     { 12, 2, 12000.0, 2.0, 0.71, 3, 0, -6.0, 2.0, 40.0 } }; // High Shelf 24 dB/oct
+            // b05 ... b12: b, type, Hz, dB, Q, slope index, placement, range, attack, release, threshold
+            // W6: b10 (High Shelf 6 kHz) read the broadband noise ~24 dB over -45 at
+            // every LFO phase, so its offset pinned at -6 (live span 0.0 dB, 7 of 8
+            // moving). Its threshold is -24 dB, inside the LFO's swing.
+            struct B { int b, type; double hz, db, q; int slope, place; double range, atk, rel, thr; };
+            static const B bs[8] = { { 5, 1, 90.0, 3.0, 0.71, 3, 0, -6.0, 10.0, 80.0, -45.0 },     // Low Shelf 24 dB/oct
+                                     { 6, 0, 220.0, -3.0, 1.2, 1, 0, -6.0, 5.0, 60.0, -45.0 },     // Bell
+                                     { 7, 0, 650.0, 2.0, 1.0, 1, 3, -8.0, 5.0, 60.0, -45.0 },      // Bell, Mid
+                                     { 8, 1, 400.0, -2.0, 0.71, 4, 0, 6.0, 10.0, 80.0, -45.0 },    // Low Shelf 36 dB/oct
+                                     { 9, 0, 2500.0, -4.0, 2.0, 1, 0, -9.0, 2.0, 40.0, -45.0 },    // Bell
+                                     { 10, 2, 6000.0, 3.0, 0.71, 5, 0, -6.0, 2.0, 40.0, -24.0 },   // High Shelf 48 dB/oct
+                                     { 11, 0, 7500.0, 0.0, 3.0, 1, 0, -10.0, 1.0, 30.0, -45.0 },   // Bell (de-ess style)
+                                     { 12, 2, 12000.0, 2.0, 0.71, 3, 0, -6.0, 2.0, 40.0, -45.0 } }; // High Shelf 24 dB/oct
             for (const auto& x : bs)
             {
                 bandSet (x.b, x.type, x.hz, x.db, x.q, x.place);
                 setIndex (bp (x.b, "slope"), x.slope);
-                setS (bp (x.b, "dyn_threshold"), -45.0);
+                setS (bp (x.b, "dyn_threshold"), x.thr);
                 setS (bp (x.b, "dyn_attack"), x.atk); setS (bp (x.b, "dyn_release"), x.rel);
             }
         }
@@ -540,19 +543,39 @@
         scriptedDrag (row, 5000.0, [this, e0, t0, eight, row, nArmed] (const juce::var& r)
         {
             std::vector<double> iv; std::set<int> bandsSeen;
+            std::array<float, 24> lo, hi; lo.fill (1.0e9f); hi.fill (-1.0e9f);
             for (size_t i = *e0 + 1; i < emits.size(); ++i)
                 if (emits[i - 1].t >= *t0 + 200.0 && emits[i].t <= *t0 + 4800.0)
                 {
                     iv.push_back (emits[i].t - emits[i - 1].t);
                     for (int b : emits[i].bands) bandsSeen.insert (b);
+                    for (size_t k = 0; k < 24; ++k) { lo[k] = std::min (lo[k], emits[i].live[k]); hi[k] = std::max (hi[k], emits[i].live[k]); }
                 }
             const auto s = statsVar (iv);
             auto d = obj(); auto* o = d.getDynamicObject();
             o->setProperty ("drag", r); o->setProperty ("emits", s); o->setProperty ("bandsInEmits", (int) bandsSeen.size());
+            juce::Array<juce::var> seenList; for (int b : bandsSeen) seenList.add (b);   // 0-based band indices
+            o->setProperty ("bandsSeen", seenList);
+            // Engine truth: each armed band's live-offset span (max - min) over the drag
+            // window, read at every emit. A band whose span is < 0.5 dB did not move
+            // (it can still be re-sent: b12 is the dragged band). E-dyn-fps8 gates on it.
+            const int first = eight ? 4 : 0;
+            int moving = 0; juce::Array<juce::var> spans;
+            for (int k = first; k < first + nArmed; ++k)
+            {
+                const double span = hi[(size_t) k] >= lo[(size_t) k] ? (double) (hi[(size_t) k] - lo[(size_t) k]) : 0.0;
+                spans.add (std::round (span * 100.0) / 100.0);
+                if (span >= 0.5) ++moving;
+            }
+            o->setProperty ("liveSpanDb", spans); o->setProperty ("bandsMoving", moving);
             put (row, "drawMedianMs", r["drawMedian"]); put (row, "drawP99Ms", r["drawP99"]);
             put (row, "rafMedianMs", r["median"]); put (row, "rafP99Ms", r["p99"]);
-            verdict (row, "liveness: >= " + juce::String (nArmed - 1) + " of the " + juce::String (nArmed) + " armed bands re-sent during the drag, emits median <= 20 ms",
-                     (int) bandsSeen.size() >= nArmed - 1 && (int) s["n"] > 100 && (double) s["median"] <= 20.0, d);
+            if (eight)   // W6: all 8 re-sent AND all 8 offsets moving (b10 re-voiced so it no longer pins at its range)
+                verdict (row, "liveness: all 8 armed bands re-sent during the drag and every live offset moves >= 0.5 dB, emits median <= 20 ms",
+                         (int) bandsSeen.size() >= nArmed && moving == nArmed && (int) s["n"] > 100 && (double) s["median"] <= 20.0, d);
+            else
+                verdict (row, "liveness: >= " + juce::String (nArmed - 1) + " of the " + juce::String (nArmed) + " armed bands re-sent during the drag, emits median <= 20 ms",
+                         (int) bandsSeen.size() >= nArmed - 1 && (int) s["n"] > 100 && (double) s["median"] <= 20.0, d);
             if (eight)
                 verdict (row, "the E-fps line (3.3) with 8 armed bands moving: rAF median <= 17.5 ms, p99 <= 25 ms",
                          (int) r["n"] > 200 && (double) r["median"] <= 17.5 && (double) r["p99"] <= 25.0, d);

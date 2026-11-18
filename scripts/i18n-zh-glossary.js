@@ -327,6 +327,13 @@ const TERMS = {
     'ratio':                      ['比率'],
     'ratio snap':                 ['比率吸附'],
     'knee':                       ['拐点'],   // the compressor knee; 拐点 is what Chinese DAWs show
+    // O-ParametricEQ 0.12.0 (dynamic-eq, 2026-11-17): the per-band dynamics row.
+    // 'range' is a dynamic EQ's gain travel; 范围 as in 'display range'.
+    // 'rel' / 'dyn' (the "dB rel" unit and the "{db} dB dyn" readout token)
+    // stay as written: see SAME_AS_EN.
+    'dynamics':                   ['动态'],
+    'range':                      ['范围'],
+    'auto threshold':             ['自动阈值'],
     'dynamics mode':              ['动态模式'],
     'sensitivity':                ['灵敏度'],
     'intensity':                  ['强度'],
@@ -761,7 +768,11 @@ const BUDGETS = {
 // shared set (or inside a shared compound) and has no Chinese rendering a DAW
 // user would recognise. 'EQ' is deliberately ABSENT — 均衡 is real and readable,
 // so 'eq' lives in TERMS with 'EQ' as an accepted alternate instead.
-const SAME_AS_EN = ['LFO', 'MIDI', 'dB', 'Hz', 'kHz', 'ms', 'BPM', 'ADSR', 'AGC', 'EDO', 'M/S', 'Q'];
+// 'rel' / 'dyn' (O-ParametricEQ 0.12.0): the relative-threshold unit "dB rel"
+// matches the host's own parameter text (ParamText.h, ASCII-only C++, the same
+// in every host language), and the field it sits in has no room for 相对
+// (measured 67 of 72 px in Latin); "dB dyn" is its readout twin.
+const SAME_AS_EN = ['LFO', 'MIDI', 'dB', 'Hz', 'kHz', 'ms', 'BPM', 'ADSR', 'AGC', 'EDO', 'M/S', 'Q', 'rel', 'dyn'];
 
 // ── Renderings that are wrong wherever they appear. ─────────────────────────
 // Same mechanism as the French glossary: a wrong rendering mapping to what

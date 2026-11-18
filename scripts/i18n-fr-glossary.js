@@ -262,6 +262,18 @@ const TERMS = {
     'duck':                     ['ducking'],
     'autogain':                 ['gain auto'],
     'agc':                      ['agc'],
+    // O-ParametricEQ 0.12.0 (dynamic-eq, 2026-11-17): the per-band dynamics row.
+    // 'range' is a dynamic EQ's gain travel (plage, as in 'display range');
+    // ambitus stays accepted for a PITCH range (O-GrainScatter label.pitchRange).
+    // 'db rel' / '{db} db dyn' are the relative-threshold unit and the display
+    // readout token: kept as written in every language, because the host prints
+    // the same "dB rel" (ParamText.h, ASCII C++) and rel / dyn read as the
+    // French abbreviations of relatif / dynamique too.
+    'dynamics':                 ['dynamique'],
+    'range':                    ['plage', 'ambitus'],
+    'auto threshold':           ['seuil auto'],
+    'db rel':                   ['db rel'],
+    '{db} db dyn':              ['{db} db dyn'],
     'learn':                    ['mesurer'],
 
     // ── delay and reverb ────────────────────────────────────────────────────
