@@ -17,9 +17,14 @@ keywords:
   - juce
 stages: [0, 2]
 agents: [dsp, research]
+plugins: [O-SpectralShaper]
+status: as-built-noted
+stale_reason: "O-SpectralShaper shipped a 512-point FFT at 50% overlap on the audio thread with drawable ±12 dB attack and sustain curves, not the recommended 1024-point, 75%-overlap design with a processing thread; the §4.2 overlap-add example does not reconstruct its input."
 ---
 
 # Spectral Transient Shaper - Deep Research Report
+
+> **Status: As-built-noted** — O-SpectralShaper shipped a 512-point FFT at 50% overlap on the audio thread with drawable ±12 dB attack and sustain curves, not the recommended 1024-point, 75%-overlap design with a processing thread; the §4.2 overlap-add example does not reconstruct its input. See [As built](#as-built).
 
 **Project:** Spectral Transient Shaper - Frequency-Selective Transient Processing Plugin
 **Researched:** 2026-02-02
@@ -1187,3 +1192,27 @@ This approach balances complexity, performance, and user experience while leavin
 - [KVR Transient Shaper Discussion](https://www.kvraudio.com/forum/viewtopic.php?t=605735)
 - [KVR Multiband Transient Shaper](https://www.kvraudio.com/forum/viewtopic.php?t=212697)
 - [KVR Spectral Dynamics Processing](https://www.kvraudio.com/forum/viewtopic.php?t=531986)
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `f2eb8870`.
+
+Do not follow: §4.2 (its `STFTProcessor` does not reconstruct its input) and §4.4.1 (the SIMD loop has no tail). Use the shipped engine instead.
+
+The market survey (§1), the algorithm and paper notes (§2, §3) and the external URLs are not re-verified here. Versions come from `plugins/O-SpectralShaper/CMakeLists.txt` and `CHANGELOG.md`; the newest tag is `O-SpectralShaper-v1.8.0`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| STFT engine (§4.2, §8 starting point) | shipped differently | 1.10.3 | 512-point FFT, hop 256 (50% overlap), Hann analysis and WOLA-normalised Hann synthesis (1.1.5); not 1024 points at 75% | `plugins/O-SpectralShaper/Source/STFTProcessor.h` (grep `FFT_SIZE = 512`) | none |
+| §4.2 example `STFTProcessor` | do not follow | n/a | measured in the harness (JUCE 8.0.15, 2026-11-18) with an identity spectrum: output RMS 0.09 of the input, 78% residual after the best delay and gain fit. Each frame is the input circularly shifted, and the output FIFO is never shifted, so frames do not overlap-add | `plugins/O-SpectralShaper/Source/STFTProcessor.cpp` (grep `void STFTProcessor::processFrame`) | none |
+| Per-band detection (§2.2, §4.5) | shipped differently | 1.0.0 | 32 log bands from 20 Hz to Nyquist; band RMS, positive spectral flux times sensitivity, one-pole fast and slow followers, transient = clamp(2 × (fast − slow)) | `plugins/O-SpectralShaper/Source/STFTProcessor.cpp` (grep `void STFTProcessor::detectTransients`) | none |
+| Drawable attack and sustain curves (§5.2.1) | shipped | 1.0.0 | freehand and node editing, ±12 dB per band; undo and redo since 1.2.0 | `plugins/O-SpectralShaper/Source/STFTProcessor.h` (grep `MAX_SHAPE_DB`) | none |
+| Transient masks (§5.2.2) | shipped differently | 1.6.0 | factory and user presets carry the 32-band curves (29 factory presets, among them Kick Tightener and Snare Crack); no separate mask library | `plugins/O-SpectralShaper/CHANGELOG.md` (grep `Factory bank grown 9 → 29 presets`) | none |
+| Spectrogram with transient overlay (§5.1.1) | shipped differently | 1.0.0 | WebGL spectrogram with a transient heat overlay in the WebView UI, not `juce::Image` with OpenGL | `plugins/O-SpectralShaper/Resources/ui/js/components/Spectrogram.js` (grep `transient heat overlay`) | none |
+| Threading (§4.4.4, §7.1) | shipped differently | 1.10.3 | one `STFTProcessor` per channel, run sample by sample on the audio thread; no processing thread | `plugins/O-SpectralShaper/Source/PluginProcessor.cpp` (grep `stftProcessor[ch].processSample`) | none |
+| Parameters (§6) | shipped differently | 1.10.3 | Mix, Attack time 0.1–50 ms, Sustain time 10–500 ms, Sensitivity, Lookahead toggle and time 0.1–10 ms, Output ±12 dB; no FFT size, overlap, band count, band scale or detection-mode choice | `plugins/O-SpectralShaper/Source/PluginProcessor.cpp` (grep `createParameterLayout`) | Lookahead is inert: it only adds latency (CHANGELOG 1.3.2 Known Limitations) |
+| Latency | shipped | 1.3.2 | reports `FFT_SIZE` (512) plus the lookahead delay, re-signalled only when it changes | `plugins/O-SpectralShaper/Source/PluginProcessor.cpp` (grep `lastReportedLatency = STFTProcessor::FFT_SIZE`) | none |
+| Detection modes, sidechain-driven shaping, AI-assisted detection (§5.2.3, §5.2.4, §6.4) | never built | n/a | none as of 2026-11-18 | n/a | none |
+| §4.4.1 SIMD example | do not follow | n/a | the loop steps by `SIMDRegister::size()` with no tail, so it reads and writes past `numSamples` when the count is not a multiple of the register width | n/a | none |
