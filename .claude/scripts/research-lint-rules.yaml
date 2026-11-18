@@ -39,6 +39,10 @@
 #              caveat: optional; docs whose findings of this rule must all be
 #              downgraded (info, " (caveat nearby)"), at least one finding
 #              (each sample is a whole in-memory doc; --self-test runs them)
+#              A sample is a string, or a mapping {text, context} whose
+#              context replaces the run's data for that sample only, so the
+#              self-test never reads the developer's memory dir:
+#                memory  list of slugs present, or null (directory absent)
 #
 # Field reference, kind: suppression
 #   check      missing-reason | malformed | unknown-rule | unused; each check is
@@ -72,6 +76,23 @@
 #   callout          D-07 correction callout above the fixed code:
 #                    > **Corrected <yyyy-mm-dd>** — <what>. See [<anchor>](<hub>.md#<anchor>).
 #   memory_citation  D-08 inline memory citation: (memory: `<slug>`)
+#
+# Field reference, kind: citation (LINT-02, D-08 / D-09)
+#   check      a built-in check; each is bound to exactly one rule:
+#                memory-slug  a forms.memory_citation match on a body line
+#                             outside fences whose slug is not the name (minus
+#                             .md) of a file in the memory directory, compared
+#                             exactly (case-sensitive). Skipped silently when
+#                             the memory directory is absent.
+#                memory-path  a body line (fences included) matching one of
+#                             the rule's patterns: the auto-memory directory
+#                             named by absolute or home-relative path
+#   patterns   memory-path only; Python regexes as for kind pattern
+#   The other fields are as for kind pattern. Citation checks never read a
+#   suppression line. The memory directory is --memory-dir, else env
+#   RESEARCH_LINT_MEMORY_DIR, else derived at run time from the repo path;
+#   only its file names are listed, no memory file is opened, and its path is
+#   never printed (the summary says "Memory dir: present|absent").
 # Banner and callout lines outside fences are never matched by pattern rules
 # (D-07: a callout names a trap; it is never itself a hit).
 #
@@ -142,7 +163,7 @@ forms:
       bad:
         - '(memory: a no-zipper sweep probe that never went through the Gain ramp)'
         - '(memory: critical_iir_filter_default_ctor_is_first_order)'
-        - '(memory: `/Users/me/.claude/memory/critical_iir_filter_default_ctor_is_first_order.md`)'
+        - '(memory: `~/.claude/projects/-x-Dev-VST-development/memory/critical_iir_filter_default_ctor_is_first_order.md`)'
 
 hubs:
   - id: rt
@@ -539,3 +560,60 @@ rules:
           ```cpp
           int getLatencySamples() const override;
           ```
+
+  - id: memory-slug-missing
+    kind: citation
+    check: memory-slug
+    severity: error
+    message: "memory slug not found; cite memory by an existing slug (D-08)"
+    samples:
+      bad:
+        - text: |
+            A sweep probe needs a ramped gain (memory: `pattern_this_slug_does_not_exist`).
+          context: {memory: [critical_iir_filter_default_ctor_is_first_order]}
+        # slugs compare by exact case (a wrong case passes on case-insensitive APFS)
+        - text: |
+            First-order by default (memory: `Critical_iir_filter_default_ctor_is_first_order`).
+          context: {memory: [critical_iir_filter_default_ctor_is_first_order]}
+      good:
+        - text: |
+            First-order by default (memory: `critical_iir_filter_default_ctor_is_first_order`).
+          context: {memory: [critical_iir_filter_default_ctor_is_first_order]}
+        # memory directory absent: the check is skipped silently
+        - text: |
+            A sweep probe needs a ramped gain (memory: `pattern_this_slug_does_not_exist`).
+          context: {memory: null}
+        # a fenced line is code, and prose "(memory: ...)" is not a D-08 citation
+        - text: |
+            ```text
+            (memory: `pattern_this_slug_does_not_exist`)
+            ```
+            Measured with (memory: a no-zipper sweep probe that never went through the Gain ramp).
+          context: {memory: [critical_iir_filter_default_ctor_is_first_order]}
+
+  - id: memory-path-cited
+    kind: citation
+    check: memory-path
+    severity: error
+    message: "memory cited by path; cite by slug only (D-09)"
+    patterns:
+      # any path into the per-project auto-memory area, whatever its prefix
+      - '\.claude/projects/[^\s/`()]+/memory(?![\w-])'
+      # the home-level memory directory, home-relative or absolute
+      - '(?:~|\$\{?HOME\}?|(?<![\w.~-])(?:/[\w.-]+)+)/\.claude/memory(?![\w-])'
+    samples:
+      bad:
+        - |
+          See `~/.claude/projects/-x-Dev-VST-development/memory/critical_iir_filter_default_ctor_is_first_order.md`.
+        - |
+          ```bash
+          ls "$HOME/.claude/projects/x/memory/"
+          ```
+        - |
+          The note lives in /root/.claude/memory/pattern_x.md.
+      good:
+        - text: |
+            First-order by default (memory: `critical_iir_filter_default_ctor_is_first_order`).
+          context: {memory: [critical_iir_filter_default_ctor_is_first_order]}
+        - |
+          Agent notes live in `.claude/agent-memory/dsp-agent.md`.

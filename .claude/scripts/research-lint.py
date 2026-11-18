@@ -14,6 +14,19 @@ carry a `caveat` ({pattern, window}) or `enclosing` ({pattern, ok}) check; a
 hit it clears is downgraded to info with " (caveat nearby)" appended, never
 dropped, and still counts in matched and reported.
 
+Citation rules (kind citation, D-08 / D-09) run a built-in check named by the
+rule's `check:` field against a LintContext built once per run:
+    memory-slug  a D-08 citation (forms.memory_citation) outside fences whose
+                 slug is not among the memory directory's file names (exact
+                 case); skipped silently when the directory is absent
+    memory-path  a body line naming the auto-memory directory by path (the
+                 rule's patterns)
+The memory directory is --memory-dir, else env RESEARCH_LINT_MEMORY_DIR, else
+~/.claude/projects/<PROJECT_ROOT with every non-alphanumeric character
+replaced by '-'>/memory, derived at run time. Only its file names are read
+(os.listdir); no memory file is opened, and its path is never printed or
+written (the summary says present or absent).
+
 The lint never writes, rewrites or auto-fixes a research doc. Its only write
 is the file named by --json.
 
@@ -30,6 +43,7 @@ Output contract (stdout):
       Documents linted: N
       Findings: T (error E, warn W, info I)
       Suppressed: S
+      Memory dir: present|absent
       rule <id>: <reported>        (one per active rule, registry order)
 
 Findings sort by (path as UTF-8 bytes, line, rule id); two findings of one
@@ -39,13 +53,14 @@ repo-relative paths.
 
 Usage:
     python3 .claude/scripts/research-lint.py [paths...] [--root DIR]
-        [--rules FILE] [--only IDS] [--json FILE]
+        [--rules FILE] [--only IDS] [--json FILE] [--memory-dir DIR]
         [--self-test] [--list-rules] [--list-anchors]
 """
 
 import argparse
 import html
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -61,8 +76,11 @@ EXIT_CONFIG = 1
 
 RULE_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEVERITIES = ("error", "warn", "info")
-KINDS = ("pattern", "suppression")
+KINDS = ("pattern", "suppression", "citation")
 SUPPRESSION_CHECKS = ("missing-reason", "malformed", "unknown-rule", "unused")
+CITATION_CHECKS = ("memory-slug", "memory-path")
+CONTEXT_KEYS = ("memory",)
+MEMORY_DIR_ENV = "RESEARCH_LINT_MEMORY_DIR"
 SUPPRESSION_REGEXES = ("valid", "bare", "like")
 # Forms whose lines (outside fences) no pattern rule may match (D-07).
 EXCLUDED_FORMS = ("banner", "callout")
@@ -97,21 +115,63 @@ def _compile(pattern, where):
         raise ConfigError(f"{where}: pattern does not compile: {first_line(err)}")
 
 
-def _samples(rule, where):
+def _sample_context(raw, where):
+    """Validate a sample's context mapping (hermetic self-test data).
+
+    memory  list of slugs standing in for the memory directory, or null for
+            an absent directory
+    """
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{where}: context must be a mapping")
+    unknown = [k for k in raw if k not in CONTEXT_KEYS]
+    if unknown:
+        raise ConfigError(f"{where}: unknown context key {unknown[0]!r} (known: {', '.join(CONTEXT_KEYS)})")
+    out = {}
+    if "memory" in raw:
+        memory = raw["memory"]
+        if memory is not None and (not isinstance(memory, list)
+                                   or not all(isinstance(s, str) and s for s in memory)):
+            raise ConfigError(f"{where}: context.memory must be a list of slugs or null")
+        out["memory"] = None if memory is None else set(memory)
+    return out
+
+
+def _sample_items(items, where, side, contexts):
+    """Normalise a sample list to [{text, context}]; a sample is a string or
+    a mapping {text, context} (context only where contexts is True)."""
+    out = []
+    for n, item in enumerate(items if isinstance(items, list) else [], 1):
+        if isinstance(item, str):
+            out.append({"text": item, "context": None})
+        elif contexts and isinstance(item, dict) and isinstance(item.get("text"), str):
+            extra = [k for k in item if k not in ("text", "context")]
+            if extra:
+                raise ConfigError(f"{where}: {side} sample {n} has unknown key {extra[0]!r}")
+            context = item.get("context")
+            out.append({"text": item["text"],
+                        "context": None if context is None
+                        else _sample_context(context, f"{where} {side} sample {n}")})
+        else:
+            shape = "strings or {text, context} mappings" if contexts else "strings"
+            raise ConfigError(f"{where}: {side} samples must be a list of {shape}")
+    return out
+
+
+def _samples(rule, where, contexts=True):
     samples = rule.get("samples")
     if not isinstance(samples, dict):
         raise ConfigError(f"{where}: samples must be a mapping with bad and good lists")
     out = {}
     for side in ("bad", "good"):
         items = samples.get(side)
-        if not isinstance(items, list) or not items or not all(isinstance(s, str) for s in items):
+        if not isinstance(items, list) or not items:
             raise ConfigError(f"{where}: needs at least one {side} sample (list of strings)")
-        out[side] = items
+        out[side] = _sample_items(items, where, side, contexts)
     caveat = samples.get("caveat")
     if caveat is not None:
-        if not isinstance(caveat, list) or not caveat or not all(isinstance(s, str) for s in caveat):
+        if not isinstance(caveat, list) or not caveat:
             raise ConfigError(f"{where}: caveat samples must be a non-empty list of strings")
-        out["caveat"] = caveat
+        out["caveat"] = _sample_items(caveat, where, "caveat", contexts)
     return out
 
 
@@ -173,15 +233,23 @@ def _validate_rule(raw, index):
             raise ConfigError(f"{where}: kind pattern needs a non-empty patterns list")
         rule["compiled"] = [_compile(p, f"{where} patterns[{i}]") for i, p in enumerate(patterns)]
         rule.update(_downgrade_fields(raw, where))
-    elif kind == "suppression":
+    else:
         for field in ("caveat", "enclosing"):
             if raw.get(field) is not None:
                 raise ConfigError(f"{where}: {field} applies to kind pattern only")
+        known = SUPPRESSION_CHECKS if kind == "suppression" else CITATION_CHECKS
         check = raw.get("check")
-        if check not in SUPPRESSION_CHECKS:
-            raise ConfigError(f"{where}: unknown suppression check {check!r} "
-                              f"(known: {', '.join(SUPPRESSION_CHECKS)})")
+        if check not in known:
+            raise ConfigError(f"{where}: unknown {kind} check {check!r} (known: {', '.join(known)})")
         rule["check"] = check
+        if kind == "citation":
+            patterns = raw.get("patterns")
+            if check == "memory-path":
+                if not isinstance(patterns, list) or not patterns:
+                    raise ConfigError(f"{where}: check memory-path needs a non-empty patterns list")
+                rule["compiled"] = [_compile(p, f"{where} patterns[{i}]") for i, p in enumerate(patterns)]
+            elif patterns is not None:
+                raise ConfigError(f"{where}: patterns apply to check memory-path only")
     return rule
 
 
@@ -214,7 +282,7 @@ def _load_forms(data, path):
                 raise ConfigError(f"{where}.bare: needs a (?P<rule>...) group")
         else:
             compiled = {"pattern": _compile(spec.get("pattern"), f"{where}.pattern")}
-        compiled["samples"] = _samples(spec, where)
+        compiled["samples"] = _samples(spec, where, contexts=False)
         forms[name] = compiled
     return forms
 
@@ -292,6 +360,7 @@ def load_registry(path):
     rules = []
     seen = set()
     checks = {}
+    citation_checks = {}
     for index, raw in enumerate(raw_rules):
         rule = _validate_rule(raw, index)
         if rule["id"] in seen:
@@ -304,6 +373,13 @@ def load_registry(path):
             if "suppression" not in forms:
                 raise ConfigError(f"rule {rule['id']}: kind suppression needs forms.suppression")
             checks[rule["check"]] = rule["id"]
+        if rule["kind"] == "citation":
+            if rule["check"] in citation_checks:
+                raise ConfigError(f"citation check {rule['check']} is bound to both "
+                                  f"{citation_checks[rule['check']]} and {rule['id']}")
+            if rule["check"] == "memory-slug" and "memory_citation" not in forms:
+                raise ConfigError(f"rule {rule['id']}: check memory-slug needs forms.memory_citation")
+            citation_checks[rule["check"]] = rule["id"]
         rule["anchor"] = None
         if rule["hub"] is not None:
             hub = hub_by_id.get(rule["hub"])
@@ -318,6 +394,64 @@ def load_registry(path):
 
     return {"version": data.get("version"), "forms": forms, "hubs": hubs,
             "anchors": anchors, "rules": rules, "ids": seen}
+
+
+# --------------------------------------------------------------------------
+# Lint context (citation checks)
+# --------------------------------------------------------------------------
+
+def default_memory_dir():
+    """The auto-memory directory for this repo, derived at run time (never stored)."""
+    try:
+        home = Path.home()
+    except (RuntimeError, KeyError, OSError):
+        return None
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(research_frontmatter.PROJECT_ROOT))
+    return home / ".claude" / "projects" / slug / "memory"
+
+
+def resolve_memory_dir(flag):
+    """--memory-dir, else env RESEARCH_LINT_MEMORY_DIR, else the derived default."""
+    if flag:
+        return Path(flag)
+    env = os.environ.get(MEMORY_DIR_ENV)
+    if env:
+        return Path(env)
+    return default_memory_dir()
+
+
+def memory_slugs(directory):
+    """Slugs (file names minus .md) in the memory directory, or None when absent.
+
+    Only os.listdir names are read; no memory file is ever opened.
+    """
+    if directory is None:
+        return None
+    try:
+        if not directory.is_dir():
+            return None
+        return {name[:-3] for name in os.listdir(directory) if name.endswith(".md")}
+    except OSError:
+        return None
+
+
+class LintContext:
+    """Per-run data the citation checks resolve against.
+
+    root          repo root (--root)
+    memory_slugs  set of memory slugs, or None when the memory dir is absent
+    """
+
+    def __init__(self, root=None, memory_slugs=None):
+        self.root = Path(root) if root is not None else None
+        self.memory_slugs = memory_slugs
+
+    def for_sample(self, context):
+        """A copy with a self-test sample's context applied."""
+        ctx = LintContext(self.root, self.memory_slugs)
+        if context and "memory" in context:
+            ctx.memory_slugs = context["memory"]
+        return ctx
 
 
 # --------------------------------------------------------------------------
@@ -416,7 +550,7 @@ def _caveated(doc, lineno, rule):
     return False
 
 
-def run_pattern(doc, rule):
+def run_pattern(doc, rule, ctx=None):
     """Findings of one pattern rule. A caveated hit is downgraded, never dropped."""
     found = []
     for lineno, text in doc.body():
@@ -493,18 +627,51 @@ def _suppression_finding(doc, supp, rule):
     return finding
 
 
-RUNNERS = {"pattern": run_pattern}
+def _citation_lines(doc, fences=True):
+    """Body lines a citation check reads: never a suppression line; fenced
+    lines only when fences is True."""
+    skip = {s["line"] for s in doc.suppressions}
+    for lineno, text in doc.body():
+        if lineno in skip or (not fences and lineno in doc.in_fence):
+            continue
+        yield lineno, text
 
 
-def lint_doc(doc, registry, active):
+def check_memory_slug(doc, rule, ctx, registry):
+    """D-08 citations outside fences whose slug is not a memory file name."""
+    if ctx.memory_slugs is None:
+        return []
+    form = registry["forms"]["memory_citation"]["pattern"]
+    found = []
+    for lineno, text in _citation_lines(doc, fences=False):
+        if any(m.group("slug") not in ctx.memory_slugs for m in form.finditer(text)):
+            found.append(_finding(doc, lineno, rule))
+    return found
+
+
+def check_memory_path(doc, rule, ctx, registry):
+    """D-09: a body line naming the auto-memory directory by path."""
+    return [_finding(doc, lineno, rule) for lineno, text in _citation_lines(doc)
+            if any(p.search(text) for p in rule["compiled"])]
+
+
+CITATION_RUNNERS = {
+    "memory-slug": check_memory_slug,
+    "memory-path": check_memory_path,
+}
+
+
+def lint_doc(doc, registry, active, ctx=None):
     """Return (findings, suppressed) for one doc over the active rules."""
+    ctx = ctx or LintContext()
     classify_suppressions(doc, registry)
     classify_forms(doc, registry)
     raw = []
     for rule in active:
-        runner = RUNNERS.get(rule["kind"])
-        if runner:
-            raw.extend(runner(doc, rule))
+        if rule["kind"] == "pattern":
+            raw.extend(run_pattern(doc, rule))
+        elif rule["kind"] == "citation":
+            raw.extend(CITATION_RUNNERS[rule["check"]](doc, rule, ctx, registry))
 
     # Honoured suppressions move covered findings of their rule to `suppressed`.
     seen = set()
@@ -552,7 +719,7 @@ def format_finding(f):
     return line
 
 
-def report(registry, active, documents, unreadable, findings, suppressed, json_path):
+def report(registry, active, documents, unreadable, findings, suppressed, json_path, ctx):
     findings = sorted(findings, key=sort_key)
     suppressed = sorted(suppressed, key=sort_key)
     counts = {}
@@ -570,6 +737,8 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
     out.append(f"  Findings: {len(findings)} (error {by_sev['error']}, "
                f"warn {by_sev['warn']}, info {by_sev['info']})")
     out.append(f"  Suppressed: {len(suppressed)}")
+    memory_state = "absent" if ctx.memory_slugs is None else "present"
+    out.append(f"  Memory dir: {memory_state}")
     for rule in active:
         out.append(f"  rule {rule['id']}: {counts[rule['id']]['reported']}")
     print("\n".join(out))
@@ -586,6 +755,7 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
                 "warnings": by_sev["warn"],
                 "infos": by_sev["info"],
                 "suppressed": len(suppressed),
+                "memory_dir": memory_state,
             },
         }
         try:
@@ -601,18 +771,23 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
 # --------------------------------------------------------------------------
 
 def self_test(registry):
-    """Run every rule's samples as in-memory docs with all rules active."""
+    """Run every rule's samples as in-memory docs with all rules active.
+
+    Hermetic: the base context has no memory directory; a sample's context
+    supplies what it needs, so the run never reads the developer's memory dir.
+    """
     rules = registry["rules"]
+    base = LintContext()
     failures = []
     bad_caught = 0
     good_clean = 0
     caveated = 0
     for rule in rules:
         for side in ("bad", "good"):
-            for n, text in enumerate(rule["samples"][side], 1):
+            for n, sample in enumerate(rule["samples"][side], 1):
                 name = f"{side}-{n}"
-                doc = DocModel(f"selftest/{rule['id']}/{name}.md", text)
-                findings, _ = lint_doc(doc, registry, rules)
+                doc = DocModel(f"selftest/{rule['id']}/{name}.md", sample["text"])
+                findings, _ = lint_doc(doc, registry, rules, base.for_sample(sample["context"]))
                 hits = [f for f in findings if f["rule"] == rule["id"]]
                 if side == "bad" and not hits:
                     failures.append(f"FAIL {rule['id']} {name}: no {rule['id']} finding")
@@ -623,9 +798,9 @@ def self_test(registry):
                     bad_caught += 1
                 else:
                     good_clean += 1
-        for n, text in enumerate(rule["samples"].get("caveat", []), 1):
-            doc = DocModel(f"selftest/{rule['id']}/caveat-{n}.md", text)
-            findings, _ = lint_doc(doc, registry, rules)
+        for n, sample in enumerate(rule["samples"].get("caveat", []), 1):
+            doc = DocModel(f"selftest/{rule['id']}/caveat-{n}.md", sample["text"])
+            findings, _ = lint_doc(doc, registry, rules, base.for_sample(sample["context"]))
             hits = [f for f in findings if f["rule"] == rule["id"]]
             loud = [f for f in hits if f["severity"] != "info" or not f["message"].endswith(CAVEAT_SUFFIX)]
             if not hits:
@@ -638,7 +813,8 @@ def self_test(registry):
     form_count = 0
     for name, form in registry["forms"].items():
         for side in ("good", "bad"):
-            for n, text in enumerate(form["samples"][side], 1):
+            for n, sample in enumerate(form["samples"][side], 1):
+                text = sample["text"]
                 form_count += 1
                 if name == "suppression":
                     m = form["valid"].match(text.strip())
@@ -684,7 +860,7 @@ def display_path(path, root, given):
         return given
 
 
-def lint_run(registry, active, root, paths, json_path):
+def lint_run(registry, active, root, paths, json_path, ctx):
     if paths:
         targets = [(Path(p).resolve(), p) for p in paths]
     else:
@@ -702,10 +878,10 @@ def lint_run(registry, active, root, paths, json_path):
             unreadable += 1
             continue
         documents += 1
-        doc_findings, doc_suppressed = lint_doc(DocModel(shown, text), registry, active)
+        doc_findings, doc_suppressed = lint_doc(DocModel(shown, text), registry, active, ctx)
         findings.extend(doc_findings)
         suppressed.extend(doc_suppressed)
-    report(registry, active, documents, unreadable, findings, suppressed, json_path)
+    report(registry, active, documents, unreadable, findings, suppressed, json_path, ctx)
     return EXIT_OK
 
 
@@ -723,6 +899,9 @@ def main(argv=None):
     parser.add_argument("--rules", default=str(DEFAULT_RULES), help="rules registry YAML")
     parser.add_argument("--only", help="comma-separated rule ids to run")
     parser.add_argument("--json", dest="json_path", metavar="FILE", help="also write the JSON report to FILE")
+    parser.add_argument("--memory-dir", metavar="DIR",
+                        help=f"memory directory for D-08 slug checks (default: env {MEMORY_DIR_ENV}, "
+                             "else this repo's auto-memory dir; absent = check skipped)")
     parser.add_argument("--self-test", action="store_true", help="run every rule's bad/good samples")
     parser.add_argument("--list-rules", action="store_true", help="print the registered rules")
     parser.add_argument("--list-anchors", action="store_true",
@@ -745,7 +924,9 @@ def main(argv=None):
             if unknown or not wanted:
                 raise ConfigError(f"--only names unknown rule id {unknown[0] if unknown else '(none)'}")
             active = [r for r in active if r["id"] in wanted]
-        return lint_run(registry, active, Path(args.root), args.paths, args.json_path)
+        root = Path(args.root)
+        ctx = LintContext(root, memory_slugs(resolve_memory_dir(args.memory_dir)))
+        return lint_run(registry, active, root, args.paths, args.json_path, ctx)
     except ConfigError as err:
         fail(str(err))
 
