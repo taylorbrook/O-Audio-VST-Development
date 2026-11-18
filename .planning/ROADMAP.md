@@ -90,7 +90,7 @@ See [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md) for full details.
 **Milestone Goal:** Make `research/` trustworthy again. Repair the broken research tooling, correct wrong code and facts, add status banners, fill the research gaps the 49 plugins depend on, and add a drift guard so the corpus cannot silently rot again.
 
 - [x] **Phase 26: Index & Discovery Repair** - Index rebuilds completely, discovery/injection work again, schema 1.1.0, known-wrong docs fenced off with `needs-fix`, one-command corpus check (completed 2026-11-17)
-- [ ] **Phase 27: Corpus Contract & Lint Baseline** - `research/README.md` contract plus a report-only lint (patterns, citations, staleness) proven on fixture `8f348be1`
+- [x] **Phase 27: Corpus Contract & Lint Baseline** - `research/README.md` contract plus a report-only lint (patterns, citations, staleness) proven on fixture `8f348be1` (completed 2026-11-18)
 - [ ] **Phase 28: Hub Docs** - RT-safety traps, AGPL licensing + dependencies, host/format quirks as canonical anchored hubs
 - [ ] **Phase 29: Correction Pass by Cluster** - Every existing doc corrected in one pass per file across 6 disjoint ownership clusters (code, facts, banners, frontmatter)
 - [ ] **Phase 30: Promoted Plugin Research** - Seven plugin-proven techniques distilled into plugin-agnostic docs with `promoted_from` provenance
@@ -178,7 +178,7 @@ Plans:
   3. The citation checker reports all three defects in a fixture doc: a nonexistent repo path, a missing memory slug, and `umappp 3.2.0` against the 3.3.2 pin. It reports zero on a clean doc and skips the memory-slug check silently when the memory directory is absent.
   4. The staleness rule flags a doc whose `juce_version` differs from `.github/juce-version.txt` and a doc whose `last_verified` is older than the threshold. It stays quiet on a doc verified today against 8.0.15.
   5. A warn-only baseline lint report for HEAD is saved under `.planning/`, and the lint exits 0 in report mode. The corpus-check command now runs the lint in report mode.
-**Plans:** 9/9 plans executed (8 waves; 27-03 and 27-04 run in parallel in wave 3; 27-08 and 27-09 are gap closure)
+**Plans:** 9/9 plans complete (8 waves; 27-03 and 27-04 run in parallel in wave 3; 27-08 and 27-09 are gap closure)
 
 Plans:
 **Wave 1**
@@ -323,7 +323,7 @@ Plans:
 | 18-22 | v1.4 | 13/13 | Complete | 2026-03-07 |
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
-| 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | In Progress | - |
+| 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | Complete    | 2026-11-18 |
 | 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |

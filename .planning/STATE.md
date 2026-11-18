@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Research Corpus Refresh
-current_phase: 27
-current_phase_name: Corpus Contract & Lint Baseline
-status: verifying
-stopped_at: Completed 27-09-PLAN.md
-last_updated: "2026-11-18T06:57:13.255Z"
-last_activity: 2026-11-17
-last_activity_desc: Phase 27 execution started
-state_head: a4473f85ede50ad9c84cc7e910f61e69d11d75ca
+current_phase: 28
+current_phase_name: Hub Docs
+status: planning
+stopped_at: Phase 27 complete, ready to plan Phase 28
+last_updated: "2026-11-18T07:09:30.829Z"
+last_activity: 2026-11-18
+last_activity_desc: Phase 27 complete, transitioned to Phase 28
+state_head: 75815624d8bc7d13e8855800b796dbaa89c8a78b
 progress:
   total_phases: 8
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 18
   completed_plans: 18
-  percent: 13
+  percent: 25
 ---
 
 # Project State
@@ -29,12 +29,12 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
-Plan: 9 of 9
-Status: Phase complete — ready for verification
-Last activity: 2026-11-17 — Phase 27 execution started
+Phase: 28 — Hub Docs
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-18 — Phase 27 complete, transitioned to Phase 28
 
-Progress: [█░░░░░░░░░] 13% (v1.6: 0/8 phases)
+Progress: [███░░░░░░░] 25% (v1.6: 0/8 phases)
 
 ## Carry-Forward
 
@@ -296,7 +296,7 @@ v1.6 roadmap decisions (2026-11-17):
 ## Session Continuity
 
 Last session: 2026-11-18T06:57:13.172Z
-Stopped at: Completed 27-09-PLAN.md
+Stopped at: Phase 27 complete, ready to plan Phase 28
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).

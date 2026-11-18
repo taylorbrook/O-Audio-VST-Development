@@ -16,14 +16,14 @@
 - [x] **TOOL-05**: Discovery is status-aware (excludes `superseded` and `needs-fix`, demotes `stale`/`historical`/`snapshot`) and plugin-aware (score boost when `plugins` contains the target plugin, deterministic tiebreak).
 - [x] **TOOL-06**: `verify-freshness.py` reads the JUCE pin from `.github/juce-version.txt`; blind `--all` stamping is removed or refuses to run.
 - [x] **TOOL-07**: All audit Category 1 docs carry `status: needs-fix` before (or in the same change as) discovery is re-enabled, so known-wrong code is never injected.
-- [ ] **TOOL-08**: `research/README.md` documents the corpus contract: frontmatter fields, status values, banner template (directly under H1, before first `##`), "Corrected" callout, citation rules (memory by slug, never absolute paths), hub table.
+- [x] **TOOL-08**: `research/README.md` documents the corpus contract: frontmatter fields, status values, banner template (directly under H1, before first `##`), "Corrected" callout, citation rules (memory by slug, never absolute paths), hub table.
 - [x] **TOOL-09**: One command runs the full corpus check (validator over all docs, generator with stderr visible, discovery smoke test, indexed-count assertion) and is used as the acceptance check at the end of every plan.
 
 ### Drift Guard (LINT)
 
 - [x] **LINT-01**: `research-lint.py` with rules as data (`research-lint-rules.yaml`), each rule carrying bad/good self-test samples; run against fixture commit `8f348be1` it reports ≥ the audit's known-positive counts and agrees with an independent grep; suppressions are per-line with a mandatory reason.
-- [ ] **LINT-02**: Citation checker verifies cited repo paths resolve, cited memory slugs exist (when the memory dir is present), and cited dependency versions match their pins.
-- [ ] **LINT-03**: Staleness rule flags docs whose `juce_version` differs from the pin or whose `last_verified` exceeds the age threshold.
+- [x] **LINT-02**: Citation checker verifies cited repo paths resolve, cited memory slugs exist (when the memory dir is present), and cited dependency versions match their pins.
+- [x] **LINT-03**: Staleness rule flags docs whose `juce_version` differs from the pin or whose `last_verified` exceeds the age threshold.
 - [ ] **LINT-04**: Lint is warn-only with a baseline during the milestone; at close-out it is strict for every doc touched since the baseline and `status` becomes a required field.
 - [ ] **LINT-05**: `generate-coverage-audit.py` regenerates `research/coverage-audit.md` (marker-fenced sections, hand-written parts preserved) covering 49/49 plugins, with a `--check` mode.
 
@@ -125,11 +125,11 @@ Deferred — tracked, not in this roadmap.
 | TOOL-05 | Phase 26 | Complete |
 | TOOL-06 | Phase 26 | Complete |
 | TOOL-07 | Phase 26 | Complete |
-| TOOL-08 | Phase 27 | Gaps Found |
+| TOOL-08 | Phase 27 | Complete |
 | TOOL-09 | Phase 26 | Complete |
 | LINT-01 | Phase 27 | Complete |
-| LINT-02 | Phase 27 | Gaps Found |
-| LINT-03 | Phase 27 | Gaps Found |
+| LINT-02 | Phase 27 | Complete |
+| LINT-03 | Phase 27 | Complete |
 | LINT-04 | Phase 33 | Pending |
 | LINT-05 | Phase 33 | Pending |
 | HUB-01 | Phase 28 | Pending |
