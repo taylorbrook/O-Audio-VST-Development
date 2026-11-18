@@ -73,11 +73,11 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S18 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S19 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
-#   tree is never mutated. Exit 0 only if S0 passes and S1-S18 are all caught.
+#   tree is never mutated. Exit 0 only if S0 passes and S1-S19 are all caught.
 #   Report lines: 'S<n> <CHECK label>: caught' / 'NOT CAUGHT' /
 #   'MUTATION NOT APPLIED'.
 #   RULE: a new CHECK (Phase 27's lint included) must add a self-test case
@@ -302,6 +302,8 @@ PY
                 mutate "$t/.claude/scripts/research_frontmatter.py" ;;
         S18) MUT_OLD='errors = research_frontmatter.entry_errors(PREFLIGHT_PROBE, schema)' MUT_NEW='errors = research_frontmatter.entry_errors({"path": "research/preflight.md"}, schema)' \
                 mutate "$t/$GENERATOR" ;;
+        S19) MUT_OLD='return research_frontmatter.FRONTMATTER_PATTERN.match(content)' MUT_NEW='return re.match(r"(.*)", content, re.DOTALL)' \
+                mutate "$t/$FRESHNESS" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -377,6 +379,7 @@ self_test() {
     run_case S16 "CHECK 4 (skip-and-report)"
     run_case S17 "CHECK 4 (skip-and-report)"
     run_case S18 "CHECK 4 (skip-and-report)"
+    run_case S19 "CHECK 10 (freshness confinement)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
     if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then

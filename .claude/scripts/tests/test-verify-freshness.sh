@@ -15,6 +15,7 @@ sha() { shasum -a 256 "$1" | awk '{print $1}'; }
 mk() {  # mk <pin-content|__MISSING__> -> sets T
   T="$W/t$RANDOM$RANDOM"; mkdir -p "$T/.claude/scripts" "$T/research" "$T/.github"
   cp "$SCRIPT" "$T/.claude/scripts/verify-freshness.py"
+  cp "$HERE/../research_frontmatter.py" "$T/.claude/scripts/research_frontmatter.py"
   printf -- '---\ntitle: "x"\nlast_verified: 2020-01-01\njuce_version: "8.0.0"\n---\nbody\n' > "$T/research/a.md"
   printf -- '---\ntitle: "y"\nlast_verified: 2020-01-02\njuce_version: "8.0.0"\n---\nbody\n' > "$T/research/b.md"
   [ "$1" = "__MISSING__" ] || printf '%s' "$1" > "$T/.github/juce-version.txt"

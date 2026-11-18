@@ -16,7 +16,9 @@ stamped. --juce-version overrides the pin for one run.
 --all is disabled. It stamped every doc as verified today whether or not
 anyone verified it (Z5), so it now refuses with exit 1 before touching a file.
 
-Uses regex-based line replacement to preserve frontmatter formatting.
+Uses regex-based line replacement to preserve frontmatter formatting, confined
+to the leading frontmatter block: a body line (a fenced YAML example, say) is
+never read or rewritten, and an empty value never reaches into the next line.
 
 Usage:
     python3 .claude/scripts/verify-freshness.py --check
@@ -34,6 +36,9 @@ SCRIPT_DIR = Path(__file__).parent
 CLAUDE_DIR = SCRIPT_DIR.parent
 PROJECT_ROOT = CLAUDE_DIR.parent
 RESEARCH_DIR = PROJECT_ROOT / "research"
+
+sys.path.insert(0, str(SCRIPT_DIR.resolve()))
+import research_frontmatter  # noqa: E402
 
 # Freshness thresholds
 STALENESS_THRESHOLD_DAYS = 90
@@ -94,8 +99,16 @@ def _set_threshold(days):
     STALENESS_THRESHOLD_DAYS = days
 
 
+def frontmatter_span(content):
+    """Match of the leading frontmatter block (group 1 = its body), or None."""
+    return research_frontmatter.FRONTMATTER_PATTERN.match(content)
+
+
 def parse_last_verified(filepath):
     """Extract last_verified date from a markdown file's frontmatter.
+
+    Only the leading frontmatter block is read. A missing block, a missing
+    key or an empty value gives (None, None).
 
     Args:
         filepath: Path object to the markdown file.
@@ -108,7 +121,10 @@ def parse_last_verified(filepath):
     except (OSError, UnicodeDecodeError):
         return None, None
 
-    match = re.search(r"^last_verified:\s*(.+)$", content, re.MULTILINE)
+    span = frontmatter_span(content)
+    if not span:
+        return None, None
+    match = re.search(r"^last_verified:[ \t]*(\S.*)$", span.group(1), re.MULTILINE)
     if not match:
         return None, None
 
@@ -182,7 +198,9 @@ def check_freshness(files=None):
 def update_verified(filepath, juce_version):
     """Update last_verified and juce_version in a file's frontmatter.
 
-    Uses regex-based line replacement to preserve formatting.
+    Uses regex-based line replacement to preserve formatting. Only the leading
+    frontmatter block is edited; the rest of the file is spliced back unchanged.
+    Each key keeps its own line: the line becomes `key: value`.
 
     Args:
         filepath: Path object to the markdown file.
@@ -197,26 +215,33 @@ def update_verified(filepath, juce_version):
         print(f"  Warning: Could not read {filepath}: {e}", file=sys.stderr)
         return False
 
+    span = frontmatter_span(content)
+    if not span:
+        return False
+
     today_str = date.today().isoformat()
     original = content
+    fm = span.group(1)
 
-    # Update last_verified line
-    content = re.sub(
-        r"^(last_verified:\s*).*$",
-        f"\\g<1>{today_str}",
-        content,
+    # Update last_verified line (frontmatter only; [ \t]* never crosses a newline)
+    fm = re.sub(
+        r"^last_verified:[ \t]*.*$",
+        lambda _m: f"last_verified: {today_str}",
+        fm,
         count=1,
         flags=re.MULTILINE,
     )
 
     # Update juce_version line
-    content = re.sub(
-        r"^(juce_version:\s*).*$",
-        f"\\g<1>\"{juce_version}\"",
-        content,
+    fm = re.sub(
+        r"^juce_version:[ \t]*.*$",
+        lambda _m: f'juce_version: "{juce_version}"',
+        fm,
         count=1,
         flags=re.MULTILINE,
     )
+
+    content = content[:span.start(1)] + fm + content[span.end(1):]
 
     if content == original:
         return False
