@@ -45,6 +45,23 @@
 #            reason: missing-reason
 #     like   any other HTML comment line naming research-lint: or lint-allow:
 #            (the em-dash and colon spellings included): malformed
+#
+# Contract forms (forms below; each has good and bad samples that --self-test
+# checks: a good sample must match, a bad one must not):
+#   anchor           D-04 hub anchor, own line above the heading:
+#                    <a id="rt-iir-default-ctor"></a>
+#   banner           D-05 status banner, one line under the H1, em dash U+2014:
+#                    > **Status: <Word>** — <one-sentence reason>. <pointer>
+#   callout          D-07 correction callout above the fixed code:
+#                    > **Corrected <yyyy-mm-dd>** — <what>. See [<anchor>](<hub>.md#<anchor>).
+#   memory_citation  D-08 inline memory citation: (memory: `<slug>`)
+# Banner and callout lines outside fences are never matched by pattern rules
+# (D-07: a callout names a trap; it is never itself a hit).
+#
+# Hubs (D-03, D-04): the three Phase 28 hubs and their reserved anchor ids.
+# A rule's hub anchor is <hub prefix><rule id>; it must be reserved here.
+# Phase 28 may append anchors; never rename or remove one (spoke docs link to
+# them).
 
 version: 1
 
@@ -53,6 +70,103 @@ forms:
     valid: '^<!--\s*research-lint:\s*allow\s+(?P<rule>[a-z0-9]+(?:-[a-z0-9]+)*)\s+reason="(?P<reason>[^"]*)"\s*-->\s*$'
     bare: '^<!--\s*research-lint:\s*allow\s+(?P<rule>[a-z0-9]+(?:-[a-z0-9]+)*)\s*(?:reason="\s*"\s*)?-->\s*$'
     like: '^<!--.*(?:research-lint:|lint-allow:)'
+    samples:
+      good:
+        - '<!-- research-lint: allow iir-default-ctor reason="quoted anti-pattern" -->'
+        - '<!-- research-lint: allow latency-override reason="wrong-then-right pair" -->'
+      bad:
+        - '<!-- research-lint: allow latency-override -->'
+        - '<!-- research-lint: allow latency-override reason="" -->'
+        - '<!-- research-lint: allow latency-override reason="   " -->'
+        - '<!-- research-lint: allow latency-override — quoted anti-pattern -->'
+        - '<!-- lint-allow: latency-override -->'
+
+  anchor:
+    pattern: '^<a id="(?P<id>(?:rt|lic|host)-[a-z0-9]+(?:-[a-z0-9]+)*)"></a>\s*$'
+    samples:
+      good:
+        - '<a id="rt-iir-default-ctor"></a>'
+        - '<a id="host-logic-7-1-device-order"></a>'
+      bad:
+        - '{#rt-iir-default-ctor}'
+        - '<a id="RT-03"></a>'
+        - '<a name="rt-iir-default-ctor"></a>'
+        - '### IIR default ctor <a id="rt-iir-default-ctor"></a>'
+
+  banner:
+    pattern: '^> \*\*Status: (?P<word>[A-Z][a-z]*(?:-[a-z]+)*)\*\* — (?P<reason>\S.*)$'
+    samples:
+      good:
+        - '> **Status: Stale** — written against JUCE 8.0.4. See [As built](#as-built).'
+        - '> **Status: Needs-fix** — two code blocks override getLatencySamples(). See [As built](#as-built).'
+      bad:
+        - '> [!WARNING] Stale'
+        - '> **Status: Stale** – written against JUCE 8.0.4. See [As built](#as-built).'
+        - '> **Status: stale** — written against JUCE 8.0.4.'
+        - '**Status: Stale** — written against JUCE 8.0.4.'
+
+  callout:
+    pattern: '^> \*\*Corrected (?P<date>\d{4}-\d{2}-\d{2})\*\* — (?P<what>\S.*?)\. See \[(?P<anchor>(?:rt|lic|host)-[a-z0-9]+(?:-[a-z0-9]+)*)\]\((?P<hub>(?:\.\./)*[a-z0-9][a-z0-9-]*\.md)#(?P=anchor)\)\.\s*$'
+    samples:
+      good:
+        - '> **Corrected 2026-11-17** — the override was removed; `getLatencySamples()` is non-virtual in 8.0.15. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).'
+        - '> **Corrected 2026-11-17** — quoted int getLatencySamples() const override was removed. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).'
+      bad:
+        - '> **Corrected 2026-11-17** — the override was removed; `getLatencySamples()` is non-virtual in 8.0.15.'
+        - '> **Corrected 2026-11-17** — the override was removed. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-iir-default-ctor).'
+        - '> **Corrected 2026-11-17** – the override was removed. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).'
+        - '> **Corrected 17 Nov 2026** — the override was removed. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).'
+
+  memory_citation:
+    pattern: '\(memory: `(?P<slug>[A-Za-z0-9][A-Za-z0-9_-]*)`\)'
+    samples:
+      good:
+        - 'The default ctor is first-order (memory: `critical_iir_filter_default_ctor_is_first_order`).'
+      bad:
+        - '(memory: a no-zipper sweep probe that never went through the Gain ramp)'
+        - '(memory: critical_iir_filter_default_ctor_is_first_order)'
+        - '(memory: `/Users/me/.claude/memory/critical_iir_filter_default_ctor_is_first_order.md`)'
+
+hubs:
+  - id: rt
+    file: research/juce8-realtime-safety-traps.md
+    prefix: rt-
+    title: "JUCE 8 real-time safety traps"
+    anchors:
+      - rt-latency-override
+      - rt-setlatency-outside-processor
+      - rt-latency-int-cast
+      - rt-oversampler-no-chunk
+      - rt-drywet-default-ctor
+      - rt-iir-default-ctor
+      - rt-coeffs-make-rt
+      - rt-stock-synthesiser
+      - rt-smoothedvalue-reset-nan
+  - id: lic
+    file: research/agpl-licensing-dependencies.md
+    prefix: lic-
+    title: "AGPL licensing and dependencies"
+    anchors:
+      - lic-agpl-position
+      - lic-pwyw
+      - lic-permitted-dependencies
+      - lic-saf-module-licences
+      - lic-vst3-sdk-licence
+      - lic-juce-licence-tiers
+      - lic-juce-security-releases
+  - id: host
+    file: research/host-format-quirks.md
+    prefix: host-
+    title: "Host and format quirks"
+    anchors:
+      - host-logic-named-surround-formats
+      - host-logic-7-1-device-order
+      - host-au-unrouted-sidechain-silence
+      - host-bypass-sidechain-leak
+      - host-dorico-keyswitch-routing
+      - host-dorico-note-expression
+      - host-vst3-nested-param-write
+      - host-au-cache
 
 rules:
   - id: latency-override
@@ -75,6 +189,11 @@ rules:
           {
               setLatencySamples (64);
           }
+          ```
+        - |
+          > **Corrected 2026-11-17** — quoted int getLatencySamples() const override was removed. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
+          ```cpp
+          void prepareToPlay (double, int) override { setLatencySamples (64); }
           ```
 
   - id: suppression-missing-reason
