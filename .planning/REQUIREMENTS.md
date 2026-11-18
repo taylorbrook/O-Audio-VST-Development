@@ -9,15 +9,15 @@
 
 ### Tooling Repair (TOOL)
 
-- [x] **TOOL-01**: Index generator validates each doc independently, skips and reports invalid docs instead of aborting; the index regenerates with indexed count == indexable docs (fixes the 2026-08-20 freeze caused by `i18n-zh-hans-localization.md`).
+- [ ] **TOOL-01**: Index generator validates each doc independently, skips and reports invalid docs instead of aborting; the index regenerates with indexed count == indexable docs (fixes the 2026-08-20 freeze caused by `i18n-zh-hans-localization.md`).
 - [ ] **TOOL-02**: `discover-resources.py` / `inject-context.py` never crash on missing optional fields; smoke test `inject-context.py --stage 2 --agent dsp-agent --plugin O-ParametricEQ` returns non-empty research with no "failed" message.
-- [x] **TOOL-03**: The frontmatter validator reads `.claude/resource-index.schema.json` as the single contract (no divergent type/keyword limits) and exits 2 so errors reach Claude; research hooks fire only on `<root>/research/` paths.
+- [ ] **TOOL-03**: The frontmatter validator reads `.claude/resource-index.schema.json` as the single contract (no divergent type/keyword limits) and exits 2 so errors reach Claude; research hooks fire only on `<root>/research/` paths.
 - [ ] **TOOL-04**: Schema 1.1.0 adds `status`, `superseded_by`, `stale_reason`, `plugins`, `promoted_from`, `last_verified`, `juce_version`, and extends `domain` with licensing, ci, testing, i18n, accessibility, host-quirks; generator passes the new fields through.
 - [ ] **TOOL-05**: Discovery is status-aware (excludes `superseded` and `needs-fix`, demotes `stale`/`historical`/`snapshot`) and plugin-aware (score boost when `plugins` contains the target plugin, deterministic tiebreak).
 - [ ] **TOOL-06**: `verify-freshness.py` reads the JUCE pin from `.github/juce-version.txt`; blind `--all` stamping is removed or refuses to run.
 - [ ] **TOOL-07**: All audit Category 1 docs carry `status: needs-fix` before (or in the same change as) discovery is re-enabled, so known-wrong code is never injected.
 - [ ] **TOOL-08**: `research/README.md` documents the corpus contract: frontmatter fields, status values, banner template (directly under H1, before first `##`), "Corrected" callout, citation rules (memory by slug, never absolute paths), hub table.
-- [x] **TOOL-09**: One command runs the full corpus check (validator over all docs, generator with stderr visible, discovery smoke test, indexed-count assertion) and is used as the acceptance check at the end of every plan.
+- [ ] **TOOL-09**: One command runs the full corpus check (validator over all docs, generator with stderr visible, discovery smoke test, indexed-count assertion) and is used as the acceptance check at the end of every plan.
 
 ### Drift Guard (LINT)
 
@@ -118,15 +118,15 @@ Deferred — tracked, not in this roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| TOOL-01 | Phase 26 | Complete |
+| TOOL-01 | Phase 26 | Gaps Found |
 | TOOL-02 | Phase 26 | Gaps Found |
-| TOOL-03 | Phase 26 | Complete |
+| TOOL-03 | Phase 26 | Gaps Found |
 | TOOL-04 | Phase 26 | Gaps Found |
 | TOOL-05 | Phase 26 | Gaps Found |
 | TOOL-06 | Phase 26 | Gaps Found |
 | TOOL-07 | Phase 26 | Gaps Found |
 | TOOL-08 | Phase 27 | Pending |
-| TOOL-09 | Phase 26 | Complete |
+| TOOL-09 | Phase 26 | Gaps Found |
 | LINT-01 | Phase 27 | Pending |
 | LINT-02 | Phase 27 | Pending |
 | LINT-03 | Phase 27 | Pending |

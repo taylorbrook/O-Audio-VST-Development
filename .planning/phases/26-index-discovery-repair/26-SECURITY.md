@@ -63,7 +63,7 @@ File key: RF `.claude/scripts/research_frontmatter.py` · VAL `.claude/hooks/val
 | T-26-28 | Denial of Service | Impossible date aborts the whole index (CR-01) | high | mitigate | RF:66-68 `except (ValueError, TypeError, RecursionError)` returns `invalid YAML value: <Type>: <first line>`; GEN:73-75 per-doc catch-all `unexpected error:`; CHECK 4 (CC:623-650) skips and names `invalid-date.md`; self-test S12, S13 | closed |
 | T-26-29 | Repudiation | Regen hook ignoring the generator exit code (WR-04) | high | mitigate | REGEN:64-71 warning + last 5 stderr lines + `sys.exit(2)`; CHECK 4 regen sub-check (CC:691-707); self-test S14 | closed |
 | T-26-30 | Repudiation | Validator exiting 1 on a parser exception | medium | mitigate | Closed at the shared parser (RF:66-68); VAL unchanged; CHECK 2 (CC:511-536) asserts exit 2 in CLI, multi-path CLI and in-root hook mode; self-test S12 (see residual note 5) | closed |
-| T-26-31 | Denial of Service | `read_entry` catch-all masking a systemic failure | medium | mitigate | GEN:75 distinct `unexpected error:` prefix; CHECK 3 count equality (self-test S4) goes red if every doc fails | closed |
+| T-26-31 | Denial of Service | `read_entry` catch-all masking a systemic failure | medium | mitigate | GEN:75 distinct `unexpected error:` prefix; CHECK 3 count equality (self-test S4) goes red if every doc fails. **Mitigation insufficient (CR-03, reproduced by the verifier 2026-11-18):** with PyYAML missing or a broken schema pattern, GEN:73-75 skips every doc, writes `documents: []` over the good index and exits 0, so REGEN stays silent; CHECK 3 only catches it when someone runs the gate | open — below high threshold (non-blocking) |
 | T-26-32 | Tampering | Gate temp roots running copied hooks | high | mitigate | CC:440-446 `build_hook_root` DEST under `$WORK` (CC:133 `mktemp -d`, CC:141 trap cleanup); self-test run on 2026-11-18 left `research/`, `.claude/scripts`, `.claude/hooks` with no diff | closed |
 | T-26-33 | Denial of Service | Exit-2 noise on every research edit | medium | mitigate | REGEN:71 exit 2 sits only inside `if proc.returncode != 0:` (REGEN:64), after the root guard REGEN:49-50; skips still exit 0 (REGEN:82) | closed |
 | T-26-34 | Tampering | Shared-checkout commits (26-08) | high | mitigate | 8910562b = fixture + GEN + RF; 03a137eb = REGEN; 9f6dcc3c = CC. All declared, nothing else | closed |
@@ -111,6 +111,7 @@ Acceptance was written into each plan's threat register at plan time and the sta
 |------------|---------------|--------|------|--------|
 | 2026-11-17 | 28 (27 numbered + T-26-SC, which appears in all 7 plans) | 28 | 0 | gsd-security-auditor |
 | 2026-11-18 | 35 (34 numbered + T-26-SC); 7 new from gap closure 26-08 | 35 | 0 | execute-phase orchestrator, L1 grep-depth (ASVS 1 short-circuit; no auditor run) |
+| 2026-11-18 | 35; T-26-31 reopened after code review CR-03 and the verifier's reproduction | 34 | 1 (medium, non-blocking; `threats_open` stays 0) | execute-phase orchestrator |
 
 ---
 
