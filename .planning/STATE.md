@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
-status: executing
-stopped_at: Completed 27-08-PLAN.md
-last_updated: "2026-11-18T06:50:08.550Z"
+status: verifying
+stopped_at: Completed 27-09-PLAN.md
+last_updated: "2026-11-18T06:57:13.255Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: 4165098de62aaf4c6adc36cd82305f594a700530
+state_head: a4473f85ede50ad9c84cc7e910f61e69d11d75ca
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 18
-  completed_plans: 17
+  completed_plans: 18
   percent: 13
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
 Plan: 9 of 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-17 — Phase 27 execution started
 
 Progress: [█░░░░░░░░░] 13% (v1.6: 0/8 phases)
@@ -109,6 +109,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 27 P06 | 9min | 3 tasks | 8 files |
 | Phase 27 P07 | 15 min | 3 tasks | 4 files |
 | Phase 27 P08 | 4 min | 3 tasks | 4 files |
+| Phase 27 P09 | 5min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -180,6 +181,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 27]: 27-07: lint baseline = HEAD 27b9742b, --today 2026-11-17, derived memory dir: 101 docs, 21 rules, 309 findings (.planning/research-lint-baseline.{json,txt})
 - [Phase 27]: 27-08: coeffs-make-rt exempts legacy juce::IIRCoefficients via (?<!IIR) lookbehind, per occurrence (value type, no allocation)
 - [Phase 27]: 27-08: iir-default-ctor caveat accepts only fix evidence (before prepare( note or D-07 Corrected callout linking rt-iir-default-ctor); coeffs-make-rt caveat drops bare prepare
+- [Phase 27]: 27-09: HEAD lint baseline re-run at --today 2026-11-17 so the delta vs 27b9742b is the CR-01 / CR-02 rule change alone (coeffs-make-rt 52 -> 22, info 27 -> 5; 238 other findings identical)
+- [Phase 27]: 27-09: 27-REVIEW dispositions recorded - CR-01, CR-02, WR-02 fixed (27-08 ea962a4c, fc621335); WR-01, WR-03, WR-04, IN-01..IN-06 deferred with owners (Phase 28 / 29 / 33, pin-bump plan, or /gsd-code-review 27 --fix); open: 0
 
 ### Pending Todos
 
@@ -292,8 +295,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T06:50:08.459Z
-Stopped at: Completed 27-08-PLAN.md
+Last session: 2026-11-18T06:57:13.172Z
+Stopped at: Completed 27-09-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).

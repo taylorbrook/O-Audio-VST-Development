@@ -178,7 +178,7 @@ Plans:
   3. The citation checker reports all three defects in a fixture doc: a nonexistent repo path, a missing memory slug, and `umappp 3.2.0` against the 3.3.2 pin. It reports zero on a clean doc and skips the memory-slug check silently when the memory directory is absent.
   4. The staleness rule flags a doc whose `juce_version` differs from `.github/juce-version.txt` and a doc whose `last_verified` is older than the threshold. It stays quiet on a doc verified today against 8.0.15.
   5. A warn-only baseline lint report for HEAD is saved under `.planning/`, and the lint exits 0 in report mode. The corpus-check command now runs the lint in report mode.
-**Plans:** 8/9 plans executed (8 waves; 27-03 and 27-04 run in parallel in wave 3; 27-08 and 27-09 are gap closure)
+**Plans:** 9/9 plans executed (8 waves; 27-03 and 27-04 run in parallel in wave 3; 27-08 and 27-09 are gap closure)
 
 Plans:
 **Wave 1**
@@ -204,7 +204,7 @@ Plans:
 - [x] 27-08-PLAN.md — Gap closure: CR-01 (`coeffs-make-rt` exempts legacy `IIRCoefficients`), CR-02 (caveats accept only fix evidence), WR-02 (fixture-commit proof asserts severity and negative rows); README rule rows updated
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 27-09-PLAN.md — Gap closure: re-run the HEAD baseline with its delta pinned to the rule fix, record dispositions for all 12 review findings, full regression
+- [x] 27-09-PLAN.md — Gap closure: re-run the HEAD baseline with its delta pinned to the rule fix, record dispositions for all 12 review findings, full regression
 **Parallelism**: The first plan fixes the suppression and anchor-ID syntax. After that, two plans may run in parallel on disjoint new files: (a) the README contract, and (b) `.claude/scripts/research-lint.py` + `research-lint-rules.yaml` + citation and staleness rules. The corpus-check update lands after (b).
 **Commit notes**: `git add` each new file explicitly (README, lint script, rules YAML, test fixtures) and confirm with `git show --stat`. Name the corpus-check script change individually.
 
@@ -323,7 +323,7 @@ Plans:
 | 18-22 | v1.4 | 13/13 | Complete | 2026-03-07 |
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
-| 27. Corpus Contract & Lint Baseline | v1.6 | 8/9 | In Progress | - |
+| 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | In Progress | - |
 | 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |

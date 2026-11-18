@@ -21,7 +21,7 @@
 
 ### Drift Guard (LINT)
 
-- [ ] **LINT-01**: `research-lint.py` with rules as data (`research-lint-rules.yaml`), each rule carrying bad/good self-test samples; run against fixture commit `8f348be1` it reports ≥ the audit's known-positive counts and agrees with an independent grep; suppressions are per-line with a mandatory reason.
+- [x] **LINT-01**: `research-lint.py` with rules as data (`research-lint-rules.yaml`), each rule carrying bad/good self-test samples; run against fixture commit `8f348be1` it reports ≥ the audit's known-positive counts and agrees with an independent grep; suppressions are per-line with a mandatory reason.
 - [ ] **LINT-02**: Citation checker verifies cited repo paths resolve, cited memory slugs exist (when the memory dir is present), and cited dependency versions match their pins.
 - [ ] **LINT-03**: Staleness rule flags docs whose `juce_version` differs from the pin or whose `last_verified` exceeds the age threshold.
 - [ ] **LINT-04**: Lint is warn-only with a baseline during the milestone; at close-out it is strict for every doc touched since the baseline and `status` becomes a required field.
@@ -127,7 +127,7 @@ Deferred — tracked, not in this roadmap.
 | TOOL-07 | Phase 26 | Complete |
 | TOOL-08 | Phase 27 | Gaps Found |
 | TOOL-09 | Phase 26 | Complete |
-| LINT-01 | Phase 27 | Gaps Found |
+| LINT-01 | Phase 27 | Complete |
 | LINT-02 | Phase 27 | Gaps Found |
 | LINT-03 | Phase 27 | Gaps Found |
 | LINT-04 | Phase 33 | Pending |
