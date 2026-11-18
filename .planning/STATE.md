@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-01-PLAN.md
-last_updated: "2026-11-18T22:13:24.609Z"
+stopped_at: Completed 29-02-PLAN.md
+last_updated: "2026-11-18T22:25:31.031Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 81f52613bc479b1c13c0bb319abfc089dfd30099
+state_head: a309d6b08ad3ae5e1297bfdcfd27307e630f9eb9
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 23
+  completed_plans: 24
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 2 of 24
+Plan: 3 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -123,6 +123,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 28 P03 | 11 min | 3 tasks | 1 files |
 | Phase 28 P04 | 15 min | 3 tasks | 6 files |
 | Phase 29 P01 | 10 min | 3 tasks | 13 files |
+| Phase 29 P02 | 9min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -208,6 +209,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-01: iir-default-ctor / coeffs-make-rt caveats accept fix evidence only; the iir seeding note may backtick prepare()
 - [Phase 29]: 29-01: research-lint --self-test fails a bad sample whose findings are all caveat-downgraded; corpus self-test S31/S32 guard both caveats
 - [Phase 29]: 29-01: 29-MANIFEST.md frozen at a57a9cd6 is the only ownership source for Phase 29; 29-gate.py is the per-plan acceptance gate
+- [Phase 29]: 29-02: corrected latency fences are juce::AudioProcessor subclasses (hub Right shape) so setlatency-outside-processor needs no suppression; prose names setLatencySamples() with empty parens
+- [Phase 29]: 29-02: claim-check fixed 4 JUCE-API defects outside the audit rows in the two FFT docs (redundant updateHostDisplay, processBlock allocation, non-compiling fillWindowingTables, no-default-ctor declarations)
 
 ### Pending Todos
 
@@ -320,8 +323,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T22:13:24.448Z
-Stopped at: Completed 29-01-PLAN.md
+Last session: 2026-11-18T22:25:30.868Z
+Stopped at: Completed 29-02-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
