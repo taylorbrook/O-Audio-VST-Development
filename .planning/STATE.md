@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
-status: executing
-stopped_at: Completed 27-06-PLAN.md
-last_updated: "2026-11-18T04:45:43.851Z"
+status: verifying
+stopped_at: Completed 27-07-PLAN.md
+last_updated: "2026-11-18T04:58:04.556Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: e497ef79d7373f027974c227cdfd6f4abc44e62c
+state_head: 681e50ca30d5a35834eed42cce43ad3e09408b75
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 16
-  completed_plans: 15
+  completed_plans: 16
   percent: 13
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-17 — Phase 27 execution started
 
 Progress: [█░░░░░░░░░] 13% (v1.6: 0/8 phases)
@@ -107,6 +107,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 27 P04 | 10 min | 3 tasks | 7 files |
 | Phase 27 P05 | 10min | 2 tasks | 7 files |
 | Phase 27 P06 | 9min | 3 tasks | 8 files |
+| Phase 27 P07 | 15 min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -174,6 +175,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 27]: 27-05: dep-version attribution is paragraph-bounded nearest-name; unpinned names (ORT, JUCE, CMake, pluginval, Eigen) compete; pin on the line or naming line exempts (HEAD 13 -> 4 findings)
 - [Phase 27]: 27-05: repo_path_skip '^modules/juce_' (JUCE-tree paths); line-range strip accepts en dash
 - [Phase 27]: 27-06: staleness rules skip historical/snapshot/superseded (registry skip_status); never-verified at line 1, file-kind findings at the H1 line; --today strict YYYY-MM-DD
+- [Phase 27]: 27-07: CHECK 12 fails only when the lint cannot run cleanly or a lint fixture drifts; corpus finding counts never fail the gate (warn-only until Phase 33)
+- [Phase 27]: 27-07: lint baseline = HEAD 27b9742b, --today 2026-11-17, derived memory dir: 101 docs, 21 rules, 309 findings (.planning/research-lint-baseline.{json,txt})
 
 ### Pending Todos
 
@@ -286,8 +289,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T04:45:43.772Z
-Stopped at: Completed 27-06-PLAN.md
+Last session: 2026-11-18T04:58:04.475Z
+Stopped at: Completed 27-07-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).

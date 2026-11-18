@@ -178,7 +178,7 @@ Plans:
   3. The citation checker reports all three defects in a fixture doc: a nonexistent repo path, a missing memory slug, and `umappp 3.2.0` against the 3.3.2 pin. It reports zero on a clean doc and skips the memory-slug check silently when the memory directory is absent.
   4. The staleness rule flags a doc whose `juce_version` differs from `.github/juce-version.txt` and a doc whose `last_verified` is older than the threshold. It stays quiet on a doc verified today against 8.0.15.
   5. A warn-only baseline lint report for HEAD is saved under `.planning/`, and the lint exits 0 in report mode. The corpus-check command now runs the lint in report mode.
-**Plans:** 6/7 plans executed (6 waves; 27-03 and 27-04 run in parallel in wave 3)
+**Plans:** 7/7 plans executed (6 waves; 27-03 and 27-04 run in parallel in wave 3)
 
 Plans:
 **Wave 1**
@@ -198,7 +198,7 @@ Plans:
 - [x] 27-06-PLAN.md — Staleness rules (LINT-03): `juce-version-stale`, `age-stale` (180 days), `never-verified`, plus `banner-mismatch` and `superseded-target-missing`; SC4 fixtures
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 27-07-PLAN.md — Corpus check CHECK 11 (README contract) and CHECK 12 (lint in report mode), self-test S20–S26, warn-only HEAD baseline under `.planning/`
+- [x] 27-07-PLAN.md — Corpus check CHECK 11 (README contract) and CHECK 12 (lint in report mode), self-test S20–S26, warn-only HEAD baseline under `.planning/`
 **Parallelism**: The first plan fixes the suppression and anchor-ID syntax. After that, two plans may run in parallel on disjoint new files: (a) the README contract, and (b) `.claude/scripts/research-lint.py` + `research-lint-rules.yaml` + citation and staleness rules. The corpus-check update lands after (b).
 **Commit notes**: `git add` each new file explicitly (README, lint script, rules YAML, test fixtures) and confirm with `git show --stat`. Name the corpus-check script change individually.
 
@@ -317,7 +317,7 @@ Plans:
 | 18-22 | v1.4 | 13/13 | Complete | 2026-03-07 |
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
-| 27. Corpus Contract & Lint Baseline | v1.6 | 6/7 | In Progress | - |
+| 27. Corpus Contract & Lint Baseline | v1.6 | 7/7 | In Progress | - |
 | 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
