@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-03-PLAN.md
-last_updated: "2026-11-18T22:37:36.804Z"
+stopped_at: Completed 29-04-PLAN.md
+last_updated: "2026-11-18T22:50:35.611Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: f43ccf2c53d5b83b0a875162166e2d64c1e8a966
+state_head: 0465a95546c8b6a377517bb37f3f391f50f46d74
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 25
+  completed_plans: 26
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 4 of 24
+Plan: 5 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -125,6 +125,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P01 | 10 min | 3 tasks | 13 files |
 | Phase 29 P02 | 9min | 3 tasks | 6 files |
 | Phase 29 P03 | 12 min | 3 tasks | 5 files |
+| Phase 29 P04 | 10 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -213,6 +214,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-02: corrected latency fences are juce::AudioProcessor subclasses (hub Right shape) so setlatency-outside-processor needs no suppression; prose names setLatencySamples() with empty parens
 - [Phase 29]: 29-02: claim-check fixed 4 JUCE-API defects outside the audit rows in the two FFT docs (redundant updateHostDisplay, processBlock allocation, non-compiling fillWindowingTables, no-default-ctor declarations)
 - [Phase 29]: 29-03: dynamics limiter rounds the fractional oversampler latency with juce::roundToInt in the processor; delay 16.3 reports only compensable latency (echo time is not latency); D-30 biquad trap entry placed in parametric-eq 13.1
+- [Phase 29]: 29-04: dsp::Gain allocation claim restated from 8.0.15 source (stack alloca in Gain::process, no heap) rather than marked [UNVERIFIED], since source settles it
+- [Phase 29]: 29-04: freeze 11.1 helper reports FFTSize - 1 (measured impulse delay 2047), because pushSample() runs before popSample()
+- [Phase 29]: 29-04: reverb-comprehensive-research left unstamped as as-built-noted; its juce_version 8.0.4 fact row is historical (D-14)
 
 ### Pending Todos
 
@@ -325,8 +329,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T22:37:36.636Z
-Stopped at: Completed 29-03-PLAN.md
+Last session: 2026-11-18T22:50:35.445Z
+Stopped at: Completed 29-04-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
