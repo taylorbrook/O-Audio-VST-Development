@@ -9,7 +9,8 @@ Each document is validated on its own against $defs.DocumentEntry in
 .claude/resource-index.schema.json (through research_frontmatter, the same
 code the validator hook uses). A failing document is skipped and named, with
 its reasons, on stderr and in .claude/frontmatter-issues.txt. It never blocks
-the rest of the index.
+the rest of the index: an unexpected per-doc exception is reported the same
+way, as 'unexpected error: <ExceptionType>: <message>'.
 
 A no-op regeneration rewrites nothing: when the documents are unchanged the
 index (and its `generated` timestamp) and the issues file stay byte-identical.
@@ -63,11 +64,15 @@ def read_entry(md_file, rel_path, schema):
     except (OSError, UnicodeDecodeError) as e:
         return None, f"read error: {e}"
 
-    frontmatter, reason = research_frontmatter.parse_frontmatter_text(content)
-    if frontmatter is None:
-        return None, reason
+    try:
+        frontmatter, reason = research_frontmatter.parse_frontmatter_text(content)
+        if frontmatter is None:
+            return None, reason
 
-    entry, errors = research_frontmatter.build_entry(rel_path, frontmatter, schema)
+        entry, errors = research_frontmatter.build_entry(rel_path, frontmatter, schema)
+    except Exception as e:
+        first = (str(e).strip().splitlines() or ["unknown error"])[0]
+        return None, f"unexpected error: {type(e).__name__}: {first}"
     if errors:
         return None, "; ".join(errors)
     return entry, None

@@ -44,7 +44,13 @@ def parse_frontmatter_text(content):
     """Parse the leading YAML frontmatter block of a markdown document.
 
     Returns (mapping, None) on success, or (None, reason) where reason is one of
-    'no frontmatter', 'invalid YAML: <first line>', 'frontmatter is not a YAML mapping'.
+    'no frontmatter', 'invalid YAML: <first line>',
+    'invalid YAML value: <ExceptionType>: <first line>',
+    'frontmatter is not a YAML mapping'.
+
+    PyYAML's timestamp constructor raises ValueError (not yaml.YAMLError) for an
+    impossible calendar date such as 2026-02-30 or 2026-13-01, so that and the
+    other constructor failures are reported as an invalid YAML value.
     """
     match = FRONTMATTER_PATTERN.match(content)
     if not match:
@@ -57,6 +63,9 @@ def parse_frontmatter_text(content):
     except yaml.YAMLError as e:
         first = (str(e).strip().splitlines() or ["unknown error"])[0]
         return None, f"invalid YAML: {first}"
+    except (ValueError, TypeError, RecursionError) as e:
+        first = (str(e).strip().splitlines() or ["unknown error"])[0]
+        return None, f"invalid YAML value: {type(e).__name__}: {first}"
 
     if not isinstance(data, dict):
         return None, "frontmatter is not a YAML mapping"
