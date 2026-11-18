@@ -32,7 +32,15 @@
 #     into an 'unexpected error: RuntimeError' skip. On a temp hook root the
 #     regen hook exits 0 for the impossible-date doc (index documents []),
 #     exits 2 with 'generator exited 1' and 'may be stale' once the schema is
-#     removed, and stays silent with exit 0 for an out-of-root path.
+#     removed, and stays silent with exit 0 for an out-of-root path. On a
+#     separate temp hook root holding a one-document index, PyYAML shadowed
+#     through PYTHONPATH and then a keywords pattern that is not a valid regex
+#     each make the generator exit 1 with its pre-flight error ('PyYAML is
+#     required' / 'Cannot use schema at') and the regen hook exit 2 with 'may
+#     be stale', and leave that index byte-identical. A probe that makes every
+#     doc with frontmatter raise proves generate_manifest() exits 1 and writes
+#     neither output when nothing is indexed and a doc failed with 'unexpected
+#     error:', and still writes a one-doc index when one doc survives.
 #   CHECK 5 (no-op regen): a second generator run one second later leaves the
 #     index and the issues file byte-identical (no timestamp churn).
 #   CHECK 6 (discovery smoke): inject-context.py --stage 2 --agent dsp-agent
@@ -58,11 +66,11 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S14 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S16 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
-#   tree is never mutated. Exit 0 only if S0 passes and S1-S14 are all caught.
+#   tree is never mutated. Exit 0 only if S0 passes and S1-S16 are all caught.
 #   Report lines: 'S<n> <CHECK label>: caught' / 'NOT CAUGHT' /
 #   'MUTATION NOT APPLIED'.
 #   RULE: a new CHECK (Phase 27's lint included) must add a self-test case
@@ -275,6 +283,10 @@ PY
                 mutate "$t/$GENERATOR" ;;
         S14) MUT_OLD='if proc.returncode != 0:' MUT_NEW='if False:' \
                 mutate "$t/$REGEN_HOOK" ;;
+        S15) MUT_OLD='return preflight(schema)' MUT_NEW='return schema' \
+                mutate "$t/$GENERATOR" ;;
+        S16) MUT_OLD='if not documents and unexpected:' MUT_NEW='if False:' \
+                mutate "$t/$GENERATOR" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -343,9 +355,11 @@ self_test() {
     run_case S12 "CHECK 2 (validator fixtures)"
     run_case S13 "CHECK 4 (skip-and-report)"
     run_case S14 "CHECK 4 (skip-and-report)"
+    run_case S15 "CHECK 4 (skip-and-report)"
+    run_case S16 "CHECK 4 (skip-and-report)"
 
-    echo "${TAG} self-test: $ST_CAUGHT of 14 mutations caught, positive control passed, $((SECONDS - start)) s."
-    if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne 14 ]; then
+    echo "${TAG} self-test: $ST_CAUGHT of 16 mutations caught, positive control passed, $((SECONDS - start)) s."
+    if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne 16 ]; then
         echo -e "${RED}${TAG} SELF-TEST FAILED — $ST_BAD case(s) not caught or not applied.${NC}" >&2
         return 1
     fi
@@ -721,7 +735,172 @@ $(sed 's/^/    /' "$WORK/regen3.err")"
     fi
 fi
 
-echo -e "${YELLOW}${TAG} CHECK 4: invalid and impossible-date fixtures skipped and reported on a temp root; per-doc exception probe and regen hook (success, failure, out-of-root) checked.${NC}"
+# Systemic failures (review CR-03): a cause that hits every doc (PyYAML
+# unavailable, a schema pattern that is not a valid regex) must stop the
+# generator with exit 1 before it writes, and the regen hook must turn that
+# into exit 2. Own root: hookroot-regen's run 2 removed its schema. The shadow
+# module rides a per-command PYTHONPATH prefix and is never exported.
+index_sum() {
+    shasum -a 256 < "$1" 2>/dev/null || echo "missing"
+}
+SR="$WORK/hookroot-systemic"
+if ! build_hook_root "$SR" \
+    || ! cp "$REPO_ROOT/$FIXTURES/valid-reference.md" "$SR/research/valid-reference.md"; then
+    fail_check "CHECK 4 (skip-and-report): could not build the systemic-failure hook root $SR."
+else
+    SYS_RC=0
+    python3 "$SR/$GENERATOR" --root "$SR" < /dev/null > /dev/null 2> "$WORK/sys0.err" || SYS_RC=$?
+    SYS_DOCS="$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))["documents"]))' \
+        "$SR/.claude/resource-index.json" 2>/dev/null || echo none)"
+    if [ "$SYS_RC" -ne 0 ] || [ "$SYS_DOCS" != "1" ]; then
+        fail_check "CHECK 4 (skip-and-report): systemic-failure starting run exited $SYS_RC with $SYS_DOCS document(s), expected 0 with 1 (valid-reference.md), so 'index unchanged' would be vacuous. Its stderr:
+$(sed 's/^/    /' "$WORK/sys0.err")"
+    else
+        SYS_SUM="$(index_sum "$SR/.claude/resource-index.json")"
+        mkdir -p "$WORK/noyaml"
+        printf '%s\n' "raise ModuleNotFoundError(\"No module named 'yaml' (check-research-corpus shadow)\", name=\"yaml\")" \
+            > "$WORK/noyaml/yaml.py"
+
+        # Y1: PyYAML shadowed, generator.
+        SYS_RC=0
+        PYTHONPATH="$WORK/noyaml${PYTHONPATH:+:$PYTHONPATH}" python3 "$SR/$GENERATOR" --root "$SR" \
+            < /dev/null > /dev/null 2> "$WORK/sys-y1.err" || SYS_RC=$?
+        if [ "$SYS_RC" -ne 1 ] || ! grep -qF 'PyYAML is required' "$WORK/sys-y1.err" \
+            || [ "$(index_sum "$SR/.claude/resource-index.json")" != "$SYS_SUM" ]; then
+            fail_check "CHECK 4 (skip-and-report): systemic run Y1 (PyYAML shadowed, generator) exited $SYS_RC, expected 1 with 'PyYAML is required' and the one-document index unchanged. Its stderr:
+$(sed 's/^/    /' "$WORK/sys-y1.err")"
+        fi
+
+        # Y2: PyYAML shadowed, regen hook.
+        SYS_RC=0
+        hook_payload "$SR/research/valid-reference.md" \
+            | PYTHONPATH="$WORK/noyaml${PYTHONPATH:+:$PYTHONPATH}" python3 "$SR/$REGEN_HOOK" \
+                > /dev/null 2> "$WORK/sys-y2.err" || SYS_RC=$?
+        if [ "$SYS_RC" -ne 2 ] || ! grep -qF 'may be stale' "$WORK/sys-y2.err" \
+            || ! grep -qF 'PyYAML is required' "$WORK/sys-y2.err" \
+            || [ "$(index_sum "$SR/.claude/resource-index.json")" != "$SYS_SUM" ]; then
+            fail_check "CHECK 4 (skip-and-report): systemic run Y2 (PyYAML shadowed, regen hook) exited $SYS_RC, expected 2 with 'may be stale' and 'PyYAML is required' and the one-document index unchanged. Its stderr:
+$(sed 's/^/    /' "$WORK/sys-y2.err")"
+        fi
+
+        # Plant an unterminated character set as the keywords item pattern, in
+        # this temp root's schema copy only.
+        if ! python3 - "$SR/.claude/resource-index.schema.json" > "$WORK/sys-plant.out" 2>&1 <<'PY'
+import json, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    schema = json.load(f)
+items = schema["$defs"]["DocumentEntry"]["properties"]["keywords"]["items"]
+if items.get("pattern") != "^[a-z0-9-]+$":
+    print(f"keywords item pattern is {items.get('pattern')!r}, expected '^[a-z0-9-]+$'")
+    sys.exit(1)
+items["pattern"] = "^[a-z0-9-+$"
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(schema, f, indent=2)
+    f.write("\n")
+PY
+        then
+            fail_check "CHECK 4 (skip-and-report): could not plant the schema defect in $SR:
+$(sed 's/^/    /' "$WORK/sys-plant.out")"
+        else
+            # P1: broken schema pattern, generator.
+            SYS_RC=0
+            python3 "$SR/$GENERATOR" --root "$SR" < /dev/null > /dev/null 2> "$WORK/sys-p1.err" || SYS_RC=$?
+            if [ "$SYS_RC" -ne 1 ] || ! grep -qF 'Cannot use schema at' "$WORK/sys-p1.err" \
+                || [ "$(index_sum "$SR/.claude/resource-index.json")" != "$SYS_SUM" ]; then
+                fail_check "CHECK 4 (skip-and-report): systemic run P1 (schema pattern defect, generator) exited $SYS_RC, expected 1 with 'Cannot use schema at' and the one-document index unchanged. Its stderr:
+$(sed 's/^/    /' "$WORK/sys-p1.err")"
+            fi
+
+            # P2: broken schema pattern, regen hook.
+            SYS_RC=0
+            hook_payload "$SR/research/valid-reference.md" \
+                | python3 "$SR/$REGEN_HOOK" > /dev/null 2> "$WORK/sys-p2.err" || SYS_RC=$?
+            if [ "$SYS_RC" -ne 2 ] || ! grep -qF 'may be stale' "$WORK/sys-p2.err" \
+                || ! grep -qF 'Cannot use schema at' "$WORK/sys-p2.err" \
+                || [ "$(index_sum "$SR/.claude/resource-index.json")" != "$SYS_SUM" ]; then
+                fail_check "CHECK 4 (skip-and-report): systemic run P2 (schema pattern defect, regen hook) exited $SYS_RC, expected 2 with 'may be stale' and 'Cannot use schema at' and the one-document index unchanged. Its stderr:
+$(sed 's/^/    /' "$WORK/sys-p2.err")"
+            fi
+        fi
+    fi
+fi
+
+# Backstop probe: when every doc with frontmatter raises, generate_manifest()
+# must exit 1 and write neither output; with one survivor it must still write
+# a one-document index.
+BR="$WORK/backstoproot"
+mkdir -p "$BR/research"
+cp "$REPO_ROOT/$FIXTURES/valid-reference.md" "$REPO_ROOT/$FIXTURES/rank-b-plugin-tagged.md" "$BR/research/"
+printf '# No frontmatter\n\nBackstop probe doc with no frontmatter.\n' > "$BR/research/no-frontmatter.md"
+if ! python3 -B - "$REPO_ROOT/$GENERATOR" "$BR" > "$WORK/backstop.out" 2>&1 <<'PY'
+import contextlib, importlib.util, io, json, sys
+from pathlib import Path
+gen_path, root = sys.argv[1], Path(sys.argv[2])
+idx = root / ".claude" / "resource-index.json"
+iss = root / ".claude" / "frontmatter-issues.txt"
+spec = importlib.util.spec_from_file_location("gen_backstop_probe", gen_path)
+gen = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gen)
+rf = gen.research_frontmatter
+real = rf.parse_frontmatter_text
+
+def run():
+    out, err = io.StringIO(), io.StringIO()
+    code = 0
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            gen.generate_manifest(root)
+        except SystemExit as e:
+            code = e.code
+    return code, err.getvalue()
+
+def raise_if(pred):
+    def parse(content):
+        if pred(content):
+            raise RuntimeError("check-research-corpus backstop probe")
+        return real(content)
+    return parse
+
+def paths():
+    with open(idx, encoding="utf-8") as f:
+        return [d.get("path") for d in json.load(f)["documents"]]
+
+code, err = run()
+if code != 0 or not idx.is_file() or len(paths()) != 2:
+    print(f"(i) unpatched run: exit {code}, expected 0 with 2 documents (non-vacuity). Its stderr:")
+    print(err)
+    sys.exit(1)
+
+problems = []
+rf.parse_frontmatter_text = raise_if(lambda c: c.startswith("---"))
+before, ibefore = idx.read_bytes(), iss.read_bytes()
+code, err = run()
+lines = err.strip().splitlines()
+if code != 1:
+    problems.append(f"(ii) every doc with frontmatter raises: exit {code}, expected 1")
+if idx.read_bytes() != before or iss.read_bytes() != ibefore:
+    problems.append("(ii) every doc with frontmatter raises: index or issues file rewritten")
+if not lines or "index not written" not in lines[-1]:
+    problems.append(f"(ii) last stderr line lacks 'index not written': {lines[-1:]!r}")
+
+rf.parse_frontmatter_text = raise_if(lambda c: "Validator positive fixture" in c)
+code, err = run()
+if code != 0:
+    problems.append(f"(iii) one survivor: exit {code}, expected 0")
+elif paths() != ["research/rank-b-plugin-tagged.md"]:
+    problems.append(f"(iii) one survivor: index paths {paths()!r}, expected ['research/rank-b-plugin-tagged.md']")
+
+for p in problems:
+    print(p)
+sys.exit(1 if problems else 0)
+PY
+then
+    fail_check "CHECK 4 (skip-and-report): generator backstop probe failed (expected exit 1 and untouched outputs when no doc indexes and any failed unexpectedly, and a one-doc index when one doc survives):
+$(sed 's/^/    /' "$WORK/backstop.out")"
+fi
+
+echo -e "${YELLOW}${TAG} CHECK 4: invalid and impossible-date fixtures skipped and reported on a temp root; per-doc exception probe and regen hook (success, failure, out-of-root) checked; systemic failures (PyYAML shadowed, schema pattern defect) stop the generator and reach the hook; backstop probe checked.${NC}"
 
 # ------------------------------------------------------------------------------
 # CHECK 5 (no-op regen)
