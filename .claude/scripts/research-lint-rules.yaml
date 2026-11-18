@@ -1,0 +1,49 @@
+# research-lint rules registry
+#
+# Purpose: every rule research-lint.py runs is defined here. Rules are data:
+# the script holds no rule id, pattern, message or sample of its own. Adding,
+# retuning or retiring a rule is an edit to this file, never to the script.
+#
+# Rule ids are D-03 semantic slugs (lowercase, hyphenated). Never rename one:
+# rule ids appear in suppressions, the baseline report and hub anchors that
+# spoke docs link to. Add new ids; retire old ones only with their callers.
+#
+# Field reference, kind: pattern
+#   id         D-03 slug, unique, ^[a-z0-9]+(-[a-z0-9]+)*$
+#   kind       pattern
+#   severity   error | warn | info
+#   message    finding text printed after the rule id
+#   memory     optional memory slug appended as "(memory: <slug>)"; omit when none
+#   hub        optional hub id; the rule's reserved anchor is <hub prefix><id>
+#   patterns   list of Python regexes (single-quoted YAML strings), compiled with
+#              re.ASCII and searched against html.unescape(line) for every body
+#              line (frontmatter is never linted). Two matches on one line give
+#              one finding.
+#   samples    bad: docs that must produce at least one finding of this rule
+#              good: docs that must produce none of this rule
+#              (each sample is a whole in-memory doc; --self-test runs them)
+
+version: 1
+
+rules:
+  - id: latency-override
+    kind: pattern
+    severity: error
+    hub: rt
+    message: "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()"
+    patterns:
+      - 'getLatencySamples\(\)\s*(const\s*)?(noexcept\s*)?override'
+    samples:
+      bad:
+        - |
+          ```cpp
+          int getLatencySamples() const override { return 64; }
+          ```
+      good:
+        - |
+          ```cpp
+          void prepareToPlay (double sampleRate, int samplesPerBlock) override
+          {
+              setLatencySamples (64);
+          }
+          ```
