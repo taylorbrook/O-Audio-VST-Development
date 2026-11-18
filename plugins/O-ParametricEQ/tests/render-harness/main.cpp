@@ -274,7 +274,7 @@
     Stage 4, Phase 4.2 (PLAN-4.2 W1): FC1 spec-table pin, FC2 defining
     features, FP5m Mono Low End mono vs stereo (default run), and:
 
-      O-ParametricEQ-render-harness --rows42            only FC1, FC2 and FP5m (PLAN-4.2 task 6 mutant runs)
+      O-ParametricEQ-render-harness --rows42            only FC1, FC2, FP5m (PLAN-4.2 task 6 mutant runs) and, since dynamic-eq W7, FC2d / DY-fp
 
     Harness references (PLAN-2.6 P12), none of which calls eq::Listen,
     OutputStage::process / nextGains or a DisplayModel design call:
@@ -18312,6 +18312,9 @@ namespace
         void parameterGestureChanged (int index, bool starting) override { (starting ? begins : ends)[index]++; }
     };
 
+    // dynamic-eq W7: the bank is 14 presets (13 v1 + De-ess, #14).
+    static constexpr int kFactoryCount = 14, kFactoryV1Count = 13;
+
     void factoryRowsXr()
     {
         section ("FP. the factory bank (Stage 4, PLAN-4.1 P1: FUNC-07; E16 / R2; temp home)");
@@ -18385,8 +18388,8 @@ namespace
                 }
             }
 
-            row (fp1.bad == 0 && listed.bad == 0 && (int) specs.size() == 13 && named > 50,
-                 "FP1    13 factory presets: each loads (from random state); every named value reads back in engineering units (freq / Q rel <= 1e-5, gain <= 1e-4 dB, choices exact); every other parameter at its default",
+            row (fp1.bad == 0 && listed.bad == 0 && (int) specs.size() == kFactoryCount && named > 50,
+                 "FP1    14 factory presets (13 + De-ess, dynamic-eq): each loads (from random state); every named value reads back in engineering units (freq / Q rel <= 1e-5, gain <= 1e-4 dB, choices exact); every other parameter at its default",
                  fp1.detail() + "; listed " + listed.detail() + "; named values " + juce::String (named)
                      + "; worst freq / Q rel " + fmtG (worstRel, 3) + ", worst gain " + fmtG (worstDb, 3) + " dB");
 
@@ -18417,8 +18420,8 @@ namespace
             setNormalised (*p, "bypass", 0.0f);
             setRaw (*p, "output_gain", 0.0f);
 
-            row (fp1o.bad == 0 && scan.bad == 0 && files.size() == 13 && opeq::factory::specsNameNoForbiddenKey (specs),
-                 "FP1o   output_gain (+5 dB) and bypass (on) unchanged by all 13 loads; no Factory/*.json names output_gain, bypass or customState; no def names them",
+            row (fp1o.bad == 0 && scan.bad == 0 && files.size() == kFactoryCount && opeq::factory::specsNameNoForbiddenKey (specs),
+                 "FP1o   output_gain (+5 dB) and bypass (on) unchanged by all 14 loads; no Factory/*.json names output_gain, bypass or customState; no def names them",
                  "loads " + fp1o.detail() + "; files " + scan.detail() + " (" + juce::String (files.size()) + " json)");
         }
 
@@ -18443,7 +18446,7 @@ namespace
             dir.deleteRecursively();
             make();
             const auto snapA = snapDir (dir);
-            const bool a = countJson (dir) == 13 && dir.getChildFile (".factory-version").existsAsFile()
+            const bool a = countJson (dir) == kFactoryCount && dir.getChildFile (".factory-version").existsAsFile()
                         && dir.getChildFile (".bank-hash").existsAsFile()
                         && dir.getChildFile (".factory-version").loadFileAsString().trim() == JucePlugin_VersionString;
             const bool aUser = userOk();
@@ -18487,7 +18490,7 @@ namespace
 
             const bool c = std::abs (airGain - 3.5f) < 1.0e-4f && contentIn (snapC, ".bank-hash") != contentIn (snapA, ".bank-hash") && contentIn (snapC, ".bank-hash") != "absent"
                         && contentIn (snapC, ".factory-version") == contentIn (snapA, ".factory-version") && othersSame
-                        && countJson (dir) == 13;
+                        && countJson (dir) == kFactoryCount;
             const bool cUser = userOk();
 
             // (d) one name changed (on top of the original bank)
@@ -18499,18 +18502,18 @@ namespace
             };
             make();
             const bool d = ! dir.getChildFile ("De-Mud.json").existsAsFile() && dir.getChildFile ("De-Mud Renamed.json").existsAsFile()
-                        && countJson (dir) == 13;
+                        && countJson (dir) == kFactoryCount;
             const bool dUser = userOk();
 
             // back to the shipping bank
             opeq::factory::testSpecEdit() = nullptr;
             make();
             const bool restored = dir.getChildFile ("De-Mud.json").existsAsFile() && ! dir.getChildFile ("De-Mud Renamed.json").existsAsFile()
-                               && countJson (dir) == 13 && contentIn (snapDir (dir), ".bank-hash") == contentIn (snapA, ".bank-hash");
+                               && countJson (dir) == kFactoryCount && contentIn (snapDir (dir), ".bank-hash") == contentIn (snapA, ".bank-hash");
             const bool e = aUser && bUser && cUser && dUser && userOk();
 
             row (a && b && c && d && e && restored,
-                 "FP2    bank hash (temp home): (a) first construct writes 13 json + .factory-version + .bank-hash; (b) same bank: no file rewritten (content, inode, mtime); (c) a re-voice at the same version reaches Factory/ (others byte-equal, sentinel unchanged); (d) a rename leaves no orphan; (e) User/x.json untouched",
+                 "FP2    bank hash (temp home): (a) first construct writes 14 json + .factory-version + .bank-hash; (b) same bank: no file rewritten (content, inode, mtime); (c) a re-voice at the same version reaches Factory/ (others byte-equal, sentinel unchanged); (d) a rename leaves no orphan; (e) User/x.json untouched",
                  juce::String ("(a) ") + (a ? "ok" : "FAIL") + " (b) " + (b ? "ok" : "FAIL") + " (c) " + (c ? "ok" : "FAIL")
                      + " Air Shelf gain " + fmtG (airGain, 4) + " (d) " + (d ? "ok" : "FAIL") + " (e) " + (e ? "ok" : "FAIL")
                      + "; restored " + (restored ? "ok" : "FAIL"));
@@ -18610,7 +18613,11 @@ namespace
     //        in the same edit). A re-voice that INTENDS to change a feature
     //        changes its line here, with a comment naming Taylor's call.
     //==========================================================================
-    static constexpr const char* kFactorySpecPin = "dc778e7b20220d2d";   // 4.1 table (0.10.0)
+    static constexpr const char* kFactorySpecPin = "dc778e7b20220d2d";   // 4.1 table (0.10.0): the 13 v1 presets, unchanged by 0.12.0
+    // dynamic-eq W7 (Taylor call C2): De-ess appended as #14. FC1 now pins the
+    // 13 v1 presets apart (kFactorySpecPin, untouched: they stay byte-identical)
+    // and the whole 14-preset table (kFactorySpecPin14, moved for #14 only).
+    static constexpr const char* kFactorySpecPin14 = "4f935a15847fa4fe";   // + De-ess (dynamic-eq W7, 0.12.0)
 
     juce::String factorySpecCanonical (const std::vector<opeq::factory::PresetSpec>& specs)
     {
@@ -18659,10 +18666,20 @@ namespace
         // FC1
         //======================================================================
         {
-            const auto got = factorySpecPin (specs);
-            row (got == juce::String (kFactorySpecPin),
-                 "FC1    the 13-preset spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64) equals the pinned hash: a re-voice moves the pin in the same edit",
-                 "pin " + juce::String (kFactorySpecPin) + ", table " + got);
+            // The 13 v1 presets alone (every def but De-ess) keep the 0.10.0
+            // pin; the whole table has its own. De-ess must be the last def (#14).
+            std::vector<PresetSpec> v1;
+            for (const auto& s : specs)
+                if (juce::String (s.name) != "De-ess")
+                    v1.push_back (s);
+
+            const auto gotV1 = factorySpecPin (v1), got = factorySpecPin (specs);
+            const bool last = ! specs.empty() && juce::String (specs.back().name) == "De-ess";
+            row (gotV1 == juce::String (kFactorySpecPin) && (int) v1.size() == kFactoryV1Count
+                     && got == juce::String (kFactorySpecPin14) && last && (int) specs.size() == kFactoryCount,
+                 "FC1    the spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64): the 13 v1 presets equal the 0.10.0 pin (byte-identical), the 14-preset table its own pin, De-ess last (#14); a re-voice moves a pin in the same edit",
+                 "v1 pin " + juce::String (kFactorySpecPin) + ", v1 table " + gotV1 + " (" + juce::String ((int) v1.size()) + "); 14 pin "
+                     + juce::String (kFactorySpecPin14) + ", table " + got + "; De-ess last " + (last ? "yes" : "NO"));
         }
 
         //======================================================================
@@ -18825,10 +18842,29 @@ namespace
         }
         else fc2.check (false, "Gentle Master Tilt missing");
 
-        // Global: 13 presets; no forbidden key; |gain| <= 5 dB; bands
+        // De-ess (dynamic-eq W7, Taylor call C2): one Bell in the sibilance
+        // region, 0 dB static (it only moves above threshold), a negative
+        // range, Auto threshold on, fast attack; the only def naming dyn_ values.
+        if (const auto* s = find ("De-ess"))
+        {
+            ++presetsChecked;
+            const auto bs = bandsOf (*s);
+            const bool shape = bs.size() == 1 && bs[0].type == bell && bs[0].freq >= 5000.0 && bs[0].freq <= 9000.0 && bs[0].gain == 0.0;
+            const bool dyn = valueOf (*s, "b01_dyn_range", 0.0) < 0.0 && valueOf (*s, "b01_dyn_auto", 0.0) > 0.5
+                          && valueOf (*s, "b01_dyn_attack", 10.0) <= 2.0;
+            fc2.check (shape && dyn, "De-ess: needs one 0 dB Bell at 5 - 9 kHz with a negative dyn range, Auto threshold on, attack <= 2 ms");
+        }
+        else fc2.check (false, "De-ess missing");
+
+        for (const auto& s : specs)
+            if (juce::String (s.name) != "De-ess")
+                for (const auto& v : s.values)
+                    fc2.check (! v.id.contains ("_dyn_"), juce::String (s.name) + " names " + v.id + " (only De-ess is dynamic)");
+
+        // Global: 14 presets; no forbidden key; |gain| <= 5 dB; bands
         // contiguous from b01 in ascending frequency.
         Tally global;
-        global.check (specs.size() == 13, "bank has " + juce::String ((int) specs.size()) + " presets");
+        global.check ((int) specs.size() == kFactoryCount, "bank has " + juce::String ((int) specs.size()) + " presets");
         global.check (specsNameNoForbiddenKey (specs), "a def names output_gain / bypass / customState");
 
         for (const auto& s : specs)
@@ -18845,9 +18881,9 @@ namespace
             }
         }
 
-        row (fc2.bad == 0 && global.bad == 0 && presetsChecked == 13,
-             "FC2    each preset's defining feature (Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 13 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency",
-             "features " + fc2.detail() + " (" + juce::String (presetsChecked) + " / 13 presets); global " + global.detail());
+        row (fc2.bad == 0 && global.bad == 0 && presetsChecked == kFactoryCount,
+             "FC2    each preset's defining feature (De-ess one 0 dB Bell 5 - 9 kHz, range < 0, Auto on, attack <= 2 ms, the only dyn_ def; Rumble Cut b01 96 dB/oct Low Cut; Telephone LC + BP + HC >= 48, auto gain; Hum Notch harmonics; Mono Low End LC on Side; Side Air Mid + Side; L-R Left + Right; Air Shelf HS >= 8 kHz, +; Tilt |g| <= 3; Vocal / Kick / De-Mud type + gain-sign sequence); global: 14 presets, no forbidden key, |gain| <= 5 dB, bands b01 up ascending in frequency",
+             "features " + fc2.detail() + " (" + juce::String (presetsChecked) + " / 14 presets); global " + global.detail());
     }
 
     //==========================================================================
@@ -18986,11 +19022,11 @@ namespace
         if (fp5mOnly)
             return;
 
-        row (finite.bad == 0 && finite.total == 13 * 5 * 2 * 2,
-             "FP5    13 presets x 44.1 / 48 / 88.2 / 96 / 192 kHz x mono / stereo x blocks 512 / random: 2 s pink noise, loaded at 1 s from Default and held from the start: every sample finite",
+        row (finite.bad == 0 && finite.total == kFactoryCount * 5 * 2 * 2,
+             "FP5    14 presets x 44.1 / 48 / 88.2 / 96 / 192 kHz x mono / stereo x blocks 512 / random: 2 s pink noise, loaded at 1 s from Default and held from the start: every sample finite",
              finite.detail() + " (" + juce::String (renders) + " renders)");
 
-        row (kappa.bad == 0 && kappa.total == 13 * 5 * 2 * 2,
+        row (kappa.bad == 0 && kappa.total == kFactoryCount * 5 * 2 * 2,
              "FP5k   the load transient (0.95 - 1.25 s): local kappa <= 2.5x the larger held render (Default / the preset throughout), the G3 step-row measure",
              kappa.detail() + "; worst " + fmtG (worstK, 4) + "x at " + worstKAt);
 
@@ -19070,8 +19106,8 @@ namespace
             }
         }
 
-        row (g9.bad == 0 && g9.total == 13 * 5 * 2,
-             "FP5r   each preset's settled response (four impulses stereo, one mono; 2^17 samples, damped circle a^N = 1e-9) against the closed form from its DisplayModel packets: <= 0.05 dB (the G9 (a) machinery, floors and tolerance)",
+        row (g9.bad == 0 && g9.total == kFactoryCount * 5 * 2,
+             "FP5r   each preset's settled response (De-ess: its static half, the G9 config carries no dyn values) (four impulses stereo, one mono; 2^17 samples, damped circle a^N = 1e-9) against the closed form from its DisplayModel packets: <= 0.05 dB (the G9 (a) machinery, floors and tolerance)",
              g9.detail() + "; worst " + fmtG (worst, 3) + " dB at " + worstAt + "; " + juce::String (scored) + " points scored");
 
         //======================================================================
@@ -19114,10 +19150,358 @@ namespace
                          + " dB, level mono " + fmtG (levelChange[si][0], 3) + " / stereo " + fmtG (levelChange[si][1], 3) + " dB";
             }
 
-            row (clamp.bad == 0 && clamp.total == 13,
+            row (clamp.bad == 0 && clamp.total == kFactoryCount,
                  "FP5i   auto gain (forced on, on / off level ratio, pink noise, 48 kHz stereo): no preset at the -18 / +12 dB clamp. INFO: mono vs stereo broadband level change (C2: Mono Low End cuts the whole signal on mono)",
                  clamp.detail());
             info ("FP5i   " + figures);
+        }
+    }
+
+    //==========================================================================
+    // dynamic-eq W7 (Task 7.1): the De-ess preset and the v1 bank over an
+    // armed state.
+    //
+    //   FC2d   De-ess acts on sibilance: pink-noise "voice" (rms 0.05) with 80 ms
+    //          band-noise bursts at 6.5 kHz, Q 2, every 400 ms, +15 dB over the
+    //          background's own level in that band. Over the bursts after 4 s,
+    //          the 6.5 kHz band (RBJ band-pass, Q 2, re-stated here) is reduced
+    //          by >= 4 dB; the background alone (no bursts) by <= 0.5 dB.
+    //          Control FC2dn: the same bursts with the preset's range set to 0
+    //          must NOT reach 4 dB. INFO: +10 / +20 dB bursts, a +3 dB "soft s".
+    //          Note (W2): the power follower reads a tone ~2.3 dB hot at 10 / 150
+    //          ms; with Auto on the average is formed from the same follower, so
+    //          the relative threshold carries the bias on both sides.
+    //   DY-fp  each of the 13 v1 presets loaded over an ARMED state (24 bands
+    //          gain-typed, range -12, detectors moved by 0.5 s of noise) renders
+    //          bit-identical to the same preset on a fresh instance, and every
+    //          parameter reads the same. Control DY-fpn: re-writing the armed
+    //          state's dyn values after the load (an apply that skips them) must
+    //          differ on every preset that has an enabled gain-type band.
+    //==========================================================================
+    /** RBJ band-pass, constant 0 dB peak gain (Audio EQ Cookbook), re-stated. */
+    struct RbjBandPass
+    {
+        double b0 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0, x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+
+        RbjBandPass (double f, double q, double fs)
+        {
+            const double w = 2.0 * eq::pi * f / fs, alpha = std::sin (w) / (2.0 * q), a0 = 1.0 + alpha;
+            b0 = alpha / a0;  b2 = -alpha / a0;  a1 = -2.0 * std::cos (w) / a0;  a2 = (1.0 - alpha) / a0;
+        }
+
+        double run (double x) noexcept
+        {
+            const double y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1; x1 = x; y2 = y1; y1 = y;
+            return y;
+        }
+    };
+
+    static constexpr double kDeEssHz = 6500.0, kDeEssQ = 2.0;
+
+    std::vector<double> deEssBand (const juce::AudioBuffer<float>& b, int channel, double rate)
+    {
+        RbjBandPass bp (kDeEssHz, kDeEssQ, rate);
+        std::vector<double> out ((size_t) b.getNumSamples());
+
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            out[(size_t) i] = bp.run ((double) b.getSample (channel, i));
+
+        return out;
+    }
+
+    struct DeEssStimulus
+    {
+        juce::AudioBuffer<float> x;
+        std::vector<std::pair<int, int>> windows;   // the scored part of each burst, from 4 s
+    };
+
+    /** burstOverDb: the bursts' level in the 6.5 kHz band over the
+        background's own level there; bursts == false: the background alone
+        (the windows are the same). */
+    DeEssStimulus deEssStimulus (double rate, double burstOverDb, bool bursts, double periodSec = 0.4)
+    {
+        const int length = (int) std::lround (8.0 * rate);
+        DeEssStimulus s;
+        s.x = pinkNoise (2, length, rate, 0xde55a11eull, 0.05);
+
+        // the background's level in the band (both channels)
+        double eBg = 0.0;
+        for (int ch = 0; ch < 2; ++ch)
+            for (const double v : deEssBand (s.x, ch, rate))
+                eBg += v * v;
+        const double rmsBg = std::sqrt (eBg / (2.0 * length));
+
+        // burst source: white noise through the band-pass, scaled so that its
+        // level through the SAME band-pass is rmsBg + burstOverDb
+        Xorshift random;
+        random.state = 0xde55b005ull;
+        juce::AudioBuffer<float> white (1, length);
+        for (int i = 0; i < length; ++i)
+            white.setSample (0, i, (float) (2.0 * random.uniform() - 1.0));
+
+        const auto src = deEssBand (white, 0, rate);
+        juce::AudioBuffer<float> srcBuf (1, length);
+        for (int i = 0; i < length; ++i)
+            srcBuf.setSample (0, i, (float) src[(size_t) i]);
+        double eSrc = 0.0;
+        for (const double v : deEssBand (srcBuf, 0, rate))
+            eSrc += v * v;
+        const double k = rmsBg * std::pow (10.0, burstOverDb / 20.0) / std::sqrt (eSrc / length);
+
+        const int period = (int) std::lround (periodSec * rate), on = (int) std::lround (0.08 * rate), edge = (int) std::lround (0.005 * rate);
+
+        for (int start = (int) std::lround (1.0 * rate); start + on < length; start += period)
+        {
+            if (start >= (int) std::lround (4.0 * rate))
+                s.windows.push_back ({ start + (int) std::lround (0.01 * rate), start + (int) std::lround (0.07 * rate) });
+
+            if (! bursts)
+                continue;
+
+            for (int i = 0; i < on; ++i)
+            {
+                double g = 1.0;
+                if (i < edge)           g = 0.5 - 0.5 * std::cos (eq::pi * i / edge);
+                else if (i >= on - edge) g = 0.5 - 0.5 * std::cos (eq::pi * (on - i) / edge);
+
+                const float add = (float) (k * g * src[(size_t) (start + i)]);
+                for (int ch = 0; ch < 2; ++ch)
+                    s.x.setSample (ch, start + i, s.x.getSample (ch, start + i) + add);
+            }
+        }
+
+        return s;
+    }
+
+    /** The 6.5 kHz band's reduction over the windows, in dB (input / output). */
+    double deEssReductionDb (const DeEssStimulus& s, const juce::AudioBuffer<float>& y, double rate)
+    {
+        double ein = 0.0, eout = 0.0;
+
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const auto bi = deEssBand (s.x, ch, rate), bo = deEssBand (y, ch, rate);
+
+            for (const auto& [from, to] : s.windows)
+                for (int i = from; i < to; ++i)
+                {
+                    ein  += bi[(size_t) i] * bi[(size_t) i];
+                    eout += bo[(size_t) i] * bo[(size_t) i];
+                }
+        }
+
+        return 10.0 * std::log10 (juce::jmax (ein, 1.0e-300) / juce::jmax (eout, 1.0e-300));
+    }
+
+    void deEssAndFpRowsXr()
+    {
+        section ("FC2d / DY-fp. the De-ess preset on sibilance; the v1 bank over an armed state (dynamic-eq W7)");
+
+        const double rate = 48000.0;
+
+        //======================================================================
+        // FC2d / FC2dn
+        //======================================================================
+        {
+            // staticBand: the preset with its dyn range forced to 0 (the control)
+            // Diagnostics (INFO): the offset read at each block start inside a
+            // scored window (mean), the Auto average and the level at the end.
+            struct Diag { double deepest = 0.0, meanInWindows = 0.0, autoAvg = 0.0, level = 0.0; };
+
+            // thresholdRaw (INFO what-ifs only): overrides the preset's raw
+            // threshold after the load; NaN keeps the preset's -24 (+6 rel).
+            const auto run = [rate] (const DeEssStimulus& s, bool staticBand, Diag* d, float thresholdRaw = std::numeric_limits<float>::quiet_NaN())
+            {
+                auto p = makeBands (2, 0, mixedSpec);
+                p->presetManager.loadPreset ("De-ess");
+
+                if (staticBand)
+                    setRaw (*p, "b01_dyn_range", 0.0f);
+
+                if (! std::isnan (thresholdRaw))
+                    setRaw (*p, "b01_dyn_threshold", thresholdRaw);
+
+                double lowest = 0.0, sum = 0.0;
+                int n = 0;
+                const auto y = renderAt (*p, s.x, rate, 512, {}, [&p, &lowest, &sum, &n, &s] (BlockInfo& b)
+                {
+                    const double off = p->getBandDynOffsetDb (0);
+                    lowest = juce::jmin (lowest, off);
+
+                    for (const auto& [from, to] : s.windows)
+                        if (b.position >= from && b.position < to) { sum += off; ++n; }
+                });
+
+                if (d != nullptr)
+                    *d = { lowest, n > 0 ? sum / n : 0.0, p->getBandDynAutoAvgDb (0), p->getBandDynLevelDb (0) };
+
+                return deEssReductionDb (s, y, rate);
+            };
+            const auto diagText = [] (const Diag& d)
+            {
+                return "deepest offset " + fmtG (d.deepest, 3) + ", mean in the windows " + fmtG (d.meanInWindows, 3)
+                     + ", Auto average at 8 s " + fmtG (d.autoAvg, 4) + " dB";
+            };
+
+            const auto loud = deEssStimulus (rate, 15.0, true);
+            const auto quiet = deEssStimulus (rate, 15.0, false);
+            Diag dLoud, dQuiet;
+            const double rLoud = run (loud, false, &dLoud);
+            const double rQuiet = run (quiet, false, &dQuiet);
+            const double rControl = run (loud, true, nullptr);
+            const bool vacuity = loud.windows.size() >= 9;
+
+            row (rLoud >= 4.0 && rQuiet <= 0.5 && vacuity,
+                 "FC2d   De-ess on sibilance (48 kHz stereo, 512): pink \"voice\" rms 0.05 + 80 ms 6.5 kHz Q 2 band-noise bursts every 400 ms at +15 dB over the voice's own level in that band: the band (RBJ BP 6.5 kHz Q 2) is reduced by >= 4 dB over the bursts after 4 s; the voice alone by <= 0.5 dB",
+                 "sibilant " + fmtG (rLoud, 4) + " dB (" + diagText (dLoud) + "); voice alone " + fmtG (rQuiet, 3)
+                     + " dB (" + diagText (dQuiet) + "); " + juce::String ((int) loud.windows.size()) + " bursts scored");
+
+            row (! (rControl >= 4.0),
+                 "FC2dn  control: the same bursts with the preset's dyn range forced to 0 (static 0 dB Bell) must NOT reach 4 dB",
+                 "range 0: " + fmtG (rControl, 3) + " dB");
+
+            for (const double period : { 0.4, 1.0 })
+                for (const double over : { 3.0, 10.0, 15.0, 20.0 })
+                {
+                    Diag d;
+                    const double r = run (deEssStimulus (rate, over, true, period), false, &d);
+                    info ("FC2d   bursts every " + fmtG (period * 1000.0, 4) + " ms at +" + fmtG (over, 3) + " dB: " + fmtG (r, 3) + " dB (" + diagText (d) + ")");
+                }
+
+            // What-ifs for Taylor (INFO, the preset is NOT changed): the same
+            // 400 ms / +15 dB bursts and the voice alone at a lower relative
+            // threshold.
+            for (const float thr : { -27.0f, -30.0f })
+            {
+                Diag d1, d2;
+                const double rs = run (loud, false, &d1, thr), rq = run (quiet, false, &d2, thr);
+                info ("FC2d   what-if threshold " + fmtG (thr + 30.0, 3) + " dB rel: sibilant (400 ms, +15) " + fmtG (rs, 3) + " dB (" + diagText (d1)
+                      + "); voice alone " + fmtG (rq, 3) + " dB (" + diagText (d2) + ")");
+            }
+        }
+
+        //======================================================================
+        // DY-fp / DY-fpn
+        //======================================================================
+        {
+            const auto specs = opeq::factory::factoryPresetSpecs();
+            const auto warm = pinkNoise (2, (int) std::lround (0.5 * rate), rate, 0xdf01ull, 0.1);
+            const auto x = pinkNoise (2, (int) std::lround (1.0 * rate), rate, 0xdf02ull, 0.1);
+            static const int gainTypes[4] = { kBell, kLowShelf, kHighShelf, kTilt };
+
+            // The armed state: random everything, then 24 gain-typed enabled
+            // bands with range -12 / threshold -50 (Auto random), the global
+            // bypass off and the output gain at its default (a preset owns
+            // neither, so both must start where a fresh instance has them).
+            const auto arm = [] (Processor& p, juce::int64 seed, bool dynOnly)
+            {
+                if (! dynOnly)
+                {
+                    setAllRandom (p, seed);
+                    setRaw (p, "output_gain", 0.0f);
+                    setNormalised (p, "bypass", 0.0f);
+                }
+
+                juce::Random random (seed + 7);
+
+                for (int b = 1; b <= Processor::kNumBands; ++b)
+                {
+                    if (! dynOnly)
+                    {
+                        setNormalised (p, bandId (b, "enabled"), 1.0f);
+                        setNormalised (p, bandId (b, "bypass"), 0.0f);
+                        setRaw (p, bandId (b, "type"), (float) gainTypes[b % 4]);
+                    }
+
+                    setRaw (p, bandId (b, "dyn_range"), -12.0f);
+                    setRaw (p, bandId (b, "dyn_threshold"), -50.0f);
+                    setNormalised (p, bandId (b, "dyn_auto"), random.nextBool() ? 1.0f : 0.0f);
+                    setRaw (p, bandId (b, "dyn_attack"), 2.0f);
+                    setRaw (p, bandId (b, "dyn_release"), 40.0f);
+                }
+            };
+
+            Tally fp, fpn;
+            int presets = 0, eligible = 0, leastMoving = Processor::kNumBands;
+            std::uint64_t combined = 0;
+
+            for (size_t si = 0; si < specs.size(); ++si)
+            {
+                const juce::String name (specs[si].name);
+
+                if (name == "De-ess")
+                    continue;
+
+                ++presets;
+                const auto seed = (juce::int64) (0xdf10 + si);
+
+                // fresh
+                auto f = makeBands (2, 0, mixedSpec);
+                f->presetManager.loadPreset (name);
+                const auto yf = renderAt (*f, x, rate, 512, {}, noHook);
+
+                // over an armed, moving state
+                auto a = makeBands (2, 0, mixedSpec);
+                arm (*a, seed, false);
+                renderAt (*a, warm, rate, 512, {}, noHook);
+                int moving = 0;
+                for (int b = 0; b < Processor::kNumBands; ++b)
+                    moving += std::abs (a->getBandDynOffsetDb (b)) >= 0.1 ? 1 : 0;
+                leastMoving = juce::jmin (leastMoving, moving);
+
+                a->presetManager.loadPreset (name);
+                const bool sameValues = valuesOf (*a) == valuesOf (*f);
+                const auto ya = renderAt (*a, x, rate, 512, {}, noHook);
+                const bool same = sameAudio (ya, yf);
+                fp.check (same && sameValues, name + (same ? "" : ": audio differs") + (sameValues ? "" : ": a parameter differs"));
+
+                for (int ch = 0; ch < 2; ++ch)
+                    combined ^= opeq::factory::hash::xxh64 (yf.getReadPointer (ch), sizeof (float) * (size_t) yf.getNumSamples(), combined);
+
+                // control: the load, then the armed dyn values written back
+                bool hasGainBand = false;
+                {
+                    std::map<juce::String, float> m;
+                    for (const auto& v : specs[si].values)
+                        m[v.id] = v.value;
+
+                    for (int b = 1; b <= Processor::kNumBands; ++b)
+                    {
+                        const auto e = m.find (bandId (b, "enabled")), t = m.find (bandId (b, "type"));
+                        const int type = t == m.end() ? kBell : (int) std::lround (t->second);
+                        hasGainBand = hasGainBand || (e != m.end() && e->second > 0.5f
+                                                      && (type == kBell || type == kLowShelf || type == kHighShelf || type == kTilt));
+                    }
+                }
+
+                auto c = makeBands (2, 0, mixedSpec);
+                arm (*c, seed, false);
+                renderAt (*c, warm, rate, 512, {}, noHook);
+                c->presetManager.loadPreset (name);
+                arm (*c, seed, true);
+                const auto yc = renderAt (*c, x, rate, 512, {}, noHook);
+                const bool valuesDiffer = valuesOf (*c) != valuesOf (*f);
+
+                if (hasGainBand)
+                {
+                    ++eligible;
+                    fpn.check (! sameAudio (yc, yf) && valuesDiffer, name + ": the skipped-reset control renders like the fresh preset");
+                }
+                else
+                {
+                    fpn.check (valuesDiffer, name + ": the skipped-reset control's values equal the fresh preset's");
+                }
+            }
+
+            row (fp.bad == 0 && presets == kFactoryV1Count && leastMoving >= 12,
+                 "DY-fp  each of the 13 v1 presets loaded over an armed, moving state (24 gain-typed bands, range -12, 0.5 s of noise) renders bit-identical to the same preset on a fresh instance (1 s pink noise, 48 kHz stereo, 512), every parameter equal",
+                 fp.detail() + " (" + juce::String (presets) + " presets); least offsets moving before the load " + juce::String (leastMoving)
+                     + " / 24; fresh renders XXH64 " + juce::String::toHexString ((juce::int64) combined).paddedLeft ('0', 16));
+
+            row (fpn.bad == 0 && eligible >= 7,
+                 "DY-fpn control: the armed dyn values written back after the load (an apply that skips them) differ from the fresh preset: audio on every preset with an enabled gain-type band, parameters on all 13",
+                 fpn.detail() + "; " + juce::String (eligible) + " presets with a gain-type band");
         }
     }
 
@@ -22772,6 +23156,7 @@ int main (int argc, char** argv)
         // PLAN-4.2 task 6 mutant runs: the content rows and FP5m only.
         factoryContentRowsXr();
         factoryRenderRowsXr (true);
+        deEssAndFpRowsXr();     // dynamic-eq W7
         std::printf ("\n%d PASS, %d FAIL\n", passes, failures);
         std::fflush (stdout);
         return juce::jmin (failures, 255);
@@ -22864,6 +23249,7 @@ int main (int argc, char** argv)
     factoryRowsXr();
     factoryContentRowsXr();
     factoryRenderRowsXr();
+    deEssAndFpRowsXr();         // dynamic-eq W7: FC2d / FC2dn, DY-fp / DY-fpn
     hostTextRowsXr (goldenDir);
     meterJitterRowsXr();
 

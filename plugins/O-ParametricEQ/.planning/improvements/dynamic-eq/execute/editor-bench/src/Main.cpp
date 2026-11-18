@@ -211,7 +211,7 @@ public:
             const auto fdir = proc->presetManager.getFactoryPresetsDirectory();
             const int nJson = fdir.getNumberOfChildFiles (juce::File::findFiles, "*.json");
             factoryInfo = fdir.getFullPathName() + " | " + juce::String (nJson) + " json";
-            if (nJson != 13 || ! fdir.getChildFile ("Kick Tighten.json").existsAsFile() || ! fdir.getChildFile ("De-Mud.json").existsAsFile())
+            if (nJson != 14 || ! fdir.getChildFile ("De-ess.json").existsAsFile() || ! fdir.getChildFile ("Kick Tighten.json").existsAsFile() || ! fdir.getChildFile ("De-Mud.json").existsAsFile())
             {
                 std::printf ("FATAL: factory bank not written under the bench home (%s)\n", factoryInfo.toRawUTF8());
                 std::fflush (stdout);

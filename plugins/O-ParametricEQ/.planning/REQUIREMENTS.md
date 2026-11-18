@@ -72,6 +72,19 @@ lastUpdated: 2026-11-15
 |----|-------------|----------|--------|-------------|
 | QUAL-01 | No audio artifacts at normal parameter ranges; all bands at 0 dB / disabled is bit-transparent | must | complete | stage-2 |
 
+### Dynamic EQ (DYN), 0.12.0
+
+From the dynamic-eq milestone (`improvements/dynamic-eq/CONTEXT.md`). Status after its execute Waves 1 - 8; the binding battery (Wave 9) and verify confirm them.
+
+| ID | Description | Priority | Status | Verified At |
+|----|-------------|----------|--------|-------------|
+| DYN-01 | 120 hint-2 parameters (`dyn_range / threshold / auto / attack / release` x 24) in each `bandNN` group; no v1 parameter moves | must | complete | dynamic-eq W1 |
+| DYN-02 | Per-band detector on the band-filtered pre-EQ input, attack / release, absolute or Auto (relative) threshold, signed range; range 0 bit-identical to 0.11.0 | must | complete | dynamic-eq W2 |
+| DYN-03 | Click-free dynamic coefficients on every type / slope / placement; no NaN / denormal; 24 dynamic bands within the CPU budget | must | complete | dynamic-eq W2 / W3 |
+| DYN-04 | Inert on Low Cut / High Cut / Notch / Band Pass; type switches with dynamics active click-free; detector resets | must | complete | dynamic-eq W2 (Taylor calls) |
+| DYN-05 | Strip "Dynamics" row, display span + live curve + node ring; en / fr / zh; five UI gates and check-i18n green | must | complete | dynamic-eq W4 - W6 |
+| DYN-06 | `stateVersion` 2; v1 sessions and the 13 v1 factory presets load with dynamics off, audio SHA-equal to 0.11.0; 316 values round-trip | must | complete | dynamic-eq W1 / W7 |
+
 ## Acceptance Criteria Details
 
 ### FUNC-01: 24 on-demand bands
@@ -185,6 +198,15 @@ _Complete 2026-11-14 (`stages/2-dsp/VERIFICATION-2.3.md`): G7 as amended; residu
 - [x] pluginval strictness 10 passes for VST3 and AU
 - [x] `auval` passes
 
+### DYN-01 - DYN-06: Dynamic EQ (0.12.0)
+
+- DYN-01: `--dump-params` 316 rows; the v1 rows byte-equal to `tests/golden/params-v1.tsv` with the index dropped (L1v1); the first 196 AU IDs equal 0.11.0's (L3au); host text in units (HT1d).
+- DYN-02: DY-gc closed form within 0.1 dB (0.2 in the knee); DY-ta / DY-tr time constants within 10 %; DY-auto tau 2 s and frozen in silence; DY-0 range 0 memcmp-equal; their controls fail.
+- DYN-03: DY-k / DY-kerr local kappa on every type x slope x placement x rate; DY-nan; DY-a zero allocations; G10j <= 35 %, G10k <= 10 %, G10l <= G10a + 5 %.
+- DYN-04: DY-xg (disarm step), DY-xga (re-arm onset scored as detector motion, Taylor's call), DY-xp, DY-xe, DY-xr; DY-s sleep / wake.
+- DYN-05: E-dyn-* bench rows (ring, selection gap, static line, ghost, halo, live, off, auto, fps8 / fps24); G9 (b) live / span + control 7; check-i18n, fr / zh lint, check-ui-labels, boot-all-uis all 0; fr for the new keys awaits Taylor's read.
+- DYN-06: S6 / S6b / S1 (<= 8 ULP on skewed floats); XR-lid 16 / 16 and N1e `6274ff9b5b0e488a`; DY-fp: each v1 preset loaded over an armed state renders bit-identical to a fresh instance.
+
 ### COMPAT-02: Layouts, rates, platforms
 
 **Acceptance Criteria:**
@@ -215,7 +237,7 @@ _Complete 2026-11-14 (`stages/2-dsp/VERIFICATION-2.3.md`): G7 as amended; residu
 |---------|--------|----------------|
 | Linear phase mode | v1 concentrates on a flawless zero-latency engine | v1.1+ |
 | Natural phase mode | Same | v1.x+ |
-| Dynamic EQ | Static first; engine and state reserve room | v1.x |
+| Dynamic EQ: external sidechain, below-threshold (upward) mode, lookahead | Dynamic EQ itself shipped in 0.12.0 (DYN-01 - 06); these stay out | v1.x+ |
 | Surround layouts | Mono / stereo first | v1.x+ |
 | Brickwall slope | Beyond the 96 dB/oct essentials | v1.x+ |
 | EQ match, spectral dynamics, external-sidechain analyzer | Flagship-parity features, not essentials | v2 |
@@ -245,3 +267,5 @@ _Complete 2026-11-14 (`stages/2-dsp/VERIFICATION-2.3.md`): G7 as amended; residu
 *Phase 4.2 execute, 2026-11-16 (`stages/4-polish/SUMMARY-4.2.md`): FUNC-07, UI-05, PERF-02, COMPAT-02 and QUAL-01 complete on the binding battery (fresh rebuild, 0.11.0). Taylor's sitting all pass (Logic AU / Reaper VST3 mono + stereo, 13 presets kept, French read, comma kept); bank content gated (FC1 / FC2 / FP5m); `--g10` 5 / 0 first reading; Windows VST3 pluginval 10 green (CI run 44018086074). Shift-to-listen added at Taylor's request (E-listen42). Pending verify 4.2.*
 
 *Phase 4.2 verify, 2026-11-16 (`stages/4-polish/VERIFICATION-4.2.md`), Stage 4 closed: independent fresh-object battery all 28 steps rc 0 (render 186 / 0 default and `--long`, sessions 16 / 16 = 0.5.0, N1e `6274ff9b5b0e488a`, `--g10` 5 / 0 first reading G10a 3.081 % / G10b 5.652 %, bench ALL-PASS Release + Debug); verify mutants 12 / 12 caught. FUNC-07, UI-05, PERF-02, COMPAT-02, QUAL-01 confirmed complete. FUNC-01 (save / reload, preset recall) and FUNC-02 (type change click-free) closed on existing evidence. All 27 requirements complete.*
+
+*dynamic-eq execute W1 - W8, 2026-11-17 (`improvements/dynamic-eq/execute/PROGRESS.md`): DYN-01 - DYN-06 added and complete on the execute evidence, pending the Wave 9 binding battery and verify. Open: the De-ess preset's FC2d row (Taylor call on its threshold, PROGRESS "Waves 6-8").*

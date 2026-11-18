@@ -28,8 +28,9 @@
     parameter's convertTo0to1 (the O-GranulatorInstrument shape).
 
     WHAT A DEF NAMES. Only the bands it uses, from b01 in ascending frequency
-    so the chips read left to right. Everything else comes from the preset
-    manager's reset-to-defaults pass. A def never names output_gain or bypass
+    so the chips read left to right, and (since 0.12.0) a band's five dyn_
+    values only on a dynamic preset (De-ess, #14). Everything else comes
+    from the preset manager's reset-to-defaults pass. A def never names output_gain or bypass
     (feedback_presets_never_set_output_gain; the manager also excludes both),
     and no def carries a customState: presets hold no UI state.
 
@@ -95,6 +96,22 @@ namespace opeq::factory
         out.push_back ({ p + "q", q });
         if (hasSlope)           out.push_back ({ p + "slope", (float) slope });
         if (placement != stereo) out.push_back ({ p + "placement", (float) placement });
+    }
+
+    /** dynamic-eq (0.12.0): the five dyn_ parameters of one band, in
+        engineering units (dB, raw threshold dB, 0 / 1, ms, ms). With Auto on the
+        threshold is still written RAW: the band reads raw + 30 as the offset
+        from its average (ParamText "dB rel"), so -24 raw is +6 dB rel. */
+    inline void addDynamics (std::vector<Value>& out, int n, float rangeDb, float thresholdRawDb,
+                             bool autoThreshold, float attackMs, float releaseMs)
+    {
+        const auto p = "b" + juce::String (n).paddedLeft ('0', 2) + "_dyn_";
+
+        out.push_back ({ p + "range", rangeDb });
+        out.push_back ({ p + "threshold", thresholdRawDb });
+        out.push_back ({ p + "auto", autoThreshold ? 1.0f : 0.0f });
+        out.push_back ({ p + "attack", attackMs });
+        out.push_back ({ p + "release", releaseMs });
     }
 
    #if OPEQ_TEST_HOOKS
@@ -185,6 +202,15 @@ namespace opeq::factory
         { auto& v = preset ("L-R Pair Match");
           addBand (v, 1, bell,      180.0f,  -1.5f, 1.2f, s12, left);
           addBand (v, 2, highShelf, 6000.0f,  1.5f, 1.0f, s12, right); }
+
+        // 14. dynamic-eq (0.12.0, Taylor call C2): the one dynamic preset,
+        // appended so the 13 above stay byte-identical (FC1 pins them apart).
+        // A 0 dB Bell that only moves above threshold: range -8 dB, Auto
+        // threshold on at +6 dB rel (raw -24), attack 1 ms, release 80 ms,
+        // Stereo. Static it is flat, so Auto gain has nothing to correct.
+        { auto& v = preset ("De-ess");
+          addBand (v, 1, bell, 6500.0f, 0.0f, 2.0f, s12);
+          addDynamics (v, 1, -8.0f, -24.0f, true, 1.0f, 80.0f); }
 
        #if OPEQ_TEST_HOOKS
         if (auto& edit = testSpecEdit())

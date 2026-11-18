@@ -272,11 +272,11 @@ Add 4 page mutants (ring on unarmed, static composite with live present, row hid
 
 The bank hash changes, so the Factory/ refresh path rewrites the bank. The 13 existing presets stay byte-identical.
 **Verification:**
-- [ ] FC1 spec pin updated for #14 only.
-- [ ] FC2 invariant row for De-ess: a sibilant stimulus (noise burst at 6.5 kHz) is reduced by ≥ 4 dB at the band, and a quiet one by ≤ 0.5 dB.
-- [ ] PN1 name fit in en / fr / zh.
-- [ ] **DY-fp:** each of the 13 v1 presets applied *after* an armed state renders SHA-equal to the same preset on a fresh instance. If it fails, the validated apply is not resetting unspecified params (`pattern_preset_apply_needs_reset_to_defaults`). Fix it in the processor's apply hook, not in the shared module.
-- [ ] Real Factory/ holds 14 + sentinels and User/ is untouched.
+- [x] FC1 spec pin updated for #14 only (the 13 v1 keep `dc778e7b20220d2d`; the 14-preset table `4f935a15847fa4fe`).
+- [ ] **OPEN (Taylor call)** FC2 invariant row for De-ess (FC2d red at the planned settings: 1.17 dB on +15 dB bursts every 400 ms; 4.23 dB at one burst a second; voice alone 0 dB; PROGRESS "Waves 6–8"): a sibilant stimulus (noise burst at 6.5 kHz) is reduced by ≥ 4 dB at the band, and a quiet one by ≤ 0.5 dB.
+- [x] PN1 name fit in en / fr / zh (14 names).
+- [x] **DY-fp:** (13 / 13 bit-identical; control DY-fpn 13 / 13, 7 audio-eligible; no fix needed) each of the 13 v1 presets applied *after* an armed state renders SHA-equal to the same preset on a fresh instance. If it fails, the validated apply is not resetting unspecified params (`pattern_preset_apply_needs_reset_to_defaults`). Fix it in the processor's apply hook, not in the shared module.
+- [x] Real Factory/ holds 14 + sentinels and User/ is untouched (bank-hash `ccab6aabfc969e20`, 0.12.0; the 13 files byte-equal to 0.11.0 bar the version field; User/ still absent).
 **Dependencies:** W2, 6.1 (name strings) · **Effort:** Medium
 
 ---
@@ -288,6 +288,7 @@ The bank hash changes, so the Factory/ refresh path rewrites the bank. The 13 ex
 - `CMakeLists.txt` `OPEQ_VERSION 0.12.0`.
 - A `CHANGELOG.md` `## [0.12.0] - 2026-11-xx` entry: Added dynamics (five per-band params, detector, Auto, strip row, span / live curve / ring, De-ess). Notes cover the K-grid attack quantisation, Listen = detector key, Auto Gain static only, and v1 sessions unchanged. The heading uses the bracket form (`pattern_changelog_heading_must_be_bracket_form_and_partial_fix_is_worse`).
 - `.planning/REQUIREMENTS.md` gets DYN-01 … 06.
+**Verification:** [x] OPEQ_VERSION 0.12.0; CHANGELOG `## [0.12.0] - 2026-11-17` (extractor 28 lines, stops at 0.11.0); REQUIREMENTS DYN-01 … 06.
 **Dependencies:** W7 · **Effort:** Small
 
 ---

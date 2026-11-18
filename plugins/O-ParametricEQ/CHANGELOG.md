@@ -1,5 +1,34 @@
 # O-ParametricEQ Changelog
 
+## [0.12.0] - 2026-11-17
+
+Dynamic EQ on the Bell, Low Shelf, High Shelf and Tilt Shelf bands (improvement milestone dynamic-eq).
+
+### Added
+- Five new parameters per band, 120 in all, every one automatable: Range (−30 to +30 dB), Threshold (−60 to 0 dB), Auto threshold (on / off), Attack (0.1 to 500 ms) and Release (5 to 5000 ms). Above the threshold, the band's gain moves toward gain + range, dB for dB, through a 6 dB soft knee. A negative range cuts more as the level rises; a positive range boosts more. At range 0 the band is static.
+- The detector hears the band's own region of the input, before the equalizer, on the band's own placement. A Stereo band follows the louder of left and right. There is no lookahead, so the latency stays 0.
+- Auto threshold: the threshold follows the band's own average level (about 2 s), and Threshold reads relative to it, as "dB rel" in the strip and in the host. The average holds through silence. For the first half second after a band is armed it settles fast (0.1 s), so a new band is useful at once.
+- A second strip row, "Dynamics", under the band row: the Auto threshold toggle, Threshold, Range, Attack and Release, each lined up with the column above it. On Low Cut, High Cut, Notch and Band Pass the row is shown hatched and disabled, not hidden.
+- The display shows a dynamic band's reach and its motion: a shaded span from the static curve to gain + range, and the live curve at 60 Hz with a thin line of the static curve under it. A dynamic band's node gets a ring (solid while the band moves, dashed while idle), drawn above the listen halo and set further out on the selected node. A small hollow node marks the live gain, and the readout adds the live offset ("−5.2 dB dyn").
+- Factory preset "De-ess" (#14): a 0 dB Bell at 6.5 kHz, Q 2, with range −8 dB, Auto threshold at +6 dB rel, attack 1 ms and release 80 ms. The 13 existing presets are unchanged.
+- English, French and Chinese text for the new controls. The suite glossaries gained Dynamics, Range and Auto threshold.
+
+### Changed
+- An edit never jumps the dynamic gain. Changing range, threshold, Auto, placement or Gain scale, or arming or disarming a band, moves it over 5 ms. The detector's own attack and release are not smoothed.
+- Listen still plays the band's region without its gain. On a dynamic band, that is what the detector hears. The Threshold tooltip says so.
+- Auto gain compensates the static curve only. The dynamic motion is not compensated, so the output does not pump.
+- Gain scale scales the range along with the gain.
+- Loading any preset returns every band's dynamics to their defaults, except what the preset sets.
+- Sessions and presets from 0.11.0 and earlier load with every range at 0: their audio is bit-identical to 0.11.0. The saved state is version 2, and 0.11.0 keeps the new values through its own save.
+
+### Known in this build
+- The dynamic gain moves on the band's control grid (16, 32 or 64 samples, by sample rate), so it follows the detector 0.33 to 0.67 ms late at 48 kHz. Attack times below about 1 ms are rounded to that grid.
+- With an attack shorter than the release, the detector reads a steady tone about 2.3 dB above its RMS level, so on tones the threshold acts about 2.3 dB lower than it reads. Auto threshold uses the same detector for its average, so a relative threshold is not shifted by it.
+- A band that is re-enabled, un-bypassed or switched back to a gain type starts its detector from rest.
+- De-ess on dense sibilance: Auto threshold learns the sibilance itself. With a burst every 400 ms at +15 dB over the voice in that band, the band is cut by about 1.2 dB; with one burst a second, by about 4.2 dB. Whether the preset's threshold should be lower is an open call.
+- The French for the new controls is not yet marked as reviewed. The Chinese stays a machine draft.
+- Range and threshold edits on low tones are a 5 ms move. Listen for it when you automate them on bass.
+
 ## [0.11.0] - 2026-11-16
 
 Stage 4, Phase 4.2 (polish validate). The hands-on pass in Logic and Reaper.

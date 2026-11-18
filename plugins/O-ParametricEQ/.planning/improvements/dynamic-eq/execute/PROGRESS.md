@@ -802,3 +802,78 @@ Repeated `--onlyfps` Release runs (lockstate 0 throughout, 6 + 6 alternated):
 
 Debug `--live`: ALL-PASS, **0 assertions, 0 leak lines** (E-dyn-fps8 17 / 18, E-dyn-fps24 17 / 25). Evidence: `w5b/bench/`, `w5b/bench-run-2.log`, `w5b/mut-XD*.log`. PLAN 5.3 ticked.
 
+
+## Waves 6–8
+
+Run 2026-11-17 on HEAD `80f6ad18`. Wave 9 (binding battery) not run; nothing installed. Evidence: `execute/w6/` (fps8 runs, gates, screens, widths), `execute/w7/` (battery, rows, Factory/ snapshots, bench).
+
+### E-dyn-fps8 bench fix (before W6)
+
+- Which band: the emit log's band set read `[4, 5, 6, 7, 8, 10, 11]` (0-based): **b10** (High Shelf 6 kHz, 48 dB/oct, range −6) was missing. Its key (a high-pass at 6 kHz) reads the broadband noise ~24 dB over the −45 threshold at every LFO phase, so its offset sat pinned at −6 (live span 0.0 dB).
+- Fix (bench only): b10's threshold −45 → **−24 dB** (per-band threshold column in `fpsScene`). The emit hook now records every band's `getBandDynLiveDb` at each emit; the row reports `bandsSeen` and `liveSpanDb`.
+- **Liveness tightened:** E-dyn-fps8 now requires all 8 bands re-sent AND every live offset spanning ≥ 0.5 dB over the drag (b12 is the dragged band, so re-sent alone could not prove it moved). E-dyn-fps24 unchanged (≥ 23).
+- Control: the old scene fails the new check (b10 span 0.0 dB, 7 moving; `w6/fps8/control-old-scene.json`).
+- Release `--onlyfps`, lockstate 0 before / after each: 5 / 5 runs E-dyn-fps8 **rAF 17 / 18 – 19 ms** (line 17.5 / 25), draw 3 / 4, **8 / 8 moving** (spans 6.0, 5.6, 6.2, 1.9 – 2.1, 5.7 – 5.9, 6.0, 6.0 – 6.2, 3.1 – 3.3 dB). E-dyn-fps24 20 – 22 / 26 – 28 ms (bound 24 / 32), all PASS.
+
+### Task 6.1: i18n
+
+- **Glossaries first** (suite files, committed with W6): `scripts/i18n-fr-glossary.js` + `dynamics` → dynamique, `range` → plage (ambitus kept as accepted: O-GrainScatter's pitch range), `auto threshold` → seuil auto, `db rel` / `{db} db dyn` kept as written. `scripts/i18n-zh-glossary.js` + `dynamics` 动态, `range` 范围, `auto threshold` 自动阈值; `rel` / `dyn` added to SAME_AS_EN (the host prints the same ASCII "dB rel"; 相对 does not fit the 72 px field). threshold / attack / release were already settled. Repo-wide fr / zh lints 0 / 49 after the edit.
+- **en:** no new keys needed. The five tips double as captions and aria (`data-i18n-aria`); `label.dynamics`, `unit.dbRel`, `label.readoutDyn` (setLabel token + `data-i18n-vars`, W5). The ghost node and the static line are canvas only (no aria / tooltip).
+- **fr:** Claude's W5 drafts revised (dyn-auto no longer repeats "le seuil"; dyn-threshold "lorsque le seuil auto est activé", "la zone propre à cette bande, prise à l'entrée"; dyn-range "L'étendue du déplacement …, la bande coupe davantage à mesure que …"; dyn-release "lâche prise"). **`reviewed: false` on these 8 keys only**, for Taylor's read in the hands-on; every other fr row is still `true`.
+- **zh:** bodies written at `'mt'` (were English). Release caption 释放 → **释音** (the glossary root, 24 corpus uses). `unit.dbRel` / `label.readoutDyn` `sameAsEn`.
+- **States:** three appended LAST to `tests/i18n-states.json` (Bell + dyn, Auto on, Notch gainless), each setting every toggle it needs. check-ui-labels reports "default + 8". This plugin's gate has **no state-count pin** (SUMMARY-3.1), so there was none to bump.
+- **Overrides:** `gen-overrides.py` now expects 316 / Float 170 / Bool 74 / Choice 72 and writes **96 skewed sliders** (freq, q, dyn_attack, dyn_release; skews 0.162229 / 0.198892 checked against parameter-spec). Its text cross-check was made precision-aware: the W1 `.planning/params.tsv` carries the 4.1 host text ("30.0 kHz", "0.03"), which the old exact parse rejected 72 times. Two runs byte-identical.
+- **Gates (`w6/gates/`):** check-i18n ALL CHECKS PASS (49); fr-lint `--strict` CLEAN (plugin and repo 0 / 49); zh-lint 0 findings (plugin and repo); check-ui-labels ALL CHECKS PASSED (8 states); boot-all-uis `--strict-tips` rc 0 (aria 34, i18n 37, as W5); PN1 PASS.
+- **Screens (`w6/screens/`, `w5/tools/shoot.js`):** 800 × 500 and 960 × 600 × en / fr / zh × gain / gainless / Auto / none: overflow 0 in 24 / 24, document extent = viewport, 0 page errors; looked at (fr 800 Auto, zh 800 gain, fr 960 gainless, zh 960 Auto, fr 800 full page). **Widths (`w6/tools/widths.js`, worst values: −30.0 dB rel, 0.10 ms, 5000 ms):** least slack 5.2 px (en "Threshold" caption, 72 px column at 800); fr "Relâchement" 82.0 / 88 px, "Attaque" 50.2 / 56; the fields ≥ 9.6 px. zh is never the widest. No width concern.
+
+### Task 7.1: De-ess (#14)
+
+- `FactoryPresets.h`: `addDynamics()` (engineering units through `convertTo0to1`, raw threshold), De-ess appended last: Bell 6.5 kHz Q 2 0 dB; range −8, Auto on, threshold −24 raw (+6 rel), attack 1 ms, release 80 ms, Stereo. No output gain.
+- Harness: `kFactoryCount` 14 in FP1 / FP1o / FP2 / FP5 / FP5k / FP5r / FP5i / FC2. **FC1** pins the 13 v1 presets apart (still `dc778e7b20220d2d`) and the full table (`4f935a15847fa4fe`), De-ess last. **FC2** + De-ess structure (one 0 dB Bell 5 – 9 kHz, range < 0, Auto on, attack ≤ 2 ms) and "no other def names a `_dyn_` id". FP5r scores De-ess's static half (the G9 config carries v1 values only); noted in the label.
+- **DY-fp PASS 13 / 13**: each v1 preset loaded over an armed, moving state (24 gain-typed bands, range −12, 22 – 24 offsets moving) renders bit-identical to a fresh instance, every parameter equal. **DY-fpn** control 13 / 13 (audio differs on all 7 presets with a gain-type band). No processor fix needed: the validated apply already resets the 120 dyn params (FP4's 314 resets).
+- **PN1** 14 names (EXPECTED 14), PASS en / fr / zh.
+- **Real Factory/** (refreshed by `O-ParametricEQ-param-dump` after the version bump): 14 json + `.bank-hash` `ccab6aabfc969e20` + `.factory-version` 0.12.0; the 13 v1 files are byte-equal to 0.11.0's apart from the `"version"` field; `User/` still absent (it did not exist before). `w7/factory-*.txt`.
+
+### Open: FC2d, the De-ess acoustic row (Taylor call)
+
+Kept strict and red; nothing retuned. Stimulus fixed before the first run: pink "voice" rms 0.05, 80 ms band-noise bursts (6.5 kHz, Q 2) every 400 ms at **+15 dB** over the voice's own level in that band; scored over the bursts after 4 s with an RBJ band-pass (6.5 kHz, Q 2, re-stated).
+
+| Case | Band reduction | Offset mean in bursts | Auto avg at 8 s |
+|---|---|---|---|
+| **sibilant, every 400 ms, +15 (gated ≥ 4)** | **1.17 dB FAIL** | −1.54 | −21.2 dB |
+| voice alone (gated ≤ 0.5) | 0.00 dB PASS | 0 | −28.65 |
+| control FC2dn (range 0) | 0.00 dB (fails 4, as designed) | — | — |
+| every 400 ms, +10 / +20 | 0.50 / 1.64 | −0.65 / −2.17 | −24.6 / −16.9 |
+| every 1000 ms, +10 / +15 / +20 | 1.70 / **4.23** / 5.90 | −2.21 / −5.65 / −7.99 | −27.3 / −26.2 / −24.6 |
+| what-if +3 dB rel, 400 ms +15 | 3.14; voice alone 0.003 | −4.22 | |
+| what-if 0 dB rel, 400 ms +15 | 5.22; voice alone 0.48 | −7.17 | |
+
+Mechanism: Auto threshold's 2 s average is formed from the same detector, so dense sibilance raises it (−28.65 → −21.2 dB at 400 ms / +15: +7.5 dB), and +6 rel then sits above most of the bursts. At one burst a second the planned settings meet FC2 (4.23 dB). The W2 follower bias (+2.3 dB on tones) does not explain it: the relative threshold carries the bias on both sides. Options: (a) threshold 0 dB rel (raw −30, the Auto default): 5.2 dB / 0.48 dB, both limits met but the quiet side by 0.02 dB; (b) +3 rel: 3.1 dB, misses; (c) keep +6 rel and gate FC2d on sparse sibilance (1 s period: 4.23 dB); (d) Auto off at an absolute threshold (level-dependent). Recommendation: (a), re-measured with FC2d's quiet side and FP5k before the pin moves.
+
+### Task 8.1
+
+- `CMakeLists.txt` OPEQ_VERSION **0.12.0**.
+- `CHANGELOG.md` `## [0.12.0] - 2026-11-17` (bracket form; the release extractor yields 28 lines and stops at 0.11.0): the five params, detector, Auto (with the fast start), the strip row, span / live curve / static line / ring / ghost / readout, De-ess, i18n; Taylor's calls (5 ms edit slew, auto fast-start, Listen = detector key, Auto Gain static only, K-grid attack, v1 sessions unchanged, the visual polish); known: follower bias, re-arm from rest, De-ess on dense sibilance (FC2d), fr unreviewed, low-tone edit moves.
+- `.planning/REQUIREMENTS.md`: DYN table (DYN-01 … 06, complete on execute evidence, pending W9 / verify), acceptance details, the out-of-scope row narrowed to sidechain / upward / lookahead, and a dated note naming FC2d.
+
+### Gates after W7 + W8 (fresh objects, `w7/`)
+
+| Check | Result |
+|---|---|
+| render default | **232 PASS / 1 FAIL** (229 + FC2d, FC2dn, DY-fp, DY-fpn; FAIL = FC2d) |
+| render `--long` | **232 / 1**, the same |
+| designer | 150 / 0 / 18 |
+| I1 | `sessions.sha` byte-identical to `w5b/`; sessions 16 / 16 vs 0.5.0; XR-lid PASS; V1 PASS; N1e HASH `6274ff9b5b0e488a`; params dump = golden |
+| G9 (b) | PASS |
+| UI gates + PN1 (`w7/gates/`) | all rc 0, as W6; PN1 14 names |
+| editor bench Release (`w7/rel-2.json`) | 3.3 / 4.1 / 4.2 / 5.3 **ALL-PASS**; E-fps 17 / 18 ms (draw 8 / 9); E-dyn-fps8 17 / 18, 8 / 8 moving; E-dyn-fps24 17 / 23 |
+| editor bench Debug `--live` (`w7/dbg.json`) | 3.3 / 4.1 / 4.2 / 5.3 ALL-PASS; **0 assertions, 0 leak lines** |
+| lockstate | 0 before and after every run |
+
+Bench notes:
+- The bench's fake-home check pinned **13** factory files and `_Exit (3)`ed on 14, so the first `run-all.sh` after W7 printed ALL-PASS from the STALE W5b JSONs (exit 3 on both lines was the tell). Fixed in `Main.cpp` (14, De-ess.json present); the stale results were deleted before the rerun. Lesson: run-all's verdicts read whatever JSON is in `results/`; check the exit codes.
+- The first real Release run (`w7/rel-1.json`) failed E-preset / timeouts / E-eq-init (painted = engine 247 / 252): 12 JS timeouts in a row from `geom:j0` at the start of cycle 0's preset section, then normal. Debug passed the same rows in the same run-all, and a Release rerun (`rel-2`) is ALL-PASS: read as a one-off page stall, not a regression. Kept as evidence.
+
+### Status
+
+W6, W7 (except FC2d) and W8 done; PLAN 6.1 / 7.1 (FC2 box open) / 8.1 ticked. **Open for Taylor:** FC2d (De-ess threshold, above). Wave 9 not started.

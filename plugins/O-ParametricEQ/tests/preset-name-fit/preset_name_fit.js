@@ -24,7 +24,7 @@
     O-GranulatorInstrument tests/preset_name_fit.js, which has a menu this
     plugin does not)
 
-    The factory preset names (13; PARSED from Source/FactoryPresets.h, so a
+    The factory preset names (14 since 0.12.0; PARSED from Source/FactoryPresets.h, so a
     renamed preset is re-checked) must fit the preset bar's name box,
     #preset-name (flex: 1, nowrap + ellipsis), at the SMALLEST window,
     800 x 500, in en / fr / zh-Hans: scrollWidth <= clientWidth for every
@@ -47,7 +47,7 @@ const pluginRoot = path.resolve(__dirname, '..', '..');
 const repoRoot   = path.resolve(pluginRoot, '..', '..');
 const S = require(path.join(repoRoot, 'scripts', 'serve-ui.js'));
 
-const EXPECTED = 13;
+const EXPECTED = 14;   // 13 + De-ess (dynamic-eq, 0.12.0)
 
 // Every name a def is declared with: preset ("<name>") in factoryPresetSpecs().
 function presetNames() {
