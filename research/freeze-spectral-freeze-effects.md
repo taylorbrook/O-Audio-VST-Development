@@ -1,7 +1,8 @@
 ---
 title: "Freeze & Spectral Freeze Effects"
 created: 2026-03-07
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Complete technical reference for audio freeze effects in plugins, covering spectral freeze via FFT phase vocoder, buffer capture and loop, granular freeze, time-domain crossfade freeze, and JUCE implementation with real-time performance considerations."
 domain: dsp
 type: research
@@ -17,6 +18,8 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
+plugins: [O-Freeze]
+status: current
 ---
 
 # Freeze & Spectral Freeze Effects
@@ -844,6 +847,7 @@ private:
 
 ### 11.1 Using juce::dsp::FFT
 
+> **Corrected 2026-11-18** — the helper called `setLatencySamples()`, which only an `AudioProcessor` has; it now returns its latency and the processor in 12.1 reports it. See [rt-setlatency-outside-processor](juce8-realtime-safety-traps.md#rt-setlatency-outside-processor).
 ```cpp
 class JUCESpectralFreeze
 {
@@ -856,20 +860,24 @@ public:
     {
         sr = sampleRate;
         fifo.fill(0.0f);
-        fifoIndex = 0;
+        fifoWritePos = 0;
+        hopCounter = 0;
         outputAccumulator.fill(0.0f);
         outputReadIndex = 0;
-
-        setLatencySamples(FFTSize); // Report latency to host
     }
+
+    // The processor reports this (12.1). pushSample() runs before popSample(),
+    // so frame sample i is read FFTSize - 1 samples after it arrived.
+    int getLatencyInSamples() const noexcept { return FFTSize - 1; }
 
     void pushSample(float sample)
     {
-        fifo[fifoIndex++] = sample;
+        fifo[fifoWritePos] = sample;
+        fifoWritePos = (fifoWritePos + 1) % FFTSize;   // ring of the last FFTSize samples
 
-        if (fifoIndex >= HopSize)
+        if (++hopCounter >= HopSize)
         {
-            fifoIndex = 0;
+            hopCounter = 0;
             processFFTFrame();
         }
     }
@@ -891,7 +899,8 @@ private:
     std::array<float, FFTSize / 2 + 1> storedPhases{};
     std::array<float, FFTSize / 2 + 1> phaseAdvance{};
 
-    int fifoIndex = 0;
+    int fifoWritePos = 0;
+    int hopCounter = 0;
     int outputReadIndex = 0;
     double sr = 44100.0;
     bool frozen = false;
@@ -903,7 +912,7 @@ private:
         {
             float window = 0.5f * (1.0f - std::cos(2.0f * juce::MathConstants<float>::pi
                                                     * (float)i / (float)FFTSize));
-            int fifoIdx = (fifoIndex + i) % FFTSize;
+            int fifoIdx = (fifoWritePos + i) % FFTSize;   // oldest sample first
             fftData[i] = fifo[fifoIdx] * window;
             fftData[i + FFTSize] = 0.0f;
         }
@@ -974,7 +983,7 @@ public:
 
         transition.prepare(sampleRate, 50.0f);
 
-        setLatencySamples(JUCESpectralFreeze::FFTSize);
+        setLatencySamples(spectralFreeze[0].getLatencyInSamples());
     }
 
     void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
@@ -1009,8 +1018,8 @@ private:
 ### 13.1 FFT Performance
 
 - Use power-of-2 FFT sizes for optimal performance
-- JUCE's FFT uses vDSP (macOS) or FFTW-style implementations
-- 2048-point FFT at 44.1 kHz takes ~0.1 ms per frame
+- JUCE's FFT runs vDSP on macOS and iOS (`AppleFFT`) and its own `FFTFallback` elsewhere, unless FFTW, Intel MKL or IPP is enabled (`modules/juce_dsp/frequency/juce_FFT.cpp`, JUCE 8.0.15)
+- 2048-point FFT at 44.1 kHz takes ~0.1 ms per frame [UNVERIFIED]
 
 ### 13.2 Memory Considerations
 
@@ -1054,7 +1063,7 @@ void prepareToPlay(double sampleRate, int samplesPerBlock) override
 
 ### Software References
 - `juce::dsp::FFT` for FFT computation
-- `juce::dsp::Oversampling` for quality enhancement
+- `juce::dsp::Oversampling` for quality enhancement; process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk))
 - Paulstretch: Open-source extreme time-stretch/freeze algorithm (Nasca Octavian Paul)
 
 ### Commercial References
