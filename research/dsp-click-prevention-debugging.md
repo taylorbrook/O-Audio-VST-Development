@@ -1,8 +1,8 @@
 ---
 title: "DSP Click Prevention and Debugging Guide"
 created: 2026-02-04
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Reference for understanding, preventing, and debugging audio clicks and pops in JUCE audio plugins, covering signal discontinuities, buffer boundary issues, parameter smoothing, and JUCE-specific patterns with diagnostic techniques."
 domain: dsp
 type: research
@@ -17,7 +17,7 @@ keywords:
   - juce-dsp
 stages: [1, 2, 3, 4]
 agents: [dsp, build]
-status: needs-fix
+status: current
 ---
 
 # DSP Click Prevention and Debugging Guide
@@ -245,9 +245,9 @@ For click-free reconstruction, window must satisfy COLA (Constant Overlap-Add):
 
 | Window | 50% Overlap | 75% Overlap |
 |--------|-------------|-------------|
-| Hann | Yes (sum=1) | Yes (sum=1.5) |
+| Hann | Yes (sum=1) | Yes (sum=2) |
 | Hamming | Approximate | Approximate |
-| Triangular | Yes (sum=1) | No |
+| Triangular | Yes (sum=1) | Yes (sum=2) |
 
 ```cpp
 // Hann window creation in JUCE
@@ -291,6 +291,8 @@ class MyProcessor : public AudioProcessor {
     }
 };
 ```
+
+`SmoothedValue::reset()` does not clear a NaN: it copies the target into the current value, so a NaN target survives a re-prepare until a finite value is restored with `setCurrentAndTargetValue()`. See [rt-smoothedvalue-reset-nan](juce8-realtime-safety-traps.md#rt-smoothedvalue-reset-nan).
 
 #### Smoothing Type Selection
 
@@ -338,7 +340,7 @@ private:
 
 | Smoothing Time | Coefficient (a) at 44.1kHz |
 |----------------|---------------------------|
-| 1 ms | 0.8607 |
+| 1 ms | 0.8672 |
 | 5 ms | 0.9718 |
 | 10 ms | 0.9858 |
 | 20 ms | 0.9929 |
@@ -355,6 +357,7 @@ private:
 
 #### Proper prepareToPlay() Initialization
 
+<!-- research-lint: allow setlatency-outside-processor reason="prepareToPlay() override is an AudioProcessor member, so setLatencySamples() is called on the processor; the enclosing-class check reads an earlier helper class (27 WR-01 false warn)" -->
 ```cpp
 void prepareToPlay(double sampleRate, int samplesPerBlock) override {
     currentSampleRate = sampleRate;
@@ -539,6 +542,8 @@ public:
 };
 ```
 
+Host bypass is a separate path: with no bypass parameter, JUCE's base-class bypass passes a sidechain that is the main input bus straight to the output, so a plugin whose only input is a sidechain overrides `processBlockBypassed()` to clear every channel. See [host-bypass-sidechain-leak](host-format-quirks.md#host-bypass-sidechain-leak).
+
 #### Output Limiting/Protection
 
 ```cpp
@@ -603,7 +608,7 @@ public:
 };
 ```
 
-**WARNING:** There's a known issue where `juce::dsp::Gain` may allocate memory when channels > 1. Verify in your profiler or use SmoothedValue instead for critical paths.
+**Allocation:** in JUCE 8.0.15, `juce::dsp::Gain::process()` (`modules/juce_dsp/widgets/juce_Gain.h`) makes no heap allocation. With more than one channel it builds the per-sample gain ramp in a stack buffer from `alloca`, `numSamples * sizeof (FloatType)` bytes per call, so a very large host block means a large stack frame; with one channel it multiplies sample by sample with no buffer.
 
 ### Safe Parameter Access in processBlock
 
@@ -669,6 +674,7 @@ Before every processBlock operation, verify:
 class ClickDetector {
     float lastSample = 0.0f;
     int clickCount = 0;
+    juce::int64 sampleCount = 0;
     float threshold = 0.1f;  // Adjust based on signal level
 
 public:
@@ -680,6 +686,7 @@ public:
                 " at sample " + String(sampleCount));
         }
         lastSample = sample;
+        ++sampleCount;
     }
 };
 ```
