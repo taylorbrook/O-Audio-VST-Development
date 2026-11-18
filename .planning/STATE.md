@@ -4,16 +4,16 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 26
 current_phase_name: Index & Discovery Repair
-status: verifying
+status: executing
 stopped_at: Completed 26-07-PLAN.md
-last_updated: "2026-11-17T22:01:36.259Z"
+last_updated: "2026-11-18T00:12:19.262Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 26 execution started
-state_head: 65bca981a54fe8ff29c33cb29309272b56dad123
+state_head: 810e8f0cc97b6b78ea79a667dbfff5a4dd43d8d0
 progress:
   total_phases: 8
   completed_phases: 0
-  total_plans: 7
+  total_plans: 8
   completed_plans: 7
   percent: 0
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 
 ## Current Position
 
-Phase: 26 (Index & Discovery Repair) — EXECUTING
+Phase: 26 (Index & Discovery Repair) — READY TO EXECUTE
 Plan: 7 of 7
-Status: Phase complete — ready for verification
+Status: Ready to execute
 Last activity: 2026-11-17 — Phase 26 execution started
 
 Progress: [░░░░░░░░░░] 0% (v1.6: 0/8 phases)
