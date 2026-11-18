@@ -28,6 +28,10 @@ status: current
 - `Oversampling::getLatencyInSamples()` is fractional (59.5 at 4x steep FIR): round it explicitly and compensate the dry path with the exact value. See [rt-latency-int-cast](#rt-latency-int-cast).
 - An oversampler is sized for the prepared block; split a longer host block into pieces no larger than that size. See [rt-oversampler-no-chunk](#rt-oversampler-no-chunk).
 - A default-constructed `DryWetMixer` ignores `setWetLatency()`; construct it with its maximum wet latency. See [rt-drywet-default-ctor](#rt-drywet-default-ctor).
+- A default-constructed `IIR::Filter` is first-order; seed real second-order coefficients before `prepare()`, or the first biquad allocates on the audio thread. See [rt-iir-default-ctor](#rt-iir-default-ctor).
+- `Coefficients::make*()` heap-allocates; build coefficients on the host thread, or assign `ArrayCoefficients::make*()` in place. See [rt-coeffs-make-rt](#rt-coeffs-make-rt).
+- The stock JUCE synthesiser allocates on every voice steal; use the shipped allocation-free port. See [rt-stock-synthesiser](#rt-stock-synthesiser).
+- `SmoothedValue::reset()` copies the target into the current value, so a NaN target survives a re-prepare; restore a finite value with `setCurrentAndTargetValue()`. See [rt-smoothedvalue-reset-nan](#rt-smoothedvalue-reset-nan).
 
 ## How this hub is verified
 
@@ -44,7 +48,6 @@ status: current
 **Symptom:** the processor does not compile: `error: only virtual member functions can be marked 'override'` (the Wrong snippet below, built against JUCE 8.0.15 as a negative control). Without the `override` keyword the method compiles and silently hides the base member, and the host keeps reading the base value.
 
 **Wrong:**
-
 <!-- research-lint: allow latency-override reason="quoted anti-pattern" -->
 ```cpp
 class LatentProcessor : public juce::AudioProcessor
@@ -55,7 +58,6 @@ public:
 ```
 
 **Right:** Compiled against JUCE 8.0.15, 2026-11-18.
-
 ```cpp
 class LatentProcessor : public juce::AudioProcessor
 {
@@ -76,7 +78,6 @@ private:
 **Detection gate:** the compiler, for the `override` form (Symptom above). The hidden-member form compiles; the lint rule below catches it in docs, and no repo gate catches it in plugin source [UNVERIFIED].
 
 **Applies to:**
-
 As of `44edf18a` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: no C++ source declares its own `getLatencySamples()` (the rule's declaration patterns have no hit), so there is no table.
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
@@ -91,7 +92,6 @@ The lint does not check this matrix; Phase 33's coverage audit is the next refre
 **Symptom:** `setLatencySamples()` is a member of `juce::AudioProcessor`, so a helper class that calls it does not compile: `error: use of undeclared identifier 'setLatencySamples'` (the Wrong snippet below, built against JUCE 8.0.15 as a second negative control). In a doc the same snippet reads as if the helper reports its own latency.
 
 **Wrong:**
-
 <!-- research-lint: allow setlatency-outside-processor reason="quoted anti-pattern" -->
 ```cpp
 struct TruePeakLimiter
@@ -101,7 +101,6 @@ struct TruePeakLimiter
 ```
 
 **Right:** Compiled against JUCE 8.0.15, 2026-11-18.
-
 ```cpp
 struct LookAhead   // helper: computes the latency, cannot report it
 {
@@ -129,7 +128,6 @@ private:
 **Detection gate:** the compiler, for an unqualified call in a helper (Symptom above). The lint rule below catches it in docs.
 
 **Applies to:**
-
 As of `44edf18a` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: every `setLatencySamples()` call with an argument sits in a processor's `PluginProcessor.cpp`, and no helper class calls it. The rows are the owners whose voice helper returns its oversampler latency to the processor, which reports it.
 
 | Plugin / module | Status | Fixed in | Evidence |
@@ -151,7 +149,6 @@ The lint does not check this matrix; Phase 33's coverage audit is the next refre
 **Symptom:** the reported latency is short by a fraction of a sample and a dry path delayed by that integer sits early, so a dry/wet sum loses high end (memory: `critical_juce_oversampling_4x_fir_latency_is_fractional`). Measured in the harness on 2026-11-18: `getLatencyInSamples()` returns 49.0 at 2x and 59.5 at 4x for the steep half-band FIR, 3.1373 at 2x and 4.4327 at 4x for the max-quality polyphase IIR, and 61.0 at 4x steep FIR with `useIntegerLatency` set. A cast to int turns 59.5 into 59.
 
 **Wrong:**
-
 <!-- research-lint: allow latency-int-cast reason="quoted anti-pattern" -->
 ```cpp
 class OversampledProcessor : public juce::AudioProcessor
@@ -166,7 +163,6 @@ class OversampledProcessor : public juce::AudioProcessor
 ```
 
 **Right:** Compiled against JUCE 8.0.15, 2026-11-18. The harness printed a reported latency of 60 for this processor.
-
 ```cpp
 class OversampledProcessor : public juce::AudioProcessor
 {
@@ -195,7 +191,6 @@ private:
 **Detection gate:** a 50 % dry/wet sweep at the highest oversampling setting: the sum must be flat to the top octave (memory: `critical_juce_oversampling_4x_fir_latency_is_fractional`). The lint rule below catches the cast in docs.
 
 **Applies to:**
-
 As of `ced260e6` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners that turn a JUCE oversampler's `getLatencyInSamples()` into a reported integer. `open` truncates with a cast; `fixed` rounds explicitly.
 
 | Plugin / module | Status | Fixed in | Evidence |
@@ -223,7 +218,6 @@ The lint does not check this matrix; Phase 33's coverage audit is the next refre
 **Symptom:** a host block longer than the size given to `prepareToPlay()` (an offline bounce, some hosts' first block) makes a Release build write past the oversampler's stage buffers: a crash or corrupted audio, with no assert outside Debug (memory: `pattern_oversampler_overruns_on_oversized_host_block`).
 
 **Wrong:**
-
 <!-- research-lint: allow oversampler-no-chunk reason="quoted anti-pattern" -->
 ```cpp
 void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
@@ -236,7 +230,6 @@ void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
 ```
 
 **Right:** Compiled against JUCE 8.0.15, 2026-11-18. The harness prepared it for 256 samples and fed it one 1024-sample block without fault.
-
 ```cpp
 class ChunkedProcessor : public juce::AudioProcessor
 {
@@ -279,7 +272,6 @@ private:
 **Detection gate:** a fresh instance prepared at 256 samples and fed one 1024-sample block must not crash and must match four 256-sample blocks (memory: `pattern_oversampler_overruns_on_oversized_host_block`). The lint rule below catches unsplit calls in docs.
 
 **Applies to:**
-
 As of `ced260e6` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners that call `processSamplesUp`. For a voice-owned oversampler the split must happen around the synthesiser's render call.
 
 | Plugin / module | Status | Fixed in | Evidence |
@@ -305,7 +297,6 @@ The lint does not check this matrix; Phase 33's coverage audit is the next refre
 **Symptom:** the dry path is not delayed, so dry and wet arrive out of time and the mix combs (memory: `critical_default_drywetmixer_ignores_setwetlatency`). Measured in the harness on 2026-11-18: with a wet latency of 10 and a fully dry mix, a dry impulse comes out at sample 0 from a default-constructed mixer and at sample 10 from a sized one. Nothing asserts.
 
 **Wrong:**
-
 <!-- research-lint: allow drywet-default-ctor reason="quoted anti-pattern" -->
 ```cpp
 juce::dsp::DryWetMixer<float> mixer;   // maximum wet latency 0
@@ -318,7 +309,6 @@ void prepare (const juce::dsp::ProcessSpec& spec, float wetLatencySamples)
 ```
 
 **Right:** Compiled against JUCE 8.0.15, 2026-11-18. This is the sized mixer from the measurement above.
-
 ```cpp
 struct LatentWetPath
 {
@@ -341,7 +331,6 @@ struct LatentWetPath
 **Detection gate:** a 50 % mix tone sweep: the response must be flat and the phase delay must equal the fully wet delay (memory: `critical_default_drywetmixer_ignores_setwetlatency`). The lint rule below catches the declaration in docs.
 
 **Applies to:**
-
 As of `ced260e6` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners whose mixer is given a wet latency with `setWetLatency()`, plus O-Prism, which replaced its mixer. Owners that never call `setWetLatency()` have no wet latency to align, and the trap does not apply to them.
 
 | Plugin / module | Status | Fixed in | Evidence |
@@ -352,10 +341,247 @@ As of `ced260e6` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`:
 | O-Prism | fixed | 1.30.1 | `plugins/O-Prism/Source/dsp/DistortionProcessor.cpp` (grep `dryIntegerDelay`) |
 | O-Strata | open | unrecorded | `plugins/O-Strata/Source/dsp/DistortionProcessor.cpp` (grep `dryWetMixer.setWetLatency`) |
 
-O-Marimba passes its convolution's latency, which its own comment in `plugins/O-Marimba/Source/BodyResonance.h` (grep `WR-10`) says is 0 today, so the defect is latent until that latency becomes non-zero.
+O-Marimba passes its convolution's latency, which its own comment in `plugins/O-Marimba/Source/BodyResonance.cpp` (grep `WR-10`) says is 0 today, so the defect is latent until that latency becomes non-zero.
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
 
 **Lint rule:** `drywet-default-ctor` (error): a `DryWetMixer<...>` declaration with no constructor argument, or with empty braces.
 
 **Memory:** `critical_default_drywetmixer_ignores_setwetlatency`.
+
+<a id="rt-iir-default-ctor"></a>
+### A default-constructed IIR filter is first-order
+
+**Symptom:** the first biquad assignment changes the filter's order, and the next processed sample re-sizes the filter state with a heap allocation on the audio thread (memory: `critical_iir_filter_default_ctor_is_first_order`). Measured in the harness on 2026-11-18: a default filter reports order 1 and order 2 after one `ArrayCoefficients::makeLowPass` assignment. Using `ArrayCoefficients` does not prevent this allocation.
+
+**Wrong:**
+<!-- research-lint: allow iir-default-ctor reason="quoted anti-pattern" -->
+```cpp
+juce::dsp::IIR::Filter<float> lowpass;   // coefficients (1, 0, 1, 0): first-order
+
+void prepare (const juce::dsp::ProcessSpec& spec) { lowpass.prepare (spec); }
+
+void process (double fs, float cutoff)   // audio thread: order 1 -> 2, the next sample allocates
+{
+    *lowpass.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (fs, cutoff);
+}
+```
+
+**Right:** Compiled against JUCE 8.0.15, 2026-11-18. The harness read order 2 after `prepare` and an update.
+```cpp
+struct SidechainHighPass
+{
+    juce::dsp::IIR::Filter<float> filter;   // default-constructed: first-order until seeded
+
+    void prepare (const juce::dsp::ProcessSpec& spec)   // host thread
+    {
+        // seed real second-order coefficients before prepare(), so the order never changes later
+        *filter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (
+            spec.sampleRate, (float) (0.25 * spec.sampleRate), 0.707f);
+        filter.prepare (spec);
+    }
+
+    void setCutoff (double sampleRate, float hz)   // audio thread: same order, assigned in place
+    {
+        *filter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (sampleRate, hz, 0.707f);
+    }
+};
+```
+
+**Verified against:** `modules/juce_dsp/processors/juce_IIRFilter_Impl.h`: the `IIR::Filter::Filter` default constructor installs `Coefficients (1, 0, 1, 0)`, four values, so order 1. `IIR::Filter::reset` calls `memory.malloc` whenever the coefficients' order differs from the stored order; `IIR::Filter::prepare` is only `reset()`; `IIR::Filter::check`, run by every process call, calls `reset()` when the order changed. `modules/juce_dsp/processors/juce_IIRFilter.h` declares these members.
+
+**Detection gate:** an allocation gate that hooks `malloc` itself, not `operator new`: the state block is a `HeapBlock` (memory: `critical_iir_filter_default_ctor_is_first_order`). The lint rule below catches the declaration in docs.
+
+**Applies to:**
+As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners of a default-constructed filter member whose order handling was settled from source. `fixed` sets the final order and re-sizes the state on the host thread; `open` first changes the order on the audio thread. Not yet classified at this sha (same declaration, order handling not traced): O-AnalogSaturation, O-Bitrot, O-Bowed, O-Contrabass, O-MultiBandCompressor, O-Polystutter, O-Reed, O-ReverseDelay, O-Wind, O-simplePhysicalModelSynth.
+
+| Plugin / module | Status | Fixed in | Evidence |
+|---|---|---|---|
+| O-Bass | fixed | unrecorded | `plugins/O-Bass/Source/DSP/HarmonicGenerator.cpp` (grep `outputBandpassLow.coefficients = hpCoeffs`) |
+| O-Chorus | fixed | unrecorded | `plugins/O-Chorus/Source/DSP/ChorusEngine.cpp` (grep `*toneFilterL.coefficients = *initCoeffs`) |
+| O-Comp | fixed | 1.10.1 | `plugins/O-Comp/Source/PluginProcessor.cpp` (grep `scHPF[i].prepare(scSpec)`) |
+| O-Detune | open | unrecorded | `plugins/O-Detune/Source/PluginProcessor.cpp` (grep `*focusHighPassL.coefficients = *highPassCoeffs`) |
+| O-Emulator | fixed | unrecorded | `plugins/O-Emulator/Source/dsp/ConsoleResampler.cpp` (grep `refcount-only swap`) |
+| O-Gain | fixed | unrecorded | `plugins/O-Gain/Source/PluginProcessor.cpp` (grep `preL.coefficients = pre;`) |
+| O-Lyrica | fixed | unrecorded | `plugins/O-Lyrica/Source/DSP/BodyResonance.cpp` (grep `sizes filter state for order 2`) |
+| O-Orbit | open | unrecorded | `plugins/O-Orbit/Source/DSP/DistanceModel.h` (grep `*lpf.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass`) |
+
+The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
+
+**Lint rule:** `iir-default-ctor` (warn): a filter member or array declared with no constructor argument, and the backticked filter class in prose; a "before prepare" note or this anchor within 10 lines downgrades the hit to info.
+
+**Memory:** `critical_iir_filter_default_ctor_is_first_order`.
+
+<a id="rt-coeffs-make-rt"></a>
+### Coefficients::make functions allocate; keep them off the audio thread
+
+**Symptom:** each call creates a new ref-counted coefficients object on the heap, and the object it replaces may be freed on the same thread: an allocation per changed block during automation (memory: `pattern_arraycoefficients_rt_safe_iir`).
+
+**Wrong:**
+<!-- research-lint: allow coeffs-make-rt reason="quoted anti-pattern" -->
+```cpp
+void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+{
+    *filter.coefficients = *juce::dsp::IIR::Coefficients<float>::makePeakFilter (fs, freq, q, gain);
+}
+```
+
+**Right:** Compiled against JUCE 8.0.15, 2026-11-18.
+```cpp
+struct PeakBand
+{
+    using ArrayCoeffs = juce::dsp::IIR::ArrayCoefficients<float>;
+
+    void prepare (const juce::dsp::ProcessSpec& spec)   // host thread
+    {
+        sampleRate = spec.sampleRate;
+        *filter.coefficients = ArrayCoeffs::makePeakFilter (sampleRate, 1000.0f, 0.707f, 1.0f);
+        filter.prepare (spec);
+    }
+
+    void update (float freq, float q, float gain)   // audio thread: a stack array, assigned in place
+    {
+        *filter.coefficients = ArrayCoeffs::makePeakFilter (sampleRate, freq, q, gain);
+    }
+
+    juce::dsp::IIR::Filter<float> filter;   // order pinned to 2: seeded before prepare() above
+    double sampleRate = 44100.0;
+};
+```
+
+**Verified against:** `modules/juce_dsp/processors/juce_IIRFilter.cpp`: `IIR::Coefficients::makePeakFilter` (like every `Coefficients` maker) returns `*new Coefficients (ArrayCoeffs::makePeakFilter (...))`, and `IIR::ArrayCoefficients::makePeakFilter` returns a `std::array`. `modules/juce_dsp/processors/juce_IIRFilter_Impl.h`: `IIR::Coefficients::assignImpl`, used by the `std::array` assignment operator, calls `clearQuick` and `ensureStorageAllocated` with at least 8, so assigning in place reuses storage that already exists. The assignment must go through that operator: copying raw taps over the stored values breaks, because the stored form has `a0` divided out (memory: `pattern_arraycoefficients_rt_safe_iir`).
+
+**Detection gate:** an allocation gate whose stimulus automates the filter parameters, so coefficients change during the measured blocks [UNVERIFIED]. The lint rule below catches maker calls in docs.
+
+**Applies to:**
+As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners that call a `Coefficients` maker. `open` calls it on the audio thread; `fixed` calls it only in a prepare function on the host thread.
+
+| Plugin / module | Status | Fixed in | Evidence |
+|---|---|---|---|
+| O-AnalogSaturation | fixed | unrecorded | `plugins/O-AnalogSaturation/Source/PluginProcessor.cpp` (grep `transformerLFBumpCoeffs[q] =`) |
+| O-Bass | fixed | unrecorded | `plugins/O-Bass/Source/DSP/HarmonicGenerator.cpp` (grep `auto hpCoeffs`) |
+| O-Chorus | fixed | unrecorded | `plugins/O-Chorus/Source/DSP/ChorusEngine.cpp` (grep `auto initCoeffs`) |
+| O-Contrabass | fixed | unrecorded | `plugins/O-Contrabass/Source/DSP/BowNoiseGenerator.h` (grep `*bodyBand.coefficients`) |
+| O-Detune | open | unrecorded | `plugins/O-Detune/Source/PluginProcessor.cpp` (grep `auto highPassCoeffs`) |
+| O-MultiBandCompressor | fixed | unrecorded | `plugins/O-MultiBandCompressor/Source/DSP/Compressor.h` (grep `on the host thread`) |
+| O-Wind | fixed | unrecorded | `plugins/O-Wind/Source/DSP/StereoWidth.h` (grep `decorrelator.coefficients`) |
+
+The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
+
+**Lint rule:** `coeffs-make-rt` (warn): a `Coefficients` maker call that is not the `ArrayCoefficients` form; a nearby mention of the audio thread, allocation or the message thread downgrades it to info.
+
+**Memory:** `pattern_arraycoefficients_rt_safe_iir`.
+
+<a id="rt-stock-synthesiser"></a>
+### The stock Synthesiser allocates on every voice steal
+
+**Symptom:** with note stealing on (the default), every steal frees and re-allocates the steal list on the audio thread (memory: `critical_juce_synthesiser_voice_steal_allocates`). An allocation gate sees it only when its stimulus holds more notes than there are voices.
+
+**Wrong:**
+<!-- research-lint: allow stock-synthesiser reason="quoted anti-pattern" -->
+```cpp
+juce::Synthesiser synth;   // stealing is enabled by default
+```
+
+**Right:** Compiled against JUCE 8.0.15, 2026-11-18, with the repo copy of the port on the include path.
+```cpp
+struct SynthEngine
+{
+    WtSynthesiser synth;   // the shipped port: same steal policy, steal list on the stack
+
+    void prepare (double sampleRate)   // host thread: add voices and sounds here, never while rendering
+    {
+        synth.setCurrentPlaybackSampleRate (sampleRate);
+        synth.setNoteStealingEnabled (true);
+        jassert (synth.getNumVoices() <= WtSynthesiser::kMaxStealVoices);
+    }
+
+    void render (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi)
+    {
+        synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
+    }
+};
+```
+
+**Shipped example:** `plugins/O-simpleWavetable/Source/WtSynthesiser.h` (grep `kMaxStealVoices`): a line-for-line port of the stock steal policy over a fixed array of 64 voice pointers. Copy the file; a synth with more voices than that needs the constant raised.
+
+**Verified against:** `modules/juce_audio_basics/synthesisers/juce_Synthesiser.cpp`: `Synthesiser::addVoice` pre-sizes `usableVoicesToStealArray` with `ensureStorageAllocated`, and `Synthesiser::findVoiceToSteal` starts with `usableVoicesToStealArray.clear()` and then adds each candidate. `modules/juce_core/containers/juce_Array.h`: `Array::clear` frees the storage (`setAllocatedSize` with 0), so the pre-sizing lasts only until the first steal.
+
+**Detection gate:** an allocation gate whose stimulus plays more notes than the voice count, so a steal happens inside the measured blocks (memory: `critical_juce_synthesiser_voice_steal_allocates`). The lint rule below catches the declaration in docs.
+
+**Applies to:**
+As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners that declare the stock class or subclass it and still call its `findVoiceToSteal`. MPE-based synths use a different class and are not rows. No owner disables stealing.
+
+| Plugin / module | Status | Fixed in | Evidence |
+|---|---|---|---|
+| O-Bassoon | open | unrecorded | `plugins/O-Bassoon/Source/BassoonSynthesiser.h` (grep `findVoiceToSteal (sound, channel, noteNumber)`) |
+| O-Bells | open | unrecorded | `plugins/O-Bells/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
+| O-IntonationPad | open | unrecorded | `plugins/O-IntonationPad/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
+| O-Lyrica | open | unrecorded | `plugins/O-Lyrica/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
+| O-Marimba | open | unrecorded | `plugins/O-Marimba/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
+| O-MicrotonalSampler | open | unrecorded | `plugins/O-MicrotonalSampler/Source/PluginProcessor.h` (grep `findVoiceToSteal (sound.get()`) |
+| O-Strata | open | unrecorded | `plugins/O-Strata/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
+| O-Wind | open | unrecorded | `plugins/O-Wind/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
+| O-simpleAdditive | open | unrecorded | `plugins/O-simpleAdditive/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
+| O-simpleFM | open | unrecorded | `plugins/O-simpleFM/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
+| O-simpleGrain | open | unrecorded | `plugins/O-simpleGrain/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
+| O-simplePhysicalModelSynth | open | unrecorded | `plugins/O-simplePhysicalModelSynth/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
+| O-simpleSampler | open | unrecorded | `plugins/O-simpleSampler/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
+| O-simpleSubtractive | open | unrecorded | `plugins/O-simpleSubtractive/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
+| O-simpleWavetable | fixed | 1.0.1 | `plugins/O-simpleWavetable/Source/PluginProcessor.h` (grep `WtSynthesiser synth`) |
+
+The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
+
+**Lint rule:** `stock-synthesiser` (warn): the stock class named with its namespace, a bare member declaration of it, and the class name backticked on its own in prose.
+
+**Memory:** `critical_juce_synthesiser_voice_steal_allocates`.
+
+<a id="rt-smoothedvalue-reset-nan"></a>
+### SmoothedValue::reset() does not clear a NaN target
+
+**Symptom:** after a NaN reaches a smoother's target, a re-prepare that calls `reset()` leaves the current value NaN, so the output stays silent or NaN after the source of the NaN is gone (memory: `critical_smoothedvalue_reset_does_not_clear_a_nan`). Measured in the harness on 2026-11-18: with a NaN target, the current value is NaN after `reset()`; a following `setTargetValue (0.5f)` with a 50 ms ramp at 48 kHz yields 2399 NaN samples, then 0.5. Source differs from memory: the memory says the smoother returns NaN for the life of the object, but in 8.0.15 the next finite `setTargetValue` recovers it at the end of one ramp, because `getNextValue` assigns the target on the last step. It stays NaN while NaN keeps arriving, or while no new target is set.
+
+**Wrong:**
+```cpp
+void prepareToPlay (double sampleRate, int) override
+{
+    gain.reset (sampleRate, 0.05);   // keeps a NaN target and copies it into the current value
+}
+```
+
+**Right:** Compiled against JUCE 8.0.15, 2026-11-18. The harness poisoned the smoother with NaN and read 1.0 after `prepare`.
+```cpp
+struct OutputGain
+{
+    juce::SmoothedValue<float> gain;
+
+    void prepare (double sampleRate)
+    {
+        gain.reset (sampleRate, 0.05);   // keeps the target, so a NaN target survives it
+        restoreIfNotFinite();
+    }
+
+    void restoreIfNotFinite()   // also safe on the audio thread: no allocation
+    {
+        if (! std::isfinite (gain.getCurrentValue()) || ! std::isfinite (gain.getTargetValue()))
+            gain.setCurrentAndTargetValue (1.0f);   // a known finite value
+    }
+};
+```
+
+**Verified against:** `modules/juce_audio_basics/utilities/juce_SmoothedValue.h`: `SmoothedValue::reset` with a sample rate forwards to `reset` with a step count, which calls `setCurrentAndTargetValue` with the current target. `SmoothedValueBase::setCurrentAndTargetValue` sets both values; `SmoothedValue::setTargetValue` returns early only when the new value equals the target, which a NaN target never does; `SmoothedValue::getNextValue` sets the current value to the target on the last ramp step.
+
+**Detection gate:** render after a re-prepare and assert on the rendered output, not on the upstream state, as `plugins/O-Prism/tests/fx_mod_nan_check.cpp` does (grep `D2`); CI pluginval at strictness 10 fuzzes parameters and reports NaN in the buffer (memory: `pattern_ci_pluginval10_catches_latent_nan`).
+
+**Applies to:**
+As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/` for `setCurrentAndTargetValue` within three lines of `std::isfinite` or `std::isnan`: one owner restores a finite value. Smoothers that are only `reset()` are not rows, because whether a NaN can reach them is not visible to a grep; the trap is not lint-detectable either.
+
+| Plugin / module | Status | Fixed in | Evidence |
+|---|---|---|---|
+| O-Formant | fixed | unrecorded | `plugins/O-Formant/Source/FormantVoice.cpp` (grep `std::isfinite (sfgT) ? sfgT : 1.0f`) |
+
+The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
+
+**Lint rule:** none (not pattern-detectable). A `reset()` call looks the same whether or not it is meant to clear a NaN, so no rule can tell the trap from normal use.
+
+**Memory:** `critical_smoothedvalue_reset_does_not_clear_a_nan`.
