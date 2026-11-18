@@ -84,10 +84,10 @@ File key: RF `.claude/scripts/research_frontmatter.py` · VAL `.claude/hooks/val
 1. **T-26-17:** the index version check runs only when `jsonschema` is installed (DISC:163). Without it, DISC:189-199 scores whatever index it finds. The plan allowed this and `jsonschema` is installed here. Fix would be to move the version check above that branch.
 2. **T-26-22:** `extract_content` takes the first body section that fits the budget, which can be a later `##` section, so the stated limit ("title, summary, one section") is slightly wider than it reads.
 3. **T-26-13:** running the gate writes `.claude/scripts/__pycache__` into the real tree. It is gitignored, so the `git status` cleanliness check cannot see it.
+4. **T-26-12:** nothing in code stops a newly failing doc being added to the baseline in the same edit; only the file header and review prevent it.
 5. **T-26-30:** the validator has no catch-all of its own. An exception type other than the three the shared parser now handles would still exit 1, not 2.
 6. **T-26-29:** if the regen hook itself crashes (not the generator), REGEN:79-82 warns and exits 0, so that warning does not reach Claude.
 7. Line numbers in rows T-26-12, T-26-13, T-26-16, T-26-23, T-26-25 cite `check-research-corpus.sh` as it was before 26-08, which added 152 lines to that file. The cited code is unchanged; only its position moved.
-4. **T-26-12:** nothing in code stops a newly failing doc being added to the baseline in the same edit; only the file header and review prevent it.
 
 ---
 
