@@ -178,14 +178,14 @@ Plans:
   3. The citation checker reports all three defects in a fixture doc: a nonexistent repo path, a missing memory slug, and `umappp 3.2.0` against the 3.3.2 pin. It reports zero on a clean doc and skips the memory-slug check silently when the memory directory is absent.
   4. The staleness rule flags a doc whose `juce_version` differs from `.github/juce-version.txt` and a doc whose `last_verified` is older than the threshold. It stays quiet on a doc verified today against 8.0.15.
   5. A warn-only baseline lint report for HEAD is saved under `.planning/`, and the lint exits 0 in report mode. The corpus-check command now runs the lint in report mode.
-**Plans:** 1/7 plans executed (6 waves; 27-03 and 27-04 run in parallel in wave 3)
+**Plans:** 2/7 plans executed (6 waves; 27-03 and 27-04 run in parallel in wave 3)
 
 Plans:
 **Wave 1**
 - [x] 27-01-PLAN.md — Phase 26 carry-over (D-12): CR-04 (`entry_errors()` resolves `$defs` refs, pre-flight probes every property) and CR-02 (`verify-freshness.py` edits confined to the frontmatter); CHECK 4 R1/R2, CHECK 10, self-test S17–S19; disposition rows updated
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 27-02-PLAN.md — Lint skeleton with rules as data: `latency-override` end to end, D-01/D-02 suppression rules, banner / callout / anchor / memory-citation forms, reserved hub anchor registry
+- [x] 27-02-PLAN.md — Lint skeleton with rules as data: `latency-override` end to end, D-01/D-02 suppression rules, banner / callout / anchor / memory-citation forms, reserved hub anchor registry
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 27-03-PLAN.md — `research/README.md` corpus contract (TOOL-08), checked against the lint's `--list-anchors` and `--list-rules`
@@ -317,7 +317,7 @@ Plans:
 | 18-22 | v1.4 | 13/13 | Complete | 2026-03-07 |
 | 23-25 | v1.5 | 16/16 | Complete | 2026-04-27 |
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
-| 27. Corpus Contract & Lint Baseline | v1.6 | 1/7 | In Progress | - |
+| 27. Corpus Contract & Lint Baseline | v1.6 | 2/7 | In Progress | - |
 | 28. Hub Docs | v1.6 | 0/TBD | Not started | - |
 | 29. Correction Pass by Cluster | v1.6 | 0/TBD | Not started | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |

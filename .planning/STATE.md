@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
 status: executing
-stopped_at: Completed 27-01-PLAN.md
-last_updated: "2026-11-18T03:55:46.611Z"
+stopped_at: Completed 27-02-PLAN.md
+last_updated: "2026-11-18T04:05:54.551Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: a4b74b13557f0e3b3641ea949b99ce8af53a6e5e
+state_head: d9f3d4c5e83d4d2a783c4398902fb25a3282dded
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 16
-  completed_plans: 10
+  completed_plans: 11
   percent: 13
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 Last activity: 2026-11-17 — Phase 27 execution started
 
@@ -102,6 +102,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 26 P08 | 6min | 3 tasks | 5 files |
 | Phase 26 P09 | 6min | 3 tasks | 2 files |
 | Phase 27 P01 | 40min | 3 tasks | 8 files |
+| Phase 27 P02 | 7min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -159,6 +160,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 26]: 26-09: CR-03 fixed for generator + regen hook path only; validator pre-flight left for a human decision
 - [Phase 27]: 27-01: CHECK 10 is freshness confinement; the lint report CHECK takes 11 and its self-test cases start at S20
 - [Phase 27]: 27-01: entry_errors validator rooted at {$defs, $ref: #/$defs/DocumentEntry}; PREFLIGHT_PROBE must cover every DocumentEntry property (schema edits that add a property must extend it)
+- [Phase 27]: 27-02: suppression rules bind to a built-in check via a check: field, so research-lint.py holds no rule id
+- [Phase 27]: 27-02: banner and callout lines outside fences are excluded from pattern rules; suppression lines too
+- [Phase 27]: 27-02: forms.anchor prefix set is (rt|lic|host); a new hub must extend it
 
 ### Pending Todos
 
@@ -271,8 +275,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T03:55:46.531Z
-Stopped at: Completed 27-01-PLAN.md
+Last session: 2026-11-18T04:05:54.471Z
+Stopped at: Completed 27-02-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
