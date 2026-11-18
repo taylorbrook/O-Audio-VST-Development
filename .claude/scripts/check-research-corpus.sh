@@ -826,6 +826,99 @@ $(sed 's/^/    /' "$WORK/sys-p2.err")"
     fi
 fi
 
+# Schema $ref into $defs (review CR-04). R1: moving stages.items behind a
+# '#/$defs/Stage' reference is a valid refactor, so both docs stay indexed and
+# the validator accepts valid-reference.md. R2: a dangling '#/$defs/Missing'
+# on the optional stages.items passes check_schema, so the pre-flight probe
+# must reach it and stop the generator before it shrinks the index.
+RR="$WORK/hookroot-ref"
+if ! build_hook_root "$RR" \
+    || ! cp "$REPO_ROOT/$FIXTURES/valid-reference.md" "$RR/research/valid-reference.md" \
+    || ! rm -f "$RR/research/invalid-date.md" \
+    || ! printf -- '---\ntitle: "No stages"\ncreated: 2026-01-01\ndomain: dsp\ntype: reference\nkeywords: [ref-probe, no-stages, cr-four]\n---\n\n# No stages\n' \
+        > "$RR/research/no-stages.md"; then
+    fail_check "CHECK 4 (skip-and-report): could not build the CR-04 hook root $RR."
+else
+    # Print the document count of the index at $1, or 'none'.
+    ref_docs() {
+        python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))["documents"]))' \
+            "$1" 2>/dev/null || echo none
+    }
+    # Plant $1 (refactor | dangling) as stages.items in the schema copy $2.
+    plant_ref() {
+        python3 - "$1" "$2" <<'PY'
+import json, sys
+mode, path = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+    schema = json.load(f)
+stages = schema["$defs"]["DocumentEntry"]["properties"]["stages"]
+if stages.get("items", {}).get("type") != "integer":
+    print(f"stages.items is {stages.get('items')!r}, expected an integer item schema")
+    sys.exit(1)
+if mode == "refactor":
+    schema["$defs"]["Stage"] = stages["items"]
+    stages["items"] = {"$ref": "#/$defs/Stage"}
+else:
+    stages["items"] = {"$ref": "#/$defs/Missing"}
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(schema, f, indent=2)
+    f.write("\n")
+PY
+    }
+    REF_RC=0
+    python3 "$RR/$GENERATOR" --root "$RR" < /dev/null > /dev/null 2> "$WORK/ref0.err" || REF_RC=$?
+    REF_DOCS="$(ref_docs "$RR/.claude/resource-index.json")"
+    if [ "$REF_RC" -ne 0 ] || [ "$REF_DOCS" != "2" ]; then
+        fail_check "CHECK 4 (skip-and-report): CR-04 starting run exited $REF_RC with $REF_DOCS document(s), expected 0 with 2 (valid-reference.md, no-stages.md), so R1 and R2 would be vacuous. Its stderr:
+$(sed 's/^/    /' "$WORK/ref0.err")"
+    else
+        # R1: valid $defs refactor.
+        if ! plant_ref refactor "$RR/.claude/resource-index.schema.json" > "$WORK/ref-plant1.out" 2>&1; then
+            fail_check "CHECK 4 (skip-and-report): CR-04 run R1 could not plant the \$defs refactor in $RR:
+$(sed 's/^/    /' "$WORK/ref-plant1.out")"
+        else
+            REF_RC=0
+            python3 "$RR/$GENERATOR" --root "$RR" < /dev/null > /dev/null 2> "$WORK/ref-r1.err" || REF_RC=$?
+            REF_DOCS="$(ref_docs "$RR/.claude/resource-index.json")"
+            if [ "$REF_RC" -ne 0 ] || [ "$REF_DOCS" != "2" ] || grep -qF 'unexpected error' "$WORK/ref-r1.err" \
+                || ! grep -qF '"research/valid-reference.md"' "$RR/.claude/resource-index.json"; then
+                fail_check "CHECK 4 (skip-and-report): CR-04 run R1 (\$defs refactor of stages.items, generator) exited $REF_RC with $REF_DOCS document(s), expected 0 with 2 including research/valid-reference.md and no 'unexpected error' skip. Its stderr:
+$(sed 's/^/    /' "$WORK/ref-r1.err")"
+            fi
+            REF_RC=0
+            python3 "$RR/$VALIDATOR" "$RR/research/valid-reference.md" < /dev/null > /dev/null 2> "$WORK/ref-r1v.err" || REF_RC=$?
+            if [ "$REF_RC" -ne 0 ] || [ -s "$WORK/ref-r1v.err" ]; then
+                fail_check "CHECK 4 (skip-and-report): CR-04 run R1 (\$defs refactor of stages.items, validator) exited $REF_RC, expected 0 with empty stderr. Its stderr:
+$(sed 's/^/    /' "$WORK/ref-r1v.err" | head -20)"
+            fi
+        fi
+
+        # R2: dangling $ref, on a fresh copy of the real schema.
+        if ! cp "$REPO_ROOT/.claude/resource-index.schema.json" "$RR/.claude/resource-index.schema.json" \
+            || ! plant_ref dangling "$RR/.claude/resource-index.schema.json" > "$WORK/ref-plant2.out" 2>&1; then
+            fail_check "CHECK 4 (skip-and-report): CR-04 run R2 could not plant the dangling \$ref in $RR:
+$(sed 's/^/    /' "$WORK/ref-plant2.out")"
+        else
+            REF_SUM="$(index_sum "$RR/.claude/resource-index.json")"
+            REF_RC=0
+            python3 "$RR/$GENERATOR" --root "$RR" < /dev/null > /dev/null 2> "$WORK/ref-r2.err" || REF_RC=$?
+            if [ "$REF_RC" -ne 1 ] || ! grep -qF 'Cannot use schema at' "$WORK/ref-r2.err" \
+                || [ "$(index_sum "$RR/.claude/resource-index.json")" != "$REF_SUM" ]; then
+                fail_check "CHECK 4 (skip-and-report): CR-04 run R2 (dangling \$ref on stages.items, generator) exited $REF_RC, expected 1 with 'Cannot use schema at' and the two-document index unchanged. Its stderr:
+$(sed 's/^/    /' "$WORK/ref-r2.err" | head -20)"
+            fi
+            REF_RC=0
+            hook_payload "$RR/research/valid-reference.md" \
+                | python3 "$RR/$REGEN_HOOK" > /dev/null 2> "$WORK/ref-r2h.err" || REF_RC=$?
+            if [ "$REF_RC" -ne 2 ] || ! grep -qF 'may be stale' "$WORK/ref-r2h.err" \
+                || [ "$(index_sum "$RR/.claude/resource-index.json")" != "$REF_SUM" ]; then
+                fail_check "CHECK 4 (skip-and-report): CR-04 run R2 (dangling \$ref on stages.items, regen hook) exited $REF_RC, expected 2 with 'may be stale' and the two-document index unchanged. Its stderr:
+$(sed 's/^/    /' "$WORK/ref-r2h.err" | head -20)"
+            fi
+        fi
+    fi
+fi
+
 # Backstop probe: when every doc with frontmatter raises, generate_manifest()
 # must exit 1 and write neither output; with one survivor it must still write
 # a one-document index.
@@ -900,7 +993,7 @@ then
 $(sed 's/^/    /' "$WORK/backstop.out")"
 fi
 
-echo -e "${YELLOW}${TAG} CHECK 4: invalid and impossible-date fixtures skipped and reported on a temp root; per-doc exception probe and regen hook (success, failure, out-of-root) checked; systemic failures (PyYAML shadowed, schema pattern defect) stop the generator and reach the hook; backstop probe checked.${NC}"
+echo -e "${YELLOW}${TAG} CHECK 4: invalid and impossible-date fixtures skipped and reported on a temp root; per-doc exception probe and regen hook (success, failure, out-of-root) checked; systemic failures (PyYAML shadowed, schema pattern defect) stop the generator and reach the hook; \$defs refactor and dangling \$ref (CR-04) checked; backstop probe checked.${NC}"
 
 # ------------------------------------------------------------------------------
 # CHECK 5 (no-op regen)
