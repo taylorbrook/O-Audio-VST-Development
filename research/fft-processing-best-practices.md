@@ -1,8 +1,8 @@
 ---
 title: "FFT Processing Best Practices in JUCE"
 created: 2026-02-04
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Comprehensive guide to implementing high-quality FFT-based audio processing in JUCE plugins, covering STFT architecture, buffer management, window functions, overlap-add synthesis, COLA compliance, and performance optimization strategies."
 domain: dsp
 type: guide
@@ -17,8 +17,7 @@ keywords:
   - artifact-prevention
 stages: [1, 2, 3]
 agents: [dsp]
-status: needs-fix
-stale_reason: "References deprecated API: getLatencySamples() override (non-virtual in JUCE 8)"
+status: current
 ---
 
 # FFT Processing Best Practices in JUCE
@@ -67,10 +66,10 @@ JUCE provides FFT functionality through the `juce_dsp` module:
 ```cpp
 #include <juce_dsp/juce_dsp.h>
 
-// Core FFT class
+// Core FFT class (no default constructor: construct it with an order)
 juce::dsp::FFT fft;
 
-// Windowing support
+// Windowing support (no default constructor: construct it with a size and a method)
 juce::dsp::WindowingFunction<float> window;
 ```
 
@@ -296,14 +295,22 @@ private:
 ### Latency Considerations
 
 - **Minimum latency**: `fftSize` samples (due to look-ahead for windowing)
-- **Report to host**: Override `getLatencySamples()` to return `fftSize`
+- **Report to host**: pass `fftSize` to `setLatencySamples()` in the processor's `prepareToPlay()`; `getLatencySamples()` is non-virtual (see [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override))
 - **PDC (Plugin Delay Compensation)**: DAWs will compensate automatically
 
+> **Corrected 2026-11-18** — a `getLatencySamples()` override was removed; it is non-virtual in 8.0.15, so the processor reports latency with `setLatencySamples()`. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
 ```cpp
-int getLatencySamples() override
+class SpectralProcessor : public juce::AudioProcessor
 {
-    return fftSize;
-}
+public:
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override
+    {
+        setLatencySamples (fftSize);   // the host reads getLatencySamples()
+    }
+
+private:
+    static constexpr int fftSize = 1024;
+};
 ```
 
 ---
@@ -501,8 +508,10 @@ void prepareToPlay(double sampleRate, int samplesPerBlock) override
     fftData.resize(fftSize * 2);
     windowData.resize(fftSize);
 
-    // Pre-calculate window
-    window.fillWindowingTables(windowData.data(), fftSize);
+    // Pre-calculate window (the static overload fills a caller-owned buffer)
+    juce::dsp::WindowingFunction<float>::fillWindowingTables(
+        windowData.data(), (size_t) fftSize,
+        juce::dsp::WindowingFunction<float>::hann, false);
 }
 ```
 
@@ -611,8 +620,14 @@ juce::dsp::WindowingFunction<float> window(fftSize + 1, ...);
 **Cause**: Not reporting latency to host
 
 **Fix**:
+> **Corrected 2026-11-18** — a `getLatencySamples()` override was removed; it is non-virtual in 8.0.15. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
 ```cpp
-int getLatencySamples() override { return fftSize; }
+class SpectralProcessor : public juce::AudioProcessor
+{
+    void prepareToPlay (double, int) override { setLatencySamples (fftSize); }
+
+    static constexpr int fftSize = 1024;
+};
 ```
 
 ---
