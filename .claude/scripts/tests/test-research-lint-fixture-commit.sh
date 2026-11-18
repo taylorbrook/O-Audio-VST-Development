@@ -1,34 +1,40 @@
 #!/usr/bin/env bash
 # LINT-01 / SC2: prove every `audit: category-1` rule of research-lint on the
 # fixture commit (8f348be1, the milestone-start tree that still holds the audit
-# Category 1 positives) before Phases 29+ remove them. After that, a zero from
-# the lint is only trustworthy because this test pinned the rules to a commit
-# where they must fire (Pitfall 5: a lint that cannot fail reads as clean).
+# Category 1 positives) before Phases 29+ remove them. A later zero from the
+# lint is trusted only as far as (g), (g2) and (h) reach: recall and severity
+# on the audit rows, precision on the negative / refuted rows, and liveness
+# of each rule (Pitfall 5: a lint that cannot fail reads as clean).
 #
-# Per category-1 rule:
-#   (f) lint count == independent count. research/ at SHA is extracted with
-#       git archive into a temp dir and linted with --only <ids> --json. The
-#       independent count is `git grep -n -P` with the rule's own patterns on
-#       SHA (README files excluded), minus lines inside each file's
-#       frontmatter (closing '---' found with awk over `git show`). reported
-#       must equal matched (SHA holds no suppression, banner or callout line,
-#       asserted in (c)).
-#   (g) known positives: every confirmed / changed row of
+# Per category-1 rule, what each step proves:
+#   (f) engine cross-check. research/ at SHA is extracted with git archive
+#       into a temp dir and linted with --only <ids> --json. `git grep -n -P`
+#       (PCRE, git's own line iteration) run on SHA with the rule's own
+#       patterns (README files excluded, lines inside each file's frontmatter
+#       dropped; closing '---' found with awk over `git show`) must give the
+#       same path:line set as the lint (Python re, its frontmatter and README
+#       scope). This proves the engine, not the patterns: both sides use the
+#       same patterns, so (f) cannot see over-matching. reported must equal
+#       matched (SHA holds no suppression, banner or callout line, asserted
+#       in (c)).
+#   (g) recall and severity: every confirmed / changed row of
 #       fixtures/research-lint-known-positives.txt has its token on its stated
-#       SHA line and is reported by the lint at that path:line under its rule;
-#       reported >= the rule's audit rows.
-#   (g2) negative / refuted rows: every negative row of the fixture has its
-#       token on its stated SHA line, and no negative row and no refuted row
-#       with a numeric line is reported by the lint at that path:line under
-#       its rule. Guards before the loop fail when the fixture holds no
-#       negative row, or a negative row names a rule the proof does not run.
-#   (h) planted control: the rule's first bad sample planted into the
-#       extracted tree raises its matched count by at least 1.
+#       SHA line and is reported by the lint at that path:line under its rule
+#       at error or warn, never info (a caveat must not clear an
+#       audit-confirmed defect); reported >= the rule's audit rows.
+#   (g2) precision floor: every negative row of the fixture has its token on
+#       its stated SHA line, and no negative row and no refuted row with a
+#       numeric line is reported by the lint at that path:line under its
+#       rule. Guards before the loop fail when the fixture holds no negative
+#       row, or a negative row names a rule the proof does not run, so the
+#       floor can never be vacuous.
+#   (h) liveness: the rule's first bad sample planted into the extracted tree
+#       raises its matched count by at least 1.
 #
 # Env overrides (negative controls): SHA (default 8f348be1), RULES (default
-# the repo registry, e.g. a pre-fix registry copy), KNOWN (default the repo
-# known-positives fixture, e.g. one without negative rows or with a
-# negative row for a rule outside category-1).
+# the repo registry; a pre-fix registry copy must go red in (g) and (g2)),
+# KNOWN (default the repo known-positives fixture; one without negative rows,
+# or with a negative row for a rule outside category-1, must go red).
 # Reads the repo with git only; writes only under mktemp -d. Never touches
 # research/. Prints PASS / FAIL lines and `rule <id>: lint=<n> grep=<n>
 # audit=<n> negative=<n>`; exit 0 only with no FAIL.
@@ -110,6 +116,25 @@ for f in sorted({(f["path"], f["line"]) for f in d["findings"] if f["rule"] == s
 PY
 }
 
+# lint findings for one rule as path:line<TAB>severity, one python3 pass per
+# rule; a line hit at both info and a louder level counts as the louder one
+lint_sev() {
+  python3 - "$T/lint.json" "$1" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+rank = {"info": 0, "warn": 1, "error": 2}
+sev = {}
+for f in d["findings"]:
+    if f["rule"] != sys.argv[2]:
+        continue
+    k = f"{f['path']}:{f['line']}"
+    if k not in sev or rank.get(f["severity"], 3) > rank.get(sev[k], 3):
+        sev[k] = f["severity"]
+for k in sorted(sev):
+    print(f"{k}\t{sev[k]}")
+PY
+}
+
 count_of() {  # count_of <json> <rule> <field>
   python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["counts"].get(sys.argv[2],{}).get(sys.argv[3],0))' "$1" "$2" "$3"
 }
@@ -131,7 +156,7 @@ done < "$T/neg.all"
 
 while read -r rule; do
   [ -n "$rule" ] || continue
-  # (f) independent count
+  # (f) engine cross-check: git grep -P with the same patterns
   g grep -n -P -f "$T/meta/$rule.pats" "$SHA" -- 'research/*.md' ':(exclude,glob)**/README.md' \
     > "$T/grep.$rule" 2>"$T/grep.$rule.err"
   grc=$?
@@ -149,16 +174,17 @@ while read -r rule; do
   matched=$(count_of "$T/lint.json" "$rule" matched)
   reported=$(count_of "$T/lint.json" "$rule" reported)
   lint_lines "$rule" | sort -u > "$T/lint.$rule"
+  lint_sev "$rule" > "$T/sev.$rule"
   if [ "$matched" -eq "$indep" ] && diff -q "$T/lint.$rule" "$T/indep.$rule" > /dev/null
-  then pass "rule $rule: lint matched $matched == independent git grep -P $indep (same path:line set)"
-  else fail "rule $rule: lint matched $matched != independent git grep -P $indep" \
+  then pass "rule $rule: lint matched $matched == git grep -P with the same patterns $indep (same path:line set)"
+  else fail "rule $rule: lint matched $matched != git grep -P with the same patterns $indep" \
        "only in lint:  $(comm -23 "$T/lint.$rule" "$T/indep.$rule" | tr '\n' ' ')" \
        "only in grep:  $(comm -13 "$T/lint.$rule" "$T/indep.$rule" | tr '\n' ' ')"; fi
   if [ "$reported" -eq "$matched" ]; then pass "rule $rule: reported $reported == matched $matched"
   else fail "rule $rule: reported $reported != matched $matched on a tree with no suppression"; fi
 
-  # (g) known positives for this rule
-  audit=0
+  # (g) known positives for this rule: reported, and never at info
+  audit=0; g_info=0
   awk -F'\t' -v r="$rule" '$2 == r && ($1 == "confirmed" || $1 == "changed")' "$T/known" > "$T/kp.$rule"
   while IFS="$(printf '\t')" read -r status krule path line token; do
     audit=$((audit+1))
@@ -167,9 +193,17 @@ while read -r rule; do
       *"$token"*) ;;
       *) fail "known positive $status $rule $path:$line: token '$token' not on that $SHA line" "line: $text";;
     esac
-    if grep -qx "$path:$line" "$T/lint.$rule"; then :
+    if grep -qx "$path:$line" "$T/lint.$rule"; then
+      sev=$(awk -F'\t' -v k="$path:$line" '$1 == k { print $2; exit }' "$T/sev.$rule")
+      if [ "$sev" = "info" ]; then
+        g_info=$((g_info+1))
+        fail "known positive $status $rule $path:$line reported at info (a caveat cleared an audit-confirmed defect)"
+      fi
     else fail "known positive $status $rule $path:$line not reported by the lint"; fi
   done < "$T/kp.$rule"
+  if [ "$audit" -ge 1 ] && [ "$g_info" -eq 0 ]; then
+    pass "rule $rule: all $audit audit rows reported at error / warn"
+  fi
 
   # (g2) negative rows and numeric-line refuted rows must not be reported
   negative=0; g2fail=$FAILED

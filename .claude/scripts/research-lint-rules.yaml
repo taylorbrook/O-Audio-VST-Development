@@ -502,8 +502,14 @@ rules:
       - '(std::(array|vector)|OwnedArray)\s*<[^;]*IIR::Filter'
       # backticked prose recommending the class
       - '`(juce::)?(dsp::)?IIR::Filter(<[^>`]*>)?`'
+    # A nearby prepare call, a coefficients assignment or ArrayCoefficients is
+    # not evidence of the fix: the first biquad assignment is the trap, and
+    # ArrayCoefficients does not prevent it (memory slug
+    # critical_iir_filter_default_ctor_is_first_order). Only a note that
+    # coefficients are seeded before prepare(, or a D-07 Corrected callout
+    # linking the rule's hub anchor, downgrades a hit (27-REVIEW CR-02).
     caveat:
-      pattern: 'prepare|coefficients\s*=|ArrayCoefficients'
+      pattern: '(?i)before\s+prepare\s*\(|rt-iir-default-ctor'
       window: 10
     samples:
       bad:
@@ -529,8 +535,13 @@ rules:
           ```cpp
           juce::dsp::IIR::Filter<float> lowpass;
 
-          // host thread, before the audio thread runs:
-          lowpass.coefficients = makeSecondOrderLowPass (fs, 1000.0f);
+          // host thread: seed second-order coefficients before prepare (spec)
+          ```
+        - |
+          > **Corrected 2026-11-17** — the filter is seeded with second-order coefficients on the host thread. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
+
+          ```cpp
+          juce::dsp::IIR::Filter<float> lowpass;
           ```
 
   - id: coeffs-make-rt
@@ -547,7 +558,7 @@ rules:
       # allocate either. Both are exempt per occurrence (27-REVIEW CR-01).
       - '(?<!Array)(?<!IIR)Coefficients(<[^>]*>)?::make\w+'
     caveat:
-      pattern: '(?i)audio thread|allocat|prepare|message thread'
+      pattern: '(?i)audio thread|allocat|message thread'
       window: 10
     samples:
       bad:
