@@ -1,0 +1,2480 @@
+{
+  "counts": {
+    "age-stale": {
+      "matched": 30,
+      "reported": 30,
+      "suppressed": 0
+    },
+    "banner-mismatch": {
+      "matched": 17,
+      "reported": 17,
+      "suppressed": 0
+    },
+    "coeffs-make-rt": {
+      "matched": 24,
+      "reported": 22,
+      "suppressed": 2
+    },
+    "dep-version-mismatch": {
+      "matched": 4,
+      "reported": 4,
+      "suppressed": 0
+    },
+    "drywet-default-ctor": {
+      "matched": 5,
+      "reported": 4,
+      "suppressed": 1
+    },
+    "iir-default-ctor": {
+      "matched": 23,
+      "reported": 21,
+      "suppressed": 2
+    },
+    "juce-version-stale": {
+      "matched": 59,
+      "reported": 59,
+      "suppressed": 0
+    },
+    "latency-int-cast": {
+      "matched": 2,
+      "reported": 1,
+      "suppressed": 1
+    },
+    "latency-override": {
+      "matched": 15,
+      "reported": 14,
+      "suppressed": 1
+    },
+    "memory-path-cited": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "memory-slug-missing": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "never-verified": {
+      "matched": 67,
+      "reported": 67,
+      "suppressed": 0
+    },
+    "oversampler-no-chunk": {
+      "matched": 18,
+      "reported": 17,
+      "suppressed": 1
+    },
+    "repo-path-missing": {
+      "matched": 7,
+      "reported": 7,
+      "suppressed": 0
+    },
+    "setlatency-outside-processor": {
+      "matched": 20,
+      "reported": 19,
+      "suppressed": 1
+    },
+    "stock-synthesiser": {
+      "matched": 6,
+      "reported": 5,
+      "suppressed": 1
+    },
+    "superseded-target-missing": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "suppression-malformed": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "suppression-missing-reason": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "suppression-unknown-rule": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "suppression-unused": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    }
+  },
+  "documents": 104,
+  "findings": [
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-07 is 284 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/2d-scatter-plot-concatenative-synthesis.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/2d-scatter-plot-concatenative-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/2d-vowel-morph-xy-pad.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/2d-vowel-morph-xy-pad.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Bowed-acoustic-instrument-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Bowed-acoustic-instrument-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Bowed-market-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Bowed-research-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Bowed-research-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 26,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 424,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 453,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 477,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 605,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 657,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "status needs-fix needs a banner '> **Status: Needs-fix** — ...' but the doc has no H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 289,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 359,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 390,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 441,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 448,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 450,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Contrabass-drone-and-subharmonics.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Contrabass-drone-and-subharmonics.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Contrabass-research-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Contrabass-research-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/O-Detune-market-research.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Detune-market-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Formant-deep-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Formant-deep-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Formant-market-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Reed-acoustic-properties-reed-instruments.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Reed-acoustic-properties-reed-instruments.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Reed-market-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Reed-research-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Reed-research-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Wind-market-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/ambisonics-binaural-decoding-deep-dive.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1336,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/ambisonics-binaural-decoding-deep-dive.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 1420,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/ambisonics-binaural-decoding-deep-dive.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 1451,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/ambisonics-binaural-decoding-deep-dive.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/ambisonics-encoding-deep-dive.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/bass-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/bass-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 23,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/bass-synthesis.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 978,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/bass-synthesis.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 1020,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/bass-synthesis.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/bow-string-friction-models.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/chorus-modulation-effects.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/chorus-modulation-effects.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/circuit-modeling-fundamentals.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/circuit-modeling-fundamentals.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/concatenative-synthesis-comprehensive.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/concatenative-synthesis-market-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/concatenative-synthesis-plugin-briefs.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/consonant-noise-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/consonant-noise-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/coverage-audit.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 123,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/coverage-audit.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 124,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/coverage-audit.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 125,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/coverage-audit.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 126,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/coverage-audit.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/cross-platform-webview-best-practices.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/cross-platform-webview-best-practices.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/custom-fft-implementations.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/custom-fft-implementations.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 25,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 423,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 1097,
+      "memory": "critical_default_drywetmixer_ignores_setwetlatency",
+      "message": "default-constructed DryWetMixer (juce_DryWetMixer.h:68) has no wet-latency buffer, so setWetLatency() does nothing; construct it with DryWetMixer(int maximumWetLatencyInSamples) (:71)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "drywet-default-ctor",
+      "severity": "error"
+    },
+    {
+      "line": 1098,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 1161,
+      "memory": "critical_default_drywetmixer_ignores_setwetlatency",
+      "message": "default-constructed DryWetMixer (juce_DryWetMixer.h:68) has no wet-latency buffer, so setWetLatency() does nothing; construct it with DryWetMixer(int maximumWetLatencyInSamples) (:71)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "drywet-default-ctor",
+      "severity": "error"
+    },
+    {
+      "line": 1205,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 1206,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 1207,
+      "memory": "critical_default_drywetmixer_ignores_setwetlatency",
+      "message": "default-constructed DryWetMixer (juce_DryWetMixer.h:68) has no wet-latency buffer, so setWetLatency() does nothing; construct it with DryWetMixer(int maximumWetLatencyInSamples) (:71)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "drywet-default-ctor",
+      "severity": "error"
+    },
+    {
+      "line": 1327,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/detuning-pitch-thickening.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/detuning-pitch-thickening.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 806,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/detuning-pitch-thickening.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/dsp-click-prevention-debugging.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/dsp-click-prevention-debugging.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 23,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/dsp-click-prevention-debugging.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 382,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/dsp-click-prevention-debugging.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 24,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 623,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 820,
+      "memory": "critical_juce_oversampling_4x_fir_latency_is_fractional",
+      "message": "an (int) cast truncates the oversampler's fractional getLatencyInSamples() (4x FIR = 59.5); round it explicitly (std::round / std::ceil) and compensate the remainder, or build the Oversampling with useIntegerLatency = true",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "latency-int-cast",
+      "severity": "warn"
+    },
+    {
+      "line": 820,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 826,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 1181,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1223,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/fft-artifact-prevention.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/fft-artifact-prevention.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 23,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/fft-artifact-prevention.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 599,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/fft-artifact-prevention.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 605,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/fft-artifact-prevention.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 648,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/fft-artifact-prevention.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 655,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/fft-artifact-prevention.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/fft-processing-best-practices.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/fft-processing-best-practices.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 24,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/fft-processing-best-practices.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 299,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/fft-processing-best-practices.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 303,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/fft-processing-best-practices.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 615,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/fft-processing-best-practices.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/flucoma-core-integration-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/flute-physical-modeling-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/flute-physical-modeling-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 20,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 70,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 97,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 103,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 210,
+      "memory": "critical_juce_synthesiser_voice_steal_allocates",
+      "message": "the stock juce::Synthesiser allocates on every voice steal in JUCE 8.0.15 (Array::clear frees); port WtSynthesiser.h or pre-size the voice bookkeeping",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "stock-synthesiser",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.9 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 27,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 48,
+      "memory": "critical_juce_synthesiser_voice_steal_allocates",
+      "message": "the stock juce::Synthesiser allocates on every voice steal in JUCE 8.0.15 (Array::clear frees); port WtSynthesiser.h or pre-size the voice bookkeeping",
+      "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
+      "rule": "stock-synthesiser",
+      "severity": "warn"
+    },
+    {
+      "line": 148,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 238,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/framework-updates-2026-07.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 41,
+      "memory": null,
+      "message": "anira v2.0.3 differs from the pin 2.1.0 (plugins/O-Texture/CMakeLists.txt)",
+      "path": "research/framework-updates-2026-07.md",
+      "rule": "dep-version-mismatch",
+      "severity": "warn"
+    },
+    {
+      "line": 57,
+      "memory": null,
+      "message": "anira 1.26.0 differs from the pin 2.1.0 (plugins/O-Texture/CMakeLists.txt)",
+      "path": "research/framework-updates-2026-07.md",
+      "rule": "dep-version-mismatch",
+      "severity": "warn"
+    },
+    {
+      "line": 127,
+      "memory": null,
+      "message": "cited repo path scripts/juce-patches/note-expression-juce-8.0.4.patch does not resolve under the repo root (exact case); cite an existing path (D-09)",
+      "path": "research/framework-updates-2026-07.md",
+      "rule": "repo-path-missing",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/freeze-spectral-freeze-effects.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/freeze-spectral-freeze-effects.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 863,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/freeze-spectral-freeze-effects.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 977,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/freeze-spectral-freeze-effects.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1057,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/freeze-spectral-freeze-effects.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/gain-staging-metering-loudness-textbook-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/gain-staging-plugin-market-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/generative-audio-algorithms-reference.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/generative-audio-algorithms-reference.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 809,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/generative-audio-algorithms-reference.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/generative-plugins-research-synthesis.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/generative-plugins-research-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 276,
+      "memory": null,
+      "message": "cited repo path docs/generative-audio-algorithms-reference.md does not resolve under the repo root (exact case); cite an existing path (D-09)",
+      "path": "research/generative-plugins-research-synthesis.md",
+      "rule": "repo-path-missing",
+      "severity": "error"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.14 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/glitch-effects/degradation-dsp-deep-dive.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.14 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/glitch-effects/multi-effect-sequencer-reuse-audit.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.14 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/glitch-effects/spectral-glitch-datamosh.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/glottal-pulse-modeling-deep-dive.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/glottal-pulse-modeling-deep-dive.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/granular-synthesis-2026-update.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/granular-synthesis-state-of-the-art.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 230,
+      "memory": "critical_juce_synthesiser_voice_steal_allocates",
+      "message": "the stock juce::Synthesiser allocates on every voice steal in JUCE 8.0.15 (Array::clear frees); port WtSynthesiser.h or pre-size the voice bookkeeping",
+      "path": "research/granular-synthesis-state-of-the-art.md",
+      "rule": "stock-synthesiser",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/i18n-zh-hans-localization.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/idiophone-partial-models.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.14 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/idiophone-partial-models.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/juce8-multichannel-spatial-audio.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 33,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 70,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 120,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 161,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 179,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 246,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 258,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 376,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/licensing-distribution.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/logic-pro-multichannel-octaphonic-dbap.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/mallet-percussion-physical-modeling.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/mallet-percussion-physical-modeling.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 23,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/mallet-percussion-physical-modeling.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 943,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/mallet-percussion-physical-modeling.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-04-27 is 205 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/microtonal-dorico-integration.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/microtonal-dorico-integration.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 104,
+      "memory": null,
+      "message": "cited repo path scripts/juce-patches/note-expression-juce-8.0.4.patch does not resolve under the repo root (exact case); cite an existing path (D-09)",
+      "path": "research/microtonal-dorico-integration.md",
+      "rule": "repo-path-missing",
+      "severity": "error"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/microtonality-commercial-performance.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/microtonality-commercial-performance.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/microtonality-comprehensive-database.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/microtonality-comprehensive-database.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 350,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 367,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 611,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 719,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 943,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 2348,
+      "memory": "critical_juce_synthesiser_voice_steal_allocates",
+      "message": "the stock juce::Synthesiser allocates on every voice steal in JUCE 8.0.15 (Array::clear frees); port WtSynthesiser.h or pre-size the voice bookkeeping",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "stock-synthesiser",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/microtonality-theory-formats.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/microtonality-theory-formats.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/ml-ai-audio-plugins-2024-2026.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/ml-inference-frameworks-audio-plugins.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/ml-integration-juce-plugins.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 304,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/ml-integration-juce-plugins.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 395,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/ml-integration-juce-plugins.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/ml-plugin-briefs.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/modal-synthesis-bells-academic-research.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/modal-synthesis-bells-academic-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/multi-stage-decay-envelopes-comparison.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/multi-stage-decay-envelopes-comparison.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/neural-audio-synthesis-technologies.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/o-tapestop-continuous-mode.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/o-texture-custom-vae-architecture.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 24,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 42,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 693,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 697,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 701,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 705,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 809,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 814,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 821,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 827,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 832,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 992,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 23,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 1227,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 1252,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/physical-modeling-research-agent-3-physical-modelling-optimization.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/physical-modeling-research-agent-3-physical-modelling-optimization.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/plugin-development-without-juce.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/plugin-development-without-juce.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/reed-physical-modeling-dsp.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/reed-physical-modeling-dsp.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/repo-modernization-audit-2026-09-21.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 88,
+      "memory": null,
+      "message": "cited repo path .claude/skills/plugin-planning/references/stage-0-research.md does not resolve under the repo root (exact case); cite an existing path (D-09)",
+      "path": "research/repo-modernization-audit-2026-09-21.md",
+      "rule": "repo-path-missing",
+      "severity": "error"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/reverb-comprehensive-research.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/reverb-comprehensive-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 24,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/reverb-comprehensive-research.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 662,
+      "memory": "critical_default_drywetmixer_ignores_setwetlatency",
+      "message": "default-constructed DryWetMixer (juce_DryWetMixer.h:68) has no wet-latency buffer, so setWetLatency() does nothing; construct it with DryWetMixer(int maximumWetLatencyInSamples) (:71)",
+      "path": "research/reverb-comprehensive-research.md",
+      "rule": "drywet-default-ctor",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/saf-juce-integration-guide.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 546,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/saf-juce-integration-guide.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1049,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()",
+      "path": "research/saf-juce-integration-guide.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/serum-2-feature-breakdown-competitive-analysis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/sound-spatialization-algorithms.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/spatial-audio-per-grain-spatialization.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 733,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/spatial-audio-per-grain-spatialization.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 752,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare()",
+      "path": "research/spatial-audio-per-grain-spatialization.md",
+      "rule": "iir-default-ctor",
+      "severity": "warn"
+    },
+    {
+      "line": 760,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/spatial-audio-per-grain-spatialization.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 766,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/spatial-audio-per-grain-spatialization.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/spatial-audio-plugins-market-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/spatial-granular-synthesis-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/spatial-plugin-briefs.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 24,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 374,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 544,
+      "memory": null,
+      "message": "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "latency-override",
+      "severity": "error"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/spectral-toolbox-synopses.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/spectral-toolbox-synopses.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/spectral-transient-shaper-research.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/spectral-transient-shaper-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/stutter-effects/path-a-granular-stutter-engine.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/stutter-effects/path-a-granular-stutter-engine.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/stutter-effects/path-b-beat-repeater.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/stutter-effects/path-b-beat-repeater.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 350,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/stutter-effects/path-b-beat-repeater.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 357,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/stutter-effects/path-b-beat-repeater.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 657,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/stutter-effects/path-b-beat-repeater.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/stutter-effects/path-c-playhead-modulator.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/stutter-effects/path-c-playhead-modulator.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 854,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/stutter-effects/path-c-playhead-modulator.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 857,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/stutter-effects/path-c-playhead-modulator.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 859,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/stutter-effects/path-c-playhead-modulator.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 862,
+      "memory": "pattern_arraycoefficients_rt_safe_iir",
+      "message": "IIR::Coefficients::make*() heap-allocates a ref-counted object; keep it off the audio thread (build in prepareToPlay or on the message thread) or use ArrayCoefficients::make*() and assign in place",
+      "path": "research/stutter-effects/path-c-playhead-modulator.md",
+      "rule": "coeffs-make-rt",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/stutter-effects/stutter-effects-research-findings.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/stutter-effects/stutter-effects-research-findings.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 46,
+      "memory": null,
+      "message": "cited repo path plugins/tache_plugins/Scatter/ does not resolve under the repo root (exact case); cite an existing path (D-09)",
+      "path": "research/stutter-effects/stutter-effects-research-findings.md",
+      "rule": "repo-path-missing",
+      "severity": "error"
+    },
+    {
+      "line": 48,
+      "memory": null,
+      "message": "cited repo path plugins/tache_plugins/Scatter/.ideas/architecture.md does not resolve under the repo root (exact case); cite an existing path (D-09)",
+      "path": "research/stutter-effects/stutter-effects-research-findings.md",
+      "rule": "repo-path-missing",
+      "severity": "error"
+    },
+    {
+      "line": 49,
+      "memory": null,
+      "message": "cited repo path plugins/tache_plugins/Scatter/Source/PluginProcessor.cpp does not resolve under the repo root (exact case); cite an existing path (D-09)",
+      "path": "research/stutter-effects/stutter-effects-research-findings.md",
+      "rule": "repo-path-missing",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/tremolo-amplitude-modulation.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/tremolo-amplitude-modulation.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/umap-dimensionality-reduction-audio-plugins.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 30,
+      "memory": null,
+      "message": "umappp v3.2.0 differs from the pin 3.3.2 (plugins/O-TextureForge/CMakeLists.txt)",
+      "path": "research/umap-dimensionality-reduction-audio-plugins.md",
+      "rule": "dep-version-mismatch",
+      "severity": "warn"
+    },
+    {
+      "line": 640,
+      "memory": null,
+      "message": "umappp v3.2.0 differs from the pin 3.3.2 (plugins/O-TextureForge/CMakeLists.txt)",
+      "path": "research/umap-dimensionality-reduction-audio-plugins.md",
+      "rule": "dep-version-mismatch",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/vocal-formant-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/vocal-formant-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (frontmatter absent or invalid); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/voice-synthesis-realism.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/wavetable-synthesis-3d-geometry.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 70,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop)",
+      "path": "research/wavetable-synthesis-3d-geometry.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/wavetable-synthesis-comprehensive.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 14,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/wavetable-synthesis-comprehensive.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/wavetable-synthesis-o-intonationpad.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 14,
+      "memory": null,
+      "message": "status needs-fix has no banner '> **Status: Needs-fix** — ...' as the first line under the H1 (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)",
+      "path": "research/wavetable-synthesis-o-intonationpad.md",
+      "rule": "banner-mismatch",
+      "severity": "error"
+    },
+    {
+      "line": 25,
+      "memory": "critical_juce_synthesiser_voice_steal_allocates",
+      "message": "the stock juce::Synthesiser allocates on every voice steal in JUCE 8.0.15 (Array::clear frees); port WtSynthesiser.h or pre-size the voice bookkeeping",
+      "path": "research/wavetable-synthesis-o-intonationpad.md",
+      "rule": "stock-synthesiser",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/wavetable-synthesis-o-prism.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/webgl-spectrogram-patterns.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/webgl-spectrogram-patterns.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    }
+  ],
+  "summary": {
+    "errors": 42,
+    "infos": 13,
+    "juce_pin": "8.0.15",
+    "memory_dir": "present",
+    "pins_unresolved": 0,
+    "suppressed": 10,
+    "warnings": 232
+  },
+  "suppressed": [
+    {
+      "line": 58,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "latency-override"
+    },
+    {
+      "line": 101,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "setlatency-outside-processor"
+    },
+    {
+      "line": 161,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "latency-int-cast"
+    },
+    {
+      "line": 228,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "oversampler-no-chunk"
+    },
+    {
+      "line": 304,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "drywet-default-ctor"
+    },
+    {
+      "line": 362,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "iir-default-ctor"
+    },
+    {
+      "line": 427,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "coeffs-make-rt"
+    },
+    {
+      "line": 450,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "the entry's compiled Right snippet: prepare() assigns second-order ArrayCoefficients before filter.prepare(), so the member is seeded",
+      "rule": "iir-default-ctor"
+    },
+    {
+      "line": 456,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "the entry's Verified against prose cites the allocating maker as JUCE source evidence; it is not code to follow",
+      "rule": "coeffs-make-rt"
+    },
+    {
+      "line": 487,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "stock-synthesiser"
+    }
+  ],
+  "version": 1
+}
