@@ -19,7 +19,7 @@ status: current
 
 ## Purpose
 
-This is a research-lint fixture for check-research-corpus.sh. It is never indexed from the real tree. Its findings, reduced to line, severity and rule id, must equal lint-suppression.expected exactly. Each section below is one D-01 or D-02 case.
+This is a research-lint fixture for check-research-corpus.sh. It is never indexed from the real tree. Its findings, reduced to line, severity and rule id, must equal lint-suppression.expected exactly. Each section below is one D-01 or D-02 case. Sections J and K pin a line that hits two different rules (latency-int-cast and setlatency-outside-processor): two stacked suppressions, one per rule, both suppress it and neither is unused; with no suppression it gives two findings in rule-id order.
 
 ## A. Suppression before a fence covers the whole block
 
@@ -76,3 +76,13 @@ int getLatencySamples() const override;
 <!-- lint-allow: latency-override -->
 <!-- research-lint: allow latency-override reason="stacked under a malformed line" -->
 Covered by the stacked suppression: getLatencySamples() override.
+
+## J. Two rules on one line, two stacked suppressions
+
+<!-- research-lint: allow latency-int-cast reason="fixture: two-rule line, first of a stacked pair" -->
+<!-- research-lint: allow setlatency-outside-processor reason="fixture: two-rule line, second of a stacked pair" -->
+Both suppressed: setLatencySamples((int)oversampler.getLatencyInSamples());
+
+## K. Two rules on one line, no suppression
+
+Two findings, rule-id order: setLatencySamples((int)oversampler.getLatencyInSamples());

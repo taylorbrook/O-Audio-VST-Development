@@ -11,3 +11,5 @@
 65 warn suppression-unused
 71 error latency-override
 76 error suppression-malformed
+88 warn latency-int-cast
+88 warn setlatency-outside-processor
