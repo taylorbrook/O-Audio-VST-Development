@@ -44,18 +44,18 @@ Supporting test scripts: `.claude/scripts/tests/test-research-lint-fixture-commi
 | 27-01-01 | 01 | 1 | LINT-01 (protects) | — | N/A | gate + mutation | `check-research-corpus.sh` CHECK 4 R1/R2; `--self-test` S17/S18 | ✅ | ✅ green |
 | 27-01-02 | 01 | 1 | LINT-03 (protects) | — | N/A | gate + mutation | `check-research-corpus.sh` CHECK 10; `--self-test` S19; `tests/test-verify-freshness.sh` | ✅ | ✅ green |
 | 27-01-03 | 01 | 1 | LINT-01, LINT-03 | — | N/A | mutation | `check-research-corpus.sh --self-test` | ✅ | ✅ green |
-| 27-02-01 | 02 | 2 | LINT-01 | — | N/A | self-test | `research-lint.py --self-test` | ✅ | ✅ green |
-| 27-02-02 | 02 | 2 | LINT-01 | — | N/A | fixture diff | CHECK 12 (`lint-suppression.md` vs `.expected`); S22 | ✅ | ✅ green |
+| 27-02-01 | 02 | 2 | LINT-01 | — | N/A | self-test | `research-lint.py --self-test`; S22 | ✅ | ✅ green |
+| 27-02-02 | 02 | 2 | LINT-01 | — | N/A | fixture diff | CHECK 12 (`lint-suppression.md` vs `.expected`); S23 | ✅ | ✅ green |
 | 27-02-03 | 02 | 2 | LINT-01 | — | N/A | self-test | `research-lint.py --self-test` (29 form samples); `--list-anchors` via CHECK 11 | ✅ | ✅ green |
 | 27-03-01 | 03 | 3 | TOOL-08 | — | N/A | gate + mutation | CHECK 11 (README vs registry, out of index); S20/S21 | ✅ | ✅ green |
 | 27-03-02 | 03 | 3 | TOOL-08 | — | N/A | gate | CHECK 11 (rule rows vs `--list-rules`) | ✅ | ✅ green |
 | 27-04-01 | 04 | 3 | LINT-01 | — | N/A | fixture-commit proof | `tests/test-research-lint-fixture-commit.sh` | ✅ | ✅ green |
 | 27-04-02 | 04 | 3 | LINT-01 | — | N/A | fixture-commit proof | `tests/test-research-lint-fixture-commit.sh` (8 rules, lint == `git grep -P`) | ✅ | ✅ green |
 | 27-04-03 | 04 | 3 | LINT-01 | — | N/A | fixture diff + negative control | CHECK 12 suppression fixture; fixture-commit planted controls | ✅ | ✅ green |
-| 27-05-01 | 05 | 4 | LINT-02 | — | No home path in output | fixture | CHECK 12 (`cite-bad.md`, memory dir present / absent); S23/S24 | ✅ | ✅ green |
+| 27-05-01 | 05 | 4 | LINT-02 | — | No home path in output | fixture | CHECK 12 (`cite-bad.md`, memory dir present / absent); S24 | ✅ | ✅ green |
 | 27-05-02 | 05 | 4 | LINT-02 | — | N/A | fixture | CHECK 12 (`cite-bad.md` 3 findings, `cite-clean.md` 0) | ✅ | ✅ green |
-| 27-06-01 | 06 | 5 | LINT-03 | — | N/A | fixture | CHECK 12 (`stale-juce.md`); S25 | ✅ | ✅ green |
-| 27-06-02 | 06 | 5 | LINT-03 | — | N/A | fixture + self-test | CHECK 12 (`stale-age.md`, `stale-never.md`); `research-lint.py --self-test` | ✅ | ✅ green |
+| 27-06-01 | 06 | 5 | LINT-03 | — | N/A | fixture | CHECK 12 (`stale-juce.md`) | ✅ | ✅ green |
+| 27-06-02 | 06 | 5 | LINT-03 | — | N/A | fixture + self-test | CHECK 12 (`stale-age.md`, `stale-never.md`); S25; `research-lint.py --self-test` | ✅ | ✅ green |
 | 27-06-03 | 06 | 5 | LINT-03 | — | N/A | self-test | `research-lint.py --self-test` (banner-mismatch, superseded-target-missing samples) | ✅ | ✅ green |
 | 27-07-01 | 07 | 6 | LINT-01..03 | — | N/A | gate + mutation | CHECK 12 core; S26 | ✅ | ✅ green |
 | 27-07-02 | 07 | 6 | TOOL-08, LINT-01..03 | — | N/A | mutation | `check-research-corpus.sh --self-test` S20–S25 | ✅ | ✅ green |
