@@ -1,7 +1,7 @@
 milestone: dynamic-eq
 description: Add dynamic EQ to bell and shelf bands using the reserved hint-2 parameters (bNN_dyn_range, bNN_dyn_threshold, bNN_dyn_auto)
 created: 2026-11-17T00:00:00Z
-lastActivity: 2026-11-17T22:10:00Z
+lastActivity: 2026-11-18T08:05:00Z
 phases:
   discuss:
     status: complete
@@ -30,7 +30,10 @@ phases:
     g10: "W9: G10j 17.46 %, G10k 3.548 %, G10l 1.557 % (G10a 2.736 %)"
     taylorCalls: "S1 <=8 ULP on skewed, 2026-11-17 (supersedes <=1 ULP); click fix targeted + edit slew; auto fast-start; re-arm onset scored as detector motion; 4 polish picks; E-dyn-fps two-tier; De-ess 0 dB rel; commit with fps24 open, 2026-11-17"
   verify:
-    status: pending
+    status: complete
+    completedAt: 2026-11-18T08:05:00Z
+    verdict: VERIFIED
+    openFindings: "Issue 1 stale pR after placement round trip through Stereo (minor, one-line fix); Issue 2 bypass reset ungated (V10 survived); E-dyn-fps24 Debug p99 36 ms in 1 of 3 runs just after unlock (Release 3/3 pass, 21-23 ms); hands-on list owed"
 baseVersion: 0.11.0
 targetVersion: 0.12.0
 versionBump: minor

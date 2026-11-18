@@ -1,0 +1,18 @@
+before:  7:50  up 6 days, 17:06, 1 user, load averages: 3.47 4.91 5.03
+ %CPU COMM
+ 24.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 13.8 /usr/sbin/coreaudiod
+  5.7 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/157.0.8103.40/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)
+  5.5 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+  4.8 /sbin/launchd
+  3.7 /System/Library/PrivateFrameworks/MediaRemote.framework/Support/mediaremoted
+  3.5 /System/Library/CoreServices/launchservicesd
+after:  7:57  up 6 days, 17:12, 1 user, load averages: 3.60 3.97 4.51
+ %CPU COMM
+ 74.1 /System/Library/Frameworks/CoreGraphics.framework/Versions/A/XPCServices/CGPDFService.xpc/Contents/MacOS/CGPDFService
+ 34.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 14.2 /System/Library/PrivateFrameworks/BiomeStreams.framework/Support/BiomeAgent
+ 13.6 /System/Library/CoreServices/Spotlight.app/Contents/MacOS/Spotlight
+ 13.4 /usr/sbin/coreaudiod
+  8.0 /System/Library/PrivateFrameworks/TextInputUIMacHelper.framework/Versions/A/XPCServices/CursorUIViewService.xpc/Contents/MacOS/CursorUIViewService
+  6.2 /usr/libexec/PerfPowerServices

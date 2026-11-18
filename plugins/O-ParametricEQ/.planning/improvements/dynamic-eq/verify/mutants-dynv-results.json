@@ -1,0 +1,522 @@
+[
+ {
+  "id": "control-dy",
+  "mode": "dy",
+  "desc": "no edit",
+  "targets": [],
+  "verdict": "control PASS 28 rows",
+  "fails": [],
+  "rows": 28,
+  "harness_rc": 0,
+  "build_s": 19,
+  "run_s": 7,
+  "evidence": {}
+ },
+ {
+  "id": "control-42",
+  "mode": "42",
+  "desc": "no edit",
+  "targets": [],
+  "verdict": "control PASS 7 rows",
+  "fails": [],
+  "rows": 7,
+  "harness_rc": 0,
+  "build_s": 19,
+  "run_s": 2,
+  "evidence": {}
+ },
+ {
+  "id": "control-dm",
+  "mode": "dm",
+  "desc": "no edit",
+  "targets": [],
+  "verdict": "control PASS 5 rows",
+  "fails": [],
+  "rows": 5,
+  "harness_rc": 0,
+  "build_s": 20,
+  "run_s": 11,
+  "evidence": {},
+  "g9b_fail_lines": []
+ },
+ {
+  "id": "control-full",
+  "mode": "full",
+  "desc": "no edit",
+  "targets": [],
+  "verdict": "control PASS 200 rows",
+  "fails": [],
+  "rows": 200,
+  "harness_rc": 0,
+  "build_s": 17,
+  "run_s": 151,
+  "evidence": {}
+ },
+ {
+  "id": "V1",
+  "mode": "dy",
+  "desc": "soft knee at half strength (quadratic / 4W)",
+  "targets": [
+   "DY-gc"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "fails": [
+   "DY-gc",
+   "DY-kerr",
+   "DY-kgc"
+  ],
+  "rows": 28,
+  "harness_rc": 3,
+  "build_s": 19,
+  "run_s": 6,
+  "evidence": {
+   "DY-kgc": "[FAIL] DY-kgc every DY-k tick after the arm slew publishes the re-stated gain computer of the tick's own level within the deadband (detector motion is not slewed) 0/500  e.g. Bell Stereo 48 k range -12: 1.466 dB off the gain computer; Bell Stereo 48 k range 12: 1.466 dB off the gain computer; Bell Left 48 k range -12: 1.466 dB off the gain computer; Bell Left 48 k range 12: 1.466 dB off the gain computer; worst 1.496 dB (deadband 0.02)",
+   "DY-kerr": "[FAIL] DY-kerr every DY-k render against dynRefRender: <= -60 dB re the peak (the offset reaches the band on its own tick: no lag, no lost interval) 492/500  e.g. Low Shelf 12 dB/oct Stereo 48 k range -12: -58.27 dB; High Shelf 6 dB/oct Stereo 48 k range -12: -56.68 dB; High Shelf 6 dB/oct Left 48 k range -12: -59.9 dB; High Shelf 12 dB/oct Stereo 48 k range -12: -58.94 dB; worst -56.64 dB",
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 948/1008  e.g. Bell Stereo range -12 L -30: engine -0.36641 dB, closed -0.75 (offset -0.36641 vs -0.75, level -30.003); Bell Stereo range -12 L -27: engine -1.4984 dB, closed -3 (offset -1.4984 vs -3, level -27.003"
+  }
+ },
+ {
+  "id": "V2",
+  "mode": "dy",
+  "desc": "range sign ignored: a positive range cuts",
+  "targets": [
+   "DY-gc"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "fails": [
+   "DY-gc",
+   "DY-kgc"
+  ],
+  "rows": 28,
+  "harness_rc": 2,
+  "build_s": 18,
+  "run_s": 6,
+  "evidence": {
+   "DY-kgc": "[FAIL] DY-kgc every DY-k tick after the arm slew publishes the re-stated gain computer of the tick's own level within the deadband (detector motion is not slewed) 250/500  e.g. Bell Stereo 48 k range 12: 24 dB off the gain computer; Bell Left 48 k range 12: 24 dB off the gain computer; Bell Right 48 k range 12: 24 dB off the gain computer; Bell Mid 48 k range 12: 24 dB off the gain computer; worst 24 dB (deadband 0.02)",
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 744/1008  e.g. Bell Stereo range 12 L -30: engine -0.74895 dB, closed 0.75 (offset -0.74895 vs 0.75, level -30.003); Bell Stereo range 12 L -27: engine -3.001 dB, closed 3 (offset -3.001 vs 3, level -27.003); Bell "
+  }
+ },
+ {
+  "id": "V3",
+  "mode": "dy",
+  "desc": "offset not capped at |range|",
+  "targets": [
+   "DY-gc"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "fails": [
+   "DY-gc",
+   "DY-gs",
+   "DY-kgc",
+   "DY-s",
+   "DY-xe",
+   "DY-xg",
+   "DY-xp"
+  ],
+  "rows": 28,
+  "harness_rc": 7,
+  "build_s": 18,
+  "run_s": 8,
+  "evidence": {
+   "DY-gs": "[FAIL] DY-gs  gain_scale scales the range: range -12 at 50 / 200 / 25 % reaches -6 / -24 / -3 dB (x = 10 dB: -10 at 200 %) within the deadband; 0 % disarms (offset +0.0, not armed) 2/4  e.g. scale 50 %: offset -9.99796 vs -6; scale 25 %: offset -9.99796 vs -3",
+   "DY-xg": "[FAIL] DY-xg  dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 <> Low Cut (a gainless type: the outgoing slot frozen, the release slewed; (a) is the disarm step A -> B: the re-arm onset is DY-xga): PLAN-2.4 step rows, 50 Hz / 1 kHz x blocks 32 / 512: (a) d2 <= 2.0x the louder held render, (b) 1 kHz local kappa <= 2.5x, 1 kHz level 60 - 95 ms after each step within 0.1 dB of the held state; (c) hardStepRender >= 10x (block 512) d2 4/4; kappa 2/2; level 0/2  e.g. 1000 Hz,",
+   "DY-xp": "[FAIL] DY-xp  dynamics active (range -12, thr -30, 10 / 150 ms, settled) through Bell +6 Stereo <> Mid (a placement change resets the key filter; the envelope is kept): PLAN-2.4 step rows, 50 Hz / 1 kHz x blocks 32 / 512: (a) d2 <= 2.0x the louder held render, (b) 1 kHz local kappa <= 2.5x, 1 kHz level 60 - 95 ms after each step within 0.1 dB of the held state; (c) hardStepRender >= 10x (block 512) d2 4/4; kappa 2/2; level 0/2  e.g. 1000 Hz, block 32: level 0.277 dB off the held state; 1000 Hz, ",
+   "DY-xe": "[FAIL] DY-xe  edit steps under a tone on a settled dynamic Bell +6 (range -12 <> 0, threshold -30 <> -10, enable, band bypass), 50 Hz / 1 kHz x blocks 32 / 512: 1 kHz local kappa <= 2.5x held, level within 0.1 dB 60 - 95 ms after each step; the enable / bypass disarm step d2 <= 2.0x at both tones; hard control (the offset step at once / hardStepRender) >= 10x at 1 kHz, block 512 kappa 8/8; d2 8/8; level 2/8  e.g. range -12 <> 0, 1000 Hz, block 32: level 0.259 dB off the held state; range -12 <> ",
+   "DY-kgc": "[FAIL] DY-kgc every DY-k tick after the arm slew publishes the re-stated gain computer of the tick's own level within the deadband (detector motion is not slewed) 0/500  e.g. Bell Stereo 48 k range -12: 13.1 dB off the gain computer; Bell Stereo 48 k range 12: 13.1 dB off the gain computer; Bell Left 48 k range -12: 13.1 dB off the gain computer; Bell Left 48 k range 12: 13.1 dB off the gain computer; worst 13.18 dB (deadband 0.02)",
+   "DY-s": "[FAIL] DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0 within 10 ms (the 5 ms disarm slew), asleep within 100 ms (1 sleep), memcmp pass-through 3/5  e.g. range -6: wakes 1, offset -23.279, tone -23.28 dB; tone back: -23.28 dB",
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 720/1008  e.g. Bell Stereo range -12 L -15: engine -14.991 dB, closed -12 (offset -14.991 vs -12, level -15.003); Bell Stereo range -12 L -12: engine -17.991 dB, closed -12 (offset -17.991 vs -12, level -12.003); B"
+  }
+ },
+ {
+  "id": "V4",
+  "mode": "dy",
+  "desc": "Side detector reads Mid (0.5 (L + R))",
+  "targets": [
+   "DY-gc"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "fails": [
+   "DY-gc"
+  ],
+  "rows": 28,
+  "harness_rc": 1,
+  "build_s": 18,
+  "run_s": 5,
+  "evidence": {
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 944/1008  e.g. Bell Side range -12 L -30: engine 0 dB, closed -0.75 (offset 0 vs -0.75, level -39.546); Bell Side range -12 L -27: engine 0 dB, closed -3 (offset 0 vs -3, level -36.546); Bell Side range -12 L -24: "
+  }
+ },
+ {
+  "id": "V6",
+  "mode": "dy",
+  "desc": "Mid detector reads the left lane only",
+  "targets": [
+   "DY-gc"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "fails": [
+   "DY-gc"
+  ],
+  "rows": 28,
+  "harness_rc": 1,
+  "build_s": 18,
+  "run_s": 6,
+  "evidence": {
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 968/1008  e.g. Bell Mid range -12 L -33: engine -0.51391 dB, closed 0 (offset -0.51391 vs -0, level -30.504); Bell Mid range -12 L -30: engine -2.5051 dB, closed -0.75 (offset -2.5051 vs -0.75, level -27.504); Bell"
+  }
+ },
+ {
+  "id": "V7",
+  "mode": "dy",
+  "desc": "detector not band-filtered (wideband key, D-DYN-6)",
+  "targets": [
+   "DY-gc"
+  ],
+  "verdict": "CAUGHT by DY-gc",
+  "fails": [
+   "DY-gc",
+   "DY-k",
+   "DY-z"
+  ],
+  "rows": 28,
+  "harness_rc": 3,
+  "build_s": 18,
+  "run_s": 5,
+  "evidence": {
+   "DY-gc": "[FAIL] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 888/1008  e.g. Low Shelf Stereo range -12 L -33: engine -0.74193 dB, closed 0 (offset -0.742 vs -0, level -29.993); Low Shelf Stereo range -12 L -30: engine -3.0035 dB, closed -0.74992 (offset -3.0038 vs -0.75, lev",
+   "DY-k": "[FAIL] DY-k   4 Hz +-20 dB AM tone (100 Hz), range +-12, thr -30, 2 / 20 ms: Bell / LS / HS / Tilt x slope 0 ... 7 x 5 placements x 48 / 96 kHz: local 5 ms-frame kappa <= 4.0x dynRefRender fed the band's own offset trajectory 500/500; worst 1.15x; stimulus (offset spans >= 11 dB, moves on >= 25 % of ticks, scored window): 340/500  e.g. Tilt 6 dB/oct Stereo 48 k range -12: offset span 2.118 dB, moving on 7.34 % of ticks; Tilt 6 dB/oct Stereo 48 k range 12: offset span 2.118 dB, moving on 7.34 % o",
+   "DY-z": "[FAIL] DY-z   static +3 dB, range -12 driven through 0 dB (Bell, 96 dB/oct LS / HS / Tilt; the AM stimulus): structureMismatches == 0, kappa <= 4.0x, >= 4 crossings of 0 dB 3/4  e.g. Tilt 96 dB/oct Stereo 48 k range -12 static 3: mismatches 0, kappa 0.992x, 0 crossings  Bell 0.989x / 12 crossings; High Shelf 1x / 6 crossings; Low Shelf 1x / 6 crossings; Tilt 0.992x / 0 crossings"
+  }
+ },
+ {
+  "id": "V8",
+  "mode": "dy",
+  "desc": "auto fast window never ends (tau stays 0.1 s)",
+  "targets": [
+   "DY-auto"
+  ],
+  "verdict": "CAUGHT by DY-auto",
+  "fails": [
+   "DY-auto",
+   "DY-autoseed"
+  ],
+  "rows": 28,
+  "harness_rc": 2,
+  "build_s": 18,
+  "run_s": 6,
+  "evidence": {
+   "DY-autoseed": "[FAIL] DY-autoseed Bell 1 kHz, Auto On at the average, range -12, 10 / 150 ms, tone from rest / armed mid-tone, -10 / -30 dB: the offset within 0.5 dB of steady in <= 1.5 s (fast-start average, re-stated on the engine's level trace to 1e-6 dB) 4/4; re-stated 0/4  e.g. tone starts on the armed band, level -10: average off the re-stated fast-start by 0.139 dB; armed while the tone plays, level -10: average off the re-stated fast-start by 0.139 dB; tone starts on the armed band, level -30: average ",
+   "DY-auto": "[FAIL] DY-auto Auto On: the average's time constant 2 s +-10 % (-40 -> -20 dB); raw -36 settles 6 dB over the average (T = avg + t + 30); 5 s of silence (level <= -80 dBFS) leaves it bit-equal; unseeded -> offset +0.0; a placement change keeps the envelope and re-seeds the average on it 5/6  e.g. tau 0.1 s (avg -40 -> level -20 dB)  tau 0.1 s; silence avg -36.7098 -> -36.7098 dB over 5 s (level -300); raw -36 -> offset -6.013 dB"
+  }
+ },
+ {
+  "id": "V9",
+  "mode": "dy",
+  "desc": "no slew on an arm (the target steps in)",
+  "targets": [
+   "DY-xe"
+  ],
+  "verdict": "CAUGHT by DY-xe",
+  "fails": [
+   "DY-xe"
+  ],
+  "rows": 28,
+  "harness_rc": 1,
+  "build_s": 18,
+  "run_s": 6,
+  "evidence": {
+   "DY-xe": "[FAIL] DY-xe  edit steps under a tone on a settled dynamic Bell +6 (range -12 <> 0, threshold -30 <> -10, enable, band bypass), 50 Hz / 1 kHz x blocks 32 / 512: 1 kHz local kappa <= 2.5x held, level within 0.1 dB 60 - 95 ms after each step; the enable / bypass disarm step d2 <= 2.0x at both tones; hard control (the offset step at once / hardStepRender) >= 10x at 1 kHz, block 512 kappa 6/8  e.g. range -12 <> 0, 1000 Hz, block 32: kappa 3.32x; range -12 <> 0, 1000 Hz, block 512: kappa 3.53x; d2 8/"
+  }
+ },
+ {
+  "id": "V10",
+  "mode": "dy",
+  "desc": "the end of the fade to bypass does not release the dynamics",
+  "targets": [
+   "DY-xr"
+  ],
+  "verdict": "SURVIVED",
+  "fails": [],
+  "rows": 28,
+  "harness_rc": 0,
+  "build_s": 21,
+  "run_s": 6,
+  "evidence": {
+   "DY-xr": "[PASS] DY-xr  Q12 + click fix through the hooks: -> gainless: level -300, avg unseeded, disarmed, the outgoing slot's offset frozen, +0.0 after the fade; type within the gain types and placement: envelope kept (placement re-seeds the average); re-arm from rest 5/5"
+  }
+ },
+ {
+  "id": "V12",
+  "mode": "dy",
+  "desc": "deadband 0.02 -> 0.5 dB",
+  "targets": [
+   "DY-gc"
+  ],
+  "verdict": "OTHER (target passes) caught by DY-0n,DY-gcn,DY-k,DY-s,DY-xe",
+  "fails": [
+   "DY-0n",
+   "DY-gcn",
+   "DY-k",
+   "DY-s",
+   "DY-xe"
+  ],
+  "rows": 28,
+  "harness_rc": 5,
+  "build_s": 21,
+  "run_s": 5,
+  "evidence": {
+   "DY-gcn": "[FAIL] DY-gcn the same readings against the s = 0.9 closed form: every case misses its tolerance (control fires) 36/48  e.g. Tilt Stereo range -12: the s = 0.9 form is met everywhere; Tilt Stereo range 12: the s = 0.9 form is met everywhere; Tilt Left range -12: the s = 0.9 form is met everywhere; Tilt Left range 12: the s = 0.9 form is met everywhere; 36 readings out",
+   "DY-0n": "[FAIL] DY-0n  the same states with range -1 dB, thr -60: every eligible state (not bypassed, gain_scale >= 5 %, an active gain band) differs (control fires) 142/189  e.g. state 2: range -1 renders the same (scale 49.9) [Low Shelf 110.3 Hz g -12.3 q 20 Side level -31.65] [High Shelf 10.4 Hz g -3.58 q 0.665 Left level -7.692] [Low Shelf 15.07 Hz g 2.23 q 0.0354 Right level -42.31] [High Shelf 984.6 Hz g 5.42 q 23.7 Mid level -9.666] [Tilt 2.043e+04 Hz g -10.8 q 0.135 Left level -8.875] [High Shelf",
+   "DY-xe": "[FAIL] DY-xe  edit steps under a tone on a settled dynamic Bell +6 (range -12 <> 0, threshold -30 <> -10, enable, band bypass), 50 Hz / 1 kHz x blocks 32 / 512: 1 kHz local kappa <= 2.5x held, level within 0.1 dB 60 - 95 ms after each step; the enable / bypass disarm step d2 <= 2.0x at both tones; hard control (the offset step at once / hardStepRender) >= 10x at 1 kHz, block 512 kappa 8/8; d2 8/8; level 6/8  e.g. threshold -30 <> -10, 1000 Hz, block 32: level 0.295 dB off the held state; thresho",
+   "DY-s": "[FAIL] DY-s   0 dB Bell: asleep at range 0; range -6 wakes it (1 wake) and it acts (-6 dB); armed in silence: offset +0.0 and awake; range 0: offset +0.0 within 10 ms (the 5 ms disarm slew), asleep within 100 ms (1 sleep), memcmp pass-through 4/5  e.g. range -6: wakes 1, offset -5.7406, tone -5.741 dB",
+   "DY-gc": "[PASS] DY-gc  Bell / LS / HS / Tilt x Stereo / L / R / M / S / mono, tone at f, levels -60 ... 0 dB in 3 dB steps, thr -30, range +-12, att = rel 100 ms, 1 s each: realised gain at the acting frequency vs the re-stated closed form <= 0.1 dB outside the knee, 0.2 inside, + the deadband 1008/1008; worst 0.468 dB outside / 0.493 dB inside (deadband 0.5 dB); stimulus 48/48",
+   "DY-k": "[FAIL] DY-k   4 Hz +-20 dB AM tone (100 Hz), range +-12, thr -30, 2 / 20 ms: Bell / LS / HS / Tilt x slope 0 ... 7 x 5 placements x 48 / 96 kHz: local 5 ms-frame kappa <= 4.0x dynRefRender fed the band's own offset trajectory 500/500; worst 1.14x; stimulus (offset spans >= 11 dB, moves on >= 25 % of ticks, scored window): 0/500  e.g. Bell Stereo 48 k range -12: offset span 11.61 dB, moving on 5.6 % of ticks; Bell Stereo 48 k range 12: offset span 11.61 dB, moving on 5.6 % of ticks; Bell Left 48 "
+  }
+ },
+ {
+  "id": "V15",
+  "mode": "42",
+  "desc": "De-ess range -8 -> -3 dB",
+  "targets": [
+   "FC2d"
+  ],
+  "verdict": "CAUGHT by FC2d",
+  "fails": [
+   "FC1",
+   "FC2d"
+  ],
+  "rows": 7,
+  "harness_rc": 2,
+  "build_s": 18,
+  "run_s": 2,
+  "evidence": {
+   "FC1": "[FAIL] FC1    the spec table in engineering units (names sorted, { id, value %.6g } sorted by id, XXH64): the 13 v1 presets equal the 0.10.0 pin (byte-identical), the 14-preset table its own pin, De-ess last (#14); a re-voice moves a pin in the same edit v1 pin dc778e7b20220d2d, v1 table dc778e7b20220d2d (13); 14 pin 267bc28be68ae996, table 2bafc45a1d4b6ae0; De-ess last yes",
+   "FC2d": "[FAIL] FC2d   De-ess on sibilance (48 kHz stereo, 512): pink \"voice\" rms 0.05 + 80 ms 6.5 kHz Q 2 band-noise bursts every 400 ms at +15 dB over the voice's own level in that band: the band (RBJ BP 6.5 kHz Q 2) is reduced by >= 4 dB over the bursts after 4 s; the voice alone by <= 0.5 dB sibilant 2.298 dB (deepest offset -3, mean in the windows -3, Auto average at 8 s -21.2 dB); voice alone 0.4803 dB (deepest offset -3, mean in the windows -0.792, Auto average at 8 s -28.65 dB); 10 bursts scored"
+  }
+ },
+ {
+  "id": "V16",
+  "mode": "full",
+  "desc": "the save writes stateVersion 1",
+  "targets": [
+   "S6"
+  ],
+  "verdict": "CAUGHT by S6",
+  "fails": [
+   "S2",
+   "S6",
+   "S6f"
+  ],
+  "rows": 200,
+  "harness_rc": 3,
+  "build_s": 17,
+  "run_s": 150,
+  "evidence": {
+   "S2": "[FAIL] S2 stateVersion=\"2\" (0.12.0), pluginVersion, uiLanguage=\"zh-Hans\"      stateVersion 1, pluginVersion 0.12.0, uiLanguage zh-Hans",
+   "S6": "[FAIL] S6 v1 blob (stateVersion 1, no dyn children) over a dyn-random instance: 120 at default, 196 applied, next save writes \"2\" removed 120; dyn non-default before 108; dyn at default 120/120; v1 applied 196/196; next save stateVersion 1",
+   "S6f": "[FAIL] S6f stateVersion=\"3\": loads, values applied, next save writes \"2\"      316/316  next save stateVersion 1"
+  }
+ },
+ {
+  "id": "D1",
+  "mode": "dm",
+  "desc": "live design made at the range (live = span)",
+  "targets": [
+   "G9b"
+  ],
+  "verdict": "OTHER (target passes) caught by DM-dyn,DM-dynn",
+  "fails": [
+   "DM-dyn",
+   "DM-dynn"
+  ],
+  "rows": 5,
+  "harness_rc": 2,
+  "build_s": 18,
+  "run_s": 9,
+  "evidence": {
+   "DM-dynn": "[FAIL] DM-dynn control: the span is not the static design, the live design is neither the range's nor the span's 1/3  e.g. live equals the range's design; live equals span",
+   "G9b": "dump rc 0, g9b.mjs rc 0:   [PASS] vacuity: 178 live and 208 span bands (>= 40 each) |   [PASS] vacuity: largest |liveDb| 23.40 dB >= 3 dB |   [PASS] G9 (b) span responses worst 5.960e-10 dB <= 0.01 dB over 42918 points, 0 mismatched / NaN (d037.json band 3 32.340 Hz: C++ -18.0722, page -18.0722) |   [PASS] G9 (b) live responses worst 5.960e-10 dB <= 0.01 dB over 36734 points, 0 mismatched / NaN (d037.json band 3 32.340 Hz: C++ -18.0722, page -18.0722) |   [PASS] control 7 the composite drawn from static while live packets exist: worst 66.682 dB > 0.05 dB (23263 points) | G9 (b) PASS",
+   "DM-dyn": "[FAIL] DM-dyn armed packets: dyn {armed, rangeDb = range x gain_scale / 100, liveDb = the engine's, auto}; span = design at offsetGainDb (gEff, rangeEff) incl. the +60 clamp; live only at |liveDb| >= 0.05, = design at offsetGainDb (gEff, liveDb); key order; armed 0 dB is active; re-sent on a 0.1 dB move, not at rest; release -> no live keys; disarm by range / gainless type -> the 0.11.0 packet 14/15  e.g. tone at T + 6: liveDb -5.998 engine -5.998, live, live mid -5.998 dB"
+  },
+  "g9b_fail_lines": []
+ },
+ {
+  "id": "D2",
+  "mode": "dm",
+  "desc": "span design with the range sign flipped",
+  "targets": [
+   "G9b"
+  ],
+  "verdict": "OTHER (target passes) caught by DM-dyn",
+  "fails": [
+   "DM-dyn"
+  ],
+  "rows": 5,
+  "harness_rc": 1,
+  "build_s": 20,
+  "run_s": 10,
+  "evidence": {
+   "G9b": "dump rc 0, g9b.mjs rc 0:   [PASS] vacuity: 178 live and 208 span bands (>= 40 each) |   [PASS] vacuity: largest |liveDb| 23.40 dB >= 3 dB |   [PASS] G9 (b) span responses worst 9.906e-10 dB <= 0.01 dB over 42912 points, 0 mismatched / NaN (d037.json band 3 36.673 Hz: C++ -39.5159, page -39.5159) |   [PASS] G9 (b) live responses worst 1.390e-10 dB <= 0.01 dB over 36735 points, 0 mismatched / NaN (d011.json band 17 12.253 Hz: C++ -17.4099, page -17.4099) |   [PASS] control 7 the composite drawn from static while live packets exist: worst 65.298 dB > 0.05 dB (23303 points) | G9 (b) PASS",
+   "DM-dyn": "[FAIL] DM-dyn armed packets: dyn {armed, rangeDb = range x gain_scale / 100, liveDb = the engine's, auto}; span = design at offsetGainDb (gEff, rangeEff) incl. the +60 clamp; live only at |liveDb| >= 0.05, = design at offsetGainDb (gEff, liveDb); key order; armed 0 dB is active; re-sent on a 0.1 dB move, not at rest; release -> no live keys; disarm by range / gainless type -> the 0.11.0 packet 12/15  e.g. span before audio; gain_scale 200: range x 2, band 3 span at the +60 clamp; silence: releas"
+  },
+  "g9b_fail_lines": []
+ },
+ {
+  "id": "D3",
+  "mode": "dm",
+  "desc": "packet span arrays written from the static design",
+  "targets": [
+   "G9b"
+  ],
+  "verdict": "OTHER (target passes) caught by DM-dyn,DM-dynn",
+  "fails": [
+   "DM-dyn",
+   "DM-dynn"
+  ],
+  "rows": 5,
+  "harness_rc": 2,
+  "build_s": 21,
+  "run_s": 9,
+  "evidence": {
+   "DM-dynn": "[FAIL] DM-dynn control: the span is not the static design, the live design is neither the range's nor the span's 2/3  e.g. span equals the static design",
+   "G9b": "dump rc 0, g9b.mjs rc 0:   [PASS] vacuity: 178 live and 208 span bands (>= 40 each) |   [PASS] vacuity: largest |liveDb| 23.40 dB >= 3 dB |   [PASS] G9 (b) span responses worst 6.745e-10 dB <= 0.01 dB over 42919 points, 0 mismatched / NaN (d037.json band 3 33.724 Hz: C++ 6.3792, page 6.3792) |   [PASS] G9 (b) live responses worst 1.390e-10 dB <= 0.01 dB over 36735 points, 0 mismatched / NaN (d011.json band 17 12.253 Hz: C++ -17.4099, page -17.4099) |   [PASS] control 7 the composite drawn from static while live packets exist: worst 65.298 dB > 0.05 dB (23303 points) | G9 (b) PASS",
+   "DM-dyn": "[FAIL] DM-dyn armed packets: dyn {armed, rangeDb = range x gain_scale / 100, liveDb = the engine's, auto}; span = design at offsetGainDb (gEff, rangeEff) incl. the +60 clamp; live only at |liveDb| >= 0.05, = design at offsetGainDb (gEff, liveDb); key order; armed 0 dB is active; re-sent on a 0.1 dB move, not at rest; release -> no live keys; disarm by range / gainless type -> the 0.11.0 packet 12/15  e.g. span before audio; gain_scale 200: range x 2, band 3 span at the +60 clamp; silence: releas"
+  },
+  "g9b_fail_lines": []
+ },
+ {
+  "id": "PG0",
+  "desc": "no edit (control)",
+  "targets": [],
+  "target_checks": [],
+  "verdict": "control PASS 35/35 functional checks",
+  "failing": [],
+  "lockedAfter": "0",
+  "voidRuns": 0,
+  "pageStarted": true,
+  "timeouts": [],
+  "evidence": {}
+ },
+ {
+  "id": "PG1",
+  "desc": "ring solid / dashed inverted",
+  "targets": [
+   "E-dyn-ring"
+  ],
+  "target_checks": [
+   "b03 armed + live: one solid ring",
+   "b07 armed, idle: one dashed ring"
+  ],
+  "verdict": "CAUGHT by E-dyn-ring (2/35 functional checks fail)",
+  "failing": [
+   "E-dyn-ring / b03 armed + live: one solid ring at r + 4.5",
+   "E-dyn-ring / b07 armed, idle: one dashed ring at r + 4.5"
+  ],
+  "lockedAfter": "0",
+  "voidRuns": 0,
+  "pageStarted": true,
+  "timeouts": [],
+  "evidence": {
+   "E-dyn-ring / b03 armed + live: one solid ring at r + 4.5": "{'nodeR': '10 / 11.5 / 10', 'rings': '1 / 0 / 1', 'ringR3': 14.5, 'ringR7': 14.5, 'live3': -11.999999046325684, 'live7': 0.0, 'nOps': 62}",
+   "E-dyn-ring / b07 armed, idle: one dashed ring at r + 4.5": "{'nodeR': '10 / 11.5 / 10', 'rings': '1 / 0 / 1', 'ringR3': 14.5, 'ringR7': 14.5, 'live3': -11.999999046325684, 'live7': 0.0, 'nOps': 62}"
+  }
+ },
+ {
+  "id": "PG2",
+  "desc": "band curve drawn static while a live packet exists (composite still live)",
+  "targets": [
+   "E-dyn-static"
+  ],
+  "target_checks": [
+   "b03: the live line"
+  ],
+  "verdict": "CAUGHT by E-dyn-static (4/35 functional checks fail)",
+  "failing": [
+   "E-dyn-live / the page repaints the live curve with the packets: >= 150 draws in 3 s, the live line in >= 90 %, >= 100 b03 packets, its y moved on >= 90 % of them, over >= 20 px",
+   "E-dyn-static / b03 (live): one static line, pigment alpha 0.45, 1 px, solid, within 1 px of the static response at 1.4 kHz",
+   "E-dyn-static / b03: the live line (alpha 0.72) within 1 px of the live response; the two lines > 5 px apart (vacuity)",
+   "E-dyn-static / the static line is stroked before (under) the live line"
+  ],
+  "lockedAfter": "0",
+  "voidRuns": 0,
+  "pageStarted": true,
+  "timeouts": [],
+  "evidence": {
+   "E-dyn-live / the page repaints the live curve with the packets: >= 150 draws in 3 s, the live line in >= 90 %, >= 100 b03 packets, its y moved on >= 90 % of them, over >= 20 px": "{'page': {'type': 'liveWatch', 'pnow': 7392, 'id': 'lw-11', 'ms': 3000, 'frames': 180, 'draws': 180, 'withLine': 180, 'changed': 0, 'yMin': 157.72306004368255, 'yMax': 157.72306004368255, 'eqWithBand': 134}, 'cppEmitsB03': {'n': 132, 'median': 16.23791664838791, 'p99': 242.0652083158493, 'max': 243.89137494564056}}",
+   "E-dyn-static / b03 (live): one static line, pigment alpha 0.45, 1 px, solid, within 1 px of the static response at 1.4 kHz": "{'staticLines': 0, 'liveLines': 1, 'staticY': -1000000000.0, 'wantStaticY': 157.7248926709012, 'liveY': 157.7230294577812, 'wantLiveY': 275.32999050687766, 'lw': None}",
+   "E-dyn-static / b03: the live line (alpha 0.72) within 1 px of the live response; the two lines > 5 px apart (vacuity)": "{'staticLines': 0, 'liveLines': 1, 'staticY': -1000000000.0, 'wantStaticY': 157.7248926709012, 'liveY': 157.7230294577812, 'wantLiveY': 275.32999050687766, 'lw': None}",
+   "E-dyn-static / the static line is stroked before (under) the live line": "{'staticLines': 0, 'liveLines': 1, 'staticY': -1000000000.0, 'wantStaticY': 157.7248926709012, 'liveY': 157.7230294577812, 'wantLiveY': 275.32999050687766, 'lw': None}"
+  }
+ },
+ {
+  "id": "PG3",
+  "desc": "Auto on: the unit says rel, the number stays raw",
+  "targets": [
+   "E-dyn-auto"
+  ],
+  "target_checks": [
+   "Auto on (host)"
+  ],
+  "verdict": "CAUGHT by E-dyn-auto (2/35 functional checks fail)",
+  "failing": [
+   "E-dyn-auto / Auto on (host): \"+6.0 dB rel\", page = host",
+   "E-dyn-auto / Auto on, after a language re-apply: still rel"
+  ],
+  "lockedAfter": "0",
+  "voidRuns": 0,
+  "pageStarted": true,
+  "timeouts": [],
+  "evidence": {
+   "E-dyn-auto / Auto on (host): \"+6.0 dB rel\", page = host": "{'page': '-24.0 dB rel', 'host': '+6.0 dB rel', 'unitI18n': 'unit.dbRel', 'auto': True, 'unitRightAfterReapply': None}",
+   "E-dyn-auto / Auto on, after a language re-apply: still rel": "{'page': '-24.0 dB rel', 'host': '+6.0 dB rel', 'unitI18n': 'unit.dbRel', 'auto': True, 'unitRightAfterReapply': 'dB rel'}"
+  }
+ },
+ {
+  "id": "PG4",
+  "desc": "Auto button not disabled on the gainless types",
+  "targets": [
+   "E-dyn-off"
+  ],
+  "target_checks": [
+   "type 3 (gainless)"
+  ],
+  "verdict": "CAUGHT by E-dyn-off (4/35 functional checks fail)",
+  "failing": [
+   "E-dyn-off / type 3 (gainless): row 2 visible, hatched .off, aria-disabled, —",
+   "E-dyn-off / type 4 (gainless): row 2 visible, hatched .off, aria-disabled, —",
+   "E-dyn-off / type 5 (gainless): row 2 visible, hatched .off, aria-disabled, —",
+   "E-dyn-off / type 6 (gainless): row 2 visible, hatched .off, aria-disabled, —"
+  ],
+  "lockedAfter": "0",
+  "voidRuns": 0,
+  "pageStarted": true,
+  "timeouts": [],
+  "evidence": {
+   "E-dyn-off / type 3 (gainless): row 2 visible, hatched .off, aria-disabled, —": "{'type': 'dynRow', 'pnow': 8147, 'id': 'd5-16', 'rowH': 45, 'rowDisplay': 'flex', 'rowVis': 'visible', 'fields': [{'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}], 'auto': {'off': False, 'aria': 'true', 't",
+   "E-dyn-off / type 4 (gainless): row 2 visible, hatched .off, aria-disabled, —": "{'type': 'dynRow', 'pnow': 8330, 'id': 'd5-17', 'rowH': 45, 'rowDisplay': 'flex', 'rowVis': 'visible', 'fields': [{'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}], 'auto': {'off': False, 'aria': 'true', 't",
+   "E-dyn-off / type 5 (gainless): row 2 visible, hatched .off, aria-disabled, —": "{'type': 'dynRow', 'pnow': 8514, 'id': 'd5-18', 'rowH': 45, 'rowDisplay': 'flex', 'rowVis': 'visible', 'fields': [{'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}], 'auto': {'off': False, 'aria': 'true', 't",
+   "E-dyn-off / type 6 (gainless): row 2 visible, hatched .off, aria-disabled, —": "{'type': 'dynRow', 'pnow': 8697.000000000002, 'id': 'd5-19', 'rowH': 45, 'rowDisplay': 'flex', 'rowVis': 'visible', 'fields': [{'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}, {'off': True, 'aria': 'true', 'text': '—', 'visible': True}], 'auto': {'off': False, 'aria"
+  }
+ },
+ {
+  "id": "PG5",
+  "desc": "ghost drawn on an idle armed band",
+  "targets": [
+   "E-dyn-ghost"
+  ],
+  "target_checks": [
+   "no ghost on b05 (unarmed) or b07"
+  ],
+  "verdict": "CAUGHT by E-dyn-ghost (1/35 functional checks fail)",
+  "failing": [
+   "E-dyn-ghost / no ghost on b05 (unarmed) or b07 (|liveDb| < 0.1)"
+  ],
+  "lockedAfter": "0",
+  "voidRuns": 0,
+  "pageStarted": true,
+  "timeouts": [],
+  "evidence": {
+   "E-dyn-ghost / no ghost on b05 (unarmed) or b07 (|liveDb| < 0.1)": "{'ghostXY': '478.59, 319.12', 'want': '478.59, 319.12 (live response at f0 319.13)', 'nodeY': 143.62498953938484, 'ghostSeq': 52, 'nodeSeq': 55}"
+  }
+ }
+]

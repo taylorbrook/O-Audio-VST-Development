@@ -1,0 +1,18 @@
+before:  7:57  up 6 days, 17:12, 1 user, load averages: 3.60 3.97 4.51
+ %CPU COMM
+ 74.1 /System/Library/Frameworks/CoreGraphics.framework/Versions/A/XPCServices/CGPDFService.xpc/Contents/MacOS/CGPDFService
+ 34.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 14.2 /System/Library/PrivateFrameworks/BiomeStreams.framework/Support/BiomeAgent
+ 13.6 /System/Library/CoreServices/Spotlight.app/Contents/MacOS/Spotlight
+ 13.4 /usr/sbin/coreaudiod
+  8.0 /System/Library/PrivateFrameworks/TextInputUIMacHelper.framework/Versions/A/XPCServices/CursorUIViewService.xpc/Contents/MacOS/CursorUIViewService
+  6.2 /usr/libexec/PerfPowerServices
+after:  8:03  up 6 days, 17:19, 1 user, load averages: 2.81 3.11 3.85
+ %CPU COMM
+ 31.0 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 19.5 /usr/sbin/coreaudiod
+  6.6 /System/Library/PrivateFrameworks/MediaRemote.framework/Support/mediaremoted
+  6.5 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+  6.1 /System/Library/CoreServices/launchservicesd
+  5.0 /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor
+  3.7 /usr/libexec/runningboardd

@@ -1,0 +1,125 @@
+HEAD a33f8a50; plugin tree dirty: 1 paths
+objects deleted: 112
+== build-harness 23:20:44
+build-harness rc 0
+== dump 23:21:10
+dump rc 0
+== sessions-vs-050 23:21:12
+sessions-vs-050 rc 0
+== designer 23:21:12
+designer rc 0
+== designer-count 23:23:29
+designer-count rc 0
+== render 23:23:29
+render rc 0
+== render-zero-fail 23:25:52
+render-zero-fail rc 0
+== xr-lid 23:25:52
+xr-lid rc 0
+== l1v1 23:25:52
+l1v1 rc 0
+== params-golden 23:25:52
+params-golden rc 0
+== params-count 23:25:52
+params-count rc 0
+== probe-build 23:25:52
+probe-build rc 0
+== probe-n 23:25:58
+probe-n rc 0
+== n1e-hash 23:25:59
+n1e-hash rc 0
+== s6b 23:25:59
+s6b rc 0
+== g9b 23:26:10
+g9b rc 0
+== meter-ballistics 23:26:19
+meter-ballistics rc 0
+DAW check before install: Logic Pro pid [] REAPER pid [] Live pid []
+== install 23:26:19
+install rc 0
+== diff-vst3 23:26:42
+diff-vst3 rc 0
+== diff-au 23:26:42
+diff-au rc 0
+== no-orphan 23:26:42
+no-orphan rc 0
+== pluginval-vst3 23:26:43
+pluginval-vst3 rc 0
+== pluginval-au 23:27:01
+pluginval-au rc 0
+== auval 23:27:21
+auval rc 0
+== factory-unchanged 23:27:21
+factory-unchanged rc 0
+== check-i18n 23:27:21
+check-i18n rc 0
+== fr-lint 23:27:23
+fr-lint rc 0
+== fr-lint-all 23:27:23
+fr-lint-all rc 0
+== zh-lint 23:27:23
+zh-lint rc 0
+== zh-lint-all 23:27:23
+zh-lint-all rc 0
+== ui-labels 23:27:23
+ui-labels rc 0
+== boot 23:27:47
+boot rc 0
+== pn1 23:28:36
+pn1 rc 0
+== wv2 23:28:36
+wv2 rc 0
+== render-long 23:28:36
+render-long rc 0
+== render-long-zero-fail 23:45:36
+render-long-zero-fail rc 0
+DONE steps 1-8 23:45:36
+--- pre-bench 00:26:28: unreal OPEN;  0:26  up 6 days,  9:42, 1 user, load averages: 1.78 2.28 2.57
+--- bench-g10.sh 2026-11-18 00:26:29; HEAD 997aeeb4; plugin tree dirty: 2 paths
+== bench-lockstate-build 00:26:29
+bench-lockstate-build rc 0
+== bench-cfg-rel 00:26:31
+bench-cfg-rel rc 0
+== bench-cfg-dbg 00:26:36
+bench-cfg-dbg rc 0
+== bench-build-rel 00:26:40
+bench-build-rel rc 0
+== bench-build-dbg 00:27:08
+bench-build-dbg rc 0
+lockstate before bench-run1 1
+== bench-run1 00:27:15
+bench-run1 rc 0
+lockstate after bench-run1 0
+== bench-verdict-run1 07:50:43
+bench-verdict-run1 rc 1
+bench-run1 rel-1 E-dyn rows:   [PASS] E-dyn-fps8  2/2  rAF median 17 / p99 18 ms; draw() 2.000000000007276 / 6 ms; bands re-sent 8;  [PASS] E-dyn-fps24  2/2  rAF median 17 / p99 22 ms; draw() 8.000000000014552 / 10.000000000007276 ms; bands re-sent 24;
+bench-run1 dbg E-dyn rows:   [PASS] E-dyn-fps8  2/2  rAF median 17 / p99 18 ms; draw() 2 / 6 ms; bands re-sent 8;  [FAIL] E-dyn-fps24  1/2  rAF median 17 / p99 36 ms; draw() 8 / 29.000000000014552 ms; bands re-sent 24  failing: no regression vs the W5 page (24-band stress): rAF median <= 24.0 ms, p99 <= 32.0 ms;FAIL E-dyn-fps24;
+lockstate before bench-run2 0
+== bench-run2 07:50:43
+bench-run2 rc 0
+lockstate after bench-run2 0
+== bench-verdict-run2 07:57:16
+bench-verdict-run2 rc 0
+bench-run2 rel-1 E-dyn rows:   [PASS] E-dyn-fps8  2/2  rAF median 17 / p99 18 ms; draw() 2 / 6 ms; bands re-sent 8;  [PASS] E-dyn-fps24  2/2  rAF median 17 / p99 21 ms; draw() 8 / 9.999999999992724 ms; bands re-sent 24;
+bench-run2 dbg E-dyn rows:   [PASS] E-dyn-fps8  2/2  rAF median 17 / p99 18 ms; draw() 2.000000000007276 / 6 ms; bands re-sent 8;  [PASS] E-dyn-fps24  2/2  rAF median 17 / p99 24 ms; draw() 8 / 10 ms; bands re-sent 24;
+lockstate before bench-run3 0
+== bench-run3 07:57:16
+bench-run3 rc 0
+lockstate after bench-run3 0
+== bench-verdict-run3 08:03:49
+bench-verdict-run3 rc 0
+bench-run3 rel-1 E-dyn rows:   [PASS] E-dyn-fps8  2/2  rAF median 17 / p99 18 ms; draw() 2.000000000007276 / 6 ms; bands re-sent 8;  [PASS] E-dyn-fps24  2/2  rAF median 17 / p99 23 ms; draw() 8.000000000007276 / 10.000000000007276 ms; bands re-sent 24;
+bench-run3 dbg E-dyn rows:   [PASS] E-dyn-fps8  2/2  rAF median 17 / p99 18 ms; draw() 2 / 6 ms; bands re-sent 8;  [PASS] E-dyn-fps24  2/2  rAF median 17 / p99 24 ms; draw() 8 / 9 ms; bands re-sent 24;
+== g10 08:03:49
+g10 rc 0
+  [PASS] G10a   24 High Cuts x 96 dB/oct, settled, 48 kHz stereo, block 512, 60 s x 3: median <= 10 % of one core 2.753 % (min 2.752, max 2.759)
+  [PASS] G10b   the same 24 cuts, every frequency swept every block (X-cpu2 motion): median <= 35 % 5.424 % (min 5.407, max 5.437)
+  [PASS] G10c   0 bands enabled: median <= 0.3 % and (<= 1.5x the pass-through processor, same loop and noise copy, or <= 0.01 % above it) (amended 2026-11-16) 0.003445 % (min 0.003427, max 0.003625); pass-through 0.0003
+  [PASS] G10d   linearity on NET costs: (G10a - G10c) <= 24 x (1 cut - G10c) x 1.15 (ARCHITECTURE's gross form passes trivially; this reading subtracts the 0-band baseline) a - c 2.749 %, 24 x (d - c) x 1.15 = 3.213 % (1
+  [INFO] G10i   24 High Shelves x 96 dB/oct, +9 dB, all sweeping (X-cpu2 motion), against the 35 % line: 27.25 % (min 27.2, max 27.26) (under)
+  [PASS] G10j   24 High Shelves x 96 dB/oct, every band armed and moving (AM noise, Auto, range -24, 1 / 20 ms): median <= 35 % (call C3) 17.12 % (min 17.11, max 17.21); deadband 0.02 dB
+  [PASS] G10k   24 Bells, every band armed and moving (the same stimulus): median <= 10 % (call C3) 3.455 % (min 3.449, max 3.457)
+  [PASS] G10l   24 armed Bells held below the threshold (detectors running, offset 0, settled): median <= G10a + 5 % (call C3) 1.461 % (min 1.447, max 1.517); G10a + 5 = 7.753 %
+  [PASS] G10d0  self-check: a measured cost quadratic in the band count fails the G10d reading and passes ARCHITECTURE's gross form (the row is not vacuous) synthetic c 4.26 ms, 1 band 4.341 ms, 24 bands 6.768 ms; gross 
+8 PASS, 0 FAIL
+DONE bench-g10 08:05:33

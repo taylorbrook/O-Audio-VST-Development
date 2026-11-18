@@ -1,0 +1,4 @@
+/Users/taylorbrook/Library/Audio/Plug-Ins/Components/O-ParametricEQ-dev.component
+/Users/taylorbrook/Library/Audio/Plug-Ins/VST3/O-ParametricEQ-dev.vst3
+0.12.0
+0.12.0
