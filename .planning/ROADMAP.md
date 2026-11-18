@@ -178,7 +178,27 @@ Plans:
   3. The citation checker reports all three defects in a fixture doc: a nonexistent repo path, a missing memory slug, and `umappp 3.2.0` against the 3.3.2 pin. It reports zero on a clean doc and skips the memory-slug check silently when the memory directory is absent.
   4. The staleness rule flags a doc whose `juce_version` differs from `.github/juce-version.txt` and a doc whose `last_verified` is older than the threshold. It stays quiet on a doc verified today against 8.0.15.
   5. A warn-only baseline lint report for HEAD is saved under `.planning/`, and the lint exits 0 in report mode. The corpus-check command now runs the lint in report mode.
-**Plans**: TBD
+**Plans:** 0/7 plans complete (6 waves; 27-03 and 27-04 run in parallel in wave 3)
+
+Plans:
+**Wave 1**
+- [ ] 27-01-PLAN.md — Phase 26 carry-over (D-12): CR-04 (`entry_errors()` resolves `$defs` refs, pre-flight probes every property) and CR-02 (`verify-freshness.py` edits confined to the frontmatter); CHECK 4 R1/R2, CHECK 10, self-test S17–S19; disposition rows updated
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 27-02-PLAN.md — Lint skeleton with rules as data: `latency-override` end to end, D-01/D-02 suppression rules, banner / callout / anchor / memory-citation forms, reserved hub anchor registry
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 27-03-PLAN.md — `research/README.md` corpus contract (TOOL-08), checked against the lint's `--list-anchors` and `--list-rules`
+- [ ] 27-04-PLAN.md — The other seven Category 1 pattern rules and the `8f348be1` fixture-commit test (counts ≥ audit and equal to an independent `git grep`, negative controls)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 27-05-PLAN.md — Citation checker (LINT-02): repo paths, memory slugs (silent skip when the memory directory is absent), dependency versions against pins; SC3 fixtures
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 27-06-PLAN.md — Staleness rules (LINT-03): `juce-version-stale`, `age-stale` (180 days), `never-verified`, plus `banner-mismatch` and `superseded-target-missing`; SC4 fixtures
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 27-07-PLAN.md — Corpus check CHECK 11 (README contract) and CHECK 12 (lint in report mode), self-test S20–S26, warn-only HEAD baseline under `.planning/`
 **Parallelism**: The first plan fixes the suppression and anchor-ID syntax. After that, two plans may run in parallel on disjoint new files: (a) the README contract, and (b) `.claude/scripts/research-lint.py` + `research-lint-rules.yaml` + citation and staleness rules. The corpus-check update lands after (b).
 **Commit notes**: `git add` each new file explicitly (README, lint script, rules YAML, test fixtures) and confirm with `git show --stat`. Name the corpus-check script change individually.
 
