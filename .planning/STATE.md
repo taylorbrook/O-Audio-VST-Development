@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 27
 current_phase_name: Corpus Contract & Lint Baseline
 status: executing
-stopped_at: Completed 27-02-PLAN.md
-last_updated: "2026-11-18T04:05:54.551Z"
+stopped_at: Completed 27-03-PLAN.md
+last_updated: "2026-11-18T04:10:53.230Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 27 execution started
-state_head: d9f3d4c5e83d4d2a783c4398902fb25a3282dded
+state_head: beb61041ae9828f23ac87427ddeee3ff63650553
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 16
-  completed_plans: 11
+  completed_plans: 12
   percent: 13
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 27 (Corpus Contract & Lint Baseline) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-11-17 — Phase 27 execution started
 
@@ -103,6 +103,7 @@ Next: `/gsd-plan-phase 26` (Index & Discovery Repair).
 | Phase 26 P09 | 6min | 3 tasks | 2 files |
 | Phase 27 P01 | 40min | 3 tasks | 8 files |
 | Phase 27 P02 | 7min | 3 tasks | 7 files |
+| Phase 27 P03 | 3min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -163,6 +164,7 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 27]: 27-02: suppression rules bind to a built-in check via a check: field, so research-lint.py holds no rule id
 - [Phase 27]: 27-02: banner and callout lines outside fences are excluded from pattern rules; suppression lines too
 - [Phase 27]: 27-02: forms.anchor prefix set is (rt|lic|host); a new hub must extend it
+- [Phase 27]: 27-03: research/README.md documents the registry as it runs (plan-unbuilt demoted x0.5; callout hub path may carry ../; anchors rt-/lic-/host- only)
 
 ### Pending Todos
 
@@ -275,8 +277,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T04:05:54.471Z
-Stopped at: Completed 27-02-PLAN.md
+Last session: 2026-11-18T04:10:53.154Z
+Stopped at: Completed 27-03-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-plan-phase 26` (Index & Discovery Repair).
