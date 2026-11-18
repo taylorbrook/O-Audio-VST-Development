@@ -1,7 +1,7 @@
 milestone: dynamic-eq
 description: Add dynamic EQ to bell and shelf bands using the reserved hint-2 parameters (bNN_dyn_range, bNN_dyn_threshold, bNN_dyn_auto)
 created: 2026-11-17T00:00:00Z
-lastActivity: 2026-11-17T17:00:00Z
+lastActivity: 2026-11-17T22:10:00Z
 phases:
   discuss:
     status: complete
@@ -16,18 +16,19 @@ phases:
     executeAgent: general-purpose
     calls: "C1 s=1; C2 De-ess #14; C3 G10j<=35% G10k<=10% G10l<=G10a+5%; C4 listen unchanged; C5 second strip row"
   execute:
-    status: in_progress
+    status: complete
     startedAt: 2026-11-17T12:30:00Z
+    completedAt: 2026-11-17T22:10:00Z
     planApproved: 2026-11-17 (invocation of /improve-milestone execute)
-    wavesDone: [0, 1, 3]
+    wavesDone: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     wave2TasksDone: [2.1, 2.2, 2.3, 2.4, 2.5]
-    wave4TasksDone: [4.1, 4.2]
-    wave5TasksDone: [5.1, 5.2]
+    wave4TasksDone: [4.1, 4.2, 4.3]
+    wave5TasksDone: [5.1, 5.2, 5.3]
     stripHeightPx: 129
-    openFindings: "none (re-arm onset scored as detector motion, DY-xga, Taylor call 2026-11-17)"
+    openFindings: "E-dyn-fps24 p99 (Release 2/3 full runs over 32 ms on a loaded machine; verify re-checks quiet, then investigates draw() p99 spikes)"
     deadbandDb: 0.02
-    g10: "G10j 17.43 %, G10k 3.375 %, G10l 1.237 % (G10a 2.789 %)"
-    taylorCalls: "S1 <=8 ULP on skewed, 2026-11-17 (supersedes <=1 ULP); click fix targeted + edit slew; auto fast-start; re-arm onset scored as detector motion, 2026-11-17"
+    g10: "W9: G10j 17.46 %, G10k 3.548 %, G10l 1.557 % (G10a 2.736 %)"
+    taylorCalls: "S1 <=8 ULP on skewed, 2026-11-17 (supersedes <=1 ULP); click fix targeted + edit slew; auto fast-start; re-arm onset scored as detector motion; 4 polish picks; E-dyn-fps two-tier; De-ess 0 dB rel; commit with fps24 open, 2026-11-17"
   verify:
     status: pending
 baseVersion: 0.11.0
