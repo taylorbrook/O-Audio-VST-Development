@@ -3,7 +3,7 @@ title: "Spectral Sequencer / Spectral Trance Gate Research"
 created: 2026-02-03
 last_verified: 2026-02-06
 juce_version: "8.0.4"
-summary: "Deep research on FFT-based spectral sequencing combining rhythmic gating with per-frequency pattern control, covering prior art, algorithm design, JUCE implementation, and differentiation opportunities."
+summary: "Pre-build research and plan for O-FreqPulse: FFT-based spectral sequencing combining rhythmic gating with per-frequency pattern control, covering prior art, algorithm design, JUCE implementation, and differentiation opportunities."
 domain: dsp
 type: research
 keywords:
@@ -17,11 +17,14 @@ keywords:
   - juce
 stages: [0, 2]
 agents: [dsp, research]
-status: needs-fix
-stale_reason: "References deprecated API: getLatencySamples() const override (non-virtual in JUCE 8)"
+status: as-built-noted
+stale_reason: "The plan was built as O-FreqPulse 1.20.2, which gates 4 bands split by time-domain Linkwitz-Riley crossovers at zero latency instead of the STFT per-bin gate planned here."
+plugins: [O-FreqPulse]
 ---
 
 # Spectral Sequencer / Spectral Trance Gate - Deep Research Report
+
+> **Status: As-built-noted** — the plan was built as O-FreqPulse 1.20.2, which gates 4 bands split by time-domain Linkwitz-Riley crossovers at zero latency instead of the STFT per-bin gate planned here. See [As built](#as-built).
 
 **Date:** February 2026
 **Purpose:** Comprehensive research for JUCE plugin development
@@ -371,7 +374,7 @@ class STFTProcessor {
 };
 ```
 
-**Latency:** Minimum latency = FFT size samples. Report to host via `getLatencySamples()`.
+**Latency:** Minimum latency = FFT size samples. Report it to the host with `setLatencySamples()` in `prepareToPlay()`; `getLatencySamples()` is non-virtual (see [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override)).
 
 **Source:** [STFT Processing](https://www.dsprelated.com/freebooks/sasp/Overlap_Add_OLA_STFT_Processing.html)
 
@@ -540,10 +543,19 @@ class SpectralCurveEditor : public juce::Component {
 
 ### 5. Latency Reporting
 
+> **Corrected 2026-11-18** — a `getLatencySamples()` override was removed; it is non-virtual in 8.0.15, so the processor reports latency with `setLatencySamples()` in `prepareToPlay()`. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
 ```cpp
-int getLatencySamples() const override {
-    return fftSize;  // Report FFT latency to host for PDC
-}
+class SpectralSequencer : public juce::AudioProcessor
+{
+public:
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override
+    {
+        setLatencySamples (fftSize);   // report FFT latency to the host for PDC
+    }
+
+private:
+    static constexpr int fftSize = 1024;
+};
 ```
 
 ---
@@ -906,3 +918,27 @@ The technical foundation in JUCE is solid, with `dsp::FFT` and `WindowingFunctio
 ### UI/UX References
 - [JUCE FlexBox and Grid Tutorial](https://docs.juce.com/master/tutorial_flex_box_grid.html)
 - [Cableguys LFO Editing](https://www.cableguys.com/shaperbox)
+
+## As Built
+
+Verified 2026-11-18 at `27438ec7`.
+
+This plan shipped as O-FreqPulse 1.20.2 (`plugins/O-FreqPulse/CMakeLists.txt`), installed, not published: the newest release tag is `O-FreqPulse-v1.19.0`. The first build used an STFT; it was replaced by time-domain crossovers on 2026-02-07 (commit `62bb4131`), so the FFT and latency sections above describe a design the plugin no longer uses.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| STFT processor (Phase 1.1) | shipped differently | 1.20.2 | Three LR4 `LinkwitzRileyFilter` crossovers in a binary tree, no FFT | `plugins/O-FreqPulse/Source/PluginProcessor.h` (grep `LinkwitzRileyFilter`) | Tree is approximately, not bit-, unity-gain (review WR-09, documented) |
+| Latency reporting | shipped differently | 1.20.2 | Zero latency, reported as `setLatencySamples(0)` | `plugins/O-FreqPulse/Source/PluginProcessor.cpp` (grep `setLatencySamples(0)`) | none |
+| Band splitter (8 octave bands) | shipped differently | 1.20.2 | 4 bands (Sub, Low, Mid, High) with 3 adjustable crossovers | `plugins/O-FreqPulse/Source/PluginProcessor.cpp` (grep `crossover_1`) | none |
+| Step sequencer and tempo sync | shipped | 1.20.2 | 2 to 32 steps, 10 rates incl. triplet and dotted, swing; position from the host PPQ | `plugins/O-FreqPulse/Source/PluginProcessor.cpp` (grep `calculateCurrentStep`) | none |
+| Gate envelope | shipped | 1.20.2 | Asymmetric per-band attack / release ramp plus a one-pole gain filter | `plugins/O-FreqPulse/Source/PluginProcessor.h` (grep `BandEnvelope`) | none |
+| Bands x steps grid UI | shipped differently | 1.20.2 | WebView grid of 4 bands x up to 32 steps, each step a velocity from 0 to 1 | `plugins/O-FreqPulse/Resources/ui/js/app.js` (grep `step-cell`) | none |
+| Multiple pattern lanes | shipped differently | 1.20.2 | The 4 bands are the lanes: per-band rate, step count and phase offset | `plugins/O-FreqPulse/Source/PluginProcessor.cpp` (grep `_phase_offset`) | none |
+| Euclidean generator | shipped | 1.20.2 | Per band: steps, pulses, offset | `plugins/O-FreqPulse/Source/PluginProcessor.cpp` (grep `generateEuclidean`) | none |
+| Random per step | shipped differently | 1.20.2 | A per-band Randomize button fills the pattern; no per-step random modulation | `plugins/O-FreqPulse/Resources/ui/js/app.js` (grep `randomizeBand`) | none |
+| Preset system | shipped | 1.20.2 | 12 factory presets plus user presets through the suite preset manager | `plugins/O-FreqPulse/Source/PluginProcessor.h` (grep `numPresets`) | none |
+| Drawable spectral masks | never built | n/a | Not built as of 2026-11-18 | n/a | n/a |
+| LFO / envelope-follower modulation | never built | n/a | Not built as of 2026-11-18 | n/a | n/a |
+| Per-bin spectral resolution | never built | n/a | Not built as of 2026-11-18 | n/a | n/a |
+| Spectral freeze per step | never built | n/a | Not built as of 2026-11-18 | n/a | n/a |
+| Sidechain input | never built | n/a | Not built as of 2026-11-18; the plugin has one stereo input bus | `plugins/O-FreqPulse/Source/PluginProcessor.cpp` (grep `withInput`) | n/a |
