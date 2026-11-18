@@ -1,0 +1,5 @@
+path	line_8f348be1	col	type	match	class	action
+research/fft-artifact-prevention.md	5	16	juce-version-frontmatter	8.0.4	current claim	stamped 8.0.15 by verify-freshness.py after the P5 claim-check (as of 2026-11-18)
+research/fft-processing-best-practices.md	5	16	juce-version-frontmatter	8.0.4	current claim	stamped 8.0.15 by verify-freshness.py after the P5 claim-check (as of 2026-11-18)
+research/spectral-sequencer-research.md	5	16	juce-version-frontmatter	8.0.4	historical	kept byte-identical; as-built-noted doc not stamped (D-14), juce_version records the version it was written against
+research/spectral-toolbox-synopses.md	5	16	juce-version-frontmatter	8.0.4	historical	kept byte-identical; as-built-noted doc not stamped (D-14), juce_version records the version it was written against
