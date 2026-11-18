@@ -5,7 +5,7 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "`setlatency-outside-processor` enclosing `ok` is a substring match: `AudioProcessorEditor` scope downgrades a defect to `info` (re-reported, unchanged)"
   - id: WR-05
     severity: warning
@@ -79,7 +79,7 @@ findings:
     severity: info
     disposition: deferred
     title: "CHECK 11 compares only anchor ids, not each anchor's hub file"
-open: 8
+open: 7
 total: 19
 recorded: 2026-11-18T07:04:26.374Z
 ---
@@ -88,7 +88,7 @@ recorded: 2026-11-18T07:04:26.374Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
+| WR-01 | warning | deferred | Phase 33 close-out (before LINT-04 strict) or /gsd-code-review 27 --fix. Needs an engine change to the enclosing search (bound it to the hit's fence, anchor ok on the AudioProcessor base, treat a prepareToPlay definition as processor scope), outside this gap's rule-data scope; non-blocking per 27-VERIFICATION (every audit row still at warn or higher). Known false warns in the 27-09 baseline: fft-artifact-prevention.md:648 and :655, saf-juce-integration-guide.md:1049, dsp-click-prevention-debugging.md:382, O-Contrabass-bass-waveguide-stability.md:477. These are correct prepareToPlay code; Phase 29 correctors do not rewrite them for this rule (re-reported unchanged by the 2026-11-18 incremental review; deferral carried over by the orchestrator after the ledger dropped it on a title change) |
 | WR-05 | warning | open | - |
 | WR-06 | warning | open | - |
 | WR-07 | warning | open | - |
