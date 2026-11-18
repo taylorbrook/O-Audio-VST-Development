@@ -18,10 +18,13 @@ keywords:
   - juce
 stages: [0, 1, 2]
 agents: [dsp, research]
-status: needs-fix
+status: as-built-noted
+stale_reason: "The suite ships the reverb-unit module 1.2.0, an 8-line Householder FDN plate, and plugin-local FDN and Dattorro tanks; §6 presents juce::dsp::Reverb (Freeverb), which only O-IntonationPad uses."
 ---
 
 # Comprehensive Reverb Research Document
+
+> **Status: As-built-noted** — The suite ships the reverb-unit module 1.2.0, an 8-line Householder FDN plate, and plugin-local FDN and Dattorro tanks; §6 presents juce::dsp::Reverb (Freeverb), which only O-IntonationPad uses. See [As built](#as-built).
 
 **Version:** 1.0
 **Date:** 2026-01-13
@@ -577,6 +580,8 @@ output += partitionedConvolve(input, ir);
 
 JUCE provides a built-in Freeverb implementation.
 
+The suite's shared reverb is not this class: it is the `reverb-unit` module, an 8-line FDN plate with Householder feedback, at `modules/effects/reverb-unit/cpp/ReverbUnit.h` (grep `applyHouseholder`). See [As built](#as-built) for which plugins use it.
+
 **Header Includes:**
 ```cpp
 #include <juce_dsp/juce_dsp.h>
@@ -658,8 +663,10 @@ convolution.process(context);
 
 ### 6.3 DryWetMixer Integration
 
+> **Corrected 2026-11-18** — the mixer was default-constructed, so a later `setWetLatency()` would be ignored; it is built with its maximum wet latency. See [rt-drywet-default-ctor](juce8-realtime-safety-traps.md#rt-drywet-default-ctor).
 ```cpp
-juce::dsp::DryWetMixer<float> dryWetMixer;
+static constexpr int maxWetLatency = 4096;   // >= any value passed to setWetLatency()
+juce::dsp::DryWetMixer<float> dryWetMixer { maxWetLatency };
 
 void prepareToPlay(double sampleRate, int samplesPerBlock) {
     // ... prepare spec ...
@@ -1601,3 +1608,21 @@ reverb.process(context);
 - Game Developer (Rainbow Six Siege audio)
 - Dolby Atmos Production Guidelines
 - Meta Spatial Audio SDK Documentation
+
+## As Built
+
+Verified 2026-11-18 at `339baa52`.
+
+The theory in §1-§5 and §7-§11 is not re-verified here. §6.1 and Appendix C describe `juce::dsp::Reverb`, which one plugin ships; the suite's shared reverb is the `reverb-unit` FDN module. Consumers are counted by `git grep -l reverb-unit -- 'plugins/*/CMakeLists.txt'`; versions come from each `CMakeLists.txt`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| `reverb-unit` module | shipped differently | 1.2.0 (`module.yaml`) | 8-line FDN plate: Householder feedback, 4-stage input diffusion, 4-LFO delay modulation, octave-up shimmer, 50 ms enable / mix ramp; not `juce::dsp::Reverb` | `modules/effects/reverb-unit/cpp/ReverbUnit.h` (grep `applyHouseholder`) | none |
+| O-Marimba (consumer) | shipped | 1.16.3; newest tag `O-Marimba-v1.16.0` | uses `reverb-unit` | `plugins/O-Marimba/Source/PluginProcessor.h` (grep `ReverbUnit reverbUnit`) | none |
+| O-Granulator (consumer) | shipped | 1.2.0, installed, not published | uses `reverb-unit` 1.2.0 through the atomic `bind()` | `plugins/O-Granulator/Source/dsp/Engine.h` (grep `#include "ReverbUnit.h"`) | none |
+| O-GranulatorInstrument (consumer) | shipped | 1.3.2, installed, not published | uses `reverb-unit` 1.2.0 through the atomic `bind()` | `plugins/O-GranulatorInstrument/Source/dsp/Engine.h` (grep `#include "ReverbUnit.h"`) | none |
+| Plugin-local Householder FDN | shipped differently | O-Formant 1.34.3, O-Bells 4.9.4, O-Lyrica 2.6.7, O-Wind 1.22.2 | each plugin keeps its own `ReverbProcessor` FDN; O-Formant's is the tank `reverb-unit` was ported from | `plugins/O-Formant/Source/dsp/ReverbProcessor.cpp` (grep `applyHouseholder`) | not migrated to the module |
+| O-simpleReverb | shipped differently | 3.0.1; newest tag `O-simpleReverb-v3.0.0` | 2.0.0 replaced its `juce::dsp::Reverb` core; Booth, Room, Hall and Ambient run a 16-line Hadamard FDN | `plugins/O-simpleReverb/Source/dsp/FdnEngine.h` (grep `kLines = 16`) | none |
+| Dattorro plate (§2.5) | shipped | O-Prism 1.30.5, O-Strata 1.1.4 | plugin-local figure-8 tank | `plugins/O-Prism/Source/dsp/ReverbProcessor.h` (grep `Dattorro plate reverb`) | none |
+| `juce::dsp::Reverb` (§6.1, Appendix C) | shipped as written | O-IntonationPad 2.11.3 | none | `plugins/O-IntonationPad/Source/DSP/ReverbProcessor.h` (grep `juce::dsp::Reverb reverb;`) | none |
+| `DryWetMixer` (§6.3) | corrected | n/a | was default-constructed; now built with its maximum wet latency | this doc, §6.3 | none |
