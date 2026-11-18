@@ -40,7 +40,7 @@ status: current
 - **JUCE source of truth.** Every "Verified against" field cites a JUCE-relative path (`modules/juce_...`) plus a class or member, read from a local JUCE checkout at the pin in `.github/juce-version.txt`. As of `44edf18a` (`2026-11-18`) the pin is 8.0.15. JUCE facts never come from Context7, the JUCE docs site or the JUCE GitHub default branch: those serve a newer major version.
 - **The two NE-patched files.** The local checkout carries the project's Note Expression patch in two files, kept in the repo as `vendored/JUCE-overrides/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp` and `vendored/JUCE-overrides/modules/juce_audio_processors_headless/utilities/juce_VST3ClientExtensions.h` (grep `JUCE-NE-PATCH`). Both differ from pristine 8.0.15; their fingerprints are in `vendored/JUCE-overrides/MANIFEST.txt`, and the checkout used here matched the override column as of `44edf18a` (`2026-11-18`). No entry in this hub touches either file: every symbol cited lives in stock `juce_audio_processors_headless/processors`, `juce_dsp` or `juce_audio_basics` sources.
 - **"Compiled against JUCE 8.0.15, date".** The Right snippet was copied byte for byte into one translation unit, with every other Right snippet of this hub, and built against that checkout on that date. Abstract snippet processors were completed and instantiated by the harness, which is kept out of the repo. A compile proves the snippet builds; it does not prove it is allocation-free. Real-time claims cite the JUCE source or the memory slug that backs them. "Illustrative (not compiled)" says why a snippet was not built.
-- **Applies to.** Each table is derived with `git grep` over the C++ sources under `plugins/` and `modules/` at the recorded sha, starting from the lint rule's own patterns. Only owners where the pattern occurs are rows. `fixed` needs the fix visible in source; Fixed in is the plugin CHANGELOG version that records it, else "unrecorded". A shared-module row covers that module's consumers.
+- **Applies to.** Each table is derived with `git grep` over the C++ sources under `plugins/` and `modules/` at the recorded sha, starting from the lint rule's own patterns. Only owners where the pattern occurs are rows. `fixed` needs the fix visible in source; Fixed in is the plugin CHANGELOG version that records it, else "unrecorded". `n/a (pattern correct)` marks an owner that never had the defect (its helper returns its latency to the processor); its Fixed in is "n/a". A shared-module row covers that module's consumers.
 
 ## Traps
 
@@ -134,10 +134,10 @@ As of `44edf18a` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`:
 
 | Plugin / module | Status | Fixed in | Evidence |
 |---|---|---|---|
-| O-Bowed | fixed | unrecorded | `plugins/O-Bowed/Source/BowedStringVoice.h` (grep `getOversamplingLatency`) |
-| O-Contrabass | fixed | unrecorded | `plugins/O-Contrabass/Source/BowedContrabassVoice.h` (grep `getOversamplingLatency`) |
-| O-Reed | fixed | unrecorded | `plugins/O-Reed/Source/ReedWindVoice.h` (grep `getOversamplingLatency`) |
-| O-Wind | fixed | unrecorded | `plugins/O-Wind/Source/FluteSynthVoice.h` (grep `getOversamplingLatency`) |
+| O-Bowed | n/a (pattern correct) | n/a | `plugins/O-Bowed/Source/BowedStringVoice.h` (grep `getOversamplingLatency`) |
+| O-Contrabass | n/a (pattern correct) | n/a | `plugins/O-Contrabass/Source/BowedContrabassVoice.h` (grep `getOversamplingLatency`) |
+| O-Reed | n/a (pattern correct) | n/a | `plugins/O-Reed/Source/ReedWindVoice.h` (grep `getOversamplingLatency`) |
+| O-Wind | n/a (pattern correct) | n/a | `plugins/O-Wind/Source/FluteSynthVoice.h` (grep `getOversamplingLatency`) |
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
 

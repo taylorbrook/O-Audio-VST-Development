@@ -209,15 +209,16 @@ SAF's own `LICENSE.md` (in the submodule) says the framework is ISC by default a
 
 **Current pin.** 8.0.15, read from `.github/juce-version.txt`; `vendored/JUCE-overrides/MANIFEST.txt` records the same `juce_version`.
 
-**Suite surfaces that parse input a user can supply.** As of `97e45514` (2026-11-18), `git grep` over `plugins/*/Source/` and `modules/`:
+**Suite surfaces that parse input a user can supply.** As of `97e45514` (2026-11-18), `git grep` over `plugins/*/Source/` and `modules/`. The 8.0.16 String-input row: as of `c571f363` (2026-11-18), `git grep -l` over the `*.cpp` and `*.h` files under `plugins/` and `modules/`:
 
-| Surface | 8.0.17 item | Owners | Examples |
+| Surface | Release item | Owners | Examples |
 |---|---|---|---|
-| Plugin state restore from the host (`getXmlFromBinary` in `setStateInformation`) | XmlDocument limits | all 49 plugins | `plugins/O-Bells/Source/PluginProcessor.cpp`, `plugins/O-Bass/Source/PluginProcessor.cpp` |
-| Preset files and WebView messages (`juce::JSON::parse` in the shared preset manager, its 4 plugin copies and editor message handlers) | JSON nesting depth | 26 owners (plugins plus shared modules) name `JSON::parse` | `modules/persistence/preset-manager/cpp/OuariconPresetManager.h`, `plugins/O-Formant/Source/OuariconPresetManager.h` |
-| Other XML files (`XmlDocument`, `parseXML`) | XmlDocument limits | 3 plugins | `plugins/O-IntonationPad/Source/PresetManager.cpp`, `plugins/O-Octagon/Source/Data/VenueFile.cpp` |
-| WAV / AIFF loading (`registerBasicFormats`, `WavAudioFormat`) | WAV and AIFF parsing | 7 plugins | `plugins/O-MicrotonalSampler/Source/SampleLoader.cpp`, `plugins/O-Prism/Source/dsp/WavetableImporter.cpp` |
-| ValueTree from a stream, ZipFile | depth limit, symlinks | none found (`ValueTree::readFromStream`, `ZipFile`) | none |
+| Plugin state restore from the host (`getXmlFromBinary` in `setStateInformation`) | 8.0.17 XmlDocument limits | all 49 plugins | `plugins/O-Bells/Source/PluginProcessor.cpp`, `plugins/O-Bass/Source/PluginProcessor.cpp` |
+| Preset files and WebView messages (`juce::JSON::parse` in the shared preset manager, its 4 plugin copies and editor message handlers) | 8.0.17 JSON nesting depth | 26 owners (plugins plus shared modules) name `JSON::parse` | `modules/persistence/preset-manager/cpp/OuariconPresetManager.h`, `plugins/O-Formant/Source/OuariconPresetManager.h` |
+| Other XML files (`XmlDocument`, `parseXML`) | 8.0.17 XmlDocument limits | 3 plugins | `plugins/O-IntonationPad/Source/PresetManager.cpp`, `plugins/O-Octagon/Source/Data/VenueFile.cpp` |
+| WAV / AIFF loading (`registerBasicFormats`, `WavAudioFormat`) | 8.0.17 WAV and AIFF parsing | 7 plugins | `plugins/O-MicrotonalSampler/Source/SampleLoader.cpp`, `plugins/O-Prism/Source/dsp/WavetableImporter.cpp` |
+| ValueTree from a stream, ZipFile | 8.0.17 depth limit, symlinks | none found (`ValueTree::readFromStream`, `ZipFile`) | none |
+| Strings decoded from host, file or WebView bytes (`String::fromUTF8`, `CharPointer_UTF8`, `loadFileAsString`, `readEntireStreamAsString`, `MemoryBlock::toString`) | 8.0.16 String input | 24 owners (22 plugins plus 2 shared modules) | `modules/persistence/preset-manager/cpp/OuariconPresetManager.h`, `plugins/O-Bells/Source/PluginProcessor.cpp` |
 
 The owner counts are a token census, not a reachability analysis; the lint does not check this table.
 
