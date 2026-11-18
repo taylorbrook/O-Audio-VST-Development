@@ -43,6 +43,10 @@
 #              context replaces the run's data for that sample only, so the
 #              self-test never reads the developer's memory dir:
 #                memory  list of slugs present, or null (directory absent)
+#                pins    {dependency name: pinned x.y.z version}
+#                files   repo-relative file paths standing in for the tree
+#              With no context a sample sees no memory dir, no pins and an
+#              empty tree.
 #
 # Field reference, kind: suppression
 #   check      missing-reason | malformed | unknown-rule | unused; each check is
@@ -87,12 +91,52 @@
 #                memory-path  a body line (fences included) matching one of
 #                             the rule's patterns: the auto-memory directory
 #                             named by absolute or home-relative path
+#                repo-path    a backticked token starting with one of
+#                             repo_path_roots (case-sensitive), on any body
+#                             line (fences included), that does not resolve
+#                             under --root. A trailing :<line>[-<line>] (hyphen
+#                             or en dash) or #anchor is stripped; a token
+#                             holding * ? { < or $ is a glob / placeholder and
+#                             skipped, as is one matching repo_path_skip. Each
+#                             component must exist with exact case; a '..'
+#                             that leaves the root is missing and never probed.
+#                dep-version  a version literal (v?X.Y.Z) attributed to a
+#                             dependency in pins: the nearest name before it
+#                             on its own line (else the first after it), else
+#                             the last name on the nearest of the previous
+#                             dep_window body lines of the same paragraph (the
+#                             look-back stops at a blank line and after a
+#                             heading / list-item / table-row line; a version
+#                             on such a line is attributed from its own line
+#                             only). Names match as case-insensitive whole
+#                             words; a dep_unpinned_names name that wins
+#                             attribution leaves the literal unattributed.
+#                             Reported when it differs from the pin and
+#                             neither its line nor the line naming the
+#                             dependency states the pinned version.
 #   patterns   memory-path only; Python regexes as for kind pattern
+#   message    {path} (repo-path) and {dep} {found} {pin} {file} (dep-version)
+#              are replaced with the finding's values
 #   The other fields are as for kind pattern. Citation checks never read a
 #   suppression line. The memory directory is --memory-dir, else env
 #   RESEARCH_LINT_MEMORY_DIR, else derived at run time from the repo path;
 #   only its file names are listed, no memory file is opened, and its path is
 #   never printed (the summary says "Memory dir: present|absent").
+#
+# Citation tables (D-09):
+#   repo_path_roots  top-level repo dirs; a backticked token starting with one
+#                    is a repo-path citation
+#   repo_path_skip   regexes; a token matching one is not a repo citation
+#   dep_window       body lines above a version literal searched for a name
+#   dep_unpinned_names  names whose versions sit next to pinned ones (ANIRA
+#                    couples ONNX Runtime; JUCE / CMake / pluginval versions
+#                    share tables with the pins); they compete for attribution
+#   pins             {name, file, pattern}: pattern (Python regex, DOTALL, one
+#                    capture group = the version) is searched in the repo file
+#                    at run start. A missing file or no match skips that
+#                    dependency and counts in "Pins unresolved: <n>". ONNX
+#                    Runtime has no in-repo pin (ANIRA fetches it), so it is
+#                    not listed.
 # Banner and callout lines outside fences are never matched by pattern rules
 # (D-07: a callout names a trap; it is never itself a hit).
 #
@@ -205,6 +249,46 @@ hubs:
       - host-dorico-note-expression
       - host-vst3-nested-param-write
       - host-au-cache
+
+repo_path_roots:
+  - .claude/
+  - .github/
+  - docs/
+  - modules/
+  - plugins/
+  - research/
+  - scripts/
+  - test-tunings/
+  - tools/
+  - troubleshooting/
+  - vendored/
+
+# modules/juce_* is the JUCE tree's own module layout (the JUCE checkout, not
+# this repo's modules/ dir, which holds no juce_ module)
+repo_path_skip:
+  - '^modules/juce_'
+
+dep_window: 3
+
+dep_unpinned_names:
+  - ORT
+  - ONNX Runtime
+  - onnxruntime
+  - JUCE
+  - CMake
+  - pluginval
+  - Eigen
+
+pins:
+  - name: umappp
+    file: plugins/O-TextureForge/CMakeLists.txt
+    pattern: 'FetchContent_Declare\(\s*umappp\s[^)]*?GIT_TAG\s+v?(\d+\.\d+\.\d+)'
+  - name: nanoflann
+    file: plugins/O-TextureForge/CMakeLists.txt
+    pattern: 'FetchContent_Declare\(\s*nanoflann\s[^)]*?GIT_TAG\s+v?(\d+\.\d+\.\d+)'
+  - name: anira
+    file: plugins/O-Texture/CMakeLists.txt
+    pattern: 'FetchContent_Declare\(\s*anira\s[^)]*?GIT_TAG\s+v?(\d+\.\d+\.\d+)'
 
 rules:
   - id: latency-override
@@ -617,3 +701,87 @@ rules:
           context: {memory: [critical_iir_filter_default_ctor_is_first_order]}
         - |
           Agent notes live in `.claude/agent-memory/dsp-agent.md`.
+
+  - id: repo-path-missing
+    kind: citation
+    check: repo-path
+    severity: error
+    message: "cited repo path {path} does not resolve under the repo root (exact case); cite an existing path (D-09)"
+    samples:
+      bad:
+        - text: |
+            The projection lives in `plugins/O-Nonexistent/Source/Missing.cpp`.
+          context: {files: [plugins/O-TextureForge/CMakeLists.txt]}
+        # roots are case-sensitive; below a root every component is exact case
+        - text: |
+            See `plugins/o-textureforge/CMakeLists.txt`.
+          context: {files: [plugins/O-TextureForge/CMakeLists.txt]}
+        # a '..' that leaves the repo root is missing (never probed)
+        - text: |
+            See `plugins/../../outside.md`.
+          context: {files: [plugins/O-TextureForge/CMakeLists.txt]}
+      good:
+        - text: |
+            The pins live in `plugins/O-TextureForge/CMakeLists.txt:20` and `plugins/O-TextureForge/`; see `research/README.md#rules`.
+          context: {files: [plugins/O-TextureForge/CMakeLists.txt, research/README.md]}
+        # globs and placeholders are not citations; an unknown root is not a repo path
+        - text: |
+            Each plugin has `plugins/<Name>/Source/` and `plugins/*/CMakeLists.txt`; `Plugins/O-TextureForge/CMakeLists.txt` is not under a root.
+          context: {files: [plugins/O-TextureForge/CMakeLists.txt]}
+        # an en-dash line range is stripped; JUCE-tree module paths are skipped
+        - text: |
+            See `plugins/O-TextureForge/CMakeLists.txt:7–21` and JUCE's `modules/juce_dsp/juce_dsp.h`.
+          context: {files: [plugins/O-TextureForge/CMakeLists.txt]}
+
+  - id: dep-version-mismatch
+    kind: citation
+    check: dep-version
+    severity: warn
+    message: "{dep} {found} differs from the pin {pin} ({file})"
+    samples:
+      bad:
+        - text: |
+            The embedding uses umappp 3.2.0 for the layout.
+          context: {pins: {umappp: 3.3.2}}
+        - text: |
+            ```cmake
+            FetchContent_Declare(
+                umappp
+                GIT_REPOSITORY https://github.com/libscran/umappp
+                GIT_TAG v3.2.0
+            )
+            ```
+          context: {pins: {umappp: 3.3.2}}
+      good:
+        - text: |
+            ### umappp v3.2.0 → v3.3.2
+          context: {pins: {umappp: 3.3.2}}
+        - text: |
+            The embedding uses umappp v3.3.2; nanoflann is at 1.10.1.
+          context: {pins: {umappp: 3.3.2, nanoflann: 1.10.1}}
+        # the look-back stops at a blank line (a new paragraph)
+        - text: |
+            Building umappp pulls Eigen and knncolle.
+
+            ### 4. LOW: latent var deep-equality (8.0.11)
+          context: {pins: {umappp: 3.3.2}}
+        # a list item is its own record: no look-back into the previous item
+        - text: |
+            - **ANIRA**: restore `GIT_TAG v2.1.0` in plugins/O-Texture/CMakeLists.txt.
+            - **Header-only**: revert the `GIT_TAG` pins (v1.6.2 / v3.2.0).
+          context: {pins: {anira: 2.1.0}}
+        # an unpinned name nearer the literal wins: the version is ORT's
+        - text: |
+            ### MEDIUM: ANIRA/ORT version-string coupling
+            A v2.2.x bump changes the embedded ORT dylib version (1.19.2 → 1.26.0).
+          context: {pins: {anira: 2.1.0}}
+        # the line naming the dependency states the pin: the paragraph is about it
+        - text: |
+            ### nanoflann v1.6.2 → 1.10.1
+            Header-only KD-tree. The changelog through 1.7.1 is build tooling.
+          context: {pins: {nanoflann: 1.10.1}}
+        # a table row is attributed from its own line only
+        - text: |
+            | umappp | v3.2.0 | v3.3.2 | LOW |
+            | pluginval | 1.0.4 | 1.0.4 | none |
+          context: {pins: {umappp: 3.3.2}}

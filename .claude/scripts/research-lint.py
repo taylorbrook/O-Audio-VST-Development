@@ -21,6 +21,15 @@ rule's `check:` field against a LintContext built once per run:
                  case); skipped silently when the directory is absent
     memory-path  a body line naming the auto-memory directory by path (the
                  rule's patterns)
+    repo-path    a backticked token under one of the registry's
+                 repo_path_roots (and matching no repo_path_skip pattern)
+                 that does not resolve under --root (exact case, component
+                 by component; a path leaving --root is missing and never
+                 probed)
+    dep-version  a version literal attributed to a pinned dependency (its
+                 name on the line or within dep_window previous body lines of
+                 the same paragraph) that differs from the pin read from the
+                 repo at run start
 The memory directory is --memory-dir, else env RESEARCH_LINT_MEMORY_DIR, else
 ~/.claude/projects/<PROJECT_ROOT with every non-alphanumeric character
 replaced by '-'>/memory, derived at run time. Only its file names are read
@@ -44,6 +53,7 @@ Output contract (stdout):
       Findings: T (error E, warn W, info I)
       Suppressed: S
       Memory dir: present|absent
+      Pins unresolved: P
       rule <id>: <reported>        (one per active rule, registry order)
 
 Findings sort by (path as UTF-8 bytes, line, rule id); two findings of one
@@ -78,8 +88,17 @@ RULE_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEVERITIES = ("error", "warn", "info")
 KINDS = ("pattern", "suppression", "citation")
 SUPPRESSION_CHECKS = ("missing-reason", "malformed", "unknown-rule", "unused")
-CITATION_CHECKS = ("memory-slug", "memory-path")
-CONTEXT_KEYS = ("memory",)
+CITATION_CHECKS = ("repo-path", "memory-slug", "memory-path", "dep-version")
+CONTEXT_KEYS = ("memory", "pins", "files")
+REPO_ROOT_ENTRY = re.compile(r"^[A-Za-z0-9._-]+/$")
+PIN_FILE = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
+BACKTICK_TOKEN = re.compile(r"`([^`\s]+)`")
+PATH_PLACEHOLDER = set("*?{<$")
+PATH_LINE_SUFFIX = re.compile(r":\d+([-\u2013]\d+)?$")
+# Lines that start a markdown block: a version on one is attributed from its
+# own line only, and the look-back stops after one (or at a blank line).
+BLOCK_START = re.compile(r"^\s{0,3}(#{1,6}\s|[-*+]\s|\d+[.)]\s|\|)")
+VERSION_LITERAL = re.compile(r"(?<![\w.])v?(\d+\.\d+\.\d+)(?!\w|\.\d)")
 MEMORY_DIR_ENV = "RESEARCH_LINT_MEMORY_DIR"
 SUPPRESSION_REGEXES = ("valid", "bare", "like")
 # Forms whose lines (outside fences) no pattern rule may match (D-07).
@@ -106,11 +125,11 @@ def fail(message):
 # Registry
 # --------------------------------------------------------------------------
 
-def _compile(pattern, where):
+def _compile(pattern, where, flags=0):
     if not isinstance(pattern, str) or not pattern:
         raise ConfigError(f"{where}: pattern must be a non-empty string")
     try:
-        return re.compile(pattern, re.ASCII)
+        return re.compile(pattern, re.ASCII | flags)
     except re.error as err:
         raise ConfigError(f"{where}: pattern does not compile: {first_line(err)}")
 
@@ -120,6 +139,8 @@ def _sample_context(raw, where):
 
     memory  list of slugs standing in for the memory directory, or null for
             an absent directory
+    pins    mapping {dependency name: pinned version}
+    files   list of repo-relative file paths standing in for the tree
     """
     if not isinstance(raw, dict):
         raise ConfigError(f"{where}: context must be a mapping")
@@ -133,6 +154,17 @@ def _sample_context(raw, where):
                                    or not all(isinstance(s, str) and s for s in memory)):
             raise ConfigError(f"{where}: context.memory must be a list of slugs or null")
         out["memory"] = None if memory is None else set(memory)
+    if "pins" in raw:
+        pins = raw["pins"]
+        if not isinstance(pins, dict) or not all(isinstance(k, str) and k and isinstance(v, str)
+                                                 and VERSION_LITERAL.fullmatch(v) for k, v in pins.items()):
+            raise ConfigError(f"{where}: context.pins must map dependency names to x.y.z versions")
+        out["pins"] = dict(pins)
+    if "files" in raw:
+        files = raw["files"]
+        if not isinstance(files, list) or not all(isinstance(f, str) and PIN_FILE.match(f) for f in files):
+            raise ConfigError(f"{where}: context.files must be a list of repo-relative paths")
+        out["files"] = list(files)
     return out
 
 
@@ -330,6 +362,47 @@ def _load_hubs(data, forms):
     return hubs, anchors
 
 
+def _load_citation_tables(data, checks):
+    """repo_path_roots, dep_window and pins (D-09); required by the checks that use them."""
+    roots = data.get("repo_path_roots")
+    if roots is not None or "repo-path" in checks:
+        if (not isinstance(roots, list) or not roots
+                or not all(isinstance(r, str) and REPO_ROOT_ENTRY.match(r) for r in roots)):
+            raise ConfigError("'repo_path_roots:' must be a non-empty list of top-level dirs ending in '/'")
+    skip = data.get("repo_path_skip") or []
+    if not isinstance(skip, list):
+        raise ConfigError("'repo_path_skip:' must be a list of regexes")
+    skip = [_compile(s, f"repo_path_skip[{i}]") for i, s in enumerate(skip)]
+    others = data.get("dep_unpinned_names") or []
+    if not isinstance(others, list) or not all(isinstance(n, str) and n.strip() for n in others):
+        raise ConfigError("'dep_unpinned_names:' must be a list of names")
+    window = data.get("dep_window")
+    pins_raw = data.get("pins")
+    pins = []
+    if window is not None or pins_raw is not None or "dep-version" in checks:
+        if isinstance(window, bool) or not isinstance(window, int) or window < 0:
+            raise ConfigError(f"'dep_window:' must be a non-negative integer (got {window!r})")
+        if not isinstance(pins_raw, list) or not pins_raw:
+            raise ConfigError("'pins:' must be a non-empty list of {name, file, pattern}")
+        for index, pin in enumerate(pins_raw):
+            where = f"pins[{index}]"
+            if not isinstance(pin, dict):
+                raise ConfigError(f"{where}: not a mapping")
+            name, pin_file = pin.get("name"), pin.get("file")
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", name):
+                raise ConfigError(f"{where}: name {name!r} is not a dependency name")
+            if any(p["name"].lower() == name.lower() for p in pins):
+                raise ConfigError(f"{where}: dependency {name} is pinned twice")
+            if not isinstance(pin_file, str) or not PIN_FILE.match(pin_file) or ".." in pin_file.split("/"):
+                raise ConfigError(f"{where}: file {pin_file!r} is not a repo-relative path")
+            pattern = _compile(pin.get("pattern"), f"{where} pattern", re.DOTALL)
+            if pattern.groups != 1:
+                raise ConfigError(f"{where}: pattern needs exactly one capture group (the version)")
+            pins.append({"name": name, "file": pin_file, "pattern": pattern})
+    return {"repo_path_roots": tuple(roots or ()), "repo_path_skip": skip,
+            "dep_window": window or 0, "pins": pins, "dep_unpinned_names": list(others)}
+
+
 def load_registry(path):
     """Load and validate the rules registry. Raises ConfigError on any defect."""
     try:
@@ -392,8 +465,10 @@ def load_registry(path):
             rule["anchor"] = anchor
         rules.append(rule)
 
-    return {"version": data.get("version"), "forms": forms, "hubs": hubs,
-            "anchors": anchors, "rules": rules, "ids": seen}
+    registry = {"version": data.get("version"), "forms": forms, "hubs": hubs,
+                "anchors": anchors, "rules": rules, "ids": seen}
+    registry.update(_load_citation_tables(data, citation_checks))
+    return registry
 
 
 # --------------------------------------------------------------------------
@@ -435,23 +510,97 @@ def memory_slugs(directory):
         return None
 
 
+def _normal_version(text):
+    return text[1:] if text[:1] in ("v", "V") else text
+
+
+def load_pins(registry, root):
+    """Read each pin from the repo. Returns ({name: {version, file}}, [unresolved names]).
+
+    A pin file that is missing, unreadable or does not match skips that
+    dependency (it is counted, never an error).
+    """
+    pins = {}
+    unresolved = []
+    for pin in registry["pins"]:
+        try:
+            text = (Path(root) / pin["file"]).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            unresolved.append(pin["name"])
+            continue
+        match = pin["pattern"].search(text)
+        if not match or not VERSION_LITERAL.fullmatch(match.group(1) or ""):
+            unresolved.append(pin["name"])
+            continue
+        pins[pin["name"]] = {"version": match.group(1), "file": pin["file"]}
+    return pins, unresolved
+
+
 class LintContext:
     """Per-run data the citation checks resolve against.
 
-    root          repo root (--root)
-    memory_slugs  set of memory slugs, or None when the memory dir is absent
+    root             repo root (--root)
+    memory_slugs     set of memory slugs, or None when the memory dir is absent
+    pins             {dependency name: {version, file}}
+    pins_unresolved  names whose pin could not be read
+    files            None (resolve against the filesystem under root) or a
+                     set of repo-relative file paths (self-test samples)
     """
 
-    def __init__(self, root=None, memory_slugs=None):
+    def __init__(self, root=None, memory_slugs=None, pins=None, pins_unresolved=None, files=None):
         self.root = Path(root) if root is not None else None
         self.memory_slugs = memory_slugs
+        self.pins = pins or {}
+        self.pins_unresolved = list(pins_unresolved or [])
+        self.files = None if files is None else set(files)
+        self._listing = {}
 
     def for_sample(self, context):
         """A copy with a self-test sample's context applied."""
-        ctx = LintContext(self.root, self.memory_slugs)
-        if context and "memory" in context:
+        ctx = LintContext(self.root, self.memory_slugs, self.pins, self.pins_unresolved, self.files)
+        context = context or {}
+        if "memory" in context:
             ctx.memory_slugs = context["memory"]
+        if "pins" in context:
+            ctx.pins = {name: {"version": v, "file": "sample context"} for name, v in context["pins"].items()}
+        if "files" in context:
+            ctx.files = set(context["files"])
         return ctx
+
+    def _names(self, parts):
+        """Exact-case entry names of the directory root/parts, or None when it is not one."""
+        key = tuple(parts)
+        if key not in self._listing:
+            if self.files is not None:
+                prefix = len(parts)
+                names = {f.split("/")[prefix] for f in self.files
+                         if f.split("/")[:prefix] == list(parts) and len(f.split("/")) > prefix}
+                self._listing[key] = names or None
+            else:
+                try:
+                    self._listing[key] = set(os.listdir(self.root.joinpath(*parts))) if self.root else None
+                except OSError:
+                    self._listing[key] = None
+        return self._listing[key]
+
+    def path_resolves(self, rel):
+        """True when rel names an existing entry under root, matched component by
+        component with exact case. '..' that would leave root is False before
+        anything outside root is touched."""
+        parts = []
+        for comp in rel.split("/"):
+            if comp in ("", "."):
+                continue
+            if comp == "..":
+                if not parts:
+                    return False
+                parts.pop()
+                continue
+            names = self._names(parts)
+            if names is None or comp not in names:
+                return False
+            parts.append(comp)
+        return True
 
 
 # --------------------------------------------------------------------------
@@ -655,9 +804,116 @@ def check_memory_path(doc, rule, ctx, registry):
             if any(p.search(text) for p in rule["compiled"])]
 
 
+def _citation_finding(doc, lineno, rule, **values):
+    finding = _finding(doc, lineno, rule)
+    for key, value in values.items():
+        finding["message"] = finding["message"].replace("{" + key + "}", str(value))
+    return finding
+
+
+def check_repo_path(doc, rule, ctx, registry):
+    """D-09: backticked repo paths under a known root must resolve (prose and fences)."""
+    roots = registry["repo_path_roots"]
+    found = []
+    for lineno, text in _citation_lines(doc):
+        for m in BACKTICK_TOKEN.finditer(text):
+            token = m.group(1)
+            if (not token.startswith(roots) or PATH_PLACEHOLDER.intersection(token)
+                    or any(s.search(token) for s in registry["repo_path_skip"])):
+                continue
+            rel = PATH_LINE_SUFFIX.sub("", token.split("#", 1)[0])
+            if not ctx.path_resolves(rel):
+                found.append(_citation_finding(doc, lineno, rule, path=token))
+                break
+    return found
+
+
+def _name_regex(name):
+    words = r"\s+".join(re.escape(w) for w in name.split())
+    return re.compile(r"(?<![A-Za-z0-9_])" + words + r"(?![A-Za-z0-9_])", re.I)
+
+
+def _dep_names(ctx, registry):
+    """[(name or None, regex)]: pinned names, then unpinned names (None) that
+    compete for attribution so their versions are never charged to a pin."""
+    names = [(name, _name_regex(name)) for name in ctx.pins]
+    pinned = {name.lower() for name in ctx.pins}
+    names += [(None, _name_regex(other)) for other in registry["dep_unpinned_names"]
+              if other.lower() not in pinned]
+    return names
+
+
+def _dep_window(doc, lineno, window):
+    """The line itself, then up to window previous body lines of its paragraph.
+
+    A line that starts a block (heading, list item, table row) looks at itself
+    only; the look-back stops at a blank line and after a block-start line.
+    """
+    text = doc.lines[lineno - 1]
+    out = [(lineno, text)]
+    if BLOCK_START.match(text):
+        return out
+    for n in range(lineno - 1, max(doc.body_start, lineno - window) - 1, -1):
+        prev = doc.lines[n - 1]
+        if not prev.strip():
+            break
+        out.append((n, prev))
+        if BLOCK_START.match(prev):
+            break
+    return out
+
+
+def _attribute(names, window, pos):
+    """(dependency, line text) a version literal at pos on window[0] belongs to.
+
+    The nearest name before it on its own line (else the first after it),
+    else the last name on the nearest window line. An unpinned name wins as
+    None. (None, None) when no name is in the window.
+    """
+    for back, (_, text) in enumerate(window):
+        hits = [(m.start(), i) for i, (_, regex) in enumerate(names) for m in regex.finditer(text)]
+        if not hits:
+            continue
+        if back == 0:
+            before = [h for h in hits if h[0] < pos]
+            index = max(before)[1] if before else min(hits)[1]
+        else:
+            index = max(hits)[1]
+        return names[index][0], text
+    return None, None
+
+
+def check_dep_version(doc, rule, ctx, registry):
+    """D-09: a version literal near a pinned dependency's name must equal the pin,
+    unless its line, or the line naming the dependency, states the pinned version."""
+    if not ctx.pins:
+        return []
+    names = _dep_names(ctx, registry)
+    found = []
+    for lineno, text in _citation_lines(doc):
+        literals = list(VERSION_LITERAL.finditer(text))
+        if not literals:
+            continue
+        window = _dep_window(doc, lineno, registry["dep_window"])
+        for lit in literals:
+            dep, name_line = _attribute(names, window, lit.start())
+            if dep is None:
+                continue
+            pin = ctx.pins[dep]
+            want = _normal_version(pin["version"])
+            stated = {m.group(1) for line in (text, name_line) for m in VERSION_LITERAL.finditer(line)}
+            if lit.group(1) != want and want not in stated:
+                found.append(_citation_finding(doc, lineno, rule, dep=dep, found=lit.group(0),
+                                               pin=pin["version"], file=pin["file"]))
+                break
+    return found
+
+
 CITATION_RUNNERS = {
+    "repo-path": check_repo_path,
     "memory-slug": check_memory_slug,
     "memory-path": check_memory_path,
+    "dep-version": check_dep_version,
 }
 
 
@@ -739,6 +995,7 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
     out.append(f"  Suppressed: {len(suppressed)}")
     memory_state = "absent" if ctx.memory_slugs is None else "present"
     out.append(f"  Memory dir: {memory_state}")
+    out.append(f"  Pins unresolved: {len(ctx.pins_unresolved)}")
     for rule in active:
         out.append(f"  rule {rule['id']}: {counts[rule['id']]['reported']}")
     print("\n".join(out))
@@ -756,6 +1013,7 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
                 "infos": by_sev["info"],
                 "suppressed": len(suppressed),
                 "memory_dir": memory_state,
+                "pins_unresolved": len(ctx.pins_unresolved),
             },
         }
         try:
@@ -777,7 +1035,7 @@ def self_test(registry):
     supplies what it needs, so the run never reads the developer's memory dir.
     """
     rules = registry["rules"]
-    base = LintContext()
+    base = LintContext(files=())
     failures = []
     bad_caught = 0
     good_clean = 0
@@ -925,7 +1183,8 @@ def main(argv=None):
                 raise ConfigError(f"--only names unknown rule id {unknown[0] if unknown else '(none)'}")
             active = [r for r in active if r["id"] in wanted]
         root = Path(args.root)
-        ctx = LintContext(root, memory_slugs(resolve_memory_dir(args.memory_dir)))
+        pins, unresolved = load_pins(registry, root)
+        ctx = LintContext(root, memory_slugs(resolve_memory_dir(args.memory_dir)), pins, unresolved)
         return lint_run(registry, active, root, args.paths, args.json_path, ctx)
     except ConfigError as err:
         fail(str(err))
