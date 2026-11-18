@@ -241,7 +241,38 @@ Plans:
      - The WebView canonical example shows `withBackend(webview2)` + `withUserDataFolder()`, with the `emitEventIfBrowserIsVisible` thread-safety claim marked unverified.
   4. Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1 and an "As built" section. `microtonality-comprehensive-database` is `superseded`, with forward links. Every market/competitor doc is `status: snapshot` with an as-of date and no new market content.
   5. Every research doc passes the validator, including the 13 with no frontmatter and the 2 partial ones. The regenerated index covers 100% of indexable docs, and the corpus-check command exits 0.
-**Plans**: TBD
+**Plans:** 24 plans (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24)
+
+Plans:
+**Wave 1**
+- [ ] 29-01-PLAN.md — Carry-over fixes (WR-05/WR-06 caveats + stricter self-test + S31/S32, IN-03/IN-08 hub rows, dispositions), then frozen manifest, D-32 fact hit list and the shared per-plan gate
+
+**Wave 2** *(blocked on Wave 1 completion; disjoint files per the manifest)*
+- [ ] 29-02-PLAN.md — 1a: fft-artifact, fft-processing, spectral-sequencer, spectral-toolbox (latency overrides, FreqPulse as-built)
+- [ ] 29-03-PLAN.md — 1b: delay, dynamics, parametric EQ (DryWetMixer, IIR, latency, oversampler, coefficients, biquad trap)
+- [ ] 29-04-PLAN.md — 1c: click prevention, reverb, custom FFT, freeze (D-09 checks, D-29 traps, reverb-unit pointer)
+- [ ] 29-05-PLAN.md — 1d: chorus, tremolo, detuning, spectral transient shaper (full claim-check)
+- [ ] 29-06-PLAN.md — 1e: glitch family, tape-stop plan, circuit modelling, gain-staging textbook
+- [ ] 29-07-PLAN.md — 1f: stutter family (dead paths, coefficient dispositions, README frontmatter)
+- [ ] 29-08-PLAN.md — 2a: O-Contrabass stability + body acoustics, flute waveguide (shipped-code pointers)
+- [ ] 29-09-PLAN.md — 2b: bass, FM (O-simpleFM as-built), mallet, commercial physical modelling
+- [ ] 29-10-PLAN.md — 2c: wavetable family (ADSR trap, 3D-geometry frontmatter, O-Prism / O-IntonationPad as-built)
+- [ ] 29-11-PLAN.md — 2d: O-Bowed / O-Reed / O-Contrabass syntheses, bow-friction model, acoustics docs
+- [ ] 29-12-PLAN.md — 2e: physical-modelling theory docs (bounded claim-check)
+- [ ] 29-13-PLAN.md — 2f: voice / formant docs (voice-realism frontmatter, JUCE-heavy claim-check)
+- [ ] 29-14-PLAN.md — 3a: WebView (canonical example, Known traps, count, emitEvent [UNVERIFIED])
+- [ ] 29-15-PLAN.md — 3b: licensing spokes, framework-updates + repo audit (historical), zh-Hans, coverage-audit snapshot
+- [ ] 29-16-PLAN.md — 4a: Dorico doc, Logic 7.1 / named formats, DBAP, spatial briefs as-built
+- [ ] 29-17-PLAN.md — 4b: SAF / per-grain licences via the hub, spatial granular, spatial market snapshot
+- [ ] 29-18-PLAN.md — 4c: ambisonics encoding + binaural deep dives
+- [ ] 29-19-PLAN.md — 4d: microtonality dedupe (database superseded), implementation-juce, theory, commercial snapshot
+- [ ] 29-20-PLAN.md — 5a: ML pins (umappp 3.3.2, ANIRA 2.1.0 + ORT 1.19.2 + Frameworks), O-Texture path, ML briefs
+- [ ] 29-21-PLAN.md — 5b: FluCoMa (Essentia, nanoflann), concatenative docs as-built, neural survey
+- [ ] 29-22-PLAN.md — 5c: generative plan-unbuilt, granular update frontmatter + as-built, granular survey, generative reference
+- [ ] 29-23-PLAN.md — 6: nine market snapshots (six new frontmatter blocks)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 29-24-PLAN.md — Orchestrator: baseline shrink, one index regeneration, full corpus check, SC2 diff mapping, commit-ownership check, merged tables, SC1-SC5 evidence
 **Parallelism**: Plan 01 writes an ownership manifest under `.planning/` that assigns every existing `research/` file to exactly one cluster. Then six agents run in parallel on disjoint clusters:
   1. effects / latency / spectral / glitch / stutter
   2. synthesis / physmod / wavetable / voice

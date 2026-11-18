@@ -1,0 +1,1 @@
+No external API integration: Phase 29 edits existing research docs, two hub rows and the research lint / corpus-check tooling; "API" and "SDK" appear only as subjects the docs describe (JUCE APIs checked against the local ~/JUCE 8.0.15 tree, the VST3 SDK licence), not as an integration.
