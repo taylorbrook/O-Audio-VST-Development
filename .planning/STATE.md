@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
-status: executing
-stopped_at: Completed 29-23-PLAN.md
-last_updated: "2026-11-19T03:53:44.618Z"
+status: verifying
+stopped_at: Completed 29-24-PLAN.md
+last_updated: "2026-11-19T04:11:15.286Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: def069396772e931512fecf4a599be9af16726e7
+state_head: 75e170581514e6f047ebf480c54893e721e26f29
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 45
+  completed_plans: 46
   percent: 38
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
 Plan: 24 of 24
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-18 — Phase 29 execution started
 
 Progress: [████░░░░░░] 38% (v1.6: 3/8 phases)
@@ -145,6 +145,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P21 | 8min | 3 tasks | 7 files |
 | Phase 29 P22 | 8min | 3 tasks | 6 files |
 | Phase 29 P23 | 3min | 2 tasks | 11 files |
+| Phase 29 P24 | 16 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -284,6 +285,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-22: three non-compiling JUCE fences in two current docs (state-of-the-art channel layout, generative FFT and event queue) fixed in place with a plain Corrected sentence and type-checked at 8.0.15; originals kept as negative controls in the scratch harness
 - [Phase 29]: 29-23: market snapshot as-of month comes from each doc's own research-date line; created: stays the first-commit date (O-Reed / O-Wind researched 2026-04-04, first committed 2026-04-08)
 - [Phase 29]: 29-23: plugins: and a shipped-version As Built line only for market docs about a suite plugin (O-Detune, O-Bowed, O-Formant, O-Reed, O-Wind, O-Gain); serum-2, concatenative-synthesis-market and ml-ai name none
+- [Phase 29]: 29-24: validator baseline emptied (13 to 0) and .claude/frontmatter-issues.txt deletion committed; the generator unlinks it at zero skipped docs
+- [Phase 29]: 29-24: self-test S7 now drops the default on the plugins read (stages went vacuous once every doc had stages); still data-dependent, Phase 33 should make it plant its own doc
 
 ### Pending Todos
 
@@ -396,8 +399,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T03:53:44.426Z
-Stopped at: Completed 29-23-PLAN.md
+Last session: 2026-11-19T04:11:15.074Z
+Stopped at: Completed 29-24-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
