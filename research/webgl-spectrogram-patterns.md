@@ -1,8 +1,8 @@
 ---
 title: "WebGL Spectrogram Implementation Patterns"
 created: 2026-02-04
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Implementation patterns for real-time WebGL spectrograms with heat overlay blending for JUCE 8 WebView plugins, including fragment shader colormaps, circular buffer textures, and lock-free audio-to-GUI communication."
 domain: ui
 type: guide
@@ -17,6 +17,7 @@ keywords:
   - colormap
 stages: [3]
 agents: [ui]
+status: current
 ---
 
 # WebGL Spectrogram Implementation Patterns for Real-Time Audio Visualization
@@ -31,7 +32,7 @@ agents: [ui]
 
 This document consolidates research on implementing real-time WebGL spectrograms with heat overlay blending for JUCE 8 WebView plugins. The focus is on patterns suitable for spectral analysis visualizations with drawable curve editors.
 
-**Primary recommendation:** Use WebGL with a circular buffer texture and fragment shader colormap for 60fps spectrogram rendering. Transfer FFT data via JUCE's `emitEventIfBrowserIsVisible()` on a timer callback, using `AbstractFifo` for lock-free audio-to-GUI communication.
+**Primary recommendation:** Use WebGL with a circular buffer texture and fragment shader colormap for 60fps spectrogram rendering. Transfer FFT data via JUCE's `emitEventIfBrowserIsVisible()` from a timer callback on the message thread, using `AbstractFifo` for lock-free audio-to-GUI communication. Whether `emitEventIfBrowserIsVisible()` may be called from other threads is [UNVERIFIED] (§3.2).
 
 ---
 
@@ -376,6 +377,8 @@ function renderLayers() {
 
 ## 3. JUCE WebView Integration
 
+Before wiring the bridge, read the WebView traps in [cross-platform-webview-best-practices.md#known-traps](cross-platform-webview-best-practices.md#known-traps). The dropped-completion trap applies to any page that polls the backend through native functions.
+
 ### 3.1 FFT Data Transfer: C++ to JavaScript
 
 **Recommended Pattern: Timer-Based Event Emission**
@@ -425,13 +428,10 @@ void OSpectralShaperEditor::timerCallback() {
             transientJson += "]";
 
             // Emit event to JavaScript
-            webView->emitEventIfBrowserIsVisible(
-                "visualizationUpdate",
-                juce::var(new juce::DynamicObject({
-                    {"fft", fftJson},
-                    {"transients", transientJson}
-                }))
-            );
+            auto* payload = new juce::DynamicObject();
+            payload->setProperty ("fft", fftJson);
+            payload->setProperty ("transients", transientJson);
+            webView->emitEventIfBrowserIsVisible ("visualizationUpdate", juce::var (payload));
         }
 
         visualizationFifo.finishedRead(size1);
@@ -444,6 +444,8 @@ OSpectralShaperEditor::OSpectralShaperEditor(...) {
     startTimerHz(60);
 }
 ```
+
+Corrected 2026-11-18: the payload used to be built as `new juce::DynamicObject({ {"fft", ...}, ... })`, which does not compile against JUCE 8.0.15 (`DynamicObject` has no initializer-list constructor); it is now filled with `setProperty`.
 
 **JavaScript Event Listener:**
 
@@ -463,20 +465,27 @@ window.__JUCE__.backend.addEventListener("visualizationUpdate", (data) => {
 
 | Method | Use Case | Performance | Thread Safety |
 |--------|----------|-------------|---------------|
-| `evaluateJavascript()` | One-off JS execution | Lower | Must call from message thread |
-| `emitEventIfBrowserIsVisible()` | Regular data streaming | Higher | Safe from any thread |
+| `evaluateJavascript()` | One-off JS execution | Same transport | Must call from message thread |
+| `emitEventIfBrowserIsVisible()` | Regular data streaming | Same transport: serialises the `var` to JSON, then calls `evaluateJavascript` | [UNVERIFIED]: the 8.0.15 implementation takes no lock (`juce_WebBrowserComponent.cpp`, `WebBrowserComponent::emitEventIfBrowserIsVisible`); call it from the message thread, for example from a `Timer` callback that drains an `AbstractFifo` (§3.1) |
 | Native functions | JS-initiated requests | Varies | Async callback pattern |
+
+The `[UNVERIFIED]` cell is deliberate: this document asserts neither that the call is safe nor that it is unsafe off the message thread. In 8.0.15 the function checks the component's own `isVisible()` and then evaluates JavaScript, with no lock around either step.
 
 **Critical Note:** `emitEventIfBrowserIsVisible()` may not work immediately after `pageFinishedLoading()`. Use a small delay:
 
 ```cpp
 void pageFinishedLoading(const juce::String& url) override {
-    // Wait 100ms before first event emission
-    juce::Timer::callAfterDelay(100, [this] {
-        emitEventIfBrowserIsVisible("ready", juce::var(true));
+    // Wait 100ms before first event emission; the SafePointer guards against
+    // the browser being deleted before the timer fires
+    juce::Component::SafePointer<MyBrowser> safeThis { this };
+    juce::Timer::callAfterDelay(100, [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->emitEventIfBrowserIsVisible("ready", juce::var(true));
     });
 }
 ```
+
+Corrected 2026-11-18: the lambda used to capture a raw `this`, which dangles if the browser (`MyBrowser`, a `WebBrowserComponent` subclass) is deleted within the 100 ms; it now captures a `Component::SafePointer`.
 
 **Source:** [JUCE Forum](https://forum.juce.com/t/webbrowsercomponent-pagefinishedloading-bug-or-misunderstanding/62723) - HIGH confidence
 
