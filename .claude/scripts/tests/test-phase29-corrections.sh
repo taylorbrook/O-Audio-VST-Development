@@ -258,6 +258,136 @@ negctl("ledger: the GIN-04 entry and row removed is detected", ledger(m_drop) if
 m_strip = lt.replace("| GWR-03 | warning | deferred | Phase 33: ", "| GWR-03 | warning | deferred | ")
 negctl("ledger: a deferred row's 'Phase 33' prefix stripped is detected", ledger(m_strip) if m_strip != lt else [])
 
+# ---------- Gap fix-text assertions (29-30) ----------
+# One predicate per gap fix of 29-25..27 and 29-29 (GWR-06 is asserted above). Each case runs on the working-tree doc;
+# its negative control runs the SAME predicate on the doc's real pre-fix blob (git show <fix sha>^:<doc>) and must fail,
+# so reverting any gap fix turns a committed check red. Region helpers mirror the 29-29 scratch fence.py.
+def klass(text, token):
+    """lines from the one line that starts with token through the next line that is exactly '};'"""
+    lines = text.split("\n")
+    st = [i for i, l in enumerate(lines) if l.startswith(token)]
+    if len(st) != 1: return "", ["%d lines start with %r" % (len(st), token)]
+    out = []
+    for l in lines[st[0]:]:
+        out.append(l)
+        if l == "};": return "\n".join(out) + "\n", []
+    return "", ["no closing '};' after %r" % token]
+def fence_with(text, token):
+    """the one ``` fenced block whose body contains token (fence lines excluded)"""
+    blocks, cur = [], None
+    for l in text.split("\n"):
+        if l.lstrip().startswith("```"):
+            if cur is None: cur = []
+            else: blocks.append(cur); cur = None
+            continue
+        if cur is not None: cur.append(l)
+    hits = [b for b in blocks if any(token in l for l in b)]
+    if len(hits) != 1: return "", ["%d fences contain %r" % (len(hits), token)]
+    return "\n".join(hits[0]) + "\n", []
+def nlines(region, s): return sum(1 for l in region.split("\n") if s in l)
+D_DELAY = R + "delay-effects-comprehensive-guide.md"
+D_DYN = R + "dynamics-processing-compression-limiting.md"
+D_MICRO = R + "microtonality-implementation-juce.md"
+D_MULTI = R + "juce8-multichannel-spatial-audio.md"
+D_BIN = R + "ambisonics-binaural-decoding-deep-dive.md"
+JUCE_HOME = os.path.expanduser("~/JUCE")
+JUCE_OK = os.path.isdir(os.path.join(JUCE_HOME, "modules"))
+def g_wr04(t):
+    r, q = klass(t, "class BBDDelay {")
+    if not q and r.count("setMaximumDelayInSamples") != 1: q.append("setMaximumDelayInSamples x%d in BBDDelay, want 1" % r.count("setMaximumDelayInSamples"))
+    return q
+def g_wr05(t):
+    r, q = klass(t, "class TapeDelay {")
+    if q: return q
+    for s in ("void advanceModulation()", "void process (juce::AudioBuffer<float>& buffer)"):
+        if s not in r: q.append("TapeDelay lacks %r" % s)
+    if nlines(r, "advanceModulation") < 2: q.append("advanceModulation on %d lines, want >= 2" % nlines(r, "advanceModulation"))
+    return q
+def g_in09(t):
+    r, q = klass(t, "class LookAheadCompressor")
+    s = "juce::jmax(1, static_cast<int>(lookAheadMs * 0.001f * sampleRate))"
+    if not q and s not in r: q.append("LookAheadCompressor lacks %r" % s)
+    return q
+def g_wr06(t):
+    r, q = klass(t, "class MicrotonalVocoder {")
+    if q: return q
+    for s in ("std::min(carrierFrequencies.size(), envelopes.size())", "n > 0 ?"):
+        if s not in r: q.append("MicrotonalVocoder lacks %r" % s)
+    return q
+VA = "plugins/O-GranulatorInstrument/Source/dsp/VoiceAllocator.h"
+def g_wr09(t):
+    q = []
+    if "O-simpleWavetable and O-GranulatorInstrument" in t: q.append("As Built row still says WtSynthesiser.h ships in both plugins")
+    if VA not in t: q.append("As Built row lacks %s" % VA)
+    return q
+def g_wr09_repo():  # checked once against the repo, outside the negative control
+    q = []
+    if not os.path.isfile(VA): q.append("%s missing" % VA)
+    elif "struct VoiceAllocator" not in read(VA): q.append("%s has no struct VoiceAllocator" % VA)
+    w = subprocess.run(["git", "ls-files", "plugins/O-GranulatorInstrument/*WtSynthesiser*"], capture_output=True, text=True, check=True).stdout.strip()
+    if w: q.append("WtSynthesiser tracked in O-GranulatorInstrument: %s" % w.split())
+    return q
+def g_wr08(t):
+    q = []
+    if t.count("/Users/"): q.append("%d absolute home paths" % t.count("/Users/"))
+    n = sum(1 for l in t.split("\n") if l.startswith("- JUCE Source"))
+    if n != 7: q.append("%d '- JUCE Source' lines, want 7" % n)
+    if JUCE_OK:
+        miss = sorted(p0 for p0 in set(re.findall(r'modules/juce_[A-Za-z0-9_/.]+\.(?:h|cpp|mm)', t)) if not os.path.exists(os.path.join(JUCE_HOME, p0)))
+        if miss: q.append("paths missing under ~/JUCE: %s" % miss)
+    return q
+def g_wr07(t):
+    q = [s for s in ("static_cast<int>(std::log2(fftSize))", "fftSize = blockSize * 2;", "roundToInt (std::log2 (2 * blockSize))",
+                     "must be exactly 2 * blockSize") if s in t]
+    if "| FFT size for UPOLS | 2 x blockSize |" in t.split("\n"): q.append("table row '| FFT size for UPOLS | 2 x blockSize |'")
+    if t.count("nextPowerOfTwo (2 *") < 2: q.append("nextPowerOfTwo (2 * x%d, want >= 2" % t.count("nextPowerOfTwo (2 *"))
+    return q
+def g_in10(t):
+    n = len(re.findall(r'std::min \(decodingFilter(Left|Right)\[n\]\.size\(\),\s*\(size_t\) blockSize \+ 1\)', t))
+    return [] if n == 2 else ["filter-load clamp x%d, want 2" % n]
+def g_gwr01(t):
+    r, q = klass(t, "class TapeDelay {")
+    if q: return q
+    if nlines(r, "preparedChannels") < 5: q.append("preparedChannels on %d lines, want >= 5" % nlines(r, "preparedChannels"))
+    if "channel < (int) lowpassFilters.size()" in r: q.append("channel still bounded by lowpassFilters.size()")
+    return q
+def g_gwr04(t):
+    q = []
+    for tok in ("class LookAheadCompressor", "class CustomCompressor"):
+        r, q1 = klass(t, tok); q += q1
+        if q1: continue
+        if r.count(".assign(") != 1: q.append("%s: .assign( x%d, want 1" % (tok, r.count(".assign(")))
+        if ".resize(" in r: q.append("%s: .resize( present" % tok)
+    return q
+def g_gwr02(t):
+    return ["lacks %r" % s for s in ("blockSize = juce::jmax (1, samplesPerBlock);", "nextPowerOfTwo (2 * juce::jmax (1, blockSize))") if s not in t]
+def g_gwr05(t):
+    r, q = fence_with(t, "void BinauralAmbisonicsDecoder::prepareToPlay")
+    if q: return q
+    if "prevInputBlocks[n].assign(" not in r: q.append("prepareToPlay lacks prevInputBlocks[n].assign(")
+    if "prevInputBlocks[n].resize(" in r: q.append("prepareToPlay still has prevInputBlocks[n].resize(")
+    return q
+GAP = [
+ ("WR-04 BBDDelay sizes its delay line once (setMaximumDelayInSamples)", D_DELAY, "8c7d60c9", g_wr04),
+ ("WR-05 TapeDelay advances its LFOs once per frame and has process()", D_DELAY, "1869415e", g_wr05),
+ ("IN-09 LookAheadCompressor keeps at least one look-ahead slot", D_DYN, "25def2b6", g_in09),
+ ("WR-06 MicrotonalVocoder loop bounded by min(carriers, envelopes)", D_MICRO, "05ac0a9b", g_wr06),
+ ("WR-09 voice-allocation As Built row cites VoiceAllocator.h, not WtSynthesiser.h in both", D_MICRO, "27923ee1", g_wr09),
+ ("WR-08 multichannel doc: no home paths, 7 JUCE Source lines", D_MULTI, "0feebe0b", g_wr08),
+ ("WR-07 binaural UPOLS FFT is nextPowerOfTwo (2 * blockSize), no fixed 2 x blockSize", D_BIN, "b5bd443b", g_wr07),
+ ("IN-10 binaural filter load clamped to blockSize + 1 taps per ear", D_BIN, "5352cda7", g_in10),
+ ("GWR-01 TapeDelay bounded by the prepared channel count", D_DELAY, "916a09d3", g_gwr01),
+ ("GWR-04 both look-ahead rings assigned, never resized, in prepare", D_DYN, "315e8ac9", g_gwr04),
+ ("GWR-02 binaural block size clamped to at least 1", D_BIN, "2f2e7f6b", g_gwr02),
+ ("GWR-05 binaural overlap-save history assigned on prepareToPlay", D_BIN, "2f2e7f6b", g_gwr05),
+]
+print("INFO gap fix-text assertions: %d" % len(GAP))
+if not JUCE_OK: print("INFO WR-08 JUCE path check skipped: ~/JUCE/modules absent")
+for name, doc, sha, pred in GAP:
+    extra = g_wr09_repo() if name.startswith("WR-09") else []
+    case(name, pred(read(doc)) + extra)
+    negctl("gap: '%s' fails on the pre-fix blob (%s^)" % (name, sha), pred(blob(sha + "^", doc)))
+
 print("PASS" if fails == 0 else "FAILED: %d assertion(s)" % fails)
 sys.exit(1 if fails else 0)
 PY
