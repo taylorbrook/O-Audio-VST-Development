@@ -699,7 +699,7 @@ This is well within the capacity of a single modern CPU core (capable of ~10-50 
 
 ### 4.4 FFT Size Selection
 
-The FFT size for UPOLS must be exactly 2 * blockSize:
+With `juce::dsp::FFT` the FFT size is a power of two, so UPOLS uses the next power of two at or above 2 * blockSize: exactly 2B when the block size is a power of two (the table below), and 1024 for a 300- or 480-sample block, with the 2B input samples zero-padded up to it:
 
 | Audio Block Size B | FFT Size 2B | Partitions for 256-tap filter | Partitions for 512-tap filter |
 |-------------------|-------------|------------------------------|------------------------------|
@@ -770,9 +770,10 @@ The 16-to-2 channel topology of ambisonics-to-binaural decoding does not map cle
 
 ```cpp
 // JUCE FFT usage for manual UPOLS
-juce::dsp::FFT fft(/* order = */ juce::roundToInt (std::log2 (2 * blockSize)));  // e.g., order=9 for 512-point FFT
+const int fftSize = juce::nextPowerOfTwo (2 * blockSize);  // 512 for B = 256, 1024 for B = 300 or 480
+juce::dsp::FFT fft(/* order = */ juce::findHighestSetBit ((juce::uint32) fftSize));  // exact for a power of two
 
-// fftBuffer holds 2 * fft.getSize() floats (twice the 2B samples it transforms)
+// fftBuffer holds 2 * fft.getSize() floats; the 2B input samples are zero-padded up to getSize()
 
 // Forward FFT (real input -> complex output)
 // Input: the 2B real samples, contiguous, in the FIRST HALF of fftBuffer
@@ -785,6 +786,8 @@ fft.performRealOnlyInverseTransform(fftBuffer.data());
 ```
 
 Corrected 2026-11-18: the comments said the real input goes in interleaved with imaginary slots. In JUCE 8.0.15 `FFT::performRealOnlyForwardTransform` takes the samples contiguously in the first half of a `2 * getSize()` buffer, and `FFT::performRealOnlyInverseTransform` returns them the same way (`modules/juce_dsp/frequency/juce_FFT.h`); the order is now an explicit `int`. Compiled against JUCE 8.0.15.
+
+Corrected 2026-11-19: the order was rounded from log2 of 2 * blockSize, which for a 300-sample block gives order 9, a 512-point FFT for 600 samples. The size is now the next power of two at or above 2 * blockSize and the order its exact log2. Compiled against JUCE 8.0.15 and run for block sizes 64, 128, 256, 300, 480, 512 and 1024: `getSize()` is 128, 256, 512, 1024, 1024, 1024 and 2048, never below 2 * blockSize.
 
 ---
 
@@ -1240,10 +1243,17 @@ void BinauralAmbisonicsDecoder::loadAndComputeDecodingFilters(double sampleRate)
     // 4. FFT the decoding filters and store bins 0 .. fftSize / 2
     for (int n = 0; n < NUM_AMBI_CHANNELS; ++n)
     {
+        // This single-partition form needs filters of at most blockSize + 1 taps; longer
+        // filters need the K-partition form of §4.2. Copy no more than that per ear.
+        jassert (decodingFilterLeft[n].size() <= (size_t) blockSize + 1
+                 && decodingFilterRight[n].size() <= (size_t) blockSize + 1);
+        const auto tapsLeft  = (std::ptrdiff_t) std::min (decodingFilterLeft[n].size(),  (size_t) blockSize + 1);
+        const auto tapsRight = (std::ptrdiff_t) std::min (decodingFilterRight[n].size(), (size_t) blockSize + 1);
+
         // Zero-pad filter to fftSize; the transform needs 2 * fftSize floats of room
         std::vector<float> paddedFilter(fftSize * 2, 0.0f);
         std::copy(decodingFilterLeft[n].begin(),
-                  decodingFilterLeft[n].end(),
+                  decodingFilterLeft[n].begin() + tapsLeft,
                   paddedFilter.begin());
         fft->performRealOnlyForwardTransform(paddedFilter.data());
 
@@ -1257,9 +1267,9 @@ void BinauralAmbisonicsDecoder::loadAndComputeDecodingFilters(double sampleRate)
 
         // Repeat for right ear
         std::copy(decodingFilterRight[n].begin(),
-                  decodingFilterRight[n].end(),
+                  decodingFilterRight[n].begin() + tapsRight,
                   paddedFilter.begin());
-        std::fill(paddedFilter.begin() + decodingFilterRight[n].size(),
+        std::fill(paddedFilter.begin() + tapsRight,
                   paddedFilter.end(), 0.0f);
         fft->performRealOnlyForwardTransform(paddedFilter.data());
 
@@ -1276,7 +1286,7 @@ void BinauralAmbisonicsDecoder::loadAndComputeDecodingFilters(double sampleRate)
 
 Corrected 2026-11-18: `paddedFilter` had `fftSize` floats, but `performRealOnlyForwardTransform` writes `2 * fftSize` (`modules/juce_dsp/frequency/juce_FFT.h`), so every filter transform wrote past the vector; the filter spectra were never sized before they were written; and the FFT work buffers that §6.4 now uses are sized here, off the audio thread. Compiled against JUCE 8.0.15 with the libmysofa calls stubbed; the filter load and spectra were checked through §6.4's impulse test below.
 
-Corrected 2026-11-19: the FFT order was taken from a truncated log2, so for a block size that is not a power of two the FFT was shorter than the 2 * blockSize samples it had to transform (a 480-sample block got a 512-point FFT for 960 samples) and the convolution came out wrong with no assert. `fftSize` is now the next power of two at or above 2 * blockSize, and the 2 * blockSize input samples are zero-padded up to it; every buffer here and in §6.4 is sized from `fftSize`, and §6.4 still reads the output at `s + blockSize`. Compiled against JUCE 8.0.15 and run: at block sizes 256, 300, 480 and 512, random 200-tap filters on all 16 channels and both ears match direct convolution over eight blocks to 1.8e-6 (the old sizing was off by 7.1 at 300 and 8.0 at 480).
+Corrected 2026-11-19: the FFT order was taken from a truncated log2, so for a block size that is not a power of two the FFT was shorter than the 2 * blockSize samples it had to transform (a 480-sample block got a 512-point FFT for 960 samples) and the convolution came out wrong with no assert. `fftSize` is now the next power of two at or above 2 * blockSize, and the 2 * blockSize input samples are zero-padded up to it; every buffer here and in §6.4 is sized from `fftSize`, and §6.4 still reads the output at `s + blockSize`. Compiled against JUCE 8.0.15 and run: at block sizes 256, 300, 480 and 512, random 200-tap filters on all 16 channels and both ears match direct convolution over eight blocks to 1.8e-6 (the old sizing was off by 7.1 at 300 and 8.0 at 480). The filter load copied each filter whole: a filter longer than blockSize + 1 taps came out silently wrong in this single-partition form, and one longer than 2 * fftSize wrote past `paddedFilter`, after which the right-ear fill started past its end. The load now asserts at most blockSize + 1 taps per filter and copies no more than that, so a longer filter can no longer overrun the work buffer; such a filter needs the K-partition form of §4.2. Measured at block size 256: 257-tap filters match direct convolution to 1.7e-6, 300-tap filters are cut to their first 257 taps (matching those to 1.8e-6), zero-length filters give silence, and 1029-tap filters load clean under AddressSanitizer, where the old load reported a heap-buffer-overflow.
 
 ### 6.4 processBlock Implementation
 
@@ -1742,7 +1752,7 @@ Corrected 2026-11-18: both functions declared their parameters as `float [16][B]
 | Recommended virtual speakers | 26 (Lebedev) or 50 (Lebedev) |
 | Binaural decoding filters | 32 (16 channels x 2 ears) |
 | Recommended filter length | 256 taps at 48 kHz |
-| FFT size for UPOLS | 2 x blockSize |
+| FFT size for UPOLS | next power of two at or above 2 x blockSize (2 x blockSize when blockSize is a power of two) |
 | Convolution latency | blockSize samples |
 | Memory budget | ~240 KB (256-sample blocks, 256-tap filters) |
 | Recommended HRTF | TH Cologne KU100 (2702 dirs, 48 kHz, SOFA) |
