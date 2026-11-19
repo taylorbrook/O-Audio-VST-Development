@@ -1190,7 +1190,12 @@ private:
 ```cpp
 void BinauralAmbisonicsDecoder::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
-    blockSize = juce::jmax (1, samplesPerBlock);  // hosts can pass 0 before the device is known
+    if (samplesPerBlock <= 0)   // hosts can pass 0 before the device is known: stay unprepared
+    {
+        blockSize = 0;          // processBlock() then outputs silence and the latency is 0,
+        return;                 // until the host prepares again with a real block size
+    }
+    blockSize = juce::jmax (1, samplesPerBlock);  // positive here (0 and below returned above)
     // juce::dsp::FFT sizes are powers of two: the 2 * blockSize input samples are
     // zero-padded up to fftSize (exactly 2 * blockSize when blockSize is a power of two)
     fftSize = juce::nextPowerOfTwo (2 * blockSize);
@@ -1292,11 +1297,19 @@ Corrected 2026-11-19: the FFT order was taken from a truncated log2, so for a bl
 
 Corrected 2026-11-19: the host block size was used unchecked, and a 0 (hosts can pass it before the device is known) made the FFT size 0 and the order undefined, after which the filter load wrote into an empty buffer. The block size is now at least 1. The overlap-save history was resized, which keeps the old samples, so a second `prepareToPlay()` convolved the first block against the previous run's last block; it is now assigned, which clears it. Compiled against JUCE 8.0.15 and run: `prepareToPlay (48000, 0)` gives a block size of 1 and a 2-point FFT, and eight one-sample blocks through 2-tap filters on all 16 channels match direct convolution to 4.1e-8 (the old code crashed with a bus error); after four 256-sample blocks of noise through random 200-tap filters and a second `prepareToPlay()`, one block of silence gives exactly 0 on both ears at block size 256 and when re-prepared at 480 (the old code gave 4.14 at 256).
 
+Corrected 2026-11-19: the clamp recorded in the note above turned a host block size of 0 into a 1-sample decoder. This single-partition form then holds filters of at most 2 taps, so the load's assert fails for any real decoding filter in a debug build and the copy keeps 2 taps in a release build (with 256-tap filters, eight one-sample blocks were off direct convolution by 0.422), and the reported latency was 1 sample. A block size of 0 or below now leaves the decoder unprepared: `prepareToPlay()` returns with a block size of 0 before it sizes the FFT or loads filters, `processBlock()` outputs silence (§6.4) and `getConvolutionLatency()` returns 0, until the host prepares again with a real size. Compiled against JUCE 8.0.15 and run: `prepareToPlay (48000, 0)` and `prepareToPlay (48000, -1)` leave the block size at 0 and a 256-sample block comes out silent (the old code built a 1-sample decoder for both); a decoder prepared at 256, run, prepared at 0 and prepared at 256 again gives exactly 0 for a silent block, and one prepared at 0 and then at 256 matches direct convolution of 200-tap filters to 1.5e-6; a block size of 1 still gives a 2-point FFT and matches direct 2-tap convolution to 4.1e-8, as before.
+
 ### 6.4 processBlock Implementation
 
 ```cpp
 void BinauralAmbisonicsDecoder::processBlock(juce::AudioBuffer<float>& buffer)
 {
+    if (blockSize == 0)   // not prepared (§6.3): output silence
+    {
+        buffer.clear();
+        return;
+    }
+
     // This form convolves the host block itself, so every block must be exactly blockSize samples (§6.5)
     jassert (buffer.getNumSamples() == blockSize);
     const int numSamples = juce::jmin (buffer.getNumSamples(), blockSize);
@@ -1393,6 +1406,8 @@ void BinauralAmbisonicsDecoder::processBlock(juce::AudioBuffer<float>& buffer)
 ```
 
 Corrected 2026-11-18: the block was packed for an FFT that takes interleaved complex input. JUCE 8.0.15's real-only transforms take and return real samples contiguously in the first half of a `2 * fftSize` buffer (`modules/juce_dsp/frequency/juce_FFT.h`), so the old packing transformed a signal with zeros between its samples and read every second output sample. The multiply-accumulate and the inverse now cover bins 0 to `fftSize / 2`, which is all the inverse reads. The work buffers were `std::vector`s created on every call, 18 heap allocations per block on the audio thread; they are now members sized in `prepareToPlay()`. A host block that is not exactly `blockSize` samples is asserted and clamped, because this form cannot handle one (§6.5). The decoder was compiled against JUCE 8.0.15 and run: with a one-tap left filter and a 5-sample-delay right filter, an impulse at sample 10 comes out at sample 10 and 15, so this form adds no latency; with random 200-tap filters on all 16 channels and both ears, eight 256-sample blocks match direct convolution to 1.4e-6.
+
+Corrected 2026-11-19: `processBlock()` now returns silence while the block size is 0, which also covers a decoder that was never prepared. Compiled against JUCE 8.0.15 and run: a decoder that was never prepared outputs a silent 256-sample block (the old code crashed on the missing FFT engine with a segmentation fault).
 
 ### 6.5 Latency Reporting
 
