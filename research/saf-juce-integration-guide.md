@@ -11,8 +11,16 @@ keywords:
   - hoa
   - integration
   - cmake
+summary: "Guide (2026-02-08) to building SAF into a JUCE plugin: CMake setup with the optional SOFA, tracker and hades modules off, the ambi_enc example and low-level SH encoding, binaural decoding, VBAP gain tables, SPARTA patterns and a self-contained HOA3 alternative. O-Orbit builds SAF for VBAP; O-GrainScatter took the self-contained route."
+stages: [0, 2]
+agents: [research, dsp]
+status: stale
+stale_reason: "Wrong across §3-§7: §4 decodes ambisonics with SAF's binauraliser example, a source panner (ambi_bin is the decoder), §5 reads the VBAP gain table azimuth-major (SAF stores it elevation-major), and §3, §4 and §7 allocate on the audio thread."
+plugins: [O-Orbit, O-GrainScatter]
 ---
 # SAF + JUCE 8 Integration Guide: Ambisonics Encoding & Binaural Decoding
+
+> **Status: Stale** — Wrong across §3-§7: §4 decodes ambisonics with SAF's binauraliser example, a source panner (ambi_bin is the decoder), §5 reads the VBAP gain table azimuth-major (SAF stores it elevation-major), and §3, §4 and §7 allocate on the audio thread. See [As built](#as-built).
 
 **Research Date:** 2026-02-08
 **SAF Version:** 1.3.5
@@ -45,17 +53,7 @@ keywords:
 - **Current Version:** 1.3.5
 - **Build System:** CMake
 
-**License breakdown:**
-
-| Component | License | Commercial Use |
-|-----------|---------|----------------|
-| Core modules (saf_hoa, saf_sh, saf_vbap, saf_hrir, saf_reverb, saf_cdf4sap, saf_utilities) | ISC | Yes, with attribution |
-| saf_sofa_reader (optional) | ISC | Yes, with attribution |
-| saf_tracker (optional) | GPLv2 | Only in GPL projects |
-| saf_hades (optional) | GPLv2 | Only in GPL projects |
-| Third-party resources (kissFFT, convhull_3d, afSTFT, md_malloc, speex_resampler, zlib) | MIT / BSD-3-Clause / permissive | Yes |
-
-**For a commercial plugin:** You can use all core modules and the SOFA reader under the ISC license (requires acknowledgment, permits commercial use). Do NOT enable saf_tracker or saf_hades unless your plugin is also GPLv2.
+**Licences:** SAF is licensed per module. The licence of each module, read from its own header, and which modules this project may enable are recorded in [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences); the project's licence position is [lic-agpl-position](agpl-licensing-dependencies.md#lic-agpl-position). This guide does not restate them.
 
 ### Module Structure
 
@@ -123,7 +121,7 @@ Recommended directory structure for a JUCE + SAF plugin:
 ```
 project-root/
   CMakeLists.txt              <- Top-level
-  JUCE/                       <- JUCE 8.0.4 (submodule or local)
+  JUCE/                       <- JUCE at the version in .github/juce-version.txt (submodule or local)
   Spatial_Audio_Framework/    <- SAF (submodule or local)
   plugins/
     MyPlugin/
@@ -163,10 +161,12 @@ add_subdirectory(JUCE)
 set(SAF_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(SAF_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
-# Enable SOFA reader if you want custom HRTF loading (ISC license, safe for commercial)
+# Enable SOFA reader if you want custom HRTF loading (licence: lic-saf-module-licences
+# in research/agpl-licensing-dependencies.md)
 set(SAF_ENABLE_SOFA_READER_MODULE OFF CACHE BOOL "" FORCE)
 
-# Do NOT enable these unless your plugin is GPLv2:
+# Optional GPL modules: read lic-saf-module-licences before enabling either
+# (research/agpl-licensing-dependencies.md):
 set(SAF_ENABLE_TRACKER_MODULE OFF CACHE BOOL "" FORCE)
 set(SAF_ENABLE_HADES_MODULE OFF CACHE BOOL "" FORCE)
 
@@ -1040,6 +1040,7 @@ SPARTA is a suite of 20+ audio plugins built with JUCE + SAF. It is the definiti
 
 Every SPARTA plugin follows this pattern:
 
+<!-- research-lint: allow setlatency-outside-processor reason="setLatencySamples is called inside the processor's own prepareToPlay override, which is where the hub's Right form reports latency" -->
 ```cpp
 // prepareToPlay: create and initialize SAF handle
 void prepareToPlay (double sampleRate, int samplesPerBlock) override
@@ -1133,7 +1134,7 @@ This is the gold standard for understanding how SAF processes ambisonics encodin
 | Binaural decoding | Full MagLS decoder with HRTFs | Basic convolution only |
 | CI/CD complexity | Must install BLAS on all platforms | Just C++ |
 | Performance | BLAS-accelerated matrix ops | Manual SIMD or scalar |
-| License | ISC (core) | Your own license |
+| License | per module: [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences) | the project's licence: [lic-agpl-position](agpl-licensing-dependencies.md#lic-agpl-position) |
 
 **Choose SAF if:** You need binaural decoding, VBAP, SOFA file loading, or high-order ambisonics (4th+). The build complexity is worth it.
 
@@ -1534,3 +1535,18 @@ auval -a | grep -i myplugin
 - DeepWiki SAF Overview: https://deepwiki.com/leomccormack/Spatial_Audio_Framework/1-spatial-audio-framework-overview
 - SSA Plugins - JUCE for Spatial Audio: https://www.ssa-plugins.com/blog/2017/09/08/juce-for-spatial-audio/
 - IEM Plugin Suite: https://github.com/tu-studio/IEMPluginSuite
+
+## As Built
+
+Verified 2026-11-18 at `9f7ebc21`.
+
+Do not follow: §4 Approach 1 and §4 "Practical Integration" (the binauraliser example spatialises each input channel as a point source; SAF's ambisonics-to-binaural decoder is the `ambi_bin` example, `plugins/O-Orbit/libs/SAF/examples/include/ambi_bin.h`), §7 "Hybrid Approach" step 2 (same), §5 `VBAPPanner::getGains` (index `azIdx * 181 + elIdx`; SAF's table is `elevIndex * N_azi + aziIndex` with `N_azi` 361 at 1°, per `saf_vbap.h`), the §3 "Memory Management" note on `getSHreal_recur` (it allocates unless called for one direction at order 10 or below, per `saf_sh.c`), and the `float grainMono[numSamples]` arrays in §3 and §4 and the `AudioBuffer` built inside `SelfContainedBinauralDecoder::process` in §7 (both allocate or size the stack per block on the audio thread). The body was not rewritten (D-12); only the licensing lines and the JUCE layout line changed.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| SAF build (§2) | shipped | O-Orbit 1.4.5, installed, not published (last tag `O-Orbit-v1.1.0`) | SAF is a submodule at v1.3.4 (`b6fe1882`), not the 1.3.5 this doc names; `add_subdirectory(libs/SAF/framework saf_build)` with the SOFA reader, tracker and hades modules off, as §2 sets them | `plugins/O-Orbit/CMakeLists.txt` (grep `SAF_ENABLE_`) | none |
+| SAF VBAP gain tables (§5) | shipped differently | O-Orbit 1.4.5 | builds the table with `generateVBAPgainTable3D` (dummy speakers on, 1° resolution) and reads it elevation-major; pairwise panning below 4 speakers | `plugins/O-Orbit/Source/DSP/VBAPDataExchange.cpp` (grep `generateVBAPgainTable3D`); `plugins/O-Orbit/Source/DSP/VBAPRenderer.cpp` (grep `elevIndex * N_azi`) | none |
+| Per-grain HOA encoding + binaural (§3, §4, the use case in the header) | shipped differently | O-GrainScatter 3.6.0, installed, not published (last tag `O-GrainScatter-v3.0.1`) | no SAF: the §7 self-contained route. An in-tree HOA3 ACN/SN3D encoder per grain, a 16-channel bus, and a 128-tap direct-form FIR binaural decoder with filters generated offline from a synthetic spherical-head model; stereo output only | `plugins/O-GrainScatter/Source/dsp/SpatialEncoder.h` (grep `kHOA3Channels`); `plugins/O-GrainScatter/Source/dsp/BinauralDecoder.h` (grep `direct-form FIR`); `plugins/O-GrainScatter/Source/dsp/HRIRData.h` (grep `synthetic spherical head model`) | none |
+| SAF ambi_enc / binauraliser examples, SOFA loading (§3 Approach 2, §4, §6) | never built | n/a | no suite plugin links an SAF example module or loads SOFA files, as of 2026-11-18 | n/a | n/a |
+| JUCE version (header) | changed | n/a | the header's JUCE 8.0.4 is the research-date version; the pin is 8.0.15 | `.github/juce-version.txt` | none |
+| SAF licences (§1) | changed | n/a | the per-module licence table and the commercial-use advice were replaced by hub links | [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences) | none |
