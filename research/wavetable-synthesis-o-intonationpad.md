@@ -9,9 +9,16 @@ keywords:
   - microtonality
   - pad-synthesis
   - morphing
-status: needs-fix
+summary: "Improvement plan for the O-IntonationPad wavetable pad, written against its early-2026 source: CPU work for up to 576 oscillators, new pad banks, microtonal chord voicing, LFO and envelope morphing, sub-voice stereo panning and ChordGenerator integration. It is a plan; the As Built section records what shipped."
+stages: [0, 2]
+agents: [dsp, research]
+plugins: [O-IntonationPad]
+status: as-built-noted
+stale_reason: "O-IntonationPad 2.11.3 shipped most of this plan (interpolation, early-out, stereo spread, block processing, LFO offsets, new banks) but not SIMD, SoA or the attack-shape sweep; it still runs the stock JUCE synthesiser and sets ADSR parameters every block."
 ---
 # Research Findings: Wavetable Synthesis for O-IntonationPad
+
+> **Status: As-built-noted** — O-IntonationPad 2.11.3 shipped most of this plan (interpolation, early-out, stereo spread, block processing, LFO offsets, new banks) but not SIMD, SoA or the attack-shape sweep; it still runs the stock JUCE synthesiser and sets ADSR parameters every block. See [As built](#as-built).
 
 ## Domain
 Wavetable Synthesis -- CPU Optimization, Bank Design, Microtonal Integration, Real-Time Morphing, Spatial Design, ChordGenerator Integration, and Quality-of-Life Improvements for O-IntonationPad.
@@ -22,7 +29,8 @@ Wavetable Synthesis -- CPU Optimization, Bank Design, Microtonal Integration, Re
 
 After examining the full source code, the current O-IntonationPad architecture is:
 
-- **8 polyphonic voices** (JUCE `Synthesiser` with 8 `WavetableVoice` instances)
+- **8 polyphonic voices** (8 `WavetableVoice` instances under the stock JUCE synthesiser class)
+  - For new voice management use the allocation-free port `plugins/O-simpleWavetable/Source/WtSynthesiser.h` (grep `kMaxStealVoices`; copy the file), not the stock class, which allocates on every voice steal in JUCE 8.0.15 (see [rt-stock-synthesiser](juce8-realtime-safety-traps.md#rt-stock-synthesiser)). As of `14b351bd` (2026-11-18), O-IntonationPad 2.11.3 still ships the stock class (`plugins/O-IntonationPad/Source/PluginProcessor.h`, grep `Synthesiser synthesiser`), an open row in that hub matrix.
 - **12 sub-voices per voice** (MAX_SUB_VOICES = 12), each with:
   - 3 oscillator variants: base, spacing (up 1-3 octaves), inversion (down 1-3 octaves)
   - 2 oscillator layers: OSC A + OSC B (independent banks and positions)
@@ -589,7 +597,13 @@ float attackOffset = attackShape * (1.0f - envValue) * 0.4f;  // max +40%
 float currentPos = juce::jlimit(0.0f, 1.0f, basePos + lfoValue + attackOffset);
 ```
 
+This snippet is illustrative and was not compiled: `juce::ADSR` in JUCE 8.0.15 has no `getCurrentValue()`, so the voice has to keep the last value `getNextSample()` returned.
+
 This creates a natural "bloom" effect where pad attacks have more harmonic content that settles into a warmer sustain, mimicking the behavior of real string/choir ensembles.
+
+**ADSR trap: parameter changes and repeated note-offs during a release.**
+
+- **Symptom:** a click, or a re-attack from silence, when an envelope knob moves while a voice releases with sustain at 0; a tail up to twice the set release when a second note-off reaches a voice that is already releasing (overlapping same-pitch notes). **Rule:** `juce::ADSR::setParameters()` recomputes the release rate from the sustain level and `noteOff()` restarts the release from the current level, so cache the parameters, push them to the envelope only while the voice is not releasing, apply the deferred ones right after `noteOn()`, and guard `noteOff()` with a releasing flag. **Source:** (memory: `critical_juce_adsr_setparameters_in_release_resets_and_noteoff_restarts`; memory: `pattern_adsr_setparameters_per_block_kills_release`), `plugins/O-simpleWavetable/Source/WtVoice.h` (grep `! releasing && ! sameAdsr`).
 
 ---
 
@@ -899,3 +913,25 @@ The fundamental architecture (wavetable synthesis with Partial-based bank genera
 2. **Formant bank implementation**: The current Partial-based system cannot perfectly model formant resonance because formant frequencies are absolute (in Hz) while partial ratios are relative to the fundamental. A Choir bank at C2 (65 Hz) needs different partial amplitudes than at C5 (523 Hz) to hit the same formant peaks. This may require a more sophisticated generation function that is pitch-aware, or accepting the approximation that Partial ratios are designed for a "typical" pad fundamental (~200-400 Hz).
 
 3. **Stereo Width parameter**: Adding a new user-facing parameter requires UI work and state management. This could be a simple 0-100% knob or a more complex "Stereo Mode" dropdown (Mono, Wide, Super-Wide).
+
+## As Built
+
+Verified 2026-11-18 at `14b351bd`.
+
+O-IntonationPad is version 2.11.3 in `plugins/O-IntonationPad/CMakeLists.txt`; the newest release tag is `O-IntonationPad-v2.10.0`. The rows below record what shipped against this plan's phased approach and its envelope and voice handling.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Voice management | shipped as written (the trap remains) | 2.11.3 | still 8 `WavetableVoice` voices under the stock JUCE synthesiser class; not ported to `WtSynthesiser.h` | `plugins/O-IntonationPad/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) | voice steal allocates: [rt-stock-synthesiser](juce8-realtime-safety-traps.md#rt-stock-synthesiser) |
+| Amp envelope | shipped, with the ADSR trap | 2.11.3 | one `juce::ADSR` per voice; `setEnvelopeParameters()` calls `setParameters()` every block with no releasing guard, and `stopNote()` calls `noteOff()` on every note-off | `plugins/O-IntonationPad/Source/DSP/WavetableVoice.cpp` (grep `envelope.setParameters(envelopeParams)`) | open defect for `/improve` (memory: `critical_juce_adsr_setparameters_in_release_resets_and_noteoff_restarts`) |
+| 1. Within-frame linear interpolation | shipped as written | 1.12.0 | interpolates within and between frames | `plugins/O-IntonationPad/Source/DSP/WavetableOscillator.h` (grep `float sampleFrac`) | none |
+| 2. Early-out for silent oscillators | shipped as written | 1.12.0 (extended 2.8.2) | per sub-voice and per mix gain | `plugins/O-IntonationPad/Source/DSP/WavetableVoice.cpp` (grep `Early-out: skip entire sub-voice`) | none |
+| 3. Per-sub-voice stereo panning | shipped as written | 1.13.0 | a `stereoSpread` parameter scales the pan positions | `plugins/O-IntonationPad/Source/DSP/WavetableVoice.h` (grep `Per-sub-voice stereo panning`) | none |
+| 4. Block-based processing | shipped as written | 1.15.0 | voice-major loop with `processBlockStereo()`; envelope applied in a final per-sample pass | `plugins/O-IntonationPad/Source/DSP/WavetableOscillator.h` (grep `void processBlockStereo`) | none |
+| 5-6. Per-voice LFO and phase offsets | shipped differently | 1.14.0 | random per-sub-voice LFO phase offsets at note-on, but the LFO is still evaluated per block (Bhaskara sine), not per sample | `plugins/O-IntonationPad/Source/DSP/WavetableVoice.h` (grep `subVoiceLFOPhaseOffsets`) | none |
+| 7. Position offsets by chord function | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| 8, 12. SoA layout and SIMD | never built | as of 2026-11-18 | oscillators stay one object each, scalar loops | n/a | n/a |
+| 9. New banks | shipped as written | by 2.3.0 | Spectral Cloud, Metallic Resonance, Formant Vowel and Warm Sub are banks 12-15; 2.3.0 added four more (20 in all) | `plugins/O-IntonationPad/Source/DSP/WavetableData.h` (grep `Bank 12: Spectral Cloud`) | none |
+| 10. Attack-shape position sweep | never built | as of 2026-11-18 | no attack-shape parameter; the §4.3 sketch needs a stored envelope value (no `ADSR::getCurrentValue()`) | n/a | n/a |
+| 11. Perlin noise LFO | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| 13-14. Dynamic polyphony, custom import | never built | as of 2026-11-18 | always 8 synthesiser voices; no wavetable import | n/a | n/a |
