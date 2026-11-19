@@ -1,4 +1,23 @@
+---
+title: "Xfer Records Serum 2 - Comprehensive Feature Breakdown"
+created: 2026-03-08
+domain: market-research
+type: market-research
+keywords:
+  - market-research
+  - competitive-analysis
+  - serum
+  - wavetable-synthesis
+  - synthesizer-features
+summary: "Dated March 2026 feature breakdown of Xfer Records Serum 2 as a competitor reference for wavetable synth development: oscillators, wavetables, filters, modulation, effects, unison, tuning, UI, presets, arpeggiator and price. Not refreshed."
+stages: [0]
+agents: [research]
+status: snapshot
+stale_reason: "market data as of 2026-03; prices and product lists are not refreshed."
+---
 # Xfer Records Serum 2 - Comprehensive Feature Breakdown
+
+> **Status: Snapshot** — market data as of 2026-03; prices and product lists are not refreshed. See [As built](#as-built).
 
 **Purpose:** Competitive analysis reference for custom wavetable synth development.
 **Last Updated:** 2026-03-07
@@ -338,3 +357,11 @@ Serum 2 allows **two simultaneous warp modes** per oscillator (new). Full list:
 - [ADSR: Serum 2 Everything New](https://www.adsrsounds.com/serum-tutorials/serum-2-everything-new-in-serum-2-2025/)
 - [Noise Harmony: 17 Advanced Tips for Serum 2](https://www.noiseharmony.com/post/17-advanced-tips-for-serum-2)
 - [Koherent: Six Powerful Serum 2 Techniques](https://koherentdnb.com/blog/six-powerful-serum-2-techniques-we-use/)
+
+## As Built
+
+Verified 2026-11-18 at `6eeec16c`.
+
+Market data as of 2026-03 (last updated 2026-03-07). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+This doc is about a third-party product (Serum 2), not a suite plugin, so no shipped version is recorded.

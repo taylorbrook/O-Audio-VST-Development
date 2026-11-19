@@ -10,8 +10,15 @@ keywords:
   - neural-networks
   - inference
   - real-time
+summary: "Dated February 2026 survey of ML and AI audio products: amp modelling, intelligent mixing, sound design, restoration, music generation, vocal processing, architectures, deployment, market trends and indie niches. Items described as upcoming were not followed up. Not refreshed."
+stages: [0]
+agents: [research]
+status: snapshot
+stale_reason: "market data as of 2026-02; prices and product lists are not refreshed."
 ---
 # Machine Learning & AI in Audio Plugins: State of the Art (2024-2026)
+
+> **Status: Snapshot** — market data as of 2026-02; prices and product lists are not refreshed. See [As built](#as-built).
 
 *Research compiled February 2026*
 
@@ -769,3 +776,11 @@ True real-time generative music in plugin form remains largely unsolved for full
 - [ML Challenges for Audio Plugins (arXiv)](https://arxiv.org/pdf/2109.02692)
 - [Audio Signal Processing in the AI Era (MERL)](https://www.merl.com/publications/docs/TR2025-116.pdf)
 - [Audio Deep Learning Made Simple](https://towardsdatascience.com/audio-deep-learning-made-simple-part-1-state-of-the-art-techniques-da1d3dff2504/)
+
+## As Built
+
+Verified 2026-11-18 at `6eeec16c`.
+
+Market data as of 2026-02 (compiled February 2026). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+Items the doc describes as upcoming or announced (for example early-2026 releases) were not followed up and are not updated (D-26). This doc names no suite plugin, so no shipped version is recorded.

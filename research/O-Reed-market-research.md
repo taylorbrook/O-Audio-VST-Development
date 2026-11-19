@@ -1,4 +1,24 @@
+---
+title: "O-Reed: Commercial Landscape & Competitive Analysis"
+created: 2026-04-08
+domain: market-research
+type: market-research
+keywords:
+  - market-research
+  - competitive-analysis
+  - reed-instruments
+  - woodwinds
+  - physical-modeling
+summary: "Dated April 2026 market scan of physical-modelling reed and woodwind instruments for O-Reed: commercial products (SWAM Woodwinds, Respiro, Chromaphone, Imagine, VWinds), open-source and academic models, gap analysis, user needs and positioning. Not refreshed."
+stages: [0]
+agents: [research]
+plugins: [O-Reed]
+status: snapshot
+stale_reason: "market data as of 2026-04; prices and product lists are not refreshed."
+---
 # O-Reed: Commercial Landscape & Competitive Analysis
+
+> **Status: Snapshot** — market data as of 2026-04; prices and product lists are not refreshed. See [As built](#as-built).
 
 > Market research for a physical modeling reed wind instrument synthesizer plugin.
 > Researched: 2026-04-04
@@ -521,3 +541,11 @@ The reed instrument PM plugin market has exactly one dominant player (SWAM) sell
 6. Physically modeled non-Western reed instruments on desktop (VST3/AU)
 
 O-Reed can own positions 1-6 simultaneously. The competitive moat is the combination, not any single feature.
+
+## As Built
+
+Verified 2026-11-18 at `6eeec16c`.
+
+Market data as of 2026-04 (researched 2026-04-04). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+O-Reed shipped as 1.7.1, installed, not published (last tag `O-Reed-v1.0.2`); version from `plugins/O-Reed/CMakeLists.txt`.

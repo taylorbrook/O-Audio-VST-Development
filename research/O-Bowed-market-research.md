@@ -1,4 +1,24 @@
+---
+title: "O-Bowed: Bowed String Synthesis Market Research"
+created: 2026-04-04
+domain: market-research
+type: market-research
+keywords:
+  - market-research
+  - competitive-analysis
+  - bowed-strings
+  - physical-modeling
+  - string-synthesis
+summary: "Dated April 2026 market scan of bowed-string synthesis for O-Bowed's pre-development survey: physical-modelling competitors (SWAM, Soliste, String Studio) with prices, polyphony, MPE and body models, open-source and academic models, non-Western bowed instruments and market gaps. Not refreshed."
+stages: [0]
+agents: [research]
+plugins: [O-Bowed]
+status: snapshot
+stale_reason: "market data as of 2026-04; prices and product lists are not refreshed."
+---
 # O-Bowed: Bowed String Synthesis Market Research
+
+> **Status: Snapshot** — market data as of 2026-04; prices and product lists are not refreshed. See [As built](#as-built).
 
 > Generated 2026-04-04 | Pre-development landscape survey
 
@@ -442,3 +462,11 @@ Every existing non-Western bowed string instrument plugin is sample-based. A phy
 - [Sound Magic Neo Erhu](https://neovst.com/product/neo-erhu/)
 - [KVR Discussion: Physically Modelled Bowed Strings](https://www.kvraudio.com/forum/viewtopic.php?t=513622)
 - [VI-Control: Physically Modelled Bowed Strings Discussion](https://vi-control.net/community/threads/lets-discuss-physically-modelled-bowed-strings.52471/)
+
+## As Built
+
+Verified 2026-11-18 at `6eeec16c`.
+
+Market data as of 2026-04 (generated 2026-04-04). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+O-Bowed shipped as 1.10.3, installed, not published (no release tag); version from `plugins/O-Bowed/CMakeLists.txt`.

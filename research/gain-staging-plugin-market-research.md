@@ -1,4 +1,24 @@
+---
+title: "Gain Staging Plugin Market Research"
+created: 2026-03-08
+domain: market-research
+type: market-research
+keywords:
+  - market-research
+  - competitive-analysis
+  - gain-staging
+  - metering
+  - auto-gain
+summary: "Dated March 2026 market scan of gain-staging plugins for O-Gain: trim, metering and auto-gain utilities, a feature comparison matrix, market gaps, engineer workflows and pricing. Not refreshed."
+stages: [0]
+agents: [research]
+plugins: [O-Gain]
+status: snapshot
+stale_reason: "market data as of 2026-03; prices and product lists are not refreshed."
+---
 # Gain Staging Plugin Market Research
+
+> **Status: Snapshot** — market data as of 2026-03; prices and product lists are not refreshed. See [As built](#as-built).
 
 **Date:** 2026-03-07
 **Purpose:** Comprehensive market analysis for O-Gain plugin development
@@ -322,3 +342,11 @@ No single existing plugin offers all of these in one package. The closest compet
 - [Gearspace: Auto-Gainstaging Plugins](https://gearspace.com/board/music-computers/1421416-auto-gainstaging-plugins.html)
 - [Gearspace: Best Gain Automation Plugins](https://gearspace.com/board/music-computers/1285294-best-gain-automation-plugs-vocal-rider-waverider-mautovoume-auto-gain-etc.html)
 - [Gain Staging Explained 2026 — MixingMonster](https://mixingmonster.com/gain-staging/)
+
+## As Built
+
+Verified 2026-11-18 at `6eeec16c`.
+
+Market data as of 2026-03 (dated 2026-03-07). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+O-Gain shipped as 1.10.1, installed, not published (last tag `O-Gain-v1.9.5`); version from `plugins/O-Gain/CMakeLists.txt`.

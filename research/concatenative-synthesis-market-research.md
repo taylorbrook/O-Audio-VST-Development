@@ -9,8 +9,15 @@ keywords:
   - competitive-analysis
   - catart
   - flucoma
+summary: "Dated February 2026 market scan of concatenative synthesis: commercial plugins, open-source and research tools (CataRT, FluCoMa), UI and visualization patterns, differentiators and market gaps. Not refreshed."
+stages: [0]
+agents: [research]
+status: snapshot
+stale_reason: "market data as of 2026-02; prices and product lists are not refreshed."
 ---
 # Concatenative Synthesis: Market Research & Feature Analysis
+
+> **Status: Snapshot** — market data as of 2026-02; prices and product lists are not refreshed. See [As built](#as-built).
 
 *Research Date: 2026-02-07*
 
@@ -616,3 +623,11 @@ A concatenative synthesis plugin that achieves the following would be unique in 
 - [FluCoMa Discourse: Applications of Concatenative Synthesis](https://discourse.flucoma.org/t/applications-of-flucoma-and-concatenative-synthesis/1855)
 - [VI-Control: Free Concatenative Synthesis Programs](https://vi-control.net/community/threads/are-there-any-free-standalone-concatenative-synthesis-programs.148552/)
 - [Cycling '74: Cocoon - Concatenative Synth using SP-Tools](https://cycling74.com/forums/cocoon-concatenative-synth-using-sp-tools)
+
+## As Built
+
+Verified 2026-11-18 at `6eeec16c`.
+
+Market data as of 2026-02 (research date 2026-02-07). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+This doc names no suite plugin, so no shipped version is recorded.

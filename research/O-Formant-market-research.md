@@ -1,4 +1,24 @@
+---
+title: "O-Formant Market Research: Vocal/Formant Synthesis Plugin Landscape"
+created: 2026-04-04
+domain: market-research
+type: market-research
+keywords:
+  - market-research
+  - competitive-analysis
+  - formant-synthesis
+  - vocal-synthesis
+  - vocoder
+summary: "Dated April 2026 market scan of vocal and formant plugins for O-Formant: vocoders, vocal processors, formant filters, hardware inspirations and parametric vocal synths, with gap analysis, target audience, pricing and feature priorities. Not refreshed."
+stages: [0]
+agents: [research]
+plugins: [O-Formant]
+status: snapshot
+stale_reason: "market data as of 2026-04; prices and product lists are not refreshed."
+---
 # O-Formant Market Research: Vocal/Formant Synthesis Plugin Landscape
+
+> **Status: Snapshot** — market data as of 2026-04; prices and product lists are not refreshed. See [As built](#as-built).
 
 **Date:** April 2026
 **Purpose:** Market landscape analysis for O-Formant -- a physical-model parametric vocal synthesizer
@@ -228,3 +248,11 @@ Based on market gaps and audience needs:
 - [DAW Zone - Physical Modeling Synths 2026](https://dawzone.com/10-best-physical-modeling-synth-vst-plugins)
 - [Plugin Erds - Vocoder Plugins 2026](https://pluginerds.com/10-best-vocoder-plugins/)
 - [Market Growth Reports - Audio Plugin Market](https://www.marketgrowthreports.com/market-reports/audio-software-plugin-market-114832)
+
+## As Built
+
+Verified 2026-11-18 at `6eeec16c`.
+
+Market data as of 2026-04 (dated April 2026). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+O-Formant shipped as 1.34.3, installed, not published (last tag `O-Formant-v1.34.0`); version from `plugins/O-Formant/CMakeLists.txt`.

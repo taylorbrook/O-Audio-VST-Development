@@ -1,4 +1,25 @@
+---
+title: "O-Wind Market Research: Physically-Modeled Flute/Wind Instruments"
+created: 2026-04-08
+domain: market-research
+type: market-research
+keywords:
+  - market-research
+  - competitive-analysis
+  - flute
+  - wind-instruments
+  - physical-modeling
+  - wind-controllers
+summary: "Dated April 2026 market scan of physically modelled flute and wind instruments for O-Wind: commercial products (SWAM Flutes, Respiro, Augmented Woodwinds, VWinds), open-source and academic resources, wind-controller hardware, gap analysis and positioning. Not refreshed."
+stages: [0]
+agents: [research]
+plugins: [O-Wind]
+status: snapshot
+stale_reason: "market data as of 2026-04; prices and product lists are not refreshed."
+---
 # O-Wind Market Research: Physically-Modeled Flute/Wind Instruments
+
+> **Status: Snapshot** — market data as of 2026-04; prices and product lists are not refreshed. See [As built](#as-built).
 
 > Research date: 2026-04-04
 > Category: Market landscape, competitive analysis, technology survey
@@ -305,3 +326,11 @@ The ethnic flute differentiation comes from the resonance/bore modeling: bamboo 
 - [Physical Modeling Woodwinds - KVR Forum](https://www.kvraudio.com/forum/viewtopic.php?t=473003)
 - [Physical Modeling Discussion - Gearspace](https://gearspace.com/board/electronic-music-instruments-and-electronic-music-production/1128903-physical-modeling.html)
 - [Best Physical Modeling Plugins 2026 - DAW Zone](https://dawzone.com/10-best-physical-modeling-synth-vst-plugins)
+
+## As Built
+
+Verified 2026-11-18 at `6eeec16c`.
+
+Market data as of 2026-04 (researched 2026-04-04). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+O-Wind shipped as 1.22.2, installed, not published (last tag `O-Wind-v1.16.3`); version from `plugins/O-Wind/CMakeLists.txt`.
