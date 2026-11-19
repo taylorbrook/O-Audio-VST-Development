@@ -367,6 +367,32 @@ def g_gwr05(t):
     if "prevInputBlocks[n].assign(" not in r: q.append("prepareToPlay lacks prevInputBlocks[n].assign(")
     if "prevInputBlocks[n].resize(" in r: q.append("prepareToPlay still has prevInputBlocks[n].resize(")
     return q
+# 29-31: G2CR-01 (dynamics RMSDetector / GainSmoother) and G2WR-03 (binaural block size 0)
+def member(region, token):
+    """lines from the one line containing token through the next line that is exactly four spaces and '}'"""
+    lines = region.split("\n")
+    st = [i for i, l in enumerate(lines) if token in l]
+    if len(st) != 1: return "", ["%d lines contain %r" % (len(st), token)]
+    out = []
+    for l in lines[st[0]:]:
+        out.append(l)
+        if l == "    }": return "\n".join(out) + "\n", []
+    return "", ["no closing '    }' after %r" % token]
+def g_g2cr01(t):
+    r, q = klass(t, "class RMSDetector")
+    if q: return q
+    p, q1 = member(r, "void prepare("); q += q1
+    for s in ("buffer.assign((size_t) juce::jmax(1, windowSamples), 0.0f);", "writeIndex = 0;", "sum = 0.0;"):
+        if not q1 and s not in p: q.append("RMSDetector::prepare lacks %r" % s)
+    if ".resize(" in r: q.append("RMSDetector: .resize( present")
+    if "double sum = 0.0;" not in r: q.append("RMSDetector lacks 'double sum = 0.0;'")
+    p, q1 = member(r, "float process("); q += q1
+    if not q1 and "juce::jmax(0.0, sum)" not in p: q.append("RMSDetector::process lacks 'juce::jmax(0.0, sum)'")
+    g, q1 = klass(t, "class GainSmoother"); q += q1
+    if q1: return q
+    p, q1 = member(g, "void prepare("); q += q1
+    if not q1 and "smoothedGain = 1.0f;" not in p: q.append("GainSmoother::prepare lacks 'smoothedGain = 1.0f;'")
+    return q
 GAP = [
  ("WR-04 BBDDelay sizes its delay line once (setMaximumDelayInSamples)", D_DELAY, "8c7d60c9", g_wr04),
  ("WR-05 TapeDelay advances its LFOs once per frame and has process()", D_DELAY, "1869415e", g_wr05),
@@ -380,6 +406,7 @@ GAP = [
  ("GWR-04 both look-ahead rings assigned, never resized, in prepare", D_DYN, "315e8ac9", g_gwr04),
  ("GWR-02 binaural block size clamped to at least 1", D_BIN, "2f2e7f6b", g_gwr02),
  ("GWR-05 binaural overlap-save history assigned on prepareToPlay", D_BIN, "2f2e7f6b", g_gwr05),
+ ("G2CR-01 RMSDetector and GainSmoother reset on every prepare; RMS sum a double clamped at 0", D_DYN, "6a1487bd26d512c872ae919e25d69d9f2fc556b6", g_g2cr01),
 ]
 print("INFO gap fix-text assertions: %d" % len(GAP))
 if not JUCE_OK: print("INFO WR-08 JUCE path check skipped: ~/JUCE/modules absent")
@@ -387,6 +414,21 @@ for name, doc, sha, pred in GAP:
     extra = g_wr09_repo() if name.startswith("WR-09") else []
     case(name, pred(read(doc)) + extra)
     negctl("gap: '%s' fails on the pre-fix blob (%s^)" % (name, sha), pred(blob(sha + "^", doc)))
+
+# ---------- Partial-revert negative controls (29-31) ----------
+# Each mutation reverts ONE part of a 29-31 fix on an in-memory copy of the working-tree doc; the fix-text predicate
+# must report it, so a partial revert turns a committed check red, not only a full one (the G2WR-01 lesson).
+t_dyn = read(D_DYN)
+for name, m in (
+    ("(window resized, not assigned)", t_dyn.replace(
+        "        buffer.assign((size_t) juce::jmax(1, windowSamples), 0.0f);   // size AND clear: prepare() can run more than once\n",
+        "        buffer.resize(windowSamples, 0.0f);\n", 1)),
+    ("(writeIndex not reset in prepare)", t_dyn.replace("\n        writeIndex = 0;\n", "\n", 1)),
+    ("(sum not clamped at 0)", t_dyn.replace("juce::jmax(0.0, sum)", "sum", 1)),
+    ("(smoothedGain not reset in prepare)", t_dyn.replace(
+        "        smoothedGain = 1.0f;   // no stale gain reduction across a second prepare()\n", "", 1)),
+):
+    negctl("g2cr-01: partial revert %s is detected" % name, g_g2cr01(m) if m != t_dyn else [])
 
 print("PASS" if fails == 0 else "FAILED: %d assertion(s)" % fails)
 sys.exit(1 if fails else 0)
