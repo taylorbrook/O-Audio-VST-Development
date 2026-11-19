@@ -1,7 +1,7 @@
 {
   "$schema": "./resource-index.schema.json",
   "version": "1.1.0",
-  "generated": "2026-11-18T19:24:15Z",
+  "generated": "2026-11-19T03:51:36Z",
   "documents": [
     {
       "path": "research/2d-scatter-plot-concatenative-synthesis.md",
@@ -33,13 +33,20 @@
       "agents": [
         "research",
         "ui"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-TextureForge (1.8.1) shipped this scatter plot, but the scatter position biases the descriptor search (UMAP, PCA until ready) in queryGrainIndex() instead of picking the nearest 2-D point, and PCA does not use Eigen.",
+      "plugins": [
+        "O-TextureForge",
+        "O-GrainScatter"
       ]
     },
     {
       "path": "research/2d-vowel-morph-xy-pad.md",
       "title": "2D Vowel Morph XY Pad",
       "created": "2026-04-04",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Technical reference for mapping 5 cardinal vowels onto a 2D XY pad with real-time formant interpolation. Covers vowel space geometry, interpolation methods (barycentric, IDW, Shepard, RBF), log-frequency morphing, smoothing, and JUCE implementation.",
       "domain": "dsp",
       "type": "research",
@@ -61,13 +68,18 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Formant"
       ]
     },
     {
       "path": "research/O-Bowed-acoustic-instrument-research.md",
       "title": "O-Bowed: Acoustic Instrument Research - Violin, Cello, Erhu, Nyckelharpa",
       "created": "2026-04-04",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Deep-dive into acoustic properties, physical modeling feasibility, and market analysis for four candidate bowed instruments. Includes string parameters, body resonance data, bow mechanics, and implementation recommendations.",
       "domain": "dsp",
       "type": "research",
@@ -89,6 +101,36 @@
       "agents": [
         "research",
         "dsp"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bowed"
+      ]
+    },
+    {
+      "path": "research/O-Bowed-market-research.md",
+      "title": "O-Bowed: Bowed String Synthesis Market Research",
+      "created": "2026-04-04",
+      "summary": "Dated April 2026 market scan of bowed-string synthesis for O-Bowed's pre-development survey: physical-modelling competitors (SWAM, Soliste, String Studio) with prices, polyphony, MPE and body models, open-source and academic models, non-Western bowed instruments and market gaps. Not refreshed.",
+      "domain": "market-research",
+      "type": "market-research",
+      "keywords": [
+        "market-research",
+        "competitive-analysis",
+        "bowed-strings",
+        "physical-modeling",
+        "string-synthesis"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-04; prices and product lists are not refreshed.",
+      "plugins": [
+        "O-Bowed"
       ]
     },
     {
@@ -114,6 +156,11 @@
       ],
       "agents": [
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Bowed 1.10.3 runs this plan on the shared bow-friction 1.0.0 (hyperbolic core) and note-expression 1.1.2 modules with 8 MPE voices; the thermal tier, string count, playability guard and wolf coupling were never built.",
+      "plugins": [
+        "O-Bowed"
       ]
     },
     {
@@ -121,6 +168,7 @@
       "title": "O-Contrabass — Low-Frequency Waveguide Stability and Bass-String Stiffness",
       "created": "2026-04-25",
       "juce_version": "8.0.4",
+      "summary": "Pre-build research plan for the O-Contrabass bass-register waveguide: stiffness dispersion, E1 loop stability and denormals, Lagrange3rd vs Thiran fractional delay, 2x oversampling at the friction junction, and click-free ±1200-cent per-string detune.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -136,13 +184,27 @@
         "bass-register",
         "o-contrabass"
       ],
-      "status": "needs-fix"
+      "stages": [
+        0,
+        1,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Contrabass 1.12.3 shipped this plan (Lagrange3rd rails, per-voice 2x polyphase IIR oversampler); the §4.2 oversampler example did not split long host blocks, so it now points at the shipped chunked render.",
+      "plugins": [
+        "O-Contrabass"
+      ]
     },
     {
       "path": "research/O-Contrabass-body-acoustics.md",
       "title": "O-Contrabass — Bass-Tuned Wood Body Resonator: Acoustics & Synthesis Reference",
       "created": "2026-04-25",
       "juce_version": "8.0.4",
+      "summary": "Pre-build research for the O-Contrabass bass-tuned wood body resonator: an 8-mode 3/4 double-bass modal table, the wolf-tone region, Body Size / Damping / Mix mappings, bass-tuned bow noise, and a parallel-biquad C++ skeleton.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -159,13 +221,27 @@
         "body-damping",
         "body-mix"
       ],
-      "status": "needs-fix"
+      "stages": [
+        0,
+        1,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Contrabass 1.12.3 shipped the 8-mode body bank with this doc's mode table, but with a one-pole 35 Hz dry high-pass, bow noise summed before the body and no wolf-tone model; the §7 skeleton's IIR filters were first-order until after prepare() and are corrected.",
+      "plugins": [
+        "O-Contrabass"
+      ]
     },
     {
       "path": "research/O-Contrabass-drone-and-subharmonics.md",
       "title": "O-Contrabass: Sub-Harmonics, Infinite Sustain, and Drone-Mode Stability",
       "created": "2026-04-25",
       "juce_version": "8.0.4",
+      "summary": "Stage 0 design research for O-Contrabass drone features: period-doubling sub-harmonic bias in the friction junction, an infinite-sustain loop-gain curve and its stability guards, a Schelleng-aware slow bow LFO, bass vibrato onset, in-loop and master saturation and a zero-latency limiter. It is a plan; the As Built section records where 1.12.3 differs.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -181,6 +257,19 @@
         "slow-bow-lfo",
         "vibrato",
         "in-loop-saturation"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Contrabass 1.12.3 omits the in-loop DC blocker §2.5 calls mandatory (its bridge low-pass removes DC), has no state clamp or chaos back-off, defaults vibrato depth to 0 and runs its limiter at host rate.",
+      "plugins": [
+        "O-Contrabass"
       ]
     },
     {
@@ -211,6 +300,11 @@
       ],
       "agents": [
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Contrabass 1.12.3 shipped this plan on the bow-friction 1.0.0 and note-expression 1.1.2 modules, but with 4 MPE voices instead of mono, 20 presets, no in-loop DC blocker, no elasto-plastic option and no wolf-tone modes.",
+      "plugins": [
+        "O-Contrabass"
       ]
     },
     {
@@ -236,6 +330,11 @@
       ],
       "agents": [
         "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-02; prices and product lists are not refreshed.",
+      "plugins": [
+        "O-Detune"
       ]
     },
     {
@@ -263,13 +362,45 @@
       "agents": [
         "research",
         "dsp"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "This is the O-Formant Stage 0 plan; O-Formant 1.34.3 ships a mipmapped LF wavetable instead of PolyBLEP, Cascade as the default topology, a place / manner consonant pad and 64 parameters instead of 22.",
+      "plugins": [
+        "O-Formant"
+      ]
+    },
+    {
+      "path": "research/O-Formant-market-research.md",
+      "title": "O-Formant Market Research: Vocal/Formant Synthesis Plugin Landscape",
+      "created": "2026-04-04",
+      "summary": "Dated April 2026 market scan of vocal and formant plugins for O-Formant: vocoders, vocal processors, formant filters, hardware inspirations and parametric vocal synths, with gap analysis, target audience, pricing and feature priorities. Not refreshed.",
+      "domain": "market-research",
+      "type": "market-research",
+      "keywords": [
+        "market-research",
+        "competitive-analysis",
+        "formant-synthesis",
+        "vocal-synthesis",
+        "vocoder"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-04; prices and product lists are not refreshed.",
+      "plugins": [
+        "O-Formant"
       ]
     },
     {
       "path": "research/O-Reed-acoustic-properties-reed-instruments.md",
       "title": "O-Reed: Acoustic Properties of Reed Wind Instruments",
       "created": "2026-04-04",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Comprehensive acoustic reference for reed wind instrument physical modeling. Covers single reed, double reed, free reed, and non-western instruments with bore dimensions, reed parameters, harmonic behavior, extended techniques, and material effects.",
       "domain": "dsp",
       "type": "research",
@@ -298,6 +429,36 @@
       "agents": [
         "research",
         "dsp"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Reed"
+      ]
+    },
+    {
+      "path": "research/O-Reed-market-research.md",
+      "title": "O-Reed: Commercial Landscape & Competitive Analysis",
+      "created": "2026-04-08",
+      "summary": "Dated April 2026 market scan of physical-modelling reed and woodwind instruments for O-Reed: commercial products (SWAM Woodwinds, Respiro, Chromaphone, Imagine, VWinds), open-source and academic models, gap analysis, user needs and positioning. Not refreshed.",
+      "domain": "market-research",
+      "type": "market-research",
+      "keywords": [
+        "market-research",
+        "competitive-analysis",
+        "reed-instruments",
+        "woodwinds",
+        "physical-modeling"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-04; prices and product lists are not refreshed.",
+      "plugins": [
+        "O-Reed"
       ]
     },
     {
@@ -327,6 +488,38 @@
       ],
       "agents": [
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Reed 1.7.1 shipped this plan with 24 presets on the note-expression 1.1.2 module, but as a 2-segment conical bore with one lumped tone-hole junction, a preset menu instead of an Instrument Morph macro, and no CC2 breath mapping.",
+      "plugins": [
+        "O-Reed"
+      ]
+    },
+    {
+      "path": "research/O-Wind-market-research.md",
+      "title": "O-Wind Market Research: Physically-Modeled Flute/Wind Instruments",
+      "created": "2026-04-08",
+      "summary": "Dated April 2026 market scan of physically modelled flute and wind instruments for O-Wind: commercial products (SWAM Flutes, Respiro, Augmented Woodwinds, VWinds), open-source and academic resources, wind-controller hardware, gap analysis and positioning. Not refreshed.",
+      "domain": "market-research",
+      "type": "market-research",
+      "keywords": [
+        "market-research",
+        "competitive-analysis",
+        "flute",
+        "wind-instruments",
+        "physical-modeling",
+        "wind-controllers"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-04; prices and product lists are not refreshed.",
+      "plugins": [
+        "O-Wind"
       ]
     },
     {
@@ -363,6 +556,9 @@
       "path": "research/ambisonics-binaural-decoding-deep-dive.md",
       "title": "Ambisonics-to-Binaural Decoding: Complete Technical Deep Dive",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "HOA3 (ACN / SN3D) to binaural decoding: virtual-speaker and MagLS decoders, SOFA HRTF loading with libmysofa, uniformly partitioned overlap-save (UPOLS) convolution on juce::dsp::FFT, SH-domain head rotation with OSC head tracking, latency reported by the processor with setLatencySamples(), and parametric-biquad and stereo fallbacks. O-simpleAmbisonics ships the MagLS + UPOLS design; O-GrainScatter ships a short direct-form FIR decode.",
       "domain": "spatial-audio",
       "type": "research",
       "keywords": [
@@ -372,12 +568,28 @@
         "decoding",
         "spatial-audio",
         "hoa"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-GrainScatter",
+        "O-simpleAmbisonics"
       ]
     },
     {
       "path": "research/ambisonics-encoding-deep-dive.md",
       "title": "Ambisonics Encoding Deep-Dive: Full HOA3 Pipeline for Per-Grain Spatial Granular Synthesis",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "AmbiX (ACN / SN3D) third-order encoding for per-grain spatial granular synthesis: coordinate convention, the 16 spherical-harmonic coefficients with trig-identity shortcuts, SIMD and FloatVectorOperations block encoding, one-pole coefficient smoothing, a 64-voice grain-pool integration, bus accumulation clamped to the prepared block size, an omni-keyed limiter, SN3D / N3D / FuMa conversion and test vectors. O-GrainScatter and O-simpleAmbisonics ship this encoder.",
       "domain": "spatial-audio",
       "type": "research",
       "keywords": [
@@ -387,13 +599,27 @@
         "granular-synthesis",
         "spatial-audio",
         "spherical-harmonics"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-GrainScatter",
+        "O-simpleAmbisonics"
       ]
     },
     {
       "path": "research/bass-synthesis.md",
       "title": "Bass Synthesis",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete technical reference for bass synthesis in audio plugins, covering subtractive synthesis for bass, sub-harmonic generation, waveshaping, psychoacoustic bass enhancement, FM bass, and analog bass synth emulation with JUCE implementation.",
       "domain": "dsp",
       "type": "research",
@@ -417,13 +643,49 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix"
+      "status": "current"
+    },
+    {
+      "path": "research/bow-string-friction-models.md",
+      "title": "Bow-String Friction Models for Real-Time Physical Modeling Synthesis",
+      "created": "2026-04-04",
+      "summary": "Bow-string friction for waveguide synthesis: the hyperbolic curve, the STK bow table, elasto-plastic and thermal models, solving the scattering junction, bow parameters, the Schelleng diagram, stability and CPU. Its tiered O-Bowed design is a plan; the shared bow-friction module implements only the memoryless hyperbolic curve.",
+      "domain": "dsp",
+      "type": "research",
+      "keywords": [
+        "physical-modeling",
+        "bowed-string",
+        "friction-model",
+        "waveguide",
+        "stk",
+        "elasto-plastic",
+        "thermal-friction",
+        "schelleng",
+        "helmholtz-motion",
+        "o-bowed"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "The suite ships the bow-friction module 1.0.0, which implements only the memoryless hyperbolic curve, not the STK bow table, Newton-Raphson solving, elasto-plastic or thermal models this doc compares.",
+      "plugins": [
+        "O-Bowed",
+        "O-Contrabass",
+        "O-simplePhysicalModelSynth"
+      ]
     },
     {
       "path": "research/chorus-modulation-effects.md",
       "title": "Chorus & Modulation Effects",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete technical reference for chorus and modulation effects in audio plugins, covering LFO-modulated delay, ensemble chorus, dimension-style chorus, BBD emulation, flanger, phaser, and vibrato with JUCE implementation examples.",
       "domain": "dsp",
       "type": "guide",
@@ -447,14 +709,18 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Chorus"
       ]
     },
     {
       "path": "research/circuit-modeling-fundamentals.md",
       "title": "Circuit Modeling Fundamentals for Analog Audio Effects",
       "created": "2026-01-09",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Research report covering primary techniques for digitally recreating analog audio circuits, including Wave Digital Filters, nodal analysis, distortion/saturation modeling, tape saturation, transformer modeling, and compressor/limiter emulation with C++ implementations.",
       "domain": "dsp",
       "type": "algorithm",
@@ -477,12 +743,14 @@
       "agents": [
         "dsp",
         "research"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/concatenative-synthesis-comprehensive.md",
       "title": "Concatenative Synthesis: Comprehensive Technical Reference",
       "created": "2026-02-08",
+      "summary": "Concatenative synthesis reference: definition, history, the unit-selection pipeline (target and join costs, Viterbi, real-time nearest neighbour), descriptor sets and weighting, real-time constraints, notable systems, and C++/JUCE architecture notes. What O-TextureForge shipped is in its As Built section.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -491,12 +759,26 @@
         "audio-analysis",
         "feature-extraction",
         "granular"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-TextureForge (1.8.1) shipped a macro-targeted engine, not audio-guided unit selection: KD nearest plus position and UMAP / PCA scatter biases, optional softmax picking, steerable weights and a retired-corpus reaper.",
+      "plugins": [
+        "O-TextureForge"
       ]
     },
     {
       "path": "research/concatenative-synthesis-market-research.md",
       "title": "Concatenative Synthesis: Market Research & Feature Analysis",
       "created": "2026-02-08",
+      "summary": "Dated February 2026 market scan of concatenative synthesis: commercial plugins, open-source and research tools (CataRT, FluCoMa), UI and visualization patterns, differentiators and market gaps. Not refreshed.",
       "domain": "market-research",
       "type": "market-research",
       "keywords": [
@@ -505,12 +787,21 @@
         "competitive-analysis",
         "catart",
         "flucoma"
-      ]
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-02; prices and product lists are not refreshed."
     },
     {
       "path": "research/concatenative-synthesis-plugin-briefs.md",
       "title": "Concatenative Synthesis Plugin Concepts",
       "created": "2026-02-08",
+      "summary": "Five plugin briefs for concatenative synthesis written in February 2026 (O-Mosaic, O-CorpusExplorer, O-Resynth, O-SoundMap, O-TextureForge), with a comparison matrix and a suggested starting point. Briefs only; O-TextureForge shipped differently, see its As Built section.",
       "domain": "market-research",
       "type": "market-research",
       "keywords": [
@@ -518,13 +809,25 @@
         "plugin-briefs",
         "product-planning",
         "corpus-exploration"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Concept 5 shipped as O-TextureForge (1.8.1) with a full UMAP scatter plot, MIDI modes and steerable weights but no reverb or freeze; concepts 1-4 were never built.",
+      "plugins": [
+        "O-TextureForge"
       ]
     },
     {
       "path": "research/consonant-noise-synthesis.md",
       "title": "Consonant Noise Synthesis for Playable Vocal Synthesizer",
       "created": "2026-04-04",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Deep technical reference for synthesizing consonant sounds (fricatives, plosives, nasals, sibilants) as musically playable features. Covers filter parameters, noise shaping, burst generation, anti-formants, and real-time control mapping for O-Formant plugin.",
       "domain": "dsp",
       "type": "research",
@@ -547,12 +850,17 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Formant"
       ]
     },
     {
       "path": "research/coverage-audit.md",
       "title": "Research Coverage Audit",
       "created": "2026-03-07",
+      "summary": "Snapshot of the 2026-03-07 research coverage audit: domain coverage matrix, plugin-to-doc mapping for 23 plugins, the ten gap-fill docs of Plan 20-03 and a deprecated-API staleness scan. Not refreshed; Phase 33 regenerates it.",
       "domain": "tooling",
       "type": "research",
       "keywords": [
@@ -562,15 +870,23 @@
         "staleness-detection",
         "domain-coverage",
         "living-reference"
-      ]
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "Corpus audit as of 2026-03-07: it covers 23 plugins and 63 docs; 49 plugins exist today, and Phase 33 regenerates this file with a script."
     },
     {
       "path": "research/cross-platform-webview-best-practices.md",
       "title": "Cross-Platform WebView UI for JUCE Plugins: Best Practices Guide",
       "created": "2026-02-05",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
-      "summary": "Best practices guide for cross-platform WebView UI in JUCE 8 plugins, covering WebView2 static linking on Windows, URL scheme differences, user data folder configuration, resource provider patterns, and CMake configuration for macOS/Windows/Linux.",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Cross-platform WebView UI guide for JUCE 8 plugins. Two must-do rules for Windows: chain .withBackend(Options::Backend::webview2), because the default backend is the legacy IE control with no resource provider, and set WinWebView2 .withUserDataFolder() to a writable folder, because hosts deny WebView2's default one. Also covers static WebView2 linking, URL schemes, resource providers, CMake flags and the known WebView traps.",
       "domain": "ui",
       "type": "guide",
       "keywords": [
@@ -590,14 +906,15 @@
       "agents": [
         "ui",
         "build"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/custom-fft-implementations.md",
       "title": "Custom FFT Implementations for Audio Plugins",
       "created": "2026-02-04",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Guide to FFT libraries beyond JUCE's built-in implementation, comparing Apple Accelerate/vDSP, Intel IPP, FFTW3, PFFFT, and KissFFT with integration patterns, performance benchmarks, and real-time safety considerations.",
       "domain": "dsp",
       "type": "guide",
@@ -616,14 +933,15 @@
       ],
       "agents": [
         "dsp"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/delay-effects-comprehensive-guide.md",
       "title": "Delay Effects Comprehensive Implementation Guide",
       "created": "2026-01-12",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete knowledge base for delay effect implementation in JUCE audio plugins, covering circular buffers, fractional delay interpolation, ping-pong, tape, analog/BBD, multi-tap, and reverse delays with feedback networks, modulation, tempo sync, and ducking techniques.",
       "domain": "dsp",
       "type": "guide",
@@ -647,14 +965,14 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix",
-      "stale_reason": "References deprecated API: getLatencySamples() const override (non-virtual in JUCE 8)"
+      "status": "current"
     },
     {
       "path": "research/detuning-pitch-thickening.md",
       "title": "Detuning & Pitch Thickening Algorithms",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete technical reference for detuning and pitch thickening effects in audio plugins, covering micro-detuning, unison voice management, stereo widening via detuning, pitch shifting techniques, and JUCE implementation for chorus-like thickening without modulation.",
       "domain": "dsp",
       "type": "algorithm",
@@ -677,14 +995,18 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Detune"
       ]
     },
     {
       "path": "research/dsp-click-prevention-debugging.md",
       "title": "DSP Click Prevention and Debugging Guide",
       "created": "2026-02-04",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Reference for understanding, preventing, and debugging audio clicks and pops in JUCE audio plugins, covering signal discontinuities, buffer boundary issues, parameter smoothing, and JUCE-specific patterns with diagnostic techniques.",
       "domain": "dsp",
       "type": "research",
@@ -708,13 +1030,14 @@
         "dsp",
         "build"
       ],
-      "status": "needs-fix"
+      "status": "current"
     },
     {
       "path": "research/dynamics-processing-compression-limiting.md",
       "title": "Dynamics Processing: Compression & Limiting",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Comprehensive technical reference for dynamics processing in audio plugins, covering compressor topologies (VCA, FET, optical, vari-mu), multiband crossover design, sidechain filtering, look-ahead, limiting, and JUCE implementation with real-time safety considerations.",
       "domain": "dsp",
       "type": "guide",
@@ -739,14 +1062,14 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix"
+      "status": "current"
     },
     {
       "path": "research/fft-artifact-prevention.md",
       "title": "FFT Audio Artifact Prevention Guide",
       "created": "2026-02-04",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Comprehensive reference for understanding, diagnosing, and preventing artifacts in FFT-based audio processing, covering spectral leakage, discontinuity artifacts, phase issues, transient smearing, modulation artifacts, and diagnostic techniques.",
       "domain": "dsp",
       "type": "research",
@@ -766,15 +1089,14 @@
       "agents": [
         "dsp"
       ],
-      "status": "needs-fix",
-      "stale_reason": "References deprecated API: getLatencySamples() const override (non-virtual in JUCE 8)"
+      "status": "current"
     },
     {
       "path": "research/fft-processing-best-practices.md",
       "title": "FFT Processing Best Practices in JUCE",
       "created": "2026-02-04",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Comprehensive guide to implementing high-quality FFT-based audio processing in JUCE plugins, covering STFT architecture, buffer management, window functions, overlap-add synthesis, COLA compliance, and performance optimization strategies.",
       "domain": "dsp",
       "type": "guide",
@@ -796,13 +1118,15 @@
       "agents": [
         "dsp"
       ],
-      "status": "needs-fix",
-      "stale_reason": "References deprecated API: getLatencySamples() override (non-virtual in JUCE 8)"
+      "status": "current"
     },
     {
       "path": "research/flucoma-core-integration-research.md",
       "title": "FluCoMa C++ Library Integration Research for Concatenative Synthesis",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Integrating flucoma-core's C++ algorithms (MFCC, spectral shape, KDTree, UMAP) into a JUCE concatenative-synthesis plugin: architecture, CMake, real-time limits, licences, and the lighter nanoflann path that O-TextureForge took (nanoflann 1.10.1 pin).",
       "domain": "tooling",
       "type": "guide",
       "keywords": [
@@ -811,14 +1135,29 @@
         "audio-analysis",
         "mfcc",
         "spectral-features",
-        "cpp-integration"
+        "cpp-integration",
+        "nanoflann",
+        "kd-tree"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-TextureForge"
       ]
     },
     {
       "path": "research/flute-physical-modeling-synthesis.md",
       "title": "Flute Physical Modeling Synthesis",
       "created": "2026-04-04",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Comprehensive technical reference for flute physical modeling synthesis using digital waveguides, covering air jet excitation, bore modeling, tone hole lattice filters, embouchure/breath models, flute-specific physics, and real-time implementation considerations for the O-Wind plugin.",
       "domain": "dsp",
       "type": "research",
@@ -843,6 +1182,10 @@
       "agents": [
         "research",
         "dsp"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Wind"
       ]
     },
     {
@@ -863,7 +1206,20 @@
         "embouchure",
         "overblowing"
       ],
-      "status": "needs-fix"
+      "stages": [
+        0,
+        1,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Wind 1.22.2 shipped this design with tanh jet saturation, cascaded first-order bore-loss filters and no tone holes; voice allocation now points at WtSynthesiser.h, because the stock JUCE synthesiser the doc recommended allocates on voice steal.",
+      "plugins": [
+        "O-Wind"
+      ]
     },
     {
       "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
@@ -896,13 +1252,52 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix"
+      "status": "as-built-noted",
+      "stale_reason": "O-simpleFM 1.6.1 shipped this plan sine-only (no saw, square or triangle operators, no 4x mode) and with a lock-free atomic ring instead of AbstractFifo; voice management now points at WtSynthesiser.h, because the stock JUCE synthesiser the plan chose allocates on voice steal.",
+      "plugins": [
+        "O-simpleFM"
+      ]
+    },
+    {
+      "path": "research/framework-updates-2026-07.md",
+      "title": "Framework Updates — Review & Integration Plan (2026-07)",
+      "created": "2026-07-19",
+      "summary": "Record of the July 2026 framework-update review and plan: JUCE 8.0.9 to 8.0.14 with the note-expression patch re-base, ANIRA / ONNX Runtime coupling for O-Texture, nanoflann and umappp for O-TextureForge, pluginval. The plan landed; JUCE is now 8.0.15.",
+      "domain": "tooling",
+      "type": "research",
+      "keywords": [
+        "framework-updates",
+        "juce-upgrade",
+        "note-expression",
+        "juce-patches",
+        "vendored-overrides",
+        "anira",
+        "onnxruntime",
+        "nanoflann",
+        "umappp",
+        "pluginval"
+      ],
+      "stages": [
+        1,
+        4
+      ],
+      "agents": [
+        "build",
+        "research"
+      ],
+      "status": "historical",
+      "stale_reason": "The plan landed: JUCE 8.0.14 in 78bb0ecd (2026-07-19), then 8.0.15 in eac138d0 (2026-09-21); its pins and file paths record July 2026.",
+      "plugins": [
+        "O-Texture",
+        "O-TextureForge"
+      ]
     },
     {
       "path": "research/freeze-spectral-freeze-effects.md",
       "title": "Freeze & Spectral Freeze Effects",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete technical reference for audio freeze effects in plugins, covering spectral freeze via FFT phase vocoder, buffer capture and loop, granular freeze, time-domain crossfade freeze, and JUCE implementation with real-time performance considerations.",
       "domain": "dsp",
       "type": "research",
@@ -925,14 +1320,78 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Freeze"
+      ]
+    },
+    {
+      "path": "research/gain-staging-metering-loudness-textbook-research.md",
+      "title": "Gain Staging, Metering, Perceived Loudness & Level Setting Workflows",
+      "created": "2026-03-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Findings from six mixing textbooks (Owsinski, Izhaki, Senior, Huber, Stavrou, Moylan) on gain staging, VU, PPM, peak, RMS, K-scale and LUFS metering, perceived loudness and the 85 dB SPL monitoring reference, level-setting workflows, and a quick-reference table of level targets.",
+      "domain": "dsp",
+      "type": "research",
+      "keywords": [
+        "gain-staging",
+        "metering",
+        "loudness",
+        "lufs",
+        "vu-meter",
+        "k-system",
+        "headroom",
+        "level-setting",
+        "mixing",
+        "perceived-loudness"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Gain"
+      ]
+    },
+    {
+      "path": "research/gain-staging-plugin-market-research.md",
+      "title": "Gain Staging Plugin Market Research",
+      "created": "2026-03-08",
+      "summary": "Dated March 2026 market scan of gain-staging plugins for O-Gain: trim, metering and auto-gain utilities, a feature comparison matrix, market gaps, engineer workflows and pricing. Not refreshed.",
+      "domain": "market-research",
+      "type": "market-research",
+      "keywords": [
+        "market-research",
+        "competitive-analysis",
+        "gain-staging",
+        "metering",
+        "auto-gain"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-03; prices and product lists are not refreshed.",
+      "plugins": [
+        "O-Gain"
       ]
     },
     {
       "path": "research/generative-audio-algorithms-reference.md",
       "title": "Generative Audio Algorithms Technical Reference",
       "created": "2026-01-25",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Technical deep-dive into algorithmic techniques for generative audio plugins, covering Markov chains, L-systems, cellular automata, Euclidean rhythms, stochastic granular synthesis, chaos systems, advanced LFO variations, and JUCE implementation considerations.",
       "domain": "dsp",
       "type": "research",
@@ -953,7 +1412,8 @@
       "agents": [
         "dsp",
         "research"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/generative-plugins-research-synthesis.md",
@@ -961,7 +1421,7 @@
       "created": "2026-01-26",
       "last_verified": "2026-02-06",
       "juce_version": "8.0.4",
-      "summary": "Synthesis of findings from 4 parallel research agents investigating the generative audio plugin landscape, covering commercial market analysis, AI/ML approaches, algorithmic techniques, community pain points, and identified market gaps.",
+      "summary": "Synthesis of findings from 4 parallel research agents investigating the generative audio plugin landscape, covering commercial market analysis, AI/ML approaches, algorithmic techniques, community pain points, and identified market gaps, with seven proposed plugin concepts (a plan; none was built).",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -977,14 +1437,16 @@
       ],
       "agents": [
         "research"
-      ]
+      ],
+      "status": "plan-unbuilt",
+      "stale_reason": "None of the seven concepts was built as of 2026-11-18."
     },
     {
       "path": "research/glitch-effects/degradation-dsp-deep-dive.md",
       "title": "Digital Audio Degradation Effects — Deep Technical Dive",
       "created": "2026-08-14",
-      "last_verified": "2026-08-15",
-      "juce_version": "8.0.14",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Bitcrush, sample-rate reduction, codec/telecom artifact emulation, and broken-media effects: formulas, anti-zipper techniques, and open-source reference implementations for JUCE 8. Primary DSP source for O-Bitrot.",
       "domain": "dsp",
       "type": "algorithm",
@@ -1008,6 +1470,10 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bitrot"
       ]
     },
     {
@@ -1037,14 +1503,22 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "historical",
+      "stale_reason": "A record of the 2026-08-14 O-Polystutter v1.12.4 reuse audit; its line references are pinned to that version, O-Polystutter is now 1.19.1 after a 1.17.0 DSP rewrite, and O-Glitch was never built.",
+      "plugins": [
+        "O-Polystutter",
+        "O-ReverseDelay",
+        "O-Freeze",
+        "O-Tapestop"
       ]
     },
     {
       "path": "research/glitch-effects/spectral-glitch-datamosh.md",
       "title": "Spectral Glitch & Datamosh Audio Techniques",
       "created": "2026-08-14",
-      "last_verified": "2026-08-15",
-      "juce_version": "8.0.14",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "STFT glitch primitives (freeze, smear, scramble, gate, spectral delay), spectral freeze state of the art, what datamosh audio products actually do, granular-vs-spectral trade-offs, and JUCE 8 FFT/OLA patterns.",
       "domain": "dsp",
       "type": "algorithm",
@@ -1069,13 +1543,15 @@
       "agents": [
         "dsp",
         "research"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/glottal-pulse-modeling-deep-dive.md",
       "title": "Advanced Glottal Pulse Modeling for O-Formant",
       "created": "2026-04-04",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Deep technical reference for LF model implementation, anti-aliased glottal synthesis, musical parameter design, creative sound design, and formant-pitch interaction for a playable vocal synthesizer.",
       "domain": "dsp",
       "type": "research",
@@ -1097,12 +1573,58 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Formant"
+      ]
+    },
+    {
+      "path": "research/granular-synthesis-2026-update.md",
+      "title": "Granular Synthesis — 2026 Update & House Practice",
+      "created": "2026-10-26",
+      "summary": "October 2026 update to the granular state-of-the-art report and an audit of the house granular engines: the field from March to October 2026, engine gaps ranked by audibility, techniques (fractional onsets, density laws, band-limited reads, freeze, pulsar), a proposed grain-engine module and a ranked roadmap.",
+      "domain": "dsp",
+      "type": "research",
+      "keywords": [
+        "granular-synthesis",
+        "grain-engine",
+        "anti-aliasing",
+        "density-compensation",
+        "grain-scheduling",
+        "counter-rng",
+        "pulsar-synthesis",
+        "spectral-freeze",
+        "latent-granular",
+        "code-audit"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "grain-engine 1.1.0 shipped on 2026-10-27 and eight plugins consume it; every §2.2 gap except the O-Texture sample-rate item, and roadmap items 1-11, shipped in plugin releases from 2026-10-26 to 2026-11-04.",
+      "plugins": [
+        "O-simpleGrain",
+        "O-TextureForge",
+        "O-GrainScatter",
+        "O-Freeze",
+        "O-Polystutter",
+        "O-ReverseDelay",
+        "O-Texture"
       ]
     },
     {
       "path": "research/granular-synthesis-state-of-the-art.md",
       "title": "Granular Synthesis: State of the Art",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Granular synthesis theory and practice for JUCE plugins: Gabor and Roads foundations, grain scheduling, voice pools, windows, interpolation and anti-aliasing for pitched grains, time-stretch, spatial and multichannel grains, performance, and a February 2026 commercial product list.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -1111,7 +1633,16 @@
         "windowing",
         "pitch-shifting",
         "time-stretching"
-      ]
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current"
     },
     {
       "path": "research/host-format-quirks.md",
@@ -1151,7 +1682,7 @@
       "title": "Chinese (zh-Hans) Localization Across the Ouaricon Plugin Suite",
       "created": "2026-09-01",
       "last_verified": "2026-09-01",
-      "summary": "Measured reference for adding Simplified Chinese to the 43-plugin WebView i18n system: why zh-Hans is the right schema key and document.documentElement.lang value, why there is no silent-webfont-fallback hazard in this repo, the width law (zh width = character count x font-size) and its per-term character budget, the eight repo-wide gate prerequisites for the first zh-Hans entry, and a review model built on an automated back-translation gate.",
+      "summary": "Pre-rollout research (2026-09-01) for adding Simplified Chinese to the then 43-plugin WebView i18n system: zh-Hans as schema key and html lang, the width law (zh width = character count x font-size) and character budget, eight repo-wide gate prerequisites, and a back-translation review model. The rollout closed 2026-09-07 at 44 of 44 plugins.",
       "domain": "ui",
       "type": "research",
       "keywords": [
@@ -1166,13 +1697,20 @@
       ],
       "stages": [
         3
-      ]
+      ],
+      "agents": [
+        "ui",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; all 49 plugins now ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01."
     },
     {
       "path": "research/idiophone-partial-models.md",
       "title": "Idiophone Partial Models — Tube, Plate, Bowl, Glass",
       "created": "2026-09-20",
-      "juce_version": "8.0.14",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Modal frequency-ratio and amplitude tables for four non-bell idiophones (tubular bell, free circular plate, singing bowl, wine glass), each with its provenance grade, mapped onto O-Bells' 8-partial voice for the v4.7.0 partialModel parameter.",
       "domain": "dsp",
       "type": "research",
@@ -1192,12 +1730,19 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bells"
       ]
     },
     {
       "path": "research/juce8-multichannel-spatial-audio.md",
       "title": "JUCE 8 Multichannel & Spatial Audio for Plugins",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "JUCE 8 AudioChannelSet layouts and their VST3 / AAX / CoreAudio equivalents, isBusesLayoutSupported() examples, ambisonics channel conventions, a DAW layout matrix, and the Logic rules: 7.1 arrives in the Emagic default order and only named surround formats are offered.",
       "domain": "spatial-audio",
       "type": "guide",
       "keywords": [
@@ -1207,7 +1752,16 @@
         "ambisonics",
         "plugin-architecture",
         "bus-layout"
-      ]
+      ],
+      "stages": [
+        1,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current"
     },
     {
       "path": "research/juce8-realtime-safety-traps.md",
@@ -1246,19 +1800,21 @@
       "path": "research/licensing-distribution.md",
       "title": "Licensing & Distribution for Audio Plugins",
       "created": "2026-03-07",
-      "summary": "Complete reference for plugin licensing systems, copy protection approaches, online activation, trial management, and distribution strategies for commercial audio plugin deployment across VST3, AU, and AAX formats.",
-      "domain": "architecture",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Industry licensing models (perpetual, subscription, rent-to-own, freemium), distribution channels, installer layout, update checks and pricing for audio plugins. This project ships free under AGPL-3.0 with pay-what-you-want and uses no copy protection, activation or trials; see the licensing hub.",
+      "domain": "licensing",
       "type": "research",
       "keywords": [
         "licensing",
-        "copy-protection",
-        "activation",
+        "licensing-models",
         "distribution",
         "plugin-deployment",
-        "drm",
-        "trial-management",
-        "serial-number",
-        "online-activation"
+        "installer",
+        "update-check",
+        "pricing",
+        "agpl",
+        "pay-what-you-want"
       ],
       "stages": [
         0,
@@ -1268,12 +1824,14 @@
       "agents": [
         "build",
         "research"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/logic-pro-multichannel-octaphonic-dbap.md",
       "title": "Logic Pro 8-Channel Spatialization: Container Constraints, JUCE Channel Order, and DBAP for Irregular Arrays",
       "created": "2026-08-10",
+      "summary": "Research plan (2026-08-10) for driving an octaphonic or irregular speaker array from Logic Pro: the 10 named surround formats, 7.1 as an 8-channel transport container, AudioChannelSet as a bitset, DBAP (2011 revised equations) instead of VBAP for irregular arrays, and bounce behaviour. O-Octagon is the shipped result.",
       "domain": "spatial-audio",
       "type": "research",
       "keywords": [
@@ -1286,13 +1844,27 @@
         "audiochannelset",
         "au",
         "spatial-audio"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "research",
+        "dsp"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Written 2026-08-10, before the 2026-08-11 and 2026-08-14 Logic measurements; O-Octagon 1.17.1 shipped this plan's 7.1-container DBAP with 7.1 SDDS and 5.1.2 accepted, the measured Emagic 7.1 output order, and a per-speaker output assignment.",
+      "plugins": [
+        "O-Octagon"
       ]
     },
     {
       "path": "research/mallet-percussion-physical-modeling.md",
       "title": "Mallet Percussion Physical Modeling",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete technical reference for mallet percussion physical modeling in audio plugins, covering bar vibration modes, marimba and xylophone modal characteristics, resonator tube modeling, mallet-bar interaction, and JUCE implementation for real-time synthesis.",
       "domain": "dsp",
       "type": "research",
@@ -1316,15 +1888,15 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix"
+      "status": "current"
     },
     {
       "path": "research/microtonal-dorico-integration.md",
       "title": "Microtonal Dorico Integration: Module Architecture, Setup, Quirks, Troubleshooting",
       "created": "2026-04-27",
-      "last_verified": "2026-04-27",
-      "juce_version": "8.0.4",
-      "summary": "Internal developer reference for the v1.5 microtonal cohort's Dorico integration via VST3 Note Expression. Covers module architecture, canonical Path B setup procedure (Library Manager Import), host-side behavior quirks, and troubleshooting signatures. Source-of-truth notes; not user-facing manual copy.",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Internal developer reference for Dorico microtonal playback through the note-expression module (VST3 Note Expression, kTuningTypeID) and its consumer plugins. Covers module architecture, the Path B setup procedure (Library Manager Import), host-side quirks including the note-on-only tuning limit, and troubleshooting signatures. Not user-facing manual copy.",
       "domain": "dsp",
       "type": "reference",
       "keywords": [
@@ -1341,6 +1913,22 @@
       ],
       "agents": [
         "dsp"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bassoon",
+        "O-Bells",
+        "O-Bowed",
+        "O-Contrabass",
+        "O-Formant",
+        "O-GranulatorInstrument",
+        "O-IntonationPad",
+        "O-Lyrica",
+        "O-MicrotonalSampler",
+        "O-Prism",
+        "O-Reed",
+        "O-Strata",
+        "O-Wind"
       ]
     },
     {
@@ -1365,7 +1953,9 @@
       ],
       "agents": [
         "research"
-      ]
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-01; prices and product lists are not refreshed."
     },
     {
       "path": "research/microtonality-comprehensive-database.md",
@@ -1393,7 +1983,14 @@
       "agents": [
         "dsp",
         "research"
-      ]
+      ],
+      "status": "superseded",
+      "superseded_by": [
+        "research/microtonality-implementation-juce.md",
+        "research/microtonality-theory-formats.md",
+        "research/microtonality-commercial-performance.md"
+      ],
+      "stale_reason": "Concatenation of the three microtonality sibling docs: every section duplicates one of them (see the section map), so this file is kept only as a record."
     },
     {
       "path": "research/microtonality-implementation-juce.md",
@@ -1419,14 +2016,16 @@
       ],
       "agents": [
         "dsp"
-      ]
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "The suite ships its own tuning modules (scala-tuning-engine 3.3.0, note-expression 1.1.2, pitch-collections 1.0.0), not the MTS-ESP client and Surge tuning library this guide recommends."
     },
     {
       "path": "research/microtonality-theory-formats.md",
       "title": "Comprehensive Microtonality Theory and File Formats for VST Development",
       "created": "2026-01-09",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Foundational reference covering tuning system theory (12-TET, just intonation, N-TET, historical temperaments, xenharmonic scales), file formats (Scala SCL, KBM, AnaMark TUN, MTS-ESP, MIDI 2.0), mathematical foundations, and scale classification.",
       "domain": "dsp",
       "type": "research",
@@ -1447,12 +2046,14 @@
       "agents": [
         "dsp",
         "research"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/ml-ai-audio-plugins-2024-2026.md",
       "title": "Machine Learning & AI in Audio Plugins: State of the Art (2024-2026)",
       "created": "2026-02-08",
+      "summary": "Dated February 2026 survey of ML and AI audio products: amp modelling, intelligent mixing, sound design, restoration, music generation, vocal processing, architectures, deployment, market trends and indie niches. Items described as upcoming were not followed up. Not refreshed.",
       "domain": "ml",
       "type": "research",
       "keywords": [
@@ -1462,12 +2063,23 @@
         "neural-networks",
         "inference",
         "real-time"
-      ]
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-02; prices and product lists are not refreshed."
     },
     {
       "path": "research/ml-inference-frameworks-audio-plugins.md",
       "title": "Machine Learning Inference Frameworks for Real-Time Audio Plugins",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Survey of ML inference frameworks for real-time JUCE plugins (RTNeural, ONNX Runtime, LibTorch, TFLite, NAM, anira, Nanoflare, Neutone): real-time safety, benchmarks, deployment size, CMake and use-case picks. This repo pins ONNX Runtime 1.19.2 and fetches anira v2.1.0 only to provision it.",
       "domain": "ml",
       "type": "research",
       "keywords": [
@@ -1477,12 +2089,27 @@
         "libtorch",
         "real-time",
         "audio-plugins"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Texture"
       ]
     },
     {
       "path": "research/ml-integration-juce-plugins.md",
       "title": "Machine Learning Integration in JUCE Audio Plugins",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "How to run neural inference inside a JUCE plugin: direct, background-thread and async-FIFO patterns, real-time rules, training and export, and CMake for RTNeural, ONNX Runtime and anira, including this repo's ANIRA v2.1.0 fetch, ONNX Runtime 1.19.2 and the macOS Contents/Frameworks embedding step.",
       "domain": "ml",
       "type": "guide",
       "keywords": [
@@ -1492,12 +2119,26 @@
         "real-time",
         "audio-plugins",
         "onnx"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "build",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Texture"
       ]
     },
     {
       "path": "research/ml-plugin-briefs.md",
       "title": "ML/AI Plugin & Application Briefs",
       "created": "2026-02-08",
+      "summary": "Seven product briefs for ML plugins written in February 2026 (timbre transfer, neural amp, neural textures, DDSP instrument, hardware capture, voice morph, mixing assistant), with a comparison matrix and suggested starting points. Briefs only; one shipped differently, see its As Built section.",
       "domain": "ml",
       "type": "market-research",
       "keywords": [
@@ -1506,14 +2147,25 @@
         "product-briefs",
         "competitive-analysis",
         "neural-synthesis"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Texture shipped (0.6.2) as a custom 1D CNN VAE design with a placeholder decoder, not RAVE plus a prior; the other six briefs were never built.",
+      "plugins": [
+        "O-Texture"
       ]
     },
     {
       "path": "research/modal-synthesis-bells-academic-research.md",
       "title": "Modal Synthesis for Bells and Metallic Percussion: Academic Research Compilation",
       "created": "2026-02-02",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Academic research compilation from CCRMA Stanford, IRCAM, and key papers on modal synthesis for bell and metallic percussion sounds, including frequency-dependent damping formulas, multi-stage decay envelopes, and specific parameter values for implementation.",
       "domain": "dsp",
       "type": "algorithm",
@@ -1534,14 +2186,18 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bells"
       ]
     },
     {
       "path": "research/multi-stage-decay-envelopes-comparison.md",
       "title": "Multi-Stage Decay Envelopes for Bell and Metallic Sounds",
       "created": "2026-02-02",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Comparison of multi-stage decay envelope implementations across commercial synthesizers including Ableton Collision, Kontakt, Arturia Pigments, AAS Chromaphone, and Modartt Pianoteq for bell and metallic sound design.",
       "domain": "dsp",
       "type": "algorithm",
@@ -1559,12 +2215,19 @@
       ],
       "agents": [
         "dsp"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bells"
       ]
     },
     {
       "path": "research/neural-audio-synthesis-technologies.md",
       "title": "Neural Audio Synthesis Technologies for Real-Time Audio Plugins",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Survey of neural audio synthesis for real-time plugins (February 2026): RAVE, BRAVE, DDSP, Neutone, ANIRA, RTNeural, vocoders and codec models, with latency and CPU figures, five Python-to-C++ deployment paths and JUCE viability tables.",
       "domain": "ml",
       "type": "research",
       "keywords": [
@@ -1574,13 +2237,60 @@
         "rave",
         "ddsp",
         "real-time",
-        "audio-generation"
+        "audio-generation",
+        "anira",
+        "rtneural"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Texture"
+      ]
+    },
+    {
+      "path": "research/o-tapestop-continuous-mode.md",
+      "title": "O-Tapestop Continuous Mode — Deep Research Synthesis",
+      "created": "2026-08-16",
+      "summary": "Plan for the O-Tapestop v1.1.0 Continuous mode: a per-sample modulation generator for tape speed with Wobble, Random and Glitch characters, position-debt management on the 26 s capture ring, a SpinUp release path, five new parameters and a preset migration for the three-way MODE choice.",
+      "domain": "dsp",
+      "type": "research-synthesis",
+      "keywords": [
+        "tape-stop",
+        "continuous-mode",
+        "wow-flutter",
+        "ornstein-uhlenbeck",
+        "glitch",
+        "varispeed",
+        "debt-servo",
+        "preset-migration",
+        "modulation-generator"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Continuous mode shipped in O-Tapestop 1.1.0 as planned, but the generator runs per sample rather than at a 1 kHz control rate, and Glitch was rebuilt in 1.2.0 into a sub-cell scheduler with an extreme event family; O-Tapestop is now 1.7.3.",
+      "plugins": [
+        "O-Tapestop"
       ]
     },
     {
       "path": "research/o-texture-custom-vae-architecture.md",
       "title": "O-Texture: Custom 1D CNN VAE Architecture Design",
       "created": "2026-02-14",
+      "summary": "Original design for O-Texture's texture model: a 1D CNN VAE (4096-sample blocks, 32-dim latent), its training pipeline, latent controls, a GRU prior for generative mode, and ONNX deployment with overlap-add. A design document; what shipped differs, see its As Built section.",
       "domain": "ml",
       "type": "algorithm",
       "keywords": [
@@ -1590,13 +2300,27 @@
         "audio-features",
         "o-texture",
         "dimensionality-reduction"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Texture 0.6.2 ships a placeholder decoder run through the raw ONNX Runtime C++ API on its own thread, not a trained VAE on an ANIRA thread pool; the encoder, prior and Transform mode never shipped.",
+      "plugins": [
+        "O-Texture"
       ]
     },
     {
       "path": "research/parametric-eq-filter-design.md",
       "title": "Parametric EQ & Filter Design",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete technical reference for parametric equalizer and digital filter design in audio plugins, covering biquad cascades, analog prototype design (Butterworth, Chebyshev, Bessel), bilinear transform frequency warping, cramping compensation, matched analog response techniques, and JUCE implementation.",
       "domain": "dsp",
       "type": "guide",
@@ -1621,14 +2345,14 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix"
+      "status": "current"
     },
     {
       "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
       "title": "Commercial Analog Modeling and Modern ML Approaches",
       "created": "2026-01-09",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Analysis of commercial analog modeling landscape including Universal Audio, Slate Digital, Softube, and neural network/ML-based approaches for tape emulation, compressor dynamics, and distortion modeling.",
       "domain": "dsp",
       "type": "research",
@@ -1650,14 +2374,14 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix"
+      "status": "current"
     },
     {
       "path": "research/physical-modeling-research-agent-3-physical-modelling-optimization.md",
       "title": "Physical Modelling Synthesis: Performance Optimization and Production Guide",
       "created": "2026-01-09",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Practical guide to CPU optimization, SIMD vectorization, algorithm complexity analysis, and hybrid approaches for physical modelling synthesis in real-time audio plugins.",
       "domain": "dsp",
       "type": "guide",
@@ -1676,14 +2400,15 @@
       ],
       "agents": [
         "dsp"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/plugin-development-without-juce.md",
       "title": "Building Audio Plugins Without JUCE: Benefits, Drawbacks, and Alternatives",
       "created": "2026-02-06",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Analysis of building audio plugins without JUCE, comparing framework-free and lightweight alternatives. Covers binary size trade-offs, raw VST3/AU SDK approaches, single-header libraries (clap, iPlug2, DPF), cross-platform challenges, and when going JUCE-free makes sense vs. when JUCE's ecosystem advantages outweigh the overhead.",
       "domain": "architecture",
       "type": "research",
@@ -1703,7 +2428,8 @@
       ],
       "agents": [
         "research"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/reed-physical-modeling-dsp.md",
@@ -1729,12 +2455,18 @@
       ],
       "agents": [
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Reed 1.7.1 shipped this plan's dynamic reed and Psi double-reed control, but with a 2-segment conical bore, one lumped tone-hole junction instead of 2-4 virtual holes, a preset menu instead of continuous morphing, and no CC2 breath mapping.",
+      "plugins": [
+        "O-Reed"
       ]
     },
     {
       "path": "research/repo-modernization-audit-2026-09-21.md",
       "title": "Repo Modernization Audit — JUCE, Build, Claude Tooling, Gates, Hygiene, Instruments",
       "created": "2026-09-21",
+      "summary": "Record of the 2026-09-21 read-only repo audit (JUCE 8.0.14 pin and JUCE 9, build efficiency, Claude hooks and agents, CI gates, repo hygiene, instrument module reuse) with a ranked Apply Later list. Most items landed the same day; As Built lists each item done or open.",
       "domain": "tooling",
       "type": "research",
       "keywords": [
@@ -1746,7 +2478,17 @@
         "repo-hygiene",
         "modernization",
         "audit"
-      ]
+      ],
+      "stages": [
+        1,
+        4
+      ],
+      "agents": [
+        "build",
+        "research"
+      ],
+      "status": "historical",
+      "stale_reason": "A record of the 2026-09-21 audit at the JUCE 8.0.14 pin; JUCE is now 8.0.15 and most Apply Later items have landed, so its counts and line numbers describe that day."
     },
     {
       "path": "research/reverb-comprehensive-research.md",
@@ -1777,12 +2519,14 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix"
+      "status": "as-built-noted",
+      "stale_reason": "The suite ships the reverb-unit module 1.2.0, an 8-line Householder FDN plate, and plugin-local FDN and Dattorro tanks; §6 presents juce::dsp::Reverb (Freeverb), which only O-IntonationPad uses."
     },
     {
       "path": "research/saf-juce-integration-guide.md",
       "title": "SAF + JUCE 8 Integration Guide: Ambisonics Encoding & Binaural Decoding",
       "created": "2026-02-08",
+      "summary": "Guide (2026-02-08) to building SAF into a JUCE plugin: CMake setup with the optional SOFA, tracker and hades modules off, the ambi_enc example and low-level SH encoding, binaural decoding, VBAP gain tables, SPARTA patterns and a self-contained HOA3 alternative. O-Orbit builds SAF for VBAP; O-GrainScatter took the self-contained route.",
       "domain": "spatial-audio",
       "type": "guide",
       "keywords": [
@@ -1793,12 +2537,52 @@
         "hoa",
         "integration",
         "cmake"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "research",
+        "dsp"
+      ],
+      "status": "stale",
+      "stale_reason": "Wrong across §3-§7: §4 decodes ambisonics with SAF's binauraliser example, a source panner (ambi_bin is the decoder), §5 reads the VBAP gain table azimuth-major (SAF stores it elevation-major), and §3, §4 and §7 allocate on the audio thread.",
+      "plugins": [
+        "O-Orbit",
+        "O-GrainScatter"
       ]
+    },
+    {
+      "path": "research/serum-2-feature-breakdown-competitive-analysis.md",
+      "title": "Xfer Records Serum 2 - Comprehensive Feature Breakdown",
+      "created": "2026-03-08",
+      "summary": "Dated March 2026 feature breakdown of Xfer Records Serum 2 as a competitor reference for wavetable synth development: oscillators, wavetables, filters, modulation, effects, unison, tuning, UI, presets, arpeggiator and price. Not refreshed.",
+      "domain": "market-research",
+      "type": "market-research",
+      "keywords": [
+        "market-research",
+        "competitive-analysis",
+        "serum",
+        "wavetable-synthesis",
+        "synthesizer-features"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-03; prices and product lists are not refreshed."
     },
     {
       "path": "research/sound-spatialization-algorithms.md",
       "title": "Sound Spatialization Algorithms for Audio Plugin Development",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Overview of spatialization techniques for plugins: stereo pan laws and widening, ITD / ILD, HRTF binaural, ambisonics encoding and decoding, VBAP, DBAP for irregular speaker arrays (2011 revised equations), distance and air absorption, room simulation, and the open-source libraries.",
       "domain": "spatial-audio",
       "type": "research",
       "keywords": [
@@ -1807,13 +2591,24 @@
         "ambisonics",
         "binaural",
         "hrtf",
-        "panning-algorithms"
-      ]
+        "panning-algorithms",
+        "dbap"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "research",
+        "dsp"
+      ],
+      "status": "current"
     },
     {
       "path": "research/spatial-audio-per-grain-spatialization.md",
       "title": "Spatial Audio Techniques for Per-Grain Spatialization in Granular Synthesis",
       "created": "2026-02-08",
+      "summary": "Research (2026-02-07) on spatialising each grain of a granular engine: per-grain VBAP, HOA3 ACN/SN3D encoding, per-grain HRTF cost against an ambisonics bus decoded to binaural, distance attenuation and air absorption, trajectories, open-source libraries (SAF, IEM, 3DTI) and CPU budgets. O-GrainScatter shipped the ambisonics-bus route in-tree, without SAF.",
       "domain": "spatial-audio",
       "type": "research",
       "keywords": [
@@ -1822,12 +2617,26 @@
         "ambisonics",
         "binaural",
         "spatial-audio"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "research",
+        "dsp"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Recommends SAF for per-grain spatialization; O-GrainScatter 3.6.0 ships an in-tree HOA3 encoder per grain and dsp/BinauralDecoder.h (a 128-tap FIR decode of the 16-channel bus), not SAF.",
+      "plugins": [
+        "O-GrainScatter"
       ]
     },
     {
       "path": "research/spatial-audio-plugins-market-research.md",
       "title": "Spatial Audio Plugins & Libraries: Market Research",
       "created": "2026-02-08",
+      "summary": "Snapshot of the February 2026 spatial audio market: commercial and free spatializer plugins, open-source C++ spatial libraries (SAF, libmysofa, Steam Audio and others), HRTF datasets and the gaps a JUCE spatial plugin could fill. Not refreshed.",
       "domain": "market-research",
       "type": "market-research",
       "keywords": [
@@ -1836,12 +2645,21 @@
         "competitive-analysis",
         "ambisonics-plugins",
         "binaural"
-      ]
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "snapshot",
+      "stale_reason": "market data as of 2026-02; prices and product lists are not refreshed."
     },
     {
       "path": "research/spatial-granular-synthesis-research.md",
       "title": "Spatial Granular Synthesis: Academic Research Compilation",
       "created": "2026-02-08",
+      "summary": "Compilation (2026-02-07) of academic and open-source work on spatial granular synthesis: ICMC sound diffusion, Ambitools, EmissionControl2, envelopment perception, HOA granular perception, IEM GranularEncoder, SuperCollider, boids, Csound, HRTF convolution, 3D Tune-In and Steam Audio, closing with architecture recommendations. O-GrainScatter shipped one of the recommended routes.",
       "domain": "spatial-audio",
       "type": "research",
       "keywords": [
@@ -1850,12 +2668,26 @@
         "ambisonics",
         "granular-synthesis",
         "spatialization"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "research",
+        "dsp"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Compiled before O-GrainScatter's spatial build; GrainScatter 3.6.0 encodes each of its 64 grains to HOA3 and decodes the bus to binaural with synthetic-head FIR filters, with no speaker output, MagLS decoder, per-grain filter or boids.",
+      "plugins": [
+        "O-GrainScatter"
       ]
     },
     {
       "path": "research/spatial-plugin-briefs.md",
       "title": "Spatial Audio Plugin & Application Briefs",
       "created": "2026-02-08",
+      "summary": "Five plugin briefs written 2026-02-08 as plans: O-Orbit (stereo motion), O-Sphere (3D binaural panner), O-Drift (spatial delay / grain), O-Widen (stereo enhancer) and O-Rooms (geometric reverb), with signal flows, parameters, dependencies and a build order. Only O-Orbit was built, as a multichannel VBAP panner.",
       "domain": "market-research",
       "type": "market-research",
       "keywords": [
@@ -1864,6 +2696,18 @@
         "product-planning",
         "ambisonics",
         "binaural"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Orbit shipped SAF VBAP to 2-24 speaker outputs, not equal-power + Haas stereo; O-Sphere, O-Drift, O-Widen and O-Rooms were never built, and O-Octagon shipped outside these briefs.",
+      "plugins": [
+        "O-Orbit",
+        "O-Octagon"
       ]
     },
     {
@@ -1872,7 +2716,7 @@
       "created": "2026-02-03",
       "last_verified": "2026-02-06",
       "juce_version": "8.0.4",
-      "summary": "Deep research on FFT-based spectral sequencing combining rhythmic gating with per-frequency pattern control, covering prior art, algorithm design, JUCE implementation, and differentiation opportunities.",
+      "summary": "Pre-build research and plan for O-FreqPulse: FFT-based spectral sequencing combining rhythmic gating with per-frequency pattern control, covering prior art, algorithm design, JUCE implementation, and differentiation opportunities.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -1893,8 +2737,11 @@
         "dsp",
         "research"
       ],
-      "status": "needs-fix",
-      "stale_reason": "References deprecated API: getLatencySamples() const override (non-virtual in JUCE 8)"
+      "status": "as-built-noted",
+      "stale_reason": "The plan was built as O-FreqPulse 1.20.2, which gates 4 bands split by time-domain Linkwitz-Riley crossovers at zero latency instead of the STFT per-bin gate planned here.",
+      "plugins": [
+        "O-FreqPulse"
+      ]
     },
     {
       "path": "research/spectral-toolbox-synopses.md",
@@ -1902,7 +2749,7 @@
       "created": "2026-02-03",
       "last_verified": "2026-02-06",
       "juce_version": "8.0.4",
-      "summary": "Product synopses for spectral processing plugins including O-SpectralShaper, O-FreqPulse, and related tools, covering target users, competitive landscape, key differentiators, and estimated pricing.",
+      "summary": "Pre-build product synopses for O-SpectralShaper and O-FreqPulse, covering target users, competitive landscape, key differentiators, technical approach, and estimated pricing.",
       "domain": "market-research",
       "type": "market-research",
       "keywords": [
@@ -1919,6 +2766,12 @@
       ],
       "agents": [
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Both synopses shipped as separate engines: O-SpectralShaper 1.10.3 has its own 512-point STFT and O-FreqPulse 1.20.2 uses time-domain crossovers, so the shared STFT engine was never built.",
+      "plugins": [
+        "O-SpectralShaper",
+        "O-FreqPulse"
       ]
     },
     {
@@ -1947,6 +2800,11 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-SpectralShaper shipped a 512-point FFT at 50% overlap on the audio thread with drawable ±12 dB attack and sustain curves, not the recommended 1024-point, 75%-overlap design with a processing thread; the §4.2 overlap-add example does not reconstruct its input.",
+      "plugins": [
+        "O-SpectralShaper"
       ]
     },
     {
@@ -1974,6 +2832,11 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Path A shipped as a new plugin, O-GrainScatter 1.0.0 (2026-02-07), built on Scatter's grain engine rather than as an extension of Scatter, which has since left the repo; O-GrainScatter is now 3.6.0, with spatial modes and pitch collections this doc does not cover.",
+      "plugins": [
+        "O-GrainScatter"
       ]
     },
     {
@@ -2001,6 +2864,11 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Path B shipped as O-Polystutter 1.0.0 (2026-01-15), now 1.19.1: the envelope-follower and sidechain triggers were removed in 1.3.0, tape degradation became one stage on the summed output, and 1.17.0 made beat-sync triggers sample-accurate.",
+      "plugins": [
+        "O-Polystutter"
       ]
     },
     {
@@ -2028,14 +2896,19 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Path C was never built as its own plugin; only its drawable envelope (point model, curve law, editor) shipped, made bipolar, as O-Tapestop 1.0.0's Scratch mode (now 1.7.3). Multiband, harmonic locking, physics and motion recording were never built.",
+      "plugins": [
+        "O-Tapestop"
       ]
     },
     {
       "path": "research/stutter-effects/stutter-effects-research-findings.md",
       "title": "Stutter Audio Effects Research Findings",
       "created": "2026-01-15",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Overview of stutter effect implementation patterns comparing buffer capture and loop, granular engine, and playhead modulation architectures with CPU and latency trade-offs for JUCE plugins.",
       "domain": "dsp",
       "type": "research",
@@ -2055,13 +2928,15 @@
       "agents": [
         "dsp",
         "research"
-      ]
+      ],
+      "status": "current"
     },
     {
       "path": "research/tremolo-amplitude-modulation.md",
       "title": "Tremolo & Amplitude Modulation",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete technical reference for tremolo and amplitude modulation effects in audio plugins, covering bias tremolo, optical tremolo, harmonic tremolo, ring modulation, auto-pan, and analog circuit emulation with JUCE implementation.",
       "domain": "dsp",
       "type": "guide",
@@ -2084,12 +2959,19 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Tremolo"
       ]
     },
     {
       "path": "research/umap-dimensionality-reduction-audio-plugins.md",
       "title": "UMAP Dimensionality Reduction for Audio Plugin Visualization",
       "created": "2026-02-08",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "C++ UMAP options for projecting 19-D audio descriptors to a 2-D scatter plot: umappp (pinned v3.3.2 in O-TextureForge), FluCoMa, PCA and t-SNE comparison, background-thread integration with JUCE, and the FetchContent setup.",
       "domain": "ml",
       "type": "algorithm",
       "keywords": [
@@ -2099,13 +2981,26 @@
         "audio-features",
         "pca",
         "t-sne"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-TextureForge"
       ]
     },
     {
       "path": "research/vocal-formant-synthesis.md",
       "title": "Vocal & Formant Synthesis",
       "created": "2026-03-07",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Complete technical reference for vocal and formant synthesis in audio plugins, covering formant filter banks, vowel modeling, source-filter decomposition, phoneme-based synthesis, singing synthesis, and JUCE implementation with real-time performance considerations.",
       "domain": "dsp",
       "type": "research",
@@ -2127,12 +3022,84 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Formant"
+      ]
+    },
+    {
+      "path": "research/voice-synthesis-realism.md",
+      "title": "Voice Synthesis Realism: Comprehensive Research",
+      "created": "2026-04-08",
+      "summary": "Acoustic and perceptual research on vocal realism: LF / Rd glottal source, H1-H2 tilt, jitter and shimmer, Klatt cascade and parallel formants, nasalization, source-filter coupling, the singer's formant, vibrato, consonants and the vocal uncanny valley. Its ranked O-Formant improvement plan is a plan; most of it shipped in O-Formant 1.4.0-1.24.0.",
+      "domain": "dsp",
+      "type": "research",
+      "keywords": [
+        "voice-synthesis",
+        "formant-synthesis",
+        "glottal-source",
+        "lf-model",
+        "jitter",
+        "shimmer",
+        "spectral-tilt",
+        "nasalization",
+        "source-filter-coupling",
+        "singers-formant",
+        "vibrato",
+        "consonants",
+        "uncanny-valley",
+        "o-formant"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "Most of this doc's O-Formant plan shipped in 1.4.0-1.24.0 (jitter, shimmer, dynamic Rd, cascade topology, nasal pole-zero, tilt, singer's formant, VOT, locus transitions), so its current-state lines describe O-Formant 1.1.",
+      "plugins": [
+        "O-Formant"
+      ]
+    },
+    {
+      "path": "research/wavetable-synthesis-3d-geometry.md",
+      "title": "Wavetable Synthesis with 3D Geometries",
+      "created": "2026-09-07",
+      "summary": "Research on driving wavetables from 3D geometry: wave terrain, scanned synthesis, and baking mesh slices and orbits through distance fields into wavetable frames, with aliasing, CPU cost, a WebGL view and a three-stage plan for O-Prism. It is a plan; O-Prism 1.25.0 shipped only the offline-baked Geometry tables.",
+      "domain": "dsp",
+      "type": "research",
+      "keywords": [
+        "wavetable",
+        "wave-terrain",
+        "scanned-synthesis",
+        "anti-aliasing",
+        "webgl"
+      ],
+      "stages": [
+        0
+      ],
+      "agents": [
+        "dsp",
+        "ui",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-Prism shipped only the offline-baked part of this plan: eight 32-frame Geometry tables in 1.25.0, baked by a repo script; the in-plugin generator, live terrain oscillator, Chebyshev mode, scanned synthesis and 3D WebGL view were never built.",
+      "plugins": [
+        "O-Prism"
       ]
     },
     {
       "path": "research/wavetable-synthesis-comprehensive.md",
       "title": "Wavetable Synthesis: Comprehensive Technical Reference",
       "created": "2026-02-24",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
+      "summary": "Technique reference for building a wavetable synthesizer: phase accumulation, sample and frame interpolation, FFT mipmap anti-aliasing, generation and import methods, unison, morphing, memory layout, real-time safety, modulation, the Serum and Surge file formats, and the juce::ADSR traps a wavetable voice hits.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -2142,12 +3109,21 @@
         "mipmap",
         "interpolation"
       ],
-      "status": "needs-fix"
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current"
     },
     {
       "path": "research/wavetable-synthesis-o-intonationpad.md",
       "title": "Wavetable Synthesis for O-IntonationPad",
       "created": "2026-02-24",
+      "summary": "Improvement plan for the O-IntonationPad wavetable pad, written against its early-2026 source: CPU work for up to 576 oscillators, new pad banks, microtonal chord voicing, LFO and envelope morphing, sub-voice stereo panning and ChordGenerator integration. It is a plan; the As Built section records what shipped.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -2157,12 +3133,25 @@
         "pad-synthesis",
         "morphing"
       ],
-      "status": "needs-fix"
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "O-IntonationPad 2.11.3 shipped most of this plan (interpolation, early-out, stereo spread, block processing, LFO offsets, new banks) but not SIMD, SoA or the attack-shape sweep; it still runs the stock JUCE synthesiser and sets ADSR parameters every block.",
+      "plugins": [
+        "O-IntonationPad"
+      ]
     },
     {
       "path": "research/wavetable-synthesis-o-prism.md",
       "title": "Wavetable Synthesis for O-Prism: Microtonal Wavetable Synthesizer",
       "created": "2026-02-24",
+      "summary": "Roadmap research for the O-Prism microtonal wavetable synth: a 112-table factory library and its generators, a WAV/AIFF import pipeline with Serum CLM metadata, spectral resynthesis, a v2.0 wavetable editor and modulation matrix, and microtonal mipmap considerations. It is a plan; the As Built section records what shipped.",
       "domain": "dsp",
       "type": "research",
       "keywords": [
@@ -2171,14 +3160,28 @@
         "microtonal",
         "synthesizer",
         "anti-aliasing"
+      ],
+      "stages": [
+        0,
+        2
+      ],
+      "agents": [
+        "dsp",
+        "ui",
+        "research"
+      ],
+      "status": "as-built-noted",
+      "stale_reason": "This v1.x / v2.0 roadmap predates O-Prism 1.30.5, which shipped it reduced: 36 factory tables in six groups, not 112; a fixed-frame FFT importer without CLM, pitch-detect or STFT modes; a harmonic-bar editor only; a 16-slot, 10-source mod matrix.",
+      "plugins": [
+        "O-Prism"
       ]
     },
     {
       "path": "research/webgl-spectrogram-patterns.md",
       "title": "WebGL Spectrogram Implementation Patterns",
       "created": "2026-02-04",
-      "last_verified": "2026-02-06",
-      "juce_version": "8.0.4",
+      "last_verified": "2026-11-18",
+      "juce_version": "8.0.15",
       "summary": "Implementation patterns for real-time WebGL spectrograms with heat overlay blending for JUCE 8 WebView plugins, including fragment shader colormaps, circular buffer textures, and lock-free audio-to-GUI communication.",
       "domain": "ui",
       "type": "guide",
@@ -2197,7 +3200,8 @@
       ],
       "agents": [
         "ui"
-      ]
+      ],
+      "status": "current"
     }
   ]
 }
