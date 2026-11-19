@@ -10,7 +10,7 @@ created: "2026-11-18"
 # Phase 29 — Security
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.
-> Register authored at plan time (all 28 plans carry a `<threat_model>`: the 24 original plans and gap plans 29-25..29-28). ASVS level 1: mitigations verified at grep depth.
+> Register authored at plan time (all 30 plans carry a `<threat_model>`: the 24 original plans and gap plans 29-25..29-30). ASVS level 1: mitigations verified at grep depth.
 > `threats_open` counts only open threats at or above `workflow.security_block_on` (high).
 
 ---
@@ -95,6 +95,12 @@ created: "2026-11-18"
 | T-29-59 | Tampering | commits in the shared checkout (29-27) | high | mitigate | Gap commits `a736cdf7..a584b142`: every `docs(29-25..28)` commit names one file class only — the 8 task commits each touch exactly one `research/*.md` doc owned by its plan, the rest only that plan's SUMMARY, `29-REVIEW-DISPOSITION.md`, or `STATE.md` + `ROADMAP.md` (`git log --name-only`); grep for `.claude/agent-memory/`, `modules/`, `plugins/`, `.planning/state.json`, `.claude/resource-index.json` in those commits = 0; 29-27 commits `b5bd443b`, `5352cda7` touch only the binaural doc; the foreign commit `a439fbb9` (another session, `plugins/O-simpleDrumMachine/`) landed in the window and shares no path with them | closed |
 | T-29-60 | Tampering | resource index commit | high | mitigate | No commit in `a736cdf7..a584b142` touches `.claude/resource-index.json` (`git log -- <path>` = 0): the rescan left it byte-identical, so nothing was committed (29-28-SUMMARY). At audit time `git hash-object` of the working file = `HEAD:` blob `efa5d3e7` and `git status --porcelain -- research .claude/resource-index.json` is empty | closed |
 | T-29-61 | Repudiation | review dispositions | medium | mitigate | `29-REVIEW-DISPOSITION.md` (`f9571acc`) table: 20 ids (WR-01..09, IN-01..11), 8 `fixed` each with plan and commit sha (all 8 shas are the task commits above), 12 `deferred` each with a Phase 33 reason, 0 open; the deferred list is repeated in 29-28-SUMMARY | closed |
+| T-29-62 | Tampering | commits in the shared checkout (29-29) | high | mitigate | Each 29-29 task commit (`102f7d5a`, `198a515b`, `76636742`, `916a09d3`, `315e8ac9`, `2f2e7f6b`) names exactly one path; close-out `2e60126f` names only `.planning/STATE.md`, `.planning/ROADMAP.md` and `29-29-SUMMARY.md` (`git show --name-only`). No commit of the two plans in `da646617..37629628` touches `.claude/resource-index.json`, `.claude/agent-memory/`, `.claude/compaction-snapshot.md`, `.planning/state.json`, `modules/` or `plugins/`; the one foreign commit in the window (`f5e44349`) touches only `plugins/O-simpleDrumMachine/` | closed |
+| T-29-63 | Repudiation | "compiled and run" notes and measured values (29-29) | medium | mitigate | Fence sha256 re-extracted from `git:HEAD` (`37629628`) at audit time equals 29-29-SUMMARY Table B for all seven fences; the h29 run log records OK for all six cases at `2f2e7f6b` with 0 FAIL and every negative control confirmed on base `da646617`; no research doc changed after `2f2e7f6b`. The harness itself was not re-run by this audit | closed |
+| T-29-64 | Information disclosure | new note text in public docs (29-29) | medium | mitigate | The five doc commits add 26 lines, none with an absolute, home, tmp or scratch path, account name, memory filename or e-mail address; home-path count is 0 in each of the five docs at base and HEAD, and the `research/` total is 25 at both | closed |
+| T-29-65 | Tampering | test-phase29-corrections.sh (29-30) | medium | mitigate | `git diff da646617 37629628` on the script: 224 insertions, 0 deletions; `comm -23` of the earlier PASS sets (45 and 49 lines) against the current run is empty; run exits 0 with 77 PASS, 0 FAIL; all 17 new negative controls fail on content, each reading `git show <fix sha>^:<doc>` | closed |
+| T-29-66 | Repudiation | review dispositions (29-30) | medium | mitigate | `29-REVIEW-DISPOSITION.md` changed only by `b296a4fe`: 31 ids, `open: 0`, `total: 31`; fixed GWR rows cite their doc commits, all six deferred rows start `Phase 33:`; committed `ledger` check (`1f040fa1`) passes and its three negative controls fail on content | closed |
+| T-29-67 | Tampering | resource index and other sessions' files (29-30) | high | mitigate | No commit in `da646617..37629628` touches `.claude/resource-index.json` (`git log -- <path>` = 0); working file equals the `HEAD` blob; 29-30 task commits each name one path and close-out `37629628` names only `STATE.md`, `ROADMAP.md`, `REQUIREMENTS.md`; no other session's uncommitted file appears in any commit of the range | closed |
 | T-29-SC | Tampering | npm/pip/cargo installs | high | accept | No package installs in any plan; compile harnesses used the existing `~/JUCE` tree and clang | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
@@ -143,3 +149,13 @@ threshold: no risk acceptance has been recorded for it.
 | Open | 1 |
 
 Open 1 = T-29-21 (medium, below the high block threshold, non-blocking; not accepted). This audit added T-29-54..T-29-61 from gap plans 29-25..29-28: 8 found, 8 closed.
+
+## Security Audit 2026-11-19
+
+| Metric | Count |
+|---|---|
+| Threats found | 68 |
+| Closed | 67 |
+| Open | 1 |
+
+Open 1 = T-29-21 (medium, below the high block threshold, non-blocking; not accepted), unchanged. This audit added T-29-62..T-29-67 from gap plans 29-29 and 29-30: 6 found, 6 closed.
