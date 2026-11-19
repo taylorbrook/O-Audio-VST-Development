@@ -1,0 +1,4 @@
+path	line_8f348be1	col	type	match	class	action
+research/2d-scatter-plot-concatenative-synthesis.md	5	16	juce-version-frontmatter	8.0.4	historical	kept: the doc is as-built-noted and was not claim-checked, so its frontmatter juce_version 8.0.4 stays as the version it was researched against (D-14); the juce-version-stale warn is a true signal
+research/2d-scatter-plot-concatenative-synthesis.md	423	7	plugin-count	1 Audio Plugins	historical	kept: false hit, the heading "### 5.1 Audio Plugins with 2D Corpus Visualization" is a section number followed by a title, not a plugin count; line unchanged
+research/2d-scatter-plot-concatenative-synthesis.md	435	7	plugin-count	2 JUCE Plugins	historical	kept: false hit, the heading "### 5.2 JUCE Plugins with WebView Real-Time Visualization" is a section number followed by a title, not a plugin count; line unchanged
