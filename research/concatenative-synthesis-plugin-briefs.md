@@ -8,8 +8,16 @@ keywords:
   - plugin-briefs
   - product-planning
   - corpus-exploration
+summary: "Five plugin briefs for concatenative synthesis written in February 2026 (O-Mosaic, O-CorpusExplorer, O-Resynth, O-SoundMap, O-TextureForge), with a comparison matrix and a suggested starting point. Briefs only; O-TextureForge shipped differently, see its As Built section."
+stages: [0]
+agents: [research]
+status: as-built-noted
+stale_reason: "Concept 5 shipped as O-TextureForge (1.8.1) with a full UMAP scatter plot, MIDI modes and steerable weights but no reverb or freeze; concepts 1-4 were never built."
+plugins: [O-TextureForge]
 ---
 # Concatenative Synthesis Plugin Concepts
+
+> **Status: As-built-noted** — Concept 5 shipped as O-TextureForge (1.8.1) with a full UMAP scatter plot, MIDI modes and steerable weights but no reverb or freeze; concepts 1-4 were never built. See [As built](#as-built).
 
 Based on deep research into concatenative synthesis, corpus-based audio, 2D scatter plot visualization, FluCoMa C++ algorithms, and market gap analysis. All concepts leverage the WebView scatter plot as a differentiating feature.
 
@@ -188,3 +196,18 @@ Based on deep research into concatenative synthesis, corpus-based audio, 2D scat
 - **O-TextureForge** is the accessible entry point -- simpler to build, easier to market, proves the concatenative engine works before scaling up to the full scatter plot experience. Could ship first, with O-Mosaic as a follow-up.
 
 A staged approach: build the concatenative DSP engine as a shared module, ship O-TextureForge first (simpler UI), then build O-Mosaic on the same engine with the full WebGL scatter plot.
+
+## As Built
+
+Verified 2026-11-18 at `20534b70`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| O-TextureForge (Concept 5) | shipped differently | 1.8.1, installed, not published (no `O-TextureForge-v*` tag) | Energy / Brightness / Texture macros, position, density, scatter X/Y and variation shipped. The scatter plot is the main view (WebGL `regl-scatterplot`, UMAP with PCA fallback), not a corner miniature. No built-in reverb and no freeze. MIDI has three modes (Pitch-Mapped, Trigger + Modulate, Drone); the mod wheel steers Energy, not Brightness. Added later: four descriptor weights, Pick Spread (softmax among the 16 nearest) and Repeat Avoid (1.8.0). Free and pay-what-you-want, not priced | `plugins/O-TextureForge/` (grep `VERSION 1.8.1` in its `CMakeLists.txt`); grain choice in `Source/dsp/GrainScheduler.cpp` (grep `queryGrainIndex`) | none recorded |
+| Shared concatenative engine ("Recommended Starting Point") | not built as proposed | n/a | O-TextureForge keeps its own `GrainScheduler` and grain pool; it takes only the counter RNG from the shared grain-engine module | `plugins/O-TextureForge/Source/dsp/GrainScheduler.cpp` (grep `ouaricon::grain::CounterRng`) | none recorded |
+| O-Mosaic (Concept 1) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-CorpusExplorer (Concept 2) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-Resynth (Concept 3) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-SoundMap (Concept 4) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+
+The concatenative engine as shipped (grain choice, weights, corpus lifetime) is recorded in [concatenative-synthesis-comprehensive As Built](concatenative-synthesis-comprehensive.md#as-built).
