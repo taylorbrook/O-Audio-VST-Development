@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-04-PLAN.md
-last_updated: "2026-11-18T22:50:35.611Z"
+stopped_at: Completed 29-05-PLAN.md
+last_updated: "2026-11-19T00:00:26.581Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 0465a95546c8b6a377517bb37f3f391f50f46d74
+state_head: 03172acfc46d8481702d6618fb539874caaa6499
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 26
+  completed_plans: 27
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 5 of 24
+Plan: 6 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -126,6 +126,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P02 | 9min | 3 tasks | 6 files |
 | Phase 29 P03 | 12 min | 3 tasks | 5 files |
 | Phase 29 P04 | 10 min | 3 tasks | 6 files |
+| Phase 29 P05 | 67 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -217,6 +218,10 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-04: dsp::Gain allocation claim restated from 8.0.15 source (stack alloca in Gain::process, no heap) rather than marked [UNVERIFIED], since source settles it
 - [Phase 29]: 29-04: freeze 11.1 helper reports FFTSize - 1 (measured impulse delay 2047), because pushSample() runs before popSample()
 - [Phase 29]: 29-04: reverb-comprehensive-research left unstamped as as-built-noted; its juce_version 8.0.4 fact row is historical (D-14)
+- [Phase 29]: 29-05: detuning granular and delay pitch shifters both read at the wrong speed (near-DC / inverted); fixed so the read position moves at pitchRatio, measured against the originals
+- [Phase 29]: 29-05: chorus 11.1 dsp::Chorus host block split: Chorus::prepare sizes its delay-time buffer to maximumBlockSize and process() only jasserts (Guard Malloc crash measured); 5 plugins carry it, open for /improve
+- [Phase 29]: 29-05: tremolo harmonic crossover moved to juce::dsp::LinkwitzRileyFilter; the Butterworth makeLowPass+makeHighPass pair took 800 Hz down 114 dB at depth 0
+- [Phase 29]: 29-05: spectral-transient-shaper-research is as-built-noted (O-SpectralShaper shipped 512-point FFT at 50% overlap on the audio thread); broken 4.2 STFT and 4.4.1 SIMD loop listed as Do not follow in As Built (D-25)
 
 ### Pending Todos
 
@@ -329,8 +334,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-18T22:50:35.445Z
-Stopped at: Completed 29-04-PLAN.md
+Last session: 2026-11-19T00:00:26.408Z
+Stopped at: Completed 29-05-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
