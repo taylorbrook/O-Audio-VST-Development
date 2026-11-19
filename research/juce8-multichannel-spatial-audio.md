@@ -617,13 +617,13 @@ The older VST3 SDK had a 24-channel speaker arrangement limit. JUCE 8.0.15 (the 
 
 ## Sources
 
-- JUCE Source: `/Users/taylorbrook/JUCE/modules/juce_audio_basics/buffers/juce_AudioChannelSet.h`
-- JUCE Source: `/Users/taylorbrook/JUCE/modules/juce_audio_basics/buffers/juce_AudioChannelSet.cpp`
-- JUCE Source: `/Users/taylorbrook/JUCE/modules/juce_audio_processors/processors/juce_AudioProcessor.h`
-- JUCE Source: `/Users/taylorbrook/JUCE/modules/juce_audio_processors/format_types/juce_VST3Common.h`
-- JUCE Source: `/Users/taylorbrook/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp`
-- JUCE Source: `/Users/taylorbrook/JUCE/modules/juce_audio_basics/native/juce_CoreAudioLayouts_mac.h`
-- JUCE Source: `/Users/taylorbrook/JUCE/modules/juce_dsp/processors/juce_Panner.h`
+- JUCE Source: `modules/juce_audio_basics/buffers/juce_AudioChannelSet.h`
+- JUCE Source: `modules/juce_audio_basics/buffers/juce_AudioChannelSet.cpp`
+- JUCE Source: `modules/juce_audio_processors_headless/processors/juce_AudioProcessor.h` (JUCE 8.0.15 moved it out of `juce_audio_processors`)
+- JUCE Source: `modules/juce_audio_processors_headless/format_types/juce_VST3Common.h` (JUCE 8.0.15 moved it out of `juce_audio_processors`)
+- JUCE Source: `modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp`
+- JUCE Source: `modules/juce_audio_basics/native/juce_CoreAudioLayouts_mac.h`
+- JUCE Source: `modules/juce_dsp/processors/juce_Panner.h`
 - JUCE Forum: Extending Juce support for Atmos beyond 7.1.2 - https://forum.juce.com/t/extending-juce-support-for-atmos-beyond-7-1-2-channel-set-including-in-logic-pro-via-new-layout-tags/48375
 - JUCE Forum: VST3 and Ambisonics max 24 channels - https://forum.juce.com/t/vst3-and-ambisonics-in-reaper-mainly-max-24-channels/36185
 - JUCE Forum: Does JUCE support Dolby Atmos - https://forum.juce.com/t/does-juce-support-dolby-atmos/35833
