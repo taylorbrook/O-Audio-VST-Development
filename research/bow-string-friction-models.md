@@ -1,4 +1,29 @@
+---
+title: "Bow-String Friction Models for Real-Time Physical Modeling Synthesis"
+created: 2026-04-04
+domain: dsp
+type: research
+keywords:
+  - physical-modeling
+  - bowed-string
+  - friction-model
+  - waveguide
+  - stk
+  - elasto-plastic
+  - thermal-friction
+  - schelleng
+  - helmholtz-motion
+  - o-bowed
+summary: "Bow-string friction for waveguide synthesis: the hyperbolic curve, the STK bow table, elasto-plastic and thermal models, solving the scattering junction, bow parameters, the Schelleng diagram, stability and CPU. Its tiered O-Bowed design is a plan; the shared bow-friction module implements only the memoryless hyperbolic curve."
+stages: [0, 2]
+agents: [dsp, research]
+plugins: [O-Bowed, O-Contrabass, O-simplePhysicalModelSynth]
+status: as-built-noted
+stale_reason: "The suite ships the bow-friction module 1.0.0, which implements only the memoryless hyperbolic curve, not the STK bow table, Newton-Raphson solving, elasto-plastic or thermal models this doc compares."
+---
 # Bow-String Friction Models for Real-Time Physical Modeling Synthesis
+
+> **Status: As-built-noted** — The suite ships `modules/synthesis/bow-friction` 1.0.0, which implements only the memoryless hyperbolic curve, not the STK bow table, Newton-Raphson solving, elasto-plastic or thermal models this doc compares. See [As built](#as-built).
 
 > Technical reference for O-Bowed plugin DSP implementation.
 > Covers friction models, digital waveguide integration, bow parameters, and real-time considerations.
@@ -966,3 +991,25 @@ float enhancedBowTable(float v_delta, float mu_s, float mu_d, float v_0, float R
 - CCRMA Bowed Strings: https://ccrma.stanford.edu/~jos/pasp/Bowed_Strings.html
 - SegfaultDSP Bowed String tutorial: https://segfaultdsp.com/posts/bowed_string/waveguide.html
 - NESS Project (Edinburgh): http://www.ness.music.ed.ac.uk/archives/systems/bowed-string-instruments
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `79bdd562`.
+
+The suite's friction code is the shared module `modules/synthesis/bow-friction` 1.0.0 (`module.yaml`), extracted from O-Bowed on 2026-04-27. By `git grep -l bow-friction -- 'plugins/*/CMakeLists.txt'` it has three consumers: O-Bowed, O-Contrabass and O-simplePhysicalModelSynth (the module's own `used_by` and README name only the first two). The friction physics above is not re-derived; the rows record which model the shipped code implements.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §2.1 Hyperbolic friction curve | implemented in the module | bow-friction 1.0.0 | memoryless; `rho = r / (1 + r)` with `r = mu · F_bow / (4 · R_s)`, so bow force enters the coefficient (the §7 Core snippet has no `F_bow`); Rosin sets `v_0 = 0.1 · e^(−4.6 · rosin)` | `modules/synthesis/bow-friction/cpp/HyperbolicFriction.h` (grep `computeReflectionCoefficient`) | none |
+| §2.1 Coefficient defaults | implemented in the module | bow-friction 1.0.0 | treble defaults mu_s 0.8, mu_d 0.3, v_0 0.05, R_s 0.5; O-Contrabass sets mu_s 0.85 and mu_d 0.25 through setters | `modules/synthesis/bow-friction/README.md` (grep `Default-coefficient ladder`) | none |
+| §2.2 STK bow table (4th-power) | not implemented | as of 2026-11-18 | n/a | n/a | n/a |
+| §3.3 Implicit junction solving (Newton-Raphson, 2D LUT) | not implemented | as of 2026-11-18 | the curve is evaluated in closed form on the incoming differential velocity | `modules/synthesis/bow-friction/cpp/HyperbolicFriction.h` (grep `no iteration required`) | none |
+| §2.3 Elasto-plastic bristle model | not in the module | O-Bowed 1.4.0 | plugin-local single-state bristle model in O-Bowed, blended with the hyperbolic coefficient by `bowHairStiffness` (default 0); the module README lists it as deferred | `plugins/O-Bowed/Source/DSP/ElastoPlasticFriction.h` (grep `single-state bristle model`) | none |
+| §2.4 Thermal friction model | not implemented | as of 2026-11-18 | O-Bowed keeps a `ThermalFriction.h` header that no source includes | n/a | n/a |
+| §4 Bow velocity and force envelope | implemented in the module | bow-friction 1.0.0 | `BowModel`: one-pole envelopes with a velocity-dependent 5-50 ms attack | `modules/synthesis/bow-friction/cpp/BowModel.h` (grep `class BowModel`) | none |
+| §4.4 Schelleng playability guard | not in the module | O-Contrabass 1.0.0 | the module README plans a `SchellengGuard` for 1.1.0; O-Contrabass has a per-plugin generated safe-depth table for its slow bow LFO | `plugins/O-Contrabass/Source/DSP/SchellengCalibration.h` (grep `safeDepth lookup table`) | none |
+| §6.2 2x oversampling | in the plugins, not the module | O-Bowed 1.0.0, O-Contrabass 1.0.0 | one polyphase IIR stage per voice | `plugins/O-Bowed/Source/BowedStringVoice.h` (grep `filterHalfBandPolyphaseIIR`) | O-Bowed renders whole host blocks: [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk) (open; O-Contrabass fixed in 1.12.3) |
+| §7 Tiered architecture for O-Bowed | shipped differently | O-Bowed 1.10.3 | O-Bowed's `frictionTier` choice was removed on 2026-04-13; it runs the module's hyperbolic core with the optional bristle blend | [O-Bowed As Built](O-Bowed-research-synthesis.md#as-built) | none |
+| Third consumer (not in this doc) | added | O-simplePhysicalModelSynth 1.5.0 | `HyperbolicFriction` sets the bow-to-resonator coupling of a Karplus-Strong loop | `plugins/O-simplePhysicalModelSynth/Source/BowExciter.h` (grep `HyperbolicFriction frictionModel`) | none |
