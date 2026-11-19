@@ -1,8 +1,8 @@
 ---
 title: "Spectral Glitch & Datamosh Audio Techniques"
 created: 2026-08-14
-last_verified: 2026-08-15
-juce_version: "8.0.14"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "STFT glitch primitives (freeze, smear, scramble, gate, spectral delay), spectral freeze state of the art, what datamosh audio products actually do, granular-vs-spectral trade-offs, and JUCE 8 FFT/OLA patterns."
 domain: dsp
 type: algorithm
@@ -21,11 +21,14 @@ keywords:
   - juce
 stages: [0, 2]
 agents: [dsp, research]
+status: current
 ---
 
 # Spectral Glitch & Datamosh Audio Techniques
 
 Level 3 research deliverable (2026-08-14). Primary target: an "O-Lossy" spectral codec-artifact plugin; also spectral modules for O-Glitch/O-Bitrot.
+
+As of `3ac8f460` (2026-11-18): O-Lossy and O-Glitch were never built, and O-Bitrot shipped with no spectral module.
 
 ## 0. The substrate: realtime STFT overlap-add
 
@@ -35,7 +38,7 @@ Traps (each individually breaks a null test):
 - **Double-windowing/COLA**: any phase-destroying processing (i.e. all of it) needs a synthesis window after IFFT. Hann² @75% overlap sums to 1.5 → multiply by `2/3` after IFFT.
 - **Periodic window**: instantiate `juce::dsp::WindowingFunction` with `fftSize + 1` points, use the first `fftSize`. The symmetric version breaks exact COLA.
 - **`normalise = false`** on WindowingFunction or its internal rescale breaks the 2/3 math.
-- **Latency**: OLA delays `fftSize` samples (design-dependent) — `setLatencySamples()` in `prepareToPlay` (JUCE 8 `getLatencySamples()` is non-virtual). Keep OLA running while bypassed.
+- **Latency**: OLA delays `fftSize` samples (design-dependent) — `setLatencySamples()` in `prepareToPlay` (JUCE 8 `getLatencySamples()` is non-virtual; see [rt-latency-override](../juce8-realtime-safety-traps.md#rt-latency-override)). Keep OLA running while bypassed.
 - **JUCE FFT layout**: `performRealOnlyForwardTransform` on `float[2*fftSize]`; only bins `0..fftSize/2` valid (interleaved re/im).
 - **Null test**: identity spectrum → output minus delayed input must be silence. Validates window, periodicity, scaling at once.
 - Sample-accurate FIFO — never assume host blockSize relates to hopSize; verify 512-vs-4096 block bit-identity in the harness.
@@ -79,10 +82,10 @@ Magnitude staircase (quantize in dB sounds more natural; fizzy gated floor) vs g
 ### Spectral delay (DAFx-04 "Spectral Delays", dafx.de/paper-archive/2004/P_042.PDF)
 Per-bin delay in FRAMES into a ring of past spectra; chirpy dispersive echoes.
 ```cpp
-out[k] = frames[(writeIdx - delayFrames[k]) % F][k];
+out[k] = frames[(writeIdx - delayFrames[k] + F) % F][k];   // + F: C++ % keeps the sign, so a bare difference indexes below 0
 frames[writeIdx][k] = in[k] + fb[k] * out[k];   // per-bin feedback — clamp or single bins explode
 ```
-Delay resolution quantized to hop (1024 @44.1k → 23.2 ms steps). Memory: F × numBins × 8 B (4 s @1024/256 ≈ 2.9 MB/ch) — allocate in prepareToPlay. Per-bin feedback is a sticky-NaN risk: NaN-probe it.
+Delay resolution quantized to hop (hop 256 @44.1k → 5.8 ms steps; 23.2 ms only at hop 1024). Memory: F × numBins × 8 B (4 s @1024/256 ≈ 2.9 MB/ch) — allocate in prepareToPlay. Per-bin feedback is a sticky-NaN risk: NaN-probe it.
 
 ### Stretch (paulstretch)
 Frame history + fractional read pointer at 1/stretch frames per hop; interpolate mags between stored frames; randomized phase. Realtime "stretch" in a fixed-latency plugin is necessarily a freeze with a moving capture point.
