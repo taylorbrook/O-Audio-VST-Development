@@ -9,6 +9,12 @@ keywords:
   - windowing
   - pitch-shifting
   - time-stretching
+summary: "Granular synthesis theory and practice for JUCE plugins: Gabor and Roads foundations, grain scheduling, voice pools, windows, interpolation and anti-aliasing for pitched grains, time-stretch, spatial and multichannel grains, performance, and a February 2026 commercial product list."
+stages: [0, 2]
+agents: [dsp, research]
+status: current
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # Granular Synthesis: State of the Art
 
@@ -227,6 +233,9 @@ class GrainPool {
 
 **Why round-robin:** O(1) allocation, no searching for free voices, oldest voice is always stolen first. No sorting or priority needed.
 
+In this repo the shipped engines differ from this sketch: the grain-engine pool fades a stolen grain over 5 ms instead of cutting it (`modules/synthesis/grain-engine/cpp/GrainPool.h`, grep `tryObtain`), read positions are `double`, and every random draw comes from the seeded counter RNG (`modules/synthesis/grain-engine/cpp/CounterRng.h`) so renders are reproducible. See [granular-synthesis-2026-update](granular-synthesis-2026-update.md) §2.2 and §3.1.
+
+<!-- research-lint: allow stock-synthesiser reason="the prose argues against the stock JUCE voice class for grains; it does not recommend it" -->
 **Why NOT `juce::Synthesiser`:** JUCE's Synthesiser is designed for note-on/note-off polyphony with voice stealing based on MIDI events. Granular grains have no note-off -- they self-terminate after their duration. The overhead of MIDI parsing and voice stealing logic is unnecessary.
 
 ### 3.3 Grain Scheduling Algorithms
@@ -323,6 +332,8 @@ An alternative to heavy interpolation for avoiding discontinuities: cut grains a
 ---
 
 ## 5. Commercial Granular Plugins
+
+Product list as of 2026-02; not refreshed.
 
 ### 5.1 Portal (Output) - $99
 
@@ -766,14 +777,17 @@ For JUCE plugins targeting spatial granular:
 
 **Channel layout in JUCE:**
 ```cpp
-// In getChannelLayoutOfBus():
-// Support multiple layouts
-return juce::AudioChannelSet::stereo()       // 2ch
-    || juce::AudioChannelSet::quadraphonic() // 4ch
-    || juce::AudioChannelSet::create5point1() // 6ch
-    || juce::AudioChannelSet::create7point1() // 8ch
-    || juce::AudioChannelSet::ambisonic(3);   // HOA 3rd order (16ch)
+// In isBusesLayoutSupported (const BusesLayout& layouts) const:
+// accept several main-output layouts
+const auto out = layouts.getMainOutputChannelSet();
+return out == juce::AudioChannelSet::stereo()        // 2ch
+    || out == juce::AudioChannelSet::quadraphonic()  // 4ch
+    || out == juce::AudioChannelSet::create5point1() // 6ch
+    || out == juce::AudioChannelSet::create7point1() // 8ch
+    || out == juce::AudioChannelSet::ambisonic (3);  // HOA 3rd order (16ch)
 ```
+
+Corrected 2026-11-18 against JUCE 8.0.15: the earlier version OR-ed `AudioChannelSet` values together in a `getChannelLayoutOfBus()` method that JUCE does not have, which does not compile; compare the bus layout with `==` inside `isBusesLayoutSupported()`.
 
 ### 9.4 Research Papers
 
@@ -902,6 +916,8 @@ Typical CPU distribution in a granular engine (64 voices, Hann window, Lagrange3
 ---
 
 ## Summary of Key Recommendations for JUCE Implementation
+
+In this repo the October 2026 audit in [granular-synthesis-2026-update](granular-synthesis-2026-update.md) revises three of these, and the shipped engines follow it: pitched-up grains read through the grain-engine band-limited reader (mipmap plus polyphase sinc), randomness comes from a seeded counter RNG rather than `juce::Random`, and a stolen grain fades out over 5 ms rather than being cut.
 
 ### Architecture
 - Use Ross Bencina's Scheduler/SequenceStrategy/Grain pattern
