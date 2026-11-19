@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-07-PLAN.md
-last_updated: "2026-11-19T00:30:05.431Z"
+stopped_at: Completed 29-08-PLAN.md
+last_updated: "2026-11-19T00:41:00.796Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: ec5a70ace65ec133af65099bb1fb490a2b3095e4
+state_head: 88853fadf54ded6a7aea9a85ee2a49a0f7721376
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 29
+  completed_plans: 30
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 8 of 24
+Plan: 9 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -129,6 +129,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P05 | 67 min | 3 tasks | 6 files |
 | Phase 29 P06 | 12min | 3 tasks | 9 files |
 | Phase 29 P07 | 16min | 3 tasks | 7 files |
+| Phase 29 P08 | 8 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -228,6 +229,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-06: degradation and datamosh claim-checks found real code defects the audit missed (GSM full-scale wrap, negative spectral-delay ring index); fixed in place, measured against the originals, stamped 8.0.15
 - [Phase 29]: 29-07: stutter path docs and README are as-built-noted, not current (manifest): each is a build plan whose subject shipped (O-GrainScatter, O-Polystutter, O-Tapestop envelope); findings doc current
 - [Phase 29]: 29-07: all seven stutter Coefficients::make calls ran on the audio thread (not prepare as audit/D-05 assumed); corrected to ArrayCoefficients in place, none suppressed; ProcessorDuplicator default state is order 2 so rt-iir-default-ctor does not apply
+- [Phase 29]: 29-08: 'Lagrange3rd only' confirmed, no doc edit - O-Contrabass ships two Lagrange3rd rails; the Thiran/Lagrange mix is O-Bowed vs O-Contrabass, recorded in As Built
+- [Phase 29]: 29-08: body-acoustics fixed in place (rung 1), not by pointer - shipped BodyResonator prepares its modes before seeding them, so it carries the same first-order trap (open /improve item, with O-Wind's end-reflection high-shelf)
 
 ### Pending Todos
 
@@ -340,8 +343,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T00:30:05.254Z
-Stopped at: Completed 29-07-PLAN.md
+Last session: 2026-11-19T00:41:00.625Z
+Stopped at: Completed 29-08-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
