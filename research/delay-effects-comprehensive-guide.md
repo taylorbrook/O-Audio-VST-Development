@@ -433,6 +433,7 @@ public:
         // seed real second-order coefficients before prepare(), so the order never changes later
         *antiAliasFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(spec.sampleRate, 8000.0f);
         antiAliasFilter.prepare(spec);
+        delayLine.setMaximumDelayInSamples((int) std::ceil(spec.sampleRate * 1.0));  // 1 s: every BBD time in the §7.2 table, with room for modulation
         delayLine.prepare(spec);
     }
 
@@ -457,6 +458,8 @@ public:
     }
 };
 ```
+
+Corrected 2026-11-19: `prepare()` prepared the delay line without sizing it. A default-constructed `juce::dsp::DelayLine` holds at most two samples in JUCE 8.0.15 (`getMaximumDelayInSamples()` returns 2), so every BBD time was clamped to two samples, and asserted on in a Debug build. `prepare()` now sets a one-second maximum first. The class was compiled against JUCE 8.0.15 and run with the doc's undeclared helpers (`compress`, `expand`, `delaySamples`, `noiseAmount`) stubbed: a 4800-sample delay at 48 kHz returns the impulse at sample 4801 (the anti-alias low-pass puts its peak one sample late), and a 48000-sample delay, the new maximum, at sample 48001.
 
 ---
 
