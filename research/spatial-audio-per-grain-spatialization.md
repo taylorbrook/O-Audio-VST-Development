@@ -9,8 +9,16 @@ keywords:
   - ambisonics
   - binaural
   - spatial-audio
+summary: "Research (2026-02-07) on spatialising each grain of a granular engine: per-grain VBAP, HOA3 ACN/SN3D encoding, per-grain HRTF cost against an ambisonics bus decoded to binaural, distance attenuation and air absorption, trajectories, open-source libraries (SAF, IEM, 3DTI) and CPU budgets. O-GrainScatter shipped the ambisonics-bus route in-tree, without SAF."
+stages: [0, 2]
+agents: [research, dsp]
+status: as-built-noted
+stale_reason: "Recommends SAF for per-grain spatialization; O-GrainScatter 3.6.0 ships an in-tree HOA3 encoder per grain and dsp/BinauralDecoder.h (a 128-tap FIR decode of the 16-channel bus), not SAF."
+plugins: [O-GrainScatter]
 ---
 # Spatial Audio Techniques for Per-Grain Spatialization in Granular Synthesis
+
+> **Status: As-built-noted** — Recommends SAF for per-grain spatialization; O-GrainScatter 3.6.0 ships an in-tree HOA3 encoder per grain and dsp/BinauralDecoder.h (a 128-tap FIR decode of the 16-channel bus), not SAF. See [As built](#as-built).
 
 **Researched:** 2026-02-07
 **Domain:** Spatial audio DSP, per-grain spatialization, VBAP, ambisonics, binaural/HRTF, distance modeling
@@ -567,7 +575,7 @@ void interpolateHRIR(float azimuth, float elevation,
 
 **SOFA format** (AES69-2022): The standard interchange format. HDF5-based. C++ readers:
 - `libmysofa` (C, MIT license) - lightweight SOFA reader
-- SAF includes SOFA reader (`saf_sofa_reader` optional module, GPLv2)
+- SAF includes SOFA reader (`saf_sofa_reader` optional module; licence: [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences))
 - 3DTI Toolkit includes SOFA reader
 
 ### 3.7 Practical Strategy: Ambisonics-to-Binaural Hybrid
@@ -719,8 +727,10 @@ public:
 
 **More accurate: biquad shelving filter** with frequency-dependent rolloff, updated when grain distance changes:
 
+> **Corrected 2026-11-18** — the shelf was rebuilt with an allocating `Coefficients` maker on every distance change (and dereferenced a reference, so it did not compile); it now assigns the `ArrayCoefficients` result in place, into coefficients seeded second-order before `prepare()` as in the proximity example below. See [rt-coeffs-make-rt](juce8-realtime-safety-traps.md#rt-coeffs-make-rt).
 ```cpp
-// Update shelving filter based on distance
+// Update shelving filter based on distance (audio thread: the ArrayCoefficients maker returns
+// a std::array, assigned in place into coefficients that were seeded second-order before prepare())
 void updateDistanceFilter(juce::dsp::IIR::Coefficients<float>& coeffs,
                           float distance, float sampleRate)
 {
@@ -730,7 +740,7 @@ void updateDistanceFilter(juce::dsp::IIR::Coefficients<float>& coeffs,
     // Use a high-shelf filter at 2kHz with negative gain
     float shelfFreq = 2000.0f;
     float shelfGainDB = -hfAttenuation;
-    *coeffs = *juce::dsp::IIR::Coefficients<float>::makeHighShelf(
+    coeffs = juce::dsp::IIR::ArrayCoefficients<float>::makeHighShelf(
         sampleRate, shelfFreq, 0.707f, juce::Decibels::decibelsToGain(shelfGainDB));
 }
 ```
@@ -747,25 +757,33 @@ where:
   d_threshold = distance below which proximity effect kicks in (typically 0.5-1.0m)
 ```
 
+> **Corrected 2026-11-18** — the shelf filter was default-constructed, which makes it first-order until the first biquad assignment; it is now seeded with a flat second-order shelf before `prepare()`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
+>
+> **Corrected 2026-11-18** — both branches built the shelf with an allocating `Coefficients` maker on the audio thread; they now assign the `ArrayCoefficients` result in place. See [rt-coeffs-make-rt](juce8-realtime-safety-traps.md#rt-coeffs-make-rt).
 ```cpp
 class ProximityEffect {
-    juce::dsp::IIR::Filter<float> shelfFilter;
+    juce::dsp::IIR::Filter<float> shelfFilter;  // seeded with a flat second-order shelf in prepare()
 
 public:
-    void updateForDistance(float distance, float sampleRate) {
+    void prepare(const juce::dsp::ProcessSpec& spec) {  // host thread
+        // seed real second-order coefficients before prepare(), so the order never changes later
+        *shelfFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowShelf(
+            spec.sampleRate, 200.0f, 0.707f, 1.0f);
+        shelfFilter.prepare(spec);
+    }
+
+    void updateForDistance(float distance, float sampleRate) {  // audio thread: assigned in place
         float threshold = 1.0f;  // meters
         if (distance < threshold) {
             float t = 1.0f - distance / threshold;  // 0..1 as distance -> 0
             float boostDB = t * 10.0f;  // up to +10dB at distance=0
-            auto coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(
+            *shelfFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowShelf(
                 sampleRate, 200.0f, 0.707f,
                 juce::Decibels::decibelsToGain(boostDB));
-            *shelfFilter.coefficients = *coeffs;
         } else {
             // Flat response (no boost)
-            auto coeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(
+            *shelfFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowShelf(
                 sampleRate, 200.0f, 0.707f, 1.0f);
-            *shelfFilter.coefficients = *coeffs;
         }
     }
 };
@@ -1009,7 +1027,7 @@ This is the closest existing reference implementation to per-grain spatial granu
 ### 6.1 Spatial Audio Framework (SAF) / SPARTA
 
 **Repository:** [github.com/leomccormack/Spatial_Audio_Framework](https://github.com/leomccormack/Spatial_Audio_Framework)
-**License:** ISC (core), GPLv2 (optional modules with SOFA reader)
+**License:** per module; see [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences)
 **Language:** C/C++
 
 **Modules relevant to per-grain spatialization:**
@@ -1059,7 +1077,7 @@ void findLsTriplets(float* ls_dirs_deg, int numLS,
 
 **JUCE integration:** Standard C++ library. Can be linked via CMake. The `Renderer` class takes audio buffers and metadata, returning spatialized output. However, the library is designed for renderer-level (bus-level) processing, not per-grain operation. You would need to use the lower-level ambisonics encoding functions.
 
-**Assessment:** Good for bus-level ambisonics decoding to binaural/speakers. Not ideal for per-grain encoding (its API is higher-level). The LGPL license allows dynamic linking in commercial plugins.
+**Assessment:** Good for bus-level ambisonics decoding to binaural/speakers. Not ideal for per-grain encoding (its API is higher-level).
 
 ### 6.3 IEM Plugin Suite
 
@@ -1078,7 +1096,7 @@ void findLsTriplets(float* ls_dirs_deg, int numLS,
 - `BinauralDecoder`: Fast convolution ambisonics-to-binaural decoder
 - `RoomEncoder`: Room simulation with per-source positioning
 
-**Assessment: BEST REFERENCE for per-grain ambisonic granular synthesis.** Direct JUCE implementation. GPLv3 license means you can study but not copy directly into a commercial plugin without also being GPLv3.
+**Assessment: BEST REFERENCE for per-grain ambisonic granular synthesis.** Direct JUCE implementation. Whether this project may take its code is recorded in [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies).
 
 ### 6.4 3DTI Toolkit (3D Tune-In)
 
@@ -1122,6 +1140,8 @@ void findLsTriplets(float* ls_dirs_deg, int numLS,
 | **IEM Suite** | GPLv3 | No | Up to 7th | Yes | No | Yes | **Yes (GranularEncoder)** |
 | **3DTI Toolkit** | GPLv3 | No | Via binaural | Yes (per-source) | Yes | Yes (VST plugin) | Moderate |
 | **SSR** | GPLv3 | No | Yes | Yes | No | Prototype only | No |
+
+The License column is as read at research time. What this project may use is decided by [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies); SAF's per-module licences are in [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences).
 
 **Recommendation:** Use **SAF** for low-level spatial DSP functions (VBAP gains, SH encoding, HRTF convolution). Study the **IEM GranularEncoder** source for architectural patterns. If binaural-only output is acceptable, the **3DTI Toolkit** provides the most complete per-source binaural pipeline.
 
@@ -1315,3 +1335,23 @@ Cartesian mapping:
   y = sin(a) * cos(e)   (left-right axis, positive = left)
   z = sin(e)             (up-down axis, positive = up)
 ```
+
+## As Built
+
+Verified 2026-11-18 at `59a37714`.
+
+The per-grain spatial engine this doc plans shipped in O-GrainScatter 3.6.0 (installed, not published; last tag `O-GrainScatter-v3.0.1`), without SAF. Paths below are under `plugins/O-GrainScatter/Source/`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| SAF as the spatial library (§6.1, §6.6) | not built | n/a | O-GrainScatter links no SAF (its `CMakeLists.txt` has no SAF entry); O-Orbit 1.4.5 builds SAF's core modules for speaker VBAP, not per grain | `plugins/O-Orbit/CMakeLists.txt` (grep `SAF_ENABLE_`) | [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences) |
+| Per-grain HOA3 encoding, ACN/SN3D (§2.2-§2.5) | shipped | 3.6.0 | in-tree encoder, 16 channels, SH terms from double- and triple-angle identities | `dsp/SpatialEncoder.h` (grep `kHOA3Channels`) | none |
+| Ambisonics bus decoded to binaural (§3.7) | shipped differently | 3.6.0 | one 16-channel bus decoded by 32 direct-form FIR filters of 128 taps, not FFT or partitioned convolution; filters generated offline from a synthetic spherical-head model (Woodworth ITD, Brown-Duda magnitude) on a 26-node Lebedev grid, not a measured dataset or SOFA file; stereo output only | `dsp/BinauralDecoder.h` (grep `direct-form FIR`); `dsp/HRIRData.h` (grep `synthetic spherical head model`) | none |
+| Per-grain VBAP (§1.4) and per-grain HRTF (§3.2-§3.4) | not built | n/a | no speaker output and no per-grain HRTF in O-GrainScatter | n/a | n/a |
+| Distance gain (§4.1-§4.3) | shipped differently | 3.6.0 | `1 / (1 + 3d)` on a normalised 0-1 distance, frozen at grain spawn, not inverse distance in metres | `dsp/GrainPool.h` (grep `kDistanceScale`) | none |
+| Air absorption (§4.4) | shipped differently | 3.6.0 | one-pole low-pass on the decoded output, not per grain; cutoff `20000 - d * 15000 * amount` Hz with a Distance LPF amount parameter | `PluginProcessor.cpp` (grep `lpfCutoff = `) | none |
+| Proximity effect (§4.5) | not built | n/a | no near-field shelf | n/a | n/a |
+| Trajectories (§5.1-§5.5) | shipped differently | 3.6.0 | Static, Orbital, Spiral and Random (a random walk); no Linear trajectory; per-grain Doppler (0.5-2x), which this doc does not cover, was added | `dsp/GrainTrajectory.h` (grep `enum Type`); `PluginProcessor.cpp` (grep `v.dopplerFactor = juce::jlimit`) | none |
+| Position smoothing (§5.6) | shipped | 3.6.0 | Spatial Smooth parameter, 1-200 ms | `dsp/GrainPool.h` (grep `setSpatialSmoothTime`) | none |
+| Spatial modes | shipped | 3.6.0 | Off, Scatter and Trajectory; the whole spatial path is off by default | `PluginProcessor.cpp` (grep `"Off", "Scatter", "Trajectory"`) | none |
+| §4.4 and §4.5 filter code | corrected 2026-11-18 | n/a | the shelf examples now seed the filter and assign `ArrayCoefficients` in place | this doc, Corrected callouts in §4.4 and §4.5 | none |
