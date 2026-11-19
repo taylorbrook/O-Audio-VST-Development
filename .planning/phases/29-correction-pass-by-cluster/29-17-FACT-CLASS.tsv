@@ -1,0 +1,4 @@
+path	line_8f348be1	col	type	match	class	action
+research/saf-juce-integration-guide.md	19	19	juce-version	8.0.4	historical	kept byte-identical: research-date header (Research Date 2026-02-08, JUCE 8.0.4 at the time); the doc is stale and not stamped; As Built row 'JUCE version' states the pin is 8.0.15 (.github/juce-version.txt)
+research/saf-juce-integration-guide.md	126	39	juce-version	8.0.4	instruction	rewritten: the §2 layout line now reads 'JUCE at the version in .github/juce-version.txt' instead of a literal version
+research/spatial-audio-per-grain-spatialization.md	1120	80	plugin-count	19 plugins	historical	kept byte-identical: SPARTA's plugin count at research time (2026-02), an external product fact, not a suite count; the doc is as-built-noted and not stamped; the SAF licence verdict in the same row is answered by the lic-saf-module-licences line added under the table
