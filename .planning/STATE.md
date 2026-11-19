@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-20-PLAN.md
-last_updated: "2026-11-19T03:26:14.534Z"
+stopped_at: Completed 29-21-PLAN.md
+last_updated: "2026-11-19T03:37:25.794Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 8263a086719b5fd728ccac7348414565e6493ca5
+state_head: 48540f21f8ce744f1097e11e08aab5a8f33219c2
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 42
+  completed_plans: 43
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 21 of 24
+Plan: 22 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -142,6 +142,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P18 | 17min | 2 tasks | 4 files |
 | Phase 29 P19 | 8min | 3 tasks | 6 files |
 | Phase 29 P20 | 11 min | 3 tasks | 7 files |
+| Phase 29 P21 | 8min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -274,6 +275,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-19: superseded_by is written as a one-line flow list because 29-gate.py G4 reads the value on the superseded_by: line
 - [Phase 29]: 29-20: umappp pinned v3.3.2 in the UMAP doc; its umappp fences moved to the v3.3.2 / knncolle 3.x API and the 2 x N embedding layout, compiled against the pinned headers
 - [Phase 29]: 29-20: VAE design doc keeps its ANIRA InferenceHandler diagram as original design; divergence (raw ORT on O-Texture's own thread, placeholder decoder) recorded in banner and As Built (D-25)
+- [Phase 29]: 29-21: FluCoMa licence table keeps licence names; verdict column became 'Use in this project' linking lic-permitted-dependencies; Essentia advice deleted (D-34)
+- [Phase 29]: 29-21: O-TextureForge As Built rows use 1.8.1 (CMake + CHANGELOG), not PLUGINS.md 1.8.0
 
 ### Pending Todos
 
@@ -386,8 +389,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T03:26:14.348Z
-Stopped at: Completed 29-20-PLAN.md
+Last session: 2026-11-19T03:37:25.591Z
+Stopped at: Completed 29-21-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
