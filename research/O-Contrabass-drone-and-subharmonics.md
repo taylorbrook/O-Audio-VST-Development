@@ -30,9 +30,17 @@ covers_requirements:
   - DSP-09 (Vibrato section, expression layering)
   - QUAL-01 (No artifacts under drone settings)
   - QUAL-02 (Self-oscillation remains musical)
+summary: "Stage 0 design research for O-Contrabass drone features: period-doubling sub-harmonic bias in the friction junction, an infinite-sustain loop-gain curve and its stability guards, a Schelleng-aware slow bow LFO, bass vibrato onset, in-loop and master saturation and a zero-latency limiter. It is a plan; the As Built section records where 1.12.3 differs."
+stages: [0, 2]
+agents: [dsp, research]
+plugins: [O-Contrabass]
+status: as-built-noted
+stale_reason: "O-Contrabass 1.12.3 omits the in-loop DC blocker §2.5 calls mandatory (its bridge low-pass removes DC), has no state clamp or chaos back-off, defaults vibrato depth to 0 and runs its limiter at host rate."
 ---
 
 # O-Contrabass: Drone Features, Sub-Harmonics, and Stability
+
+> **Status: As-built-noted** — O-Contrabass 1.12.3 omits the in-loop DC blocker §2.5 calls mandatory (its bridge low-pass removes DC), has no state clamp or chaos back-off, defaults vibrato depth to 0 and runs its limiter at host rate. See [As built](#as-built).
 
 > Topic 3 of 3 in the O-Contrabass Stage 0 parallel investigation.
 > Companion to: friction model deep-dive (Topic 1) and bass-tuned body resonator (Topic 2).
@@ -752,3 +760,27 @@ MIDI/MPE/NoteExpr -> Bow Model -+                                        v
 ### General Bowed-String DSP
 - Serafin, S. (2003). "The sound of friction: real-time models, playability and musical applications." Stanford CCRMA PhD thesis.
 - Desvages, C. & Bilbao, S. (2016). "Two-polarisation physical model of bowed strings with nonlinear contact and friction forces." *Applied Sciences* 6(5).
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `6e2d7aeb`.
+
+Do not follow: §2.5 and the §6 / §7 DC-blocker rows (the shipped engine has no in-loop DC blocker, by design).
+
+O-Contrabass is version 1.12.3 in `plugins/O-Contrabass/CMakeLists.txt`, installed; the newest release tag is `O-Contrabass-v1.7.2`. The ALF physics, stability theory and vibrato research above is not re-derived; the rows record what shipped against each recommendation.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §1.3 Period-doubling sub-harmonic bias | shipped as written | 1.0.0 | same coefficients (`kForceBoost` 0.8 as a ×1.8 uplift, `kV0Reduction` 0.5); the F_bow uplift is halved in cells a generated Schelleng table marks unstable, instead of a lag-2 RMS chaos detector | `plugins/O-Contrabass/Source/DSP/SubHarmonicBias.h` (grep `kForceBoost`) | none |
+| §2.2 Loop-gain curve and ceiling | shipped differently | 1.0.0 | quadratic from 0.997, `g = 0.997 + 0.00295 · s²`, clamped to 0.9999999 | `plugins/O-Contrabass/Source/DSP/WaveguideString.h` (grep `0.00295`) | none |
+| §2.4 Energy clamp (`softClampState`) | never built | as of 2026-11-18 | runaway is bounded by the in-loop saturator instead | n/a | n/a |
+| §2.5 In-loop DC blocker | not built, by design | 1.0.0 | the bridge low-pass attenuates DC by (1 − g) per round trip; an in-loop DC blocker was judged redundant and harmful to the note-on sticking transient | `plugins/O-Contrabass/Source/DSP/WaveguideString.h` (grep `NO in-loop DC`) | none |
+| §2.6 Denormal handling | shipped differently | 1.0.0 | `juce::ScopedNoDenormals` in `processBlock`, plus a single constant −1e-20 leak in the bridge low-pass, off in drone mode (Infinite Sustain ≥ 0.95), not opposite-sign guards on both rails | `plugins/O-Contrabass/Source/DSP/WaveguideString.cpp` (grep `denormalLeak =`) | none |
+| §3 Slow bow LFO | shipped as written | 1.0.0 | 0.05-2 Hz, 23° pressure lag; depth scaled by a generated Schelleng safe-depth table, not a live 80 % headroom formula | `plugins/O-Contrabass/Source/BowedContrabassVoice.cpp` (grep `kPressureLagRad`) | none |
+| §4 Vibrato | shipped differently | 1.0.0 | rate 5 Hz and onset 600 ms as written, but depth defaults to 0 cents (range 0-50), not 12; delay-length modulation through the `Lagrange3rd` rails, not allpass interpolation | `plugins/O-Contrabass/Source/PluginProcessor.cpp` (grep `"VIBRATO_DEPTH"`) | none |
+| §5.1-5.2 In-loop saturator | shipped differently | 1.0.0 | `4 · tanh(x / 4)` on each rail's write path, not the algebraic `x / sqrt(1 + x²)` §5.2 recommends and with no 0.6 onset knee; the header comment in `WaveguideString.h` still names the algebraic curve | `plugins/O-Contrabass/Source/DSP/WaveguideString.cpp` (grep `sat * std::tanh`) | none |
+| §5.2 Post-bridge saturator | shipped differently | 1.0.0 | the `x − x³/3` curve as a wet/dry Master Saturation amount | `plugins/O-Contrabass/Source/DSP/MasterSaturator.h` (grep `xClamp³ / 3`) | none |
+| §5.3 Master limiter | shipped differently | 1.0.0 | zero-latency feedforward, 3 ms attack, but 50 ms release, a −0.3 dBFS default ceiling (range −6 to 0) and the host rate, not the 2x signal | `plugins/O-Contrabass/Source/DSP/MasterLimiter.h` (grep `release = 50 ms`) | none |
+| §6 Latency | shipped differently | 1.0.0 | the limiter adds none, but the 2x oversampler's latency is reported to the host | `plugins/O-Contrabass/Source/PluginProcessor.cpp` (grep `std::ceil(v->getOversamplingLatency`) | none |
