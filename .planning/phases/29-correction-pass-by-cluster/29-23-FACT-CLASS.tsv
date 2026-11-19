@@ -1,0 +1,6 @@
+path	line_8f348be1	col	type	match	class	action
+research/O-Detune-market-research.md	5	16	juce-version-frontmatter	8.0.4	historical	kept byte-identical: frontmatter juce_version from the 2026-02 research pass; the doc is a snapshot and is not stamped (D-14, P6), so the old value stays
+research/O-Detune-market-research.md	364	7	plugin-count	11 Other Notable Plugins	historical	kept byte-identical: section number 1.11 of a market heading ("Other Notable Plugins"), not a suite plugin count; snapshot body is not edited (D-26)
+research/ml-ai-audio-plugins-2024-2026.md	690	35	plugin-count	000 hardware as plugins	historical	kept byte-identical: "$4,000 hardware as plugins" is a price phrase in a 2025 market anecdote, not a suite plugin count; snapshot body is not edited (D-26)
+research/ml-ai-audio-plugins-2024-2026.md	717	4	plugin-count	12 Best AI Plugins	historical	kept byte-identical: title of an external source link ("12 Best AI Plugins"), not a suite plugin count; snapshot body is not edited (D-26)
+research/ml-ai-audio-plugins-2024-2026.md	765	4	plugin-count	11 Best AI Plugins	historical	kept byte-identical: title of an external source link ("11 Best AI Plugins ... 2026"), not a suite plugin count; snapshot body is not edited (D-26)
