@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-10-PLAN.md
-last_updated: "2026-11-19T01:05:11.698Z"
+stopped_at: Completed 29-11-PLAN.md
+last_updated: "2026-11-19T01:19:54.592Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 99724fb789ce491809e6a5c7743cc4c14260b26a
+state_head: 442cff31d29b8a2be8fd246af8a405b9b0c4e18c
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 32
+  completed_plans: 33
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 11 of 24
+Plan: 12 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -132,6 +132,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P08 | 8 min | 3 tasks | 5 files |
 | Phase 29 P09 | 11 min | 3 tasks | 6 files |
 | Phase 29 P10 | 9 min | 3 tasks | 6 files |
+| Phase 29 P11 | 12min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -238,6 +239,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-09: FM plan doc stays unstamped (as-built-noted); its juce_version 8.0.9 row is historical, the other three cluster-2b docs are stamped
 - [Phase 29]: 29-10: 3d-geometry 8.0.14 hit kept historical with a continuation note (pinned 8.0.15 WinWebView2 still has no browser-arguments setter); Terrain oversampler quote suppressed, not corrected
 - [Phase 29]: 29-10: O-IntonationPad per-block ADSR setParameters() with no releasing guard, and its stock synthesiser, recorded as open /improve defects (no plugin edits)
+- [Phase 29]: 29-11: O-Contrabass-drone-and-subharmonics ends as-built-noted, not current - its §2.5 mandates an in-loop DC blocker that O-Contrabass 1.12.3 omits by design
+- [Phase 29]: 29-11: shipped source wins over a header comment - O-Contrabass's in-loop saturator is 4*tanh(x/4), not the algebraic curve WaveguideString.h describes
+- [Phase 29]: 29-11: bow-friction module consumers come from the CMake grep (O-Bowed, O-Contrabass, O-simplePhysicalModelSynth); module used_by and README list only two
 
 ### Pending Todos
 
@@ -350,8 +354,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T01:05:11.526Z
-Stopped at: Completed 29-10-PLAN.md
+Last session: 2026-11-19T01:19:54.419Z
+Stopped at: Completed 29-11-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).

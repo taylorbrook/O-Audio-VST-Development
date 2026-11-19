@@ -241,7 +241,7 @@ Plans:
      - The WebView canonical example shows `withBackend(webview2)` + `withUserDataFolder()`, with the `emitEventIfBrowserIsVisible` thread-safety claim marked unverified.
   4. Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1 and an "As built" section. `microtonality-comprehensive-database` is `superseded`, with forward links. Every market/competitor doc is `status: snapshot` with an as-of date and no new market content.
   5. Every research doc passes the validator, including the 13 with no frontmatter and the 2 partial ones. The regenerated index covers 100% of indexable docs, and the corpus-check command exits 0.
-**Plans:** 10/24 plans executed (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24)
+**Plans:** 11/24 plans executed (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24)
 
 Plans:
 **Wave 1**
@@ -257,7 +257,7 @@ Plans:
 - [x] 29-08-PLAN.md — 2a: O-Contrabass stability + body acoustics, flute waveguide (shipped-code pointers)
 - [x] 29-09-PLAN.md — 2b: bass, FM (O-simpleFM as-built), mallet, commercial physical modelling
 - [x] 29-10-PLAN.md — 2c: wavetable family (ADSR trap, 3D-geometry frontmatter, O-Prism / O-IntonationPad as-built)
-- [ ] 29-11-PLAN.md — 2d: O-Bowed / O-Reed / O-Contrabass syntheses, bow-friction model, acoustics docs
+- [x] 29-11-PLAN.md — 2d: O-Bowed / O-Reed / O-Contrabass syntheses, bow-friction model, acoustics docs
 - [ ] 29-12-PLAN.md — 2e: physical-modelling theory docs (bounded claim-check)
 - [ ] 29-13-PLAN.md — 2f: voice / formant docs (voice-realism frontmatter, JUCE-heavy claim-check)
 - [ ] 29-14-PLAN.md — 3a: WebView (canonical example, Known traps, count, emitEvent [UNVERIFIED])
@@ -360,7 +360,7 @@ Plans:
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
 | 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | Complete    | 2026-11-18 |
 | 28. Hub Docs | v1.6 | 4/4 | Complete    | 2026-11-18 |
-| 29. Correction Pass by Cluster | v1.6 | 10/24 | In Progress | - |
+| 29. Correction Pass by Cluster | v1.6 | 11/24 | In Progress | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
 | 31. DSP Technique Gap Docs | v1.6 | 0/TBD | Not started | - |
 | 32. Infrastructure Docs | v1.6 | 0/TBD | Not started | - |
