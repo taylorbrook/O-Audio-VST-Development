@@ -1264,6 +1264,11 @@ public:
     }
 
     void processSample(int channel, float& sample) {
+        // the filters are per channel: mono and stereo only
+        jassert (channel >= 0 && channel < (int) lowpassFilters.size());
+        if (channel < 0 || channel >= (int) lowpassFilters.size())
+            return;
+
         // Calculate modulated delay time
         float wow = std::sin(wowPhase) * modDepth;
         float flutter = std::sin(flutterPhase) * modDepth * 0.5f;
@@ -1286,17 +1291,33 @@ public:
         // Write to delay
         delayLine.pushSample(channel, sample + feedbackSample);
 
-        // Update LFO phases
+        sample = delayed;
+    }
+
+    // Call once per sample frame, after every channel's processSample(),
+    // so the LFOs run at the set rate and both channels read the same phase
+    void advanceModulation() {
         wowPhase += (wowRate * 2.0f * M_PI) / sampleRate;
         if (wowPhase >= 2.0f * M_PI) wowPhase -= 2.0f * M_PI;
 
         flutterPhase += (flutterRate * 2.0f * M_PI) / sampleRate;
         if (flutterPhase >= 2.0f * M_PI) flutterPhase -= 2.0f * M_PI;
+    }
 
-        sample = delayed;
+    // Samples in the outer loop, channels in the inner loop, then one LFO step per frame.
+    // Channels beyond two pass through unprocessed.
+    void process (juce::AudioBuffer<float>& buffer) {
+        for (int i = 0; i < buffer.getNumSamples(); ++i) {
+            for (int ch = 0; ch < juce::jmin (buffer.getNumChannels(), (int) lowpassFilters.size()); ++ch)
+                processSample (ch, buffer.getWritePointer (ch)[i]);
+
+            advanceModulation();
+        }
     }
 };
 ```
+
+Corrected 2026-11-19: `processSample()` indexed the two-element filter arrays with an unchecked channel, and it advanced the wow and flutter LFOs on every per-channel call, so in stereo they ran at twice the set rate and L and R read different phases. The channel is now bounded, the LFOs advance once per sample frame in `advanceModulation()`, and `process()` shows the calling order. The class was compiled against JUCE 8.0.15 and run: after 12000 stereo frames at 48 kHz, wow sits at 1.5707 rad (pi/2 expected; the old per-channel calls gave 3.1414) and flutter at 3.1412 rad (pi expected); identical noise on L and R gives identical output over 48000 frames; and with three channels prepared, channel 2 returns untouched where the old class read past the filter arrays.
 
 ---
 
