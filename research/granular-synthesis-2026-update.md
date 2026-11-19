@@ -1,4 +1,29 @@
+---
+title: "Granular Synthesis — 2026 Update & House Practice"
+created: 2026-10-26
+domain: dsp
+type: research
+keywords:
+  - granular-synthesis
+  - grain-engine
+  - anti-aliasing
+  - density-compensation
+  - grain-scheduling
+  - counter-rng
+  - pulsar-synthesis
+  - spectral-freeze
+  - latent-granular
+  - code-audit
+summary: "October 2026 update to the granular state-of-the-art report and an audit of the house granular engines: the field from March to October 2026, engine gaps ranked by audibility, techniques (fractional onsets, density laws, band-limited reads, freeze, pulsar), a proposed grain-engine module and a ranked roadmap."
+stages: [0, 2]
+agents: [dsp, research]
+status: as-built-noted
+stale_reason: "grain-engine 1.1.0 shipped on 2026-10-27 and eight plugins consume it; every §2.2 gap except the O-Texture sample-rate item, and roadmap items 1-11, shipped in plugin releases from 2026-10-26 to 2026-11-04."
+plugins: [O-simpleGrain, O-TextureForge, O-GrainScatter, O-Freeze, O-Polystutter, O-ReverseDelay, O-Texture]
+---
 # Granular Synthesis — 2026 Update & House Practice
+
+> **Status: As-built-noted** — grain-engine 1.1.0 shipped on 2026-10-27 and eight plugins consume it; every §2.2 gap except the O-Texture sample-rate item, and roadmap items 1-11, shipped in plugin releases from 2026-10-26 to 2026-11-04. See [As built](#as-built).
 
 **Companion to:** `granular-synthesis-state-of-the-art.md` (2026-03-06). Nothing here repeats that file. It covers what has appeared since then, the topics the March report skims, and how our own engines measure up.
 **Date:** 2026-10-26 · **Method:** `/research` Level 3, three parallel investigations (new work since March 2026 · topic deep-dive · code audit of our granular plugins), then a synthesis pass.
@@ -213,3 +238,22 @@ Each plugin keeps its own policy: MIDI, sync and corpus scheduling, and spatial 
 
 ## Sources
 The URLs are inline above. Core references: Bencina, *Implementing Real-Time Granular Synthesis* · Roads, *Microsound* (2001) and *Sound Composition with Pulsars*, JAES 49(3) · Laroche & Dolson, IEEE TSAP 1999 · J.O. Smith, *Digital Audio Resampling* (CCRMA) · Schwarz et al., CataRT, DAFx 2006 · FluCoMa KDTree docs · Salmon et al., Random123 (SC'11) · Mutable Instruments Clouds source.
+
+## As Built
+
+Verified 2026-11-18 at `07a7c75a`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| grain-engine module (§4) | shipped | 1.0.0 and 1.1.0, both 2026-10-27 | `WindowLut`, `GrainScheduler`, `CounterRng` and `GrainPool` as proposed, plus `BandlimitedReader` (§3.3: half-band mip ring and 16-tap polyphase sinc) in 1.1.0. Not built: the `GrainSource` interface, `FreezeRing`, `RetiredReaper` and the test kit. A stolen grain fades over 5 ms, not about 2 ms. Consumers by plugin CMake: O-ReverseDelay (`WindowLut` only), O-Freeze (`CounterRng`), O-GrainScatter, O-simpleGrain and O-TextureForge (`BandlimitedReader` and `CounterRng`), O-Polystutter (`BandlimitedReader`; it keeps its own `CounterRng`, a different hash), O-Granulator and O-GranulatorInstrument (all five headers) | `modules/synthesis/grain-engine/` (grep `version: 1.1.0` in `module.yaml`) | `module.yaml` `used_by` names 5 of the 8 consumers |
+| §2.2 item 1, GrainScatter freeze | fixed | O-GrainScatter 3.0.4 | frozen grains read from a virtual write head, the loop seam is crossfaded, release finishes each grain on its snapshot, and the loop length is latched to the audio actually written | `plugins/O-GrainScatter/CHANGELOG.md` (grep `Freeze replayed the same few milliseconds`) | none recorded |
+| §2.2 item 2, pitch-up aliasing | fixed | O-GrainScatter 3.3.0, O-simpleGrain 1.7.0, O-TextureForge 1.7.0, O-Polystutter 1.19.0 | all four read pitched-up grains through the grain-engine band-limited reader; simpleGrain's one-pole after the read is gone | each plugin's `CHANGELOG.md` (grep `no longer alias`) | none recorded |
+| §2.2 item 3, loudness vs density | fixed | O-TextureForge 1.5.4, O-simpleGrain 1.5.5, O-Freeze 2.7.0, O-GrainScatter 3.2.0 | live-N density laws replace the clip, the `tanh`, the ÷Σw and the capped trim | CHANGELOGs (grep `Dense drones clipped`, `Dense clouds were too quiet`, `Grain Count is no longer a level control`, `Density no longer changes loudness`) | GrainScatter spatial-mode level vs density is not gated (3.2.0 "Not measured") |
+| §2.2 item 4, hard-cut steals and note-offs | fixed | O-TextureForge 1.5.3 (steal and note-off), O-simpleGrain 1.5.4, O-GrainScatter 3.0.5, O-Freeze 2.7.0 (IN-03) | a stolen grain moves to a spare slot and fades out over 5 ms | CHANGELOGs (grep `Voice steals clicked`, `Grain steals clicked`, `Round-robin steal restarted`) | none recorded |
+| §2.2 item 5, block-quantised onsets | fixed | O-TextureForge 1.6.0, O-Polystutter 1.17.0, O-simpleGrain 1.6.0, O-GrainScatter 3.1.0 | onsets are sample-accurate; GrainScatter sync repeats span blocks | CHANGELOGs (grep `Grains start on their exact sample`, `Sample-accurate triggers`, `Grains start where the playhead is`, `Sync repeats now play`) | none recorded |
+| §2.2 item 6, float read positions | fixed | O-TextureForge 1.6.1, O-GrainScatter 3.1.0 | read positions are `double` | CHANGELOGs (grep `Pitched grains got grittier`, `Read precision on the 12 s ring`) | none recorded |
+| §2.2 item 7, smaller items | 4 fixed, 1 open | O-Freeze 2.7.0, O-Polystutter 1.18.3, O-simpleGrain 1.6.0, O-TextureForge 1.6.1 | Freeze no longer rebuilds its window under live grains; pitched-down repeats no longer click; a source swap on a stopped transport no longer leaks; retired corpora are kept in a list | CHANGELOGs (grep `The window was rebuilt under live grains`, `Pitched-down repeats no longer click`, `Swapping sources on a stopped transport`, `Loading two corpora in quick succession`) | O-Texture 0.6.2 still runs its 48 kHz model at the host rate: no CHANGELOG entry and no resampler in `plugins/O-Texture/Source` |
+| §2.2 item 8, tests and seeding | fixed | O-GrainScatter 3.1.0, O-TextureForge 1.6.0, O-simpleGrain 1.6.0, O-Freeze 2.8.0, O-Polystutter 1.17.0 | all five engines draw from a seeded counter RNG saved with the session and have a block-size null gate | `tests/blocksize-null` (GrainScatter, simpleGrain, Freeze); `tests/scheduler-harness` (TextureForge, Polystutter) | none recorded |
+| §5 roadmap items 6-11 | shipped | #6 O-GrainScatter 3.4.0 and O-simpleGrain 1.8.0; #7 O-Freeze 2.9.0 (Spectral engine with Diffusion); #8 O-simpleGrain 2.0.0 (Pulsar); #9 O-TextureForge 1.8.0; #10 O-simpleGrain 1.9.0 (sample library); #11 O-GrainScatter 3.5.0 (Grain Adapt) | items 1-5 are the rows above | each plugin's `CHANGELOG.md` | #12, latent granular: never built as of 2026-11-18 |
+
+Every plugin version above is installed, not published, except the O-simpleGrain 1.5.4 and 1.5.5 fixes, which are in the `O-simpleGrain-v1.5.6` tag. The full as-built record of the grain-engine module is Phase 30 work; a link to it has been requested.
