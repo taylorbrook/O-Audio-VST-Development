@@ -20,10 +20,17 @@ related:
   - bow-string-friction-models.md
   - O-Bowed-research-synthesis.md
   - O-Bowed-acoustic-instrument-research.md
-status: needs-fix
+summary: "Pre-build research plan for the O-Contrabass bass-register waveguide: stiffness dispersion, E1 loop stability and denormals, Lagrange3rd vs Thiran fractional delay, 2x oversampling at the friction junction, and click-free ±1200-cent per-string detune."
+stages: [0, 1, 2]
+agents: [dsp, research]
+plugins: [O-Contrabass]
+status: as-built-noted
+stale_reason: "O-Contrabass 1.12.3 shipped this plan (Lagrange3rd rails, per-voice 2x polyphase IIR oversampler); the §4.2 oversampler example did not split long host blocks, so it now points at the shipped chunked render."
 ---
 
 # O-Contrabass — Low-Frequency Waveguide Stability and Bass-String Stiffness
+
+> **Status: As-built-noted** — O-Contrabass 1.12.3 shipped this plan (Lagrange3rd rails, per-voice 2x polyphase IIR oversampler); the §4.2 oversampler example did not split long host blocks, so it now points at the shipped chunked render. See [As built](#as-built).
 
 > Research scope: long delay lines (E1 = 41 Hz, ~1075 samples at 44.1 kHz), thick wound bass-string dispersion, denormal accumulation, fractional-delay tuning precision, oversampling at the friction junction, and click-free per-string detuning over ±1200 cents. Companion to `bow-string-friction-models.md` (friction & scattering) — this document focuses on the waveguide loop and string-stiffness modeling for the bass register specifically.
 
@@ -421,44 +428,21 @@ The friction-models doc (line 818) recommends 2x:
 
 For O-Contrabass specifically, the **slow attacks** of the orchestral preset (Bow Speed default 0.15 m/s, 5x slower than violin defaults) actually *reduce* aliasing pressure compared to a violin synth. **2x is the right answer.**
 
-### 4.2 JUCE pattern: `juce::dsp::Oversampling`
+### 4.2 JUCE pattern: chunked `juce::dsp::Oversampling`
 
+The oversampler is sized in `initProcessing()` for the block size given to `prepareToPlay()`, so process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk)). The oversampler is configured as planned: 2x (factor 1), `filterHalfBandPolyphaseIIR`, max quality, fractional latency.
+
+The shipped O-Contrabass owns one 2x oversampler per voice, so the split happens around the synthesiser's render call: `plugins/O-Contrabass/Source/PluginProcessor.cpp` (grep `renderChunk`), fixed in 1.12.3. Excerpt from `processBlock` (`preparedBlockSize` is `juce::jmax(1, samplesPerBlock)`, stored in `prepareToPlay()`):
+
+> **Corrected 2026-11-18** — the example passed the whole host block to `processSamplesUp()`, which overruns the stage buffers when a host block is longer than the prepared size. See [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk).
 ```cpp
-class OContrabassEngine
-{
-    juce::dsp::Oversampling<float> oversampler;   // member
-
-public:
-    OContrabassEngine()
-        : oversampler(/*numChannels*/   1,
-                      /*factor*/        1,                                            // 2^1 = 2x
-                      /*type*/          juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,
-                      /*isMaxQuality*/  true,
-                      /*useIntegerLatency*/ false)
-    {}
-
-    void prepare(double hostSr, int blockSize)
-    {
-        oversampler.initProcessing(static_cast<size_t>(blockSize));
-        // Internal sample rate for the friction junction:
-        const double internalSr = hostSr * 2.0;
-        engine.prepare(internalSr, blockSize * 2);
-    }
-
-    void processBlock(juce::AudioBuffer<float>& buffer)
-    {
-        juce::ScopedNoDenormals noDenormals;
-
-        juce::dsp::AudioBlock<float> hostBlock(buffer);
-        auto upBlock = oversampler.processSamplesUp(hostBlock);
-
-        // Friction junction + waveguide loop run at 2x rate
-        engine.process(upBlock);
-
-        oversampler.processSamplesDown(hostBlock);
-    }
-};
+const int total = buffer.getNumSamples();
+const int chunk = preparedBlockSize > 0 ? preparedBlockSize : total;
+for (int start = 0; start < total; start += chunk)
+    renderChunk(buffer, midiMessages, start, juce::jmin(chunk, total - start));
 ```
+
+`renderChunk` calls `synth.renderNextBlock(fullBuffer, midiMessages, startSample, numSamples)`, which scopes MIDI to the chunk, so each voice's `processSamplesUp()` / `processSamplesDown()` pair never sees more than the prepared block. It then runs the master chain on a non-allocating `AudioBuffer` view of the same chunk. The per-voice oversampler declaration is in `plugins/O-Contrabass/Source/BowedContrabassVoice.h` (grep `filterHalfBandPolyphaseIIR`).
 
 #### Filter type choice: `filterHalfBandPolyphaseIIR` vs `filterHalfBandFIREquiripple`
 
@@ -472,6 +456,7 @@ The polyphase IIR option uses cascaded second-order allpass sections (similar to
 #### Latency
 With `useIntegerLatency = false`, the oversampler reports a fractional latency. For O-Contrabass the BRIEF specifies "0 samples (causal waveguide)" — note that this refers to **algorithmic latency in the waveguide path**, not the oversampler's anti-aliasing latency. Report `oversampler.getLatencyInSamples()` to the host via `setLatencySamples()` for sample-accurate DAW alignment.
 
+<!-- research-lint: allow setlatency-outside-processor reason="pseudocode for the processor's own prepareToPlay(), an AudioProcessor member, as shipped in plugins/O-Contrabass/Source/PluginProcessor.cpp; the enclosing-class check cannot see a class here (27 WR-01 false warn); std::ceil rounds, never truncates" -->
 ```cpp
 prepareToPlay(sampleRate, blockSize):
     setLatencySamples(static_cast<int>(std::ceil(oversampler.getLatencyInSamples())));
@@ -602,7 +587,7 @@ Body Resonator (1x rate, post-string):
 - [ ] All filter coefficients `|a| < 1`, `|p| < 1`, `g <= 1.0` (or strictly == 1.0 only in drone mode)
 - [ ] Bridge filter includes leak term (`-1e-20` constant) outside drone mode
 - [ ] DelayLine size >= worst-case (E1 - 1200 cents at 88.2 kHz internal) = 4282 samples → allocate 8192
-- [ ] `setLatencySamples(oversampler.getLatencyInSamples())` reported to host
+- [ ] Oversampler latency rounded up with `std::ceil` (never truncated) and reported by the processor's `setLatencySamples()` in `prepareToPlay()`
 - [ ] Detune smoother ramp time = 20 ms default, exposed as parameter
 - [ ] `Lagrange3rd` interpolation (NOT Thiran for the main delay line)
 - [ ] Per-sample `setDelay()` calls during ramp (not block-rate)
@@ -654,7 +639,7 @@ Headroom to add: secondary modal body resonator, FFT-based bow-noise spectrum sh
 - `juce::dsp::DelayLine` — https://docs.juce.com/master/classdsp_1_1DelayLine.html
 - `juce::dsp::DelayLineInterpolationTypes::Thiran` — https://docs.juce.com/master/structdsp_1_1DelayLineInterpolationTypes_1_1Thiran.html
 - `juce::dsp::DelayLineInterpolationTypes::Lagrange3rd` — https://docs.juce.com/master/structdsp_1_1DelayLineInterpolationTypes_1_1Lagrange3rd.html
-- `juce::dsp::Oversampling` — https://docs.juce.com/master/classdsp_1_1Oversampling.html
+- `juce::dsp::Oversampling` — https://docs.juce.com/master/classdsp_1_1Oversampling.html (process oversized host blocks in chunks of the prepared size; see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk))
 - `juce::ScopedNoDenormals` — JUCE forum: "State of the Art Denormal Prevention" https://forum.juce.com/t/state-of-the-art-denormal-prevention/16802
 - JUCE forum: "Pitch Shifting Delay, Smoothing Artifacts" https://forum.juce.com/t/pitch-shifting-delay-smoothing-artifacts-and-the-doppler-effect/41488
 - JUCE forum: "Delay Line smooth" https://forum.juce.com/t/delay-line-smooth/62391
@@ -672,3 +657,19 @@ Headroom to add: secondary modal body resonator, FFT-based bow-noise spectrum sh
 - `research/O-Bowed-research-synthesis.md` — general-purpose bowed string synth architecture.
 - `research/O-Bowed-acoustic-instrument-research.md` — acoustic measurements that informed O-Bowed.
 - `plugins/O-Contrabass/.planning/BRIEF.md` — feature spec being supported by this research.
+
+## As Built
+
+Verified 2026-11-18 at `cd91d8b4`.
+
+O-Contrabass is version 1.12.3 in `plugins/O-Contrabass/CMakeLists.txt`; the newest release tag is `O-Contrabass-v1.7.2`. Sections 1-3 and 5 are design research and are not re-derived here; the rows below record what shipped.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Fractional delay (§3.3, §3.5) | shipped as written | 1.12.3 | none: two `DelayLine<float, Lagrange3rd>` rails at 8192-sample capacity. The audit row "Lagrange3rd only, plugins mix Thiran/Lagrange" is about the suite: O-Bowed's rails and sympathetic strings use `Thiran`, O-Bass has no delay line | `plugins/O-Contrabass/Source/DSP/WaveguideString.h` (grep `Lagrange3rd> bridgeDelay`) | none |
+| Dispersion filter (§2.3, §2.4) | shipped | 1.12.3 | cascaded first-order allpass with the Rauhala/Välimäki closed-form coefficient, on the bridge rail | `plugins/O-Contrabass/Source/DSP/DispersionFilter.h` (grep `Rauhala`) | none |
+| Denormal leak (§3.2, §3.4) | shipped as written | 1.12.3 | constant −1e-20 added to the bridge low-pass outside drone mode (`INFINITE_SUSTAIN` >= 0.95 turns it off) | `plugins/O-Contrabass/Source/DSP/WaveguideString.cpp` (grep `denormalLeak =`) | none |
+| Oversampling (§4) | shipped differently | 1.12.3 | one 2x polyphase-IIR, max-quality oversampler per voice, not one engine-level instance; long host blocks are rendered in chunks of the prepared size since 1.12.3 (§4.2 corrected) | `plugins/O-Contrabass/Source/PluginProcessor.cpp` (grep `renderChunk`) | O-Bowed, O-Reed and O-Wind are still unchunked: [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk) |
+| Latency report (§4.2, §6 checklist) | shipped | 1.12.3 | voice 0's fractional oversampler latency, rounded up with `std::ceil`, reported by the processor in `prepareToPlay()` | `plugins/O-Contrabass/Source/PluginProcessor.cpp` (grep `std::ceil(v->getOversamplingLatency`) | none |
+| Per-string detune (§5) | shipped as written | 1.12.3 | 20 ms linear `SmoothedValue` per string, ramped in delay-sample space | `plugins/O-Contrabass/Source/BowedContrabassVoice.h` (grep `detuneSmoothed`) | none |
+| Friction junction (§6) | shipped differently | 1.12.3, `bow-friction` module 1.0.0 | a memoryless hyperbolic curve in closed form, O(1) per sample with no table and no iteration, shared with O-Bowed; bass coefficients are set in `prepareToPlay()` | `modules/synthesis/bow-friction/cpp/HyperbolicFriction.h` (grep `no iteration required`) | none |
