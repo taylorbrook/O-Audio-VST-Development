@@ -21,9 +21,14 @@ keywords:
   - juce
 stages: [0, 1]
 agents: [research, ui]
+status: as-built-noted
+stale_reason: "O-TextureForge (1.8.1) shipped this scatter plot, but the scatter position biases the descriptor search (UMAP, PCA until ready) in queryGrainIndex() instead of picking the nearest 2-D point, and PCA does not use Eigen."
+plugins: [O-TextureForge, O-GrainScatter]
 ---
 
 # 2D Scatter Plot Visualization for Concatenative Synthesis in JUCE WebView
+
+> **Status: As-built-noted** — O-TextureForge (1.8.1) shipped this scatter plot, but the scatter position biases the descriptor search (UMAP, PCA until ready) in queryGrainIndex() instead of picking the nearest 2-D point, and PCA does not use Eigen. See [As built](#as-built).
 
 **Researched:** 2026-02-07
 **Domain:** Real-Time Audio Visualization, Concatenative Synthesis, WebGL, JUCE WebView
@@ -335,7 +340,7 @@ For audio descriptor spaces specifically:
 include(FetchContent)
 FetchContent_Declare(umappp
     GIT_REPOSITORY https://github.com/libscran/umappp
-    GIT_TAG master
+    GIT_TAG v3.3.2  # copy the tag from plugins/O-TextureForge/CMakeLists.txt
 )
 FetchContent_MakeAvailable(umappp)
 target_link_libraries(YourPlugin PRIVATE libscran::umappp)
@@ -372,6 +377,8 @@ status.run(embedding.data(), 100); // run 100 epochs
 // ... update progress bar ...
 status.run(embedding.data());      // run remaining
 ```
+
+This snippet predates the umappp and knncolle API at the repo pin and does not compile there (`knncolle::VpTreeEuclidean` no longer exists). The shipped call is in `plugins/O-TextureForge/Source/dsp/UMAPProjection.cpp` (grep `VptreeBuilder<int, double, double>`).
 
 **Dependencies:** knncolle (neighbor search, supports VP-trees, Annoy)
 
@@ -619,3 +626,19 @@ Each point in the `points` array is `[x, y, valueA, valueB]` matching regl-scatt
 | Visual encoding | X=UMAP1, Y=UMAP2, color=pitch, size=loudness | Follows CataRT conventions |
 | Cursor display | Canvas2D overlay on WebGL | Simpler; cursor doesn't need GPU acceleration |
 | Update architecture | Push (timer) not poll | Avoids DAW UI thread starvation (3DVerb lesson) |
+
+## As Built
+
+Verified 2026-11-18 at `e79954e4`.
+
+The scatter-plot design shipped in O-TextureForge 1.8.1 (installed, not published: no `O-TextureForge-v*` tag). Do not follow: the §4.3 usage fence (see the note after it).
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Grain choice from the scatter position (§1.1, §7.1 GrainScheduler) | shipped differently | 1.8.1 | The 2-D position never picks a grain by itself. `queryGrainIndex()` takes the nearest grains to the 19-D macro query from the KD-tree, then adds each candidate's squared 2-D distance to the scatter position (×10) to its score, using UMAP coordinates once ready and PCA before that | `plugins/O-TextureForge/Source/dsp/GrainScheduler.cpp` (grep `prefer UMAP, fall back to PCA`) | none recorded |
+| Rendering (§2.2) | shipped as recommended | regl-scatterplot 1.15.0 | none | `plugins/O-TextureForge/Source/ui/package-lock.json` (grep `regl-scatterplot-1.15.0`) | none recorded |
+| UMAP (§4.3) | shipped | umappp v3.3.2 | runs on the corpus loader's background thread with progress and cancel; uses the knncolle 3.x `VptreeBuilder`, not the fence's API | `plugins/O-TextureForge/Source/dsp/UMAPProjection.cpp` (grep `umappp::initialize`) | none recorded |
+| PCA fallback (§4.4) | shipped differently | 1.8.1 | manual covariance plus power iteration, not Eigen; JUCE does not ship Eigen | `plugins/O-TextureForge/Source/dsp/PCAProjection.cpp` (grep `power iteration`) | none recorded |
+| C++ to JS updates (§3, §7.1) | shipped differently | 1.8.1 | one 30 Hz `vizUpdate` event, not separate `cursorUpdate` / `grainActivity` events; the corpus arrives by the `corpusLoaded` event and the `getCorpusData` native function; clicks call `selectGrain` and `setScatterPosition`, not `selectPoint` | `plugins/O-TextureForge/Source/PluginEditor.cpp` (grep `vizUpdate`) | none recorded |
+| O-GrainScatter 30 Hz pattern (§3.2) | still shipped | as described | none | `plugins/O-GrainScatter/Source/PluginEditor.cpp` (grep `grainUpdate`) | none recorded |
+| Incremental UMAP (§4.5) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
