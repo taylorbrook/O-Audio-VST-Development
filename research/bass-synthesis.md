@@ -1,7 +1,8 @@
 ---
 title: "Bass Synthesis"
 created: 2026-03-07
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Complete technical reference for bass synthesis in audio plugins, covering subtractive synthesis for bass, sub-harmonic generation, waveshaping, psychoacoustic bass enhancement, FM bass, and analog bass synth emulation with JUCE implementation."
 domain: dsp
 type: research
@@ -17,7 +18,7 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
-status: needs-fix
+status: current
 ---
 
 # Bass Synthesis
@@ -332,6 +333,8 @@ public:
 
         return envelopeValue;
     }
+
+    bool isIdle() const { return stage == Idle; }
 
     float attackMs = 1.0f;
     float decayMs = 200.0f;
@@ -704,6 +707,14 @@ The TB-303 acid bass sound comes from:
 class TB303Bass
 {
 public:
+    void prepare(const juce::dsp::ProcessSpec& spec)
+    {
+        osc.prepare(spec.sampleRate);
+        filterEnv.prepare(spec.sampleRate);
+        ampEnv.prepare(spec.sampleRate);
+        filter.prepare(spec);   // an unprepared LadderFilter runs at 1000 Hz
+    }
+
     void noteOn(float freq, bool accent, bool slide)
     {
         if (slide)
@@ -735,10 +746,14 @@ public:
         // Filter envelope
         float envAmount = isAccent ? accentEnvAmount : normalEnvAmount;
         float filterCutoff = baseCutoff + filterEnv.process() * envAmount;
-        filter.setCutoffFrequency(filterCutoff);
+        filter.setCutoffFrequencyHz(filterCutoff);
         filter.setResonance(resonance);
 
-        float filtered = filter.process(signal);
+        // LadderFilter processes blocks only: run a one-sample block
+        float* signalPtr[] = { &signal };
+        juce::dsp::AudioBlock<float> oneSample(signalPtr, 1, 1);
+        filter.process(juce::dsp::ProcessContextReplacing<float>(oneSample));
+        float filtered = signal;
 
         // Amp envelope (accent = louder)
         float ampAmount = isAccent ? 1.0f : 0.7f;
@@ -910,13 +925,17 @@ public:
             ladderFilter.setResonance(filterResonance);
             ladderFilter.setDrive(filterDrive);
 
-            float filtered = ladderFilter.processSample(signal, 0);
+            // LadderFilter processes blocks only (processSample() is protected): run a one-sample block
+            float* signalPtr[] = { &signal };
+            juce::dsp::AudioBlock<float> oneSample(signalPtr, 1, 1);
+            ladderFilter.process(juce::dsp::ProcessContextReplacing<float>(oneSample));
+            float filtered = signal;
 
             // Amp envelope
             float ampValue = ampEnv.process();
             float output = filtered * ampValue * outputGain;
 
-            if (ampValue < 0.001f && ampEnv.stage == FilterEnvelope::Idle)
+            if (ampValue < 0.001f && ampEnv.isIdle())
                 noteActive = false;
 
             outL[i] = output;
@@ -962,22 +981,33 @@ void handleNoteOn(int noteNumber, float velocity)
 
 ### 12.2 Oversampling for Filter Nonlinearity
 
-Nonlinear filters (ladder, diode) produce harmonics that can alias. Oversample the filter section:
+Nonlinear filters (ladder, diode) produce harmonics that can alias. Oversample the filter section, and process oversized host blocks in chunks of the prepared size:
 
+> **Corrected 2026-11-18** — the whole host block went to `processSamplesUp()` in one call, and the oversampler was built for one channel at 4x while the stereo buffer and the comment need two channels at 2x. See [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk).
 ```cpp
-juce::dsp::Oversampling<float> oversampler{1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR};
+juce::dsp::Oversampling<float> oversampler{2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true};
+int maxBlock = 512;   // never 0: a processBlock before prepareToPlay must still advance
 
 void prepareToPlay(double sampleRate, int samplesPerBlock) override
 {
-    oversampler.initProcessing((size_t)samplesPerBlock);
+    maxBlock = juce::jmax(1, samplesPerBlock);   // 0 would stall the loop below
+    oversampler.initProcessing((size_t)maxBlock);
+    setLatencySamples((int)std::round(oversampler.getLatencyInSamples()));
 }
 
 void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
 {
     auto block = juce::dsp::AudioBlock<float>(buffer);
-    auto oversampledBlock = oversampler.processSamplesUp(block);
-    // Process at 2x sample rate...
-    oversampler.processSamplesDown(block);
+    const int numSamples = buffer.getNumSamples();   // may exceed maxBlock
+
+    for (int start = 0; start < numSamples; start += maxBlock)
+    {
+        const int n = juce::jmin(maxBlock, numSamples - start);
+        auto sub = block.getSubBlock((size_t)start, (size_t)n);
+        auto oversampledBlock = oversampler.processSamplesUp(sub);
+        // Process at 2x sample rate...
+        oversampler.processSamplesDown(sub);
+    }
 }
 ```
 
@@ -1017,8 +1047,10 @@ void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) over
 ### JUCE Resources
 - `juce::dsp::LadderFilter` for Moog-style ladder filter
 - `juce::dsp::Oscillator` for basic waveform generation
-- `juce::dsp::Oversampling` for nonlinear filter processing
+- `juce::dsp::Oversampling` for nonlinear filter processing; process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk))
 
 ---
 
 *Research document for O-Bass. Covers subtractive synthesis, FM bass, waveshaping, sub-harmonic generation, psychoacoustic bass, and analog bass synth emulation with JUCE implementation.*
+
+As of `658932f8` (2026-11-18), O-Bass 1.8.4 is a bass-enhancer effect (crossover, pitch tracker, harmonic generator; `plugins/O-Bass/Source/DSP/`), not a synthesizer; the synthesis sections of this doc were not built into it.
