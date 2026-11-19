@@ -1,7 +1,7 @@
 ---
 title: "Advanced Glottal Pulse Modeling for O-Formant"
 created: 2026-04-04
-juce_version: "8.0.4"
+juce_version: "8.0.15"
 summary: "Deep technical reference for LF model implementation, anti-aliased glottal synthesis, musical parameter design, creative sound design, and formant-pitch interaction for a playable vocal synthesizer."
 domain: dsp
 type: research
@@ -16,6 +16,9 @@ keywords:
   - wavetable
 stages: [0, 1, 2]
 agents: [dsp, research]
+plugins: [O-Formant]
+status: current
+last_verified: 2026-11-18
 ---
 
 # Advanced Glottal Pulse Modeling for O-Formant
@@ -1068,6 +1071,8 @@ At high F0 (600 Hz): harmonics at 600, 1200, 1800, 2400...   (sparse, formants m
 ---
 
 ## 7. Complete Glottal Source Architecture for O-Formant
+
+This architecture and §6.4's recommendation were written before O-Formant 1.0.0 was built (2026-04). As of 2026-11-18, O-Formant 1.34.3 ships the §1.7 wavetable (128 log-spaced Rd steps x 2048 samples) with 10 mipmap levels, phase-gated aspiration (1.10.0), separate Jitter and Shimmer knobs (1.4.0) and a Spectral Tilt control (1.7.0). It has no source-shape morph, Open Quotient override, subharmonic Growl or formant-to-harmonic tuning; its Singer's Formant control (1.12.0) clusters F3-F5 instead (`plugins/O-Formant/Source/dsp/GlottalTableGenerator.cpp`, grep `128 log-spaced Rd values`).
 
 ### 7.1 Recommended Signal Flow
 
