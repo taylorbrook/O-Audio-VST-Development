@@ -1,8 +1,8 @@
 ---
 title: "Multi-Stage Decay Envelopes for Bell and Metallic Sounds"
 created: 2026-02-02
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Comparison of multi-stage decay envelope implementations across commercial synthesizers including Ableton Collision, Kontakt, Arturia Pigments, AAS Chromaphone, and Modartt Pianoteq for bell and metallic sound design."
 domain: dsp
 type: algorithm
@@ -16,6 +16,8 @@ keywords:
   - modal-synthesis
 stages: [2]
 agents: [dsp]
+plugins: [O-Bells]
+status: current
 ---
 
 # Multi-Stage Decay Envelopes for Bell/Metallic Sounds
@@ -27,6 +29,8 @@ Professional synthesizers implement multi-stage decay for bells and metallic sou
 ---
 
 ## Comparison Table
+
+Products, versions and parameters as of 2026-02 (the research date); not refreshed.
 
 | Synthesizer | Approach | Decay Stages/Modes | Key Decay Parameters | Per-Partial Control | Frequency-Dependent Decay |
 |-------------|----------|-------------------|---------------------|---------------------|---------------------------|
@@ -226,9 +230,13 @@ Current O-Bells (v1.1.1) implements this via:
 - Material decay multipliers: Bronze (1.0x), Steel (1.4x), Glass (2.5x), Crystal (5.0x)
 - Decay Shape parameter: Linear / Exponential / Multi-stage
 
+That list describes O-Bells 1.1.1 (2026-02-02). As of 2026-11-18 (O-Bells 4.9.4): `DECAY_MULTIPLIERS` is unchanged, Decay Shape was removed in 1.2.0 (multi-stage decay is always on), and the Material choice is Bronze, Brass, Steel, Aluminum or Cast Iron (`plugins/O-Bells/Source/PluginProcessor.cpp`, grep `"Cast Iron"`).
+
 ---
 
 ## Recommendations for O-Bells Enhancement
+
+As of 2026-11-18 this is the pre-build list for O-Bells 1.2.0, not a description of what shipped: 1.2.0 (commit `72838520`) added Strike Time, Brilliance, Body Time and Hum Sustain (items 2 and 3), item 1 shipped as a discrete Material choice that sets per-material decay, brightness and inharmonicity, the partial count stays fixed at 8 (item 4 not built), and note-off release is set by Damping, not by a percentage of decay (item 5).
 
 Based on this research, potential improvements:
 
