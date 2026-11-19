@@ -475,6 +475,8 @@ add_subdirectory(anira)
 target_link_libraries(MyPlugin PRIVATE anira::anira)
 ```
 
+This snippet is illustrative and was not compiled: it is a generic submodule setup that no target in this repo configures; the option names and the `anira::anira` target were checked against the anira v2.1.0 `CMakeLists.txt`.
+
 #### Pros
 - Proven real-time safety for the audio callback
 - Backend-agnostic (swap engines without rewriting code)
