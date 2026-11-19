@@ -197,6 +197,67 @@ for d in GWR6_DOCS:
     sha = GWR6_FIX[d]; t0 = blob(sha + "^", d)
     negctl("gwr-06: pre-fix blob of %s (%s^) is detected" % (d, sha), gwr6_a([(d, t0)]) + gwr6_b(d, t0))
 
+# ---------- Ledger (29-30) ----------
+# 29-REVIEW-DISPOSITION.md records every finding of 29-REVIEW.md (WR / IN) and 29-GAPS-REVIEW.md (GWR / GIN).
+# The GSD ledger regenerator parses only CR / BL / WR / IN ids, so a regeneration drops the gap rows: this catches it.
+# Frontmatter entries and table rows are parsed with regular expressions only (no yaml import).
+LEDGER = PH + "/29-REVIEW-DISPOSITION.md"
+LEDGER_IDS = (["WR-%02d" % i for i in range(1, 10)] + ["IN-%02d" % i for i in range(1, 12)]
+              + ["GWR-%02d" % i for i in range(1, 8)] + ["GIN-%02d" % i for i in range(1, 5)])
+LEDGER_FIXED = {"WR-04", "WR-05", "WR-06", "WR-07", "WR-08", "WR-09", "IN-09", "IN-10",
+                "GWR-01", "GWR-02", "GWR-04", "GWR-05", "GWR-06"}
+_sha_ok = {}
+def is_commit(s):
+    if s not in _sha_ok:
+        _sha_ok[s] = subprocess.run(["git", "rev-parse", "--verify", "--quiet", s + "^{commit}"],
+                                    capture_output=True, text=True).returncode == 0
+    return _sha_ok[s]
+def ledger(t):
+    q = []
+    m = re.match(r'---\n(.*?)\n---\n', t, re.S)
+    if not m: return ["no frontmatter"]
+    fm, body = m.group(1), t[m.end():]
+    ents = re.findall(r'(?m)^  - id: (\S+)\n    severity: (\S+)\n    disposition: (\S+)$', fm)
+    fids = [e[0] for e in ents]
+    if len(fids) != 31 or sorted(fids) != sorted(LEDGER_IDS):
+        q.append("frontmatter ids %d, missing %s, extra %s" % (len(fids), sorted(set(LEDGER_IDS) - set(fids)), sorted(set(fids) - set(LEDGER_IDS))))
+    o = re.search(r'(?m)^open: (\d+)$', fm); n = re.search(r'(?m)^total: (\d+)$', fm)
+    if not o or o.group(1) != "0": q.append("open %r" % (o and o.group(1)))
+    if not n or n.group(1) != "31": q.append("total %r" % (n and n.group(1)))
+    rows = re.findall(r'(?m)^\| ([A-Z]+-\d+) \| (\w+) \| (\w+) \| (.*) \|$', body)
+    tids = [r[0] for r in rows]
+    if len(tids) != 31 or sorted(tids) != sorted(LEDGER_IDS):
+        q.append("table ids %d, missing %s, extra %s" % (len(tids), sorted(set(LEDGER_IDS) - set(tids)), sorted(set(tids) - set(LEDGER_IDS))))
+    fd = {e[0]: (e[1], e[2]) for e in ents}
+    td = {r[0]: (r[1], r[2]) for r in rows}
+    for i in sorted(set(fd) & set(td)):
+        if fd[i] != td[i]: q.append("%s frontmatter %s vs table %s" % (i, fd[i], td[i]))
+    for i, (sev, disp) in list(fd.items()) + list(td.items()):
+        if disp == "open": q.append("%s is open" % i)
+    for src, dd in (("frontmatter", fd), ("table", td)):
+        fx = {i for i, (s, dp) in dd.items() if dp == "fixed"}
+        if fx != LEDGER_FIXED: q.append("%s fixed set: missing %s, extra %s" % (src, sorted(LEDGER_FIXED - fx), sorted(fx - LEDGER_FIXED)))
+        other = sorted(i for i, (s, dp) in dd.items() if dp not in ("fixed", "deferred"))
+        if other: q.append("%s neither fixed nor deferred: %s" % (src, other))
+    for i, sev, disp, src in rows:
+        if disp == "fixed":
+            shas = [s for s in re.findall(r'\b[0-9a-f]{7,40}\b', src) if re.search(r'[a-f]', s)]
+            if not any(is_commit(s) for s in shas): q.append("%s fixed without a commit sha (%s)" % (i, shas))
+        if disp == "deferred" and not src.startswith("Phase 33"): q.append("%s deferred without 'Phase 33': %r" % (i, src[:60]))
+    return q
+lt = read(LEDGER)
+print("INFO ledger rows %d" % len(re.findall(r'(?m)^\| [A-Z]+-\d+ \|', lt)))
+case("ledger: 31 findings dispositioned, open 0", ledger(lt))
+# negctls on in-memory copies (the real ledger is never written)
+m_open = lt.replace("  - id: GWR-06\n    severity: warning\n    disposition: fixed\n",
+                    "  - id: GWR-06\n    severity: warning\n    disposition: open\n").replace(
+                    "| GWR-06 | warning | fixed |", "| GWR-06 | warning | open |")
+negctl("ledger: GWR-06 flipped to open in frontmatter and table is detected", ledger(m_open) if m_open != lt else [])
+m_drop = re.sub(r'(?m)^\| GIN-04 \|.*\n', '', re.sub(r'  - id: GIN-04\n(    .*\n){3}', '', lt))
+negctl("ledger: the GIN-04 entry and row removed is detected", ledger(m_drop) if m_drop.count("GIN-04") == 0 else [])
+m_strip = lt.replace("| GWR-03 | warning | deferred | Phase 33: ", "| GWR-03 | warning | deferred | ")
+negctl("ledger: a deferred row's 'Phase 33' prefix stripped is detected", ledger(m_strip) if m_strip != lt else [])
+
 print("PASS" if fails == 0 else "FAILED: %d assertion(s)" % fails)
 sys.exit(1 if fails else 0)
 PY
