@@ -16,9 +16,14 @@ keywords:
   - multi-lane
 stages: [0, 2]
 agents: [dsp, research]
+plugins: [O-Polystutter]
+status: as-built-noted
+stale_reason: "Path B shipped as O-Polystutter 1.0.0 (2026-01-15), now 1.19.1: the envelope-follower and sidechain triggers were removed in 1.3.0, tape degradation became one stage on the summed output, and 1.17.0 made beat-sync triggers sample-accurate."
 ---
 
 # Path B: Multi-Lane Beat Repeater
+
+> **Status: As-built-noted** — Path B shipped as O-Polystutter 1.0.0 (2026-01-15), now 1.19.1: the envelope-follower and sidechain triggers were removed in 1.3.0, tape degradation became one stage on the summed output, and 1.17.0 made beat-sync triggers sample-accurate. See [As built](#as-built).
 
 **Simple Buffer Capture with Polyrhythmic Capabilities**
 
@@ -171,6 +176,7 @@ private:
 
 #### 1.3 Single Repeat Lane
 
+> **Corrected 2026-11-18** — the filter sweep built a new `IIR::Coefficients` object on the audio thread every block; it now assigns `ArrayCoefficients` in place. See [rt-coeffs-make-rt](../juce8-realtime-safety-traps.md#rt-coeffs-make-rt).
 ```cpp
 // RepeatLane.h
 class RepeatLane
@@ -347,14 +353,15 @@ private:
         {
             // High-pass sweep (starts open, closes)
             cutoff = 20.0f + sweepProgress * params.filterSweep * 10000.0f;
-            *filter.state = *juce::dsp::IIR::Coefficients<float>::makeHighPass(
+            // audio thread: a stack array, assigned in place
+            *filter.state = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(
                 sampleRate, cutoff, 0.707f);
         }
         else
         {
             // Low-pass sweep (starts open, closes)
             cutoff = 20000.0f - sweepProgress * std::abs(params.filterSweep) * 19000.0f;
-            *filter.state = *juce::dsp::IIR::Coefficients<float>::makeLowPass(
+            *filter.state = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(
                 sampleRate, cutoff, 0.707f);
         }
 
@@ -449,8 +456,10 @@ public:
         // Get tempo info
         auto tempoInfo = getTempoInfo();
 
-        // Store dry signal
-        dryBuffer.makeCopyOf(buffer);
+        // Store dry signal. Host blocks can be shorter than samplesPerBlock: size both
+        // work buffers to this block without reallocating (prepareToPlay sized them)
+        dryBuffer.makeCopyOf(buffer, true);
+        laneOutputBuffer.setSize(2, buffer.getNumSamples(), false, false, true);
 
         // Clear output for accumulation
         buffer.clear();
@@ -546,6 +555,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 
 #### 3.1 Tape Degradation Simulator
 
+> **Corrected 2026-11-18** — `applyHFRolloff()` built a new `IIR::Coefficients` object on the audio thread for every repeat block; it now assigns `ArrayCoefficients` in place. See [rt-coeffs-make-rt](../juce8-realtime-safety-traps.md#rt-coeffs-make-rt).
 ```cpp
 // TapeDegrader.h
 class TapeDegrader
@@ -654,7 +664,8 @@ private:
 
     void applyHFRolloff(juce::AudioBuffer<float>& buffer, float cutoffHz)
     {
-        *rolloffFilter.state = *juce::dsp::IIR::Coefficients<float>::makeLowPass(
+        // audio thread: a stack array, assigned in place
+        *rolloffFilter.state = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(
             sampleRate, cutoffHz, 0.707f);
 
         juce::dsp::AudioBlock<float> block(buffer);
@@ -1180,3 +1191,23 @@ PolyRepeater/
 6. **Freeze Mode:** Hold current capture indefinitely
 7. **Modulation Matrix:** LFO → any parameter
 8. **Preset Morphing:** Crossfade between two preset states
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `6a27374a`.
+
+Path B shipped as O-Polystutter. Versions come from `plugins/O-Polystutter/CMakeLists.txt` and `plugins/O-Polystutter/CHANGELOG.md`. The plugin is 1.19.1, installed, not published past the newest tag `O-Polystutter-v1.15.0`. The code above is the design, not the shipped source.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Four repeat lanes, per-lane subdivision, decay, pitch, volume (§1.3, §2) | shipped | 1.0.0 (2026-01-15) | each lane also has a 16-step pattern (this doc's Future Enhancement 1) and swing and reverse controls | `plugins/O-Polystutter/Source/DSP/RepeatLane.h` (grep `class RepeatLane`) | none |
+| Beat-sync trigger (`crossedSubdivision`) | shipped differently | 1.17.0 | boundaries fire on the first sample at or after them, and a loop wrap or transport start restarts the count; manual and MIDI triggers also exist | `plugins/O-Polystutter/Source/DSP/TriggerScheduler.h` (grep `class TriggerScheduler`) | none |
+| Envelope-follower trigger (§3.2) | removed | 1.0.0, removed 1.3.0 | graininess and clicks the plugin could not fix; ENV mode and its DSP were removed | `plugins/O-Polystutter/CHANGELOG.md` (grep `ENV (Envelope Trigger) mode`) | none |
+| Sidechain trigger and input bus | removed | 1.0.0, removed 1.3.0 | the sidechain bus is gone; the plugin is stereo in, stereo out | `plugins/O-Polystutter/Source/PluginProcessor.cpp` (grep `withInput("Input"`) | none |
+| Per-lane filter sweep (`applyFilterSweep`) | shipped differently | 1.13.0 fix | the cutoff follows the Filter knob, not the repeat count: negative is a low-pass from 20 kHz down to 200 Hz, positive a high-pass from 20 Hz up to 8 kHz; coefficients are `ArrayCoefficients` assigned in place | `plugins/O-Polystutter/Source/DSP/RepeatLane.cpp` (grep `void RepeatLane::updateFilterCoefficients`) | none |
+| Pitch per repeat ("would need proper pitch shifting") | shipped differently | 1.0.0; random pitch 1.7.0; band-limited reads 1.19.0 | repeats are resampled; pitched-up repeats read a band-limited mipmap of the slice | `plugins/O-Polystutter/Source/DSP/RepeatLane.h` (grep `setPitchRandEnabled`) | none |
+| Tape degradation (§3.1) | shipped differently | 1.0.0 | one stage on the summed output with a bypass, not per repeat; the amount does not grow with the repeat number; rolloff is a 20 kHz to 2 kHz low-pass; hiss and dropout are seeded (1.17.0) | `plugins/O-Polystutter/Source/DSP/TapeDegrader.cpp` (grep `ArrayCoefficients<float>::makeLowPass`) | none |
+| Euclidean patterns per lane | shipped | 1.9.0 | Bjorklund generator per lane | `plugins/O-Polystutter/Source/DSP/RepeatLane.h` (grep `generateEuclideanPattern`) | none |
+| WebView UI (§4) | shipped differently | 1.0.0 | its own layout and design, not this mock-up | `plugins/O-Polystutter/Source/ui/` | none |
