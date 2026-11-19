@@ -9,8 +9,16 @@ keywords:
   - ambisonics
   - granular-synthesis
   - spatialization
+summary: "Compilation (2026-02-07) of academic and open-source work on spatial granular synthesis: ICMC sound diffusion, Ambitools, EmissionControl2, envelopment perception, HOA granular perception, IEM GranularEncoder, SuperCollider, boids, Csound, HRTF convolution, 3D Tune-In and Steam Audio, closing with architecture recommendations. O-GrainScatter shipped one of the recommended routes."
+stages: [0, 2]
+agents: [research, dsp]
+status: as-built-noted
+stale_reason: "Compiled before O-GrainScatter's spatial build; GrainScatter 3.6.0 encodes each of its 64 grains to HOA3 and decodes the bus to binaural with synthetic-head FIR filters, with no speaker output, MagLS decoder, per-grain filter or boids."
+plugins: [O-GrainScatter]
 ---
 # Spatial Granular Synthesis: Academic Research Compilation
+
+> **Status: As-built-noted** — Compiled before O-GrainScatter's spatial build; GrainScatter 3.6.0 encodes each of its 64 grains to HOA3 and decodes the bus to binaural with synthetic-head FIR filters, with no speaker output, MagLS decoder, per-grain filter or boids. See [As built](#as-built).
 
 **Researched:** 2026-02-07
 **Domain:** Per-grain spatial processing, HRTF convolution, Ambisonic granular synthesis, spatial perception
@@ -989,3 +997,21 @@ At 48kHz, 512-sample buffer:
 14. **GPU Parametric HRTF (IEEE 2020):** [IEEE Xplore](https://ieeexplore.ieee.org/document/9028216/)
 15. **NIME 2025 - Per-Grain Parameterisation:** [NIME Proceedings](https://nime.org/proceedings/2025/nime2025_21.pdf)
 16. **Thewolfsound - Fast Convolution:** [WolfSound](https://thewolfsound.com/fast-convolution-fft-based-overlap-add-overlap-save-partitioned/)
+
+## As Built
+
+Verified 2026-11-18 at `73dc027e`.
+
+Rows follow the §15 recommendations. O-GrainScatter 3.6.0 is installed, not published (last tag `O-GrainScatter-v3.0.1`); paths are under `plugins/O-GrainScatter/Source/`. The per-technique detail is in [spatial-audio-per-grain-spatialization](spatial-audio-per-grain-spatialization.md#as-built).
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §15.A Tier 1, per-grain amplitude panning | shipped differently | 3.6.0 | equal-power stereo pan per grain when Spatial Mode is Off; no VBAP or speaker feeds | `dsp/GrainPool.h` (grep `Pan: equal-power`) | none |
+| §15.A Tier 2, HOA3 bus | shipped differently | 3.6.0 | each grain is encoded (not 8-32 parallel streams), 3rd order, 16 channels, summed into one bus | `dsp/SpatialEncoder.h` (grep `kHOA3Channels`) | none |
+| §15.C grain-cloud binaural | shipped differently | 3.6.0 | one binaural decode of the bus, as recommended, but with 128-tap FIR filters from a synthetic spherical-head model, not MagLS-preprocessed measured HRTFs; no per-grain HRTF path | `dsp/BinauralDecoder.h` (grep `direct-form FIR`); `dsp/HRIRData.h` (grep `synthetic spherical head model`) | none |
+| §15.C / §15.A speaker-layout decode | not built | n/a | stereo output bus only | `PluginProcessor.cpp` (grep `withOutput`) | n/a |
+| §15.D distribution modes | shipped differently | 3.6.0 | Scatter mode: azimuth and elevation drawn around a centre within Az. / El. Spread scaled by Spatial Width (closest to the spherical cap); Trajectory mode: Static, Orbital, Spiral, Random per grain. No shell sector, boids or uniform-random sphere mode | `PluginProcessor.cpp` (grep `azSpreadRad * (draw.nextFloat`); `dsp/GrainTrajectory.h` (grep `enum Type`) | none |
+| §15.E per-grain filter (step 3) | not built | n/a | no per-grain bandpass | n/a | n/a |
+| §15.E distance processing (step 6) | shipped differently | 3.6.0 | gain `1 / (1 + 3d)` frozen at spawn; air absorption is one low-pass on the decoded output, not per grain; no near-field ILD | `dsp/GrainPool.h` (grep `kDistanceScale`); `PluginProcessor.cpp` (grep `lpfCutoff = `) | none |
+| Per-grain Doppler | shipped (not in this doc) | 3.6.0 | pitch from angular velocity, 0.5-2x | `PluginProcessor.cpp` (grep `v.dopplerFactor = juce::jlimit`) | none |
+| §15.F computational budget | shipped differently | 3.6.0 | 64 grains at full level (8 spare slots for steal fades), not thousands; measured 1234 ns per output sample in spatial mode at 64 grains, +24 st, 48 kHz (5.9 % of one core), CHANGELOG 3.3.0 | `dsp/GrainPool.h` (grep `MaxVoices = 64`); `plugins/O-GrainScatter/CHANGELOG.md` (grep `1234 ns spatial`) | none |
