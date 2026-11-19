@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-22-PLAN.md
-last_updated: "2026-11-19T03:48:27.229Z"
+stopped_at: Completed 29-23-PLAN.md
+last_updated: "2026-11-19T03:53:44.618Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: ef4e606375ec2fb736a7093a0612344dcb34540e
+state_head: def069396772e931512fecf4a599be9af16726e7
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 44
+  completed_plans: 45
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 23 of 24
+Plan: 24 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -144,6 +144,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P20 | 11 min | 3 tasks | 7 files |
 | Phase 29 P21 | 8min | 3 tasks | 7 files |
 | Phase 29 P22 | 8min | 3 tasks | 6 files |
+| Phase 29 P23 | 3min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -281,6 +282,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-22: grain-engine is 1.1.0 with eight plugin-CMake consumers, not v1.0.0 with O-ReverseDelay only as the audit said; granular-synthesis-2026-update As Built follows the CMake grep and source (D-23), and module.yaml used_by (5 of 8) is registry drift
 - [Phase 29]: 29-22: granular-synthesis-2026-update is as-built-noted, not stale: its techniques stand, and one As Built row per §2.2 item names the fixing plugin version and a CHANGELOG grep token; only the O-Texture sample-rate item is open
 - [Phase 29]: 29-22: three non-compiling JUCE fences in two current docs (state-of-the-art channel layout, generative FFT and event queue) fixed in place with a plain Corrected sentence and type-checked at 8.0.15; originals kept as negative controls in the scratch harness
+- [Phase 29]: 29-23: market snapshot as-of month comes from each doc's own research-date line; created: stays the first-commit date (O-Reed / O-Wind researched 2026-04-04, first committed 2026-04-08)
+- [Phase 29]: 29-23: plugins: and a shipped-version As Built line only for market docs about a suite plugin (O-Detune, O-Bowed, O-Formant, O-Reed, O-Wind, O-Gain); serum-2, concatenative-synthesis-market and ml-ai name none
 
 ### Pending Todos
 
@@ -393,8 +396,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T03:48:27.026Z
-Stopped at: Completed 29-22-PLAN.md
+Last session: 2026-11-19T03:53:44.426Z
+Stopped at: Completed 29-23-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
