@@ -10,9 +10,16 @@ keywords:
   - staleness-detection
   - domain-coverage
   - living-reference
+summary: "Snapshot of the 2026-03-07 research coverage audit: domain coverage matrix, plugin-to-doc mapping for 23 plugins, the ten gap-fill docs of Plan 20-03 and a deprecated-API staleness scan. Not refreshed; Phase 33 regenerates it."
+stages: [0]
+agents: [research]
+status: snapshot
+stale_reason: "Corpus audit as of 2026-03-07: it covers 23 plugins and 63 docs; 49 plugins exist today, and Phase 33 regenerates this file with a script."
 ---
 
 # Research Coverage Audit
+
+> **Status: Snapshot** — Corpus audit as of 2026-03-07: it covers 23 plugins and 63 docs; 49 plugins exist today, and Phase 33 regenerates this file with a script. See [As built](#as-built).
 
 A living reference of research documentation coverage across all domains and plugin techniques. Identifies gaps where existing plugins lack corresponding research docs, and flags stale documents referencing deprecated APIs.
 
@@ -120,10 +127,10 @@ Documents flagged with `status: stale` in their frontmatter due to deprecated AP
 
 | Document | Deprecated Pattern | Details |
 |----------|--------------------|---------|
-| fft-artifact-prevention.md | `getLatencySamples() const override` | Non-virtual in JUCE 8; should use `setLatencySamples()` in `prepareToPlay()` instead |
-| fft-processing-best-practices.md | `getLatencySamples() override` | Non-virtual in JUCE 8; should use `setLatencySamples()` in `prepareToPlay()` instead |
-| spectral-sequencer-research.md | `getLatencySamples() const override` | Non-virtual in JUCE 8; should use `setLatencySamples()` in `prepareToPlay()` instead |
-| delay-effects-comprehensive-guide.md | `getLatencySamples() const override` | Non-virtual in JUCE 8; should use `setLatencySamples()` in `prepareToPlay()` instead |
+| fft-artifact-prevention.md | [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override) | Non-virtual in JUCE 8; should use `setLatencySamples()` in `prepareToPlay()` instead |
+| fft-processing-best-practices.md | [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override) | Non-virtual in JUCE 8; should use `setLatencySamples()` in `prepareToPlay()` instead |
+| spectral-sequencer-research.md | [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override) | Non-virtual in JUCE 8; should use `setLatencySamples()` in `prepareToPlay()` instead |
+| delay-effects-comprehensive-guide.md | [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override) | Non-virtual in JUCE 8; should use `setLatencySamples()` in `prepareToPlay()` instead |
 
 ### Staleness Scan Summary
 
@@ -218,3 +225,15 @@ All 10 identified gaps are approved for research doc creation in Plan 20-03:
 ---
 
 *Living document. Updated: 2026-03-07 (Plan 20-03 complete -- all gaps filled, user verified). Re-audit when plugins are added or research docs are created.*
+
+## As Built
+
+Verified 2026-11-18 at `17a33db8`.
+
+Snapshot of 2026-03-07; not refreshed. Phase 33 (LINT-05) replaces it with a generated coverage report.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Plugins audited | changed | n/a | 23 plugins audited on 2026-03-07; `PLUGINS.md` lists 49 today, so 26 are unaudited | `PLUGINS.md` | Phase 33 LINT-05 |
+| O-Lyrica row (§2, §3, §5) | wrong at the time | n/a | O-Lyrica is a physical-modelling harp (`PLUGINS.md` on 2026-03-07 and today); the vocal / formant plugin is O-Formant, created after this audit | `PLUGINS.md` (grep `O-Formant`) | Phase 33 regeneration |
+| Stale Documents table (§4) | changed | n/a | its latency cells now link the hub entry instead of quoting the wrong signature; the research lint rule `latency-override` tracks the four docs | `research/juce8-realtime-safety-traps.md` (anchor `rt-latency-override`) | none |
