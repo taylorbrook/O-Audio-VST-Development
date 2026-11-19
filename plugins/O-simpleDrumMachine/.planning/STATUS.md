@@ -2,7 +2,7 @@
 plugin: O-simpleDrumMachine
 stage: 1
 status: in_progress
-gsd_phase: discuss_complete
+gsd_phase: research_complete
 last_updated: 2026-11-19
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_research_stage_1
+next_action: plugin_plan_stage_1
 next_stage: 1
 ready_for_implementation: true
 parameter_spec_final: true
@@ -50,6 +50,14 @@ Progress: [##..................] 10%
 - CONTEXT: `plugins/O-simpleDrumMachine/.planning/stages/1-foundation/CONTEXT.md`
 - FUNC-06 reworded in REQUIREMENTS.md (embedded-data-absent + path-gone → Missing; moved file plays from embed). Resolves parameter-spec Flag 1.
 - Stage 1 editor: static v1 UI served from Source/ui, no relays (relays in 3.1).
+
+## Stage 1 (Foundation) — research complete 2026-11-19
+
+- RESEARCH: `plugins/O-simpleDrumMachine/.planning/stages/1-foundation/RESEARCH.md`
+- AU code `OsDm` (unique; dev auval: `auval -v aumu OsDm OuDv`)
+- webview-drop-streaming CMake + JS needed in Stage 1 (page imports it); webview-relay-manager not recommended
+- Placeholder file for `_Samples` binary-data target; plain `cmake -S . -B build` reconfigure
+- OPEN: UI child keys — spec uses `selectedPad` + `uiLanguage` (tips in localStorage) vs CONTEXT `tipsEnabled`/`language`; recommendation follows spec, needs user OK
 
 ## Next Steps
 
