@@ -16,9 +16,14 @@ keywords:
   - drawable-envelope
 stages: [0, 2]
 agents: [dsp, research]
+plugins: [O-Tapestop]
+status: as-built-noted
+stale_reason: "Path C was never built as its own plugin; only its drawable envelope (point model, curve law, editor) shipped, made bipolar, as O-Tapestop 1.0.0's Scratch mode (now 1.7.3). Multiband, harmonic locking, physics and motion recording were never built."
 ---
 
 # Path C: Playhead Modulator (TimeShaper Style)
+
+> **Status: As-built-noted** — Path C was never built as its own plugin; only its drawable envelope (point model, curve law, editor) shipped, made bipolar, as O-Tapestop 1.0.0's Scratch mode (now 1.7.3). Multiband, harmonic locking, physics and motion recording were never built. See [As built](#as-built).
 
 **Drawable Envelope Controls Playback Position**
 
@@ -814,6 +819,7 @@ class EnvelopeEditor {
 
 #### 3.1 Band Splitter
 
+> **Corrected 2026-11-18** — `updateFilters()` built four new `IIR::Coefficients` objects, and `setSettings()` runs it whenever the crossovers move, which during playback is the audio thread; it now assigns `ArrayCoefficients` in place. See [rt-coeffs-make-rt](../juce8-realtime-safety-traps.md#rt-coeffs-make-rt).
 ```cpp
 // BandSplitter.h
 class BandSplitter
@@ -850,16 +856,22 @@ public:
 
     void updateFilters()
     {
-        // Linkwitz-Riley crossover (flat summed response)
-        *lowFilter.state = *juce::dsp::IIR::Coefficients<float>::makeLowPass(
+        // Audio thread (call setSettings() from processBlock, never while split() runs):
+        // a stack array, assigned in place.
+        // Single 2nd-order Butterworth sections, not a Linkwitz-Riley crossover: the summed
+        // bands are not flat and notch at each crossover. For a flat sum use one
+        // juce::dsp::LinkwitzRileyFilter per crossover.
+        using ArrayCoeffs = juce::dsp::IIR::ArrayCoefficients<float>;
+
+        *lowFilter.state = ArrayCoeffs::makeLowPass(
             sampleRate, settings.lowCrossover, 0.707f);
 
-        *midLowCut.state = *juce::dsp::IIR::Coefficients<float>::makeHighPass(
+        *midLowCut.state = ArrayCoeffs::makeHighPass(
             sampleRate, settings.lowCrossover, 0.707f);
-        *midHighCut.state = *juce::dsp::IIR::Coefficients<float>::makeLowPass(
+        *midHighCut.state = ArrayCoeffs::makeLowPass(
             sampleRate, settings.highCrossover, 0.707f);
 
-        *highFilter.state = *juce::dsp::IIR::Coefficients<float>::makeHighPass(
+        *highFilter.state = ArrayCoeffs::makeHighPass(
             sampleRate, settings.highCrossover, 0.707f);
     }
 
@@ -868,10 +880,10 @@ public:
                juce::AudioBuffer<float>& mid,
                juce::AudioBuffer<float>& high)
     {
-        // Copy input to all bands
-        low.makeCopyOf(input);
-        mid.makeCopyOf(input);
-        high.makeCopyOf(input);
+        // Copy input to all bands (true: a shorter host block resizes without reallocating)
+        low.makeCopyOf(input, true);
+        mid.makeCopyOf(input, true);
+        high.makeCopyOf(input, true);
 
         // Apply filters
         juce::dsp::AudioBlock<float> lowBlock(low);
@@ -1791,3 +1803,21 @@ SpectralTimeShaper/
 6. **AI Curve Generation:** "Generate build-up" or "Generate breakdown"
 7. **Spectral Display:** Show frequency content of each band
 8. **Freeze Frame:** Capture and hold specific moment
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `22bfb471`.
+
+No Path C plugin exists. O-Tapestop took its drawable envelope for Scratch mode. Versions come from `plugins/O-Tapestop/CMakeLists.txt` and `plugins/O-Tapestop/CHANGELOG.md`. O-Tapestop is 1.7.3, installed, not published past the newest tag `O-Tapestop-v1.7.1`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Envelope point model and curve law (§2.1 `getValueAt`) | shipped differently | O-Tapestop 1.0.0 (2026-08-15) | the y axis is bipolar: speed r = 2·y, reverse below 0; 2 to 64 points; the per-segment curve law is ported unchanged | `plugins/O-Tapestop/Source/dsp/ScratchEnvelope.h` (grep `ported VERBATIM from Path C`) | none |
+| Envelope editor (§2.2) | shipped differently | O-Tapestop 1.0.0 | DPR-aware canvas, bipolar axis with a labelled 1× line, per-segment curve handles | `plugins/O-Tapestop/Source/ui/public/js/envelope_editor.js` (grep `Adapted from Path C`) | none |
+| Envelope-driven time engine (§1) | shipped differently | O-Tapestop 1.0.0 | the curve sets tape speed for a varispeed transport over one pass; it is not a playhead offset into a rolling buffer | `plugins/O-Tapestop/Source/dsp/TapestopTransport.h` (grep `ScratchPass`) | none |
+| Multiband processing (§3) | never built | n/a | none as of 2026-11-18 | n/a | n/a |
+| Harmonic locking (§4) | never built | n/a | none as of 2026-11-18 | n/a | n/a |
+| Physics-based envelope (§5) | never built | n/a | none as of 2026-11-18 | n/a | n/a |
+| Motion recording (§5.2) | never built | n/a | none as of 2026-11-18 | n/a | n/a |
