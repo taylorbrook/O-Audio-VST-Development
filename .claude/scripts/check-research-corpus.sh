@@ -335,7 +335,10 @@ PY
                 mutate "$t/$GENERATOR" ;;
         S6) MUT_OLD='if index_unchanged(' MUT_NEW='if False and index_unchanged(' \
                 mutate "$t/$GENERATOR" ;;
-        S7) MUT_OLD='doc.get("stages", [])' MUT_NEW='doc["stages"]' \
+        S7) # optional field read without a default. The stimulus is corpus data:
+            # it needs an indexed doc without 'plugins' (39 of 104 at 29-24).
+            # The earlier 'stages' token went vacuous once Phase 29 gave every doc stages.
+            MUT_OLD='for p in doc.get("plugins", [])}' MUT_NEW='for p in doc["plugins"]}' \
                 mutate "$t/.claude/scripts/discover-resources.py" ;;
         S8) MUT_OLD='STATUS_EXCLUDE = frozenset({"needs-fix", "superseded"})' MUT_NEW='STATUS_EXCLUDE = frozenset()' \
                 mutate "$t/.claude/scripts/discover-resources.py" ;;
