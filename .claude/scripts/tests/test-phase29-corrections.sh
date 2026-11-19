@@ -393,6 +393,31 @@ def g_g2cr01(t):
     p, q1 = member(g, "void prepare("); q += q1
     if not q1 and "smoothedGain = 1.0f;" not in p: q.append("GainSmoother::prepare lacks 'smoothedGain = 1.0f;'")
     return q
+def in_order(region, where, steps):
+    """each step's first line in region comes before the next step's; a missing step is a problem"""
+    def first(s):
+        for i, l in enumerate(region.split("\n")):
+            if s in l: return i
+        return -1
+    at = [(s, first(s)) for s in steps]
+    q = ["%s lacks %r" % (where, s) for s, i in at if i < 0]
+    if not q:
+        q = ["%s: %r (line %d) not before %r (line %d)" % (where, a, i, b, j) for (a, i), (b, j) in zip(at, at[1:]) if not i < j]
+    return q
+def g_g2wr03(t):
+    r, q = fence_with(t, "void BinauralAmbisonicsDecoder::prepareToPlay")
+    if not q: q += in_order(r, "prepareToPlay", ("if (samplesPerBlock <= 0)", "blockSize = 0;", "return;", "fftSize = "))
+    r, q1 = fence_with(t, "void BinauralAmbisonicsDecoder::processBlock"); q += q1
+    if not q1: q += in_order(r, "processBlock", ("if (blockSize == 0)", "buffer.clear();", "jassert (buffer.getNumSamples() == blockSize);", "fft->"))
+    return q
+def drop_block(text, token):
+    """text without the lines from the one line containing token through the next line that is exactly four spaces and '}'"""
+    lines = text.split("\n")
+    st = [i for i, l in enumerate(lines) if token in l]
+    if len(st) != 1: return text
+    for j in range(st[0], len(lines)):
+        if lines[j] == "    }": return "\n".join(lines[:st[0]] + lines[j + 1:])
+    return text
 GAP = [
  ("WR-04 BBDDelay sizes its delay line once (setMaximumDelayInSamples)", D_DELAY, "8c7d60c9", g_wr04),
  ("WR-05 TapeDelay advances its LFOs once per frame and has process()", D_DELAY, "1869415e", g_wr05),
@@ -407,6 +432,7 @@ GAP = [
  ("GWR-02 binaural block size clamped to at least 1", D_BIN, "2f2e7f6b", g_gwr02),
  ("GWR-05 binaural overlap-save history assigned on prepareToPlay", D_BIN, "2f2e7f6b", g_gwr05),
  ("G2CR-01 RMSDetector and GainSmoother reset on every prepare; RMS sum a double clamped at 0", D_DYN, "6a1487bd26d512c872ae919e25d69d9f2fc556b6", g_g2cr01),
+ ("G2WR-03 binaural decoder stays unprepared on a non-positive block size", D_BIN, "2cfe194757670b6190be672d3fbd6e680e2f57a5", g_g2wr03),
 ]
 print("INFO gap fix-text assertions: %d" % len(GAP))
 if not JUCE_OK: print("INFO WR-08 JUCE path check skipped: ~/JUCE/modules absent")
@@ -429,6 +455,13 @@ for name, m in (
         "        smoothedGain = 1.0f;   // no stale gain reduction across a second prepare()\n", "", 1)),
 ):
     negctl("g2cr-01: partial revert %s is detected" % name, g_g2cr01(m) if m != t_dyn else [])
+t_bin = read(D_BIN)
+for name, m in (
+    ("(processBlock early return removed)", drop_block(t_bin, "if (blockSize == 0)")),
+    ("(prepareToPlay guard removed)", drop_block(t_bin, "if (samplesPerBlock <= 0)")),
+    ("(guard leaves blockSize 1)", t_bin.replace("\n        blockSize = 0;", "\n        blockSize = 1;", 1)),
+):
+    negctl("g2wr-03: partial revert %s is detected" % name, g_g2wr03(m) if m != t_bin else [])
 
 print("PASS" if fails == 0 else "FAILED: %d assertion(s)" % fails)
 sys.exit(1 if fails else 0)
