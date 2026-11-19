@@ -618,7 +618,7 @@ public:
     void prepare(double sampleRate, float lookAheadMs)
     {
         delaySamples = juce::jmax(1, static_cast<int>(lookAheadMs * 0.001f * sampleRate));  // the ring keeps at least one slot
-        delayLine.resize(delaySamples, 0.0f);
+        delayLine.assign((size_t) delaySamples, 0.0f);   // size AND clear: prepare() can run more than once
         writePos = 0;
     }
 
@@ -666,6 +666,8 @@ private:
 **Note:** In JUCE 8, `getLatencySamples()` is non-virtual. Use `setLatencySamples()` in `prepareToPlay()` to report look-ahead latency to the host.
 
 Corrected 2026-11-19: a look-ahead under one sample (0 ms included) left the ring empty, so `process()` read an empty vector and took a modulo by zero. `prepare()` now keeps one slot, so a 0 ms setting reports and applies one sample of look-ahead. The class was compiled against JUCE 8.0.15 and run with a stub detector and gain computer (0 dB): at 48 kHz a 0 ms setting reports 1 sample and returns an impulse at sample 1, and a 5 ms setting still reports 240 samples and returns it at sample 240.
+
+Corrected 2026-11-19: `prepare()` resized the ring, which keeps the old samples, so a second `prepare()` (hosts call it again on a sample-rate change or before an offline bounce) played the previous run's last samples out first. It now uses `assign`, which sizes and clears. Compiled against JUCE 8.0.15 and run with the same stub detector and gain computer: after 1000 samples of 0.5 and a second 5 ms prepare at 48 kHz, the first 240 outputs for silent input are 0 (the old class returned 0.5), a second prepare at 2 ms gives 96 zero outputs, and a single prepare still reports 1 sample at 0 ms and 240 at 5 ms.
 
 ### 9.2 Look-Ahead Attack Shaping
 
@@ -1037,12 +1039,12 @@ public:
         sr = sampleRate;
         updateCoefficients();
 
-        if (params.lookAheadMs > 0.0f)
-        {
-            int delaySamples = static_cast<int>(params.lookAheadMs * 0.001 * sr);
-            delayBuffer.resize(delaySamples, 0.0f);
-            delayWritePos = 0;
-        }
+        // 0 ms (look-ahead off) leaves the ring empty, so processSample() bypasses it;
+        // assign() sizes AND clears, because prepare() can run more than once
+        const int delaySamples = params.lookAheadMs > 0.0f
+            ? static_cast<int>(params.lookAheadMs * 0.001 * sr) : 0;
+        delayBuffer.assign((size_t) delaySamples, 0.0f);
+        delayWritePos = 0;
 
         gainSmoother.prepare(sampleRate);
     }
@@ -1133,6 +1135,8 @@ private:
     }
 };
 ```
+
+Corrected 2026-11-19: `prepare()` resized the look-ahead ring, which keeps the old samples, so a second `prepare()` played the previous run's last samples out first; and turning look-ahead back to 0 ms left the old ring in place, so the audio stayed delayed. `prepare()` now always assigns the ring: empty at 0 ms, sized and cleared otherwise. Compiled against JUCE 8.0.15 and run with stub detectors and smoother (unity gain at the test level): after 1000 samples of 0.01 and a second 5 ms prepare at 48 kHz, the first 240 outputs for silent input are 0 (the old class returned 0.01); after a 5 ms run and a 0 ms prepare an impulse comes out at sample 0 (the old class delayed it by 240); and a fresh 5 ms prepare still delays it by 240.
 
 ### 14.2 Gain Reduction Metering
 
