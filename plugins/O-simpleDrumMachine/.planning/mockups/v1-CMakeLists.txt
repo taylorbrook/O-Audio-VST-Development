@@ -1,0 +1,63 @@
+# O-simpleDrumMachine — WebView UI CMake SNIPPET (mockup v1)
+#
+# NOT a standalone CMakeLists. gui-agent merges these blocks into
+# plugins/O-simpleDrumMachine/CMakeLists.txt in Stage 3. Stage 1 (Foundation)
+# should already have set, inside the plugin target declaration:
+#     IS_SYNTH TRUE, NEEDS_MIDI_INPUT TRUE, NEEDS_WEB_BROWSER TRUE,
+#     NEEDS_WEBVIEW2 TRUE, EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+# and include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake) at the top.
+#
+# (This header deliberately never spells the JUCE plugin-target macro followed
+# by a parenthesis: resolve-target.sh greps for it, comments included —
+# MEMORY pattern_resolve_target_matches_juce_add_plugin_in_comment.)
+
+# ── Shared modules ───────────────────────────────────────────────────────────
+# webview-drop-streaming 1.0.0: header-only SessionManager (C++ include path)
+# and webview-drop-streaming.js copied to Source/ui/public/modules/ at
+# configure time. MUST come BEFORE the juce_add_binary_data that lists the JS.
+ouaricon_add_module(O-simpleDrumMachine webview-drop-streaming)
+
+# webview-relay-manager 1.0.0 is listed by ARCHITECTURE for its destruction-
+# order pattern only. The v1 editor uses the manual relays → SessionManager →
+# WebView → attachments order, so adding the module is optional:
+# ouaricon_add_module(O-simpleDrumMachine webview-relay-manager)
+
+# ── WebView UI resources ─────────────────────────────────────────────────────
+# Distinct NAMESPACE *and* HEADER_NAME (UIBinaryData): the factory kit's FLACs
+# use NAMESPACE BinaryData, and two targets in one namespace redefine
+# getNamedResource (duplicate-symbol link error).
+juce_add_binary_data(O-simpleDrumMachine_UIResources
+    NAMESPACE UIBinaryData
+    HEADER_NAME UIBinaryData.h
+    SOURCES
+        # index.html is mockups/v1-ui.html; js/i18n.js is mockups/v1-i18n.js
+        # (check-i18n [8]: i18n.js must be embedded AND served).
+        Source/ui/public/index.html
+        Source/ui/public/js/i18n.js
+        Source/ui/public/js/juce/index.js
+        Source/ui/public/js/juce/check_native_interop.js
+        # Configure-time copy from the module (gitignored).
+        Source/ui/public/modules/webview-drop-streaming.js
+        # Shared EB Garamond face (modules/ui/eb-garamond 1.0.0).
+        # Symbols: ebgaramond_css, EBGaramond{Regular,Italic,Bold}_woff2.
+        ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/css/eb-garamond.css
+        ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
+        ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
+        ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+)
+
+target_link_libraries(O-simpleDrumMachine
+    PRIVATE
+        O-simpleDrumMachine_UIResources
+        # WebBrowserComponent (already in the Stage 1 list; keep it).
+        juce::juce_gui_extra
+)
+
+# ── WebView compile definitions ──────────────────────────────────────────────
+# BOTH Windows WebView2 flags are required or the WebView silently blanks.
+target_compile_definitions(O-simpleDrumMachine
+    PUBLIC
+        JUCE_WEB_BROWSER=1
+        JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+        JUCE_USE_CURL=0
+)

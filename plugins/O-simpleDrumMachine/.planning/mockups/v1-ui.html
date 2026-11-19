@@ -1,0 +1,2783 @@
+<!DOCTYPE html>
+<!--
+   This file is part of O-simpleDrumMachine, an Ouaricon Audio plugin.
+   Copyright (C) 2026  Ouaricon Audio
+
+   SPDX-License-Identifier: AGPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU Affero General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU Affero General Public License for more details.
+
+   You should have received a copy of the GNU Affero General Public License
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+   O-simpleDrumMachine: production WebView page (mockup v1, finalized).
+   Copied to Source/ui/public/index.html in Stage 3. 1060 x 640, fixed.
+
+   ONE file: inline style + one inline module controller. The only sibling
+   modules are js/i18n.js (copy table), js/juce/index.js (JUCE frontend) and
+   js/modules/webview-drop-streaming.js (shared module, base64 primitive).
+
+   193 parameters. The 12 editor controls REBIND to the selected pad's
+   padN_* relay states; nothing proxies a "selected pad" parameter
+   (ARCHITECTURE section 10). Ranges, skews and defaults come only from
+   the C++ NormalisableRange via the relay properties and getParameterDefaults.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>O-simpleDrumMachine</title>
+<link rel="stylesheet" href="css/eb-garamond.css">
+<style>
+:root {
+    /* Paper + ink (ouaricon-naturalist-001, as O-ReverseDelay ships it) */
+    --bg-paper-light: #FAF0E6;
+    --bg-paper:       #F5E6D3;
+    --bg-paper-mid:   #EBD9C7;
+    --brown-border:   #8B7355;   /* borders and decoration only */
+    --brown-frame:    #5C4033;
+    --brown-text:     #3C2F2F;   /* all text */
+    --green-light:    #8BA870;
+    --green-mid:      #6B8E4E;
+    --green-dark:     #3C5C1A;
+    --green-darkest:  #2C3E10;
+    --shadow-medium:  rgba(0, 0, 0, 0.25);
+    --text-emboss:    rgba(255, 255, 255, 0.5);
+
+    /* Knob (Family A seed cross-section) */
+    --knob-ring:    #C9A27B;
+    --knob-seg-1:   #F5DEB3;
+    --knob-seg-2:   #E8D5B7;
+    --knob-divider: #8B7355;
+    --knob-core:    #FFF8DC;
+    --knob-border:  #8B7355;
+
+    /* Buttons */
+    --btn-default:       rgba(139, 168, 112, 0.3);
+    --btn-active:        rgba(107, 142, 35, 0.6);
+    --btn-border:        #3C5C1A;
+    --btn-border-active: #2C3E10;
+
+    /* AA text inks (v1-ui.yaml colors), full opacity */
+    --text-walnut-mid: #715D45;   /* 5.11 paper, 5.33 plate, 4.93 pad foot */
+    --text-sage-mid:   #4E6839;   /* 5.31 on the group plate */
+    --leaf-fill:       #4E6839;   /* sage FILL under paper text (5.10) */
+    --text-amber:      #7F5410;   /* missing / truncated badges */
+
+    /* Ink well (waveform) */
+    --well-top:    #2a2118;
+    --well-bottom: #1c160f;
+    --well-ink:    #CBB690;       /* 8.57 on the well */
+    --start-gold:  #D9AE3F;
+    --env-green:   #A9CC7E;
+
+    /* The CJK tail goes BEFORE the generic (zh-Hans needs it). */
+    --serif: 'EB Garamond', Georgia, 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+    --symbol-font: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols2', 'Arial Unicode MS', serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+    width: 1060px;              /* FIXED: v1-ui.yaml window, ui-design-rules.md Rule 4 */
+    height: 640px;
+    position: relative;
+    font-family: var(--serif);
+    color: var(--brown-text);
+    background:
+        radial-gradient(circle at 28% 18%, var(--bg-paper-light), transparent 62%),
+        repeating-linear-gradient(0deg, rgba(92, 64, 51, 0.015) 0, rgba(92, 64, 51, 0.015) 1px, transparent 1px, transparent 3px),
+        var(--bg-paper);
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: default;
+}
+
+input[type="text"] { -webkit-user-select: text; user-select: text; cursor: text; }
+
+.frame {
+    position: relative;
+    width: 1060px;
+    height: 640px;
+    padding: 14px 24px 16px;
+    display: flex;
+    flex-direction: column;
+    border: 3px solid var(--brown-frame);
+    border-image: linear-gradient(160deg, #6b5340, #5C4033) 1;
+    overflow: hidden;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.header {
+    flex: 0 0 50px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(139, 115, 85, 0.4);
+    padding-bottom: 6px;
+}
+.title {
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: 3px;
+    color: var(--brown-frame);
+    text-shadow: 1px 1px 2px var(--text-emboss);
+    white-space: nowrap;
+    line-height: 1.05;
+}
+.title-accent { color: var(--green-mid); font-style: italic; }   /* 26 px large text, 3.06:1 */
+.subtitle {
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--text-walnut-mid);
+    margin-top: 3px;
+    white-space: nowrap;
+    line-height: 1.1;
+}
+.header-right { display: flex; align-items: center; gap: 18px; }
+
+.midi-in {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 36px;
+    padding: 0 12px 0 10px;
+    border: 1px solid rgba(139, 115, 85, 0.45);
+    border-radius: 5px;
+    background: rgba(250, 240, 230, 0.55);
+    min-width: 158px;
+}
+.midi-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(139, 115, 85, 0.25);
+    box-shadow: inset 0 0 0 1px rgba(92, 64, 51, 0.35);
+    flex: 0 0 auto;
+}
+.midi-dot.lit  { background: var(--green-mid); box-shadow: 0 0 6px rgba(107, 142, 78, 0.8); }
+.midi-dot.fade { transition: background 0.4s ease, box-shadow 0.4s ease; }
+.midi-text { display: flex; flex-direction: column; line-height: 1.1; width: 117px; }   /* pinned: fr is widest */
+.midi-label { font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-walnut-mid); }
+.midi-value { font-size: 13px; color: var(--brown-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.master-cell { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+.master-text { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.master-text .knob-label { margin-top: 0; }
+.master-text .knob-value { margin-top: 2px; min-width: 52px; text-align: right; }
+
+/* Settings popover (O-ReverseDelay shape; inline cluster, not absolute) */
+.settings-cluster { position: relative; display: flex; align-items: center; }
+.gear-btn {
+    font-family: var(--symbol-font);
+    font-size: 12px; line-height: 1;
+    width: 21px; height: 21px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--brown-text);
+    background: var(--bg-paper-light);
+    border: 1px solid var(--brown-border);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.gear-btn:hover { background: var(--green-light); color: #1f2b08; transform: translateY(-1px); }
+.gear-btn[aria-expanded="true"] { background: var(--leaf-fill); color: #f5f0e6; border-color: var(--green-darkest); }
+.gear-btn:focus-visible { outline: 2px dotted var(--green-mid); outline-offset: 2px; }
+.settings-popover {
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
+    width: 236px; padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 7px;
+    background: var(--bg-paper-light);
+    border: 1px solid var(--brown-border);
+    border-radius: 5px;
+    box-shadow: 0 6px 18px var(--shadow-medium);
+}
+.settings-popover[hidden] { display: none; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings-label { font-size: 11px; letter-spacing: 0.5px; color: var(--brown-text); line-height: 1.1; }
+.settings-select, .settings-toggle {
+    width: 104px; height: 24px; font-family: inherit; font-size: 11px;
+    color: var(--brown-text); background: var(--bg-paper-light);
+    border: 1px solid var(--brown-border); border-radius: 4px; cursor: pointer;
+}
+.settings-toggle {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--green-darkest); background: var(--btn-default); border-color: var(--btn-border);
+}
+.settings-toggle[aria-pressed="true"] { background: var(--btn-active); border-color: var(--btn-border-active); color: #1f2b08; }
+.settings-select:focus-visible, .settings-toggle:focus-visible { outline: 2px dotted var(--green-mid); outline-offset: 2px; }
+
+/* ── Body ───────────────────────────────────────────────────────────────── */
+.body { flex: 1 1 auto; min-height: 0; display: flex; gap: 24px; padding-top: 12px; }
+
+.col-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--text-walnut-mid);
+    line-height: 1.2;
+    height: 14px;
+    white-space: nowrap;
+    display: flex;
+    justify-content: space-between;
+}
+.col-label > span:first-child { flex: 1 1 0; min-width: 0; }     /* boxes fixed by layout, not by language */
+.col-label > span:last-child  { flex: 0 0 110px; text-align: right; }
+.col-label .hint { text-transform: none; letter-spacing: 0.3px; font-style: italic; color: var(--text-sage-mid); font-size: 10.5px; }
+
+/* ── Pads ───────────────────────────────────────────────────────────────── */
+.pads-col { flex: 0 0 456px; width: 456px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.pad-grid { display: grid; grid-template-columns: repeat(4, 108px); grid-auto-rows: 108px; gap: 8px; }
+
+.pad {
+    position: relative;
+    border-radius: 7px;
+    border: 1px solid var(--brown-border);
+    background: linear-gradient(180deg, #FBF3E8 0%, #F6EAD9 55%, #F2E2CD 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.7),
+        inset 0 -3px 0 rgba(92, 64, 51, 0.08),
+        1px 2px 4px rgba(60, 47, 47, 0.14);
+    padding: 7px 8px 7px;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.pad:hover  { transform: translateY(-1px); border-color: var(--brown-frame); }
+.pad:active { transform: translateY(0) scale(0.985); }
+.pad:focus-visible { outline: 2px solid var(--green-mid); outline-offset: 2px; }
+
+/* Note-on flash: ink fill under the text, opacity = 0.10 + 0.55 * vel/127 */
+.pad-flash {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 55%, #3C2F2F 0%, #4a3a2c 70%, #5C4033 100%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+.pad-flash.fading { transition: opacity 150ms linear; }
+.pad > *:not(.pad-flash):not(.pad-drop) { position: relative; z-index: 1; }
+
+.pad-top { display: flex; align-items: baseline; justify-content: space-between; height: 16px; }
+.pad-note { white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; }
+.pad-note .num { font-size: 14px; color: var(--brown-text); letter-spacing: 0.3px; }
+.pad-note .nm  { font-size: 10.5px; color: var(--text-walnut-mid); letter-spacing: 0.4px; }
+.choke-chip {
+    font-family: var(--symbol-font);
+    font-size: 9.5px; line-height: 1; letter-spacing: 0.6px;
+    color: var(--text-sage-mid);
+    background: var(--bg-paper-light);
+    border: 1px solid var(--green-mid);
+    border-radius: 3px;
+    padding: 2px 4px;
+    white-space: nowrap;
+}
+.choke-chip[hidden] { display: none; }
+
+.pad-thumb {
+    margin-top: 8px;
+    height: 40px;
+    position: relative;
+    border-top: 1px dotted rgba(139, 115, 85, 0.35);
+    border-bottom: 1px dotted rgba(139, 115, 85, 0.35);
+}
+.pad-thumb canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pad-badge {
+    position: absolute; right: 0; bottom: 2px;
+    font-size: 9px; line-height: 1; letter-spacing: 0.5px; text-transform: uppercase;
+    color: var(--text-amber);
+    background: var(--bg-paper-light);
+    border: 1px solid #B07A2A;
+    border-radius: 3px;
+    padding: 2px 4px;
+    white-space: nowrap;
+}
+.pad-badge[hidden] { display: none; }
+
+.pad-name {
+    margin-top: auto;
+    font-size: 13px;
+    line-height: 1.15;
+    color: var(--brown-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.pad-name.user { font-style: italic; }
+
+.pad.selected {
+    border: 2px solid var(--green-dark);
+    padding: 6px 7px 6px;
+    background: linear-gradient(180deg, #F1EBD6 0%, #EAE3C9 55%, #E4DCC0 100%);
+    box-shadow:
+        0 0 0 3px rgba(107, 142, 78, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.6),
+        1px 3px 7px rgba(60, 47, 47, 0.2);
+}
+.pad.selected .pad-note .nm { color: var(--brown-frame); }   /* 6.4 on the sage face */
+.pad.selected::after {
+    content: '\2766';
+    position: absolute; right: 6px; bottom: 4px;
+    font-family: var(--symbol-font);
+    font-size: 10px; color: rgba(60, 92, 26, 0.45);
+    z-index: 1;
+}
+.pad.selected .pad-name { padding-right: 12px; }
+
+.pad.missing {
+    border-style: dashed;
+    background:
+        repeating-linear-gradient(135deg, rgba(139, 115, 85, 0.09) 0 6px, transparent 6px 12px),
+        linear-gradient(180deg, #F7ECDD 0%, #EFE0CB 100%);
+}
+.pad.missing .pad-name { color: var(--text-walnut-mid); font-style: italic; }
+
+.pad.loading .pad-thumb::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(139, 168, 112, 0.35) 50%, transparent 100%);
+    background-size: 50% 100%; background-repeat: no-repeat;
+    animation: sweep 0.9s linear infinite;
+}
+@keyframes sweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+
+.pad-drop {
+    position: absolute; inset: 0;
+    display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    background: var(--leaf-fill);
+    border: 2px dashed #F5E6D3;
+    border-radius: 6px;
+    color: #F5E6D3;                     /* 5.10 on the sage fill */
+    text-align: center;
+    z-index: 3;
+    pointer-events: none;
+}
+.pad-drop .big   { font-size: 14px; letter-spacing: 0.4px; }
+.pad-drop .small { font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase; }
+.pad.drop-over .pad-drop { display: flex; }
+.pad.drop-over { transform: scale(1.03); box-shadow: 0 0 0 3px rgba(78, 104, 57, 0.35), 1px 4px 10px rgba(0, 0, 0, 0.25); }
+
+/* Pads foot: audition velocity (UI only, not a parameter) */
+.pads-foot { margin-top: 6px; height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 2px; }
+.foot-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--text-walnut-mid); white-space: nowrap; flex: 0 0 122px; width: 122px; }   /* pinned at fr width */
+.vel-slider { position: relative; width: 124px; height: 22px; cursor: ew-resize; touch-action: none; flex: 0 0 124px; }
+.vel-track {
+    position: absolute; left: 0; right: 0; top: 8px; height: 6px;
+    background: #E8D5B7;
+    border: 1px solid var(--brown-border);
+    border-radius: 3px;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.vel-ticks { position: absolute; left: 0; right: 0; top: 17px; height: 4px;
+    background: repeating-linear-gradient(90deg, rgba(139, 115, 85, 0.55) 0 1px, transparent 1px 25%); }
+.vel-thumb {
+    position: absolute; top: 2px; width: 18px; height: 18px; margin-left: -9px;
+    border-radius: 50%;
+    border: 1.5px solid var(--knob-border);
+    background:
+        radial-gradient(circle, var(--knob-core) 0 22%, transparent 23%),
+        conic-gradient(from 0deg, var(--knob-seg-1) 0 45deg, var(--knob-seg-2) 45deg 90deg, var(--knob-seg-1) 90deg 135deg, var(--knob-seg-2) 135deg 180deg, var(--knob-seg-1) 180deg 225deg, var(--knob-seg-2) 225deg 270deg, var(--knob-seg-1) 270deg 315deg, var(--knob-seg-2) 315deg 360deg);
+    box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+}
+.vel-slider:focus-visible { outline: 2px solid var(--green-mid); outline-offset: 3px; border-radius: 4px; }
+.vel-value { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--brown-text); width: 24px; }
+.foot-hint { margin-left: auto; font-size: 10.5px; font-style: italic; color: var(--text-sage-mid); white-space: nowrap; }
+
+/* ── Editor ─────────────────────────────────────────────────────────────── */
+.editor { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.editor > * { flex: 0 0 auto; }   /* never shrink: a taller CJK line must not squeeze the well */
+.ed-head { height: 30px; display: flex; align-items: center; gap: 10px; }
+.pad-pill {
+    font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase;
+    color: #F5E6D3; background: var(--leaf-fill);
+    border-radius: 10px; padding: 4px 9px 3px;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+    flex: 0 0 auto;
+}
+.ed-name {
+    flex: 1 1 auto; min-width: 0;
+    font-size: 20px; font-style: italic; color: var(--brown-text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    line-height: 1.1;
+}
+.ed-hint { font-size: 10.5px; font-style: italic; color: var(--text-sage-mid); white-space: nowrap; flex: 0 0 auto; }
+.btn-load {
+    font-family: inherit; font-size: 11px; letter-spacing: 0.5px;
+    color: var(--green-darkest);
+    background: var(--bg-paper-light);
+    border: 1px solid var(--brown-border);
+    border-radius: 4px;
+    min-width: 64px; height: 26px; padding: 0 8px;
+    cursor: pointer; white-space: nowrap; flex: 0 0 auto;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.btn-load:hover { background: var(--green-light); color: #1f2b08; transform: translateY(-1px); }
+.btn-load:focus-visible { outline: 2px solid var(--green-mid); outline-offset: 2px; }
+
+.wave-well {
+    margin-top: 8px;
+    height: 200px;
+    position: relative;
+    background: linear-gradient(180deg, var(--well-top) 0%, var(--well-bottom) 100%);
+    border: 2px solid var(--brown-border);
+    border-radius: 5px;
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.55), 1px 2px 5px rgba(60, 47, 47, 0.18);
+    overflow: hidden;
+    cursor: ew-resize;
+    touch-action: none;
+}
+.wave-well canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wave-well.drop-over { border-color: var(--green-mid); box-shadow: inset 0 0 0 2px rgba(139, 168, 112, 0.6), inset 0 0 14px rgba(0, 0, 0, 0.55); }
+.wave-tab {
+    position: absolute; top: 0; height: 16px; min-width: 62px; padding: 0 6px;
+    background: var(--start-gold); color: #241B13;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.4px; line-height: 16px;
+    text-align: center; white-space: nowrap;
+    border-radius: 0 0 4px 0;
+    pointer-events: none;
+}
+.wave-tab.flip { border-radius: 0 0 0 4px; }
+.wave-env {
+    position: absolute; font-size: 10.5px; line-height: 1; color: #D9E8C4;
+    white-space: nowrap; pointer-events: none;
+}
+.wave-msg {
+    position: absolute; left: 24px; right: 24px; top: 24px; bottom: 40px;   /* fixed box: no language moves it */
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; pointer-events: none;
+}
+.wave-msg-title { font-size: 17px; font-style: italic; color: #EADBC0; }
+.wave-msg-body  { margin-top: 6px; font-size: 12px; line-height: 1.35; color: var(--well-ink); }
+.wave-msg[hidden], .wave-tab[hidden], .wave-env[hidden], .wave-msg-body[hidden] { display: none; }
+
+.wave-legend {
+    margin-top: 6px; height: 14px;
+    display: flex; align-items: center; gap: 14px;
+    font-size: 10px; color: var(--text-walnut-mid); letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+.lg::before { content: ''; display: inline-block; vertical-align: middle; margin-right: 5px; }
+.lg-file::before  { width: 16px; height: 10px; border-radius: 2px; border: 1px solid #2a2118; box-shadow: inset 0 2px 0 #2a2118, inset 0 -2px 0 #2a2118, inset 0 0 0 8px #5d4f3d; }
+.lg-hear::before  { width: 16px; height: 10px; border-radius: 2px; border: 1px solid #2a2118; box-shadow: inset 0 2px 0 #2a2118, inset 0 -2px 0 #2a2118; background: #E2C89C; }
+.lg-env::before   { width: 16px; height: 0; border-top: 2px solid var(--green-mid); }
+.lg-start::before { width: 3px; height: 11px; background: #B8860B; }
+.wave-readout { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--brown-text); font-size: 11px; }
+
+/* ── Rack ───────────────────────────────────────────────────────────────── */
+.rack { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.rack-row { display: flex; gap: 10px; }
+.group {
+    background: rgba(250, 240, 230, 0.45);
+    border: 1px solid rgba(139, 115, 85, 0.35);
+    border-radius: 5px;
+    padding: 6px 12px 9px;
+    min-width: 0;
+    height: 124px;                /* v1-ui.yaml group bounds */
+    overflow: hidden;
+}
+.group-title {
+    font-size: 12px; font-weight: 400;
+    text-transform: uppercase; letter-spacing: 1.4px;
+    color: var(--green-darkest);
+    margin-bottom: 8px;
+    border-bottom: 1px dotted rgba(139, 115, 85, 0.4);
+    padding-bottom: 3px;
+    line-height: 1.25;
+    display: flex; align-items: baseline; gap: 6px;
+}
+.gnum  { font-style: italic; text-transform: none; letter-spacing: 0; color: var(--text-walnut-mid); font-size: 12px; }
+.gflow { margin-left: auto; font-size: 9.5px; letter-spacing: 0.4px; text-transform: none; font-style: italic; color: var(--text-walnut-mid); }
+
+.g-sample { flex: 0 0 236px; }
+.g-filter { flex: 1 1 auto; }
+.g-amp    { flex: 0 0 338px; }
+.g-choke  { flex: 1 1 auto; }
+
+.ctl-row { display: flex; align-items: flex-start; gap: 10px; }
+
+/* Family A knob (O-ReverseDelay's committed .knob, at the v1 sizes:
+   48 px editor, 40 px master; stem scaled with it) */
+.knob-cell { display: flex; flex-direction: column; align-items: center; width: 54px; flex: 0 0 54px; }
+.master-cell.knob-cell { width: auto; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 10px; }
+.knob {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 2px solid var(--knob-border);
+    cursor: ns-resize;
+    touch-action: none;
+    transition: transform 0.1s ease;
+    background:
+        radial-gradient(circle, transparent 88%, var(--knob-ring) 88%, var(--knob-ring) 92%, var(--knob-divider) 92%, var(--knob-divider) 94%, transparent 94%),
+        conic-gradient(from 0deg,
+            var(--knob-seg-1) 0deg,   var(--knob-seg-1) 18deg,  var(--knob-divider) 18deg,  var(--knob-divider) 19deg,
+            var(--knob-seg-2) 19deg,  var(--knob-seg-2) 36deg,  var(--knob-divider) 36deg,  var(--knob-divider) 37deg,
+            var(--knob-seg-1) 37deg,  var(--knob-seg-1) 54deg,  var(--knob-divider) 54deg,  var(--knob-divider) 55deg,
+            var(--knob-seg-2) 55deg,  var(--knob-seg-2) 72deg,  var(--knob-divider) 72deg,  var(--knob-divider) 73deg,
+            var(--knob-seg-1) 73deg,  var(--knob-seg-1) 90deg,  var(--knob-divider) 90deg,  var(--knob-divider) 91deg,
+            var(--knob-seg-2) 91deg,  var(--knob-seg-2) 108deg, var(--knob-divider) 108deg, var(--knob-divider) 109deg,
+            var(--knob-seg-1) 109deg, var(--knob-seg-1) 126deg, var(--knob-divider) 126deg, var(--knob-divider) 127deg,
+            var(--knob-seg-2) 127deg, var(--knob-seg-2) 144deg, var(--knob-divider) 144deg, var(--knob-divider) 145deg,
+            var(--knob-seg-1) 145deg, var(--knob-seg-1) 162deg, var(--knob-divider) 162deg, var(--knob-divider) 163deg,
+            var(--knob-seg-2) 163deg, var(--knob-seg-2) 180deg, var(--knob-divider) 180deg, var(--knob-divider) 181deg,
+            var(--knob-seg-1) 181deg, var(--knob-seg-1) 198deg, var(--knob-divider) 198deg, var(--knob-divider) 199deg,
+            var(--knob-seg-2) 199deg, var(--knob-seg-2) 216deg, var(--knob-divider) 216deg, var(--knob-divider) 217deg,
+            var(--knob-seg-1) 217deg, var(--knob-seg-1) 234deg, var(--knob-divider) 234deg, var(--knob-divider) 235deg,
+            var(--knob-seg-2) 235deg, var(--knob-seg-2) 252deg, var(--knob-divider) 252deg, var(--knob-divider) 253deg,
+            var(--knob-seg-1) 253deg, var(--knob-seg-1) 270deg, var(--knob-divider) 270deg, var(--knob-divider) 271deg,
+            var(--knob-seg-2) 271deg, var(--knob-seg-2) 288deg, var(--knob-divider) 288deg, var(--knob-divider) 289deg,
+            var(--knob-seg-1) 289deg, var(--knob-seg-1) 306deg, var(--knob-divider) 306deg, var(--knob-divider) 307deg,
+            var(--knob-seg-2) 307deg, var(--knob-seg-2) 324deg, var(--knob-divider) 324deg, var(--knob-divider) 325deg,
+            var(--knob-seg-1) 325deg, var(--knob-seg-1) 342deg, var(--knob-divider) 342deg, var(--knob-divider) 343deg,
+            var(--knob-seg-2) 343deg, var(--knob-seg-2) 360deg),
+        radial-gradient(circle, var(--knob-core) 0%, var(--knob-core) 20%, transparent 20%);
+    box-shadow:
+        inset 1px 1px 3px rgba(0, 0, 0, 0.3),
+        inset -1px -1px 2px rgba(255, 248, 220, 0.5),
+        2px 2px 6px var(--shadow-medium);
+}
+.knob:hover  { transform: scale(1.05); }
+.knob:active { transform: scale(0.98); }
+.knob:focus-visible { outline: 2px dotted var(--green-mid); outline-offset: 3px; }
+.knob.knob-master { width: 40px; height: 40px; }
+
+/* Botanical stem: only this rotates. #2C3E10 per v1-ui.yaml styling.knob. */
+.knob-stem {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 3px;
+    height: 21px;                 /* ~86 % of a 48 px knob's radius */
+    border-radius: 1.5px;
+    background: var(--green-darkest);
+    box-shadow: 0 0 1px rgba(255, 248, 220, 0.6);
+    transform-origin: 50% 100%;
+    transform: translate(-50%, -100%) rotate(0deg);
+    pointer-events: none;
+}
+.knob-master .knob-stem { height: 17px; }
+
+.knob-label {
+    font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--brown-frame);
+    margin-top: 6px; text-align: center; line-height: 1.1; white-space: nowrap;
+}
+.knob-value {
+    font-size: 11px; color: var(--brown-text);
+    margin-top: 2px; text-align: center; line-height: 1.2;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+    position: relative; min-width: 50px; cursor: text;
+}
+.knob-value-input {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border: none; border-bottom: 1px solid currentColor; border-radius: 0;
+    background: var(--bg-paper-light); font-family: inherit; font-size: inherit;
+    text-align: center; color: var(--brown-text); outline: none; padding: 0;
+}
+
+/* Toggle (Reverse) */
+.toggle-cell { display: flex; flex-direction: column; align-items: center; padding-top: 11px; }
+.toggle {
+    position: relative;
+    font-family: inherit; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--green-darkest);
+    background: var(--btn-default);
+    border: 2px solid var(--btn-border);
+    border-radius: 5px;
+    width: 88px; height: 30px; padding: 0 3px 0 15px;   /* pinned: fr Inversion is widest */
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+    transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.toggle:hover { background: rgba(139, 168, 112, 0.45); transform: translateY(-1px); box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.3); }
+.toggle[aria-pressed="true"] { background: var(--btn-active); border-color: var(--btn-border-active); color: #1f2b08; }
+.toggle:focus-visible { outline: 2px solid var(--green-mid); outline-offset: 2px; }
+.toggle .arrow { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); font-family: var(--symbol-font); font-size: 10px; line-height: 1; }
+.toggle-state { margin-top: 6px; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--brown-frame); line-height: 1.1; }
+
+/* Segmented choice (Filter Type, Choke): one ComboBoxState each */
+.seg-cell { display: flex; flex-direction: column; align-items: flex-start; }
+.seg {
+    display: inline-flex;
+    border: 1.5px solid var(--btn-border);
+    border-radius: 5px;
+    overflow: hidden;
+    box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.15);
+    background: rgba(139, 168, 112, 0.18);
+}
+.seg button {
+    font-family: inherit;
+    font-size: 11px; letter-spacing: 0.6px;
+    color: var(--green-darkest);
+    background: transparent;
+    border: none;
+    border-left: 1px solid rgba(60, 92, 26, 0.45);
+    height: 26px; min-width: 29px; padding: 0 5px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+}
+.seg button:first-child { border-left: none; }
+.seg button:hover { background: rgba(139, 168, 112, 0.4); }
+.seg button.on { background: var(--leaf-fill); color: #F5E6D3; }
+.seg button[hidden] { display: none; }
+.seg button:focus-visible { outline: 2px solid var(--green-mid); outline-offset: -3px; }
+.seg-filter button { width: 38px; min-width: 0; padding: 0 2px; }   /* pinned: fr Aucun / PB / PH */
+.seg-choke button { width: 27px; min-width: 0; padding: 0 2px; }
+.seg-choke button:first-child { width: 40px; }
+.seg-caption {
+    margin-top: 6px;
+    font-size: 10px; font-style: italic; line-height: 1.25;
+    color: var(--text-sage-mid);
+}
+.g-filter .seg-cell { width: 118px; flex: 0 0 118px; padding-top: 3px; }
+.g-filter .seg-caption { width: 118px; min-height: 26px; }
+.g-sample .ctl-row { gap: 8px; }
+.g-choke .seg-caption { min-height: 26px; }
+
+/* ── Tooltip (family dark tip, sage title) + toast ──────────────────────── */
+.tooltip {
+    position: fixed; left: 0; top: 0; z-index: 1000;
+    max-width: 262px;
+    padding: 8px 11px;
+    background: #2a2118;
+    border: 1px solid var(--brown-border);
+    border-radius: 5px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    font-family: var(--serif);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+.tooltip.visible { opacity: 1; }
+.tooltip-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--green-light); margin-bottom: 3px;
+}
+.tooltip-body { font-size: 12px; line-height: 1.35; color: #f5e6d3; }
+.tooltip::after {
+    content: '';
+    position: absolute;
+    left: var(--arrow-x, 50%);
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+}
+.tooltip[data-placement="above"]::after { top: 100%;    border-top-color: var(--brown-border); }
+.tooltip[data-placement="below"]::after { bottom: 100%; border-bottom-color: var(--brown-border); }
+
+.toast {
+    position: absolute; left: 50%; bottom: 22px;
+    transform: translateX(-50%) translateY(6px);
+    background: #2a2118; color: #f5e6d3;
+    border: 1px solid var(--brown-border); border-radius: 5px;
+    padding: 6px 12px; font-size: 12px; white-space: nowrap;
+    opacity: 0; visibility: hidden; z-index: 60;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+}
+.toast.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+
+/* ── Reduced motion: one counterpart per transition / animation above ──── */
+@media (prefers-reduced-motion: reduce) {
+    .knob { transition: none; }
+    .knob:hover, .knob:active { transform: none; }
+    .gear-btn, .btn-load, .toggle { transition: none; }
+    .gear-btn:hover, .btn-load:hover, .toggle:hover { transform: none; }
+    .pad { transition: none; }
+    .pad:hover, .pad:active, .pad.drop-over { transform: none; }
+    .midi-dot.fade { transition: none; }
+    .pad-flash.fading { transition: none; }      /* JS holds the flash for 150 ms, then cuts it */
+    .pad.loading .pad-thumb::before { animation: none; background-position: 50% 0; }   /* static sage band */
+    .tooltip { transition: none; }
+    .toast { transition: none; transform: translateX(-50%); }
+    .toast.show { transform: translateX(-50%); }
+}
+</style>
+</head>
+<body>
+<div class="frame" id="frame">
+    <!-- ─── Header ──────────────────────────────────────────────────────── -->
+    <header class="header">
+        <div class="title-block">
+            <h1 class="title">O&#8202;&#8211;&#8202;simple<span class="title-accent">DrumMachine</span></h1>
+            <p class="subtitle" data-i18n="label.subtitle">Sample Pad Drum Machine &#183; A Field Guide</p>
+        </div>
+        <div class="header-right">
+            <div class="midi-in" id="midi-in">
+                <span class="midi-dot" id="midi-dot"></span>
+                <span class="midi-text">
+                    <span class="midi-label" data-i18n="label.midiIn">MIDI in</span>
+                    <span class="midi-value" id="midi-value" data-i18n="ui.midiWaiting">&#8212; waiting &#8212;</span>
+                </span>
+            </div>
+
+            <div class="knob-cell master-cell">
+                <div class="master-text">
+                    <div class="knob-label" data-i18n="label.master">Master</div>
+                    <div class="knob-value" id="val-master_level">&#8212;</div>
+                </div>
+                <div class="knob knob-master" id="knob-master_level" data-param="master_level"
+                     data-i18n-aria="knob-master_level" aria-label="Master Level"><div class="knob-stem"></div></div>
+            </div>
+
+            <div class="settings-cluster" id="settings-cluster">
+                <button type="button" class="gear-btn" id="gear-btn"
+                        aria-haspopup="dialog" aria-expanded="false"
+                        data-i18n-aria="settings" aria-label="Settings" data-tip-always>&#9881;</button>
+
+                <div class="settings-popover" id="settings-popover"
+                     role="dialog" data-i18n-aria="settings" aria-label="Settings" hidden>
+                    <label class="settings-row" for="lang-select">
+                        <span class="settings-label" data-i18n="lang-select">Language</span>
+                        <!-- Endonyms: never localized -->
+                        <select class="settings-select" id="lang-select"
+                                data-i18n-aria="aria.langSelect" aria-label="Interface language">
+                            <option value="en">English</option>
+                            <option value="fr">Fran&ccedil;ais</option>
+                            <option value="zh-Hans">&#31616;&#20307;&#20013;&#25991;</option>
+                        </select>
+                    </label>
+                    <!-- A <div>, NEVER <label for="tips-toggle">: a label re-dispatches the
+                         click to the button and the switch toggles twice. -->
+                    <div class="settings-row">
+                        <span class="settings-label" data-i18n="label.hoverHelp">Hover help</span>
+                        <button type="button" class="settings-toggle" id="tips-toggle"
+                                aria-pressed="true" data-i18n-aria="aria.helpToggle"
+                                aria-label="Toggle hover help"
+                                data-i18n="ui.on" data-tip-always>On</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="body">
+        <!-- ─── Pads (MPC order: pad 1 bottom-left = note 36) ──────────── -->
+        <section class="pads-col">
+            <div class="col-label">
+                <span><span data-i18n="label.pads">Pads</span> &#183; <span class="hint" data-i18n="label.padsHint">each pad answers one MIDI note</span></span>
+                <span class="hint" data-i18n="label.notesRange">notes 36&#8211;51</span>
+            </div>
+            <div class="pad-grid" id="pad-grid">
+                <div class="pad" id="pad-13" data-pad="13" data-note="48" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">48</span><span class="nm"> &#183; C2</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"13","note":"48"}'>pad 13 &#183; note 48</span></div>
+                </div>
+                <div class="pad" id="pad-14" data-pad="14" data-note="49" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">49</span><span class="nm"> &#183; C#2</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"14","note":"49"}'>pad 14 &#183; note 49</span></div>
+                </div>
+                <div class="pad" id="pad-15" data-pad="15" data-note="50" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">50</span><span class="nm"> &#183; D2</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"15","note":"50"}'>pad 15 &#183; note 50</span></div>
+                </div>
+                <div class="pad" id="pad-16" data-pad="16" data-note="51" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">51</span><span class="nm"> &#183; D#2</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"16","note":"51"}'>pad 16 &#183; note 51</span></div>
+                </div>
+                <div class="pad" id="pad-9" data-pad="9" data-note="44" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">44</span><span class="nm"> &#183; G#1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"9","note":"44"}'>pad 9 &#183; note 44</span></div>
+                </div>
+                <div class="pad" id="pad-10" data-pad="10" data-note="45" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">45</span><span class="nm"> &#183; A1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"10","note":"45"}'>pad 10 &#183; note 45</span></div>
+                </div>
+                <div class="pad" id="pad-11" data-pad="11" data-note="46" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">46</span><span class="nm"> &#183; A#1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"11","note":"46"}'>pad 11 &#183; note 46</span></div>
+                </div>
+                <div class="pad" id="pad-12" data-pad="12" data-note="47" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">47</span><span class="nm"> &#183; B1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"12","note":"47"}'>pad 12 &#183; note 47</span></div>
+                </div>
+                <div class="pad" id="pad-5" data-pad="5" data-note="40" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">40</span><span class="nm"> &#183; E1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"5","note":"40"}'>pad 5 &#183; note 40</span></div>
+                </div>
+                <div class="pad" id="pad-6" data-pad="6" data-note="41" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">41</span><span class="nm"> &#183; F1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"6","note":"41"}'>pad 6 &#183; note 41</span></div>
+                </div>
+                <div class="pad" id="pad-7" data-pad="7" data-note="42" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">42</span><span class="nm"> &#183; F#1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"7","note":"42"}'>pad 7 &#183; note 42</span></div>
+                </div>
+                <div class="pad" id="pad-8" data-pad="8" data-note="43" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">43</span><span class="nm"> &#183; G1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"8","note":"43"}'>pad 8 &#183; note 43</span></div>
+                </div>
+                <div class="pad" id="pad-1" data-pad="1" data-note="36" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">36</span><span class="nm"> &#183; C1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"1","note":"36"}'>pad 1 &#183; note 36</span></div>
+                </div>
+                <div class="pad" id="pad-2" data-pad="2" data-note="37" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">37</span><span class="nm"> &#183; C#1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"2","note":"37"}'>pad 2 &#183; note 37</span></div>
+                </div>
+                <div class="pad" id="pad-3" data-pad="3" data-note="38" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">38</span><span class="nm"> &#183; D1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"3","note":"38"}'>pad 3 &#183; note 38</span></div>
+                </div>
+                <div class="pad" id="pad-4" data-pad="4" data-note="39" role="button" tabindex="0">
+                    <div class="pad-flash"></div>
+                    <div class="pad-top">
+                        <span class="pad-note"><span class="num">39</span><span class="nm"> &#183; D#1</span></span>
+                        <span class="choke-chip" hidden></span>
+                    </div>
+                    <div class="pad-thumb"><canvas></canvas><span class="pad-badge" hidden></span></div>
+                    <div class="pad-name">&#8212;</div>
+                    <div class="pad-drop"><span class="big" data-i18n="label.dropToLoad">Drop to load</span><span class="small" data-i18n="ui.dropPadNote" data-i18n-vars='{"pad":"4","note":"39"}'>pad 4 &#183; note 39</span></div>
+                </div>
+            </div>
+            <div class="pads-foot">
+                <span class="foot-label" data-i18n="label.auditionVelocity">Audition velocity</span>
+                <div class="vel-slider" id="vel-slider" data-i18n-aria="vel-slider" aria-label="Audition Velocity">
+                    <div class="vel-track"></div><div class="vel-ticks"></div><div class="vel-thumb" id="vel-thumb"></div>
+                </div>
+                <span class="vel-value" id="vel-value">100</span>
+                <span class="foot-hint" data-i18n="label.keysHint">keys 1&#8211;4 &#183; Q&#8211;R &#183; A&#8211;F &#183; Z&#8211;V</span>
+            </div>
+        </section>
+
+        <!-- ─── Selected-pad editor ──────────────────────────────────────── -->
+        <section class="editor" id="editor">
+            <div class="ed-head">
+                <span class="pad-pill" id="pad-pill" data-i18n="ui.padPill" data-i18n-vars='{"pad":"1","note":"36","name":"C1"}'>Pad 1 &#183; Note 36 &#183; C1</span>
+                <span class="ed-name" id="ed-name">&#8212;</span>
+                <span class="ed-hint" data-i18n="label.dropHint">or drag a WAV onto any pad</span>
+                <button type="button" class="btn-load" id="btn-load" data-i18n="label.load">Load&#8230;</button>
+            </div>
+
+            <div class="wave-well" id="wave-well" role="group" data-i18n-aria="wave-well" aria-label="Waveform &#183; Start">
+                <canvas id="wave-canvas"></canvas>
+                <div class="wave-tab" id="wave-start-tab" hidden></div>
+                <div class="wave-env" id="wave-a-label" hidden></div>
+                <div class="wave-env" id="wave-d-label" hidden></div>
+                <div class="wave-msg" id="wave-msg" hidden>
+                    <div class="wave-msg-title" id="wave-msg-title"></div>
+                    <div class="wave-msg-body" id="wave-msg-body" hidden></div>
+                </div>
+            </div>
+            <div class="wave-legend">
+                <span class="lg lg-file" data-i18n="label.legendFile">in the file</span>
+                <span class="lg lg-hear" data-i18n="label.legendHear">what you hear</span>
+                <span class="lg lg-env" data-i18n="label.legendEnv">envelope</span>
+                <span class="lg lg-start" data-i18n="label.legendStart">start</span>
+                <span class="wave-readout" id="wave-readout"></span>
+            </div>
+
+            <div class="rack">
+                <div class="rack-row">
+                    <!-- i. SAMPLE -->
+                    <section class="group g-sample">
+                        <h2 class="group-title"><span class="gnum">i.</span><span data-i18n="label.groupSample">Sample</span></h2>
+                        <div class="ctl-row">
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-start" data-param="pad1_start" data-i18n-aria="knob-start" aria-label="Start"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.start">Start</div>
+                                <div class="knob-value" id="val-start">&#8212;</div>
+                            </div>
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-tune" data-param="pad1_tune" data-i18n-aria="knob-tune" aria-label="Tune"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.tune">Tune</div>
+                                <div class="knob-value" id="val-tune">&#8212;</div>
+                            </div>
+                            <div class="toggle-cell">
+                                <button type="button" class="toggle" id="toggle-reverse" aria-pressed="false"><span class="arrow" aria-hidden="true">&#8630;</span><span data-i18n="label.reverse">Reverse</span></button>
+                                <div class="toggle-state" id="reverse-state" data-i18n="ui.forwards">forwards</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ii. FILTER -->
+                    <section class="group g-filter">
+                        <h2 class="group-title"><span class="gnum">ii.</span><span data-i18n="label.groupFilter">Filter</span></h2>
+                        <div class="ctl-row">
+                            <div class="seg-cell">
+                                <div class="seg seg-filter" id="seg-filter_type" role="radiogroup"
+                                     data-i18n-aria="seg-filter_type" aria-label="Filter Type">
+                                    <button type="button" role="radio" aria-checked="false" data-i="0" data-i18n="opt.filterType.off">Off</button><button type="button" role="radio" aria-checked="false" data-i="1" data-i18n="opt.filterType.lp">LP</button><button type="button" role="radio" aria-checked="false" data-i="2" data-i18n="opt.filterType.hp">HP</button>
+                                </div>
+                                <div class="seg-caption" id="filter-caption" data-i18n="ui.filterCapOff">Off &#8212; the sound passes through untouched</div>
+                            </div>
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-cutoff" data-param="pad1_cutoff" data-i18n-aria="knob-cutoff" aria-label="Cutoff"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.cutoff">Cutoff</div>
+                                <div class="knob-value" id="val-cutoff">&#8212;</div>
+                            </div>
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-reso" data-param="pad1_reso" data-i18n-aria="knob-reso" aria-label="Resonance"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.reso">Reso</div>
+                                <div class="knob-value" id="val-reso">&#8212;</div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="rack-row">
+                    <!-- iii. AMP -->
+                    <section class="group g-amp">
+                        <h2 class="group-title"><span class="gnum">iii.</span><span data-i18n="label.groupAmp">Amp</span><span class="gflow" data-i18n="label.ampAside">envelope drawn on the waveform</span></h2>
+                        <div class="ctl-row">
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-attack" data-param="pad1_attack" data-i18n-aria="knob-attack" aria-label="Attack"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.attack">Attack</div>
+                                <div class="knob-value" id="val-attack">&#8212;</div>
+                            </div>
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-decay" data-param="pad1_decay" data-i18n-aria="knob-decay" aria-label="Decay"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.decay">Decay</div>
+                                <div class="knob-value" id="val-decay">&#8212;</div>
+                            </div>
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-level" data-param="pad1_level" data-i18n-aria="knob-level" aria-label="Level"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.level">Level</div>
+                                <div class="knob-value" id="val-level">&#8212;</div>
+                            </div>
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-pan" data-param="pad1_pan" data-i18n-aria="knob-pan" aria-label="Pan"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.pan">Pan</div>
+                                <div class="knob-value" id="val-pan">&#8212;</div>
+                            </div>
+                            <div class="knob-cell">
+                                <div class="knob" id="knob-velsens" data-param="pad1_velsens" data-i18n-aria="knob-velsens" aria-label="Velocity Sensitivity"><div class="knob-stem"></div></div>
+                                <div class="knob-label" data-i18n="label.velsens">Vel Sens</div>
+                                <div class="knob-value" id="val-velsens">&#8212;</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- iv. CHOKE -->
+                    <section class="group g-choke">
+                        <h2 class="group-title"><span class="gnum">iv.</span><span data-i18n="label.groupChoke">Choke</span></h2>
+                        <div class="seg-cell">
+                            <div class="seg seg-choke" id="seg-choke" role="radiogroup"
+                                 data-i18n-aria="seg-choke" aria-label="Choke Group">
+                                <button type="button" role="radio" aria-checked="false" data-i="0" data-i18n="opt.choke.off">Off</button><button type="button" role="radio" aria-checked="false" data-i="1">1</button><button type="button" role="radio" aria-checked="false" data-i="2">2</button><button type="button" role="radio" aria-checked="false" data-i="3">3</button><button type="button" role="radio" aria-checked="false" data-i="4">4</button>
+                            </div>
+                            <div class="seg-caption" id="choke-caption" data-i18n="ui.chokeCapOff">Never cut off by another pad</div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<div class="tooltip" id="tooltip" role="tooltip" aria-hidden="true"></div>
+
+<script type="module">
+import * as Juce from './js/juce/index.js';
+import { LANGUAGES, I18N, LABELS, TIP_BINDINGS, tr } from './js/i18n.js';
+import { arrayBufferToBase64 } from './js/modules/webview-drop-streaming.js';
+
+// ════ MODULE STATE — every module-level const/let lives in this block ════
+const PAD_COUNT  = 16;
+const FIRST_NOTE = 36;                 // pad 1 = note 36 (MPC order, GM 36–51)
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+// Per-pad parameter suffixes, by relay type. IDs are `pad${N}_${suffix}`.
+const SLIDER_SUFFIXES = ['start', 'tune', 'level', 'pan', 'attack', 'decay', 'cutoff', 'reso', 'velsens'];
+const COMBO_SUFFIXES  = ['filter_type', 'choke'];
+const TOGGLE_SUFFIXES = ['reverse'];
+
+// Knob CONTROL ids. 'master_level' is its own parameter; every other one
+// resolves to the selected pad's padN_<id> state through paramFor().
+const KNOB_IDS = ['master_level', 'start', 'tune', 'cutoff', 'reso', 'attack', 'decay', 'level', 'pan', 'velsens'];
+
+// Suffixes whose change repaints the selected pad's waveform overlay.
+const WAVE_SUFFIXES = ['start', 'tune', 'attack', 'decay', 'reverse'];
+
+// Units and decimals ONLY, applied to st.getScaledValue(). The second argument
+// is the live state, for the two endpoint words (−∞, Full) — which are read
+// from st.properties, never from a number written here.
+const FORMAT = {
+    master_level: (v, st) => fmtDb(v, st),
+    start:        (v) => `${v.toFixed(1)} %`,
+    tune:         (v) => fmtSemitones(v),
+    level:        (v, st) => fmtDb(v, st),
+    pan:          (v) => fmtPan(v),
+    attack:       (v) => fmtMs(v),
+    decay:        (v) => fmtTime(v),
+    cutoff:       (v) => fmtHz(v),
+    reso:         (v) => `${Math.round(v)} %`,
+    velsens:      (v) => `${Math.round(v)} %`,
+};
+
+// Value-entry parsers: typed text -> SCALED value, or null to reject.
+const PARSE = {
+    master_level: (t, st) => parseDb(t, st),
+    start:        (t) => numOf(t),
+    tune:         (t) => numOf(t),
+    level:        (t, st) => parseDb(t, st),
+    pan:          (t) => parsePan(t),
+    attack:       (t) => parseMs(t),
+    decay:        (t, st) => parseDecay(t, st),
+    cutoff:       (t) => parseHz(t),
+    reso:         (t) => numOf(t),
+    velsens:      (t) => numOf(t),
+};
+
+const KNOB_MIN_DEG       = -135;  // normalised 0.0
+const KNOB_MAX_DEG       = 135;   // normalised 1.0
+const DRAG_TRAVEL_PX     = 220;   // vertical px for a full 0→1 sweep
+const FINE_DRAG_RATE     = 0.2;   // Shift-drag speed
+const NUDGE_STEP         = 0.02;  // wheel / arrow-key step (floored at one param interval)
+const WHEEL_PX_PER_NUDGE = 100;
+const WHEEL_LINE_PX      = 33;    // deltaMode 1 (lines) → px
+const WHEEL_PAGE_PX      = 400;   // deltaMode 2 (pages) → px
+const WHEEL_MAX_NUDGES   = 4;     // per-event clamp
+const WHEEL_GESTURE_MS   = 250;   // one wheel burst = one automation gesture
+
+const TOOLTIP_MARGIN     = 8;     // gap between a tip and its control / the frame edge
+const TOOLTIP_DELAY_MS   = 350;   // hover dwell before a tip appears
+const TIPS_STORAGE_KEY   = 'osdm.tipsEnabled';
+const VEL_STORAGE_KEY    = 'osdm.auditionVelocity';
+
+const FLASH_MS           = 150;   // note-on flash fade (v1-ui.yaml pad_states.flash)
+const MIDI_DOT_MS        = 120;
+const TOAST_MS           = 2600;
+const THUMB_PAIRS        = 128;   // min/max pairs per pad thumbnail
+const WAVE_PAIRS         = 1024;  // min/max pairs for the selected pad's well
+const AUDITION_VEL_DEFAULT = 100;
+const AUDITION_VEL_MIN   = 1;     // MIDI velocity, not a parameter range
+const AUDITION_VEL_MAX   = 127;
+const AUDIO_EXT_RE       = /\.(wav|wave|aif|aiff|flac|mp3|ogg)$/i;
+
+// Physical keys (KeyboardEvent.code) → pads, rows top→bottom like the grid.
+const KEY_PADS = {
+    Digit1: 13, Digit2: 14, Digit3: 15, Digit4: 16,
+    KeyQ: 9,  KeyW: 10, KeyE: 11, KeyR: 12,
+    KeyA: 5,  KeyS: 6,  KeyD: 7,  KeyF: 8,
+    KeyZ: 1,  KeyX: 2,  KeyC: 3,  KeyV: 4,
+};
+
+const REDUCED_MOTION = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+const sliderState = {};           // paramId -> Juce SliderState (145)
+const comboState  = {};           // paramId -> Juce ComboBoxState (32)
+const toggleState = {};           // paramId -> Juce ToggleState (16)
+const padEls      = {};           // pad (1..16) -> cached tile elements
+const gestureEnders = [];         // per-knob "close the open wheel gesture"
+const peakCache   = {};           // `${pad}:${pairs}` -> { gen, data: Float32Array }
+const flashTimers = {};
+const lastTrig     = new Array(PAD_COUNT).fill(-1);
+const lastErrorSeq = new Array(PAD_COUNT).fill(-1);
+
+let selectedPad       = 1;
+let paramDefaults     = null;     // { paramId: engineeringDefault } from getParameterDefaults
+let padInfo           = null;     // getPadInfo() result
+let lastInfoRevision  = -1;
+let lastSelectionEpoch = -1;
+let infoInFlight      = false;
+let infoAgain         = false;
+let lastMidiSeq       = -1;
+let playhead          = null;     // { pad, pos } in displayed coordinates, or null
+let rafPending        = false;
+let waveDirty         = false;
+const thumbDirty      = new Set();
+let auditionVel       = AUDITION_VEL_DEFAULT;
+let toastTimer        = null;
+let midiDotTimer      = null;
+let dragHoverEl       = null;
+let waveDrag          = null;     // { st, pointerId } while the Start marker is dragged
+
+let tooltipEl         = null;
+let tooltipTimer      = null;
+let tooltipTarget     = null;
+let tooltipSuppressed = false;
+let tipsEnabled       = true;
+
+// ════ FUNCTION DECLARATIONS (hoisted — safe to call from init()) ════
+
+// ── Small helpers ───────────────────────────────────────────────────────────
+function clamp01(n) { return Math.min(1, Math.max(0, n)); }
+function paramId(pad, suffix) { return `pad${pad}_${suffix}`; }
+function paramFor(id) { return id === 'master_level' ? id : paramId(selectedPad, id); }
+function activeSlider(id) { return sliderState[paramFor(id)]; }
+function activeCombo(suffix) { return comboState[paramId(selectedPad, suffix)]; }
+function activeToggle(suffix) { return toggleState[paramId(selectedPad, suffix)]; }
+function noteName(n) { return NOTE_NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 2); }   // 36 = C1
+function parseNative(raw) { return typeof raw === 'string' ? JSON.parse(raw) : raw; }
+function padNote(pad) { return FIRST_NOTE + pad - 1; }
+
+function callNative(name, ...args) {
+    try { return Promise.resolve(Juce.getNativeFunction(name)(...args)); }
+    catch (e) { console.error(`native ${name} failed:`, e); return Promise.resolve(null); }
+}
+
+// Writes DATA (a number, a file name) and releases the element from the
+// language sweep — otherwise applyI18n() would rewrite it with a stale key.
+function setData(el, text) {
+    if (!el) return;
+    delete el.dataset.i18n;
+    delete el.dataset.i18nVars;
+    el.textContent = text;
+}
+
+// ── Formatting (units and decimals only) ────────────────────────────────────
+function fmtDb(v, st) {
+    const p = st && st.properties;
+    if (p && isFinite(p.start) && v <= p.start + 0.05) return '−∞';     // range start = −∞
+    const sign = v >= 0.05 ? '+' : (v <= -0.05 ? '−' : '');
+    return `${sign}${Math.abs(v).toFixed(1)} dB`;
+}
+function fmtSemitones(v) {
+    const r = Math.round(v);
+    const sign = v > 0 ? '+' : (v < 0 ? '−' : '');
+    if (Math.abs(v - r) < 0.005) return r === 0 ? '0 st' : `${r > 0 ? '+' : '−'}${Math.abs(r)} st`;
+    return `${sign}${Math.abs(v).toFixed(2)} st`;
+}
+function fmtPan(v) {
+    if (Math.abs(v) < 0.5) return 'C';
+    return `${v < 0 ? 'L' : 'R'}${Math.round(Math.abs(v))}`;
+}
+function fmtMs(v) { return v < 10 ? `${v.toFixed(1).replace(/\.0$/, '')} ms` : `${Math.round(v)} ms`; }
+function fmtTime(v) { return v >= 1000 ? `${(v / 1000).toFixed(2)} s` : fmtMs(v); }
+function fmtHz(v) {
+    if (v >= 10000) return `${(v / 1000).toFixed(1)} kHz`;
+    if (v >= 1000)  return `${(v / 1000).toFixed(2)} kHz`;
+    return `${Math.round(v)} Hz`;
+}
+// Decay "Full" is the TOP of the range (ARCHITECTURE D4), read from the live
+// properties: within half a millisecond of the end.
+function isDecayFull(st) {
+    const p = st && st.properties;
+    return !!p && isFinite(p.end) && st.getScaledValue() >= p.end - 0.5;
+}
+
+// ── Parsing (value entry) ───────────────────────────────────────────────────
+function numOf(t) {
+    const m = String(t).replace(/−/g, '-').replace(',', '.').match(/-?\d*\.?\d+/);
+    if (!m) return null;
+    const v = parseFloat(m[0]);
+    return isFinite(v) ? v : null;
+}
+function parseDb(t, st) {
+    if (/inf|∞/i.test(String(t))) return st && st.properties ? st.properties.start : null;
+    return numOf(t);
+}
+function parsePan(t) {
+    const s = String(t).trim();
+    if (/^c$/i.test(s)) return 0;
+    const v = numOf(s);
+    if (v === null) return null;
+    if (/^l/i.test(s)) return -Math.abs(v);
+    if (/^r/i.test(s)) return Math.abs(v);
+    return v;
+}
+function parseMs(t) {
+    const v = numOf(t);
+    if (v === null) return null;
+    const s = String(t);
+    if (/ms/i.test(s)) return v;          // checked first — "ms" contains "s"
+    if (/\ds\s*$|\ss\s*$/i.test(s)) return v * 1000;
+    return v;
+}
+function parseDecay(t, st) {
+    if (/full|entier|完整/i.test(String(t))) return st && st.properties ? st.properties.end : null;
+    return parseMs(t);
+}
+function parseHz(t) {
+    const v = numOf(t);
+    return v === null ? null : (/k/i.test(String(t)) ? v * 1000 : v);
+}
+
+// ── Range mapping — LIVE properties only (the C++ NormalisableRange) ────────
+function normToDeg(n) {
+    return KNOB_MIN_DEG + n * (KNOB_MAX_DEG - KNOB_MIN_DEG);
+}
+
+// Inverse of getNormalisedValue(), from the LIVE properties the C++ range pushes.
+function scaledToNorm(st, scaled) {
+    const p = st.properties || {};
+    const span = p.end - p.start;
+    if (!isFinite(span) || span === 0) return 0;
+    const skew = p.skew > 0 ? p.skew : 1;
+    const proportion = Math.min(1, Math.max(0, (scaled - p.start) / span));
+    return skew === 1 ? proportion : Math.pow(proportion, skew);
+}
+
+// getNormalisedValue() -> scaled, the same live mapping (used to snap Tune).
+function normToScaled(st, n) {
+    const p = st.properties || {};
+    const span = p.end - p.start;
+    if (!isFinite(span)) return 0;
+    const skew = p.skew > 0 ? p.skew : 1;
+    return p.start + span * (skew === 1 ? clamp01(n) : Math.pow(clamp01(n), 1 / skew));
+}
+
+// ── Knobs ───────────────────────────────────────────────────────────────────
+function updateKnobVisual(id) {
+    const st = activeSlider(id);
+    if (!st) return;
+    const full = id === 'decay' && isDecayFull(st);
+    const text = full ? trLabel('ui.full', uiLanguage, null)
+                      : FORMAT[id](st.getScaledValue(), st);   // never a JS range map
+    const knob = document.getElementById(`knob-${id}`);
+    if (knob) {
+        const stem = knob.querySelector('.knob-stem');
+        if (stem) stem.style.transform =
+            `translate(-50%, -100%) rotate(${normToDeg(st.getNormalisedValue())}deg)`;
+        knob.setAttribute('aria-valuetext', text);         // same text as the readout
+    }
+    const valEl = document.getElementById(`val-${id}`);
+    if (!valEl || valEl.dataset.editing === '1') return;
+    if (full) setLabel(valEl, 'ui.full');                  // a WORD readout: keyed
+    else      setData(valEl, text);
+}
+
+function nudgeStep(st) {
+    const p = st.properties;
+    const span = p.end - p.start;
+    if (!(p.interval > 0) || !isFinite(span) || span <= 0) return NUDGE_STEP;
+    return Math.max(NUDGE_STEP, p.interval / span);
+}
+
+// Tune snaps to whole semitones unless fine (v1-ui.yaml: ui_snap 1, fine with Shift).
+function snapTune(st, n) {
+    return scaledToNorm(st, Math.round(normToScaled(st, n)));
+}
+
+function stepBy(st, nudges, id) {
+    let n;
+    if (id === 'tune') {
+        const steps = Math.sign(nudges) * Math.max(1, Math.round(Math.abs(nudges)));
+        n = scaledToNorm(st, Math.round(st.getScaledValue()) + steps);
+    } else {
+        n = clamp01(st.getNormalisedValue() + nudges * nudgeStep(st));
+    }
+    st.setNormalisedValue(n);
+    updateKnobVisual(id);
+}
+
+function nudge(st, dir, id) {
+    st.sliderDragStarted();
+    stepBy(st, dir, id);
+    st.sliderDragEnded();
+}
+
+function resetToDefault(st, id) {
+    const pid = paramFor(id);
+    if (!paramDefaults || !(pid in paramDefaults)) return;
+    const norm = scaledToNorm(st, Number(paramDefaults[pid]));
+    st.sliderDragStarted();
+    st.setNormalisedValue(norm);
+    st.sliderDragEnded();
+    updateKnobVisual(id);
+}
+
+// One knob element, rebound to whichever pad is selected. The state a gesture
+// starts on is CAPTURED, so its begin/end bracket always lands on one relay
+// even if the selection moves underneath it (selectPad also closes them).
+function bindKnob(juce, id) {
+    const knob = document.getElementById(`knob-${id}`);
+    if (!knob) { console.error(`Missing knob element: knob-${id}`); return; }
+    updateKnobVisual(id);
+
+    knob.setAttribute('tabindex', '0');
+    knob.setAttribute('role', 'slider');
+
+    let dragging = false, startY = 0, startNorm = 0, lastY = 0, fine = false;
+    let gst = null;                       // the state this drag writes
+
+    let wheelTimer = null;
+    let wheelSt = null;
+    const endWheelGesture = () => {
+        if (wheelTimer === null) return;
+        clearTimeout(wheelTimer);
+        wheelTimer = null;
+        if (wheelSt) wheelSt.sliderDragEnded();
+        wheelSt = null;
+    };
+    gestureEnders.push(endWheelGesture);
+
+    knob.addEventListener('keydown', (e) => {
+        let dir = 0;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') dir = 1;
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') dir = -1;
+        else return;
+        endWheelGesture();
+        const st = activeSlider(id);
+        if (st) nudge(st, dir, id);
+        e.preventDefault();
+    });
+
+    const onMove = (e) => {
+        if (!dragging || !gst) return;
+        if (e.shiftKey !== fine) {              // re-base on a modifier flip
+            fine = e.shiftKey;
+            startY = lastY;
+            startNorm = gst.getNormalisedValue();
+        }
+        lastY = e.clientY;
+        const travel = fine ? DRAG_TRAVEL_PX / FINE_DRAG_RATE : DRAG_TRAVEL_PX;
+        let n = clamp01(startNorm + (startY - e.clientY) / travel);
+        if (id === 'tune' && !fine) n = snapTune(gst, n);
+        gst.setNormalisedValue(n);
+        updateKnobVisual(id);
+        e.preventDefault();
+    };
+
+    // Idempotent: pointerup, pointercancel and lostpointercapture can all fire.
+    const onUp = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        if (gst) gst.sliderDragEnded();
+        gst = null;
+        knob.removeEventListener('pointermove', onMove);
+        knob.removeEventListener('pointerup', onUp);
+        knob.removeEventListener('pointercancel', onUp);
+        knob.removeEventListener('lostpointercapture', onUp);
+        if (e && e.pointerId !== undefined) {
+            try { knob.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
+        }
+    };
+
+    knob.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        endWheelGesture();
+        gst = activeSlider(id);
+        if (!gst) return;
+        dragging = true;
+        startY = lastY = e.clientY;
+        fine = e.shiftKey;
+        startNorm = gst.getNormalisedValue();
+        gst.sliderDragStarted();
+        try { knob.setPointerCapture(e.pointerId); } catch (_) { /* older backends */ }
+        knob.addEventListener('pointermove', onMove);
+        knob.addEventListener('pointerup', onUp);
+        knob.addEventListener('pointercancel', onUp);
+        knob.addEventListener('lostpointercapture', onUp);
+        e.preventDefault();
+    });
+
+    knob.addEventListener('wheel', (e) => {
+        if (dragging) { e.preventDefault(); return; }
+        if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;   // not ours; no preventDefault
+        e.preventDefault();
+        const st = wheelSt || activeSlider(id);
+        if (!st) return;
+        const px = Math.abs(e.deltaY) *
+            (e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? WHEEL_PAGE_PX : 1);
+        const nudges = Math.min(WHEEL_MAX_NUDGES, Math.max(1, px / WHEEL_PX_PER_NUDGE));
+        if (wheelTimer === null) { wheelSt = st; st.sliderDragStarted(); }
+        else clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(endWheelGesture, WHEEL_GESTURE_MS);
+        stepBy(st, e.deltaY < 0 ? nudges : -nudges, id);
+    }, { passive: false });
+
+    // Alt/Option-click resets to the C++ default (v1-ui.yaml interaction; the
+    // O-ReverseDelay gk9 contract). Capture phase on the cell, ahead of the
+    // knob's own pointerdown, so no drag starts.
+    const cell = knob.closest('.knob-cell') || knob.parentElement || knob;
+    const valEl = document.getElementById(`val-${id}`);
+    cell.addEventListener('pointerdown', (e) => {
+        if (!e.altKey) return;
+        if (!knob.contains(e.target) && e.target !== valEl) return;
+        e.preventDefault();
+        e.stopPropagation();
+        endWheelGesture();
+        const st = activeSlider(id);
+        if (st) resetToDefault(st, id);
+    }, true);
+
+    // Double-click (dial or readout) opens inline value entry.
+    knob.addEventListener('dblclick', (e) => {
+        if (e.altKey) return;
+        endWheelGesture();
+        e.preventDefault();
+        attachValueEntry(valEl, id);
+    });
+    if (valEl) valEl.addEventListener('dblclick', (e) => {
+        if (e.altKey) return;
+        endWheelGesture();
+        attachValueEntry(valEl, id);
+    });
+}
+
+// Inline value entry over a readout (O-ReverseDelay attachValueEntry, adapted
+// to the rebinding knobs). Enter or blur commits, Esc cancels.
+function attachValueEntry(valueEl, id) {
+    const state = activeSlider(id);
+    if (!valueEl || !state) return;
+    if (valueEl.dataset.editing === '1') return;
+
+    const currentText = valueEl.textContent;
+    setData(valueEl, currentText);           // out of the language sweep while editing
+    const prevColor = valueEl.style.color;
+    const inkColor = getComputedStyle(valueEl).color;
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'knob-value-input';
+    input.value = currentText;
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.style.color = inkColor;
+
+    valueEl.dataset.editing = '1';
+    valueEl.style.color = 'transparent';
+    valueEl.appendChild(input);
+    input.focus();
+    input.select();
+
+    let closed = false;
+    const onOutsidePointer = (e) => { if (e.target !== input) input.blur(); };
+    document.addEventListener('pointerdown', onOutsidePointer, true);
+
+    const close = () => {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('pointerdown', onOutsidePointer, true);
+        delete valueEl.dataset.editing;
+        input.remove();
+        valueEl.style.color = prevColor;
+        updateKnobVisual(id);
+    };
+
+    const commit = () => {
+        if (closed) return;
+        if (input.value === currentText) { close(); return; }
+        const scaled = PARSE[id](input.value, state);
+        if (scaled !== null && isFinite(scaled)) {
+            state.sliderDragStarted();
+            state.setNormalisedValue(scaledToNorm(state, scaled));
+            state.sliderDragEnded();
+        }
+        close();
+    };
+
+    input.addEventListener('keydown', (e) => {
+        e.stopPropagation();   // keep digits away from the knob and pad keys
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    });
+    input.addEventListener('blur', commit);
+    const stop = (e) => e.stopPropagation();
+    input.addEventListener('pointerdown', stop);
+    input.addEventListener('mousedown', stop);
+    input.addEventListener('dblclick', stop);
+    input.addEventListener('wheel', stop);
+}
+
+// ── Relay states: all 193 at boot, one listener pair each ──────────────────
+// Every binder listens to valueChangedEvent AND propertiesChangedEvent.
+function bindAllStates(juce) {
+    const master = juce.getSliderState('master_level');
+    sliderState.master_level = master;
+    master.valueChangedEvent.addListener(() => updateKnobVisual('master_level'));
+    master.propertiesChangedEvent.addListener(() => updateKnobVisual('master_level'));
+
+    for (let p = 1; p <= PAD_COUNT; ++p) {
+        for (const s of SLIDER_SUFFIXES) {
+            const st = juce.getSliderState(paramId(p, s));
+            sliderState[paramId(p, s)] = st;
+            st.valueChangedEvent.addListener(() => onPadParam(p, s));
+            st.propertiesChangedEvent.addListener(() => onPadParam(p, s));
+        }
+        for (const s of COMBO_SUFFIXES) {
+            const st = juce.getComboBoxState(paramId(p, s));
+            comboState[paramId(p, s)] = st;
+            st.valueChangedEvent.addListener(() => onPadParam(p, s));
+            st.propertiesChangedEvent.addListener(() => onPadParam(p, s));
+        }
+        for (const s of TOGGLE_SUFFIXES) {
+            const st = juce.getToggleState(paramId(p, s));
+            toggleState[paramId(p, s)] = st;
+            st.valueChangedEvent.addListener(() => onPadParam(p, s));
+            st.propertiesChangedEvent.addListener(() => onPadParam(p, s));
+        }
+    }
+}
+
+function onPadParam(p, s) {
+    if (p === selectedPad) refreshControl(s);
+    if (s === 'start' || s === 'reverse') markThumb(p);
+    if (s === 'choke') { paintChokeChips(); paintChokeCaption(); }
+    if (p === selectedPad && WAVE_SUFFIXES.includes(s)) markWave();
+}
+
+function refreshControl(s) {
+    if (SLIDER_SUFFIXES.includes(s)) updateKnobVisual(s);
+    else if (COMBO_SUFFIXES.includes(s)) paintSegments(s);
+    else if (s === 'reverse') paintReverse();
+}
+
+// ── Segmented choices (Filter Type, Choke) ──────────────────────────────────
+// Availability follows st.properties.choices: a segment past the C++ choice
+// count is hidden. The captions are markup keys, so they localize.
+function bindSegments(suffix) {
+    const root = document.getElementById(`seg-${suffix}`);
+    if (!root) { console.error(`Missing segment group: seg-${suffix}`); return; }
+    const btns = Array.from(root.querySelectorAll('button[data-i]'));
+    btns.forEach((b, k) => {
+        b.addEventListener('click', () => {
+            const st = activeCombo(suffix);
+            if (st) st.setChoiceIndex(k);
+        });
+        b.addEventListener('keydown', (e) => {
+            let dir = 0;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') dir = 1;
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') dir = -1;
+            else return;
+            e.preventDefault();
+            const visible = btns.filter((x) => !x.hidden);
+            const at = visible.indexOf(b);
+            const next = visible[(at + dir + visible.length) % visible.length];
+            if (next) { next.focus(); next.click(); }
+        });
+    });
+    paintSegments(suffix);
+}
+
+function paintSegments(suffix) {
+    const st = activeCombo(suffix);
+    const root = document.getElementById(`seg-${suffix}`);
+    if (!st || !root) return;
+    const choices = (st.properties && st.properties.choices) || [];
+    const idx = st.getChoiceIndex();
+    root.querySelectorAll('button[data-i]').forEach((b, k) => {
+        if (choices.length > 0) b.hidden = k >= choices.length;
+        const on = k === idx;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+    });
+    if (suffix === 'filter_type') paintFilterCaption(idx);
+    else paintChokeCaption();
+}
+
+function paintFilterCaption(idx) {
+    const cap = document.getElementById('filter-caption');
+    if (!cap) return;
+    if (idx === 1)      setLabel(cap, 'ui.filterCapLp');
+    else if (idx === 2) setLabel(cap, 'ui.filterCapHp');
+    else                setLabel(cap, 'ui.filterCapOff');
+}
+
+function chokeOf(p) {
+    const st = comboState[paramId(p, 'choke')];
+    return st ? st.getChoiceIndex() : 0;
+}
+
+function paintChokeCaption() {
+    const cap = document.getElementById('choke-caption');
+    if (!cap) return;
+    const g = chokeOf(selectedPad);
+    if (g <= 0) { setLabel(cap, 'ui.chokeCapOff'); return; }
+    const others = [];
+    for (let p = 1; p <= PAD_COUNT; ++p) if (p !== selectedPad && chokeOf(p) === g) others.push(String(p));
+    if (others.length === 0)      setLabel(cap, 'ui.chokeCapAlone', { g: String(g) });
+    else if (others.length === 1) setLabel(cap, 'ui.chokeCapOne', { list: others[0] });
+    else                          setLabel(cap, 'ui.chokeCapMany', { list: others.join(' · ') });
+}
+
+function paintChokeChips() {
+    for (let p = 1; p <= PAD_COUNT; ++p) {
+        const e = padEls[p];
+        if (!e) continue;
+        const g = chokeOf(p);
+        e.chip.hidden = g <= 0;
+        setData(e.chip, `✂ ${g}`);
+    }
+}
+
+// ── Toggle (Reverse) ────────────────────────────────────────────────────────
+function bindReverse() {
+    const btn = document.getElementById('toggle-reverse');
+    if (!btn) { console.error('Missing toggle element: toggle-reverse'); return; }
+    btn.addEventListener('click', () => {
+        const st = activeToggle('reverse');
+        if (st) st.setValue(!st.getValue());
+    });
+    paintReverse();
+}
+
+function paintReverse() {
+    const st = activeToggle('reverse');
+    const btn = document.getElementById('toggle-reverse');
+    const stateEl = document.getElementById('reverse-state');
+    if (!st || !btn) return;
+    const on = !!st.getValue();
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) setLabel(stateEl, 'ui.backwards');
+    else    setLabel(stateEl, 'ui.forwards');
+}
+
+// ── Selection ───────────────────────────────────────────────────────────────
+function selectPad(p, notifyNative) {
+    if (!(p >= 1 && p <= PAD_COUNT)) return;
+    gestureEnders.forEach((f) => f());
+    endWaveDrag();
+    selectedPad = p;
+    for (let k = 1; k <= PAD_COUNT; ++k) {
+        const e = padEls[k];
+        if (!e) continue;
+        e.el.classList.toggle('selected', k === p);
+        if (k === p) e.el.setAttribute('aria-current', 'true');
+        else e.el.removeAttribute('aria-current');
+        markThumb(k);
+    }
+    for (const id of KNOB_IDS) {
+        const knob = document.getElementById(`knob-${id}`);
+        if (knob) knob.dataset.param = paramFor(id);
+    }
+    refreshEditor();
+    fetchPeaks(p, WAVE_PAIRS);
+    if (notifyNative) callNative('selectPad', p - 1);
+}
+
+function refreshEditor() {
+    KNOB_IDS.forEach((id) => updateKnobVisual(id));
+    COMBO_SUFFIXES.forEach((s) => paintSegments(s));
+    paintReverse();
+    paintChokeChips();
+    paintEditorHead();
+    markWave();
+}
+
+function paintEditorHead() {
+    const p = selectedPad;
+    const pill = document.getElementById('pad-pill');
+    setLabel(pill, 'ui.padPill', { pad: String(p), note: String(padNote(p)), name: noteName(padNote(p)) });
+    const nameEl = document.getElementById('ed-name');
+    const info = padInfo && padInfo.pads ? padInfo.pads[p - 1] : null;
+    if (!info || info.state === 'loading') setLabel(nameEl, 'ui.loading');
+    else if (info.kind === 'empty')        setLabel(nameEl, 'ui.emptyPad');
+    else                                   setData(nameEl, String(info.name || ''));
+}
+
+// ── Pads ────────────────────────────────────────────────────────────────────
+function cachePadElements() {
+    for (let p = 1; p <= PAD_COUNT; ++p) {
+        const el = document.getElementById(`pad-${p}`);
+        if (!el) { console.error(`Missing pad element: pad-${p}`); continue; }
+        padEls[p] = {
+            el,
+            flash:  el.querySelector('.pad-flash'),
+            chip:   el.querySelector('.choke-chip'),
+            canvas: el.querySelector('.pad-thumb canvas'),
+            badge:  el.querySelector('.pad-badge'),
+            name:   el.querySelector('.pad-name'),
+        };
+    }
+}
+
+function audition(p, half) {
+    const vel = half ? Math.max(AUDITION_VEL_MIN, Math.round(auditionVel / 2)) : auditionVel;
+    callNative('auditionPad', p - 1, vel);
+}
+
+function initPads() {
+    for (let p = 1; p <= PAD_COUNT; ++p) {
+        const e = padEls[p];
+        if (!e) continue;
+        e.el.addEventListener('click', (ev) => { selectPad(p, true); audition(p, ev.shiftKey); });
+        e.el.addEventListener('keydown', (ev) => {
+            if (ev.key !== 'Enter' && ev.key !== ' ') return;
+            ev.preventDefault();
+            selectPad(p, true);
+            audition(p, ev.shiftKey);
+        });
+    }
+
+    // Computer keys play pads like MIDI does: a hit, no selection change.
+    document.addEventListener('keydown', (e) => {
+        if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        const p = KEY_PADS[e.code];
+        if (!p) return;
+        audition(p, e.shiftKey);
+        e.preventDefault();
+    });
+}
+
+function renderPadTile(p) {
+    const e = padEls[p];
+    if (!e) return;
+    const info = padInfo && padInfo.pads ? padInfo.pads[p - 1] : null;
+    const state = info ? info.state : 'loading';
+    e.el.classList.toggle('missing', state === 'missing');
+    e.el.classList.toggle('loading', state === 'loading');
+    e.name.classList.toggle('user', !!info && info.kind === 'user');
+
+    if (state === 'loading')            setLabel(e.name, 'ui.loading');
+    else if (!info || info.kind === 'empty') setLabel(e.name, 'ui.emptyPad');
+    else                                setData(e.name, String(info.name || ''));
+
+    if (state === 'missing') { e.badge.hidden = false; setLabel(e.badge, 'ui.badgeMissing'); }
+    else if (info && info.truncated && state === 'ok') { e.badge.hidden = false; setLabel(e.badge, 'ui.badgeCap'); }
+    else e.badge.hidden = true;
+
+    markThumb(p);
+}
+
+function flashPad(p, vel) {
+    const e = padEls[p];
+    if (!e || !e.flash) return;
+    const el = e.flash;
+    const v = Math.max(0, Math.min(127, Number(vel) || 0));
+    el.classList.remove('fading');
+    el.style.opacity = String(0.10 + 0.55 * v / 127);
+    void el.offsetWidth;                                   // commit the peak before fading
+    clearTimeout(flashTimers[p]);
+    if (REDUCED_MOTION && REDUCED_MOTION.matches) {
+        flashTimers[p] = setTimeout(() => { el.style.opacity = '0'; }, FLASH_MS);
+    } else {
+        el.classList.add('fading');
+        el.style.opacity = '0';
+    }
+}
+
+function paintMidiIn(note, vel) {
+    if (!(note >= 0)) return;
+    const valEl = document.getElementById('midi-value');
+    setLabel(valEl, 'ui.midiNote', { note: String(note), name: noteName(note), vel: String(vel) });
+    const dot = document.getElementById('midi-dot');
+    if (!dot) return;
+    dot.classList.remove('fade');
+    dot.classList.add('lit');
+    clearTimeout(midiDotTimer);
+    midiDotTimer = setTimeout(() => { dot.classList.add('fade'); dot.classList.remove('lit'); }, MIDI_DOT_MS);
+}
+
+// ── Audition velocity (UI only — passed to auditionPad, never a parameter) ──
+function paintVel() {
+    const thumb = document.getElementById('vel-thumb');
+    const slider = document.getElementById('vel-slider');
+    const frac = (auditionVel - AUDITION_VEL_MIN) / (AUDITION_VEL_MAX - AUDITION_VEL_MIN);
+    if (thumb) thumb.style.left = `${(frac * 100).toFixed(2)}%`;
+    setData(document.getElementById('vel-value'), String(auditionVel));
+    if (slider) {
+        slider.setAttribute('aria-valuenow', String(auditionVel));
+        slider.setAttribute('aria-valuetext', String(auditionVel));
+    }
+}
+
+function setVel(v, persist) {
+    auditionVel = Math.round(Math.min(AUDITION_VEL_MAX, Math.max(AUDITION_VEL_MIN, v)));
+    paintVel();
+    if (persist) {
+        try { localStorage.setItem(VEL_STORAGE_KEY, String(auditionVel)); } catch (_) { /* private mode */ }
+    }
+}
+
+function initVelSlider() {
+    const slider = document.getElementById('vel-slider');
+    if (!slider) { console.error('Missing vel-slider element'); return; }
+    let stored = null;
+    try { stored = localStorage.getItem(VEL_STORAGE_KEY); } catch (_) { stored = null; }
+    setVel(stored !== null && isFinite(Number(stored)) ? Number(stored) : AUDITION_VEL_DEFAULT, false);
+
+    slider.setAttribute('tabindex', '0');
+    slider.setAttribute('role', 'slider');
+    slider.setAttribute('aria-valuemin', String(AUDITION_VEL_MIN));
+    slider.setAttribute('aria-valuemax', String(AUDITION_VEL_MAX));
+
+    let dragging = false;
+    const setFrom = (e) => {
+        const r = slider.getBoundingClientRect();
+        const frac = clamp01((e.clientX - r.left) / r.width);
+        setVel(AUDITION_VEL_MIN + frac * (AUDITION_VEL_MAX - AUDITION_VEL_MIN), false);
+    };
+    const onMove = (e) => { if (dragging) { setFrom(e); e.preventDefault(); } };
+    const onUp = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        setVel(auditionVel, true);
+        slider.removeEventListener('pointermove', onMove);
+        slider.removeEventListener('pointerup', onUp);
+        slider.removeEventListener('pointercancel', onUp);
+        slider.removeEventListener('lostpointercapture', onUp);
+        if (e && e.pointerId !== undefined) {
+            try { slider.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
+        }
+    };
+    slider.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        dragging = true;
+        try { slider.setPointerCapture(e.pointerId); } catch (_) { /* older backends */ }
+        slider.addEventListener('pointermove', onMove);
+        slider.addEventListener('pointerup', onUp);
+        slider.addEventListener('pointercancel', onUp);
+        slider.addEventListener('lostpointercapture', onUp);
+        setFrom(e);
+        e.preventDefault();
+    });
+    slider.addEventListener('keydown', (e) => {
+        const big = e.shiftKey ? 10 : 1;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setVel(auditionVel + big, true);
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setVel(auditionVel - big, true);
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+    });
+}
+
+// ── Pad info + peaks (pulled; the uiTick revision says when) ────────────────
+async function fetchPadInfo() {
+    if (infoInFlight) { infoAgain = true; return; }
+    infoInFlight = true;
+    try {
+        const info = parseNative(await Juce.getNativeFunction('getPadInfo')());
+        if (info && Array.isArray(info.pads)) applyPadInfo(info);
+    } catch (e) {
+        console.error('getPadInfo failed:', e);
+    } finally {
+        infoInFlight = false;
+        if (infoAgain) { infoAgain = false; fetchPadInfo(); }
+    }
+}
+
+function applyPadInfo(info) {
+    const prev = padInfo;
+    padInfo = info;
+    lastInfoRevision = info.revision;
+
+    // The page owns selection; it adopts the processor's only when a state
+    // restore moved it (selectionEpoch), never on its own echo.
+    if (info.selectionEpoch !== lastSelectionEpoch) {
+        lastSelectionEpoch = info.selectionEpoch;
+        const s = (info.selected | 0) + 1;
+        if (s !== selectedPad) selectPad(s, false);
+    }
+
+    for (let p = 1; p <= PAD_COUNT; ++p) {
+        const cur = info.pads[p - 1];
+        const old = prev && prev.pads ? prev.pads[p - 1] : null;
+        if (!cur) continue;
+        if (!old || old.generation !== cur.generation) {
+            fetchPeaks(p, THUMB_PAIRS);
+            if (p === selectedPad) fetchPeaks(p, WAVE_PAIRS);
+            if (old && cur.state === 'ok' && cur.kind === 'user' && cur.truncated) toastTruncated(cur.name);
+        }
+        if (cur.errorSeq !== lastErrorSeq[p - 1]) {
+            if (lastErrorSeq[p - 1] >= 0 && cur.error) toastLoadFailed(cur.errorName || cur.name || '');
+            lastErrorSeq[p - 1] = cur.errorSeq;
+        }
+        renderPadTile(p);
+    }
+    paintEditorHead();
+    markWave();
+}
+
+function currentGeneration(p) {
+    const info = padInfo && padInfo.pads ? padInfo.pads[p - 1] : null;
+    return info ? info.generation : -1;
+}
+
+async function fetchPeaks(p, pairs) {
+    const info = padInfo && padInfo.pads ? padInfo.pads[p - 1] : null;
+    if (!info || info.state !== 'ok' || info.kind === 'empty') return;
+    const key = `${p}:${pairs}`;
+    if (peakCache[key] && peakCache[key].gen === info.generation) return;
+    try {
+        const r = parseNative(await Juce.getNativeFunction('getPadPeaks')(p - 1, pairs));
+        if (!r || r.generation !== currentGeneration(p)) return;   // a newer load won
+        peakCache[key] = { gen: r.generation, data: Float32Array.from(r.peaks || []) };
+        markThumb(p);
+        if (p === selectedPad) markWave();
+    } catch (e) {
+        console.error('getPadPeaks failed:', e);
+    }
+}
+
+function peaksFor(p, pairs) {
+    const c = peakCache[`${p}:${pairs}`];
+    return c && c.gen === currentGeneration(p) ? c.data : null;
+}
+
+// Resample min/max pairs to `bins` columns; mirrored for Reverse.
+function binPeaks(data, bins, reversed) {
+    const pairs = Math.floor(data.length / 2);
+    const out = new Float32Array(bins * 2);
+    if (pairs === 0) return out;
+    for (let b = 0; b < bins; ++b) {
+        const a = Math.floor(b * pairs / bins);
+        const z = Math.max(a + 1, Math.floor((b + 1) * pairs / bins));
+        let lo = 0, hi = 0;
+        for (let i = a; i < z && i < pairs; ++i) {
+            const k = reversed ? pairs - 1 - i : i;
+            if (data[k * 2] < lo) lo = data[k * 2];
+            if (data[k * 2 + 1] > hi) hi = data[k * 2 + 1];
+        }
+        out[b * 2] = lo;
+        out[b * 2 + 1] = hi;
+    }
+    return out;
+}
+
+// ── Drawing (coalesced into one animation frame) ────────────────────────────
+function markWave() { waveDirty = true; scheduleFrame(); }
+function markThumb(p) { thumbDirty.add(p); scheduleFrame(); }
+function scheduleFrame() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(frame);
+}
+function frame() {
+    rafPending = false;
+    for (const p of thumbDirty) { try { drawThumb(p); } catch (e) { console.error('thumb draw failed:', e); } }
+    thumbDirty.clear();
+    if (waveDirty) {
+        waveDirty = false;
+        try { drawWave(); } catch (e) { console.error('wave draw failed:', e); }
+    }
+}
+
+function setupCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+}
+
+function startFracOf(p) {
+    const st = sliderState[paramId(p, 'start')];
+    return st ? clamp01(st.getScaledValue() / 100) : 0;     // Start is a % of the sample
+}
+function reverseOf(p) {
+    const st = toggleState[paramId(p, 'reverse')];
+    return !!(st && st.getValue());
+}
+
+function drawThumb(p) {
+    const e = padEls[p];
+    if (!e || !e.canvas) return;
+    const { ctx, w, h } = setupCanvas(e.canvas);
+    ctx.clearRect(0, 0, w, h);
+    const mid = h / 2;
+    const info = padInfo && padInfo.pads ? padInfo.pads[p - 1] : null;
+    const data = peaksFor(p, THUMB_PAIRS);
+    if (!info || info.state !== 'ok' || !data) {
+        if (info && info.state === 'missing') {            // flat "no signal" line
+            ctx.strokeStyle = 'rgba(139,115,85,0.55)';
+            ctx.setLineDash([3, 3]);
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        return;
+    }
+    const bins = Math.max(2, Math.floor(w / 2));
+    const pk = binPeaks(data, bins, reverseOf(p));
+    const sF = startFracOf(p);
+    const isSel = p === selectedPad;
+    for (let b = 0; b < bins; ++b) {
+        const a = Math.max(Math.abs(pk[b * 2]), Math.abs(pk[b * 2 + 1]));
+        const bh = Math.max(1, a * (mid - 2));
+        const before = (b + 0.5) / bins < sF;
+        ctx.fillStyle = before ? 'rgba(139,115,85,0.28)' : (isSel ? '#4E6839' : '#8B7355');
+        ctx.fillRect(b * 2, mid - bh, 1.4, bh * 2);
+    }
+    if (sF > 0) { ctx.fillStyle = '#B8860B'; ctx.fillRect(Math.round(sF * w) - 0.5, 1, 1.5, h - 2); }
+}
+
+// Envelope gain at t seconds after note-on (output time). Full = no decay stage.
+function envGain(t, a, d, full) {
+    if (t < 0) return 0;
+    if (a > 0 && t < a) return t / a;
+    if (full) return 1;
+    return Math.exp(-6.9 * (t - a) / d);                    // −60 dB at the decay time
+}
+function niceStep(totalMs, px) {
+    const target = totalMs / Math.max(2, px / 70);
+    for (const s of [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000]) if (s >= target) return s;
+    return 5000;
+}
+function fmtAxis(t, step) {
+    if (t === 0) return '0';
+    if (t >= 1000) return `${(t / 1000).toFixed(step >= 1000 ? 0 : step >= 100 ? 1 : 2)} s`;
+    return `${t} ms`;
+}
+
+function hideWaveOverlays() {
+    for (const id of ['wave-start-tab', 'wave-a-label', 'wave-d-label']) {
+        const el = document.getElementById(id);
+        if (el) el.hidden = true;
+    }
+}
+
+function showWaveMessage(kind, name) {
+    const box = document.getElementById('wave-msg');
+    const title = document.getElementById('wave-msg-title');
+    const body = document.getElementById('wave-msg-body');
+    if (!box) return;
+    box.hidden = kind === null;
+    if (kind === null) return;
+    body.hidden = kind !== 'missing';
+    if (kind === 'missing') {
+        setLabel(title, 'ui.waveMissingTitle');
+        const fileName = String(name || '');
+        setLabel(body, 'ui.waveMissingBody', { name: fileName });
+    } else if (kind === 'empty') {
+        setLabel(title, 'ui.waveEmpty');
+    } else {
+        setLabel(title, 'ui.waveLoading');
+    }
+}
+
+function drawWave() {
+    const canvas = document.getElementById('wave-canvas');
+    const readout = document.getElementById('wave-readout');
+    if (!canvas) return;
+    const { ctx, w, h } = setupCanvas(canvas);
+    const p = selectedPad;
+    const info = padInfo && padInfo.pads ? padInfo.pads[p - 1] : null;
+    ctx.clearRect(0, 0, w, h);
+    const axisH = 20, top = 22, bottom = h - axisH - 6;
+    const mid = (top + bottom) / 2, amp = (bottom - top) / 2;
+
+    ctx.strokeStyle = 'rgba(201,162,123,0.18)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, Math.round(mid) + 0.5); ctx.lineTo(w, Math.round(mid) + 0.5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(201,162,123,0.28)';
+    ctx.beginPath(); ctx.moveTo(0, h - axisH + 0.5); ctx.lineTo(w, h - axisH + 0.5); ctx.stroke();
+
+    const data = peaksFor(p, WAVE_PAIRS);
+    const dur = info ? Number(info.lengthSeconds) || 0 : 0;
+    if (!info || info.state !== 'ok' || info.kind === 'empty' || !data || dur <= 0) {
+        hideWaveOverlays();
+        if (info && info.state === 'missing')                      showWaveMessage('missing', info.name);
+        else if (info && info.state === 'ok' && info.kind === 'empty') showWaveMessage('empty', '');
+        else                                                       showWaveMessage('loading', '');
+        setLabel(readout, 'ui.noAudio');
+        return;
+    }
+    showWaveMessage(null, '');
+
+    const durMs = dur * 1000;
+    const rev = reverseOf(p);
+    const sF = startFracOf(p);
+    const tuneSt = sliderState[paramId(p, 'tune')];
+    const attSt = sliderState[paramId(p, 'attack')];
+    const decSt = sliderState[paramId(p, 'decay')];
+    const ratio = Math.pow(2, (tuneSt ? tuneSt.getScaledValue() : 0) / 12);
+    const a = (attSt ? attSt.getScaledValue() : 0) / 1000;
+    const full = isDecayFull(decSt);
+    const d = (decSt ? decSt.getScaledValue() : 0) / 1000;
+    const bins = Math.max(2, Math.floor(w));
+    const pk = binPeaks(data, bins, rev);
+    // Envelope is in OUTPUT time; the axis is SAMPLE time: x = start + t·r / len.
+    const xToReal = (x) => ((x / w) - sF) * dur / ratio;
+    const realToX = (t) => (sF + t * ratio / dur) * w;
+    const sx = sF * w;
+
+    // tick grid (sample time); numeric readouts, English units (D-03)
+    const step = niceStep(durMs, w);
+    ctx.font = "10px 'EB Garamond', Georgia, serif";
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    for (let t = 0; t <= durMs + 0.001; t += step) {
+        const x = Math.round((t / durMs) * w) + 0.5;
+        ctx.strokeStyle = 'rgba(201,162,123,0.08)';
+        ctx.beginPath(); ctx.moveTo(x, top - 6); ctx.lineTo(x, h - axisH); ctx.stroke();
+        ctx.strokeStyle = 'rgba(201,162,123,0.45)';
+        ctx.beginPath(); ctx.moveTo(x, h - axisH); ctx.lineTo(x, h - axisH + 4); ctx.stroke();
+        if (x < w - 40) { ctx.fillStyle = '#CBB690'; ctx.fillText(fmtAxis(t, step), x + 4, h - axisH / 2 + 1); }
+    }
+
+    const fillPeaks = (gainAt, style) => {
+        ctx.fillStyle = style;
+        ctx.beginPath();
+        for (let b = 0; b < bins; ++b) { const x = b * w / bins; ctx.lineTo(x, mid - pk[b * 2 + 1] * amp * gainAt(x)); }
+        for (let b = bins - 1; b >= 0; --b) { const x = b * w / bins; ctx.lineTo(x, mid - pk[b * 2] * amp * gainAt(x)); }
+        ctx.closePath();
+        ctx.fill();
+    };
+    // 1) ghost: everything in the file
+    fillPeaks(() => 1, 'rgba(201,162,123,0.24)');
+    // 2) what you hear: Start × envelope
+    const grad = ctx.createLinearGradient(0, top, 0, bottom);
+    grad.addColorStop(0, 'rgba(240,222,186,0.95)');
+    grad.addColorStop(0.5, 'rgba(226,200,156,0.95)');
+    grad.addColorStop(1, 'rgba(240,222,186,0.95)');
+    fillPeaks((x) => (x < sx ? 0 : envGain(xToReal(x), a, d, full)), grad);
+    // 3) trimmed head: hatch
+    if (sx > 0.5) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, sx, h - axisH); ctx.clip();
+        ctx.fillStyle = 'rgba(12,9,6,0.35)'; ctx.fillRect(0, 0, sx, h - axisH);
+        ctx.strokeStyle = 'rgba(201,162,123,0.12)'; ctx.lineWidth = 1;
+        for (let x = -h; x < sx + h; x += 7) { ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + h, 0); ctx.stroke(); }
+        ctx.restore();
+    }
+    // 4) AD envelope lens (mirrored outline)
+    const pts = [];
+    for (let x = sx; x <= w; x += 1.5) pts.push([x, envGain(xToReal(x), a, d, full)]);
+    ctx.fillStyle = 'rgba(139,168,112,0.08)';
+    ctx.beginPath(); ctx.moveTo(sx, mid);
+    for (const [x, g] of pts) ctx.lineTo(x, mid - g * amp);
+    for (let k = pts.length - 1; k >= 0; --k) ctx.lineTo(pts[k][0], mid + pts[k][1] * amp);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#A9CC7E'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+    for (const sign of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(sx, mid);
+        for (const [x, g] of pts) ctx.lineTo(x, mid + sign * g * amp);
+        ctx.stroke();
+    }
+    const node = (x, y) => {
+        ctx.fillStyle = '#1c160f'; ctx.strokeStyle = '#A9CC7E'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    };
+    const xa = realToX(a), xd = realToX(a + d);
+    const aLab = document.getElementById('wave-a-label');
+    const dLab = document.getElementById('wave-d-label');
+    if (xa <= w) {
+        node(xa, mid - amp);
+        aLab.hidden = false;
+        setLabel(aLab, 'ui.envA', { v: fmtMs(a * 1000) });
+        const right = xa > w - 70;
+        aLab.style.top = `${Math.max(top - 6, mid - amp - 16)}px`;
+        aLab.style.left = right ? '' : `${Math.round(xa + 7)}px`;
+        aLab.style.right = right ? `${Math.round(w - xa + 7)}px` : '';
+    } else {
+        aLab.hidden = true;
+    }
+    if (full) {
+        dLab.hidden = false;
+        setLabel(dLab, 'ui.envDFull');
+        dLab.style.top = `${top - 6}px`;
+        dLab.style.left = '';
+        dLab.style.right = '8px';
+    } else if (xd <= w) {
+        node(xd, mid - 0.5);
+        ctx.setLineDash([2, 3]); ctx.strokeStyle = 'rgba(169,204,126,0.55)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(xd + 0.5, top - 6); ctx.lineTo(xd + 0.5, h - axisH); ctx.stroke();
+        ctx.setLineDash([]);
+        dLab.hidden = false;
+        setLabel(dLab, 'ui.envD', { v: fmtTime(d * 1000) });
+        const right = xd > w - 90;
+        dLab.style.top = `${top - 6}px`;
+        dLab.style.left = right ? '' : `${Math.round(xd + 6)}px`;
+        dLab.style.right = right ? `${Math.round(w - xd + 6)}px` : '';
+    } else {
+        dLab.hidden = true;
+    }
+
+    // 5) Start marker (line + foot on canvas; the tab is a DOM label)
+    const gx = Math.round(sx) + 0.5;
+    ctx.strokeStyle = '#D9AE3F'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h - axisH); ctx.stroke();
+    ctx.fillStyle = '#D9AE3F';
+    ctx.beginPath(); ctx.moveTo(gx - 5, h - axisH); ctx.lineTo(gx + 5, h - axisH); ctx.lineTo(gx, h - axisH - 6); ctx.closePath(); ctx.fill();
+    const tab = document.getElementById('wave-start-tab');
+    tab.hidden = false;
+    setLabel(tab, 'ui.startTab', { v: FORMAT.start(sF * 100).replace(' ', '') });
+    const flip = gx + tab.offsetWidth > w - 2;
+    tab.classList.toggle('flip', flip);
+    tab.style.left = `${Math.round(flip ? gx - tab.offsetWidth : gx - 1)}px`;
+
+    // 6) playhead (displayed coordinates, from the uiTick)
+    if (playhead && playhead.pad === p && playhead.pos >= 0 && playhead.pos <= 1) {
+        const px = Math.round(playhead.pos * w) + 0.5;
+        ctx.strokeStyle = 'rgba(245,230,211,0.9)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(px, top - 6); ctx.lineTo(px, h - axisH); ctx.stroke();
+    }
+
+    // readout: file length vs audible length
+    const remain = (1 - sF) * dur / ratio;
+    const audible = full ? remain : Math.min(remain, a + d);
+    const vars = { len: fmtTime(durMs), hear: fmtTime(audible * 1000) };
+    if (rev) setLabel(readout, 'ui.waveReadoutRev', vars);
+    else     setLabel(readout, 'ui.waveReadout', vars);
+}
+
+// ── Waveform: click or drag anywhere sets the selected pad's Start ─────────
+function endWaveDrag(e) {
+    if (!waveDrag) return;
+    const well = document.getElementById('wave-well');
+    const d = waveDrag;
+    waveDrag = null;
+    d.st.sliderDragEnded();
+    if (well) {
+        well.removeEventListener('pointermove', onWaveMove);
+        well.removeEventListener('pointerup', endWaveDrag);
+        well.removeEventListener('pointercancel', endWaveDrag);
+        well.removeEventListener('lostpointercapture', endWaveDrag);
+        try { well.releasePointerCapture(d.pointerId); } catch (_) { /* already released */ }
+    }
+}
+
+function setStartFromPointer(e) {
+    const well = document.getElementById('wave-well');
+    if (!waveDrag || !well) return;
+    const r = well.getBoundingClientRect();
+    const frac = clamp01((e.clientX - r.left - 2) / (r.width - 4));
+    waveDrag.st.setNormalisedValue(scaledToNorm(waveDrag.st, frac * 100));
+}
+
+function onWaveMove(e) { if (waveDrag) { setStartFromPointer(e); e.preventDefault(); } }
+
+function initWave() {
+    const well = document.getElementById('wave-well');
+    if (!well) { console.error('Missing wave-well element'); return; }
+    well.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const info = padInfo && padInfo.pads ? padInfo.pads[selectedPad - 1] : null;
+        if (!info || info.state !== 'ok' || info.kind === 'empty') return;
+        const st = sliderState[paramId(selectedPad, 'start')];
+        if (!st) return;
+        e.preventDefault();
+        endWaveDrag();
+        waveDrag = { st, pointerId: e.pointerId };
+        st.sliderDragStarted();
+        try { well.setPointerCapture(e.pointerId); } catch (_) { /* older backends */ }
+        well.addEventListener('pointermove', onWaveMove);
+        well.addEventListener('pointerup', endWaveDrag);
+        well.addEventListener('pointercancel', endWaveDrag);
+        well.addEventListener('lostpointercapture', endWaveDrag);
+        setStartFromPointer(e);
+    });
+    window.addEventListener('resize', () => markWave());
+}
+
+// ── Load… and drag-and-drop (webview-drop-streaming protocol) ──────────────
+function initLoadButton() {
+    const btn = document.getElementById('btn-load');
+    if (!btn) { console.error('Missing btn-load element'); return; }
+    btn.addEventListener('click', () => callNative('loadPadFromChooser', selectedPad - 1));
+}
+
+function dropTargetOf(e) {
+    const t = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+    return t && t.closest ? t.closest('.pad, #wave-well') : null;
+}
+
+function setDropHover(el) {
+    if (dragHoverEl === el) return;
+    if (dragHoverEl) dragHoverEl.classList.remove('drop-over');
+    dragHoverEl = el;
+    if (el) el.classList.add('drop-over');
+}
+
+function onDragOver(e) {
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = 'copy'; } catch (_) { /* read-only in some hosts */ }
+    setDropHover(dropTargetOf(e));
+}
+
+async function onDrop(e) {
+    e.preventDefault();
+    const target = dropTargetOf(e);
+    setDropHover(null);
+    if (!target || !window.__JUCE__) return;
+    const pad = target.id === 'wave-well' ? selectedPad : parseInt(target.dataset.pad, 10);
+    if (!(pad >= 1 && pad <= PAD_COUNT)) return;
+
+    // Everything read from the DataTransfer is read NOW, before any await.
+    const dt = e.dataTransfer;
+    const items = dt && dt.items ? Array.from(dt.items).filter((i) => i.kind === 'file') : [];
+    const files = dt && dt.files ? Array.from(dt.files) : [];
+    if (items.length > 1 || files.length > 1) { toastSingleFile(); return; }
+    const entry = items.length && typeof items[0].webkitGetAsEntry === 'function'
+        ? items[0].webkitGetAsEntry() : null;
+    if (entry && entry.isDirectory) { toastSingleFile(); return; }
+
+    let file = null;
+    if (entry && entry.isFile) file = await new Promise((res) => entry.file(res, () => res(null)));
+    if (!file && files.length === 1) file = files[0];
+    if (!file) { toastTransferFailed(); return; }
+    if (!AUDIO_EXT_RE.test(file.name)) { toastNotAudio(); return; }
+    await streamFileToPad(file, pad);
+}
+
+function safeFileName(name) {
+    const s = String(name || '').replace(/[\\/:\u0000]/g, '_').replace(/^\.+/, '');
+    return s.length ? s : 'sample.wav';
+}
+
+// Start → AddFile → CommitFile; the C++ onCommitFile receives midi = 36 + pad−1.
+async function streamFileToPad(file, pad) {
+    const name = safeFileName(file.name);
+    const sessionId = `s${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    selectPad(pad, true);
+    toastLoading(name);
+    try {
+        const started = await Juce.getNativeFunction('dropSessionStart')(sessionId);
+        if (!started) throw new Error('dropSessionStart refused');
+        const b64 = arrayBufferToBase64(await file.arrayBuffer());
+        const added = await Juce.getNativeFunction('dropSessionAddFile')(sessionId, name, b64);
+        if (!added) throw new Error('dropSessionAddFile refused');
+        const committed = await Juce.getNativeFunction('dropSessionCommitFile')(sessionId, name, padNote(pad), 127);
+        if (!committed) throw new Error('dropSessionCommitFile refused');
+    } catch (err) {
+        console.error('drop streaming failed:', err);
+        toastTransferFailed();
+    }
+}
+
+function initDrop() {
+    document.addEventListener('dragstart', (e) => e.preventDefault());   // no page-originated drags
+    document.addEventListener('dragenter', onDragOver);
+    document.addEventListener('dragover', onDragOver);
+    document.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) setDropHover(null); });
+    document.addEventListener('drop', onDrop);
+}
+
+// ── Toasts — one literal key per message (check-i18n [13]) ─────────────────
+function showToastEl() {
+    const el = document.getElementById('toast');
+    if (!el) return null;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), TOAST_MS);
+    return el;
+}
+function toastLoading(name)    { setLabel(document.getElementById('toast'), 'ui.toastLoading', { name: String(name) }); showToastEl(); }
+function toastSingleFile()     { setLabel(document.getElementById('toast'), 'ui.toastSingleFile'); showToastEl(); }
+function toastNotAudio()       { setLabel(document.getElementById('toast'), 'ui.toastNotAudio'); showToastEl(); }
+function toastTransferFailed() { setLabel(document.getElementById('toast'), 'ui.toastTransferFailed'); showToastEl(); }
+function toastLoadFailed(name) { setLabel(document.getElementById('toast'), 'ui.toastLoadFailed', { name: String(name) }); showToastEl(); }
+function toastTruncated(name)  { setLabel(document.getElementById('toast'), 'ui.toastTruncated', { name: String(name) }); showToastEl(); }
+
+// ── C++ → page: the 30 Hz uiTick (level-triggered, never a one-shot) ───────
+function onUiTick(d) {
+    if (!d) return;
+    if (typeof d.infoRevision === 'number' && d.infoRevision !== lastInfoRevision && !infoInFlight) fetchPadInfo();
+
+    if (Array.isArray(d.triggers)) {
+        for (let k = 0; k < PAD_COUNT; ++k) {
+            const c = d.triggers[k];
+            if (lastTrig[k] >= 0 && c !== lastTrig[k]) flashPad(k + 1, Array.isArray(d.velocities) ? d.velocities[k] : 100);
+            lastTrig[k] = c;
+        }
+    }
+
+    if (typeof d.lastSeq === 'number' && d.lastSeq !== lastMidiSeq) {
+        if (d.lastSeq > 0) paintMidiIn(d.lastNote, d.lastVelocity);
+        lastMidiSeq = d.lastSeq;
+    }
+
+    const ph = d.playheadPad >= 0 ? { pad: d.playheadPad + 1, pos: Number(d.playheadPos) } : null;
+    if (ph || playhead) { playhead = ph; markWave(); }
+}
+
+function initNativeEvents() {
+    const backend = window.__JUCE__ && window.__JUCE__.backend;
+    if (!backend) { console.warn('JUCE backend missing; live pad activity unavailable'); return; }
+    backend.addEventListener('uiTick', (d) => {
+        try { onUiTick(parseNative(d)); } catch (e) { console.error('uiTick failed:', e); }
+    });
+    // A hidden page drops native completions and emitted events; re-pull on return.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchPadInfo(); });
+}
+
+async function loadParameterDefaults(juce) {
+    try {
+        const raw = await juce.getNativeFunction('getParameterDefaults')();
+        paramDefaults = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch (e) {
+        console.error('getParameterDefaults failed:', e);
+        paramDefaults = null;   // Alt-click reset becomes a no-op; nothing else is affected
+    }
+}
+
+// ── Settings popover (O-ReverseDelay initSettingsPopover) ───────────────────
+function initSettingsPopover() {
+    const gearBtn = document.getElementById('gear-btn');
+    const popover = document.getElementById('settings-popover');
+    if (gearBtn === null || popover === null) {
+        console.warn('settings popover missing — language selector unavailable');
+        return;
+    }
+    const setOpen = (open) => {
+        popover.hidden = !open;
+        gearBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    gearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(popover.hidden);
+    });
+    // pointerdown in CAPTURE phase, not mousedown: the knobs preventDefault
+    // their pointerdown, which suppresses the compat mousedown
+    // (pattern_pointerdown_preventdefault_kills_document_mousedown).
+    document.addEventListener('pointerdown', (e) => {
+        if (popover.hidden) return;
+        if (popover.contains(e.target) || gearBtn.contains(e.target)) return;
+        setOpen(false);
+    }, true);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !popover.hidden) {
+            setOpen(false);
+            gearBtn.focus();
+        }
+    });
+}
+
+// ── Tooltips (O-ReverseDelay renderer) ──────────────────────────────────────
+function handleTooltipOver(e) {
+    const target = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (!target || target === tooltipTarget) return;
+    tooltipTarget = target;
+    clearTimeout(tooltipTimer);
+    if (tooltipSuppressed) return;
+    tooltipTimer = setTimeout(() => showTooltip(target), TOOLTIP_DELAY_MS);
+}
+
+function handleTooltipOut(e) {
+    const target = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (!target) return;
+    if (e.relatedTarget && target.contains(e.relatedTarget)) return;
+    hideTooltip();
+}
+
+function showTooltip(target) {
+    if (!tooltipEl || tooltipSuppressed || target !== tooltipTarget) return;
+    if (!tipsEnabled && !target.hasAttribute('data-tip-always')) return;
+
+    const title = target.getAttribute('data-tip-title');
+    const body  = target.getAttribute('data-tip');
+
+    tooltipEl.textContent = '';                            // textContent only, never innerHTML
+    if (title) {
+        const titleEl = document.createElement('div');
+        titleEl.className = 'tooltip-title';
+        titleEl.textContent = title;
+        tooltipEl.appendChild(titleEl);
+    }
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'tooltip-body';
+    bodyEl.textContent = body;
+    tooltipEl.appendChild(bodyEl);
+
+    const anchor = target.getBoundingClientRect();
+
+    // MEASURE, then PIN, then CLAMP (pattern_fixed_tooltip_shrink_to_fit_edge).
+    tooltipEl.style.width = '';
+    tooltipEl.style.left  = '0px';
+    tooltipEl.style.top   = '0px';
+    const width = tooltipEl.getBoundingClientRect().width;
+    tooltipEl.style.width = `${width}px`;
+    const height = tooltipEl.getBoundingClientRect().height;
+
+    let top = anchor.top - height - TOOLTIP_MARGIN;
+    let placement = 'above';
+    if (top < TOOLTIP_MARGIN) {
+        top = anchor.bottom + TOOLTIP_MARGIN;
+        placement = 'below';
+    }
+    const anchorCentreX = anchor.left + anchor.width / 2;
+    const maxLeft = window.innerWidth - width - TOOLTIP_MARGIN;
+    const left = Math.max(TOOLTIP_MARGIN, Math.min(maxLeft, anchorCentreX - width / 2));
+
+    tooltipEl.style.left = `${left}px`;
+    tooltipEl.style.top  = `${top}px`;
+    tooltipEl.dataset.placement = placement;
+    const arrowX = Math.max(10, Math.min(width - 10, anchorCentreX - left));
+    tooltipEl.style.setProperty('--arrow-x', `${arrowX}px`);
+
+    tooltipEl.classList.add('visible');
+    tooltipEl.setAttribute('aria-hidden', 'false');
+}
+
+function hideTooltip() {
+    clearTimeout(tooltipTimer);
+    tooltipTarget = null;
+    if (!tooltipEl) return;
+    tooltipEl.classList.remove('visible');
+    tooltipEl.setAttribute('aria-hidden', 'true');
+}
+
+// ── Hover-help switch (localStorage, default ON) ────────────────────────────
+function applyTipsEnabled(on) {
+    tipsEnabled = !!on;
+    if (!tipsEnabled) hideTooltip();
+    const btn = document.getElementById('tips-toggle');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', tipsEnabled ? 'true' : 'false');
+    if (tipsEnabled) setLabel(btn, 'ui.on');
+    else             setLabel(btn, 'ui.off');
+}
+
+function initTipsToggle() {
+    const btn = document.getElementById('tips-toggle');
+    if (!btn) { console.error('Missing tips-toggle element'); return; }
+    let stored = null;
+    try { stored = localStorage.getItem(TIPS_STORAGE_KEY); } catch (e) { stored = null; }
+    applyTipsEnabled(stored !== 'false');          // first run and private mode → ON
+    btn.addEventListener('click', () => {
+        applyTipsEnabled(!tipsEnabled);
+        try { localStorage.setItem(TIPS_STORAGE_KEY, String(tipsEnabled)); }
+        catch (e) { /* private mode: the switch still works, it just forgets */ }
+    });
+}
+
+function initTooltips() {
+    tooltipEl = document.getElementById('tooltip');
+    if (!tooltipEl) { console.warn('Tooltip element not found — tooltips disabled'); return; }
+    document.addEventListener('mouseover', handleTooltipOver);
+    document.addEventListener('mouseout', handleTooltipOut);
+    // Capture phase: the knobs preventDefault their own pointerdown.
+    document.addEventListener('pointerdown', () => {
+        tooltipSuppressed = true;
+        hideTooltip();
+    }, true);
+    document.addEventListener('pointerup', () => { tooltipSuppressed = false; }, true);
+}
+
+// ════ THE CANON — pasted verbatim from scripts/i18n-canon.js ════
+// From I18N_CANON_BODY_START through the closing brace of initI18n. Never
+// retyped, never edited (check-i18n [6]).
+let uiLanguage = 'en';
+let getUiLanguageNative = null;
+let setUiLanguageNative = null;
+
+// LABELS first, I18N as the fallback: a control whose tooltip title already IS
+// its label carries one key, not two copies of the same string.
+function trLabel(key, lang, vars) {
+    const entry = (typeof LABELS === 'object' && LABELS && LABELS[key]) || I18N[key];
+    if (!entry) { console.warn(`i18n: missing label key ${key}`); return key; }
+    const s = entry[lang] || entry.en;
+    const resolve = (v) => {
+        const nested = (typeof LABELS === 'object' && LABELS && LABELS[v]) || I18N[v];
+        return nested ? String((nested[lang] || nested.en).t) : String(v);
+    };
+    return vars
+        ? String(s.t).replace(/\{(\w+)\}/g, (m, n) => (n in vars ? resolve(vars[n]) : m))
+        : String(s.t);
+}
+
+function applyLabel(el) {
+    const key = el.dataset.i18n;
+    if (!key) return;
+    let vars = null;
+    try { vars = el.dataset.i18nVars ? JSON.parse(el.dataset.i18nVars) : null; }
+    catch (e) { console.warn(`i18n: bad vars on ${key}`); }
+    const s = trLabel(key, uiLanguage, vars);
+    el.dataset.label = s;
+    el.textContent   = s;
+}
+
+function applyI18nAttributes(el) {
+    const pairs = [['i18nAria', 'aria-label'], ['i18nPlaceholder', 'placeholder'], ['i18nAlt', 'alt']];
+    for (const [prop, attr] of pairs) {
+        const key = el.dataset[prop];
+        if (key) el.setAttribute(attr, trLabel(key, uiLanguage, null));
+    }
+}
+
+function setLabel(el, key, vars) {
+    if (!el) return;
+    el.dataset.i18n = key;
+    if (vars) el.dataset.i18nVars = JSON.stringify(vars); else delete el.dataset.i18nVars;
+    applyLabel(el);
+}
+
+function applyI18n(lang) {
+    uiLanguage = LANGUAGES.includes(lang) ? lang : 'en';
+    // <html lang> follows the selector: screen readers pick the French voice,
+    // and CSS hyphens:auto / quotes resolve in the page's actual language.
+    document.documentElement.lang = uiLanguage;
+    for (const [selector, key, wrapper, vars] of TIP_BINDINGS) {
+        const el = document.querySelector(selector);
+        if (!el) { console.warn(`i18n: tip target not found: ${selector}`); continue; }
+        const target = wrapper ? (el.closest(wrapper) || el) : el;
+        const s = tr(key, uiLanguage, vars);
+        target.setAttribute('data-tip-title', s.t);
+        target.setAttribute('data-tip', s.b);
+    }
+    for (const el of document.querySelectorAll('[data-i18n]')) applyLabel(el);
+    for (const el of document.querySelectorAll('[data-i18n-aria],[data-i18n-placeholder],[data-i18n-alt]'))
+        applyI18nAttributes(el);
+    const sel = document.getElementById('lang-select');
+    if (sel && sel.value !== uiLanguage) sel.value = uiLanguage;
+}
+
+// Exposed so a clamp gate can drive the language without teaching the ui-stub a
+// promise contract: page.evaluate((l) => window.__setLanguage(l), 'fr').
+window.__setLanguage = applyI18n;
+// Exposed for the same reason, and so a sibling module can write a localized
+// label without app.js having to export anything — O-Bitrot's controller is an
+// inline <script type="module">, where an export declaration has nowhere to go.
+window.__setLabel = setLabel;
+// Re-runs the sweep at the CURRENT language, for a subtree built AFTER the last
+// one. It cannot be window.__setLanguage, which needs a language argument the
+// caller does not have: uiLanguage lives in this module's scope and nothing
+// outside can read it, so guessing 'en' would silently reset a French page every
+// time a panel remounted.
+//
+// This is in the canon because three plugins wrote it independently, OUTSIDE the
+// byte-compared region, each with a comment explaining that the region "may not
+// gain a line" — O-Bells (index.html:1992), O-Marimba and O-IntonationPad
+// (js/app.js). Three authors hitting the same wall and working around it the
+// same way is the canon's job, not theirs. Declaring it here changes no
+// behaviour on a page that never calls it; it only means a page that needs it no
+// longer has to reach around the gate to get it.
+window.__reapplyI18n = () => applyI18n(uiLanguage);
+
+function initI18n() {
+    try {
+        getUiLanguageNative = Juce.getNativeFunction('getUiLanguage');
+        setUiLanguageNative = Juce.getNativeFunction('setUiLanguage');
+    } catch (e) {
+        console.warn('Language preference not available, session-only:', e);
+    }
+
+    // Paint the default SYNCHRONOUSLY first. Never blank, never a flash.
+    try { applyI18n('en'); } catch (e) { console.error('i18n init failed:', e); }
+
+    if (getUiLanguageNative) {
+        getUiLanguageNative()
+            .then((code) => applyI18n(code))
+            .catch((e) => console.warn('Could not read language preference:', e));
+    }
+
+    const sel = document.getElementById('lang-select');
+    if (sel) sel.addEventListener('change', (e) => {
+        applyI18n(e.target.value);
+        if (setUiLanguageNative) setUiLanguageNative(uiLanguage).catch(() => {});
+    });
+}
+
+
+function init() {
+    document.addEventListener('contextmenu', (e) => { e.preventDefault(); return false; });
+    window.addEventListener('error', (e) => console.error('page error:', e.message));
+    window.addEventListener('unhandledrejection', (e) => console.error('unhandled rejection:', e.reason));
+
+    cachePadElements();
+    bindAllStates(Juce);                               // all 193 relay states
+    KNOB_IDS.forEach((id) => bindKnob(Juce, id));
+    COMBO_SUFFIXES.forEach((s) => bindSegments(s));
+    bindReverse();
+    try { initPads(); }        catch (e) { console.error('pads init failed:', e); }
+    try { initVelSlider(); }   catch (e) { console.error('velocity slider init failed:', e); }
+    try { initWave(); }        catch (e) { console.error('waveform init failed:', e); }
+    try { initLoadButton(); }  catch (e) { console.error('load button init failed:', e); }
+    try { initDrop(); }        catch (e) { console.error('drop init failed:', e); }
+    selectPad(1, false);                               // the persisted pad arrives with getPadInfo
+    loadParameterDefaults(Juce);                       // async; only Alt-click reset depends on it
+
+    // Order is load-bearing: applyI18n() (inside initI18n) is what writes
+    // data-tip onto the anchors the tooltip renderer resolves.
+    try { initSettingsPopover(); } catch (e) { console.error('settings popover init failed:', e); }
+    try { initI18n(); }            catch (e) { console.error('i18n init failed:', e); }
+    try { initTooltips(); }        catch (e) { console.error('tooltip init failed:', e); }
+    try { initTipsToggle(); }      catch (e) { console.error('tips toggle init failed:', e); }
+
+    // A language change re-renders the knob readouts' aria-valuetext ('Full').
+    const langSel = document.getElementById('lang-select');
+    if (langSel) langSel.addEventListener('change', () => refreshEditor());
+
+    try { initNativeEvents(); }    catch (e) { console.error('native events init failed:', e); }
+    fetchPadInfo();
+}
+
+// ════ ONE call, at the very BOTTOM of the module ════
+init();
+</script>
+</body>
+</html>
