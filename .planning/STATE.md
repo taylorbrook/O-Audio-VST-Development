@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-21-PLAN.md
-last_updated: "2026-11-19T03:37:25.794Z"
+stopped_at: Completed 29-22-PLAN.md
+last_updated: "2026-11-19T03:48:27.229Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 48540f21f8ce744f1097e11e08aab5a8f33219c2
+state_head: ef4e606375ec2fb736a7093a0612344dcb34540e
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 43
+  completed_plans: 44
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 22 of 24
+Plan: 23 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -143,6 +143,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P19 | 8min | 3 tasks | 6 files |
 | Phase 29 P20 | 11 min | 3 tasks | 7 files |
 | Phase 29 P21 | 8min | 3 tasks | 7 files |
+| Phase 29 P22 | 8min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -277,6 +278,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-20: VAE design doc keeps its ANIRA InferenceHandler diagram as original design; divergence (raw ORT on O-Texture's own thread, placeholder decoder) recorded in banner and As Built (D-25)
 - [Phase 29]: 29-21: FluCoMa licence table keeps licence names; verdict column became 'Use in this project' linking lic-permitted-dependencies; Essentia advice deleted (D-34)
 - [Phase 29]: 29-21: O-TextureForge As Built rows use 1.8.1 (CMake + CHANGELOG), not PLUGINS.md 1.8.0
+- [Phase 29]: 29-22: grain-engine is 1.1.0 with eight plugin-CMake consumers, not v1.0.0 with O-ReverseDelay only as the audit said; granular-synthesis-2026-update As Built follows the CMake grep and source (D-23), and module.yaml used_by (5 of 8) is registry drift
+- [Phase 29]: 29-22: granular-synthesis-2026-update is as-built-noted, not stale: its techniques stand, and one As Built row per §2.2 item names the fixing plugin version and a CHANGELOG grep token; only the O-Texture sample-rate item is open
+- [Phase 29]: 29-22: three non-compiling JUCE fences in two current docs (state-of-the-art channel layout, generative FFT and event queue) fixed in place with a plain Corrected sentence and type-checked at 8.0.15; originals kept as negative controls in the scratch harness
 
 ### Pending Todos
 
@@ -389,8 +393,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T03:37:25.591Z
-Stopped at: Completed 29-21-PLAN.md
+Last session: 2026-11-19T03:48:27.026Z
+Stopped at: Completed 29-22-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
