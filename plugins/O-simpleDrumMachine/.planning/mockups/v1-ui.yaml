@@ -228,3 +228,8 @@ styling:
   knob: "seed cross-section (10 segments, #F5DEB3/#E8D5B7, walnut dividers, #FFF8DC core), 48px editor / 40px master, stem #2C3E10, -135..+135 deg"
   segmented: "1.5px #3C5C1A border, sage tint, active = #4E6839 fill with #F5E6D3 text"
   botanical_overlay: "none - simple-family convention (siblings ship without the plate)"
+
+# Finalization metadata
+finalized: true
+finalized_at: 2026-11-19T15:11:43Z
+finalized_by_phase: 5.5

@@ -74,9 +74,15 @@ The goal is the same as the rest of the family. Within five minutes, with no man
 
 ## UI Concept
 
-**Layout:** a 4×4 pad grid on one side and the selected-pad editor on the other (waveform with Start marker + envelope overlay, then the shaping knobs). Pads flash on MIDI note-on and show the loaded sample's name.
-**Visual Style:** match the simple family (shared aesthetic, tooltips on every control, the paper/EB Garamond family look). Final design happens in the mockup phase.
-**Key Elements:** drag-and-drop pads, draggable Start marker on the waveform, envelope overlay, note number shown on each pad (pedagogy: pad = MIDI note).
+*Synced from finalized mockup v1 (`.planning/mockups/v1-ui.yaml`, 2026-11-19). The mockup is the source of truth for UI.*
+
+**Window:** 1060×640, fixed size. Ouaricon Naturalist aesthetic in the simple-family style: paper ground, EB Garamond, seed cross-section knobs and hover help on every control. No botanical image, following the family convention.
+**Layout:** MPC-style. 4×4 pad grid on the left (pad 1 = bottom-left = note 36, top-right = pad 16 = note 51). Selected-pad editor on the right: a header with "Pad N · Note M · name", a drop hint and Load…, then a waveform well, then the control rack.
+**Header:** title, a MIDI-in readout (last note and velocity), the Master Level knob and the family settings gear (language, hover help).
+**Pads:** note number + note name, a mini waveform (trimmed head dimmed, gold start tick), the sample name and a choke-group chip. States: selected (sage border/halo), missing sample (dashed, hatched, amber MISSING badge), loading (sweep), truncated (amber length-cap badge) and drag-over drop target. Note-on flash: an ink fill with opacity 0.10 + 0.55·vel/127 that fades over 150 ms.
+**Waveform:** dark ink well. The full file is a faint fill; the audible region (after Start and the envelope) is a bright fill; the trimmed head is hatched. A gold draggable Start marker carries a "START n%" tab. The AD envelope is drawn as a mirrored green outline with A/D handles ("Full" is flat to the end of the sample). Time is in sample time, so Tune visibly stretches the envelope. Reverse mirrors the waveform. A playhead runs while the selected pad sounds.
+**Control rack (signal-flow order):** i. Sample (Start, Tune, Reverse) → ii. Filter (Off/LP/HP segmented, Cutoff, Reso, with a plain-language caption) → iii. Amp (Attack, Decay, Level, Pan, Vel Sens) → iv. Choke (Off/1–4; the caption lists the pads that share the group).
+**Factory kit layout:** strict GM 36–51 (per ARCHITECTURE.md). Cowbell is dropped because it is GM note 56. Hats sit on pads 7/9/11 (notes 42/44/46) in choke group 1.
 
 ## Use Cases
 
