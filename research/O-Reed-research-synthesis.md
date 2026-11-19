@@ -20,6 +20,9 @@ keywords:
   - o-reed
 stages: [0]
 agents: [research]
+plugins: [O-Reed]
+status: as-built-noted
+stale_reason: "O-Reed 1.7.1 shipped this plan with 24 presets on the note-expression 1.1.2 module, but as a 2-segment conical bore with one lumped tone-hole junction, a preset menu instead of an Instrument Morph macro, and no CC2 breath mapping."
 source_documents:
   - research/reed-physical-modeling-dsp.md
   - research/O-Reed-market-research.md
@@ -27,6 +30,8 @@ source_documents:
 ---
 
 # O-Reed: Research Synthesis
+
+> **Status: As-built-noted** — O-Reed 1.7.1 shipped this plan with 24 presets on the note-expression 1.1.2 module, but as a 2-segment conical bore with one lumped tone-hole junction, a preset menu instead of an Instrument Morph macro, and no CC2 breath mapping. See [As built](#as-built).
 
 ## 1. Strategic Direction: General-Purpose Reed Wind Instrument Synthesizer
 
@@ -381,3 +386,29 @@ These emerge naturally from the physical model or require minimal additional mod
 - `research/reed-physical-modeling-dsp.md` -- Full DSP algorithms, code snippets, CPU analysis
 - `research/O-Reed-market-research.md` -- Commercial landscape, gap analysis, pricing
 - `research/O-Reed-acoustic-properties-reed-instruments.md` -- Instrument dimensions, comparison tables, extended techniques, material debate
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `54e2a4ad`.
+
+O-Reed is version 1.7.1 in `plugins/O-Reed/CMakeLists.txt`, installed; the newest release tag is `O-Reed-v1.0.2`. It consumes the shared `note-expression` module (1.1.2 at this sha, adopted in 1.1.0) and builds the scala-tuning-engine and preset-manager module sources. It does not use `bow-friction`. The reed, bore and market reasoning above is not re-derived; the rows record what shipped against each recommendation.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §1 General-purpose engine, instrument presets | shipped as written | 1.0.0 | 24 factory presets: 9 Western, 9 non-Western (Duduk to Mijwiz, all three priority tiers at once), 6 sound design | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `WESTERN REED INSTRUMENTS (9)`) | none |
+| §3 Mass-spring-damper reed, Bernoulli junction | shipped as written | 1.0.0 | no static reed-table mode; the dynamic reed is the only reed | `plugins/O-Reed/Source/DSP/ReedModel.h` (grep `Mass-spring-damper reed ODE`) | none |
+| §3 Confinement parameter Psi | shipped as written | 1.0.0 | Double Reed knob 0-1 maps to Psi 0-0.8 | `plugins/O-Reed/Source/DSP/ReedModel.h` (grep `params.psi = doubleReed * 0.8f`) | none |
+| §4 Bore model | shipped differently | 1.0.0; simplified 2026-04-13 | Strategy C spherical-wave scaling over 2 segments (cut from 5 in commit `aaa32d89`), `DelayLine<float, Thiran>` rails; Bore Profile chooses a single or a two-step taper; Reverse Bore swaps the segment centres | `plugins/O-Reed/Source/DSP/BoreWaveguide.h` (grep `2-segment bore waveguide`) | default-constructed filter members, not yet classified: [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor) |
+| §2 Tone-hole lattice and register hole | shipped differently | 1.0.0 | four Keefe hole openings driven by one Tone Hole Cutoff knob are cascaded into a single lumped scatter at the bell junction, not 2-4 three-port junctions along the bore; no per-hole opening control | `plugins/O-Reed/Source/DSP/BoreWaveguide.h` (grep `lumpedToneHoleScatter`) | note-on rebuilds bore filter coefficients from `IIR::Coefficients` temporaries, the allocation class of [rt-coeffs-make-rt](juce8-realtime-safety-traps.md#rt-coeffs-make-rt) (not gated) |
+| §6 Tier 1-3 controls | shipped as written | 1.0.0 | all named controls exist except the Instrument Morph macro | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `"boreCharacter"`) | none |
+| §6 Instrument Morph macro | shipped differently | 1.0.0 | a 21-entry Instrument Preset menu, no crossfade between parameter sets | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `"instrumentPreset"`) | none |
+| §6 Breath controller CC2, CC1, CC11 | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §6 MPE | shipped differently | 1.0.0 | MPE pressure replaces breath pressure and MPE timbre (Y) replaces embouchure when above 0.01; 16 `MPESynthesiser` voices | `plugins/O-Reed/Source/ReedWindVoice.cpp` (grep `MPE slide -> embouchure blend`) | none |
+| §7 Vibrato (lip, breath, throat), growl, flutter, subtone, attack chiff | shipped as written | 1.0.0 | growl is a fixed 120 Hz modulation, not a coupled vocal-fold oscillator | `plugins/O-Reed/Source/ReedWindVoice.cpp` (grep `growlPhase += 6.2831853f * 120.0f`) | none |
+| §7 Slap tongue, key clicks, circular breathing | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §8 Oversampling | shipped as written | 1.0.0 | 2x (default) or 4x polyphase IIR per voice, chosen by a parameter | `plugins/O-Reed/Source/ReedWindVoice.h` (grep `oversampling4x`) | the whole host block goes through the oversampler: [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk) (open), memory `pattern_oversampler_overruns_on_oversized_host_block` |
+| §8 Polyphony | shipped differently | 1.0.0 | Monophonic or Polyphonic mode, Max Voices 1-16 (default 8), not 32-64 | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `"maxVoices"`) | none |
+| §9 Stage 4 sound design: reverse taper, dual bore, cross-modulation | shipped as written | 1.0.0 | Infinite Sustain, Reverse Bore, Dual Bore with a drone pitch, Feedback Path | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `"dualBore"`) | none |
+| Dorico microtonal playback (not in this plan) | added | 1.1.0 | per-note `kTuningTypeID` Note Expression through the shared module | `plugins/O-Reed/CMakeLists.txt` (grep `ouaricon_add_module(O-Reed note-expression)`) | memory `pattern_note_expression_module_same_block_pitch_keyed` |
