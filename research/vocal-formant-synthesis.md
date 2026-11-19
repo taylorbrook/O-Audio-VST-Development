@@ -1,7 +1,7 @@
 ---
 title: "Vocal & Formant Synthesis"
 created: 2026-03-07
-juce_version: "8.0.4"
+juce_version: "8.0.15"
 summary: "Complete technical reference for vocal and formant synthesis in audio plugins, covering formant filter banks, vowel modeling, source-filter decomposition, phoneme-based synthesis, singing synthesis, and JUCE implementation with real-time performance considerations."
 domain: dsp
 type: research
@@ -16,6 +16,9 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
+plugins: [O-Formant]
+status: current
+last_verified: 2026-11-18
 ---
 
 # Vocal & Formant Synthesis
@@ -482,6 +485,8 @@ public:
         glottal.prepare(sampleRate);
         for (auto& f : cascadeFormants)
             f.reset();
+        // A legacy juce::IIRFilter outputs silence until it has coefficients
+        tiltFilter.setCoefficients(juce::IIRCoefficients::makeLowPass(sampleRate, 3000.0, 0.5));
     }
 
     float processSample()
@@ -492,7 +497,7 @@ public:
         float aspiration = noise * aspirationAmplitude;
 
         // Apply spectral tilt to voiced source
-        float tiltedVoice = tiltFilter.process(voiced);
+        float tiltedVoice = tiltFilter.processSingleSampleRaw(voiced);
 
         // Cascade branch (vowels)
         float cascadeInput = tiltedVoice + aspiration;
@@ -522,6 +527,8 @@ private:
     juce::IIRFilter tiltFilter;
 };
 ```
+
+Corrected 2026-11-18: the legacy `juce::IIRFilter` has no `process()` member (JUCE 8.0.15 `juce_IIRFilter.h` offers `processSingleSampleRaw()` and `processSamples()`), and a default-constructed one outputs silence until `setCoefficients()` is called, so the tilt filter is now called with `processSingleSampleRaw()` and seeded in `prepare()`. The 3 kHz low-pass stands in for TL; recompute it when TL changes. Both lines were compiled against JUCE 8.0.15 and measured (gain 1.0 at 100 Hz, 0.1 at 8 kHz; the unseeded filter returned 0 for every input).
 
 ---
 
@@ -601,20 +608,19 @@ void formantPreservingPitchShift(
             shiftedMags[targetBin] += magnitudes[bin];
     }
 
-    // Step 3: Apply original envelope to shifted spectrum
+    // Step 3: Re-impose the original envelope. A harmonic now at `bin` carries the
+    // envelope of the bin it came from, so scale it by envelope[bin] / that value
     for (int bin = 0; bin < fftSize / 2; ++bin)
     {
-        float shiftedEnvBin = bin / pitchShiftFactor;
-        if (shiftedEnvBin < fftSize / 2)
-        {
-            float envValue = envelope[(int)shiftedEnvBin];
-            float shiftedEnvValue = envelope[bin];
-            if (shiftedEnvValue > 0.001f)
-                magnitudes[bin] = shiftedMags[bin] * (envValue / shiftedEnvValue);
-        }
+        int sourceBin = static_cast<int>(bin / pitchShiftFactor);
+        float carriedEnv = sourceBin < fftSize / 2 ? envelope[sourceBin] : 0.0f;
+        magnitudes[bin] = carriedEnv > 0.001f ? shiftedMags[bin] * (envelope[bin] / carriedEnv)
+                                              : 0.0f;
     }
 }
 ```
+
+Corrected 2026-11-18: step 3 divided the other way round (it multiplied by the source bin's envelope over the target bin's, which shifts the formants twice) and left unshifted magnitudes in bins it skipped. Value test with a two-peak envelope and harmonics every 10 bins: the original missed the envelope by up to 4119x (shift 1.5) and 514x (shift 0.75); the corrected step matches it exactly at 1.5 and within 18.1 % at 0.75, where the integer bin mapping rounds. The function still allocates two `std::vector`s per call; preallocate them before calling it per frame on the audio thread.
 
 ### 7.2 Spectral Envelope Estimation
 
@@ -846,25 +852,27 @@ public:
         if (index < 0 || index >= NumFormants) return;
 
         float Q = freq / bandwidth;
-        auto coeffs = juce::IIRCoefficients::makePeakFilter(sr, freq, Q,
-            juce::Decibels::decibelsToGain(gaindB));
-        filters[index].setCoefficients(coeffs);
+        filters[index].setCoefficients(juce::IIRCoefficients::makeBandPass(sr, freq, Q));
+        gains[index] = juce::Decibels::decibelsToGain(gaindB);
     }
 
     float process(float input)
     {
         float output = 0.0f;
         for (int i = 0; i < NumFormants; ++i)
-            output += filters[i].processSingleSampleRaw(input);
+            output += gains[i] * filters[i].processSingleSampleRaw(input);
         return output;
     }
 
 private:
     static constexpr int NumFormants = 5;
     juce::IIRFilter filters[NumFormants];
+    float gains[NumFormants] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     double sr = 44100.0;
 };
 ```
+
+Corrected 2026-11-18: the bank used `IIRCoefficients::makePeakFilter`, a peaking EQ that passes the whole input at unity gain away from its centre, so five of them summed in parallel returned the source about five times over with dips at F2-F5 (measured gain 5.0 at 100 Hz for vowel /a/). Each formant is now a band-pass scaled by its gain: measured 1.0 at F1, 0.53 at F2, 0.02 at 100 Hz (compiled against JUCE 8.0.15). Section 13 had the same bank and is corrected the same way.
 
 ---
 
@@ -942,7 +950,7 @@ public:
             // Apply formant filters (parallel)
             float output = 0.0f;
             for (int f = 0; f < 5; ++f)
-                output += formantFilters[f].processSingleSampleRaw(source);
+                output += formantGains[f] * formantFilters[f].processSingleSampleRaw(source);
 
             output *= outputGain;
             outL[i] = output;
@@ -954,6 +962,7 @@ private:
     double sr = 44100.0;
     RosenbergPulse glottalSource;
     juce::IIRFilter formantFilters[5];
+    float formantGains[5] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     SingingVibrato vibrato;
     float currentPitch = 220.0f;
     bool noteOn = false;
@@ -967,13 +976,14 @@ private:
         {
             float Q = preset.f[i] / preset.bw[i];
             formantFilters[i].setCoefficients(
-                juce::IIRCoefficients::makePeakFilter(
-                    sr, preset.f[i], Q,
-                    juce::Decibels::decibelsToGain(preset.g[i])));
+                juce::IIRCoefficients::makeBandPass(sr, preset.f[i], Q));
+            formantGains[i] = juce::Decibels::decibelsToGain(preset.g[i]);
         }
     }
 };
 ```
+
+Corrected 2026-11-18: `setVowel()` built peaking-EQ coefficients for a parallel bank; it now builds band-passes and applies each formant's gain in the sample loop (see §12.1; the corrected `setVowel()` and loop lines were compiled against JUCE 8.0.15 with the same measurement). The class is otherwise a fragment: it omits the `AudioProcessor` overrides a plugin must supply.
 
 ---
 
@@ -1012,7 +1022,7 @@ void prepareToPlay(double sampleRate, int)
 | Pitfall | Impact | Solution |
 |---------|--------|----------|
 | Updating formant coefficients every sample | CPU waste | Update per block or with SmoothedValue |
-| Not clamping formant frequencies | Unstable filters (freq > Nyquist/2) | Clamp to 0.45 * sampleRate |
+| Not clamping formant frequencies | Unstable filters (freq at or above Nyquist, sampleRate / 2) | Clamp to 0.45 * sampleRate |
 | Missing denormal protection | CPU spikes on silence | Use ScopedNoDenormals |
 | Abrupt vowel transitions | Clicks and pops | Smooth formant interpolation over 20+ ms |
 | Ignoring spectral tilt | Unnatural, bright voice | Apply -12 dB/oct tilt to glottal source |
@@ -1047,4 +1057,4 @@ void prepareToPlay(double sampleRate, int)
 
 ---
 
-*Research document for O-Lyrica. Covers source-filter vocal model, formant filter banks, KLATT synthesis, singing synthesis, and phoneme-based approaches with JUCE implementation.*
+*Research document covering the source-filter vocal model, formant filter banks, KLATT synthesis, singing synthesis, and phoneme-based approaches with JUCE implementation. Filed in 2026-03 for O-Lyrica, which is a physical-modelling harp with no vocal engine; the suite's vocal synthesizer is O-Formant.*
