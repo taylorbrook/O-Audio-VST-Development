@@ -11,6 +11,15 @@ keywords:
   - ddsp
   - real-time
   - audio-generation
+  - anira
+  - rtneural
+summary: "Survey of neural audio synthesis for real-time plugins (February 2026): RAVE, BRAVE, DDSP, Neutone, ANIRA, RTNeural, vocoders and codec models, with latency and CPU figures, five Python-to-C++ deployment paths and JUCE viability tables."
+stages: [0, 2]
+agents: [dsp, research]
+status: current
+plugins: [O-Texture]
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # Neural Audio Synthesis Technologies for Real-Time Audio Plugins
 
@@ -774,6 +783,8 @@ Audio Thread (real-time safe)
 - You don't want to build your own thread pool architecture
 - Good complement to RAVE/BRAVE/DDSP model deployment
 
+**In this repo:** O-Texture fetches anira v2.1.0 (`plugins/O-Texture/CMakeLists.txt`, `GIT_TAG`, As of `1e8b3c2f` (2026-11-18)) only to download ONNX Runtime; it does not link anira and runs ONNX Runtime on its own thread (grep `Ort::Session` in `plugins/O-Texture/Source/PluginProcessor.cpp`).
+
 ---
 
 ## 6. RTNeural
@@ -1029,9 +1040,13 @@ PATH E: ANIRA Meta-Framework
 ------------------------------
 Python: Export model to TorchScript, ONNX, or TFLite
 
-C++:    anira::InferenceConfig config;
-        config.model_path = "model.onnx";
-        anira::InferenceHandler handler(config);
+C++:    anira::InferenceConfig config(
+            {{"model.onnx", anira::InferenceBackend::ONNX}},
+            {{{{1, 1, 2048}}, {{1, 1, 2048}}}},  // input / output shapes
+            5.0f);                               // max inference time, ms
+        anira::PrePostProcessor pp(config);
+        anira::InferenceHandler handler(pp, config);
+        handler.prepare(anira::HostConfig(512, 48000.0));
         // Handles thread pool, buffering, real-time safety
 
 Pros: Backend-agnostic, real-time safe by design,
@@ -1039,6 +1054,8 @@ Pros: Backend-agnostic, real-time safe by design,
 Cons: Additional abstraction layer, limited community
 Best for: Production plugins needing backend flexibility
 ```
+
+This snippet is illustrative and was not compiled: it sketches five external toolchains. Only the PATH E anira lines were type-checked, against the anira v2.1.0 headers on 2026-11-18.
 
 ### 9.2 TorchScript Deprecation Note
 
