@@ -17,14 +17,83 @@ keywords:
   - temperament
 stages: [0, 2]
 agents: [dsp, research]
+status: superseded
+superseded_by: [research/microtonality-implementation-juce.md, research/microtonality-theory-formats.md, research/microtonality-commercial-performance.md]
+stale_reason: "Concatenation of the three microtonality sibling docs: every section duplicates one of them (see the section map), so this file is kept only as a record."
 ---
 
 # Comprehensive Microtonality Database for VST Development
+
+> **Status: Superseded** — every section duplicates one of the three microtonality sibling docs (section map below), so this file is kept only as a record. See [microtonality-implementation-juce](microtonality-implementation-juce.md).
 
 **Version:** 1.0
 **Compiled:** January 2026
 **Source Documents:** Theory/Formats, JUCE Implementation, Commercial/Performance Research
 **Total Scope:** 4,683 lines of consolidated research
+
+---
+
+## Where this content lives now
+
+Section-level comparison, 2026-11-18 (Phase 29, D-28): each `##` section of this file was compared with the three sibling docs, by heading and then line by line. No section holds content that is missing from a sibling, so nothing is "only here" and the siblings carry no See-also line back to this file. Nothing was moved or copied. Doc names below drop the `microtonality-` prefix.
+
+| Section | Lives now in | Note |
+|---|---|---|
+| Master Table of Contents | none (navigation for this file) | each sibling has its own table of contents |
+| The Microtonality Landscape (2020-2026) | [commercial-performance](microtonality-commercial-performance.md) · Executive Summary | same three developments, same wording |
+| Implementation Decision Matrix | [implementation-juce](microtonality-implementation-juce.md) · Executive Summary › Key Implementation Approaches | identical table |
+| Quick Start Recommendation | [implementation-juce](microtonality-implementation-juce.md) · Executive Summary › Quick Start Recommendation | identical text and code |
+| 12-TET (Twelve-Tone Equal Temperament) | [theory-formats](microtonality-theory-formats.md) · 1 › 12-TET (Twelve-Tone Equal Temperament) | condensed copy |
+| Just Intonation | [theory-formats](microtonality-theory-formats.md) · 1 › Just Intonation | condensed copy |
+| N-TET Equal Divisions | [theory-formats](microtonality-theory-formats.md) · 1 › N-TET Equal Divisions | condensed copy |
+| Historical Temperaments | [theory-formats](microtonality-theory-formats.md) · 1 › Historical Temperaments | condensed copy |
+| Xenharmonic Scales | [theory-formats](microtonality-theory-formats.md) · 1 › Xenharmonic Scales | condensed copy |
+| Gamelan Tunings | [theory-formats](microtonality-theory-formats.md) · 1 › Gamelan Tunings | condensed copy, ombak note included |
+| Mathematical Foundations | [theory-formats](microtonality-theory-formats.md) · 3 Mathematical Foundations | condensed copy |
+| Scale Classification | [theory-formats](microtonality-theory-formats.md) · 4 Scale Classification | condensed copy |
+| Scala Format (.scl) | [theory-formats](microtonality-theory-formats.md) · 2 › Scala Format (.scl) | condensed copy |
+| Keyboard Mapping (.kbm) | [theory-formats](microtonality-theory-formats.md) · 2 › Keyboard Mapping (.kbm) | condensed copy |
+| AnaMark TUN Format (.tun) | [theory-formats](microtonality-theory-formats.md) · 2 › AnaMark TUN Format (.tun) | condensed copy |
+| MTS-ESP Protocol | [theory-formats](microtonality-theory-formats.md) · 2 › MTS-ESP Protocol | full client API list also in implementation-juce · 7.1; master / client diagram and latency / CPU figures in commercial-performance · MTS-ESP Integration Guide |
+| MIDI Tuning Standard (MTS) | [theory-formats](microtonality-theory-formats.md) · 2 › MIDI Tuning Standard (MTS) | condensed copy |
+| MIDI 2.0 Per-Note Pitch | [theory-formats](microtonality-theory-formats.md) · 2 › MIDI 2.0 Per-Note Pitch | condensed copy |
+| Commercial Product Analysis | [commercial-performance](microtonality-commercial-performance.md) · Commercial Product Analysis › Feature Comparison Table | same table, cells shortened |
+| Detailed Product Analysis | [commercial-performance](microtonality-commercial-performance.md) · Commercial Product Analysis › Detailed Product Analysis | condensed copy |
+| Available Masters | [commercial-performance](microtonality-commercial-performance.md) · MTS-ESP Integration Guide › Available Masters | identical table |
+| Implementation Approaches | [implementation-juce](microtonality-implementation-juce.md) · Executive Summary › Key Implementation Approaches | the decision matrix again, cells shortened |
+| Synthesizer Implementation | [implementation-juce](microtonality-implementation-juce.md) · 1 Synthesizer Implementation | condensed copy |
+| Sampler Implementation | [implementation-juce](microtonality-implementation-juce.md) · 2.1 and 2.2 | condensed copy |
+| Physical Modeling | [implementation-juce](microtonality-implementation-juce.md) · 3 Physical Modeling | condensed copy |
+| Effects Processing | [implementation-juce](microtonality-implementation-juce.md) · 4 Effects Processing | condensed copy |
+| JUCE Implementation Patterns | [implementation-juce](microtonality-implementation-juce.md) · 5 JUCE Implementation Patterns | condensed copy |
+| Performance Optimization | [commercial-performance](microtonality-commercial-performance.md) · Performance Optimization | condensed copy |
+| UI/UX Design Patterns | [commercial-performance](microtonality-commercial-performance.md) · UI/UX Design Patterns | condensed copy |
+| Preset Management | [commercial-performance](microtonality-commercial-performance.md) · UI/UX Design Patterns › Preset Management | same text |
+| MPE (MIDI Polyphonic Expression) | [commercial-performance](microtonality-commercial-performance.md) · Modern Approaches › MPE (MIDI Polyphonic Expression) | condensed copy |
+| MIDI 2.0 Per-Note Controllers | [commercial-performance](microtonality-commercial-performance.md) · Modern Approaches › MIDI 2.0 Per-Note Controllers | condensed copy |
+| Web Audio API Microtonality | [commercial-performance](microtonality-commercial-performance.md) · Modern Approaches › Web Audio API Microtonality | condensed copy |
+| Tuning Accuracy Verification | [commercial-performance](microtonality-commercial-performance.md) · Testing and Validation › Tuning Accuracy Verification | condensed copy |
+| Automated Testing | [commercial-performance](microtonality-commercial-performance.md) · Testing and Validation › Automated Testing | condensed copy |
+| Testing Checklist | [commercial-performance](microtonality-commercial-performance.md) · Recommendations › Testing Checklist | same list |
+| Common Just Intervals by Limit | [theory-formats](microtonality-theory-formats.md) · Appendix A › Common Just Intervals by Limit | identical table |
+| EDO Comparison Chart | [theory-formats](microtonality-theory-formats.md) · Appendix A › EDO Comparison Chart | identical table |
+| Frequency Conversions | [implementation-juce](microtonality-implementation-juce.md) · Appendix A › Frequency Conversions | identical code |
+| Scala File Format Quick Reference | [theory-formats](microtonality-theory-formats.md) · Appendix A › Scala File Format Quick Reference | identical |
+| KBM File Format Quick Reference | [theory-formats](microtonality-theory-formats.md) · Appendix A › KBM File Format Quick Reference | identical |
+| Complete Tuning Table Class | [implementation-juce](microtonality-implementation-juce.md) · 6.1 Complete Tuning Table Class | condensed copy |
+| Complete Scala File Parser | [implementation-juce](microtonality-implementation-juce.md) · 6.2 Scala File Parser (Standalone) | condensed copy; theory-formats · 5 has a second parser |
+| MTS-ESP Client Integration | [theory-formats](microtonality-theory-formats.md) · 5 › MTS-ESP Client Integration | condensed copy |
+| MTS-ESP (ODDSound) | [implementation-juce](microtonality-implementation-juce.md) · 7.1 MTS-ESP (ODDSound) | condensed copy |
+| Surge Tuning Library | [implementation-juce](microtonality-implementation-juce.md) · 7.2 Surge Tuning Library | condensed copy |
+| Pitch Accuracy Issues | [implementation-juce](microtonality-implementation-juce.md) · 8.1 Pitch Accuracy Issues | condensed copy |
+| Parameter Smoothing | [implementation-juce](microtonality-implementation-juce.md) · 8.2 Parameter Smoothing for Real-Time Tuning Changes | same code |
+| MPE + Microtonality Conflicts | [implementation-juce](microtonality-implementation-juce.md) · 8.3 MPE + Microtonality Conflicts | same code |
+| Official Documentation | [implementation-juce](microtonality-implementation-juce.md) · 9 References | the same URLs, spread over the three siblings' reference lists |
+| Standards | [commercial-performance](microtonality-commercial-performance.md) · Sources › Standards and Specifications | same URLs |
+| Open Source Implementations | [implementation-juce](microtonality-implementation-juce.md) · 9 › Open Source Implementations | Scale Workshop is in theory-formats · 6 |
+| Academic Resources | [theory-formats](microtonality-theory-formats.md) · 6 References and Resources | J.O. Smith is in implementation-juce · 9 |
+| Community | [commercial-performance](microtonality-commercial-performance.md) · Sources › Community Resources | JUCE forum link is in implementation-juce · 9 |
+| Testing Tools | [commercial-performance](microtonality-commercial-performance.md) · Sources › Testing Tools | Voxengo Span is in commercial-performance · Tuning Accuracy Verification |
 
 ---
 
@@ -1964,3 +2033,9 @@ void updateFrequency(TuningMode mode) {
 *Comprehensive Microtonality Database for VST Development*
 *Compiled: January 2026*
 *Plugin Freedom System Research Archive*
+
+## As Built
+
+Verified 2026-11-18 at `b1950a71`.
+
+Kept as a record of the January 2026 consolidation; read [microtonality-implementation-juce](microtonality-implementation-juce.md), [microtonality-theory-formats](microtonality-theory-formats.md) and [microtonality-commercial-performance](microtonality-commercial-performance.md) instead (section map at the top). Not claim-checked or stamped: its code is the siblings' code, corrected there.
