@@ -15,9 +15,13 @@ keywords:
   - tuning-systems
 stages: [0]
 agents: [research]
+status: snapshot
+stale_reason: "market data as of 2026-01; prices and product lists are not refreshed."
 ---
 
 # Microtonality in VST Plugins: Commercial Products, Performance, and Modern Approaches
+
+> **Status: Snapshot** — market data as of 2026-01; prices and product lists are not refreshed. See [As built](#as-built).
 
 **Research Date:** January 2026
 **Scope:** Commercial product analysis, MTS-ESP integration, performance optimization, UI/UX patterns, modern standards (MIDI 2.0, MPE), testing methodologies
@@ -812,3 +816,9 @@ For subjective comparison of tuning implementations:
 ---
 
 *Report generated January 2026. Product features and availability subject to change.*
+
+## As Built
+
+Verified 2026-11-18 at `bd404509`.
+
+Market data as of 2026-01; not refreshed; refresh is FUT-MKT. No market content was updated. What the suite shipped instead of this doc's MTS-ESP-first recommendation (its own tuning modules, no MTS-ESP client) is recorded in [microtonality-implementation-juce](microtonality-implementation-juce.md#as-built).
