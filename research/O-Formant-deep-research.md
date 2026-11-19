@@ -23,9 +23,14 @@ companion_docs:
   - 2d-vowel-morph-xy-pad.md
   - consonant-noise-synthesis.md
   - O-Formant-market-research.md
+plugins: [O-Formant]
+status: as-built-noted
+stale_reason: "This is the O-Formant Stage 0 plan; O-Formant 1.34.3 ships a mipmapped LF wavetable instead of PolyBLEP, Cascade as the default topology, a place / manner consonant pad and 64 parameters instead of 22."
 ---
 
 # O-Formant: Deep Research Synthesis
+
+> **Status: As-built-noted** — This is the O-Formant Stage 0 plan; O-Formant 1.34.3 ships a mipmapped LF wavetable instead of PolyBLEP, Cascade as the default topology, a place / manner consonant pad and 64 parameters instead of 22. See [As built](#as-built).
 
 **A Playable Physical-Model Vocal Synthesizer**
 
@@ -681,3 +686,31 @@ This synthesis draws from 5 detailed research documents:
 ---
 
 *O-Formant research synthesis. Ready for Stage 0 planning (architecture.md + plan.md).*
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `7dd7b5d4`.
+
+Do not follow §4.3's "start with PolyBLEP" or §8.2's "2x oversample glottal only" and "Parallel (v1)": O-Formant shipped the wavetable and made Cascade the default. O-Formant is version 1.34.3 in `plugins/O-Formant/CMakeLists.txt`, installed; the newest release tag is `O-Formant-v1.34.0`. `voice-synthesis-realism.md` records the 1.4.0-1.24.0 realism work row by row.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §1 Market position, pricing | not refreshed | n/a | market data as of 2026-04; refresh is FUT-MKT | n/a | n/a |
+| §2.1, §2.3, §8.2 Formant topology | shipped differently | 1.0.0 parallel; 1.8.0 | Cascade / Parallel / Hybrid choice with Cascade the default; consonant noise keeps its own parallel path | `plugins/O-Formant/Source/dsp/CascadeFormantBank.h` (grep `class CascadeFormantBank`) | none |
+| §2.2 Post-FX | shipped differently | 1.19.0 | an Effects tab with chorus, delay, reverb and EQ, each with a bypass | `plugins/O-Formant/Source/PluginProcessor.h` (grep `juce::dsp::Chorus<float> chorus`) | none |
+| §3.1-§3.3 XY vowel pad, Shepard, Vowel Focus | shipped as written | 1.0.0; 1.15.0 | same XY positions and Focus 1-6 (default 2.5); formant values from the Csound bass voice table, not §3.2's; /r/ and /l/ added as morph targets in 1.15.0 | `plugins/O-Formant/Source/dsp/VowelData.h` (grep `kNumVowels = 7`) | none |
+| §3.4 Smoothing | shipped differently | 1.9.0 | per-formant `SmoothedValue` ramps scaled by the Transition knob, snapped at note-on | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"transitionTime"`) | none |
+| §4.1 LF source, Rd | shipped as written | 1.0.0 | Rd 0.3-2.7 as the "Voice Quality" knob | `plugins/O-Formant/Source/dsp/LFGlottalSource.h` (grep `setJitterShimmer`) | none |
+| §4.3, §8.2 Anti-aliasing | shipped differently | 1.0.0 | mipmapped wavetable (128 Rd steps x 2048 samples x 10 levels) from the first release; no PolyBLEP stage and no oversampling | `plugins/O-Formant/Source/dsp/GlottalWavetable.h` (grep `kNumMipmapLevels = 10`) | none |
+| §4.2 Jitter, Shimmer | shipped differently | 1.4.0 | Jitter 0-2 % and Shimmer 0-5 %, scaled by pitch and velocity (§4.2 planned 0-5 % for both) | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"shimmer"`) | none |
+| §4.4 Formant sync | shipped differently | 1.12.0 | Singer's Formant pulls F3-F5 toward 3 kHz; no formant-to-harmonic alignment | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"singersFormant"`) | none |
+| §5.1-§5.3 Consonant controls | shipped differently | 1.1.0; 1.20.0; 1.23.0 | Tone and Sibilance became Place and Manner on a consonant XY pad, plus Voicing, VOT, Transition and a Klatt frication bank; no Burst Strength knob | `plugins/O-Formant/Source/dsp/FricationFormantBank.h` (grep `class FricationFormantBank`) | none |
+| §5.3 Mod wheel / CC74 mapping | never built | as of 2026-11-18 | no MIDI CC handler in `Source/` | n/a | n/a |
+| §5.2 Nasals | shipped differently | 1.16.0 | a nasal pole plus two place-dependent notches after the formant bank (Nasality, Nasal Place), not a zero inside the cascade | `plugins/O-Formant/Source/dsp/NasalPoleZero.h` (grep `class NasalPoleZero`) | none |
+| §6.1, §6.2 MPESynthesiser, voices | shipped as written | 1.0.0 | 16 voices with legacy-mode fallback; no 32-voice option | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `enableLegacyMode`) | none |
+| §6.3 MPE mapping | shipped as written | 1.0.0 | pressure to breathiness, timbre to vowel Y; velocity also drives Rd and, since 1.17.0, amplitude | `plugins/O-Formant/Source/FormantVoice.cpp` (grep `MPE pressure -> breathiness`) | none |
+| §6.4 Custom formant biquad | shipped differently | 1.0.0; 1.11.1 | the custom struct shipped; cascade stages use all-pole resonators, not band-passes | `plugins/O-Formant/Source/dsp/FormantBiquad.h` (grep `struct FormantBiquad`) | none |
+| §7.1 Parameter list | shipped differently | 1.34.3 | 64 parameters, not 22; Tuning, Effects and Lyrics tabs added | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `createParameterLayout`) | none |
+| Dorico microtonal playback (not in this plan) | added | 1.25.0 | per-note Note Expression through the note-expression module | `plugins/O-Formant/CMakeLists.txt` (grep `ouaricon_add_module(O-Formant note-expression)`) | memory `pattern_note_expression_module_same_block_pitch_keyed` |
