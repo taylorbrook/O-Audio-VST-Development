@@ -14,10 +14,16 @@ keywords:
   - wind-instrument
   - embouchure
   - overblowing
-status: needs-fix
+stages: [0, 1, 2]
+agents: [dsp, research]
+plugins: [O-Wind]
+status: as-built-noted
+stale_reason: "O-Wind 1.22.2 shipped this design with tanh jet saturation, cascaded first-order bore-loss filters and no tone holes; voice allocation now points at WtSynthesiser.h, because the stock JUCE synthesiser the doc recommended allocates on voice steal."
 ---
 
 # Flute Physical Model: JUCE 8 Implementation Research
+
+> **Status: As-built-noted** — O-Wind 1.22.2 shipped this design with tanh jet saturation, cascaded first-order bore-loss filters and no tone holes; voice allocation now points at WtSynthesiser.h, because the stock JUCE synthesiser the doc recommended allocates on voice steal. See [As built](#as-built).
 
 ## 1. JUCE DSP Classes for Waveguide Flute
 
@@ -69,7 +75,7 @@ The input range of [-2, 2] covers the expected signal range with headroom. 128 p
 
 ### 1.4 Loss and Reflection Filters -- `juce::dsp::IIR::Filter`
 
-Multiple IIR filters are needed throughout the model:
+Multiple IIR filters are needed throughout the model. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)) for every filter that will run a biquad (the tone-hole filters, a shelf); a filter that only ever takes first-order coefficients keeps the default order and is unaffected.
 
 **Bore end reflection filter (one-pole lowpass):** Models frequency-dependent reflection at the open end of the bore. High frequencies radiate more efficiently, so less high-frequency energy reflects back. A first-order lowpass is standard:
 - `juce::dsp::IIR::ArrayCoefficients<float>::makeFirstOrderLowPass(sampleRate, cutoffFreq)`
@@ -100,7 +106,7 @@ This is a custom two-coefficient filter, not directly available from JUCE's `IIR
 
 The oversampled section should wrap: jet nonlinearity + bore waveguide loop (they are coupled via feedback, so both must run at the same rate). Tone hole filters and the radiation output filter can run at the native rate if desired, though keeping everything at 2x simplifies the architecture.
 
-`juce::dsp::Oversampling<float>` with `2x, polyphase halfband` configuration. Latency is reported via `getLatencyInSamples()` and must be passed to `setLatencySamples()` in `prepareToPlay()`.
+`juce::dsp::Oversampling<float>` with `2x, polyphase halfband` configuration. Latency is reported via `getLatencyInSamples()` and must be passed to `setLatencySamples()` in `prepareToPlay()`. The oversampler is sized for the prepared block, so process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk)); with one oversampler per voice, split the host block around the synthesiser's render call, as `plugins/O-Contrabass/Source/PluginProcessor.cpp` does (grep `renderChunk`).
 
 ### 1.6 What JUCE Does NOT Provide (Custom Implementation Required)
 
@@ -207,7 +213,7 @@ Each voice is an independent physical model instance containing:
 - Breath envelope state
 - Noise generator state
 
-Voice allocation via `juce::SynthesiserVoice` subclass, managed by `juce::Synthesiser`.
+Voice allocation via a `juce::SynthesiserVoice` subclass. Do not manage the voices with the stock JUCE synthesiser class: in JUCE 8.0.15 it allocates on every voice steal (see [rt-stock-synthesiser](juce8-realtime-safety-traps.md#rt-stock-synthesiser)). Use the allocation-free port `plugins/O-simpleWavetable/Source/WtSynthesiser.h` (grep `kMaxStealVoices`), a subclass with the same steal policy over a fixed array of voice pointers; copy the file into the plugin.
 
 ---
 
@@ -422,3 +428,20 @@ This matches the O-Bowed conclusion. The `processBlock()` method will contain an
 - [Flute-LV2 Waveguide Plugin](https://github.com/timowest/flute-lv2) -- Open source waveguide flute implementation
 - [Julius Smith: Digital Waveguide Models](https://ccrma.stanford.edu/~jos/pasp/Digital_Waveguide_Models.html) -- Foundational theory
 - [Nord Modular Physical Modeling Chapter](https://cim.mcgill.ca/~clark/nordmodularbook/nm_physical.html) -- Practical slide-flute model with tone hole discussion
+
+## As Built
+
+Verified 2026-11-18 at `cd91d8b4`.
+
+O-Wind is version 1.22.2 in `plugins/O-Wind/CMakeLists.txt`; the newest release tag is `O-Wind-v1.16.3`. The physics and parameter design are not re-derived here; the rows below record what shipped.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Voice class and allocation (§2.4) | shipped as written | 1.22.2 | `FluteSynthVoice`, a `juce::SynthesiserVoice` subclass, under the stock synthesiser this doc recommended (now corrected to the `WtSynthesiser.h` pointer) | `plugins/O-Wind/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) | voice steal allocates: [rt-stock-synthesiser](juce8-realtime-safety-traps.md#rt-stock-synthesiser) |
+| Bore delay (§1.1) | shipped as written | 1.22.2 | two `Thiran` lines (forward and backward), sized for the lowest MIDI note at the prepared rate, not ~672 samples | `plugins/O-Wind/Source/DSP/BoreWaveguide.h` (grep `maxHalfDelay`) | none |
+| Jet delay (§1.2) | shipped as written | 1.22.2 | `Lagrange3rd`, 1024-sample capacity | `plugins/O-Wind/Source/FluteSynthVoice.h` (grep `jetDelay { 1024 }`) | none |
+| Jet nonlinearity (§1.3) | shipped differently | 1.22.2 | `tanh` saturation computed directly, not the cubic or a lookup table | `plugins/O-Wind/Source/DSP/JetNonlinearity.h` (grep `tanh saturation`) | none |
+| Oversampling (§1.5) | shipped | 1.22.2 | one 2x polyphase-IIR oversampler per voice; latency rounded up with `std::ceil` and reported by the processor | `plugins/O-Wind/Source/FluteSynthVoice.h` (grep `filterHalfBandPolyphaseIIR`) | host blocks are not chunked: [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk) |
+| Loss and reflection filters (§1.4) | shipped differently | 1.22.2 | bore loss is two cascaded first-order low-passes (~2 kHz, ~8 kHz); the end reflection is a high-shelf, radiation a first-order high-pass; all assigned in place with `ArrayCoefficients` | `plugins/O-Wind/Source/DSP/BoreWaveguide.h` (grep `updateEndReflectionFilter (3000.0f)`) | the high-shelf is set after `prepare()`, so its first block re-sizes the state on the audio thread: [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor) |
+| DC blocker (§1.4, §6.4) | shipped as written | 1.22.2 | one-pole / one-zero, pole 0.995 | `plugins/O-Wind/Source/DSP/DCBlocker.h` (grep `0.995 * y[n-1]`) | none |
+| Tone holes (§2.3) | never built | n/a | the `toneHoleToggle` parameter exists and is a no-op as of 2026-11-18 | `plugins/O-Wind/Source/PluginProcessor.cpp` (grep `tone-hole scattering DSP was never implemented`) | none |
