@@ -1,7 +1,7 @@
 ---
 title: "2D Vowel Morph XY Pad"
 created: 2026-04-04
-juce_version: "8.0.4"
+juce_version: "8.0.15"
 summary: "Technical reference for mapping 5 cardinal vowels onto a 2D XY pad with real-time formant interpolation. Covers vowel space geometry, interpolation methods (barycentric, IDW, Shepard, RBF), log-frequency morphing, smoothing, and JUCE implementation."
 domain: dsp
 type: research
@@ -17,6 +17,9 @@ keywords:
 stages: [0, 1, 2]
 agents: [dsp, research]
 plugin: O-Formant
+plugins: [O-Formant]
+status: current
+last_verified: 2026-11-18
 ---
 
 # 2D Vowel Morph XY Pad
@@ -503,6 +506,8 @@ void updateFormants(const VowelPreset& target)
 }
 ```
 
+Seed each value with `setCurrentAndTargetValue()` after `reset()`: a Multiplicative `SmoothedValue` starts at 1 and a Linear one at 0 (JUCE 8.0.15 `juce_SmoothedValue.h`, default constructor), so an unseeded bank glides up from about 1 Hz on its first block. Section 6 shows the seeded form.
+
 **Use multiplicative smoothing for frequencies** -- this ensures the transition is perceptually linear (constant ratio change per sample) rather than linearly stepping through Hz values.
 
 ### 4.3 Independent Interpolation of F, BW, and G
@@ -624,12 +629,20 @@ public:
     {
         morpher.setVowelPoints();
         xyPad.prepare(sampleRate, blockSize);
+        this->sampleRate = sampleRate;
+
+        // Start every value at the pad's current vowel: a Multiplicative SmoothedValue
+        // starts at 1 and a Linear one at 0, so the first block would glide up from 1 Hz
+        auto initial = morpher.interpolate(xyPad.getX(), xyPad.getY());
 
         for (int i = 0; i < 5; ++i)
         {
             smoothedFreq[i].reset(sampleRate, 0.020); // 20ms
             smoothedBW[i].reset(sampleRate, 0.020);
             smoothedGain[i].reset(sampleRate, 0.020);
+            smoothedFreq[i].setCurrentAndTargetValue(initial.f[i]);
+            smoothedBW[i].setCurrentAndTargetValue(initial.bw[i]);
+            smoothedGain[i].setCurrentAndTargetValue(initial.g[i]);
         }
     }
 
@@ -686,16 +699,16 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedBW[5];
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedGain[5];
     juce::IIRFilter formantFilters[5];
+    float formantGains[5] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
     void updateFilterCoefficients(float* freqs, float* bws, float* gains)
     {
         for (int i = 0; i < 5; ++i)
         {
             float Q = freqs[i] / bws[i];
-            float linearGain = juce::Decibels::decibelsToGain(gains[i]);
             formantFilters[i].setCoefficients(
                 juce::IIRCoefficients::makeBandPass(sampleRate, freqs[i], Q));
-            // Apply gain scaling per formant
+            formantGains[i] = juce::Decibels::decibelsToGain(gains[i]);
         }
     }
 
@@ -707,7 +720,7 @@ private:
             float input = buffer.getSample(0, s);
             float output = 0.0f;
             for (int f = 0; f < 5; ++f)
-                output += formantFilters[f].processSingleSampleRaw(input);
+                output += formantGains[f] * formantFilters[f].processSingleSampleRaw(input);
             buffer.setSample(0, s, output);
         }
     }
@@ -715,6 +728,8 @@ private:
     double sampleRate = 44100.0;
 };
 ```
+
+Corrected 2026-11-18: `prepare()` now stores the sample rate (the coefficients were always computed at the 44.1 kHz default), seeds the smoothed values at the pad's vowel (JUCE 8.0.15 starts a Multiplicative `SmoothedValue` at 1 and a Linear one at 0, so the first block glided up from about 1 Hz), and the per-formant gains are applied (they were computed and discarded). The class was compiled against JUCE 8.0.15 with a stub morpher and measured: first sub-block F1 730 Hz, gain 1.0 at F1 and 0.02 at 100 Hz.
 
 ---
 
@@ -727,6 +742,8 @@ private:
 5. **Formants:** All 5, with F4/F5 optionally fixed at 3400/4500 Hz (Section 4.4)
 6. **Coefficient updates:** Every 32 samples within the audio block (Section 4.5)
 7. **Optional user control:** Shepard power parameter ("Focus") for morph sharpness (Section 4.6)
+
+This architecture was written before O-Formant 1.0.0 was built (2026-04). As of 2026-11-18, O-Formant 1.34.3 ships Shepard interpolation over the same five XY positions with Vowel Focus (1-6, default 2.5) and log-domain frequencies, adds /r/ and /l/ as targets (1.15.0), takes its formant values from the Csound bass voice table rather than §1.2, and defaults to a cascade formant bank rather than §6's parallel one (`plugins/O-Formant/Source/dsp/VowelMorpher.h`, grep `Shepard (IDW) interpolation`).
 
 ---
 
