@@ -1,4 +1,33 @@
+---
+title: "Voice Synthesis Realism: Comprehensive Research"
+created: 2026-04-08
+domain: dsp
+type: research
+keywords:
+  - voice-synthesis
+  - formant-synthesis
+  - glottal-source
+  - lf-model
+  - jitter
+  - shimmer
+  - spectral-tilt
+  - nasalization
+  - source-filter-coupling
+  - singers-formant
+  - vibrato
+  - consonants
+  - uncanny-valley
+  - o-formant
+summary: "Acoustic and perceptual research on vocal realism: LF / Rd glottal source, H1-H2 tilt, jitter and shimmer, Klatt cascade and parallel formants, nasalization, source-filter coupling, the singer's formant, vibrato, consonants and the vocal uncanny valley. Its ranked O-Formant improvement plan is a plan; most of it shipped in O-Formant 1.4.0-1.24.0."
+stages: [0, 2]
+agents: [dsp, research]
+plugins: [O-Formant]
+status: as-built-noted
+stale_reason: "Most of this doc's O-Formant plan shipped in 1.4.0-1.24.0 (jitter, shimmer, dynamic Rd, cascade topology, nasal pole-zero, tilt, singer's formant, VOT, locus transitions), so its current-state lines describe O-Formant 1.1."
+---
 # Voice Synthesis Realism: Comprehensive Research
+
+> **Status: As-built-noted** — Most of this doc's O-Formant plan shipped in 1.4.0-1.24.0 (jitter, shimmer, dynamic Rd, cascade topology, nasal pole-zero, tilt, singer's formant, VOT, locus transitions), so its current-state lines describe O-Formant 1.1. See [As built](#as-built).
 
 Research for improving O-Formant (JUCE-based formant synthesizer plugin).
 Covers academic literature, commercial analysis, and perceptual science.
@@ -595,3 +624,31 @@ Based on this research, ranked by expected perceptual impact and implementation 
 ### Piriform Fossae and Subglottal
 - Effects of the piriform fossae, transvelar acoustic coupling, and laryngeal wall vibration on the naturalness of articulatory speech synthesis (2021). Speech Communication.
 - Delvaux, V. & Howard, D. (2014). "A new method to explore the spectral impact of the piriform fossae on the singing voice." PLOS One.
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `1f2d53d2`.
+
+Do not follow the "current" O-Formant descriptions in §1.1, §3.4, §4.1, §4.3, §5.3, §9.2, §10.3, §12.6 and §15: they describe O-Formant 1.1. O-Formant is version 1.34.3 in `plugins/O-Formant/CMakeLists.txt`, installed; the newest release tag is `O-Formant-v1.34.0`. The acoustics and perception research above is not re-derived; the rows record what shipped against each O-Formant item.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §1.1 LF wavetable | shipped differently | 1.0.0 | 128 Rd steps x 2048 samples x 10 mipmap levels; 100 Rd steps is the GOLF figure, not O-Formant's | `plugins/O-Formant/Source/dsp/GlottalWavetable.h` (grep `kNumRdSteps = 128`) | none |
+| §2 Rd labels, H1-H2 control | shipped differently | 1.0.0; 1.7.0 | Rd is the "Voice Quality" knob (0.3-2.7) with no pressed / modal / breathy labels; H1-H2 is shaped by the separate Spectral Tilt control | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"Voice Quality"`) | none |
+| §3.4, Tier 1 #1 Jitter and shimmer | shipped as written | 1.4.0 | EMA-filtered (1/f-like) noise, scaled inversely with pitch and velocity; Jitter 0-2 %, Shimmer 0-5 % | `plugins/O-Formant/Source/dsp/LFGlottalSource.h` (grep `setJitterShimmer`) | none |
+| Tier 1 #2 Dynamic Rd | shipped as written | 1.5.0 | pitch, velocity and expression offsets, scaled by Rd Mod | `plugins/O-Formant/Source/FormantVoice.cpp` (grep `Dynamic Rd modulation`) | none |
+| §9.2, Tier 1 #3 Vibrato humanization | partly shipped | 1.0.0 | onset delay and a per-cycle ±0.5 % pitch micro-jitter only; no rate wobble, no velocity-linked extent, no vibrato-linked formant shift | `plugins/O-Formant/Source/dsp/VibratoLFO.h` (grep `micro-jitter`) | none |
+| §4.3, Tier 1 #4 Bandwidth variation | shipped as written | 1.6.0 | B1 widens with openness (F1) and breathiness; nasal coupling widens all bandwidths | `plugins/O-Formant/Source/FormantVoice.cpp` (grep `Dynamic bandwidth variation`) | none |
+| §6.2, Tier 2 #5 Nasalization | shipped differently | 1.16.0 | a fixed 270 Hz nasal pole plus two place-dependent anti-formant notches (Nasality, Nasal Place), applied after the formant bank; −3 dB at full coupling since 1.17.0 | `plugins/O-Formant/Source/dsp/NasalPoleZero.h` (grep `class NasalPoleZero`) | none |
+| §4.1, Tier 2 #6 Cascade formants | shipped as written | 1.8.0 | Cascade / Parallel / Hybrid choice, Cascade the default; all-pole resonators since 1.11.1 | `plugins/O-Formant/Source/dsp/CascadeFormantBank.h` (grep `class CascadeFormantBank`) | none |
+| §5.3, Tier 2 #7 Formant transitions | shipped differently | 1.9.0; 1.24.0 | per-formant smoothing (Transition) and place-dependent F2 / F3 locus onsets; no rate-scaled target undershoot | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"consonantTransition"`) | none |
+| Tier 2 #8 Spectral tilt | shipped as written | 1.7.0 | one-pole tilt filter, ±12 dB, independent of Rd | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"spectralTilt"`) | none |
+| §7.2, Tier 3 #9 Source-filter interaction | shipped as written | 1.11.0 | harmonics 2f0-4f0 near F1 / F2 get up to +2 dB and a jitter boost | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"sourceFilterCoupling"`) | none |
+| §8, Tier 3 #10 Singer's formant | shipped as written | 1.12.0 | F3-F5 pulled toward 3 kHz | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"singersFormant"`) | none |
+| §11, Tier 3 #11 Subglottal zeros | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §10.3, Tier 3 #12 VOT and locus | shipped as written | 1.23.0; 1.24.0 | aspiration phase through the cascade bank, scaled by consonantVOT; nasal murmur comes from the 1.16.0 nasal stage | `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `"consonantVOT"`) | none |
+| Tier 3 #13 Pitch-synchronous aspiration | shipped as written | 1.10.0 | noise follows the glottal phase, with breathiness-dependent tilt since 1.14.0 | `plugins/O-Formant/Source/dsp/AspirationNoise.h` (grep `pitch-synchronous`) | none |
+| §12.6 Overlap-add LPC filtering | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| Not in this plan | added | 1.15.0-1.25.0 | /r/ and /l/ morph targets, lyrics engine, tuning tab, effects tab, Dorico Note Expression through the note-expression module | `plugins/O-Formant/CMakeLists.txt` (grep `ouaricon_add_module(O-Formant note-expression)`) | memory `pattern_note_expression_module_same_block_pitch_keyed` |
