@@ -1,0 +1,5 @@
+path	line_8f348be1	col	type	match	class	action
+research/bass-synthesis.md	4	16	juce-version-frontmatter	8.0.4	current claim	stamped: the doc passed the claim-check, so verify-freshness.py set juce_version to the pin (8.0.15) with last_verified 2026-11-18 (D-14)
+research/fm-phase-modulation-synthesis-o-simplefm.md	5	16	juce-version-frontmatter	8.0.9	historical	kept: the doc is as-built-noted and its body was not claim-checked, so it is not stamped and juce_version records the version it was written against (D-14)
+research/mallet-percussion-physical-modeling.md	4	16	juce-version-frontmatter	8.0.4	current claim	stamped: the doc passed the claim-check, so verify-freshness.py set juce_version to the pin (8.0.15) with last_verified 2026-11-18 (D-14)
+research/physical-modeling-commercial-analog-modeling-ml-approaches.md	5	16	juce-version-frontmatter	8.0.4	current claim	stamped: the doc passed the bounded claim-check (code, repo facts; survey content not re-verified, D-11), so verify-freshness.py set juce_version to the pin (8.0.15) with last_verified 2026-11-18 (D-14)
