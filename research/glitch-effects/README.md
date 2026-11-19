@@ -14,9 +14,14 @@ keywords:
   - reuse-audit
 stages: [0, 2]
 agents: [dsp, research]
+plugins: [O-Bitrot, O-Tapestop, O-Polystutter]
+status: as-built-noted
+stale_reason: "Two of the four proposed plugins shipped (O-Bitrot, now 1.17.3, and O-Tapestop, now 1.7.3); O-Glitch and O-Lossy were never built, and the O-Polystutter lane-filter fix landed in 1.13.0."
 ---
 
 # Glitch Effects Research (Level 3, 2026-08-14)
+
+> **Status: As-built-noted** — Two of the four proposed plugins shipped (O-Bitrot, now 1.17.3, and O-Tapestop, now 1.7.3); O-Glitch and O-Lossy were never built, and the O-Polystutter lane-filter fix landed in 1.13.0. See [As built](#as-built).
 
 Deep-research output on glitch audio effects, extending `research/stutter-effects/` (2026-01). Three parallel investigation threads plus a market sweep.
 
@@ -45,3 +50,18 @@ Deep-research output on glitch audio effects, extending `research/stutter-effect
 
 - `research/stutter-effects/` — Path A/B/C implementation guides (Path B shipped as O-Polystutter v1.12.x)
 - Side finding filed 2026-08-14: O-Polystutter `lane1..4_filter` params are shipped no-ops (declared + UI-bound, no DSP) — /improve in progress
+
+## As Built
+
+Verified 2026-11-18 at `3ac8f460`.
+
+Versions come from each plugin's `CMakeLists.txt` and `CHANGELOG.md`; "published" means a `<Plugin>-vX.Y.Z` tag exists. The market snapshot above is as of 2026-08 and is not refreshed.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| O-Bitrot (proposed plugin 2) | shipped | 1.0.0 (2026-08-16); now 1.17.3, installed, not published (newest tag `O-Bitrot-v1.17.1`) | six degradation families (Tape, CD Skip, Vinyl, Packet Loss, Codec, Crush) on one shared capture ring with a seeded clocked engine, as proposed | `plugins/O-Bitrot/Source/dsp/` (grep `class CodecStage`) | none |
+| O-Tapestop (proposed plugin 4) | shipped | 1.0.0 (2026-08-15); now 1.7.3, installed, not published (newest tag `O-Tapestop-v1.7.1`) | own varispeed transport with reduced copies of O-ReverseDelay's `CaptureBuffer.h` and `WindowLut.h`, not its grain engine; Scratch mode at 1.0.0 and Continuous mode at 1.1.0 (see [o-tapestop-continuous-mode](../o-tapestop-continuous-mode.md)) | `plugins/O-Tapestop/Source/dsp/TapestopTransport.h` (grep `Signalsmith`) | none |
+| O-Glitch (proposed plugin 1) | never built | n/a | none as of 2026-11-18 | n/a | n/a |
+| O-Lossy (proposed plugin 3) | never built | n/a | none as of 2026-11-18 | n/a | n/a |
+| O-Polystutter `lane1..4_filter` no-op ("/improve in progress") | fixed | 1.13.0 (2026-08-14); now 1.19.1, installed, not published (newest tag `O-Polystutter-v1.15.0`) | the per-lane filter now sweeps a low-pass (negative) or high-pass (positive) on the repeat output | `plugins/O-Polystutter/Source/DSP/RepeatLane.h` (grep `void setFilter`) | none |
+| Reuse audit (`multi-effect-sequencer-reuse-audit.md`) | historical | n/a | its line references are pinned to O-Polystutter 1.12.4; the 1.17.0 DSP rewrite replaced `TriggerRouter` with `TriggerScheduler` | [multi-effect-sequencer-reuse-audit](multi-effect-sequencer-reuse-audit.md#as-built) | none |
