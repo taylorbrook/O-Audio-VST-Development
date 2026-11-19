@@ -14,16 +14,3 @@
 #
 # Format: one repo-relative path per line, LC_ALL=C sorted. Lines starting
 # with # and blank lines are ignored.
-research/O-Bowed-market-research.md
-research/O-Formant-market-research.md
-research/O-Reed-market-research.md
-research/O-Wind-market-research.md
-research/bow-string-friction-models.md
-research/framework-updates-2026-07.md
-research/gain-staging-metering-loudness-textbook-research.md
-research/gain-staging-plugin-market-research.md
-research/granular-synthesis-2026-update.md
-research/o-tapestop-continuous-mode.md
-research/serum-2-feature-breakdown-competitive-analysis.md
-research/voice-synthesis-realism.md
-research/wavetable-synthesis-3d-geometry.md
