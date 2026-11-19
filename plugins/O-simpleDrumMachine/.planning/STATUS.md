@@ -2,7 +2,7 @@
 plugin: O-simpleDrumMachine
 stage: 1
 status: in_progress
-gsd_phase: plan_complete
+gsd_phase: execute_complete
 last_updated: 2026-11-19
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,12 +13,14 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_execute_stage_1
+next_action: plugin_verify_stage_1
 next_stage: 1
 ready_for_implementation: true
 parameter_spec_final: true
 ui_scaffolding_phase_complete: true
 stage_0_status: ui_design_complete
+version: 0.1.0
+au_code: OsDm
 contract_checksums:
   brief: sha256:7d4bd653beed7810c4c7e8a7e112a57114d9ab0b76a036d1b261c38c8379fbca
   parameter_spec: sha256:ecd25c43de443a3c5fce15d687c960fb3319fbf14038bc32d036cf3de6b2776d
@@ -94,3 +96,11 @@ Progress: [##..................] 10%
 - PLAN: `plugins/O-simpleDrumMachine/.planning/stages/1-foundation/PLAN.md` (15 tasks, 6 waves; CMake written last, non-destructive reconfigure)
 - RESOLVED (user): UI child follows the spec — `selectedPad` (int) + `uiLanguage` (string); `tipsEnabled` stays in page localStorage; bool type coverage via StateCodec probe. Pool child = `Samples`.
 - Version 0.1.0, AU `aumu OsDm OuDv`
+
+## Stage 1 (Foundation) — execute complete 2026-11-19
+
+- SUMMARY: `plugins/O-simpleDrumMachine/.planning/stages/1-foundation/SUMMARY.md`
+- Builds VST3 + AU + Standalone (0.1.0, `aumu OsDm OuDv`), silent shell, 193 params, `'OSDM'` v1 binary state
+- state-check 8/8, pluginval L10 VST3 + AU SUCCESS, auval SUCCEEDED, check-i18n 50 PASS, fr/zh lint exit 0
+- Standalone renders the static v1 UI. Human check pending: Web Inspector console
+- Stage 2.1 must name factory samples `factory:v1/{kick … ride}` (SUMMARY deviation 5)

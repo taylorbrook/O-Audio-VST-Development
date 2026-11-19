@@ -1,0 +1,684 @@
+/*
+   This file is part of O-simpleDrumMachine, an Ouaricon Audio plugin.
+   Copyright (C) 2026  Ouaricon Audio
+
+   SPDX-License-Identifier: AGPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU Affero General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU Affero General Public License for more details.
+
+   You should have received a copy of the GNU Affero General Public License
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+/*
+  ==============================================================================
+
+    O-simpleDrumMachine - Audio Processor implementation (Stage 1 shell)
+    Ouaricon Audio
+    Developer: Taylor Brook
+
+  ==============================================================================
+*/
+
+#include "PluginProcessor.h"
+#include "StateCodec.h"
+
+#include <cmath>
+#include <limits>
+
+namespace
+{
+    //==========================================================================
+    // Non-ASCII display text. juce::String (const char*) is ASCII-only, so every
+    // one of these goes through CharPointer_UTF8
+    // (MEMORY critical_juce_string_char_ctor_is_ascii_only).
+    const juce::String& minusSign()
+    {
+        static const juce::String s (juce::CharPointer_UTF8 ("\xe2\x88\x92"));              // U+2212
+        return s;
+    }
+
+    const juce::String& minusInfinity()
+    {
+        static const juce::String s (juce::CharPointer_UTF8 ("\xe2\x88\x92\xe2\x88\x9e"));  // U+2212 U+221E
+        return s;
+    }
+
+    const juce::String& infinitySign()
+    {
+        static const juce::String s (juce::CharPointer_UTF8 ("\xe2\x88\x9e"));              // U+221E
+        return s;
+    }
+
+    //==========================================================================
+    // Spec thresholds (parameter-spec.md)
+    constexpr float kDbFloor        = -60.0f;     // -60 dB = -inf
+    constexpr float kDbInfThreshold = -59.95f;    // "−∞" at <= -59.95
+    constexpr float kDecayFullMs    = 5000.0f;    // top of the Decay range = "Full"
+    constexpr float kDecayFullText  = 4999.5f;    // "Full" at >= 4999.5 ms
+
+    enum class Fmt { Db, Start, Tune, Pan, AttackMs, DecayMs, CutoffHz, Percent };
+
+    struct FloatDef
+    {
+        float start;
+        float end;
+        float interval;
+        float skewCentre;     // 0 = linear; otherwise setSkewForCentre (skewCentre)
+        float defaultValue;
+        Fmt   fmt;
+    };
+
+    // Copied from parameter-spec.md definitions (:31-153) and "Interval
+    // decisions" (:178). Never re-derived.
+    constexpr FloatDef kMasterDef { -60.0f, 6.0f, 0.1f, 0.0f, 0.0f, Fmt::Db };
+
+    FloatDef floatDefFor (int slot)
+    {
+        switch (slot)
+        {
+            case ParamIDs::Start:   return {   0.0f,   100.0f, 0.01f,    0.0f,    0.0f, Fmt::Start    };
+            case ParamIDs::Tune:    return { -24.0f,    24.0f, 0.0f,     0.0f,    0.0f, Fmt::Tune     };
+            case ParamIDs::Level:   return { -60.0f,     6.0f, 0.1f,     0.0f,    0.0f, Fmt::Db       };
+            case ParamIDs::Pan:     return {-100.0f,   100.0f, 0.0f,     0.0f,    0.0f, Fmt::Pan      };
+            case ParamIDs::Attack:  return {   0.0f,   100.0f, 0.0f,    15.0f,    0.0f, Fmt::AttackMs };
+            case ParamIDs::Decay:   return {  10.0f,  5000.0f, 0.0f,   300.0f, 5000.0f, Fmt::DecayMs  };
+            case ParamIDs::Cutoff:  return {  20.0f, 20000.0f, 0.0f,  1000.0f, 1000.0f, Fmt::CutoffHz };
+            case ParamIDs::Reso:    return {   0.0f,   100.0f, 0.0f,     0.0f,    0.0f, Fmt::Percent  };
+            case ParamIDs::VelSens: return {   0.0f,   100.0f, 0.0f,     0.0f,   75.0f, Fmt::Percent  };
+            default: break;
+        }
+
+        jassertfalse;   // not a Float slot
+        return kMasterDef;
+    }
+
+    //==========================================================================
+    // Value -> text (host display; parameter-spec.md "Display" lines)
+    juce::String msText (float v)
+    {
+        if (v < 10.0f)
+        {
+            auto s = juce::String (v, 1);
+            if (s.endsWith (".0"))
+                s = s.dropLastCharacters (2);
+            return s + " ms";
+        }
+        return juce::String (juce::roundToInt (v)) + " ms";
+    }
+
+    juce::String formatValue (Fmt fmt, float v)
+    {
+        switch (fmt)
+        {
+            case Fmt::Db:
+            {
+                if (v <= kDbInfThreshold)
+                    return minusInfinity();
+
+                juce::String s;
+                if (v >= 0.05f)        s = "+";
+                else if (v <= -0.05f)  s = minusSign();
+                return s + juce::String (std::abs (v), 1) + " dB";
+            }
+
+            case Fmt::Start:
+                return juce::String (v, 1) + " %";
+
+            case Fmt::Tune:
+            {
+                const float r = std::round (v);
+                if (std::abs (v - r) < 0.005f)
+                {
+                    const int n = juce::roundToInt (r);
+                    if (n == 0)
+                        return "0 st";
+                    return (n > 0 ? juce::String ("+") : minusSign()) + juce::String (std::abs (n)) + " st";
+                }
+                return (v > 0.0f ? juce::String ("+") : minusSign()) + juce::String (std::abs (v), 2) + " st";
+            }
+
+            case Fmt::Pan:
+            {
+                if (std::abs (v) < 0.5f)
+                    return "C";
+                return juce::String (v < 0.0f ? "L" : "R") + juce::String (juce::roundToInt (std::abs (v)));
+            }
+
+            case Fmt::AttackMs:
+                return msText (v);
+
+            case Fmt::DecayMs:
+            {
+                if (v >= kDecayFullText)
+                    return "Full";
+                if (v >= 1000.0f)
+                    return juce::String (v / 1000.0f, 2) + " s";
+                return juce::String (juce::roundToInt (v)) + " ms";
+            }
+
+            case Fmt::CutoffHz:
+            {
+                if (v >= 10000.0f)
+                    return juce::String (v / 1000.0f, 1) + " kHz";
+                if (v >= 1000.0f)
+                    return juce::String (v / 1000.0f, 2) + " kHz";
+                return juce::String (juce::roundToInt (v)) + " Hz";
+            }
+
+            case Fmt::Percent:
+                return juce::String (juce::roundToInt (v)) + " %";
+        }
+
+        return juce::String (v);
+    }
+
+    //==========================================================================
+    // Text -> value (host type-in). Accepts what formatValue writes plus the
+    // ASCII spellings a user types ("-inf", "inf", "full", "L50", "c").
+    juce::String normaliseTyped (const juce::String& text)
+    {
+        return text.replace (minusSign(), "-").replaceCharacter (',', '.').trim();
+    }
+
+    float numberIn (const juce::String& t)
+    {
+        return t.trim().getFloatValue();
+    }
+
+    float parseValue (Fmt fmt, const juce::String& raw)
+    {
+        const auto t = normaliseTyped (raw);
+        const auto lower = t.toLowerCase();
+
+        switch (fmt)
+        {
+            case Fmt::Db:
+                if (lower.contains ("inf") || t.contains (infinitySign()))
+                    return kDbFloor;
+                return numberIn (t);
+
+            case Fmt::DecayMs:
+                if (lower.contains ("full"))
+                    return kDecayFullMs;
+                if (lower.contains ("ms"))
+                    return numberIn (t);
+                if (lower.endsWithChar ('s'))
+                    return numberIn (t) * 1000.0f;
+                return numberIn (t);
+
+            case Fmt::AttackMs:
+                if (lower.contains ("ms"))
+                    return numberIn (t);
+                if (lower.endsWithChar ('s'))
+                    return numberIn (t) * 1000.0f;
+                return numberIn (t);
+
+            case Fmt::Pan:
+            {
+                if (lower == "c" || lower == "center" || lower == "centre")
+                    return 0.0f;
+                if (lower.startsWithChar ('l'))
+                    return -std::abs (numberIn (t.substring (1)));
+                if (lower.startsWithChar ('r'))
+                    return std::abs (numberIn (t.substring (1)));
+                return numberIn (t);
+            }
+
+            case Fmt::CutoffHz:
+                return lower.contains ("k") ? numberIn (t) * 1000.0f : numberIn (t);
+
+            case Fmt::Start:
+            case Fmt::Tune:
+            case Fmt::Percent:
+                return numberIn (t);
+        }
+
+        return numberIn (t);
+    }
+
+    //==========================================================================
+    std::unique_ptr<juce::AudioParameterFloat> makeFloat (const juce::String& id,
+                                                          const juce::String& name,
+                                                          const FloatDef& def)
+    {
+        juce::NormalisableRange<float> range (def.start, def.end, def.interval);
+        if (def.skewCentre > 0.0f)
+            range.setSkewForCentre (def.skewCentre);
+
+        const Fmt fmt = def.fmt;
+        const float fallback = def.defaultValue;
+
+        auto attributes = juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([fmt] (float value, int) { return formatValue (fmt, value); })
+            .withValueFromStringFunction ([fmt, fallback] (const juce::String& text)
+            {
+                const float v = parseValue (fmt, text);
+                return std::isfinite (v) ? v : fallback;      // "nan" typed by a host never lands
+            });
+
+        return std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 },
+                                                            name, range, def.defaultValue, attributes);
+    }
+
+    // Factory kit identity per pad (parameter-spec.md "Choke Defaults by Pad").
+    // The slug is the factory sample ID: lowercase alphanumeric, matching the
+    // BinaryData file-name rule (ARCHITECTURE section 9). Stage 2.1 ships
+    // Source/samples/factory/<slug>.flac under these names.
+    struct KitEntry
+    {
+        const char* slug;
+        const char* name;
+    };
+
+    constexpr std::array<KitEntry, ParamIDs::kNumPads> kFactoryKit { {
+        { "kick",         "Kick" },
+        { "sidestick",    "Side Stick" },
+        { "snare",        "Snare" },
+        { "clap",         "Clap" },
+        { "snare2",       "Snare 2" },
+        { "lowfloortom",  "Low Floor Tom" },
+        { "closedhat",    "Closed Hat" },
+        { "highfloortom", "High Floor Tom" },
+        { "pedalhat",     "Pedal Hat" },
+        { "lowtom",       "Low Tom" },
+        { "openhat",      "Open Hat" },
+        { "lowmidtom",    "Low-Mid Tom" },
+        { "himidtom",     "Hi-Mid Tom" },
+        { "crash",        "Crash" },
+        { "hightom",      "High Tom" },
+        { "ride",         "Ride" },
+    } };
+
+    const juce::Identifier kParamTag ("PARAM");
+    const juce::Identifier kParamIdProp ("id");
+    const juce::Identifier kParamValueProp ("value");
+
+    // A property read as a number, NaN when absent or non-finite. var's
+    // double conversion parses a string var (the XML fallback rebuilds every
+    // property as a string), so this is type-agnostic by design
+    // (MEMORY critical_valuetree_xml_roundtrip_loses_type: gate on isVoid,
+    // never on isInt / isBool).
+    double numberProp (const juce::ValueTree& tree, const juce::Identifier& prop)
+    {
+        const juce::var v = tree.getProperty (prop);
+        if (v.isVoid())
+            return std::numeric_limits<double>::quiet_NaN();
+        const auto d = static_cast<double> (v);
+        return std::isfinite (d) ? d : std::numeric_limits<double>::quiet_NaN();
+    }
+
+    void readStringProp (const juce::ValueTree& tree, const juce::Identifier& prop, juce::String& dest)
+    {
+        const juce::var v = tree.getProperty (prop);
+        if (! v.isVoid())
+            dest = v.toString();
+    }
+}
+
+//==============================================================================
+juce::AudioProcessorValueTreeState::ParameterLayout OSimpleDrumMachineAudioProcessor::createParameterLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+    // Index 0: master_level, ungrouped (ARCHITECTURE D6).
+    layout.add (makeFloat (ParamIDs::masterLevel, ParamIDs::masterLevelName, kMasterDef));
+
+    const juce::StringArray filterChoices { "Off", "LP", "HP" };
+    const juce::StringArray chokeChoices  { "Off", "1", "2", "3", "4" };
+
+    for (int pad = 1; pad <= ParamIDs::kNumPads; ++pad)
+    {
+        // "Pad {N} · note {35+N}" — the middle dot is U+00B7.
+        const juce::String groupName = juce::String (juce::CharPointer_UTF8 ("Pad "))
+                                     + juce::String (pad)
+                                     + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 note "))
+                                     + juce::String (35 + pad);
+
+        auto group = std::make_unique<juce::AudioProcessorParameterGroup> ("pad" + juce::String (pad),
+                                                                           groupName, " | ");
+
+        for (int slot = 0; slot < ParamIDs::kParamsPerPad; ++slot)
+        {
+            const auto id   = ParamIDs::padParamId (pad, slot);
+            const auto name = ParamIDs::padParamName (pad, slot);
+
+            switch (ParamIDs::kKinds[(size_t) slot])
+            {
+                case ParamIDs::Kind::Float:
+                    group->addChild (makeFloat (id, name, floatDefFor (slot)));
+                    break;
+
+                case ParamIDs::Kind::Choice:
+                {
+                    const bool isChoke = slot == ParamIDs::Choke;
+                    // Per-parameter choke default: the hat group (pads 7, 9, 11)
+                    // starts in group 1 (spec contract flag 3).
+                    const int defaultIndex = isChoke && (pad == 7 || pad == 9 || pad == 11) ? 1 : 0;
+                    group->addChild (std::make_unique<juce::AudioParameterChoice> (
+                        juce::ParameterID { id, 1 }, name,
+                        isChoke ? chokeChoices : filterChoices, defaultIndex));
+                    break;
+                }
+
+                case ParamIDs::Kind::Bool:
+                    group->addChild (std::make_unique<juce::AudioParameterBool> (
+                        juce::ParameterID { id, 1 }, name, false));
+                    break;
+            }
+        }
+
+        layout.add (std::move (group));
+    }
+
+    return layout;
+}
+
+//==============================================================================
+OSimpleDrumMachineAudioProcessor::OSimpleDrumMachineAudioProcessor()
+    : AudioProcessor (BusesProperties()
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, juce::Identifier (kStateType), createParameterLayout())
+{
+    // Cache every raw value once, built from the same suffix table as the layout.
+    masterRaw = apvts.getRawParameterValue (ParamIDs::masterLevel);
+    jassert (masterRaw != nullptr);
+
+    for (int pad = 0; pad < ParamIDs::kNumPads; ++pad)
+    {
+        for (int slot = 0; slot < ParamIDs::kParamsPerPad; ++slot)
+        {
+            auto* raw = apvts.getRawParameterValue (ParamIDs::padParamId (pad + 1, slot));
+            jassert (raw != nullptr);
+            padRaw[(size_t) pad][(size_t) slot] = raw;
+        }
+    }
+
+    jassert (getParameters().size() == ParamIDs::kNumParams);
+
+    for (int pad = 0; pad < ParamIDs::kNumPads; ++pad)
+        padSlots[(size_t) pad] = defaultPadSlot (pad);
+}
+
+OSimpleDrumMachineAudioProcessor::~OSimpleDrumMachineAudioProcessor() = default;
+
+//==============================================================================
+void OSimpleDrumMachineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    juce::ignoreUnused (sampleRate, samplesPerBlock);
+    setLatencySamples (0);    // JUCE 8: getLatencySamples() is non-virtual; set it here
+}
+
+void OSimpleDrumMachineAudioProcessor::releaseResources()
+{
+}
+
+bool OSimpleDrumMachineAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    // Instrument: stereo out only, no main input (Wavetable shape, mono arm dropped).
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+        return false;
+    return layouts.getMainInputChannelSet().isDisabled();
+}
+
+void OSimpleDrumMachineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+{
+    juce::ScopedNoDenormals noDenormals;
+    juce::ignoreUnused (midiMessages);
+
+    // Stage 1 is silent: never leave host data (or garbage) in the output.
+    buffer.clear();
+}
+
+//==============================================================================
+// The editor include sits HERE, not at the top of the file: the console test
+// targets build with JUCE_WEB_BROWSER=0 and never compile the editor TU
+// (pattern_render_harness_breaks_on_webview_editor).
+#if JUCE_WEB_BROWSER
+ #include "PluginEditor.h"
+#endif
+
+juce::AudioProcessorEditor* OSimpleDrumMachineAudioProcessor::createEditor()
+{
+#if JUCE_WEB_BROWSER
+    return new OSimpleDrumMachineAudioProcessorEditor (*this);
+#else
+    return new juce::GenericAudioProcessorEditor (*this);   // console-target build
+#endif
+}
+
+//==============================================================================
+juce::String OSimpleDrumMachineAudioProcessor::languageCode (int index)
+{
+    switch (index)
+    {
+        case 1:  return "fr";
+        case 2:  return "zh-Hans";
+        default: return "en";
+    }
+}
+
+int OSimpleDrumMachineAudioProcessor::languageIndex (const juce::String& code)
+{
+    if (code == "fr")       return 1;
+    if (code == "zh-Hans")  return 2;
+    return 0;                                   // allow-list: anything else is English
+}
+
+void OSimpleDrumMachineAudioProcessor::setSelectedPad (int pad) noexcept
+{
+    selectedPad.store (juce::jlimit (0, ParamIDs::kNumPads - 1, pad), std::memory_order_release);
+}
+
+OSimpleDrumMachineAudioProcessor::PadSlot OSimpleDrumMachineAudioProcessor::defaultPadSlot (int pad)
+{
+    const auto& entry = kFactoryKit[(size_t) juce::jlimit (0, ParamIDs::kNumPads - 1, pad)];
+    PadSlot slot;
+    slot.source = juce::String ("factory:v1/") + entry.slug;
+    slot.name   = entry.name;
+    return slot;
+}
+
+OSimpleDrumMachineAudioProcessor::PadSlot OSimpleDrumMachineAudioProcessor::getPadSlot (int pad) const
+{
+    const juce::ScopedLock sl (modelLock);
+    return padSlots[(size_t) juce::jlimit (0, ParamIDs::kNumPads - 1, pad)];
+}
+
+bool OSimpleDrumMachineAudioProcessor::isRawCacheComplete() const noexcept
+{
+    if (masterRaw == nullptr)
+        return false;
+
+    for (const auto& pad : padRaw)
+        for (const auto* raw : pad)
+            if (raw == nullptr)
+                return false;
+
+    return true;
+}
+
+//==============================================================================
+// State (ARCHITECTURE section 8, amended by plan decision D1):
+//
+//   OSimpleDrumMachine            (APVTS state, 193 PARAM children)
+//   ├── Pads   └── Pad index=int source=str name=str origPath=str   (x16)
+//   ├── Samples                   (empty until Stage 2)
+//   └── UI     selectedPad=int uiLanguage=str
+//
+// Written as 'OSDM' + uint32 version + binary ValueTree (StateCodec).
+void OSimpleDrumMachineAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    auto state = apvts.copyState();
+
+    // Never re-emit a custom child that rode in on a replaceState (stale-child
+    // trap, MEMORY critical_preset_manager_stale_customstate_child): remove
+    // every copy, then append one freshly built set from the model.
+    for (int i = state.getNumChildren(); --i >= 0;)
+    {
+        const auto child = state.getChild (i);
+        if (child.hasType (kPadsTag) || child.hasType (kSamplesTag) || child.hasType (kUiTag))
+            state.removeChild (i, nullptr);
+    }
+
+    juce::ValueTree pads (kPadsTag);
+    {
+        const juce::ScopedLock sl (modelLock);
+
+        for (int i = 0; i < ParamIDs::kNumPads; ++i)
+        {
+            const auto& slot = padSlots[(size_t) i];
+            juce::ValueTree pad (kPadTag);
+            pad.setProperty (kIndexProp,    i,             nullptr);
+            pad.setProperty (kSourceProp,   slot.source,   nullptr);
+            pad.setProperty (kNameProp,     slot.name,     nullptr);
+            pad.setProperty (kOrigPathProp, slot.origPath, nullptr);
+            pads.appendChild (pad, nullptr);
+        }
+    }
+    state.appendChild (pads, nullptr);
+
+    state.appendChild (juce::ValueTree (kSamplesTag), nullptr);
+
+    juce::ValueTree ui (kUiTag);
+    ui.setProperty (kSelectedPadProp, getSelectedPad(), nullptr);                       // int
+    ui.setProperty (kUiLanguageProp,
+                    languageCode (uiLanguage.load (std::memory_order_acquire)), nullptr);  // string
+    state.appendChild (ui, nullptr);
+
+    const auto block = StateCodec::encodeState (state);
+    destData.replaceAll (block.getData(), block.getSize());
+}
+
+void OSimpleDrumMachineAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    // 1. Decode. Unrecognised or invalid -> the current state stands (D5).
+    if (data == nullptr || sizeInBytes <= 0)
+        return;
+
+    juce::uint32 version = 0;
+    auto tree = StateCodec::decodeState (data, (size_t) sizeInBytes, version);
+
+    if (! tree.isValid())
+    {
+        // Our magic but a bad body: corrupt, never re-read as XML.
+        if (StateCodec::hasMagic (data, (size_t) sizeInBytes))
+            return;
+
+        // Defensive fallback for a legacy copyXmlToBinary blob.
+        if (auto xml = getXmlFromBinary (data, sizeInBytes))
+            tree = juce::ValueTree::fromXml (*xml);
+
+        if (! tree.isValid())
+            return;
+    }
+
+    // 2. Wrong root type -> ignore the whole blob (ASVS V5).
+    if (! tree.hasType (apvts.state.getType()))
+        return;
+
+    // 3. Parse the custom children into a fresh model. A version > 1 is read
+    //    best-effort: known children and properties only.
+    std::array<PadSlot, ParamIDs::kNumPads> newSlots;
+    for (int i = 0; i < ParamIDs::kNumPads; ++i)
+        newSlots[(size_t) i] = defaultPadSlot (i);
+
+    const auto padsTree = tree.getChildWithName (kPadsTag);
+    if (padsTree.isValid())
+    {
+        for (const auto& padTree : padsTree)
+        {
+            if (! padTree.hasType (kPadTag))
+                continue;
+
+            const double index = numberProp (padTree, kIndexProp);
+            if (! (index >= 0.0 && index <= (double) (ParamIDs::kNumPads - 1)))
+                continue;                                           // absent, NaN or out of range
+
+            auto& slot = newSlots[(size_t) index];
+            readStringProp (padTree, kSourceProp,   slot.source);
+            readStringProp (padTree, kNameProp,     slot.name);
+            readStringProp (padTree, kOrigPathProp, slot.origPath); // metadata only, never opened
+        }
+    }
+
+    int newSelected = 0;
+    bool languagePresent = false;
+    int newLanguage = 0;
+
+    const auto uiTree = tree.getChildWithName (kUiTag);
+    if (uiTree.isValid())
+    {
+        const double sel = numberProp (uiTree, kSelectedPadProp);
+        if (! std::isnan (sel))
+            newSelected = (int) juce::jlimit (0.0, (double) (ParamIDs::kNumPads - 1), sel);
+
+        const juce::var lang = uiTree.getProperty (kUiLanguageProp);
+        if (! lang.isVoid())                                        // restored only when present
+        {
+            languagePresent = true;
+            newLanguage = languageIndex (lang.toString());          // allow-list, unknown -> en
+        }
+    }
+
+    // 4. Strip EVERY non-PARAM child (all copies of Pads / Samples / UI, plus
+    //    anything a newer version added) so the live APVTS tree never holds
+    //    one (Pitfall 6). Then make every parameter present and finite:
+    //    absent -> its default (else replaceState would keep the live value),
+    //    non-finite -> its default.
+    for (int i = tree.getNumChildren(); --i >= 0;)
+        if (! tree.getChild (i).hasType (kParamTag))
+            tree.removeChild (i, nullptr);
+
+    for (const auto& id : ParamIDs::allIds())
+    {
+        auto* param = apvts.getParameter (id);
+        if (param == nullptr)
+            continue;
+
+        const float defaultValue = param->convertFrom0to1 (param->getDefaultValue());
+        auto child = tree.getChildWithProperty (kParamIdProp, id);
+
+        if (! child.isValid())
+        {
+            juce::ValueTree c (kParamTag);
+            c.setProperty (kParamIdProp, id, nullptr);
+            c.setProperty (kParamValueProp, defaultValue, nullptr);
+            tree.appendChild (c, nullptr);
+        }
+        else if (std::isnan (numberProp (child, kParamValueProp)))
+        {
+            child.setProperty (kParamValueProp, defaultValue, nullptr);
+        }
+    }
+
+    {
+        const juce::ScopedLock sl (modelLock);
+        padSlots = newSlots;
+    }
+
+    apvts.replaceState (tree);
+
+    selectedPad.store (newSelected, std::memory_order_release);
+    if (languagePresent)
+        uiLanguage.store (newLanguage, std::memory_order_release);
+
+    // 5. The page adopts `selectedPad` only when this moves.
+    selectionEpoch.fetch_add (1u, std::memory_order_acq_rel);
+
+    // Steps 3-4 of ARCHITECTURE section 8 (synchronous decode + publish,
+    // cancelPendingUpdate) arrive with the sample engine in Stage 2.x.
+}
+
+//==============================================================================
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new OSimpleDrumMachineAudioProcessor();
+}

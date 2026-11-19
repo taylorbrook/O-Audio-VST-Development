@@ -1,0 +1,17 @@
+== state-check start 11:54:51
+state-check rc 0 wall 1s end 11:54:52
+== install start 11:54:52
+install rc 0 wall 0s end 11:54:52
+== pluginval-vst3 start 11:54:52
+pluginval-vst3 rc 0 wall 17s end 11:55:09
+== pluginval-au start 11:55:09
+pluginval-au rc 0 wall 18s end 11:55:27
+== auval start 11:55:27
+auval rc 0 wall 0s end 11:55:27
+== check-i18n start 11:55:27
+check-i18n rc 0 wall 1s end 11:55:28
+== i18n-fr-lint start 11:55:28
+i18n-fr-lint rc 0 wall 0s end 11:55:28
+== i18n-zh-lint start 11:55:28
+i18n-zh-lint rc 0 wall 0s end 11:55:28
+== done 11:55:28

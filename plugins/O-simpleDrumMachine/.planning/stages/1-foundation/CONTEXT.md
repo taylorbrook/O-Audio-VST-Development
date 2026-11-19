@@ -61,3 +61,13 @@ Stage 0 closed nearly every Stage 1 question (ROADMAP "Stage 1: Foundation", ARC
 ## Next Phase
 
 Ready for: research phase (light — Stage 0 research covers most of it; plan may be taken directly).
+
+## Amendments (plan phase)
+
+**2026-11-19 — plan decision D1, user-confirmed.** Resolves RESEARCH "Open items" 1 (the `UI` child schema conflicted between this file, ARCHITECTURE §8 and the locked `parameter-spec.md`). The locked spec wins.
+
+- **Children** of the state root: `Pads`, `Samples`, `UI`.
+- **Pool child is named `Samples`** (this file and ARCHITECTURE), not the spec prose's "Pool". It is empty in Stage 1.
+- **`UI` properties:** `selectedPad` (int, clamped 0..15 on restore) and `uiLanguage` (string, allow-list `en` / `fr` / `zh-Hans`, unknown → `en`, restored only when present). The `language` name above is superseded by `uiLanguage` (spec "Non-Parameter State", `v1-integration-checklist.md:90`).
+- **`tipsEnabled` is NOT persisted.** Hover help stays in the page's `localStorage` (`osdm.tipsEnabled`), the family contract (`v1-ui.html`). The "bool `tipsEnabled`" line under Constraints is superseded.
+- **"Bool type preserved"** (Constraints) is satisfied by a codec-level probe: state-check P2b round-trips a synthetic tree carrying int, bool true/false, string, double, int64 and MemoryBlock properties through `StateCodec` and asserts every type and value. Plugin-level bool coverage arrives with `Sample.truncated` in 2.3.
