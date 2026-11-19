@@ -2,7 +2,7 @@
 title: "Chinese (zh-Hans) Localization Across the Ouaricon Plugin Suite"
 created: 2026-09-01
 last_verified: 2026-09-01
-summary: "Measured reference for adding Simplified Chinese to the 43-plugin WebView i18n system: why zh-Hans is the right schema key and document.documentElement.lang value, why there is no silent-webfont-fallback hazard in this repo, the width law (zh width = character count x font-size) and its per-term character budget, the eight repo-wide gate prerequisites for the first zh-Hans entry, and a review model built on an automated back-translation gate."
+summary: "Pre-rollout research (2026-09-01) for adding Simplified Chinese to the then 43-plugin WebView i18n system: zh-Hans as schema key and html lang, the width law (zh width = character count x font-size) and character budget, eight repo-wide gate prerequisites, and a back-translation review model. The rollout closed 2026-09-07 at 44 of 44 plugins."
 domain: ui
 type: research
 keywords:
@@ -15,9 +15,14 @@ keywords:
   - typography
   - fonts
 stages: [3]
+agents: [ui, research]
+status: as-built-noted
+stale_reason: "The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; all 49 plugins now ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01."
 ---
 
 # Chinese (zh-Hans) Localization Across the Ouaricon Plugin Suite
+
+> **Status: As-built-noted** — The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; all 49 plugins now ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01. See [As built](#as-built).
 
 **Domain:** WebView i18n, CJK typography and font fallback, JUCE APVTS string persistence, repo-wide gate design
 
@@ -520,3 +525,20 @@ and is not duplicated here.
 
 **Valid until:** ~2026-10-01. Repo facts drift with any i18n commit; re-run the counts before
 planning if `scripts/i18n-*.js` changes.
+
+## As Built
+
+Verified 2026-11-18 at `3241886d`.
+
+Sources: the rollout commits, the i18n tables and gate scripts at HEAD, and memory `project_i18n_zh_hans_rollout`. The counts in §1 to §8 (43 plugins, 3,789 entries, 36 of 43 without a charset) describe 2026-09-01.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| zh-Hans in every plugin | shipped | rollout closed 6399b9ec (2026-09-07): 44 of 44 plugins, 5,789 rows | 49 of 49 `i18n.js` tables now declare `['en', 'fr', 'zh-Hans']`; the five later plugins were born with it | `plugins/O-Chorus/Source/ui/public/js/i18n.js` (grep `LANGUAGES`) | none |
+| Schema key `zh-Hans` (§2) | shipped as planned | 2026-09 | none | `plugins/O-Chorus/Source/ui/public/js/i18n.js` (grep `'zh-Hans'`) | none |
+| Review model (§6.2) | shipped differently | 2026-09 | the per-language `reviewed` enum landed, but the later waves shipped at `'mt'`, not the `'bt'` ship bar: 4,236 `'bt'`, 1,672 `'mt'`, 1 `'native'` rows at HEAD | `scripts/i18n-zh-backtranslate.js`; plugin `i18n.js` tables (grep `reviewed:`) | memory `project_i18n_zh_hans_rollout` |
+| zh lint and glossary (§6.3, §1 glossary) | shipped | 2026-09 | none | `scripts/i18n-zh-lint.js`, `scripts/i18n-zh-glossary.js` | none |
+| Repo-wide gates (§5.1, P-5) | shipped | 2026-09 | `check-i18n` also scans the CMake-embedded tuning panel (58ddb19a) | `scripts/check-i18n.js`, `scripts/check-ui-labels.js` (grep `zh-Hans`) | memory `pattern_check_i18n_served_set_drops_cmake_source_dir_modules` |
+| Shared tuning panel | shipped (beyond this plan) | scala-tuning-engine 3.1.0, 58ddb19a (2026-09-06); module now 3.3.0 | the plan did not cover the module panel; its rows ship in each consumer's i18n table | `modules/tuning/scala-tuning-engine/module.yaml` (grep `zh-Hans`) | none |
+| "No bundled webfont" (§3.1) | changed | after the rollout | 45 plugins now bundle EB Garamond `.woff2` files from the eb-garamond module, so §3.1's zero-webfont premise no longer holds; the CJK system-font tail is still declared | `modules/ui/eb-garamond/fonts/` (grep `eb-garamond/fonts` in plugin `CMakeLists.txt`) | memory `pattern_eb_garamond_migration_glyph_and_figure_traps` |
+| Traditional Chinese (§2) | never built | n/a as of 2026-11-18 | n/a | n/a | n/a |
