@@ -10,6 +10,13 @@ keywords:
   - libtorch
   - real-time
   - audio-plugins
+summary: "Survey of ML inference frameworks for real-time JUCE plugins (RTNeural, ONNX Runtime, LibTorch, TFLite, NAM, anira, Nanoflare, Neutone): real-time safety, benchmarks, deployment size, CMake and use-case picks. This repo pins ONNX Runtime 1.19.2 and fetches anira v2.1.0 only to provision it."
+stages: [0, 2]
+agents: [dsp, research]
+status: current
+plugins: [O-Texture]
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # Machine Learning Inference Frameworks for Real-Time Audio Plugins
 
@@ -154,6 +161,7 @@ Also works as header-only with manual backend selection.
 **Source**: https://github.com/microsoft/onnxruntime
 **License**: MIT
 **Website**: https://onnxruntime.ai
+**In this repo**: ONNX Runtime 1.19.2 (`ONNXRUNTIME_VERSION` in `plugins/O-Texture/CMakeLists.txt`, As of `65402d53` (2026-11-18)), linked dynamically by O-Texture and embedded in each macOS bundle; see [ml-integration-juce-plugins §4.3](ml-integration-juce-plugins.md#43-anira-integration).
 
 #### Overview
 Microsoft's cross-platform inference engine. Supports the ONNX interchange format, making it framework-agnostic (models from PyTorch, TensorFlow, scikit-learn, etc.). Fastest general-purpose engine for stateless models according to ANIRA benchmarks.
@@ -387,6 +395,7 @@ NAM supports multiple neural network architectures:
 ### 6. Anira (Meta-Framework)
 
 **Source**: https://github.com/anira-project/anira
+**In this repo**: fetched at v2.1.0 (`GIT_TAG` in `plugins/O-Texture/CMakeLists.txt`, As of `65402d53` (2026-11-18)) only to download ONNX Runtime; O-Texture runs inference through the raw ONNX Runtime C++ API on its own thread and does not link anira.
 **Paper**: [ANIRA: An Architecture for Neural Network Inference in Real-Time Audio Applications](https://arxiv.org/abs/2506.12665) (2025)
 **License**: Apache-2.0
 
@@ -457,14 +466,13 @@ But: "Extensive testing of the anira library has revealed no violations" in the 
 
 #### CMake Integration
 ```cmake
-# As git submodule
-add_subdirectory(anira)
-target_link_libraries(MyPlugin anira::anira)
+# Choose backends BEFORE adding anira: the options are read when it configures
+set(ANIRA_WITH_LIBTORCH OFF CACHE BOOL "" FORCE)
+set(ANIRA_WITH_TFLITE OFF CACHE BOOL "" FORCE)   # only ONNX Runtime
 
-# Disable specific backends
-set(ANIRA_WITH_LIBTORCH OFF)
-set(ANIRA_WITH_TFLITE OFF)
-# Only use ONNX Runtime
+# As a git submodule (this repo uses FetchContent instead; see ml-integration-juce-plugins §4.3)
+add_subdirectory(anira)
+target_link_libraries(MyPlugin PRIVATE anira::anira)
 ```
 
 #### Pros
@@ -808,6 +816,8 @@ For x86 deployment, Intel Neural Compressor automates quantization, pruning, and
 - Train LSTM or GRU model in PyTorch, export weights to JSON.
 - Run inference directly in `processBlock()`. Zero added latency.
 - CMake: `add_subdirectory(RTNeural)` as git submodule.
+
+As built in this repo (As of `65402d53` (2026-11-18)): O-Texture, the suite's ONNX plugin, runs ONNX Runtime 1.19.2 directly on its own `juce::Thread` (`plugins/O-Texture/Source/PluginProcessor.h`, grep `Ort::Session`) and uses the ANIRA v2.1.0 fetch only as its ONNX Runtime download.
 
 **If building an ML-enhanced effect (e.g., intelligent EQ, de-noise, enhancement)**:
 - Use **Anira** with ONNX Runtime backend.
