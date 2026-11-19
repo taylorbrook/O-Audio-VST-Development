@@ -10,14 +10,22 @@ keywords:
   - granular-synthesis
   - spatial-audio
   - spherical-harmonics
+summary: "AmbiX (ACN / SN3D) third-order encoding for per-grain spatial granular synthesis: coordinate convention, the 16 spherical-harmonic coefficients with trig-identity shortcuts, SIMD and FloatVectorOperations block encoding, one-pole coefficient smoothing, a 64-voice grain-pool integration, bus accumulation clamped to the prepared block size, an omni-keyed limiter, SN3D / N3D / FuMa conversion and test vectors. O-GrainScatter and O-simpleAmbisonics ship this encoder."
+stages: [0, 2]
+agents: [dsp, research]
+status: current
+plugins: [O-GrainScatter, O-simpleAmbisonics]
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # Ambisonics Encoding Deep-Dive: Full HOA3 Pipeline for Per-Grain Spatial Granular Synthesis
 
 **Researched:** 2026-02-08
-**JUCE Version:** 8.0.4
+**JUCE Version:** 8.0.15 (`.github/juce-version.txt`), verified 2026-11-18 (As of `c97991a0` (2026-11-18); first written against 8.0.4)
 **Target:** Per-grain HOA3 (3rd-order, 16-channel) ambisonics encoding in a JUCE C++ audio plugin
 **Format:** AmbiX (ACN channel ordering, SN3D normalization)
 **Confidence:** HIGH (established mathematical foundations, verified against multiple references)
+**Shipped:** As of `c97991a0` (2026-11-18), O-GrainScatter 3.6.0 encodes every grain with the §2.8 coefficients and the §3.7 one-pole coefficient smoothing (`plugins/O-GrainScatter/Source/dsp/SpatialEncoder.h`, grep `encodeSH16`). O-simpleAmbisonics 1.0.2 copies the same encoder for its single source but smooths the angles instead of the coefficients (`plugins/O-simpleAmbisonics/Source/dsp/ShEncoder.h`, grep `deliberately NOT lifted`).
 
 ---
 
@@ -483,7 +491,7 @@ inline void encodeSampleHOA3_NEON (float sample,
     {
         float32x4_t c   = vld1q_f32 (&coeffs[ch]);
         float32x4_t out = vld1q_f32 (&ambiOut[ch]);
-        out = vmlaq_f32 (out, s, c);   // fused multiply-accumulate: out += s * c
+        out = vmlaq_f32 (out, s, c);   // multiply-accumulate (not fused): out += s * c
         vst1q_f32 (&ambiOut[ch], out);
     }
 }
@@ -506,7 +514,7 @@ inline void encodeSampleHOA3_SIMD (float sample,
 }
 ```
 
-**Performance:** 16 scalar multiply-accumulates become 4 SIMD iterations, each processing 4 channels. NEON's `vmlaq_f32` is a fused multiply-accumulate (FMA), reducing both latency and instruction count. On Apple Silicon (M1/M2/M3), this completes in approximately 4 cycles per grain per sample.
+**Performance:** 16 scalar multiply-accumulates become 4 SIMD iterations, each processing 4 channels. NEON's `vmlaq_f32` is a multiply-accumulate but not a fused one: clang's `arm_neon.h` defines it as a plain `a + b * c`, which the compiler may or may not contract into one instruction; `vfmaq_f32` is the form that is always fused (FMA). On Apple Silicon (M1/M2/M3), this completes in approximately 4 cycles per grain per sample.
 
 ### 3.6 Batch Encoding: Processing a Block of Samples for One Grain
 
@@ -630,7 +638,13 @@ if (grain.shCoeffs.isSmoothing())
     for (int s = 0; s < blockSize; ++s)
     {
         grain.shCoeffs.advance();
-        encodeSampleHOA3_SIMD (grainSample[s], grain.shCoeffs.current, ambiBusSample);
+
+        // encodeSampleHOA3_SIMD writes 16 contiguous floats; the bus is one array per channel
+        alignas(16) float hoaSample[kHOA3Channels] = {};
+        encodeSampleHOA3_SIMD (grainAudio[s], grain.shCoeffs.current, hoaSample);
+
+        for (int ch = 0; ch < kHOA3Channels; ++ch)
+            ambiBus.getWritePointer (ch)[s] += hoaSample[ch];
     }
 }
 else
@@ -639,6 +653,8 @@ else
     encodeGrainBlock_JUCE (grainAudio, grain.shCoeffs.current, ambiBus, blockSize);
 }
 ```
+
+Corrected 2026-11-18: the per-sample path passed one pointer, `ambiBusSample`, to an encoder that writes 16 contiguous floats, but a `juce::AudioBuffer` holds one array per channel; the sample is now encoded into a 16-float scratch array and added to each channel, as O-GrainScatter does (`plugins/O-GrainScatter/Source/PluginProcessor.cpp`, grep `IN-09: cached write pointers`). The pattern was compiled against JUCE 8.0.15.
 
 **Smoothing time recommendations:**
 - 5 ms: good default, prevents clicks without audible spatial blur
@@ -651,7 +667,7 @@ else
 
 ### 4.1 Integration with a 64-Voice Grain Pool
 
-This section describes how to integrate HOA3 encoding with a grain pool similar to O-GrainScatter's `GrainPool` (64 voices, round-robin allocation, Hann window envelope).
+This section describes how to integrate HOA3 encoding with a grain pool similar to O-GrainScatter's `GrainPool` (as of 3.6.0: 64 voices plus 8 fade slots, round-robin allocation, Hann envelope by default among six grain shapes; `plugins/O-GrainScatter/Source/dsp/GrainPool.h`, grep `MaxVoices`).
 
 #### Extended GrainVoice Structure
 
@@ -761,14 +777,15 @@ The processBlock architecture follows this flow:
 ```cpp
 void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
 {
-    const int blockSize = buffer.getNumSamples();
+    // Scratch buffer for one grain's mono audio (stack-allocated for small blocks)
+    alignas(16) float grainMono[2048];
+
+    // Never write past ambiBus (sized in prepareToPlay) or grainMono: a host block can be longer
+    jassert (buffer.getNumSamples() <= juce::jmin (ambiBus.getNumSamples(), 2048));
+    const int blockSize = juce::jmin (buffer.getNumSamples(), ambiBus.getNumSamples(), 2048);
 
     // Step 1: Zero the ambisonics bus
     ambiBus.clear (0, blockSize);
-
-    // Scratch buffer for one grain's mono audio (stack-allocated for small blocks)
-    alignas(16) float grainMono[2048];
-    jassert (blockSize <= 2048);
 
     // Step 2: Process each active grain
     for (auto& grain : grainPool.getVoices())
@@ -822,8 +839,14 @@ void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
     // Clear any extra output channels beyond what we produce
     for (int ch = channelsToCopy; ch < outputChannels; ++ch)
         buffer.clear (ch, 0, blockSize);
+
+    // Samples past the clamp would still hold the input: silence them
+    if (buffer.getNumSamples() > blockSize)
+        buffer.clear (blockSize, buffer.getNumSamples() - blockSize);
 }
 ```
+
+Corrected 2026-11-18: the block used to be the host's length, guarded only by `jassert (blockSize <= 2048)`, so in a Release build a host block longer than the prepared size wrote past `ambiBus` and the stack array. It is now clamped to both, the way O-GrainScatter clamps its HOA bus (`plugins/O-GrainScatter/Source/PluginProcessor.cpp`, grep `WR-07`), and the unprocessed tail is silenced. To keep every sample instead, split the host block into pieces no longer than the prepared size, as [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk) does for an oversampler. The function was compiled against JUCE 8.0.15 and fed a 4096-sample block after a 256-sample prepare: under AddressSanitizer the original overflows `ambiBus`, and the corrected one runs clean with a silent tail.
 
 ### 4.5 Moving Grains: Per-Sample Coefficient Interpolation Path
 
@@ -933,7 +956,8 @@ The processBlock pattern is:
 ```cpp
 void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
 {
-    const int blockSize = buffer.getNumSamples();
+    // Clamp to the prepared bus: a host block can be longer than prepareToPlay's size (see §4.4)
+    const int blockSize = juce::jmin (buffer.getNumSamples(), ambiBus.getNumSamples());
 
     // 1. Zero the accumulation buffer
     ambiBus.clear (0, blockSize);
@@ -954,8 +978,12 @@ void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) ove
         buffer.copyFrom (ch, 0, ambiBus, ch, 0, blockSize);
     for (int ch = outCh; ch < buffer.getNumChannels(); ++ch)
         buffer.clear (ch, 0, blockSize);
+    if (buffer.getNumSamples() > blockSize)
+        buffer.clear (blockSize, buffer.getNumSamples() - blockSize);
 }
 ```
+
+Corrected 2026-11-18: `blockSize` is clamped to the prepared bus and the unprocessed tail is silenced, for the reason given under §4.4.
 
 ### 5.4 DC Offset Prevention
 
@@ -1026,16 +1054,17 @@ void applySoftClipping (juce::AudioBuffer<float>& bus, int blockSize)
 The preferred approach for ambisonics is to compute the peak level from ACN 0 (which represents the overall energy) and apply a single gain reduction uniformly to all 16 channels. This preserves spatial encoding:
 
 ```cpp
-void applyOmniLimiter (juce::AudioBuffer<float>& bus, int blockSize)
+// envelope: per-instance state (a processor member), never a function-local static
+void applyOmniLimiter (juce::AudioBuffer<float>& bus, int blockSize, double sampleRate, float& envelope)
 {
     const float* omni = bus.getReadPointer (0);  // ACN 0 = omnidirectional
     float* channels[kHOA3Channels];
     for (int ch = 0; ch < kHOA3Channels; ++ch)
         channels[ch] = bus.getWritePointer (ch);
 
-    static float envelope = 0.0f;
-    const float attack  = 0.001f;   // ~instant attack
-    const float release = 0.1f;     // 100ms release
+    // One-pole coefficients per sample: larger is faster
+    const float attack  = 1.0f - std::exp (-1.0f / (0.0005f * (float) sampleRate));   // 0.5 ms attack
+    const float release = 1.0f - std::exp (-1.0f / (0.1f * (float) sampleRate));      // 100 ms release
     const float threshold = 0.9f;   // start limiting at -0.9 dBFS on omni channel
 
     for (int s = 0; s < blockSize; ++s)
@@ -1059,6 +1088,8 @@ void applyOmniLimiter (juce::AudioBuffer<float>& bus, int blockSize)
     }
 }
 ```
+
+Corrected 2026-11-18: the envelope was a function-local `static`, which every plugin instance shares, so two instances raced on it and steered each other's gain; it is now passed in by reference from per-instance state. The two coefficients were also reversed: 0.001 per sample labelled "~instant attack" rose with a time constant of about 21 ms at 48 kHz, and 0.1 labelled "100ms release" fell in about 0.2 ms. Both are now derived from their times. The function was compiled against JUCE 8.0.15 and measured at 48 kHz: the envelope reaches 63 % of a step in 25 samples (0.52 ms) and falls to 37 % in 4800 samples (100 ms); the old coefficients gave 1000 and 10 samples.
 
 ---
 
@@ -1349,11 +1380,11 @@ Derivation of selected values:
 - sse2neon (SSE to NEON translator): https://github.com/DLTcollab/sse2neon
 
 ### JUCE References
-- JUCE AudioChannelSet: `/Users/taylorbrook/JUCE/modules/juce_audio_basics/buffers/juce_AudioChannelSet.h`
-- JUCE AudioProcessor: `/Users/taylorbrook/JUCE/modules/juce_audio_processors/processors/juce_AudioProcessor.h`
-- Prior research: `/Users/taylorbrook/Dev/VST-development/research/juce8-multichannel-spatial-audio.md`
-- Prior research: `/Users/taylorbrook/Dev/VST-development/research/spatial-audio-per-grain-spatialization.md`
-- Reference grain pool: `/Users/taylorbrook/Dev/VST-development/plugins/O-GrainScatter/Source/dsp/GrainPool.h`
+- JUCE AudioChannelSet: `modules/juce_audio_basics/buffers/juce_AudioChannelSet.h` (JUCE 8.0.15; `AudioChannelSet::ambisonic` is ACN / SN3D)
+- JUCE AudioProcessor: `modules/juce_audio_processors_headless/processors/juce_AudioProcessor.h` (JUCE 8.0.15 moved it out of `juce_audio_processors`)
+- Prior research: `research/juce8-multichannel-spatial-audio.md`
+- Prior research: `research/spatial-audio-per-grain-spatialization.md`
+- Reference grain pool: `plugins/O-GrainScatter/Source/dsp/GrainPool.h`
 
 ### Normalization References
 - SuperCollider HOA Tutorial - Converting SN3D, N3D, FuMa: https://depts.washington.edu/dxscdoc/Help/Tutorials/Exercise_02_HOA_converting_SN3D_N3D_FuMa.html
