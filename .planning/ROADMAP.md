@@ -241,7 +241,7 @@ Plans:
      - The WebView canonical example shows `withBackend(webview2)` + `withUserDataFolder()`, with the `emitEventIfBrowserIsVisible` thread-safety claim marked unverified.
   4. Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1 and an "As built" section. `microtonality-comprehensive-database` is `superseded`, with forward links. Every market/competitor doc is `status: snapshot` with an as-of date and no new market content.
   5. Every research doc passes the validator, including the 13 with no frontmatter and the 2 partial ones. The regenerated index covers 100% of indexable docs, and the corpus-check command exits 0.
-**Plans:** 19/24 plans executed (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24)
+**Plans:** 20/24 plans executed (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24)
 
 Plans:
 **Wave 1**
@@ -266,7 +266,7 @@ Plans:
 - [x] 29-17-PLAN.md — 4b: SAF / per-grain licences via the hub, spatial granular, spatial market snapshot
 - [x] 29-18-PLAN.md — 4c: ambisonics encoding + binaural deep dives
 - [x] 29-19-PLAN.md — 4d: microtonality dedupe (database superseded), implementation-juce, theory, commercial snapshot
-- [ ] 29-20-PLAN.md — 5a: ML pins (umappp 3.3.2, ANIRA 2.1.0 + ORT 1.19.2 + Frameworks), O-Texture path, ML briefs
+- [x] 29-20-PLAN.md — 5a: ML pins (umappp 3.3.2, ANIRA 2.1.0 + ORT 1.19.2 + Frameworks), O-Texture path, ML briefs
 - [ ] 29-21-PLAN.md — 5b: FluCoMa (Essentia, nanoflann), concatenative docs as-built, neural survey
 - [ ] 29-22-PLAN.md — 5c: generative plan-unbuilt, granular update frontmatter + as-built, granular survey, generative reference
 - [ ] 29-23-PLAN.md — 6: nine market snapshots (six new frontmatter blocks)
@@ -360,7 +360,7 @@ Plans:
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
 | 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | Complete    | 2026-11-18 |
 | 28. Hub Docs | v1.6 | 4/4 | Complete    | 2026-11-18 |
-| 29. Correction Pass by Cluster | v1.6 | 19/24 | In Progress | - |
+| 29. Correction Pass by Cluster | v1.6 | 20/24 | In Progress | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
 | 31. DSP Technique Gap Docs | v1.6 | 0/TBD | Not started | - |
 | 32. Infrastructure Docs | v1.6 | 0/TBD | Not started | - |
