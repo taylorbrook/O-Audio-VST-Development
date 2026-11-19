@@ -2,6 +2,7 @@
 phase: 29
 review: 29-REVIEW.md
 gap_review: 29-GAPS-REVIEW.md
+gap_review2: 29-GAPS2-REVIEW.md
 titles: json
 findings:
   - id: WR-01
@@ -128,8 +129,48 @@ findings:
     severity: info
     disposition: deferred
     title: "After the fix, the doc's two look-ahead snippets disagree on what 0 ms means"
+  - id: G2CR-01
+    severity: critical
+    disposition: fixed
+    title: "`CustomCompressor::prepare()` is now documented as safe to call again, but a second call permanently corrupts the RMS detector (NaN level, compression stops)"
+  - id: G2WR-01
+    severity: warning
+    disposition: deferred
+    title: "Two new fix-text assertions pass when their own fix is partly reverted"
+  - id: G2WR-02
+    severity: warning
+    disposition: deferred
+    title: "14 hard-coded short SHAs feed `git show <sha>^:<path>` with `check=True`; any rewrite, rename or shallow checkout crashes the whole script"
+  - id: G2WR-03
+    severity: warning
+    disposition: fixed
+    title: "The 0-block clamp turns a legitimate host call into a 1-sample decoder that cannot hold any real HRTF"
+  - id: G2IN-01
+    severity: info
+    disposition: deferred
+    title: "TapeDelay's mono-prepared / stereo-processed result is one-sided, and the note reports it as the pass condition"
+  - id: G2IN-02
+    severity: info
+    disposition: deferred
+    title: "TapeDelay reads an uninitialised `sampleRate` when `process()` runs before `prepare()`"
+  - id: G2IN-03
+    severity: info
+    disposition: deferred
+    title: "The §4.6 note says the block size is clamped, but the snippet clamps only the FFT-size expression"
+  - id: G2IN-04
+    severity: info
+    disposition: deferred
+    title: "The GWR-06 corpus assertion matches only one phrasing, while its case name claims the whole class"
+  - id: G2IN-05
+    severity: info
+    disposition: deferred
+    title: "The ledger table regex cannot parse the digit-bearing `G2*` ids this round introduces"
+  - id: G2IN-06
+    severity: info
+    disposition: deferred
+    title: "\"fixed with a commit sha\" accepts any commit in the repository"
 open: 0
-total: 31
+total: 41
 recorded: 2026-11-19T04:29:15.694Z
 ---
 
@@ -168,8 +209,19 @@ recorded: 2026-11-19T04:29:15.694Z
 | GIN-02 | info | deferred | Phase 33: M_PI in advanceModulation() (moved, not written, by the WR-05 fix); replace with juce::MathConstants<float>::twoPi in a snippet-portability sweep; the macOS compile is proven, MSVC is not |
 | GIN-03 | info | deferred | Phase 33: As Built wording "ports the same steal policy" is inexact for pedal-sustained notes; reword with the review's text. The VoiceAllocator.h header-comment contradiction it notes belongs to the O-GranulatorInstrument backlog |
 | GIN-04 | info | deferred | Phase 33: 9.1 and 14.1 give 0 ms look-ahead different contracts (one sample vs bypass); pick one. Both are safe; the GWR-04 fix kept the 14.1 bypass contract |
+| G2CR-01 | critical | fixed | 29-31 6a1487bd (RMSDetector::prepare assigns its window with jmax(1, windowSamples) and resets writeIndex and sum; the running sum is a double clamped at 0 in process(); GainSmoother::prepare resets smoothedGain to 1; h31 check.sh g2cr PASS on HEAD 9576667d: re-prepare NaN 0 of 20000, last 0.25; CustomCompressor with the real detectors equal to a fresh one after a second prepare (out 0.125745133, gain reduction -5.96909904 dB, max abs diff 0 for RMS and peak at 0 and 5 ms); fresh-instance silence after loud input NaN in 0 of 200 runs, floor -155.0 dB; GainSmoother first output 1; base NaN 20000 of 20000, compressor out 0.249998212 with 0 dB gain reduction, fresh-instance NaN in 109 of 200 runs with a -55.2 dB floor, smoother 0.253122091, window 0 exit 133; test 5e5c2018 with a pre-fix-blob control and 4 partial-revert controls) |
+| G2WR-01 | warning | deferred | Phase 33: test-strength gap: g_gwr01 and g_gwr04 accept partial reverts of their own fixes; the full-revert controls work and the fixes are in the docs; tightening both predicates to the load-bearing expressions with partial-revert controls goes with the Phase 33 test hardening (the 29-31 predicates already use that form) |
+| G2WR-02 | warning | deferred | Phase 33: test robustness: blob() runs git show with check=True on 14 short shas, so a history rewrite, rename or shallow clone crashes the script instead of naming the failing check; the script is green today; catching per lookup and full shas are test tooling (the two 29-31 GAP rows already use full shas) |
+| G2WR-03 | warning | fixed | 29-31 2cfe1947 (BinauralAmbisonicsDecoder::prepareToPlay returns with blockSize 0 for samplesPerBlock <= 0 and processBlock clears the buffer and returns while blockSize is 0, so the decoder stays unprepared and silent; h31 check.sh g2wr03 PASS on HEAD 9576667d: prepareToPlay(48000, 0) and (48000, -1) give block 0, latency 0, a 256-sample block max abs 0; never prepared max abs 0, exit 0; 1-sample block unchanged, FFT 2, max err 4.08e-8; base block 1 for 0 and -1, a 256-tap HRTF cut to 2 taps with max err 0.422 against direct convolution, never-prepared exit 139; test 9576667d with a pre-fix-blob control and 3 partial-revert controls) |
+| G2IN-01 | info | deferred | Phase 33: TapeDelay channels at or above preparedChannels pass through dry, so a mono-prepared stereo bus echoes on one side; the out-of-bounds read is fixed; the note wording, or preparing with the output width, is a doc consistency change |
+| G2IN-02 | info | deferred | Phase 33: pre-existing: TapeDelay reads its uninitialised sampleRate in advanceModulation() when process() runs before prepare(); initialise it, reset the phases in prepare() and return early when preparedChannels is 0, in one TapeDelay pass with GIN-01 |
+| G2IN-03 | info | deferred | Phase 33: the 4.6 note says the block size is clamped while the sketch clamps only the FFT-size expression; reword the note or clamp the variable once |
+| G2IN-04 | info | deferred | Phase 33: the GWR-06 corpus assertion matches one phrasing; the corpus is clean today (no other headless-plus-version claim); widen the pattern with the Phase 33 test hardening |
+| G2IN-05 | info | deferred | Phase 33: the table-regex half is done in 29-32 (digit-bearing id class in both ledger regexes, with a G2-row negative control); deriving LEDGER_IDS from the review files' headings instead of a hard-coded list remains |
+| G2IN-06 | info | deferred | Phase 33: a fixed row passes on any resolvable commit, including verification HEADs; requiring the first sha after the plan id to equal the GAP-table sha is test hardening |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
 Re-running the gate keeps every row it can. A row the current review no longer reports is kept and its Source cell flagged, so a finding does not leave this record silently. ONE exception: when a finding id is REUSED by a different finding, the earlier decision cannot keep a row — the id is taken — and it is dropped. A RECORDED decision (anything but `open`) is named on the console when that happens; a row still at `open` is replaced silently, because `open` records no decision to lose.
 Rows with GWR- / GIN- ids come from 29-GAPS-REVIEW.md (`gap_review`), and test-phase29-corrections.sh asserts all 31 ids, so a regeneration that drops them turns the test red (the GSD ledger regenerator parses only CR / BL / WR / IN ids).
+Rows with G2CR- / G2WR- / G2IN- ids come from 29-GAPS2-REVIEW.md (`gap_review2`), and test-phase29-corrections.sh asserts all 41 ids and parses digit-bearing ids, so a regeneration that drops them turns the test red (the GSD regenerator's id pattern is anchored to CR / BL / WR / IN, so it neither parses nor mis-parses them).

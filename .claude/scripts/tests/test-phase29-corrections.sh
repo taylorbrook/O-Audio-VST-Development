@@ -203,9 +203,10 @@ for d in GWR6_DOCS:
 # Frontmatter entries and table rows are parsed with regular expressions only (no yaml import).
 LEDGER = PH + "/29-REVIEW-DISPOSITION.md"
 LEDGER_IDS = (["WR-%02d" % i for i in range(1, 10)] + ["IN-%02d" % i for i in range(1, 12)]
-              + ["GWR-%02d" % i for i in range(1, 8)] + ["GIN-%02d" % i for i in range(1, 5)])
+              + ["GWR-%02d" % i for i in range(1, 8)] + ["GIN-%02d" % i for i in range(1, 5)]
+              + ["G2CR-01"] + ["G2WR-%02d" % i for i in range(1, 4)] + ["G2IN-%02d" % i for i in range(1, 7)])
 LEDGER_FIXED = {"WR-04", "WR-05", "WR-06", "WR-07", "WR-08", "WR-09", "IN-09", "IN-10",
-                "GWR-01", "GWR-02", "GWR-04", "GWR-05", "GWR-06"}
+                "GWR-01", "GWR-02", "GWR-04", "GWR-05", "GWR-06", "G2CR-01", "G2WR-03"}
 _sha_ok = {}
 def is_commit(s):
     if s not in _sha_ok:
@@ -219,14 +220,14 @@ def ledger(t):
     fm, body = m.group(1), t[m.end():]
     ents = re.findall(r'(?m)^  - id: (\S+)\n    severity: (\S+)\n    disposition: (\S+)$', fm)
     fids = [e[0] for e in ents]
-    if len(fids) != 31 or sorted(fids) != sorted(LEDGER_IDS):
+    if len(fids) != len(LEDGER_IDS) or sorted(fids) != sorted(LEDGER_IDS):
         q.append("frontmatter ids %d, missing %s, extra %s" % (len(fids), sorted(set(LEDGER_IDS) - set(fids)), sorted(set(fids) - set(LEDGER_IDS))))
     o = re.search(r'(?m)^open: (\d+)$', fm); n = re.search(r'(?m)^total: (\d+)$', fm)
     if not o or o.group(1) != "0": q.append("open %r" % (o and o.group(1)))
-    if not n or n.group(1) != "31": q.append("total %r" % (n and n.group(1)))
-    rows = re.findall(r'(?m)^\| ([A-Z]+-\d+) \| (\w+) \| (\w+) \| (.*) \|$', body)
+    if not n or n.group(1) != str(len(LEDGER_IDS)): q.append("total %r" % (n and n.group(1)))
+    rows = re.findall(r'(?m)^\| ([A-Z][A-Z0-9]*-\d+) \| (\w+) \| (\w+) \| (.*) \|$', body)
     tids = [r[0] for r in rows]
-    if len(tids) != 31 or sorted(tids) != sorted(LEDGER_IDS):
+    if len(tids) != len(LEDGER_IDS) or sorted(tids) != sorted(LEDGER_IDS):
         q.append("table ids %d, missing %s, extra %s" % (len(tids), sorted(set(LEDGER_IDS) - set(tids)), sorted(set(tids) - set(LEDGER_IDS))))
     fd = {e[0]: (e[1], e[2]) for e in ents}
     td = {r[0]: (r[1], r[2]) for r in rows}
@@ -246,8 +247,8 @@ def ledger(t):
         if disp == "deferred" and not src.startswith("Phase 33"): q.append("%s deferred without 'Phase 33': %r" % (i, src[:60]))
     return q
 lt = read(LEDGER)
-print("INFO ledger rows %d" % len(re.findall(r'(?m)^\| [A-Z]+-\d+ \|', lt)))
-case("ledger: 31 findings dispositioned, open 0", ledger(lt))
+print("INFO ledger rows %d" % len(re.findall(r'(?m)^\| [A-Z][A-Z0-9]*-\d+ \|', lt)))
+case("ledger: 41 findings dispositioned, open 0", ledger(lt))
 # negctls on in-memory copies (the real ledger is never written)
 m_open = lt.replace("  - id: GWR-06\n    severity: warning\n    disposition: fixed\n",
                     "  - id: GWR-06\n    severity: warning\n    disposition: open\n").replace(
@@ -257,6 +258,13 @@ m_drop = re.sub(r'(?m)^\| GIN-04 \|.*\n', '', re.sub(r'  - id: GIN-04\n(    .*\n
 negctl("ledger: the GIN-04 entry and row removed is detected", ledger(m_drop) if m_drop.count("GIN-04") == 0 else [])
 m_strip = lt.replace("| GWR-03 | warning | deferred | Phase 33: ", "| GWR-03 | warning | deferred | ")
 negctl("ledger: a deferred row's 'Phase 33' prefix stripped is detected", ledger(m_strip) if m_strip != lt else [])
+# 29-32: digit-bearing G2 ids (29-GAPS2-REVIEW.md); the table-only flip proves the widened table regex parses them
+m_g2open = lt.replace("| G2WR-02 | warning | deferred |", "| G2WR-02 | warning | open |")
+negctl("ledger: a G2 row flipped to open in the table only is detected", ledger(m_g2open) if m_g2open != lt else [])
+m_g2drop = re.sub(r'(?m)^\| G2CR-01 \|.*\n', '', re.sub(r'  - id: G2CR-01\n(    .*\n){3}', '', lt))
+negctl("ledger: the G2CR-01 entry and row removed is detected", ledger(m_g2drop) if m_g2drop.count("G2CR-01") == 0 else [])
+m_g2nosha = re.sub(r'(?m)^(\| G2CR-01 \| critical \| fixed \| ).*( \|)$', r'\g<1>29-32 (no sha)\g<2>', lt)
+negctl("ledger: G2CR-01 fixed without a resolvable sha is detected", ledger(m_g2nosha) if m_g2nosha != lt else [])
 
 # ---------- Gap fix-text assertions (29-30) ----------
 # One predicate per gap fix of 29-25..27 and 29-29 (GWR-06 is asserted above). Each case runs on the working-tree doc;
