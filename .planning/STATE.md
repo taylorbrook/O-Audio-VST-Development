@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-24-PLAN.md
-last_updated: "2026-11-19T05:59:50.427Z"
-last_activity: 2026-11-18
+stopped_at: Completed 29-25-PLAN.md
+last_updated: "2026-11-19T07:17:26.442Z"
+last_activity: 2026-11-19
 last_activity_desc: Phase 29 execution started
-state_head: f3015d29691a990bfe286888b82cd9830fb49a05
+state_head: 32205eb08a353f18b37f5e39efbb3da4c9b916da
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 50
-  completed_plans: 46
+  completed_plans: 47
   percent: 38
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 29 (Correction Pass by Cluster) — READY TO EXECUTE
-Plan: 24 of 24
+Phase: 29 (Correction Pass by Cluster) — EXECUTING
+Plan: 26 of 28
 Status: Ready to execute
-Last activity: 2026-11-18 — Phase 29 execution started
+Last activity: 2026-11-19 — Phase 29 execution started
 
 Progress: [████░░░░░░] 38% (v1.6: 3/8 phases)
 
@@ -146,6 +146,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P22 | 8min | 3 tasks | 6 files |
 | Phase 29 P23 | 3min | 2 tasks | 11 files |
 | Phase 29 P24 | 16 min | 3 tasks | 9 files |
+| Phase 29 P25 | 6 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -287,6 +288,7 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-23: plugins: and a shipped-version As Built line only for market docs about a suite plugin (O-Detune, O-Bowed, O-Formant, O-Reed, O-Wind, O-Gain); serum-2, concatenative-synthesis-market and ml-ai name none
 - [Phase 29]: 29-24: validator baseline emptied (13 to 0) and .claude/frontmatter-issues.txt deletion committed; the generator unlinks it at zero skipped docs
 - [Phase 29]: 29-24: self-test S7 now drops the default on the plugins read (stages went vacuous once every doc had stages); still data-dependent, Phase 33 should make it plant its own doc
+- [Phase 29]: 29-25: gap fixes in 29-03 docs are proven by running the committed snippet (fixed side from git:HEAD, base side from the pre-gap sha, libc++ hardened mode); notes are plain 'Corrected <date>:' paragraphs after the fence so no line lands between an rt-iir-default-ctor callout and its member
 
 ### Pending Todos
 
@@ -399,8 +401,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T04:11:15.074Z
-Stopped at: Completed 29-24-PLAN.md
+Last session: 2026-11-19T07:17:26.241Z
+Stopped at: Completed 29-25-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
