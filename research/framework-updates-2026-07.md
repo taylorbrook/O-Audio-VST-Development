@@ -1,4 +1,30 @@
+---
+title: "Framework Updates — Review & Integration Plan (2026-07)"
+created: 2026-07-19
+summary: "Record of the July 2026 framework-update review and plan: JUCE 8.0.9 to 8.0.14 with the note-expression patch re-base, ANIRA / ONNX Runtime coupling for O-Texture, nanoflann and umappp for O-TextureForge, pluginval. The plan landed; JUCE is now 8.0.15."
+domain: tooling
+type: research
+keywords:
+  - framework-updates
+  - juce-upgrade
+  - note-expression
+  - juce-patches
+  - vendored-overrides
+  - anira
+  - onnxruntime
+  - nanoflann
+  - umappp
+  - pluginval
+stages: [1, 4]
+agents: [build, research]
+plugins: [O-Texture, O-TextureForge]
+status: historical
+stale_reason: "The plan landed: JUCE 8.0.14 in 78bb0ecd (2026-07-19), then 8.0.15 in eac138d0 (2026-09-21); its pins and file paths record July 2026."
+---
+
 # Framework Updates — Review & Integration Plan (2026-07)
+
+> **Status: Historical** — The plan landed: JUCE 8.0.14 in 78bb0ecd (2026-07-19), then 8.0.15 in eac138d0 (2026-09-21); its pins and file paths record July 2026. See [As built](#as-built).
 
 > **PRECONDITION BANNER — review + plan only; NO upgrade is performed this session.**
 > The working tree is dirty (extensive uncommitted changes across many plugins) and `HEAD`
@@ -38,6 +64,7 @@ Displays changes are drawing-API churn that a WebView-rendered UI largely sidest
 no address-identity `var` comparison is known here. The dominant concern is not any public-API break
 — it is the **re-base of the vendored note-expression patch** (see Risk Assessment).
 
+<!-- research-lint: allow dep-version-mismatch reason="historical record: v2.0.3 was the O-Texture ANIRA pin in July 2026; today's pin is in As Built (27 IN-01)" -->
 ### ANIRA v2.0.3 → v2.2.1 (+ ONNX Runtime)
 O-Texture uses ANIRA **solely for its per-platform ONNX Runtime download logic** — anira is *not*
 linked as an inference engine (`plugins/O-Texture/CMakeLists.txt:6-8`; inference runs on our own
@@ -54,6 +81,7 @@ path (`:24`) and the embedded dylib filename (`:168`). A bump to **v2.1.0 is a z
 drop-in** (ORT stays 1.19.2). A bump to **v2.2.x requires editing that hardcoded string to `1.26.0`**
 or the dylib-embed + `@rpath` post-build step breaks on a missing `libonnxruntime.1.19.2.dylib`.
 (Note: scout's "ORT 1.27.1" is the upstream ORT project version; the *coupled* number for the
+<!-- research-lint: allow dep-version-mismatch reason="historical record: 1.26.0 is the ORT version coupled to the latest ANIRA tag in July 2026, not an ANIRA pin (27 IN-01 false positive)" -->
 latest ANIRA tag is **1.26.0**.)
 
 ### nanoflann v1.6.2 → 1.10.1
@@ -124,6 +152,7 @@ over the vanilla JUCE download in CI (`build-and-release.yml:102/451`), grep-gat
    two `grep -q "JUCE-NE-PATCH"` gate paths in `build-and-release.yml`.
 4. Regenerate the patch source and re-run `scripts/apply-juce-patches.sh`; confirm the JUCE-NE-PATCH
    marker survives the CI grep in both files.
+   <!-- research-lint: allow repo-path-missing reason="historical record: this file was renamed to note-expression-juce-8.0.9.patch in 7306ca72 (git log --diff-filter=R); see As Built" -->
 5. **Housekeeping:** rename `scripts/juce-patches/note-expression-juce-8.0.4.patch` to reflect the
    true base (it is currently an 8.0.9 diff mis-named 8.0.4), and regenerate it against 8.0.14 once
    the re-base lands.
@@ -190,3 +219,19 @@ CLAUDE.md cache-clear/re-install of the prior binaries.
   work rather than as a standalone upgrade.
 - **ANIRA** — if the goal is only to stay current with minimal churn, **defer past v2.1.0** (or take
   v2.1.0 for the zero-string ORT bump) and hold v2.2.x until there's a reason to move ORT to 1.26.0.
+
+## As Built
+
+Verified 2026-11-18 at `fe5dfd63`.
+
+Every pin, file path and plugin count above records July 2026 (37 plugins then; 49 in `PLUGINS.md` today). Today's values are in the pin files named below.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| JUCE 8.0.9 → 8.0.14 | shipped | 78bb0ecd (2026-07-19), local install and CI together | done on `main` through quick tasks, not on a dedicated branch | `.github/juce-version.txt` (pin file since eac138d0) | none |
+| JUCE 8.0.14 → 8.0.15 | shipped (after this plan) | eac138d0 (2026-09-21), vendored overrides re-derived | not in this plan | `.github/juce-version.txt` (`8.0.15`); `vendored/JUCE-overrides/MANIFEST.txt` (grep `juce_version`) | none |
+| Note-expression re-base (Risk 1) | shipped | 981718d2 (2026-07-19) | the `.h` override moved to the headless module path as planned; CI copies and grep-gates it there | `vendored/JUCE-overrides/modules/juce_audio_processors_headless/utilities/juce_VST3ClientExtensions.h` (grep `JUCE-NE-PATCH`); `.github/workflows/build-and-release.yml` (grep `juce_audio_processors_headless`) | none |
+| Patch file housekeeping (step 5) | shipped | 7306ca72 (2026-07-19) | `note-expression-juce-8.0.4.patch` was renamed to `note-expression-juce-8.0.9.patch` (`git log --diff-filter=R -- scripts/juce-patches/`); 8.0.14 and 8.0.15 patches added beside it | `scripts/juce-patches/note-expression-juce-8.0.15.patch` | none |
+| ANIRA / ORT (O-Texture) | shipped | a697e717 (2026-07-19): ANIRA v2.1.0 | took the recommended zero-string-change step; ORT stays 1.19.2, v2.2.x not taken | `plugins/O-Texture/CMakeLists.txt` (grep `GIT_TAG`, `ONNXRUNTIME_VERSION`) | none |
+| nanoflann / umappp (O-TextureForge) | shipped | d7dda1b7 (2026-07-19): nanoflann 1.10.1, umappp v3.3.2 | took the full 1.10.1 step, not the conservative v1.7.1 | `plugins/O-TextureForge/CMakeLists.txt` (grep `GIT_TAG`) | none |
+| pluginval | no change | n/a | 1.0.4 was the local install; CI downloads v1.0.3 | `.github/workflows/ci-tests.yml`, `.github/workflows/build-and-release.yml` (grep `pluginval/releases/download`) | none |
