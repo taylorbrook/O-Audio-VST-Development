@@ -16,6 +16,9 @@ keywords:
   - o-bowed
 stages: [0]
 agents: [research]
+plugins: [O-Bowed]
+status: as-built-noted
+stale_reason: "O-Bowed 1.10.3 runs this plan on the shared bow-friction 1.0.0 (hyperbolic core) and note-expression 1.1.2 modules with 8 MPE voices; the thermal tier, string count, playability guard and wolf coupling were never built."
 source_documents:
   - research/bow-string-friction-models.md
   - research/O-Bowed-market-research.md
@@ -23,6 +26,8 @@ source_documents:
 ---
 
 # O-Bowed: Research Synthesis
+
+> **Status: As-built-noted** — O-Bowed 1.10.3 runs this plan on the shared bow-friction 1.0.0 (hyperbolic core) and note-expression 1.1.2 modules with 8 MPE voices; the thermal tier, string count, playability guard and wolf coupling were never built. See [As built](#as-built).
 
 ## 1. Strategic Direction: General-Purpose Bowed String Synthesizer
 
@@ -382,3 +387,34 @@ Expose as "Playability" toggle: ON = soft-clamp force to playable region, OFF = 
 - Audio Modeling SWAM Solo Strings v3.8.0 User Manual
 - Sound on Sound review: Expressive E Soliste (June 2025)
 - VI-Control forum: "Let's discuss physically modelled bowed strings"
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `54e2a4ad`.
+
+O-Bowed is version 1.10.3 in `plugins/O-Bowed/CMakeLists.txt`, installed, not published (no `O-Bowed-v*` tag). It consumes two shared modules through `ouaricon_add_module`: `bow-friction` 1.0.0 (extracted from O-Bowed on 2026-04-27) and `note-expression` 1.1.2 (adopted in 1.3.0). The friction, acoustics and market reasoning above are not re-derived; the rows record what shipped against each recommendation.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §1 General-purpose synth, instrument presets | shipped as written | 1.0.0 | 10 factory presets: Violin, Cello, Viola, Double Bass, Erhu, Sarangi, Nyckelharpa, Glass Bow, Impossible Strings, Breath of Strings | `plugins/O-Bowed/Source/PluginProcessor.cpp` (grep `factoryPresets = {`) | none |
+| §3 Core hyperbolic friction | shipped, now in a module | bow-friction 1.0.0 | returns a junction reflection coefficient `rho = r / (1 + r)` with `r = mu · F_bow / (4 · R_s)`, not `mu`; Rosin sets `v_0 = 0.1 · e^(−4.6 · rosin)`; O-Bowed keeps the defaults mu_s 0.8, mu_d 0.3 | `modules/synthesis/bow-friction/cpp/HyperbolicFriction.h` (grep `computeReflectionCoefficient`); `plugins/O-Bowed/CMakeLists.txt` (grep `ouaricon_add_module(O-Bowed bow-friction)`) | none |
+| §3 Friction tiers (Core / Enhanced / Quality) | shipped differently | 1.0.0, 1.4.0 | the `frictionTier` choice was removed on 2026-04-13 (commit `aaa32d89`, not in the CHANGELOG); since 1.4.0 the `bowHairStiffness` knob blends the core and elasto-plastic coefficients, default 0 | `plugins/O-Bowed/Source/BowedStringVoice.h` (grep `ElastoPlasticFriction bristleFriction`) | none |
+| §3 Thermal tier | never built | as of 2026-11-18 | the header is in the tree, but no source file includes it | `plugins/O-Bowed/Source/DSP/ThermalFriction.h` (grep `ThermalFriction`) | n/a |
+| §3 Newton-Raphson or 2D-LUT junction solver | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §4 Fractional delay | shipped differently | 1.0.0 | two `DelayLine<float, Thiran>` rails split at the bow point, not a hand-written first-order allpass | `plugins/O-Bowed/Source/DSP/WaveguideString.h` (grep `DelayLineInterpolationTypes::Thiran`) | none |
+| §4 2x internal oversampling | shipped as written | 1.0.0 | one polyphase IIR halfband stage per voice; its latency is reported to the host, so the §7 "0 algorithmic latency" target does not hold | `plugins/O-Bowed/Source/BowedStringVoice.h` (grep `filterHalfBandPolyphaseIIR`) | the whole host block goes through the oversampler: [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk) (open), memory `pattern_oversampler_overruns_on_oversized_host_block` |
+| §2 String count 1-4, string select | shipped, then removed | 1.0.0, removed 1.1.0 | `stringCount` and `stringTuning1-4` (drone strings) removed; each of the 8 voices is one bowed string | `plugins/O-Bowed/CHANGELOG.md` (grep ``removed `stringCount` ``) | none |
+| §4 Sympathetic strings | shipped as written | 1.0.0 | 0-12 passive Karplus-Strong strings, retuned each block to harmonics of the sounding notes rather than to open strings | `plugins/O-Bowed/Source/DSP/SympatheticStringEngine.h` (grep `MAX_SYMPATHETICS = 12`) | none |
+| §5 Morphable body (Material / Size) | shipped as written | 1.0.0 | 8-mode parallel biquad bank, stereo | `plugins/O-Bowed/Source/DSP/BodyResonator.h` (grep `NUM_MODES = 8`) | default-constructed filter array, not yet classified: [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor) |
+| §5 Wolf-tone coupling | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §6 Bow noise generator | shipped as written | 1.0.0 | additive filtered noise with no pitch comb | `plugins/O-Bowed/Source/DSP/BowNoiseGenerator.h` (grep `processSample`) | memory `pattern_bow_noise_realism_comb_jitter_prebody` (O-Contrabass has the newer design) |
+| §7 Polyphony | shipped differently | 1.1.0 | 8 MPE voices through `BowedMPESynthesiser`, not monophonic per string | `plugins/O-Bowed/Source/PluginProcessor.cpp` (grep `synthesiser.addVoice`) | none |
+| §8 MPE mapping | shipped as written | 1.0.0 | pressure scales bow pressure; timbre offsets bow position by up to ±0.1 | `plugins/O-Bowed/Source/BowedStringVoice.cpp` (grep `mpeTimbre * 0.1f`) | none |
+| §8 Vibrato rate / depth controls | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §8 Playability guard (Schelleng soft-clamp) | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §10 Impossible physics | shipped as written | 1.0.0 | Infinite Sustain, Reversed Friction, Sub-Harmonics | `plugins/O-Bowed/Source/PluginProcessor.cpp` (grep `"reversedFriction"`) | none |
+| §10 Articulations and extended techniques | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §10 Phase 4 WebView UI | shipped as written | 1.0.0 | bow-string, body-spectrum and Schelleng views | `plugins/O-Bowed/Resources/ui/index.html` (grep `Schelleng`) | none |
+| Dorico microtonal playback (not in this plan) | added | 1.3.0 | per-note `kTuningTypeID` Note Expression through the shared module | `plugins/O-Bowed/CMakeLists.txt` (grep `ouaricon_add_module(O-Bowed note-expression)`) | memory `pattern_note_expression_module_same_block_pitch_keyed` |
