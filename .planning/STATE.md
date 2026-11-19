@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-05-PLAN.md
-last_updated: "2026-11-19T00:00:26.581Z"
+stopped_at: Completed 29-06-PLAN.md
+last_updated: "2026-11-19T00:10:55.078Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 03172acfc46d8481702d6618fb539874caaa6499
+state_head: 3a2c3e991efc0ca3dea5f8eaba974777972c2312
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 27
+  completed_plans: 28
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 6 of 24
+Plan: 7 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -127,6 +127,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P03 | 12 min | 3 tasks | 5 files |
 | Phase 29 P04 | 10 min | 3 tasks | 6 files |
 | Phase 29 P05 | 67 min | 3 tasks | 6 files |
+| Phase 29 P06 | 12min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -222,6 +223,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-05: chorus 11.1 dsp::Chorus host block split: Chorus::prepare sizes its delay-time buffer to maximumBlockSize and process() only jasserts (Guard Malloc crash measured); 5 plugins carry it, open for /improve
 - [Phase 29]: 29-05: tremolo harmonic crossover moved to juce::dsp::LinkwitzRileyFilter; the Butterworth makeLowPass+makeHighPass pair took 800 Hz down 114 dB at depth 0
 - [Phase 29]: 29-05: spectral-transient-shaper-research is as-built-noted (O-SpectralShaper shipped 512-point FFT at 50% overlap on the audio thread); broken 4.2 STFT and 4.4.1 SIMD loop listed as Do not follow in As Built (D-25)
+- [Phase 29]: 29-06: o-tapestop-continuous-mode is as-built-noted (Continuous shipped 1.1.0; per-sample generator; Glitch rebuilt 1.2.0); glitch README as-built-noted, reuse audit historical, both keep juce_version 8.0.14 unstamped (D-14)
+- [Phase 29]: 29-06: degradation and datamosh claim-checks found real code defects the audit missed (GSM full-scale wrap, negative spectral-delay ring index); fixed in place, measured against the originals, stamped 8.0.15
 
 ### Pending Todos
 
@@ -334,8 +337,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T00:00:26.408Z
-Stopped at: Completed 29-05-PLAN.md
+Last session: 2026-11-19T00:10:54.903Z
+Stopped at: Completed 29-06-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).

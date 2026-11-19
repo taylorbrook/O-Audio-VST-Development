@@ -243,7 +243,7 @@ Not changed (bounded by D-11, or not a defect):
 
 | Item | Source of truth | Note |
 |---|---|---|
-| O-Polystutter Glitch slot count | `plugins/O-Polystutter`: n/a. O-Tapestop `CHANGELOG.md` 1.2.0 says 1→4 slots per cell; 1.2.1 and `Source/dsp/ContinuousMotion.h` say 1→5 | Not a disagreement: 1.2.1 raised it. As Built cites the source (1 to 5) |
+| O-Tapestop Glitch slot count | `plugins/O-Tapestop/CHANGELOG.md` 1.2.0 says 1→4 slots per cell; 1.2.1 and `Source/dsp/ContinuousMotion.h` say 1→5 | Not a disagreement: 1.2.1 raised it. As Built cites the source (1 to 5) |
 | `research/glitch-effects/README` "Path B shipped as O-Polystutter v1.12.x" | `plugins/O-Polystutter/CMakeLists.txt` 1.19.1 | historical statement, left in the body. As Built gives the current version |
 | O-Polystutter PLUGINS.md row | `PLUGINS.md` "Packaged ... v1.12.4 — repackage pending" against CMake 1.19.1 | Outside the corpus. Noted for the registry owner; no edit |
 
