@@ -16,9 +16,13 @@ keywords:
   - pitch-mapping
 stages: [1, 2]
 agents: [dsp]
+status: as-built-noted
+stale_reason: "The suite ships its own tuning modules (scala-tuning-engine 3.3.0, note-expression 1.1.2, pitch-collections 1.0.0), not the MTS-ESP client and Surge tuning library this guide recommends."
 ---
 
 # Microtonality Implementation in JUCE VST Plugins
+
+> **Status: As-built-noted** — the suite ships its own tuning modules (scala-tuning-engine 3.3.0, note-expression 1.1.2, pitch-collections 1.0.0), not the MTS-ESP client and Surge tuning library this guide recommends. See [As built](#as-built).
 
 ## Complete Implementation Guide
 
@@ -163,6 +167,8 @@ public:
 ```
 
 ### 1.2 Voice Management with Per-Note Tuning
+
+Host these voices in a synthesiser whose voice steal does not allocate: the suite's port `plugins/O-simpleWavetable/Source/WtSynthesiser.h` (grep `kMaxStealVoices`; copy the file), not the stock JUCE class (see [rt-stock-synthesiser](juce8-realtime-safety-traps.md#rt-stock-synthesiser)).
 
 ```cpp
 class MicrotonalVoice : public juce::SynthesiserVoice {
@@ -345,13 +351,24 @@ private:
 
 Filter keyboard tracking must account for microtonal pitch offsets:
 
+> **Corrected 2026-11-18** — the filter was default-constructed (first-order) and each note built an allocating `Coefficients::makeLowPass` (see also [rt-coeffs-make-rt](juce8-realtime-safety-traps.md#rt-coeffs-make-rt)); it is now seeded with second-order coefficients before `prepare()` and updated in place with `ArrayCoefficients`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
 ```cpp
 class MicrotonalFilteredVoice {
-    juce::dsp::IIR::Filter<float> lowpassFilter;
+    juce::dsp::IIR::Filter<float> lowpassFilter;   // first-order until seeded in prepare()
     double keyboardTrackingAmount = 1.0;  // 0-2, where 1.0 = 100%
     double baseCutoff = 1000.0;           // Hz
+    double sampleRate = 44100.0;
 
 public:
+    void prepare(const juce::dsp::ProcessSpec& spec) {   // host thread
+        sampleRate = spec.sampleRate;
+        // seed real second-order coefficients before prepare(), so the order never changes later
+        *lowpassFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(
+            sampleRate, static_cast<float>(baseCutoff));
+        lowpassFilter.prepare(spec);
+    }
+
+    // Audio thread: a stack array, assigned in place (no allocation, order stays 2)
     void updateFilterForNote(int midiNote, double microtonalFrequency) {
         // Calculate semitone offset from middle C (MIDI 60)
         double semitoneOffset = 12.0 * std::log2(microtonalFrequency /
@@ -362,9 +379,9 @@ public:
             (semitoneOffset * keyboardTrackingAmount) / 12.0);
 
         double finalCutoff = baseCutoff * trackingMultiplier;
-        finalCutoff = juce::jlimit(20.0, 20000.0, finalCutoff);
+        finalCutoff = juce::jlimit(20.0, 0.45 * sampleRate, finalCutoff);   // below Nyquist at any rate
 
-        *lowpassFilter.coefficients = *juce::dsp::IIR::Coefficients<float>::makeLowPass(
+        *lowpassFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(
             sampleRate, static_cast<float>(finalCutoff));
     }
 };
@@ -604,19 +621,23 @@ public:
 
 The fundamental pitch in Karplus-Strong is determined by delay line length:
 
+> **Corrected 2026-11-18** — the loop filter was default-constructed (a first-order pass-through) and prepared with no coefficients, so the first real assignment would re-size its state on the audio thread; it is now seeded with second-order low-pass coefficients before `prepare()`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
 ```cpp
 class MicrotonalKarplusStrong {
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd>
         delayLine { 88200 };  // Max 2 seconds at 44.1kHz
-    juce::dsp::IIR::Filter<float> loopFilter;
+    juce::dsp::IIR::Filter<float> loopFilter;   // first-order until seeded in prepare()
     float feedbackSample = 0.0f;
     double sampleRate = 44100.0;
 
 public:
-    void prepare(double sr) {
+    void prepare(double sr) {   // host thread
         sampleRate = sr;
         juce::dsp::ProcessSpec spec { sr, 512, 1 };
         delayLine.prepare(spec);
+        // seed real second-order coefficients before prepare(), so the order never changes later
+        *loopFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(
+            sr, static_cast<float>(0.25 * sr));
         loopFilter.prepare(spec);
     }
 
@@ -709,19 +730,33 @@ public:
 
 ### 3.3 Waveguide Synthesis with Microtonal Pitch
 
+> **Corrected 2026-11-18** — the termination filters were default-constructed (first-order) and the class had no `prepare()`, so nothing seeded them and the delay lines were never prepared; `prepare()` now prepares the delay lines and seeds both filters with second-order coefficients before their `prepare()`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
 ```cpp
 class MicrotonalWaveguide {
     // Bidirectional delay lines
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd>
         rightWave { 8820 }, leftWave { 8820 };
 
-    // Termination filters
+    // Termination filters: first-order until seeded in prepare()
     juce::dsp::IIR::Filter<float> bridgeFilter, nutFilter;
 
     double sampleRate = 44100.0;
     float output = 0.0f;
 
 public:
+    void prepare(const juce::dsp::ProcessSpec& spec) {   // host thread
+        sampleRate = spec.sampleRate;
+        rightWave.prepare(spec);
+        leftWave.prepare(spec);
+        // seed real second-order coefficients before prepare(), so the order never changes later
+        const auto lossFilter = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(
+            sampleRate, static_cast<float>(0.25 * sampleRate));
+        *bridgeFilter.coefficients = lossFilter;
+        *nutFilter.coefficients = lossFilter;
+        bridgeFilter.prepare(spec);
+        nutFilter.prepare(spec);
+    }
+
     void setFrequency(double frequencyHz) {
         // Total delay = sample_rate / frequency
         // Split between two directions
@@ -933,19 +968,34 @@ public:
 
 For microtonal vocals, formant preservation is critical:
 
+> **Corrected 2026-11-18** — the analysis bank was a vector of default-constructed (first-order) filters that nothing configured; `prepare()` now builds it on the host thread and seeds each band with second-order coefficients before its `prepare()`; the carrier setters now size `carrierPhases` (an out-of-range write before) and the envelopes advance once per sample (the output was silent before). See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
 ```cpp
 class MicrotonalVocoder {
     // Carrier oscillators (bank of sine waves or synth)
     std::vector<double> carrierFrequencies;
     std::vector<double> carrierPhases;
 
-    // Analysis filter bank
+    // Analysis filter bank: sized and seeded in prepare(), never on the audio thread
     std::vector<juce::dsp::IIR::Filter<float>> analysisFilters;
 
     // Envelope followers
     std::vector<juce::LinearSmoothedValue<float>> envelopes;
 
 public:
+    // Host thread: one analysis band per carrier
+    void prepare(const juce::dsp::ProcessSpec& spec, const std::vector<double>& bandCentresHz) {
+        sampleRate = spec.sampleRate;
+        analysisFilters.resize(bandCentresHz.size());
+        envelopes.resize(bandCentresHz.size());
+        for (size_t i = 0; i < bandCentresHz.size(); ++i) {
+            // seed real second-order coefficients before prepare(), so the order never changes later
+            *analysisFilters[i].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeBandPass(
+                sampleRate, static_cast<float>(bandCentresHz[i]), 4.0f);
+            analysisFilters[i].prepare(spec);
+            envelopes[i].reset(sampleRate, 0.01);
+        }
+    }
+
     // Set carrier frequencies from tuning table
     void setCarrierFrequencies(const std::vector<double>& frequencies) {
         carrierFrequencies = frequencies;
@@ -958,6 +1008,7 @@ public:
         for (int i = 1; i <= numHarmonics; ++i) {
             carrierFrequencies.push_back(fundamentalHz * i);
         }
+        carrierPhases.resize(carrierFrequencies.size(), 0.0);
     }
 
     // Set carriers from microtonal scale
@@ -966,6 +1017,7 @@ public:
         for (double ratio : scaleRatios) {
             carrierFrequencies.push_back(rootHz * ratio);
         }
+        carrierPhases.resize(carrierFrequencies.size(), 0.0);
     }
 
     float process(float modulatorInput, float carrierInput) {
@@ -975,7 +1027,7 @@ public:
         // Synthesize with carrier frequencies modulated by envelopes
         float output = 0.0f;
         for (size_t i = 0; i < carrierFrequencies.size(); ++i) {
-            float envelope = envelopes[i].getCurrentValue();
+            float envelope = envelopes[i].getNextValue();   // advance the smoother once per sample
             float carrier = std::sin(carrierPhases[i] * juce::MathConstants<float>::twoPi);
             output += carrier * envelope;
 
@@ -2332,6 +2384,7 @@ semitones = ((bend - 8192) / 8192.0) * range;
 
 ### JUCE DSP Classes for Microtonality
 
+> **Corrected 2026-11-18** — the stock JUCE synthesiser was listed as the base to extend; its voice steal allocates on the audio thread, so the list now names the suite's port `plugins/O-simpleWavetable/Source/WtSynthesiser.h` (grep `kMaxStealVoices`; copy the file). See [rt-stock-synthesiser](juce8-realtime-safety-traps.md#rt-stock-synthesiser).
 ```cpp
 // Fractional delay (use for physical modeling)
 juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd>
@@ -2344,8 +2397,8 @@ juce::MPESynthesiser
 juce::MPESynthesiserVoice
 juce::MPEInstrument
 
-// Standard synthesizer (can be extended for microtonality)
-juce::Synthesiser
+// Polyphonic synthesizer: the allocation-free steal port, extended for microtonality
+WtSynthesiser               // plugins/O-simpleWavetable/Source/WtSynthesiser.h
 juce::SynthesiserVoice
 ```
 
@@ -2354,3 +2407,18 @@ juce::SynthesiserVoice
 **Document Version:** 1.0
 **Last Updated:** 2026-01-09
 **Author:** Research Agent
+
+## As Built
+
+Verified 2026-11-18 at `c451ee15`.
+
+Consumers are counted by `git grep` of `plugins/*/CMakeLists.txt` (module name or source path), not by `used_by`. The §1.6, §3.1, §3.3 and §4.4 filter code and the Appendix A class list were corrected in this doc on 2026-11-18.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| MTS-ESP client (Executive Summary, §7.1) | not used | n/a | no plugin links `libMTSClient`; the engine's MTS-ESP mode is a placeholder that logs "Not implemented" | `modules/tuning/scala-tuning-engine/cpp/TuningEngine.cpp` (grep `connectMTSClient`) | none |
+| Surge tuning library (§7.2) | not used | n/a | Scala / KBM files are read by the suite's own engine | `modules/tuning/scala-tuning-engine/cpp/TuningEngine.h` (grep `loadKBMFile`) | none |
+| Tuning table (§5.3, §5.5, §6.1) | shipped differently | scala-tuning-engine 3.3.0, 6 consumers (O-Bassoon, O-Bowed, O-Contrabass, O-MicrotonalSampler, O-Reed, O-Wind) | one `TuningEngine` with a 128-entry atomic frequency table, scale generator and embedded presets, in place of the per-plugin `TuningTable` class; seven more plugins carry a plugin-local copy (`git ls-files 'plugins/*TuningEngine.cpp'`: O-Bells, O-Formant, O-IntonationPad, O-Lyrica, O-Marimba, O-Prism, O-Strata) | `modules/tuning/scala-tuning-engine/cpp/TuningEngine.h` (grep `frequencyTable`) | embedded tunings need their period appended (memory: `pattern_embedded_tuning_period_dropped`) |
+| Scala parser (§6.2, §8.5) | shipped differently | scala-tuning-engine 3.3.0; pitch-collections 1.0.0, 3 consumers (O-GrainScatter, O-Granulator, O-GranulatorInstrument) | two parsers: the engine's `.scl` / `.kbm` loader, and a cents-table parser (at most 64 degrees) with a Scala round trip for the granular plugins | `modules/tuning/scala-tuning-engine/cpp/TuningEngine.h` (grep `loadScalaFile`); `modules/tuning/pitch-collections/cpp/PitchCollections.h` (grep `tableFromScala`) | 7-Limit Just built-in table is not ascending (memory: `project_pitch_collections_seven_limit_unsorted`) |
+| Per-note pitch from the host (§1.3, §5.1, §8.3) | shipped differently | note-expression 1.1.2, 13 consumers; MPE synthesisers in O-Bowed, O-Contrabass, O-Formant, O-Reed | the suite's microtonal route is VST3 Note Expression (`kTuningTypeID`) for Dorico, which this doc does not cover; the four MPE plugins take each voice's base pitch from `TuningEngine::getFrequency` and apply the Note Expression delta on top | `modules/tuning/note-expression/cpp/NoteExpression.h` (grep `applyPendingTuning`) | the table is pitch-keyed and read once at note-on (memory: `pattern_note_expression_module_same_block_pitch_keyed`); see [host-dorico-note-expression](host-format-quirks.md#host-dorico-note-expression) |
+| Voice allocation (§1.2, §5.4, Appendix A) | shipped differently | `WtSynthesiser.h` in O-simpleWavetable and O-GranulatorInstrument | the doc extended the stock synthesiser; the suite's allocation-free port keeps the same steal policy | `plugins/O-simpleWavetable/Source/WtSynthesiser.h` (grep `kMaxStealVoices`) | other pitched plugins still ship the stock class: [rt-stock-synthesiser](juce8-realtime-safety-traps.md#rt-stock-synthesiser) |
