@@ -1,7 +1,8 @@
 ---
 title: "Mallet Percussion Physical Modeling"
 created: 2026-03-07
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Complete technical reference for mallet percussion physical modeling in audio plugins, covering bar vibration modes, marimba and xylophone modal characteristics, resonator tube modeling, mallet-bar interaction, and JUCE implementation for real-time synthesis."
 domain: dsp
 type: research
@@ -17,7 +18,7 @@ keywords:
   - juce-dsp
 stages: [0, 1, 2]
 agents: [dsp, research]
-status: needs-fix
+status: current
 ---
 
 # Mallet Percussion Physical Modeling
@@ -692,6 +693,8 @@ public:
         sampleCount = 0;
     }
 
+    bool isActive() const { return active; }
+
 private:
     double sr = 44100.0;
     float velocity = 0.0f;
@@ -778,7 +781,7 @@ public:
             modeFilters[m].reset();
 
         malletStrike.prepare(sampleRate);
-        resonatorTube.prepare(sampleRate, 261.6f); // Default: middle C
+        resonatorTube.prepare(sampleRate, tubeLengthFor(261.6f), tubeRadius); // Default: middle C
     }
 
     void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
@@ -855,7 +858,11 @@ private:
     bool useMotor = false;
     float outputGain = 0.3f;
     float malletHardness = 0.5f;
+    float tubeRadius = 0.02f; // m
     int decayCounter = 0;
+
+    // Closed-pipe length that tunes ResonatorTube to freq (inverts its end-corrected formula)
+    float tubeLengthFor(float freq) const { return 343.0f / (4.0f * freq) - 0.6133f * tubeRadius; }
 
     void triggerNote(float fundamental, float velocity)
     {
@@ -876,8 +883,8 @@ private:
                 modeFilters[m].setMode(100.0f, 0.01f, 0.0f, sr); // Mute
         }
 
-        // Set up resonator tube for this note
-        resonatorTube.prepare(sr, fundamental);
+        // Set up resonator tube for this note (ResonatorTube only sets IIRFilter coefficients)
+        resonatorTube.prepare(sr, tubeLengthFor(fundamental), tubeRadius);
 
         // Trigger mallet
         malletStrike.trigger(velocity, malletHardness);
@@ -940,8 +947,10 @@ freq = juce::jmin(freq, (float)sampleRate * 0.45f);
 - PianoTeq (Modartt): Physical modeling including vibraphone, marimba, xylophone
 - Chromaphone (AAS): Physical modeling mallet percussion
 - Soniccouture Vibes: Sampled vibraphone with physical modeling resonance
-- JUCE `juce::dsp::IIR::Filter` for modal resonators
+- JUCE `juce::dsp::IIR::Filter` for modal resonators. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 
 ---
 
 *Research document for O-Marimba. Covers bar vibration physics, mallet-bar interaction, resonator tubes, instrument-specific modal presets, and JUCE physical modeling implementation.*
+
+As of `f58b9fc4` (2026-11-18), O-Marimba 1.16.3 runs eight hand-written two-pole resonators per voice (`plugins/O-Marimba/Source/MarimbaVoice.h`, grep `struct ModalMode`), not JUCE IIR filter objects.
