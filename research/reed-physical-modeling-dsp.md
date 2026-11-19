@@ -17,9 +17,14 @@ keywords:
   - o-reed
 stages: [0]
 agents: [research]
+plugins: [O-Reed]
+status: as-built-noted
+stale_reason: "O-Reed 1.7.1 shipped this plan's dynamic reed and Psi double-reed control, but with a 2-segment conical bore, one lumped tone-hole junction instead of 2-4 virtual holes, a preset menu instead of continuous morphing, and no CC2 breath mapping."
 ---
 
 # O-Reed: Reed Instrument Physical Modeling DSP Research
+
+> **Status: As-built-noted** — O-Reed 1.7.1 shipped this plan's dynamic reed and Psi double-reed control, but with a 2-segment conical bore, one lumped tone-hole junction instead of 2-4 virtual holes, a preset menu instead of continuous morphing, and no CC2 breath mapping. See [As built](#as-built).
 
 ## Design Philosophy
 
@@ -1028,3 +1033,27 @@ Recommend: **8 voices default, expandable to 16.** Each voice is fully independe
 - [SWAM Double Reeds - Audio Modeling](https://audiomodeling.com/swam-engine/solo-woodwinds/swam-double-reeds/)
 - [Faust-STK Paper (DAFx 2011)](https://ccrma.stanford.edu/~rmichon/publications/doc/DAFx11-Faust-STK.pdf)
 - [Real-time Woodwind Modeling - Scavone (ISMA 1998)](https://ccrma.stanford.edu/~gary/papers/RTisma98.pdf)
+
+## As Built
+
+Verified 2026-11-18 at `92f3eb9e`.
+
+O-Reed is version 1.7.1 in `plugins/O-Reed/CMakeLists.txt`, installed; the newest release tag is `O-Reed-v1.0.2`. The reed, bore and tone-hole physics above is not re-derived; the rows record what shipped against each "For O-Reed" recommendation. The O-Reed research synthesis carries the plugin-level As Built.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §1.1 Mass-spring-damper reed | shipped as written | 1.0.0 | semi-implicit Euler with implicit damping; a memoryless spring when Reed Mass is near 0 | `plugins/O-Reed/Source/DSP/ReedModel.h` (grep `Semi-implicit Euler`) | none |
+| §1.3 Confinement parameter Psi | shipped as written | 1.0.0 | Double Reed knob 0-1 maps to Psi 0-0.8 | `plugins/O-Reed/Source/DSP/ReedModel.h` (grep `params.psi = doubleReed * 0.8f`) | none |
+| §1.4 Free reeds, O-FreeReed | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §2.2 / §2.6 Bore model | shipped differently | 1.0.0; simplified 2026-04-13 | Strategy C over 2 segments (cut from 5 in commit `aaa32d89`) on Thiran delay lines, not Strategy B first; Bore Profile picks a single or two-step taper, not the 5-value profile | `plugins/O-Reed/Source/DSP/BoreWaveguide.h` (grep `2-segment bore waveguide`) | default-constructed filter members, not yet classified: [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor) |
+| §2.3 / §4.1 Virtual tone holes, register hole | shipped differently | 1.0.0 | four Keefe hole openings from one Tone Hole Cutoff knob are cascaded into one lumped scatter at the bell junction; no per-hole opening, so no gradual-opening legato | `plugins/O-Reed/Source/DSP/BoreWaveguide.h` (grep `lumpedToneHoleScatter`) | note-on rebuilds bore filter coefficients from `IIR::Coefficients` temporaries, the allocation class of [rt-coeffs-make-rt](juce8-realtime-safety-traps.md#rt-coeffs-make-rt) (not gated) |
+| §5.3 Continuous morphing between instruments | shipped differently | 1.0.0 | a 21-entry Instrument Preset menu and 24 factory presets; no crossfade between parameter sets | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `"instrumentPreset"`) | none |
+| §5.4 Tier 1-3 parameters | shipped as written | 1.0.0 | all sixteen exist (Mouthpiece Volume as `mouthpieceVol`) | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `"boreCharacter"`) | none |
+| §5.5 CC2 / CC1 / CC11 / CC76-80 mapping | never built | as of 2026-11-18 | no MIDI CC handler in `Source/` | n/a | n/a |
+| §5.5 MPE mapping | shipped differently | 1.0.0 | pressure replaces breath and Y replaces embouchure above 0.01; X is pitch bend | `plugins/O-Reed/Source/ReedWindVoice.cpp` (grep `MPE slide -> embouchure blend`) | none |
+| §6.3 Oversampling | shipped differently | 1.0.0 | 2x (default) or 4x per voice, chosen by the Oversampling parameter; the doc calls 4x overkill | `plugins/O-Reed/Source/ReedWindVoice.h` (grep `oversampling4x`) | the whole host block goes through the oversampler: [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk) (open), memory `pattern_oversampler_overruns_on_oversized_host_block` |
+| §6.5 Polyphony | shipped as written | 1.0.0 | 16 `MPESynthesiser` voices, Max Voices 1-16 (default 8), plus a Monophonic mode | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `"maxVoices"`) | none |
+| §8 Stage 3 expression (vibrato, chiff, subtone, growl) | shipped differently | 1.0.0 | key click / pad noise not built; growl is a fixed 120 Hz modulation, not vocal-fold coupling | `plugins/O-Reed/Source/ReedWindVoice.cpp` (grep `growlPhase += 6.2831853f * 120.0f`) | none |
+| §8 Stage 4 sound design | shipped as written | 1.0.0 | Infinite Sustain, Reverse Bore, Dual Bore with a drone pitch, Feedback Path | `plugins/O-Reed/Source/PluginProcessor.cpp` (grep `"dualBore"`) | none |
+| Bassoon (§1.3, §5.1) | shipped differently | O-Reed 1.0.0; O-Bassoon 1.6.1 | a Bassoon entry in O-Reed's preset menu; the separate O-Bassoon plugin is a modal mode-bank synth, not this waveguide | `plugins/O-Bassoon/Source/ModeBank.h` (grep `class ModeBank`) | none |
+| Dorico microtonal playback (not in this plan) | added | O-Reed 1.1.0 | per-note Note Expression through the shared note-expression module (1.1.2) | `plugins/O-Reed/CMakeLists.txt` (grep `ouaricon_add_module(O-Reed note-expression)`) | memory `pattern_note_expression_module_same_block_pitch_keyed` |
