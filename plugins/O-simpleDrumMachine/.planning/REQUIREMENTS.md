@@ -1,0 +1,152 @@
+# O-simpleDrumMachine - Requirements
+
+---
+version: 1.0.0
+plugin: O-simpleDrumMachine
+created: 2026-11-18
+lastUpdated: 2026-11-18
+---
+
+## Overview
+
+**Target Milestone:** v1.0
+**Total Requirements:** 24
+**Coverage:** must: 17 | should: 6 | nice: 1
+
+## Requirements
+
+### Functional (FUNC)
+
+| ID | Description | Priority | Status | Verified At |
+|----|-------------|----------|--------|-------------|
+| FUNC-01 | 16 pads triggered by MIDI notes 36–51 in MPC 4×4 order | must | pending | stage-2 |
+| FUNC-02 | User sample loading per pad (drag-and-drop + file chooser) | must | pending | stage-3 |
+| FUNC-03 | Synthesized factory kit loaded on instantiation (embedded binary data) | must | pending | stage-2 |
+| FUNC-04 | One-shot playback; note-off ignored | must | pending | stage-2 |
+| FUNC-05 | Pad samples + settings persist in plugin state and restore on reopen | must | pending | stage-2 |
+| FUNC-06 | Missing user file on restore degrades gracefully (marked pad, no crash) | must | pending | stage-2 |
+| FUNC-07 | Choke groups (Off / 1–4) | should | pending | stage-2 |
+
+### DSP (DSP)
+
+| ID | Description | Priority | Status | Verified At |
+|----|-------------|----------|--------|-------------|
+| DSP-01 | Per-pad Start offset (0–100% of sample length) | must | pending | stage-2 |
+| DSP-02 | Per-pad Tune ±24 st via interpolated resampling | must | pending | stage-2 |
+| DSP-03 | Per-pad AD amp envelope (Attack 0–100 ms, Decay 10 ms–5 s / Full) | must | pending | stage-2 |
+| DSP-04 | Per-pad Level, Pan, Velocity Sensitivity | must | pending | stage-2 |
+| DSP-05 | Per-pad SVF filter (Off/LP/HP, cutoff, resonance) | should | pending | stage-2 |
+| DSP-06 | Per-pad Reverse playback | should | pending | stage-2 |
+
+### UI (UI)
+
+| ID | Description | Priority | Status | Verified At |
+|----|-------------|----------|--------|-------------|
+| UI-01 | 4×4 pad grid showing sample name + MIDI note; flashes on note-on | must | pending | stage-3 |
+| UI-02 | Selected-pad waveform with draggable Start marker bound to the Start param | must | pending | stage-3 |
+| UI-03 | AD envelope overlay drawn on the waveform | should | pending | stage-3 |
+| UI-04 | Plain-language tooltip on every control (simple-family standard) | should | pending | stage-3 |
+| UI-05 | Simple-family visual aesthetic | nice | pending | stage-3 |
+
+### Performance (PERF)
+
+| ID | Description | Priority | Status | Verified At |
+|----|-------------|----------|--------|-------------|
+| PERF-01 | Real-time safe audio processing (no allocations/locks in processBlock) | must | pending | stage-2 |
+| PERF-02 | Sample decode + resample runs off the audio thread; atomic buffer swap | must | pending | stage-2 |
+
+### Compatibility (COMPAT)
+
+| ID | Description | Priority | Status | Verified At |
+|----|-------------|----------|--------|-------------|
+| COMPAT-01 | Passes pluginval strictness 10 (VST3 and AU) | must | pending | stage-1 |
+| COMPAT-02 | auval passes as aumu instrument | must | pending | stage-4 |
+
+### Quality (QUAL)
+
+| ID | Description | Priority | Status | Verified At |
+|----|-------------|----------|--------|-------------|
+| QUAL-01 | No audio artifacts at normal parameter ranges | must | pending | stage-2 |
+| QUAL-02 | Click-free retrigger and choke (~2–5 ms fade) | should | pending | stage-2 |
+
+## Acceptance Criteria Details
+
+### FUNC-01: MIDI pad triggering
+- [ ] Notes 36–51 each fire exactly one pad (36 = pad 1, bottom-left)
+- [ ] Notes outside 36–51 are ignored
+- [ ] Velocity reaches the pad's level stage
+
+### FUNC-02: User sample loading
+- [ ] Dropping a WAV/AIFF/FLAC on a pad replaces that pad's sample
+- [ ] File chooser load works on the selected pad
+- [ ] A sample at a different rate from the host plays at the correct pitch
+
+### FUNC-03: Factory kit
+- [ ] A fresh instance makes sound on all 16 pads with no files on disk
+
+### FUNC-04: One-shot playback
+- [ ] A short note-off does not truncate the sample
+
+### FUNC-05: State persistence
+- [ ] Save/reopen in the DAW restores every pad's sample and all params
+
+### FUNC-06: Missing file
+- [ ] Restoring with a moved user file shows the pad as missing and audio stays silent/safe
+
+### DSP-01: Start offset
+- [ ] Start 50% begins playback at the sample's midpoint (render-harness check)
+- [ ] Changing Start while a voice plays affects only the next trigger
+
+### DSP-02: Tune
+- [ ] +12 st doubles playback rate (halves length); −12 st halves it
+
+### DSP-03: AD envelope
+- [ ] Decay 100 ms makes output −60 dB (or silent) by ~100 ms past the attack
+- [ ] Decay "Full" plays the whole sample
+
+### DSP-04: Level / Pan / Vel Sens
+- [ ] Vel Sens 0% gives identical level at vel 1 and 127
+- [ ] Pan hard-left produces silence on the right channel
+
+### PERF-01: Real-time safety
+- [ ] Alloc gate on processBlock reports zero allocations during triggers, loads, and chokes
+
+### PERF-02: Off-thread loading
+- [ ] Loading a large file during playback causes no dropouts
+
+### UI-01: Pad grid
+- [ ] Each pad shows its sample name and note number; incoming MIDI flashes the matching pad
+
+### UI-02: Start marker
+- [ ] Dragging the marker moves the Start param and vice versa (host automation updates the marker)
+
+### COMPAT-01 / COMPAT-02
+- [ ] pluginval strictness 10 SUCCESS (VST3 + AU)
+- [ ] `auval -v aumu <subtype> <mfr>` SUCCEEDED
+
+### QUAL-01: No artifacts
+- [ ] Full-range sweeps of all per-pad params produce no NaN/inf, clicks, or denormal spikes
+
+---
+
+## Traceability
+
+| Stage | Requirements Verified |
+|-------|----------------------|
+| stage-1 | COMPAT-01 |
+| stage-2 | FUNC-01, 03–07, DSP-*, PERF-*, QUAL-* |
+| stage-3 | FUNC-02, UI-* |
+| stage-4 | COMPAT-02, all remaining |
+
+## Out of Scope (v1.0)
+
+| Feature | Reason | Future Version |
+|---------|--------|----------------|
+| Internal step sequencer | O-simpleBeatmaker covers it; this plugin teaches DAW-side sequencing | — |
+| Multi-out (per-pad outputs) | Keep simple; stereo only | v1.1+ |
+| End marker / loop points | Start-only by design choice | v1.1+ |
+| Velocity layers / round-robin | Beyond simple-family scope | — |
+
+---
+*Generated from BRIEF.md on 2026-11-18*
+*Schema: .planning/workflow/schemas/plugin-requirements.schema.json*
