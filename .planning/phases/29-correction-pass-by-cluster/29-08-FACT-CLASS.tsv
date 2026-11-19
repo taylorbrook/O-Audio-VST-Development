@@ -1,0 +1,5 @@
+path	line_8f348be1	col	type	match	class	action
+research/O-Contrabass-bass-waveguide-stability.md	4	15	juce-version-frontmatter	8.0.4	historical	kept: the doc is as-built-noted and its body was not claim-checked, so it is not stamped and juce_version records the version it was written against (D-14)
+research/O-Contrabass-body-acoustics.md	4	15	juce-version-frontmatter	8.0.4	historical	kept: the doc is as-built-noted and its body was not claim-checked, so it is not stamped and juce_version records the version it was written against (D-14)
+research/O-Contrabass-body-acoustics.md	357	32	juce-version	8.0.4	current claim	§7 intro rewritten: the corrected skeleton was compiled against JUCE 8.0.15, stated with an as-of stamp (`cd91d8b4`, 2026-11-18)
+research/flute-waveguide-juce8-implementation.md	4	16	juce-version-frontmatter	8.0.4	historical	kept: the doc is as-built-noted and its body was not claim-checked, so it is not stamped and juce_version records the version it was written against (D-14)
