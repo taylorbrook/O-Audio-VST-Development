@@ -1,7 +1,7 @@
 ---
 title: "O-Bowed: Acoustic Instrument Research - Violin, Cello, Erhu, Nyckelharpa"
 created: 2026-04-04
-juce_version: "8.0.4"
+juce_version: "8.0.15"
 summary: "Deep-dive into acoustic properties, physical modeling feasibility, and market analysis for four candidate bowed instruments. Includes string parameters, body resonance data, bow mechanics, and implementation recommendations."
 domain: dsp
 type: research
@@ -18,6 +18,9 @@ keywords:
   - bow-friction
 stages: [0]
 agents: [research, dsp]
+plugins: [O-Bowed]
+status: current
+last_verified: 2026-11-18
 ---
 
 # O-Bowed: Acoustic Instrument Research
@@ -447,6 +450,8 @@ Sympathetic resonance adds:
 
 ## 8. Competitive Landscape
 
+Products and prices as of 2026-04 (the research date); not refreshed.
+
 ### 8.1 Physical Modeling Bowed String Plugins
 
 | Product | Developer | Approach | Instruments | Price | Quality |
@@ -512,6 +517,8 @@ Dominant category. Hundreds of options from Spitfire, CSS, Berlin Strings, etc. 
 ---
 
 ## 10. Recommendation
+
+As of 2026-11-18 this is the pre-build recommendation, not what shipped: O-Bowed 1.10.3 is a general-purpose engine with eight one-string voices and ten factory presets (Erhu is one of them), not an erhu-first 2-string model. See the [O-Bowed As Built](O-Bowed-research-synthesis.md#as-built).
 
 ### Primary Recommendation: Erhu-First, Multi-Instrument Architecture
 
