@@ -1,4 +1,29 @@
+---
+title: "O-Tapestop Continuous Mode — Deep Research Synthesis"
+created: 2026-08-16
+domain: dsp
+type: research-synthesis
+keywords:
+  - tape-stop
+  - continuous-mode
+  - wow-flutter
+  - ornstein-uhlenbeck
+  - glitch
+  - varispeed
+  - debt-servo
+  - preset-migration
+  - modulation-generator
+summary: "Plan for the O-Tapestop v1.1.0 Continuous mode: a per-sample modulation generator for tape speed with Wobble, Random and Glitch characters, position-debt management on the 26 s capture ring, a SpinUp release path, five new parameters and a preset migration for the three-way MODE choice."
+stages: [0, 2]
+agents: [dsp, research]
+plugins: [O-Tapestop]
+status: as-built-noted
+stale_reason: "Continuous mode shipped in O-Tapestop 1.1.0 as planned, but the generator runs per sample rather than at a 1 kHz control rate, and Glitch was rebuilt in 1.2.0 into a sub-cell scheduler with an extreme event family; O-Tapestop is now 1.7.3."
+---
+
 # O-Tapestop Continuous Mode — Deep Research Synthesis
+
+> **Status: As-built-noted** — Continuous mode shipped in O-Tapestop 1.1.0 as planned, but the generator runs per sample rather than at a 1 kHz control rate, and Glitch was rebuilt in 1.2.0 into a sub-cell scheduler with an extreme event family; O-Tapestop is now 1.7.3. See [As built](#as-built).
 
 **Date:** 2026-08-16 · **Target:** O-Tapestop v1.1.0 (MINOR) · **Research:** Level 3 (3 parallel agents: market survey, DSP design, codebase-fit)
 
@@ -123,3 +148,27 @@ closest existing "continuous tapestop" and confirms the event-scheduler framing.
 - **Seasick** — Random, rate 0.15 Hz, depth 0.75, chaos 0.7
 - **Glitch** — Glitch, 1/8 grid, depth 0.6, chaos 0.55
 - **Total Meltdown** — Glitch, 1/16 grid, depth 0.9, chaos 0.95
+
+## As Built
+
+Verified 2026-11-18 at `3ac8f460`.
+
+Do not follow the line numbers in §Compatibility and §Integration points: they point at the v1.0.0 source. Use the grep tokens below.
+
+Versions come from `plugins/O-Tapestop/CMakeLists.txt` (1.7.3) and `CHANGELOG.md`. The newest tag is `O-Tapestop-v1.7.1`, so 1.7.2 and 1.7.3 are installed, not published. The first tag is `O-Tapestop-v1.2.1`, so 1.1.0 itself was never tagged. The market survey and the external products named here are not re-verified.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Continuous MODE choice | shipped | 1.1.0 | the UI labels the choice "Motion"; the parameter value is still Continuous | `plugins/O-Tapestop/Source/ui/public/index.html` (grep `aria.modeCont`) | none |
+| Generator (architecture B) | shipped differently | 1.1.0 | its own `ContinuousMotion` class, driven by transport state `ContinuousMotionState`; every state advances per sample, with no 1 kHz control rate or interpolation | `plugins/O-Tapestop/Source/dsp/TapestopTransport.h` (grep `ContinuousMotionState`) | none |
+| Wobble | shipped | 1.1.0 | as planned: wow sine plus the 0.56 / 0.20 / 0.24 flutter stack, CHAOS morph to jitter, drift and a noise band | `plugins/O-Tapestop/Source/dsp/ContinuousMotion.h` (grep `double tickWobble`) | none |
+| Random and debt servo | shipped | 1.1.0 | as planned: OU octave stack, 20 Hz post-LP, servo 0.2 /s clamped to ±0.2 % | `plugins/O-Tapestop/Source/dsp/ContinuousMotion.h` (grep `kServoPerSecond`) | none |
+| Glitch | shipped differently | 1.1.0, rebuilt 1.2.0 and 1.2.1 | 1 to 5 event slots per cell above CHAOS 0.4, slot starts jittered off the grid above 0.5, event lengths down to ⅛ cell; an extreme family above 0.5 (reverse-flick, freeze, slam, chatter, shuffle back-jump, halving-roll and pitch-ramp stutters) | `plugins/O-Tapestop/Source/dsp/ContinuousMotion.h` (grep `void tickGlitch`) | none |
+| Glitch debt budgets | shipped | 1.1.0 | 3 s soft and 6 s hard budgets as planned; the 1.2.0 shuffle back-jump is capped at 2 s and the remaining hard-budget headroom | `plugins/O-Tapestop/Source/dsp/ContinuousMotion.h` (grep `kHardDebtSeconds`) | none |
+| Position jumps | shipped | 1.1.0 | the planned `spliceCarrierTo` helper carries stutter and resync-snap jumps through the 2-voice crossfade | `plugins/O-Tapestop/Source/dsp/TapestopTransport.h` (grep `void spliceCarrierTo`) | none |
+| Parameters | shipped | 1.1.0 | as planned: `CHARACTER`, `CONT_RATE_SYNC_DIV` / `CONT_RATE_HZ` (0.05–20 Hz), `CONT_DEPTH` (0.1 % to 12 %), `CONT_CHAOS` | `plugins/O-Tapestop/Source/PluginProcessor.cpp` (grep `"CONT_CHAOS"`) | none |
+| Release path | shipped | 1.1.0 | as planned: SpinUp, Catchup, ResyncXfade, seeded from the last rate clamped to 0..1 | `plugins/O-Tapestop/Source/dsp/TapestopTransport.h` (grep `lastContinuousR`) | none |
+| Preset migration | shipped | 1.1.0 | through the preset-manager v1.0.6 migration hook: pre-1.1.0 MODE fractions become round(n)·0.5 | `plugins/O-Tapestop/Source/PluginProcessor.cpp` (grep `setMigrationCallback`) | none |
+| MODE automation lanes | shipped as a release note | 1.1.0 | not migrated: a pre-1.1.0 VST3 lane at 1.0 now selects Continuous, as the doc accepted | `plugins/O-Tapestop/CHANGELOG.md` (grep `cannot be migrated`) | none |
+| Factory presets | shipped | 1.1.0, bank grown 1.3.0 | the six proposed presets shipped (14 total); 1.3.0 doubled the bank to 28 and grouped it into Tape Stops, Scratch, Wobble & Warp and Glitch & Chaos | `plugins/O-Tapestop/Source/PluginProcessor.cpp` (grep `"Total Meltdown"`) | none |
+| Harness extensions | shipped | 1.1.0 | 47 to 62 checks in 1.1.0 and 65 in 1.2.0, including the preset-migration probe | `plugins/O-Tapestop/tests/render-harness/main.cpp` (grep `C-preset-migration`) | none |
