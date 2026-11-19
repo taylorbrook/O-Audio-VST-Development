@@ -9,8 +9,16 @@ keywords:
   - microtonal
   - synthesizer
   - anti-aliasing
+summary: "Roadmap research for the O-Prism microtonal wavetable synth: a 112-table factory library and its generators, a WAV/AIFF import pipeline with Serum CLM metadata, spectral resynthesis, a v2.0 wavetable editor and modulation matrix, and microtonal mipmap considerations. It is a plan; the As Built section records what shipped."
+stages: [0, 2]
+agents: [dsp, ui, research]
+plugins: [O-Prism]
+status: as-built-noted
+stale_reason: "This v1.x / v2.0 roadmap predates O-Prism 1.30.5, which shipped it reduced: 36 factory tables in six groups, not 112; a fixed-frame FFT importer without CLM, pitch-detect or STFT modes; a harmonic-bar editor only; a 16-slot, 10-source mod matrix."
 ---
 # Research Findings: Wavetable Synthesis for O-Prism -- Microtonal Wavetable Synthesizer
+
+> **Status: As-built-noted** — This v1.x / v2.0 roadmap predates O-Prism 1.30.5, which shipped it reduced: 36 factory tables in six groups, not 112; a fixed-frame FFT importer without CLM, pitch-detect or STFT modes; a harmonic-bar editor only; a 16-slot, 10-source mod matrix. See [As built](#as-built).
 
 ## Domain
 Wavetable Synthesis -- Factory Library Design, Procedural Generation Algorithms, Custom Import Pipeline, Spectral Resynthesis, Wavetable Editor Architecture, Modulation Matrix Architecture, and Microtonal-Specific Considerations.
@@ -1386,3 +1394,22 @@ All required modules are already linked in the current O-Prism build. No additio
 - Tuning engine: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/TuningEngine.h`
 - Creative brief: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/.planning/BRIEF.md`
 - Development roadmap: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/.planning/ROADMAP.md`
+
+## As Built
+
+Verified 2026-11-18 at `8512f8d2`.
+
+O-Prism is version 1.30.5 in `plugins/O-Prism/CMakeLists.txt`; the newest release tag is `O-Prism-v1.26.0`. The generation maths, the editor survey and the microtonal reasoning are not re-derived here; the rows below record what shipped against the §8 recommendations.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| 1. `WavetableFactory` class | shipped as written | 0.11.0 | static generators per algorithm (PWM, supersaw, sync, FM, wavefold, bitcrush, formant, spectral, organic) returning `std::unique_ptr<WavetableData>` | `plugins/O-Prism/Source/dsp/WavetableFactory.h` (grep `static std::vector<FactoryEntry> createFactoryLibrary`) | none |
+| 2-3. Factory library size and table range | shipped differently | 0.11.0, 1.25.0 | 28 tables in five groups (0.11.0), then 36 in six with the Geometry group (1.25.0); not 112 in nine, and no Microtonal, Metallic, Textural, Bass or Leads group; `oscATable` / `oscBTable` span 0-35 | `plugins/O-Prism/Source/dsp/WavetableFactory.h` (grep `kNumFactoryTables = 36`) | none |
+| 4. Compressed factory storage | never built | as of 2026-11-18 | tables are generated in the processor; no disk cache or compression | n/a | n/a |
+| 5. WAV/AIFF import | shipped differently | 1.9.0 | one mode: the file is cut into 2048-sample frames (up to 256) and each frame is FFT-cleaned; no CLM parsing, pitch-detect slicing or manual frame size; drag-and-drop onto an oscillator | `plugins/O-Prism/Source/dsp/WavetableImporter.cpp` (grep `Serum-style: divide by frame size`) | none |
+| 6. CLM metadata on export | never built | as of 2026-11-18 | user tables are saved as 32-bit float WAV with no `clm ` chunk | n/a | n/a |
+| 7. Spectral (STFT) resynthesis import | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| 8. Wavetable editor | shipped differently | 1.10.0 | a fifth UI tab with per-frame harmonic-bar editing (iFFT, then mipmap regeneration) and frame operations (normalise, fade, reverse, smooth); no spectral or waveform drawing, keyframe morphing or modifier stack | `plugins/O-Prism/Source/dsp/WavetableEditor.h` (grep `void setFrameHarmonics`) | none |
+| 9. Modulation matrix | shipped differently | 1.0.0 | 16 slots, not 32, evaluated per sample in each voice; 10 sources (4 LFOs, amp and filter envelopes, velocity, note number, mod wheel, aftertouch), no extra envelopes, macros, random, step sequencer or depth modulation | `plugins/O-Prism/Source/dsp/ModulationMatrix.h` (grep `kNumSlots = 16`) | none |
+| §6.5 LFO shapes | shipped differently | 0.12.0 | sine, triangle, saw, square and sample-and-hold; no custom shape | `plugins/O-Prism/Source/dsp/LFO.h` (grep `enum class Shape`) | none |
+| §7 Mipmap level from absolute frequency | shipped as written | 1.30.5 | level chosen from the played frequency, independent of the tuning | `plugins/O-Prism/Source/dsp/WavetableOscillator.cpp` (grep `std::log2 (std::max (levelFreq, baseFreq) / baseFreq)`) | none |
