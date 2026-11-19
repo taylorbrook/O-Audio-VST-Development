@@ -2,7 +2,7 @@
 plugin: O-simpleDrumMachine
 stage: 1
 status: in_progress
-gsd_phase: research_complete
+gsd_phase: plan_complete
 last_updated: 2026-11-19
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_plan_stage_1
+next_action: plugin_execute_stage_1
 next_stage: 1
 ready_for_implementation: true
 parameter_spec_final: true
@@ -88,3 +88,9 @@ Progress: [##..................] 10%
 - plugins/O-simpleDrumMachine/.planning/research/ARCHITECTURE.md
 - plugins/O-simpleDrumMachine/.planning/ROADMAP.md
 - plugins/O-simpleDrumMachine/.planning/stages/0-ideation/CONTEXT.md
+
+## Stage 1 (Foundation) — plan complete 2026-11-19
+
+- PLAN: `plugins/O-simpleDrumMachine/.planning/stages/1-foundation/PLAN.md` (15 tasks, 6 waves; CMake written last, non-destructive reconfigure)
+- RESOLVED (user): UI child follows the spec — `selectedPad` (int) + `uiLanguage` (string); `tipsEnabled` stays in page localStorage; bool type coverage via StateCodec probe. Pool child = `Samples`.
+- Version 0.1.0, AU `aumu OsDm OuDv`
