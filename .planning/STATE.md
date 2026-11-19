@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-30-PLAN.md
-last_updated: "2026-11-19T19:43:59.369Z"
+stopped_at: Completed 29-31-PLAN.md
+last_updated: "2026-11-19T20:05:38.294Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 29 execution started
-state_head: 5461a0ab98c466238ea6cc52d2108ba70213a5d4
+state_head: 3261a567cdb1b7fcf0483b4bd5f249d19bc84d13
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 54
-  completed_plans: 52
+  completed_plans: 53
   percent: 38
 ---
 
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 29 (Correction Pass by Cluster) — READY TO EXECUTE
-Plan: 30 of 30
+Phase: 29 (Correction Pass by Cluster) — EXECUTING
+Plan: 32 of 32
 Status: Ready to execute
 Last activity: 2026-11-19 — Phase 29 execution started
 
@@ -152,6 +152,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P28 | 4 min | 2 tasks | 2 files |
 | Phase 29 P29 | 13 min | 3 tasks | 6 files |
 | Phase 29 P30 | 6min | 3 tasks | 2 files |
+| Phase 29 P31 | 14 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -301,6 +302,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-28: no resource-index commit; full rescan leaves .claude/resource-index.json byte-identical to HEAD (gap plans changed no frontmatter)
 - [Phase 29]: 29-29: GWR-06 attribution is JUCE 8.0.11 (CHANGE_LIST only); GWR-04 fixed in both 9.1 and 14.1 classes
 - [Phase 29]: 29 gap review: GWR-01, 02, 04, 05, 06 fixed in 29-29; GWR-03, GWR-07, GIN-01..04 deferred to Phase 33; 29-REVIEW-DISPOSITION.md 31 findings, open 0; gap fixes now asserted in test-phase29-corrections.sh
+- [Phase 29]: 29-31: RMSDetector running sum is a double clamped at 0 (beyond the verifier's list): a fresh float-sum detector reads NaN on silence after loud input in 109 of 200 runs
+- [Phase 29]: 29-31: binaural §6.3 keeps the jmax(1, samplesPerBlock) clamp as a no-op after the new guard so the committed GWR-02 predicate stays valid; Phase 33 may retarget it
+- [Phase 29]: 29-31: h29 bin-zero is superseded by G2WR-03 by design (a 0 block now means unprepared, not a 1-sample decoder)
 
 ### Pending Todos
 
@@ -413,8 +417,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T18:40:34.112Z
-Stopped at: Completed 29-30-PLAN.md
+Last session: 2026-11-19T20:05:38.113Z
+Stopped at: Completed 29-31-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
