@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-16-PLAN.md
-last_updated: "2026-11-19T02:25:33.315Z"
+stopped_at: Completed 29-17-PLAN.md
+last_updated: "2026-11-19T02:39:11.631Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 1c22696db06f7cee4323f19b22f66750eb1e57b7
+state_head: 7544adfe27a164d2a90cb00009deab93a25100b3
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 38
+  completed_plans: 39
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 17 of 24
+Plan: 18 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -138,6 +138,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P14 | 8 min | 2 tasks | 4 files |
 | Phase 29 P15 | 10min | 3 tasks | 8 files |
 | Phase 29 P16 | 10 min | 3 tasks | 7 files |
+| Phase 29 P17 | 11 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -260,6 +261,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-16: juce8-multichannel keeps kAudioChannelLayoutTag_MPEG_7_1_C in the 7.1 row as JUCE's toCoreAudio tag (checked in juce_CoreAudioLayouts_mac.h); the cell names Logic's Emagic_Default_7_1 and hub-linked sentences follow
 - [Phase 29]: 29-16: Dorico doc counts 13 note-expression consumers by git grep of plugins/*/CMakeLists.txt (incl. O-GranulatorInstrument); pre-rewrite Phase 25 commit ids are noted as unresolvable, not guessed
 - [Phase 29]: 29-16: Logic ambisonic cells in the DAW matrix read [UNVERIFIED]; the hub records only the ten named surround formats
+- [Phase 29]: 29-17: saf-juce-integration-guide ends stale, not the proposed current - the claim-check found §4 decoding ambisonics with SAF's binauraliser (ambi_bin is the decoder), §5 reading the VBAP table azimuth-major and audio-thread allocations in §3/§4/§7 (D-12)
+- [Phase 29]: 29-17: both SAF spokes link lic-saf-module-licences and state no saf_sofa_reader verdict of their own (D-34); per-grain §4.4/§4.5 shelf code uses ArrayCoefficients in place with the filter seeded before prepare(), compiled against JUCE 8.0.15
 
 ### Pending Todos
 
@@ -372,8 +375,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T02:25:33.143Z
-Stopped at: Completed 29-16-PLAN.md
+Last session: 2026-11-19T02:39:11.463Z
+Stopped at: Completed 29-17-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
