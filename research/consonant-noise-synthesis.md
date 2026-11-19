@@ -1,7 +1,7 @@
 ---
 title: "Consonant Noise Synthesis for Playable Vocal Synthesizer"
 created: 2026-04-04
-juce_version: "8.0.4"
+juce_version: "8.0.15"
 summary: "Deep technical reference for synthesizing consonant sounds (fricatives, plosives, nasals, sibilants) as musically playable features. Covers filter parameters, noise shaping, burst generation, anti-formants, and real-time control mapping for O-Formant plugin."
 domain: dsp
 type: research
@@ -18,6 +18,9 @@ keywords:
 stages: [0, 1, 2]
 agents: [dsp, research]
 companion: vocal-formant-synthesis.md
+plugins: [O-Formant]
+status: current
+last_verified: 2026-11-18
 ---
 
 # Consonant Noise Synthesis for Playable Vocal Synthesizer
@@ -1333,47 +1336,51 @@ juce::AudioProcessorValueTreeState::ParameterLayout createConsonantParameters()
 
     // Tier 1: Essential
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        "consonantAmount", "Consonant Amount", 0.0f, 1.0f, 0.3f));
+        juce::ParameterID { "consonantAmount", 1 }, "Consonant Amount", 0.0f, 1.0f, 0.3f));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        "consonantType", "Consonant Type",
+        juce::ParameterID { "consonantType", 1 }, "Consonant Type",
         juce::StringArray{"None", "Fricative", "Plosive", "Nasal", "Sibilant"}, 0));
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        "articulation", "Articulation", 0.0f, 1.0f, 0.5f));
+        juce::ParameterID { "articulation", 1 }, "Articulation", 0.0f, 1.0f, 0.5f));
 
     // Tier 2: Expressive
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        "sibilance", "Sibilance", 0.0f, 1.0f, 0.0f));
+        juce::ParameterID { "sibilance", 1 }, "Sibilance", 0.0f, 1.0f, 0.0f));
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        "breathiness", "Breathiness", 0.0f, 1.0f, 0.1f));
+        juce::ParameterID { "breathiness", 1 }, "Breathiness", 0.0f, 1.0f, 0.1f));
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        "nasality", "Nasality", 0.0f, 1.0f, 0.0f));
+        juce::ParameterID { "nasality", 1 }, "Nasality", 0.0f, 1.0f, 0.0f));
 
     // Tier 3: Detail
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        "fricativeType", "Fricative Type",
+        juce::ParameterID { "fricativeType", 1 }, "Fricative Type",
         juce::StringArray{"S", "Sh", "F", "V", "Z", "Th"}, 0));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        "plosiveType", "Plosive Type",
+        juce::ParameterID { "plosiveType", 1 }, "Plosive Type",
         juce::StringArray{"P", "B", "T", "D", "K", "G"}, 2)); // default: /t/
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        "nasalType", "Nasal Type",
+        juce::ParameterID { "nasalType", 1 }, "Nasal Type",
         juce::StringArray{"M", "N", "NG"}, 1)); // default: /n/
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        "formantTransitionSpeed", "Transition Speed", 0.0f, 1.0f, 0.5f));
+        juce::ParameterID { "formantTransitionSpeed", 1 }, "Transition Speed", 0.0f, 1.0f, 0.5f));
 
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        "voiceOnsetTime", "VOT", 0.0f, 1.0f, 0.5f));
+        juce::ParameterID { "voiceOnsetTime", 1 }, "VOT", 0.0f, 1.0f, 0.5f));
 
     return { params.begin(), params.end() };
 }
 ```
+
+Corrected 2026-11-18: each parameter now takes a `juce::ParameterID` with version hint 1. A bare string ID gets version hint 0, which JUCE 8.0.15 asserts on in an AU build (`juce_AudioProcessor.cpp`, the `getVersionHint() == 0` check) because Logic needs hints to add parameters safely later; O-Formant writes its IDs the same way (`plugins/O-Formant/Source/PluginProcessor.cpp`, grep `ParameterID { "vowelX", 1 }`). The function was compiled against JUCE 8.0.15, and a run confirmed 11 of 11 parameters carry hint 1 (a bare string ID reads 0).
+
+This engine and parameter layout were written before O-Formant 1.0.0 was built (2026-04). As of 2026-11-18, O-Formant 1.34.3 controls consonants with a place / manner XY pad plus Level, Voicing, Auto, Attack / Hold / Decay, VOT and Transition, with no consonant-type or per-phoneme choice parameters (the Lyrics tab picks phonemes) and no MIDI CC mapping; it shapes frication with a three-band Klatt bank plus a bypass path (1.23.0) and renders nasals with a pole plus two notches after the formant bank (1.16.0) (`plugins/O-Formant/Source/dsp/ConsonantEngine.h`, grep `class ConsonantEngine`).
 
 ---
 
