@@ -96,6 +96,76 @@ First re-audit, re-run on 2026-11-19 at `5f6a8082` (before 29-29 / 29-30):
 - Not re-run: the scratch harnesses `h25`, `h26`, `h27` and `h28/gapdiff.py`. They sit in another session's scratchpad
   (still on disk on 2026-11-19, lost on reboot or cleanup) and are not repo files; their verdicts are the SUMMARY records only.
 
+### Gap-closure plans (29-31, 29-32)
+
+Added by the third re-audit (2026-11-19, HEAD `3fd0cd8f`). These plans fixed round-2 review findings G2CR-01 and G2WR-03 and
+recorded the 10 `29-GAPS2-REVIEW` dispositions. Same columns and status legend as the table above. One row per task.
+
+| Plan / task | Wave | Requirement | Finding | Committed check (regression guard) | Change proof | Where the proof lives | Status |
+|-------------|------|-------------|---------|------------------------------------|--------------|-----------------------|--------|
+| 29-31 T1 | 8 | FIX-01 | G2CR-01 RMSDetector / GainSmoother reset on every prepare, RMS sum a clamped double | `test-phase29-corrections.sh` case `G2CR-01 RMSDetector and GainSmoother reset on every prepare; RMS sum a double clamped at 0` + its `NEGCTL gap:` pre-fix-blob control (`6a1487bd^`) + 4 `NEGCTL g2cr-01: partial revert` controls; `29-gate.py --plan 29-03` | `h31/check.sh g2cr`: re-prepare NaN 0 of 20000, compressor equal to fresh (diff 0, GR -5.97 dB), drift 0 of 200, smoother first output 1; base NaN 20000 of 20000, 109 of 200, 0.253 | scratch harness h31 (uncommitted), 29-31-SUMMARY tables B / N / P | ✅◐ static half green |
+| 29-31 T2 | 8 | FIX-01, FIX-05 | G2WR-03 decoder stays unprepared on a non-positive block size | case `G2WR-03 binaural decoder stays unprepared on a non-positive block size` + its `NEGCTL gap:` pre-fix-blob control (`2cfe1947^`) + 3 `NEGCTL g2wr-03: partial revert` controls; cases `GWR-02`, `GWR-05`, `IN-10`, `WR-07` still PASS; `29-gate.py --plan 29-18` | `h31/check.sh g2wr03`: block 0 for 0 and -1, latency 0, silent 256-sample block, never-prepared exit 0; base 1-sample decoder, exit 139 | scratch harness h31, 29-31-SUMMARY tables B / N | ✅◐ static half green |
+| 29-31 T3 | 8 | FIX-01, FIX-05 | regression re-run of the 29-29 harness | `test-phase29-corrections.sh` (all 14 `gap` cases); `29-gate.py --plan 29-03`, `--plan 29-18`; `research-lint.py` | `r29` re-run on `9576667d` (table R; `bin-zero` FAIL is the designed supersession by G2WR-03); fence sha256 equal to base for §6.2, §4.6, §6.5 | scratch harness, 29-31-SUMMARY tables R / B. The fence byte-identity is NOT a committed assertion | ✅◐ static half green |
+| 29-32 T1 | 9 | FIX-01 (truth G) | 10 round-2 dispositions recorded, ledger 41 findings, open 0 | case `ledger: 41 findings dispositioned, open 0` (supersedes the 31-count; ids from `LEDGER_IDS`, id class `[A-Z][A-Z0-9]*-\d+`) + 6 `NEGCTL ledger:` controls (3 existing; G2 row open in the table only, G2CR-01 entry and row removed, G2CR-01 without a resolvable sha) | none needed (static) | committed | ✅ green |
+| 29-32 T2 | 9 | FIX-01..06, STAT-01..03 | phase-wide re-verification | `29-gate.py --all-plans`; `check-research-corpus.sh`; `test-phase29-corrections.sh`; `research-lint.py` | `gapdiff3` (only the two 29-31 docs changed, one per commit, frontmatter byte-identical) and inline `git diff` one-liners | 29-32-SUMMARY evidence table; re-run by the third re-audit, below. The exact count 39, the diff-shape edges and the index run-twice identity are NOT committed assertions | ✅◐ static half green |
+
+Third re-audit, re-run on 2026-11-19 at `3fd0cd8f`:
+
+- Committed checks, all green: `test-phase29-corrections.sh` -> exit 0, 90 `PASS ` lines plus final `PASS`, 0 FAIL (14 gap cases each
+  with a pre-fix-blob control, 7 partial-revert controls, `INFO ledger rows 41`, ledger case + 6 controls);
+  `29-gate.py --all-plans` -> `SUMMARY all-plans plans=23 fails=0`; `check-research-corpus.sh` twice -> both exit 0,
+  `PASS — 104 research docs, baseline 0, 104 indexed, 1 excluded`, `.claude/resource-index.json` sha256 identical before, between and after,
+  no diff against HEAD; `research-lint.py` exit 0.
+- Inline static checks re-run by this audit (not committed assertions), all at the recorded value: `git diff 8f348be1 -- research | grep -c '^-.*8\.0\.4'` -> `39`;
+  `git diff --stat 49d75a26 HEAD -- research` -> the two 29-31 docs only (27 insertions, 5 deletions); frontmatter blocks of both docs
+  hash-equal at `49d75a26` and HEAD; added or removed lines starting `> **Status:` or `## As Built` -> `0`; removed lines with an x.y.z
+  string -> `0`; x.y.z strings on added lines -> `8.0.15` only (5); added `/Users/` -> `0` (corpus-wide count still 25); the four 29-31
+  commits touch one path each, in the order doc, test, doc, test, both doc subjects `docs(29-31)`; five added `Corrected 2026-11-19` paragraphs (dynamics 3, binaural 2).
+- Not re-run: `h31` and the `r29` copy (not found under this project's session scratchpads; never repo files), and the
+  "only the renamed ledger PASS line disappeared" comparison of script output across `9576667d` and HEAD (the script resolves the repo
+  root from its own path, so the old revision cannot be run from a scratch copy). Their verdicts are the SUMMARY records only.
+
+Must-have truths of 29-31 (16) and 29-32 (17), by how they are sampled:
+
+| Plan | Truth | Sampled by | Class |
+|------|-------|------------|-------|
+| 29-31 | 1 G2CR-01 fix text | `G2CR-01 ...` case, blob control, 4 partial-revert controls | automatic |
+| 29-31 | 2 RMSDetector re-prepare on the real fences (0 NaN, last 0.25) | h31 | manual-only |
+| 29-31 | 3 CustomCompressor re-prepare equals fresh | h31 | manual-only |
+| 29-31 | 4 fresh-detector drift, 0 of 200 NaN | h31 | manual-only |
+| 29-31 | 5 GainSmoother first output exactly 1 | h31 | manual-only |
+| 29-31 | 6 G2WR-03 fix text and order (guard before `fftSize`, early return before the jassert and first FFT call) | `G2WR-03 ...` case, blob control, 3 partial-revert controls; `GWR-02` case keeps the clamp line (its position "directly after" the guard is not asserted) | automatic |
+| 29-31 | 7 G2WR-03 behaviour (block 0, latency 0, silent block) | h31 | manual-only |
+| 29-31 | 8 five dated Corrected notes, every number from an h31 run | none (G2 / G6 guard only the lint and callout form) | manual-only |
+| 29-31 | 9 script gains two GAP cases and 7 partial-revert controls, ends PASS | the script run itself | automatic |
+| 29-31 | 10 FIX-01 adjacency (single prepare unchanged, block size 1, 1-sample window) | h31 | manual-only |
+| 29-31 | 11 FIX-01 empty (sub-sample window, never-prepared decoder) | h31 | manual-only |
+| 29-31 | 12 FIX-01 ordering (prepare, run, prepare equals fresh) | h31 | manual-only |
+| 29-31 | 13 FIX-05 adjacency (three fences byte-identical; four older cases PASS) | cases `GWR-02`, `GWR-05`, `IN-10`, `WR-07`; fence sha256 only in h31 | partial |
+| 29-31 | 14 FIX-05 empty (frontmatter and banner byte-identical, index unchanged) | G1 / G3 / G5, `check-research-corpus.sh`; byte-identity to base is inline | partial |
+| 29-31 | 15 FIX-05 ordering (four commits, one path each) | inline `git show --name-only` | manual-only |
+| 29-31 | 16 plan gates `fails=0`, lint 0 error / 0 warn per doc | `29-gate.py --plan 29-03`, `--plan 29-18` (G2); the caveat-downgraded counts 5 / 4 are report-only | automatic |
+| 29-32 | 1 ledger 41 findings, open 0, fixed rows cite shas, deferred rows start `Phase 33:` | ledger case + 6 controls | automatic |
+| 29-32 | 2 digit-bearing id regex, counts derived from `LEDGER_IDS` | ledger case (`INFO ledger rows 41`) | automatic |
+| 29-32 | 3 ledger case renamed, 3 old + 3 new controls pass | the script run itself | automatic |
+| 29-32 | 4 only the renamed ledger PASS line disappeared | recorded comparison, 29-32-SUMMARY | manual-only |
+| 29-32 | 5 phase gates (`plans=23 fails=0`, corpus check twice, lint error 0, 39) | `29-gate.py --all-plans`, `check-research-corpus.sh`, `research-lint.py`; run-twice identity and the 39 are inline | partial |
+| 29-32 | 6 only the two 29-31 docs changed, one per commit, frontmatter identical, no new home path | `gapdiff3` (scratch) / inline `git diff` | manual-only |
+| 29-32 | 7 FIX-02 boundary: removed `8.0.4` lines exactly 39 | printed as `INFO SC2 ... 39 mapped`, asserted only as non-zero and fully mapped | manual-only |
+| 29-32 | 8 FIX-02 adjacency: no FACT-HITS row moved | G10; SC2 case (the class split 38 / 1 is report-only) | automatic |
+| 29-32 | 9 FIX-02 empty: 0 lines credit 8.0.15 with the headless move | both `GWR-06` cases | automatic |
+| 29-32 | 10 FIX-02 ordering: class table 1:1 with FACT-HITS (231) | case `FIX-02 merged class table has exactly one row per FACT-HITS row` | automatic |
+| 29-32 | 11 FIX-02 precision: no removed x.y.z, only 8.0.15 added | inline `git diff` | manual-only |
+| 29-32 | 12 STAT-01 adjacency: As Built last on every non-current doc | G4 | automatic |
+| 29-32 | 13 STAT-01 empty: both docs `current`, no banner, no As Built | G3 / G4, lint `banner-mismatch` 0 | automatic |
+| 29-32 | 14 STAT-01 ordering: no diff line starts `> **Status:` or `## As Built` | inline `git diff` | manual-only |
+| 29-32 | 15 STAT-03 adjacency: no README indexed, count equals docs on disk | `check-research-corpus.sh` CHECK 11, CHECK 3 | automatic |
+| 29-32 | 16 STAT-03 empty: baseline 0, index no diff against HEAD | CHECK 1 (baseline); the index diff is inline | partial |
+| 29-32 | 17 STAT-03 ordering: second corpus check leaves the index byte-identical | inline `shasum` around two runs | manual-only |
+
+Totals: 33 truths; 13 automatic, 4 partial (committed check on one half, inline or scratch on the other), 16 manual-only
+(9 need h31: 29-31 truths 2-5, 7, 8, 10-12; 7 are static one-liners no committed check asserts: 29-31 truth 15, 29-32 truths 4, 6, 7, 11, 14, 17).
+
 ### Requirement coverage
 
 | Requirement | Automated check |
@@ -121,6 +191,18 @@ Gap-closure plans, by requirement (second re-audit 2026-11-19, `37629628`):
 | STAT-01 | WR-09 As Built row matches the repo | `WR-09 ...` case + G4 position | committed (row truth vs plugin source stays an inline `git` check) |
 | STAT-03 | index matches the tree after the gap edits, baseline 0 | `check-research-corpus.sh` | committed check |
 | FIX-03, FIX-04, FIX-06, STAT-02 | no gap-plan edit; re-run by 29-28 / 29-30 | as in the table above | committed check |
+
+Gap-closure plans 29-31 and 29-32, by requirement (third re-audit 2026-11-19, `3fd0cd8f`):
+
+| Requirement | Gap-plan behaviour | Committed automated check | Coverage |
+|-------------|--------------------|---------------------------|----------|
+| FIX-01 | G2CR-01, G2WR-03 fixed and behaviour-proven | `test-phase29-corrections.sh`: `G2CR-01 ...` and `G2WR-03 ...` cases, each with a pre-fix-blob control, plus 7 partial-revert controls | fix text: committed; behaviour and edge cases: recorded scratch run (h31) |
+| FIX-01 (truth G) | all 41 findings dispositioned, `open: 0` | `ledger: 41 findings dispositioned, open 0` + 6 negative controls | committed check |
+| FIX-02 | removed `8.0.4` lines stay mapped (39), class table 1:1, no 8.0.15 headless attribution, no version string moved | SC2 case, 1:1 case, G10, both `GWR-06` cases | committed, except the exact count 39 (INFO line only) and the x.y.z diff check (inline) |
+| FIX-05 | binaural §6.3 / §6.4 guard; untouched fences and frontmatter | `G2WR-03 ...`, `GWR-02`, `GWR-05`, `IN-10`, `WR-07` cases; G1 / G3 / G5 | committed for the fix text and the older predicates; fence and frontmatter byte-identity and commit order: recorded |
+| STAT-01 | no banner or As Built drift in the two edited docs | G3, G4, lint `banner-mismatch` | committed; the diff-line check is inline |
+| STAT-03 | index matches the tree, no README indexed, baseline 0 | `check-research-corpus.sh` (CHECK 1, 3, 11) | committed; run-twice identity re-shown by this audit, not a committed assertion |
+| FIX-03, FIX-04, FIX-06, STAT-02 | no 29-31 / 29-32 edit; re-run by 29-32 T2 | as in the first table | committed check |
 
 -------------|--------------------|---------------------------|----------|
 | FIX-01 | WR-04, WR-05, WR-06, WR-07, IN-09, IN-10 fixed and behaviour-proven | none for the fixes; G2 / G5 / G6 guard the surrounding doc | recorded scratch run only |
@@ -151,6 +233,12 @@ mapping and the SC3 domain content assertions were proven only by session-scratc
 | Gap fixes behave as stated: BBDDelay delay time (WR-04), TapeDelay LFO rate / L-R identity / channel guard (WR-05, GWR-01), LookAheadCompressor 0 ms slot and ring reallocation on prepare (IN-09, GWR-04), vocoder carrier / envelope bound (WR-06), UPOLS FFT sizing at non-power-of-two blocks (WR-07), bounded filter load under ASan (IN-10), block size >= 1 and history reset on prepare (GWR-02, GWR-05) | FIX-01 | The harnesses (`h25`, `h26`, `h27`, `h29`) are uncommitted scratch code that extracts the doc fence, stubs helpers and links JUCE 8.0.15 from a local `~/JUCE`; the plans forbade committing them. The fix text is committed-checked; only behaviour is manual | Extract the fence byte-identical from git, build one translation unit against `~/JUCE` 8.0.15 with libc++ hardened mode, run the plan's must-have cases; expected numbers and pre-gap negative controls are in tables B / N / R of 29-25, 29-26, 29-27 and 29-29 SUMMARY |
 | The voice-allocation As Built row is true against plugin source (the row text itself is committed-checked by `WR-09`) | STAT-01 | Truth against the plugin needs `git ls-files` / `git grep` on source | Run the 29-26-PLAN task 2 commands; expect `0` and `1 0 1` |
 | Only the five gap docs changed, one doc per commit, frontmatter byte-identical to `a736cdf7`; corpus-wide home-path count 25 | FIX-01..06, STAT-01..03 | `h28/gapdiff.py` is a scratch script; no committed assertion counts home paths corpus-wide | `git diff --stat a736cdf7 HEAD -- research`; `grep -r -c /Users/ research` sums to 25 (re-run 2026-11-19, `37629628`) |
+| Round-2 gap fixes behave as stated: RMSDetector and CustomCompressor after a second prepare (0 NaN, equal to a fresh instance), fresh-detector drift into silence (0 of 200 NaN), GainSmoother first output 1 after a second prepare (G2CR-01); decoder left unprepared and silent at block size 0 / -1 / never prepared (G2WR-03); the adjacency, empty and ordering edges of 29-31 | FIX-01 | `h31` is uncommitted scratch code that extracts the doc fences byte-identical and links JUCE 8.0.15 from a local `~/JUCE` with hardened libc++; the plan forbade committing it. The fix text is committed-checked, with blob and partial-revert controls; only behaviour is manual | Rebuild as for h25 .. h29; expected numbers and pre-fix negative controls are in tables B / N / R of 29-31-SUMMARY |
+| Every number in the five `Corrected 2026-11-19` notes added by 29-31 (dynamics 3, binaural 2) is an h31 result on the committed text | FIX-01 | No committed check reads the notes' numbers; they come from the scratch run | Compare each note against table B / N of 29-31-SUMMARY |
+| The untouched binaural fences (§6.2, §4.6, §6.5) and both docs' frontmatter are byte-identical to `49d75a26`; the four 29-31 commits touch one path each in task order | FIX-05 | Fence sha256 came from h31; no committed assertion compares a fence or a frontmatter block to a base revision | `git diff --stat 49d75a26 HEAD -- research` (two docs); `git show --name-only` on `6a1487bd`, `5e5c2018`, `2cfe1947`, `9576667d` (re-run 2026-11-19, `3fd0cd8f`) |
+| Removed `8.0.4` line count is exactly 39; no removed line in the 29-31 diff carries an x.y.z string and only `8.0.15` is added; no diff line starts `> **Status:` or `## As Built` | FIX-02, STAT-01 | The script prints the 39 as INFO and asserts only non-zero and fully mapped; the diff-shape checks are inline one-liners | `git diff 8f348be1 -- research \| grep -c '^-.*8\.0\.4'` -> 39; `git diff 49d75a26 HEAD -- research` filtered as in 29-32-PLAN (re-run 2026-11-19, `3fd0cd8f`: 39, 0, `8.0.15` only, 0) |
+| A second corpus check leaves `.claude/resource-index.json` byte-identical, and it shows no diff against HEAD | STAT-03 | The corpus check asserts counts and baseline, not run-twice identity | `shasum -a 256 .claude/resource-index.json` before, between and after two runs (re-run 2026-11-19: one value) |
+| The only PASS line that disappeared across 29-32 is the renamed `ledger: 31 ...` line | FIX-01 (truth G) | A comparison of script output across two revisions; not a standing assertion | Recorded in 29-32-SUMMARY; not re-run by the third re-audit |
 
 ---
 
@@ -163,7 +251,7 @@ mapping and the SC3 domain content assertions were proven only by session-scratc
 - [x] Feedback latency < 300s
 - [x] `nyquist_compliant: true` set in frontmatter (restored by the second 2026-11-19 re-audit, see below)
 
-**Approval:** approved 2026-11-18 for plans 29-01 … 29-24; re-approved 2026-11-19 for 29-25 … 29-30 (second re-audit).
+**Approval:** approved 2026-11-18 for plans 29-01 … 29-24; re-approved 2026-11-19 for 29-25 … 29-30 (second re-audit) and for 29-31, 29-32 (third re-audit).
 
 **Re-audit 2026-11-19 (gap plans 29-25 … 29-28): partial.** Every gap task has an `<automated>` verify line, and the
 committed regression guards are green, but each task's change proof points at an uncommitted scratch harness or is an
@@ -180,6 +268,16 @@ their controls, GWR-06 pair, ledger 31 / open 0 with 3 controls); `29-gate.py --
 static half by the 29-30 cases, and every 29-29 / 29-30 task has a committed check. Caveats (WARNING): the behaviour harnesses
 h25, h26, h27, h29 and `h28/gapdiff.py` stay uncommitted Manual-Only; the WR-08 `~/JUCE` path-existence check is skipped
 where `~/JUCE/modules` is absent; the corpus-wide home-path count and one-doc-per-commit diff are not committed assertions.
+
+**Third re-audit 2026-11-19 (gap plans 29-31, 29-32, HEAD `3fd0cd8f`): compliant, with warnings.** All five tasks have a committed
+check and all are green (run record above): the two new fix texts are asserted with a pre-fix-blob control each and 7 partial-revert
+controls, the ledger with 41 ids and 6 controls. Of the 33 new must-have truths, 13 are sampled automatically, 4 partially, 16 are
+manual-only. No test was added (this audit could edit only this file). Caveats (WARNING): the h31 behaviour runs (9 truths) stay
+uncommitted Manual-Only and were not re-run, as with h25 .. h29; 7 static edge truths have no committed assertion and were
+re-run inline here, except the PASS-line comparison. One of them is a cheap gap worth closing in `test-phase29-corrections.sh`:
+the script prints the removed-`8.0.4` count but does not assert it equals 39, so a count of 38 or 40 with every line still mapped
+would stay green. The others (diff-shape against base `49d75a26`, commit order, run-twice index identity) are one-time change
+proofs tied to a base revision rather than standing regressions.
 
 ## Validation Audit
 
@@ -202,3 +300,11 @@ where `~/JUCE/modules` is absent; the corpus-wide home-path count and one-doc-pe
 | Gaps found | 10 |
 | Resolved | 10 |
 | Escalated | 0 |
+
+## Validation Audit 2026-11-19 (third re-audit, plans 29-31, 29-32)
+
+| Metric | Count |
+|---|---|
+| Gaps found | 7 |
+| Resolved | 0 |
+| Escalated | 7 |
