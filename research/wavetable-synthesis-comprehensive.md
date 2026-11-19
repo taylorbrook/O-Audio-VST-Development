@@ -9,7 +9,12 @@ keywords:
   - anti-aliasing
   - mipmap
   - interpolation
-status: needs-fix
+summary: "Technique reference for building a wavetable synthesizer: phase accumulation, sample and frame interpolation, FFT mipmap anti-aliasing, generation and import methods, unison, morphing, memory layout, real-time safety, modulation, the Serum and Surge file formats, and the juce::ADSR traps a wavetable voice hits."
+stages: [0, 2]
+agents: [dsp, research]
+status: current
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # Research Findings: Wavetable Synthesis -- Comprehensive Technical Reference
 
@@ -1041,6 +1046,10 @@ function envelopeToPosition(envelope, startFrame, endFrame):
 
 This creates filter-sweep-like effects without actually using a filter, since advancing through wavetable frames naturally changes harmonic content.
 
+**ADSR trap: parameter changes and repeated note-offs during a release.**
+
+- **Symptom:** in a JUCE voice built on `juce::ADSR`, a click or a re-attack from silence when an envelope knob moves while the voice releases with sustain at 0; a tail up to twice the set release when a second note-off reaches a voice that is already releasing (overlapping same-pitch notes). **Rule:** `setParameters()` recomputes the release rate from the sustain level and `noteOff()` restarts the release from the current level, so cache the per-block parameters, push them to the envelope only while the voice is not releasing, apply the deferred ones right after `noteOn()`, and guard `noteOff()` with a releasing flag. **Source:** (memory: `critical_juce_adsr_setparameters_in_release_resets_and_noteoff_restarts`; memory: `pattern_adsr_setparameters_per_block_kills_release`), `plugins/O-simpleWavetable/Source/WtVoice.h` (grep `! releasing && ! sameAdsr`).
+
 ### 7.3 Velocity Mapping
 
 ```
@@ -1337,12 +1346,12 @@ The trend is toward treating the wavetable not as a static resource but as a dyn
 
 - juce::dsp::FFT - For mipmap generation and spectral morphing
 - juce::AudioBuffer - Core sample buffer management
-- juce::ADSR - Envelope generation for modulation
+- juce::ADSR - Envelope generation for modulation (see the ADSR trap in §7.2)
 - juce::dsp::Oscillator - Reference implementation (though custom oscillator will outperform)
 - juce::MidiMessage / juce::MPEInstrument - MIDI and MPE handling
 - juce::AudioProcessorValueTreeState - Parameter management with thread-safe updates
-- juce::dsp::Oversampling - For oversampled FM and phase distortion
-- juce::WavAudioFormat - WAV file import/export with custom chunk support
+- juce::dsp::Oversampling - For oversampled FM and phase distortion; process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk))
+- juce::WavAudioFormat - WAV sample import/export. As of JUCE 8.0.15 its reader skips RIFF chunks it does not know and its writer cannot add one, so the Serum `clm ` chunk (§8.1) has to be read and written by walking the RIFF chunk list yourself
 - juce::FloatVectorOperations - SIMD-accelerated vector math
 
 ## Confidence Level
