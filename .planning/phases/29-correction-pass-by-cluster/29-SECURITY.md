@@ -10,7 +10,7 @@ created: "2026-11-18"
 # Phase 29 — Security
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.
-> Register authored at plan time (all 24 plans carry a `<threat_model>`). ASVS level 1: mitigations verified at grep depth.
+> Register authored at plan time (all 28 plans carry a `<threat_model>`: the 24 original plans and gap plans 29-25..29-28). ASVS level 1: mitigations verified at grep depth.
 > `threats_open` counts only open threats at or above `workflow.security_block_on` (high).
 
 ---
@@ -24,6 +24,9 @@ created: "2026-11-18"
 | audit findings → doc status | A status or verification stamp asserts a doc was checked | `status`, `last_verified`, `juce_version` |
 | validator baseline and lint caveats → corpus gate | Allowlists are data the gate trusts | Doc paths, rule caveats |
 | shared checkout | Other sessions commit to the same index and HEAD | Commits |
+| research/ → public origin (gap plans 29-25..29-27) | Committed doc text is published and injected into agents as `current` | Corrected snippets, "compiled and run" notes, source paths |
+| shared tracked outputs → commits (29-28) | `.claude/resource-index.json` is rewritten by every session's research edits | Generated index |
+| review record → later phases (29-28) | Phase 33 plans from the disposition file | Finding ids, dispositions, commit shas |
 
 ---
 
@@ -84,6 +87,14 @@ created: "2026-11-18"
 | T-29-51 | Tampering | commits in the shared checkout | high | mitigate | No commit in `71c31c92..HEAD` touches `.claude/agent-memory/`, `modules/`, `plugins/` or `.planning/state.json` (`git log --name-only` grep = 0); 29-24 ownership check: 0 violations across 96 research commits | closed |
 | T-29-52 | Repudiation | licensing conclusions in spokes | medium | mitigate | Six licensing spokes link `agpl-licensing-dependencies.md#lic-` instead of restating conclusions; asserted by `test-phase29-corrections.sh` | closed |
 | T-29-53 | Repudiation | thread-safety claim in a public doc | medium | mitigate | `emitEventIfBrowserIsVisible` marked `[UNVERIFIED]` with the source file cited (83fd8b03); asserted by `test-phase29-corrections.sh` | closed |
+| T-29-54 | Tampering | commits in the shared checkout (29-25) | high | mitigate | Gap commits `a736cdf7..a584b142`: every `docs(29-25..28)` commit names one file class only — the 8 task commits each touch exactly one `research/*.md` doc owned by its plan, the rest only that plan's SUMMARY, `29-REVIEW-DISPOSITION.md`, or `STATE.md` + `ROADMAP.md` (`git log --name-only`); grep for `.claude/agent-memory/`, `modules/`, `plugins/`, `.planning/state.json`, `.claude/resource-index.json` in those commits = 0; 29-25 commits `8c7d60c9`, `1869415e`, `25def2b6` touch only the delay and dynamics docs | closed |
+| T-29-55 | Repudiation | "compiled and run" notes in the delay / dynamics docs | medium | mitigate | Fence sha256 re-extracted from `git:HEAD` (`a584b142`) at audit time equals the passing-run sha in 29-25-SUMMARY for all three classes (BBDDelay `bb43e64c`, TapeDelay `c1a44a07`, LookAheadCompressor `37f94497`); negative controls on base `a736cdf7` recorded with base fence shas and measured defects (peak 3, 2x LFO rate, exit 133). Harness not re-executed by this audit | closed |
+| T-29-56 | Information disclosure | juce8-multichannel-spatial-audio.md Sources block | medium | mitigate | `grep -cE '/Users/|/home/[a-z]' research/juce8-multichannel-spatial-audio.md` = 0; the seven Sources lines are repo-relative `modules/juce_...` paths (`0feebe0b`) | closed |
+| T-29-57 | Tampering | commits in the shared checkout (29-26) | high | mitigate | Gap commits `a736cdf7..a584b142`: every `docs(29-25..28)` commit names one file class only — the 8 task commits each touch exactly one `research/*.md` doc owned by its plan, the rest only that plan's SUMMARY, `29-REVIEW-DISPOSITION.md`, or `STATE.md` + `ROADMAP.md` (`git log --name-only`); grep for `.claude/agent-memory/`, `modules/`, `plugins/`, `.planning/state.json`, `.claude/resource-index.json` in those commits = 0; 29-26 commits `05ac0a9b`, `27923ee1`, `0feebe0b` touch only the microtonality and multichannel docs; `plugins/` untouched | closed |
+| T-29-58 | Repudiation | "compiled and run" claims in the binaural doc | medium | mitigate | Fence sha256 re-extracted from `git:HEAD` (`a584b142`) at audit time equals the passing-run sha in 29-27-SUMMARY (§6.3 prepareToPlay `1d1e1eb2`, §4.6 `473edc45`); negative controls on base `e86cf43e` recorded for B = 300 / 480 (max error 7.12 / 8.02), §4.6 at B = 300 (getSize 512 < 600) and the filter load (ASan heap-buffer-overflow). Harness not re-executed by this audit | closed |
+| T-29-59 | Tampering | commits in the shared checkout (29-27) | high | mitigate | Gap commits `a736cdf7..a584b142`: every `docs(29-25..28)` commit names one file class only — the 8 task commits each touch exactly one `research/*.md` doc owned by its plan, the rest only that plan's SUMMARY, `29-REVIEW-DISPOSITION.md`, or `STATE.md` + `ROADMAP.md` (`git log --name-only`); grep for `.claude/agent-memory/`, `modules/`, `plugins/`, `.planning/state.json`, `.claude/resource-index.json` in those commits = 0; 29-27 commits `b5bd443b`, `5352cda7` touch only the binaural doc; the foreign commit `a439fbb9` (another session, `plugins/O-simpleDrumMachine/`) landed in the window and shares no path with them | closed |
+| T-29-60 | Tampering | resource index commit | high | mitigate | No commit in `a736cdf7..a584b142` touches `.claude/resource-index.json` (`git log -- <path>` = 0): the rescan left it byte-identical, so nothing was committed (29-28-SUMMARY). At audit time `git hash-object` of the working file = `HEAD:` blob `efa5d3e7` and `git status --porcelain -- research .claude/resource-index.json` is empty | closed |
+| T-29-61 | Repudiation | review dispositions | medium | mitigate | `29-REVIEW-DISPOSITION.md` (`f9571acc`) table: 20 ids (WR-01..09, IN-01..11), 8 `fixed` each with plan and commit sha (all 8 shas are the task commits above), 12 `deferred` each with a Phase 33 reason, 0 open; the deferred list is repeated in 29-28-SUMMARY | closed |
 | T-29-SC | Tampering | npm/pip/cargo installs | high | accept | No package installs in any plan; compile harnesses used the existing `~/JUCE` tree and clang | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
@@ -101,6 +112,12 @@ added (per-file counts are equal to or below the phase base `71c31c92`). They do
 open below threshold. Rewriting these to repo-relative paths was outside this pass's edit rules and is listed for
 Phase 33 (29-08-SUMMARY open items).
 
+Update 2026-11-19 (gap plans): plan 29-26 made the seven `juce8-multichannel-spatial-audio` lines repo-relative
+(T-29-56, `0feebe0b`). 25 lines in 7 research docs remain (`wavetable-synthesis-o-prism` 11,
+`wavetable-synthesis-o-intonationpad` 5, `repo-modernization-audit-2026-09-21` 4, `O-Contrabass-body-acoustics` 2,
+and one each in three more); they are deferred to Phase 33 as review finding IN-01. T-29-21 stays open below
+threshold: no risk acceptance has been recorded for it.
+
 ---
 
 ## Accepted Risks Log
@@ -116,3 +133,13 @@ Phase 33 (29-08-SUMMARY open items).
 | Audit Date | Threats found | Closed | Open |
 |------------|---------------|--------|------|
 | 2026-11-18 | 54 | 53 | 1 (medium, below block threshold) |
+
+## Security Audit 2026-11-19
+
+| Metric | Count |
+|---|---|
+| Threats found | 62 |
+| Closed | 61 |
+| Open | 1 |
+
+Open 1 = T-29-21 (medium, below the high block threshold, non-blocking; not accepted). This audit added T-29-54..T-29-61 from gap plans 29-25..29-28: 8 found, 8 closed.
