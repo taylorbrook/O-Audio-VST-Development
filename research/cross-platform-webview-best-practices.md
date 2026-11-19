@@ -1,9 +1,9 @@
 ---
 title: "Cross-Platform WebView UI for JUCE Plugins: Best Practices Guide"
 created: 2026-02-05
-last_verified: 2026-02-06
-juce_version: "8.0.4"
-summary: "Best practices guide for cross-platform WebView UI in JUCE 8 plugins, covering WebView2 static linking on Windows, URL scheme differences, user data folder configuration, resource provider patterns, and CMake configuration for macOS/Windows/Linux."
+last_verified: 2026-11-18
+juce_version: "8.0.15"
+summary: "Cross-platform WebView UI guide for JUCE 8 plugins. Two must-do rules for Windows: chain .withBackend(Options::Backend::webview2), because the default backend is the legacy IE control with no resource provider, and set WinWebView2 .withUserDataFolder() to a writable folder, because hosts deny WebView2's default one. Also covers static WebView2 linking, URL schemes, resource providers, CMake flags and the known WebView traps."
 domain: ui
 type: guide
 keywords:
@@ -17,13 +17,14 @@ keywords:
   - cmake
 stages: [1, 3]
 agents: [ui, build]
+status: current
 ---
 
 # Cross-Platform WebView UI for JUCE Plugins: Best Practices Guide
 
 **Date:** 2026-02-06
 **Purpose:** Inform the gui-agent about cross-platform WebView best practices for Windows + macOS compatibility
-**JUCE Version:** 8.0.4
+**JUCE Version:** 8.0.15, the pin in `.github/juce-version.txt` (re-verified As of `fbb67255` (2026-11-18); first written against 8.0.4)
 **Research Level:** Deep (Level 3 - JUCE source code analysis + Context7 docs + forum research)
 
 ---
@@ -35,7 +36,11 @@ JUCE's `WebBrowserComponent` uses different native engines on each platform:
 - **Windows**: Microsoft Edge WebView2 (Chromium) - requires explicit opt-in
 - **Linux**: WebKit2GTK
 
-The resource provider API (`withResourceProvider()`) provides a unified abstraction, but there are critical platform-specific configuration requirements that must be met, particularly on Windows where WebView2 requires both CMake flags AND compile definitions. **34 of 35 plugins in this project are currently missing Windows WebView2 configuration.**
+The resource provider API (`withResourceProvider()`) provides a unified abstraction, but there are critical platform-specific configuration requirements that must be met, particularly on Windows where WebView2 requires both CMake flags AND compile definitions.
+
+**Two rules every editor must follow on Windows:** chain `.withBackend (Options::Backend::webview2)` into the `Options`, and set `WinWebView2::withUserDataFolder()` to a writable folder (§5). Without the first, Windows builds the legacy IE control and ignores every WebView2 option; without the second, hosts can deny WebView2 its default data folder.
+
+As of `fbb67255` (2026-11-18), all 49 plugins in `PLUGINS.md` carry the Windows configuration: `NEEDS_WEBVIEW2` and `JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING` in `plugins/*/CMakeLists.txt`, and `withBackend` plus `withUserDataFolder` in `plugins/*/Source/` (counted with `git grep -l <token>`, deduplicated by plugin; see §7).
 
 ---
 
@@ -92,12 +97,12 @@ JUCE_USE_WIN_WEBVIEW2=1
 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
   -> Static linking: uses WebView2LoaderStatic.lib at link time
   -> No runtime DLL dependency
-  -> Auto-defines JUCE_USE_WIN_WEBVIEW2=1 (see juce_gui_extra.h:97)
+  -> Auto-defines JUCE_USE_WIN_WEBVIEW2=1 (juce_gui_extra.h, the JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING config block)
   -> RECOMMENDED for plugin distribution
 ```
 
 **MUST use `JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1` when `NEEDS_WEBVIEW2 TRUE` is set.**
-Source: `JUCE/modules/juce_gui_extra/native/juce_WebBrowserComponent_windows.cpp` lines 646-659
+Source: `JUCE/modules/juce_gui_extra/native/juce_WebBrowserComponent_windows.cpp`, the `#if JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING` branch that otherwise falls back to `LoadLibraryA` on `WebView2Loader.dll`
 
 ### macOS - No Special Flags Needed
 
@@ -242,18 +247,29 @@ Provides the user-facing API: `getSliderState()`, `getToggleState()`, `getComboB
 ### Windows-Only: `Options::WinWebView2`
 
 ```cpp
+const auto webView2DataFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                                    .getChildFile ("Ouaricon")
+                                    .getChildFile ("WebView2")
+                                    .getChildFile ("MyPlugin");
+#if JUCE_WINDOWS
+webView2DataFolder.createDirectory();  // created before WebView2 sees it, as O-AnalogEQ does
+#endif
+
 juce::WebBrowserComponent::Options{}
-    .withWinWebView2Options(
+    .withBackend (juce::WebBrowserComponent::Options::Backend::webview2)
+    .withWinWebView2Options (
         juce::WebBrowserComponent::Options::WinWebView2{}
-            .withUserDataFolder(juce::File::getSpecialLocation(
-                juce::File::tempDirectory).getChildFile("MyPlugin"))
+            .withUserDataFolder (webView2DataFolder)
             .withStatusBarDisabled()
             .withBuiltInErrorPageDisabled()
-            .withBackgroundColour(juce::Colour(0xFF1a1a2e))  // Must be fully opaque or transparent
-    )
+            .withBackgroundColour (juce::Colour (0xFF1a1a2e)))  // must be fully opaque or fully transparent
 ```
 
-**Critical: `withUserDataFolder()` for plugins.** WebView2 may be denied access to the default user data location in plugin hosts. Always specify a writable temp directory.
+Corrected 2026-11-18: the example used to set `withUserDataFolder` alone; it now chains `withBackend (...webview2)` as well, matching the shipped editor `plugins/O-AnalogEQ/Source/PluginEditor.cpp` (grep `Backend::webview2`).
+
+**Critical: `withBackend (Backend::webview2)`.** On Windows the default backend is the legacy IE control. JUCE 8.0.15 only tries WebView2 when the backend is `webview2` (`juce_WebBrowserComponent_windows.cpp`, `createAndInitPlatformDependentPart`), so without this call the `WinWebView2` options are ignored and there is no resource provider. The call can be chained on every platform: JUCE falls back to the default backend where `webview2` is not supported, which is why macOS builds pass either way.
+
+**Critical: `withUserDataFolder()` for plugins.** WebView2 may be denied access to the default user data location in plugin hosts. Always specify a writable folder. As of `fbb67255` (2026-11-18), 29 shipped editors use `File::tempDirectory` and 20 use `userApplicationDataDirectory/Ouaricon/WebView2/<plugin>`; O-AnalogEQ moved to the second in v1.5.7 because cleaners wipe `%TEMP%` (grep `webView2DataFolder`).
 
 ### Cross-Platform Options (Use These)
 
@@ -286,7 +302,7 @@ If WebView2 construction fails (runtime not installed, environment creation fail
 **Mitigation:** Always use `NEEDS_WEBVIEW2 TRUE` + `JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1` to ensure WebView2 is properly linked.
 
 ### Gotcha 2: WebView2 User Data Folder Permissions
-WebView2 creates a user data folder for caches, cookies, etc. In plugin contexts, the default location (`%LOCALAPPDATA%`) may not be writable. Always specify a custom location.
+WebView2 creates a user data folder for caches, cookies, etc. In plugin contexts, the default location (`%LOCALAPPDATA%`) may not be writable. Always specify a custom location (§5).
 
 ### Gotcha 3: Evaluation Error Handling Asymmetry
 - **macOS, iOS, Linux:** `evaluateJavascript()` returns errors with type, message, source URL, line/column
@@ -322,7 +338,7 @@ Source: [Forum: WebView crashes PluginVal](https://forum.juce.com/t/webview-cras
 ### Gotcha 11: Options Builder Returns New Objects (Discards Silently)
 The `Options` builder methods return new objects; they do NOT modify in-place. This is a common C++ error:
 ```cpp
-// WRONG - setting is silently discarded!
+// WRONG - setting is discarded!
 auto options = WebBrowserComponent::Options{};
 options.withBackend(Options::Backend::webview2);  // Return value ignored!
 
@@ -330,7 +346,8 @@ options.withBackend(Options::Backend::webview2);  // Return value ignored!
 auto options = WebBrowserComponent::Options{}
     .withBackend(Options::Backend::webview2);
 ```
-**Verification:** Use `WebBrowserComponent::areOptionsSupported(options)` before instantiation.
+In JUCE 8.0.15 the builder methods are declared `[[nodiscard]]`, so the WRONG form draws a compiler warning; it is still a warning, not an error.
+**Verification:** `WebBrowserComponent::areOptionsSupported(options)` is only meaningful on Windows: in 8.0.15 the macOS and Linux implementations return `true` only for `Backend::defaultBackend`, so they report `false` for `webview2` options that work there. Call it under `#if JUCE_WINDOWS` only.
 Source: [Forum: Force WebView2 Backend](https://forum.juce.com/t/how-to-force-webview2-backend/65547)
 
 ### Gotcha 12: NuGet Auto-Install Broken (Windows CI)
@@ -346,24 +363,19 @@ Source: [Forum: JUCE8 Windows WebView2](https://forum.juce.com/t/juce8-windows-w
 
 ## 7. Current Project Status: What's Missing
 
-### Audit Results: 34 of 35 Plugins Missing Windows Config
+### Audit Results: All 49 Plugins Carry the Windows Config
 
-Only **O-AnalogEQ** has the complete cross-platform configuration:
+As of `fbb67255` (2026-11-18), every one of the 49 plugins in `PLUGINS.md` has the complete cross-platform configuration. Each token below was counted with `git grep -l <token>` and deduplicated by plugin directory:
 
-```cmake
-# O-AnalogEQ (CORRECT - the template to follow)
-NEEDS_WEB_BROWSER TRUE
-NEEDS_WEBVIEW2 TRUE
-JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
-```
+| Token | Where | Plugins |
+|-------|-------|---------|
+| `NEEDS_WEB_BROWSER` | `plugins/*/CMakeLists.txt` | 49 |
+| `NEEDS_WEBVIEW2` | `plugins/*/CMakeLists.txt` | 49 |
+| `JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING` | `plugins/*/CMakeLists.txt` | 49 |
+| `withBackend` | `plugins/*/Source/*` | 49 |
+| `withUserDataFolder` | `plugins/*/Source/*` | 49 |
 
-All other 34 plugins have:
-```cmake
-# All other plugins (INCOMPLETE - missing Windows support)
-NEEDS_WEB_BROWSER TRUE
-# MISSING: NEEDS_WEBVIEW2 TRUE
-# MISSING: JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
-```
+The template to follow is still O-AnalogEQ (`plugins/O-AnalogEQ/CMakeLists.txt` and `plugins/O-AnalogEQ/Source/PluginEditor.cpp`, grep `Backend::webview2`). A new plugin needs all five tokens. A token count alone does not prove a call reaches the `Options` the editor uses (Gotcha 11); at the same commit every `withBackend` call sits in a chain or in an `options = options` reassignment.
 
 ### Impact on Windows Builds
 Without these flags, plugins on Windows will:
@@ -409,29 +421,32 @@ MyPluginEditor::MyPluginEditor(MyProcessor& p)
     gainRelay = std::make_unique<juce::WebSliderRelay>("GAIN");
     mixRelay = std::make_unique<juce::WebSliderRelay>("MIX");
 
-    // 2. Create WebView with ALL cross-platform options
-    auto options = juce::WebBrowserComponent::Options{}
-        .withNativeIntegrationEnabled()
-        .withResourceProvider([this](const auto& url) { return getResource(url); })
-        .withKeepPageLoadedWhenBrowserIsHidden()  // FL Studio compat
-        .withOptionsFrom(*gainRelay)
-        .withOptionsFrom(*mixRelay);
-
-    // Windows-specific: set user data folder for plugin context
+    // 2. Create WebView with ALL cross-platform options.
+    //    The WinWebView2 options are ignored off Windows, so no #if is needed around them.
+    const auto webView2DataFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                                        .getChildFile ("Ouaricon")
+                                        .getChildFile ("WebView2")
+                                        .getChildFile ("MyPlugin");
    #if JUCE_WINDOWS
-    options = options.withWinWebView2Options(
-        juce::WebBrowserComponent::Options::WinWebView2{}
-            .withUserDataFolder(
-                juce::File::getSpecialLocation(juce::File::tempDirectory)
-                    .getChildFile("MyPlugin_WebView"))
-            .withStatusBarDisabled()
-            .withBuiltInErrorPageDisabled()
-    );
+    webView2DataFolder.createDirectory();
    #endif
+
+    const auto options = juce::WebBrowserComponent::Options{}
+        .withBackend (juce::WebBrowserComponent::Options::Backend::webview2)  // Windows: without it JUCE builds the IE control
+        .withWinWebView2Options (
+            juce::WebBrowserComponent::Options::WinWebView2{}
+                .withUserDataFolder (webView2DataFolder)                       // hosts deny WebView2's default folder
+                .withStatusBarDisabled()
+                .withBuiltInErrorPageDisabled())
+        .withNativeIntegrationEnabled()
+        .withResourceProvider ([this] (const auto& url) { return getResource (url); })
+        .withKeepPageLoadedWhenBrowserIsHidden()  // FL Studio compat
+        .withOptionsFrom (*gainRelay)
+        .withOptionsFrom (*mixRelay);
 
     webView = std::make_unique<juce::WebBrowserComponent>(options);
 
-    // 3. Create attachments LAST (3 params required in JUCE 8)
+    // 3. Create attachments LAST (undoManager defaults to nullptr in 8.0.15; passing it is explicit)
     gainAttachment = std::make_unique<juce::WebSliderParameterAttachment>(
         *processorRef.parameters.getParameter("GAIN"), *gainRelay, nullptr);
     mixAttachment = std::make_unique<juce::WebSliderParameterAttachment>(
@@ -443,13 +458,16 @@ MyPluginEditor::MyPluginEditor(MyProcessor& p)
 }
 ```
 
+Corrected 2026-11-18: the constructor used to add the `WinWebView2` options under `#if JUCE_WINDOWS` with no `withBackend` call; it now chains `withBackend (...webview2)` and the user data folder into one `Options`, as `plugins/O-AnalogEQ/Source/PluginEditor.cpp` does (grep `Backend::webview2`).
+
 ### Key Points:
 1. **`unique_ptr` for all WebView members** - prevents initialization order issues
 2. **Construction order: Relays -> WebView -> Attachments** - WebView needs relays at construction, attachments need both
-3. **3 parameters for `WebSliderParameterAttachment`** - JUCE 8 requires undoManager param (can be `nullptr`)
+3. **`WebSliderParameterAttachment (parameter, relay, undoManager)`** - in 8.0.15 `undoManager` defaults to `nullptr`, so the third argument is optional; passing `nullptr` is explicit and harmless
 4. **`withKeepPageLoadedWhenBrowserIsHidden()`** - prevents blank page in FL Studio
-5. **Windows `withUserDataFolder()`** - prevents permission issues in plugin hosts
-6. **`withStatusBarDisabled()`** on Windows - removes distracting status bar
+5. **Windows `withBackend (Backend::webview2)`** - without it Windows builds the IE control, ignores the WinWebView2 options and has no resource provider
+6. **Windows `withUserDataFolder()`** - prevents permission issues in plugin hosts
+7. **`withStatusBarDisabled()`** on Windows - removes distracting status bar
 
 ---
 
@@ -517,17 +535,38 @@ When implementing Stage 3 (GUI) for any plugin, the gui-agent MUST:
 
 4. **Include `withKeepPageLoadedWhenBrowserIsHidden()`** in Options
 
-5. **Include Windows-specific `withUserDataFolder()`** using `#if JUCE_WINDOWS`
+5. **Chain `withBackend (Options::Backend::webview2)` and `withWinWebView2Options (WinWebView2{}.withUserDataFolder (...))`** into the same `Options` (§5, §8); no `#if JUCE_WINDOWS` is needed around them
 
 6. **Use ES6 module loading** (`type="module"` on script tags)
 
 7. **Include `check_native_interop.js`** in binary data and resource provider
 
-8. **Use 3-parameter `WebSliderParameterAttachment`** constructor (add `nullptr` for undoManager)
+8. **`WebSliderParameterAttachment`** takes `(parameter, relay, undoManager)`; `undoManager` defaults to `nullptr` in 8.0.15
 
 9. **Use explicit URL mapping** in `getResource()` (never generic loops)
 
 10. **Never hard-code URL schemes** - use `getResourceProviderRoot()` and `getBackendResourceAddress()`
+
+11. **Read [Known traps](#known-traps)** below before wiring native functions, file drop or custom parameter ranges
+
+---
+
+## Known traps
+
+WebView traps that have no hub anchor live here. Each entry gives the symptom, the rule and where the fix ships.
+
+- **Symptom:** every resource lookup misses and the page shows "Frame load interrupted" or "page not found". **Rule:** the `withResourceProvider` callback receives a bare path (`/`, `/index.html`), not a URL, so compare it directly and never strip a scheme from it; the root itself differs per platform (§2), so build URLs with `getResourceProviderRoot()` in C++ and `getBackendResourceAddress()` in JS.
+  **Source:** (memory: `critical_webview_resource_provider_and_schemes`), `plugins/O-Bells/Source/PluginEditor.cpp` (grep `url == "/"`)
+- **Symptom:** a module panel's backend calls do nothing and no error appears (empty tables, dead buttons). **Rule:** pass the ES-module `Juce` namespace (`import * as Juce from './juce/index.js'`) to anything that calls `getNativeFunction`; `window.__JUCE__` is the low-level bridge, has no `getNativeFunction`, and the resulting throw is swallowed by the panel's try/catch.
+  **Source:** (memory: `critical_juce_webview_namespace_vs_postmessage`), `modules/tuning/scala-tuning-engine/js/tuning-panel.js` (grep `new TuningPanel`)
+- **Symptom:** a native-function promise never settles, and a poll that chains its next request off the previous result stops for good (meters freeze, no error). **Rule:** in 8.0.15 completions go through `emitEventIfBrowserIsVisible`, which drops the event while the `WebBrowserComponent`'s own `isVisible()` is false (hiding the editor or its window does not clear that flag; `setVisible (false)` on the web view does). Poll on a fixed interval with an in-flight guard that releases on a deadline; never let UI state depend on one promise resolving.
+  **Source:** (memory: `critical_webview_completion_gated_on_isvisible`), `plugins/O-Octagon/Source/ui/public/js/app.js` (grep `GEOMETRY_GUARD_DEADLINE_MS`)
+- **Symptom:** dropping a file or folder on a macOS editor does nothing; JS `File.path` and `text/uri-list` come back empty and native overlays never see the drag. **Rule:** read the drop through `dataTransfer.items[0].webkitGetAsEntry()`, stream the file contents as standard base64 through native functions into a temp folder, and decode with `juce::Base64::convertFromBase64`, not `MemoryBlock::fromBase64Encoding`.
+  **Source:** (memory: `critical_webview_drag_drop_macos`), `modules/core/webview-drop-streaming/js/webview-drop-streaming.js` (grep `webkitGetAsEntry`)
+- **Symptom:** a knob bound to a parameter with a lambda `NormalisableRange` reads, sets and resets the wrong values in the page. **Rule:** `WebSliderParameterAttachment::sendInitialUpdate` sends `start`, `end` and `skew` but never the remap lambdas, so the JS `SliderState` treats the range as linear; wrap that slider in a page-side adapter that maps through the real curve, and read readouts from `getScaledValue()`.
+  **Source:** (memory: `critical_lambda_normalisable_range_invisible_to_webview_slider_frontend`), `plugins/O-Strata/Source/ui/public/index.html` (grep `TERFREQ_ADAPTER`)
+- **Symptom:** a bench that drives a real WKWebView editor times out on its first frame or reports lag near 1.7 s. **Rule:** a locked macOS screen occludes every window, so WKWebView throttles `requestAnimationFrame` and timers, and `caffeinate` does not unlock the screen; check the lock state before a bench run, wait for an unlocked screen, and void any run whose screen locked mid-run.
+  **Source:** (memory: `pattern_locked_screen_throttles_wkwebview_bench`), `plugins/O-ParametricEQ/.planning/stages/3-gui/execute-3.2/editor-bench/lockstate.swift` (grep `CGSSessionScreenIsLocked`)
 
 ---
 
