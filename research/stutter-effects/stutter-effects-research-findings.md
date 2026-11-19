@@ -1,8 +1,8 @@
 ---
 title: "Stutter Audio Effects Research Findings"
 created: 2026-01-15
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Overview of stutter effect implementation patterns comparing buffer capture and loop, granular engine, and playhead modulation architectures with CPU and latency trade-offs for JUCE plugins."
 domain: dsp
 type: research
@@ -16,6 +16,7 @@ keywords:
   - juce
 stages: [0, 2]
 agents: [dsp, research]
+status: current
 ---
 
 # Stutter Audio Effects - Research Findings
@@ -40,13 +41,12 @@ Stutter effects can be implemented using three primary architectural patterns:
 
 ## Level 1 Findings: Local Knowledge Base
 
-### Existing Implementation: Scatter Plugin
+### Earlier Implementation: Scatter Plugin (no longer in the repo)
 
-Found complete working granular stutter implementation at:
-`plugins/tache_plugins/Scatter/`
+At research time the repo held a complete working granular stutter implementation, the Scatter plugin, under plugins/tache_plugins/Scatter/. As of `dbfa694c` (2026-11-18) it is not in the tree: commit `b7fcc2d7` (2026-07-02) moved it to archive/tache_plugins/, and commit `89b427ed` (2026-07-20) removed it. O-GrainScatter was built on its granular engine (`plugins/O-GrainScatter/NOTES.md`, grep `Scatter plugin`). Read the original files from history:
 
-**Architecture:** `plugins/tache_plugins/Scatter/.ideas/architecture.md`
-**Implementation:** `plugins/tache_plugins/Scatter/Source/PluginProcessor.cpp`
+- **Architecture:** `git show b7fcc2d7^:plugins/tache_plugins/Scatter/.ideas/architecture.md`
+- **Implementation:** `git show b7fcc2d7^:plugins/tache_plugins/Scatter/Source/PluginProcessor.cpp`
 
 #### Key Components Already Implemented
 
@@ -60,7 +60,7 @@ Found complete working granular stutter implementation at:
 | Scale Quantization | Lookup tables | Snap pitch to musical scales |
 | Dry/Wet Mixer | `juce::dsp::DryWetMixer<float>` | Blend control |
 
-#### Core Algorithm (from PluginProcessor.cpp:400-489)
+#### Core Algorithm (condensed from Scatter's `processGrainVoices()`)
 
 ```cpp
 for (auto& grain : grainVoices) {
@@ -294,10 +294,16 @@ Essential for streaming buffer state to UI visualization without blocking audio 
 
 **AudioPlayHead::PositionInfo Usage:**
 ```cpp
-auto posInfo = playHead->getPosition();
-double bpm = posInfo->getBpm().orFallback(120.0);
-double ppq = posInfo->getPpqPosition().orFallback(0.0);
-bool isPlaying = posInfo->getIsPlaying();
+// getPlayHead() can return nullptr and getPosition() an empty Optional: check both
+if (auto* playHead = getPlayHead())
+{
+    if (const auto posInfo = playHead->getPosition())
+    {
+        double bpm = posInfo->getBpm().orFallback(120.0);
+        double ppq = posInfo->getPpqPosition().orFallback(0.0);
+        bool isPlaying = posInfo->getIsPlaying();
+    }
+}
 ```
 
 **Offline Rendering Fallback:**
@@ -334,7 +340,7 @@ float currentMix = mixSmoothed.getNextValue();
 ```
 
 **Latency Reporting:**
-For beat-aligned effects, report lookahead via `setLatencySamples()`. Note: Some hosts only check on plugin load.
+For beat-aligned effects, report lookahead via `setLatencySamples()`, called by the processor itself from `prepareToPlay()` (see [rt-setlatency-outside-processor](../juce8-realtime-safety-traps.md#rt-setlatency-outside-processor)). Note: Some hosts only check on plugin load.
 
 #### CPU Optimization
 
