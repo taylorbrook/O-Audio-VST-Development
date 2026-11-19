@@ -24,7 +24,7 @@ lastUpdated: 2026-11-18
 | FUNC-03 | Synthesized factory kit loaded on instantiation (embedded binary data) | must | pending | stage-2 |
 | FUNC-04 | One-shot playback; note-off ignored | must | pending | stage-2 |
 | FUNC-05 | Pad samples + settings persist in plugin state and restore on reopen | must | pending | stage-2 |
-| FUNC-06 | Missing user file on restore degrades gracefully (marked pad, no crash) | must | pending | stage-2 |
+| FUNC-06 | Restore with absent/corrupt embedded sample data and no original file marks the pad Missing (silent, no crash) | must | pending | stage-2 |
 | FUNC-07 | Choke groups (Off / 1–4) | should | pending | stage-2 |
 
 ### DSP (DSP)
@@ -91,7 +91,8 @@ lastUpdated: 2026-11-18
 - [ ] Save/reopen in the DAW restores every pad's sample and all params
 
 ### FUNC-06: Missing file
-- [ ] Restoring with a moved user file shows the pad as missing and audio stays silent/safe
+- [ ] Restoring a state whose embedded sample data is absent or corrupt *and* whose original path is gone shows the pad as Missing; audio stays silent and safe (harness: strip the `Sample` child and point `origPath` at a nonexistent file)
+- [ ] Restoring with a moved user file whose embedded data is intact still plays from the embedded copy
 
 ### DSP-01: Start offset
 - [ ] Start 50% begins playback at the sample's midpoint (render-harness check)

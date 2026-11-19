@@ -1,7 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
-stage: 0
-status: complete
+stage: 1
+status: in_progress
+gsd_phase: discuss_complete
 last_updated: 2026-11-19
 latest_mockup_version: 1
 mockup_finalized: true
@@ -12,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: invoke_foundation_shell_agent
+next_action: plugin_research_stage_1
 next_stage: 1
 ready_for_implementation: true
 parameter_spec_final: true
@@ -43,6 +44,12 @@ Progress: [##..................] 10%
   - JUCE modules: audio_basics/devices/formats/plugin_client/processors/utils, core, data_structures, dsp, events, graphics, gui_basics, gui_extra
   - Shared modules: webview-drop-streaming 1.0.0, webview-relay-manager 1.0.0, eb-garamond 1.0.0 (preset-manager not used in v1.0)
   - Strategy: phased (Stage 2 ×3, Stage 3 ×3)
+
+## Stage 1 (Foundation) — discuss complete 2026-11-19
+
+- CONTEXT: `plugins/O-simpleDrumMachine/.planning/stages/1-foundation/CONTEXT.md`
+- FUNC-06 reworded in REQUIREMENTS.md (embedded-data-absent + path-gone → Missing; moved file plays from embed). Resolves parameter-spec Flag 1.
+- Stage 1 editor: static v1 UI served from Source/ui, no relays (relays in 3.1).
 
 ## Next Steps
 
