@@ -10,6 +10,13 @@ keywords:
   - real-time
   - audio-plugins
   - onnx
+summary: "How to run neural inference inside a JUCE plugin: direct, background-thread and async-FIFO patterns, real-time rules, training and export, and CMake for RTNeural, ONNX Runtime and anira, including this repo's ANIRA v2.1.0 fetch, ONNX Runtime 1.19.2 and the macOS Contents/Frameworks embedding step."
+stages: [0, 2]
+agents: [dsp, build, research]
+status: current
+plugins: [O-Texture]
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # Machine Learning Integration in JUCE Audio Plugins
 
@@ -377,6 +384,8 @@ private:
 
 The **anira** library provides a production-ready implementation of Pattern C with support for LibTorch, ONNX Runtime, and TensorFlow Lite. It handles thread pool management, latency computation, and real-time safety automatically.
 
+The snippet below uses the anira API at the tag this repo pins (see §4.3). It was type-checked against those headers on 2026-11-18 but not linked or run: no plugin in this repo runs inference through anira (O-Texture fetches it only to provision ONNX Runtime). For a complete JUCE processor, see the `examples/juce-audio-plugin` directory in the anira repository.
+
 ```cpp
 #include <anira/anira.h>
 
@@ -389,25 +398,26 @@ public:
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override
     {
-        inferenceHandler.prepare({samplesPerBlock, sampleRate});
+        inferenceHandler.prepare(anira::HostConfig(
+            static_cast<float>(samplesPerBlock), static_cast<float>(sampleRate)));
         inferenceHandler.set_inference_backend(
             anira::InferenceBackend::ONNX);
-        setLatencySamples(inferenceHandler.getLatency());
+        setLatencySamples(static_cast<int>(inferenceHandler.get_latency()));
     }
 
     void processBlock(juce::AudioBuffer<float>& buffer,
                       juce::MidiBuffer&) override
     {
-        // anira handles all threading internally
-        auto* data = buffer.getWritePointer(0);
-        inferenceHandler.process(data, buffer.getNumSamples());
+        // anira handles all threading internally; it takes a channel array
+        inferenceHandler.process(buffer.getArrayOfWritePointers(),
+                                 static_cast<size_t>(buffer.getNumSamples()));
     }
 
 private:
     anira::InferenceConfig inferenceConfig{
-        {{"model.onnx", anira::InferenceBackend::ONNX}},
-        {{{256, 1, 1}}, {{256, 1}}},  // input/output shapes
-        5.33f                          // max inference time (ms)
+        {{"model.onnx", anira::InferenceBackend::ONNX}},  // model data
+        {{{{1, 1, 256}}, {{1, 1, 256}}}},                   // one input / one output tensor shape
+        5.33f                                              // max inference time (ms)
     };
     anira::PrePostProcessor prePostProcessor{inferenceConfig};
     anira::InferenceHandler inferenceHandler;
@@ -900,10 +910,9 @@ target_link_libraries(MyOnnxPlugin
 
 # --- Platform-specific ONNX Runtime deployment ---
 if(APPLE)
-    # Copy dylib next to plugin bundle
-    set_target_properties(MyOnnxPlugin PROPERTIES
-        INSTALL_RPATH "@loader_path/../Frameworks"
-    )
+    # Per format target (MyOnnxPlugin_VST3, _AU, _Standalone), not the shared
+    # code target: INSTALL_RPATH "@loader_path/../Frameworks" plus a POST_BUILD
+    # copy of the dylib into the bundle's Contents/Frameworks. See section 4.3.
 elseif(WIN32)
     # Copy DLL to output directory
     add_custom_command(TARGET MyOnnxPlugin POST_BUILD
@@ -916,37 +925,38 @@ endif()
 
 **ONNX Runtime deployment challenge:** Since ONNX Runtime is dynamically linked, you must distribute the shared library (`.dylib` / `.dll` / `.so`) alongside your plugin. To avoid conflicts with other plugins that may also bundle ONNX Runtime, consider building ONNX Runtime yourself with a custom library name.
 
+This repo links ONNX Runtime 1.19.2 (`ONNXRUNTIME_VERSION` in `plugins/O-Texture/CMakeLists.txt`, As of `dd74133b` (2026-11-18)) and gets the binary through the ANIRA fetch rather than a vendored `modules/` copy; section 4.3 shows that path.
+
 ### 4.3 anira Integration
 
+This repo fetches ANIRA with FetchContent at `GIT_TAG v2.1.0` in `plugins/O-Texture/CMakeLists.txt` (grep `ONNXRUNTIME_VERSION`; As of `dd74133b` (2026-11-18)). O-Texture fetches ANIRA only to provision ONNX Runtime 1.19.2: ANIRA's per-platform download sets `ANIRA_ONNXRUNTIME_SHARED_LIB_PATH`, the plugin links `libonnxruntime` directly, and inference runs on the plugin's own thread through the raw ONNX Runtime C++ API. anira itself is not linked or embedded. Copy the tag and version from that file, not from this excerpt:
+
 ```cmake
-cmake_minimum_required(VERSION 3.22)
-project(MyAniraPlugin VERSION 1.0.0)
-
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/JUCE)
-
-# Add anira -- select which backends to include
-set(ANIRA_WITH_LIBTORCH OFF CACHE BOOL "" FORCE)
+include(FetchContent)
+FetchContent_Declare(anira
+    GIT_REPOSITORY https://github.com/anira-project/anira.git
+    GIT_TAG v2.1.0)
 set(ANIRA_WITH_ONNXRUNTIME ON CACHE BOOL "" FORCE)
+set(ANIRA_WITH_LIBTORCH OFF CACHE BOOL "" FORCE)
 set(ANIRA_WITH_TFLITE OFF CACHE BOOL "" FORCE)
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/modules/anira)
+FetchContent_MakeAvailable(anira)   # sets ANIRA_ONNXRUNTIME_SHARED_LIB_PATH
 
-juce_add_plugin(MyAniraPlugin
-    COMPANY_NAME "MyCompany"
-    FORMATS VST3 AU Standalone
-    PRODUCT_NAME "My Anira Plugin"
-)
+set(ONNXRUNTIME_VERSION 1.19.2)     # ONNX Runtime, linked directly
+```
 
-target_sources(MyAniraPlugin PRIVATE
-    Source/PluginProcessor.cpp
-)
+To run inference through anira itself (§1.5), link `anira::anira` to the plugin target after `FetchContent_MakeAvailable(anira)`. No plugin in this repo does that.
 
-target_link_libraries(MyAniraPlugin
-    PRIVATE
-        anira::anira
-        juce::juce_audio_utils
-    PUBLIC
-        juce::juce_recommended_config_flags
-)
+**macOS: embed the dylib in every bundle.** A plugin that links ONNX Runtime dynamically must carry the dylib inside its own bundle, or the host fails to load it on a machine without the build tree (memory: `critical_anira_dylib_distribution`; take versions from the pin file, not from that memory). O-Texture does this per format target, inside `foreach(FORMAT VST3 AU Standalone)` in `plugins/O-Texture/CMakeLists.txt` (grep `Embedding ONNX Runtime`):
+
+```cmake
+set_target_properties(${TARGET_NAME} PROPERTIES
+    BUILD_RPATH "" INSTALL_RPATH "@loader_path/../Frameworks" BUILD_WITH_INSTALL_RPATH TRUE)
+add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_DIR:${TARGET_NAME}>/Contents/Frameworks"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ONNXRUNTIME_LIB}"
+            "$<TARGET_BUNDLE_DIR:${TARGET_NAME}>/Contents/Frameworks/"
+    COMMAND ${CMAKE_COMMAND} -E create_symlink "libonnxruntime.${ONNXRUNTIME_VERSION}.dylib"
+            "$<TARGET_BUNDLE_DIR:${TARGET_NAME}>/Contents/Frameworks/libonnxruntime.dylib")
 ```
 
 ### 4.4 Static vs Dynamic Linking Considerations
