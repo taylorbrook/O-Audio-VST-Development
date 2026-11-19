@@ -10,6 +10,13 @@ keywords:
   - decoding
   - spatial-audio
   - hoa
+summary: "HOA3 (ACN / SN3D) to binaural decoding: virtual-speaker and MagLS decoders, SOFA HRTF loading with libmysofa, uniformly partitioned overlap-save (UPOLS) convolution on juce::dsp::FFT, SH-domain head rotation with OSC head tracking, latency reported by the processor with setLatencySamples(), and parametric-biquad and stereo fallbacks. O-simpleAmbisonics ships the MagLS + UPOLS design; O-GrainScatter ships a short direct-form FIR decode."
+stages: [0, 2]
+agents: [dsp, research]
+status: current
+plugins: [O-GrainScatter, O-simpleAmbisonics]
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # Ambisonics-to-Binaural Decoding: Complete Technical Deep Dive
 
@@ -18,6 +25,7 @@ keywords:
 **Ambisonics Order:** 3rd order (HOA3) = 16 channels (ACN/SN3D)
 **Output:** Stereo headphone (binaural)
 **Confidence:** HIGH (peer-reviewed algorithms, production-proven open-source implementations)
+**Shipped:** As of `c97991a0` (2026-11-18), O-GrainScatter 3.6.0 decodes its HOA3 bus with a 128-tap direct-form FIR per channel and ear, generated from a synthetic spherical-head model on a 26-node Lebedev grid: no MagLS, no FFT, no latency (`plugins/O-GrainScatter/Source/dsp/BinauralDecoder.h`, grep `Zero latency`). O-simpleAmbisonics 1.0.2 ships the design this doc recommends: SADIE II KU100 MagLS filters per order, a 64-sample UPOLS partition on `juce::dsp::FFT` and 64 samples of reported latency (`plugins/O-simpleAmbisonics/Source/dsp/BinauralConvolver.h`, grep `GRID-SYNCHRONOUS`). Neither plugin has head tracking or SOFA import.
 
 ---
 
@@ -454,20 +462,22 @@ if (err != MYSOFA_OK || hrtf == nullptr) {
 
 // Retrieve HRIR for a specific direction
 float x = 1.0f, y = 0.0f, z = 0.0f;  // Cartesian: front
-float irLeft[filterLength];
-float irRight[filterLength];
+std::vector<float> irLeft ((size_t) filterLength);   // filterLength is only known at run time
+std::vector<float> irRight ((size_t) filterLength);
 float delayLeft, delayRight;
 
 mysofa_getfilter_float(hrtf, x, y, z,
-                       irLeft, irRight,
+                       irLeft.data(), irRight.data(),
                        &delayLeft, &delayRight);
 
-// irLeft and irRight now contain the HRIR for the nearest measured direction
-// delayLeft and delayRight contain the interaural delay in samples
+// irLeft and irRight now contain the HRIR interpolated for this direction
+// delayLeft and delayRight hold each ear's onset delay from the file's Data.Delay, unscaled
 
 // Cleanup
 mysofa_close(hrtf);
 ```
+
+Corrected 2026-11-18: the two impulse-response buffers were variable-length arrays, which are not C++ (MSVC rejects them), and the comments said the call returns the nearest measured direction and the delays in samples. In the libmysofa copy vendored with SAF (`plugins/O-Orbit/libs/SAF/framework/modules/saf_sofa_reader/libmysofa/mysofa.c`, grep `mysofa_getfilter_float_advanced`), the float call interpolates between neighbouring measurements and copies the stored delays out unscaled, while `mysofa_getfilter_short` multiplies the same values by the sampling rate before returning them. The unit of the float call's delays is therefore whatever the file stores, and this doc does not establish it [UNVERIFIED]. The snippet was compiled against the prototypes in that `mysofa.h`; it was not run, because there is no SOFA file in the repo.
 
 **Integration with CMake:**
 ```cmake
@@ -760,16 +770,21 @@ The 16-to-2 channel topology of ambisonics-to-binaural decoding does not map cle
 
 ```cpp
 // JUCE FFT usage for manual UPOLS
-juce::dsp::FFT fft(/* order = */ std::log2(2 * blockSize));  // e.g., order=9 for 512-point FFT
+juce::dsp::FFT fft(/* order = */ juce::roundToInt (std::log2 (2 * blockSize)));  // e.g., order=9 for 512-point FFT
+
+// fftBuffer holds 2 * fft.getSize() floats (twice the 2B samples it transforms)
 
 // Forward FFT (real input -> complex output)
-// Input: 2B real samples in fftBuffer (interleaved as [re, im, re, im, ...])
-// juce::dsp::FFT expects interleaved complex, so pack real data appropriately
+// Input: the 2B real samples, contiguous, in the FIRST HALF of fftBuffer
+// Output: the spectrum, interleaved as [re, im, re, im, ...]
 fft.performRealOnlyForwardTransform(fftBuffer.data());
 
-// Inverse FFT
+// Inverse FFT: reads bins 0 .. getSize() / 2 (interleaved) and leaves the real
+// samples, contiguous and already scaled by 1 / getSize(), in the first half
 fft.performRealOnlyInverseTransform(fftBuffer.data());
 ```
+
+Corrected 2026-11-18: the comments said the real input goes in interleaved with imaginary slots. In JUCE 8.0.15 `FFT::performRealOnlyForwardTransform` takes the samples contiguously in the first half of a `2 * getSize()` buffer, and `FFT::performRealOnlyInverseTransform` returns them the same way (`modules/juce_dsp/frequency/juce_FFT.h`); the order is now an explicit `int`. Compiled against JUCE 8.0.15.
 
 ---
 
@@ -961,13 +976,15 @@ private:
         // or the precomputed Ry90 decomposition
         // See: Ivanic & Ruedenberg (1996) "Rotation Matrices for Real
         //      Spherical Harmonics. Direct Determination by Recursion"
-        // Implementation detail omitted for brevity -- use SAF library
-        // function saf_sh_rotation() or implement recurrence
+        // Implementation detail omitted for brevity -- use SAF's
+        // getSHrotMtxReal() (saf_sh.h) or implement the recurrence
     }
 };
 ```
 
-**Note on higher-order rotation:** Computing rotation sub-matrices for orders 2+ is mathematically involved. The recommended approach for production code is to use the **Spatial Audio Framework (SAF)** library's `rotateAxisCoeffs()` function, or the recursion method from Ivanic and Ruedenberg (1996). The IEM plugin suite also provides open-source implementations of SH rotation.
+**Note on higher-order rotation:** Computing rotation sub-matrices for orders 2+ is mathematically involved. The recommended approach for production code is to use the **Spatial Audio Framework (SAF)** library's `getSHrotMtxReal()` function, or the recursion method from Ivanic and Ruedenberg (1996). The IEM plugin suite also provides open-source implementations of SH rotation.
+
+Corrected 2026-11-18: this note and the comment above named `saf_sh_rotation()` and `rotateAxisCoeffs()`. SAF has no `saf_sh_rotation()`; its real SH rotation matrix comes from `getSHrotMtxReal()`, and `rotateAxisCoeffsReal()` only rotates axis-symmetric coefficients (`plugins/O-Orbit/libs/SAF/framework/modules/saf_sh/saf_sh.h`, the SAF v1.3.4 submodule). The suite ships its own third-order rotator built from the Ivanic and Ruedenberg recursion: `plugins/O-simpleAmbisonics/Source/dsp/ShRotator.h` (grep `Ivanic`).
 
 ### 5.5 Real-Time Head Tracking Integration
 
@@ -1109,7 +1126,12 @@ public:
     static constexpr int NUM_EARS = 2;
     static constexpr int NUM_FILTERS = NUM_AMBI_CHANNELS * NUM_EARS;  // 32
 
+    void prepareToPlay(double sampleRate, int samplesPerBlock);   // host thread (§6.3)
+    void processBlock(juce::AudioBuffer<float>& buffer);           // audio thread (§6.4)
+
 private:
+    void loadAndComputeDecodingFilters(double sampleRate);
+
     // Intermediate HOA3 buffer: 16 channels x blockSize samples
     juce::AudioBuffer<float> ambiBuffer;
 
@@ -1129,12 +1151,20 @@ private:
     std::array<std::vector<std::complex<float>>, NUM_AMBI_CHANNELS> inputSpectra;
 
     // 32 filter spectra (16 channels x 2 ears)
-    std::array<std::vector<std::complex<float>>, NUM_FILTERS> filterSpectraLeft;   // [16][fftSize]
-    std::array<std::vector<std::complex<float>>, NUM_FILTERS> filterSpectraRight;  // [16][fftSize]
+    std::array<std::vector<std::complex<float>>, NUM_AMBI_CHANNELS> filterSpectraLeft;   // [16][fftSize / 2 + 1]
+    std::array<std::vector<std::complex<float>>, NUM_AMBI_CHANNELS> filterSpectraRight;  // [16][fftSize / 2 + 1]
 
     // Accumulation buffers for left and right ears
     std::vector<std::complex<float>> accumLeft;
     std::vector<std::complex<float>> accumRight;
+
+    // FFT work buffers, 2 * fftSize floats each, sized in prepareToPlay (no allocation in processBlock)
+    std::vector<float> fftScratch, outScratchLeft, outScratchRight;
+
+    // Time-domain decoding filters from MagLS (§2.4), and the HRTF they came from
+    std::array<std::vector<float>, NUM_AMBI_CHANNELS> decodingFilterLeft, decodingFilterRight;
+    juce::String sofaFilePath;
+    bool headTrackingEnabled = false;
 
     // FFT engine
     std::unique_ptr<juce::dsp::FFT> fft;
@@ -1171,10 +1201,19 @@ void BinauralAmbisonicsDecoder::prepareToPlay(double sampleRate, int samplesPerB
     {
         prevInputBlocks[n].resize(blockSize, 0.0f);
         inputSpectra[n].resize(fftSize, {0.0f, 0.0f});
+
+        // Bins 0 .. fftSize / 2, silent until a filter loads (processBlock reads them either way)
+        filterSpectraLeft[n].assign(fftSize / 2 + 1, {0.0f, 0.0f});
+        filterSpectraRight[n].assign(fftSize / 2 + 1, {0.0f, 0.0f});
     }
 
     accumLeft.resize(fftSize, {0.0f, 0.0f});
     accumRight.resize(fftSize, {0.0f, 0.0f});
+
+    // juce::dsp::FFT works in place on 2 * fftSize floats
+    fftScratch.assign(fftSize * 2, 0.0f);
+    outScratchLeft.assign(fftSize * 2, 0.0f);
+    outScratchRight.assign(fftSize * 2, 0.0f);
 
     // Load HRTF and compute MagLS decoding filters
     loadAndComputeDecodingFilters(sampleRate);
@@ -1196,11 +1235,11 @@ void BinauralAmbisonicsDecoder::loadAndComputeDecodingFilters(double sampleRate)
     // 3. Run MagLS algorithm to compute 32 decoding filters
     // (see Section 2.4 pseudocode)
 
-    // 4. FFT the decoding filters and store
+    // 4. FFT the decoding filters and store bins 0 .. fftSize / 2
     for (int n = 0; n < NUM_AMBI_CHANNELS; ++n)
     {
-        // Zero-pad filter to fftSize, then FFT
-        std::vector<float> paddedFilter(fftSize, 0.0f);
+        // Zero-pad filter to fftSize; the transform needs 2 * fftSize floats of room
+        std::vector<float> paddedFilter(fftSize * 2, 0.0f);
         std::copy(decodingFilterLeft[n].begin(),
                   decodingFilterLeft[n].end(),
                   paddedFilter.begin());
@@ -1233,12 +1272,16 @@ void BinauralAmbisonicsDecoder::loadAndComputeDecodingFilters(double sampleRate)
 }
 ```
 
+Corrected 2026-11-18: `paddedFilter` had `fftSize` floats, but `performRealOnlyForwardTransform` writes `2 * fftSize` (`modules/juce_dsp/frequency/juce_FFT.h`), so every filter transform wrote past the vector; the filter spectra were never sized before they were written; and the FFT work buffers that §6.4 now uses are sized here, off the audio thread. Compiled against JUCE 8.0.15 with the libmysofa calls stubbed; the filter load and spectra were checked through §6.4's impulse test below.
+
 ### 6.4 processBlock Implementation
 
 ```cpp
 void BinauralAmbisonicsDecoder::processBlock(juce::AudioBuffer<float>& buffer)
 {
-    int numSamples = buffer.getNumSamples();
+    // This form convolves the host block itself, so every block must be exactly blockSize samples (§6.5)
+    jassert (buffer.getNumSamples() == blockSize);
+    const int numSamples = juce::jmin (buffer.getNumSamples(), blockSize);
 
     // ---- Step 1: Fill ambiBuffer from grain engine ----
     // (Grain engine writes directly into ambiBuffer during grain synthesis)
@@ -1272,25 +1315,30 @@ void BinauralAmbisonicsDecoder::processBlock(juce::AudioBuffer<float>& buffer)
     std::fill(accumLeft.begin(), accumLeft.end(), std::complex<float>{0.0f, 0.0f});
     std::fill(accumRight.begin(), accumRight.end(), std::complex<float>{0.0f, 0.0f});
 
+    // The inverse transform reads bins 0 .. fftSize / 2 only
+    const int numBins = fftSize / 2 + 1;
+
     for (int n = 0; n < NUM_AMBI_CHANNELS; ++n)
     {
-        // 3a. Input packing: [prev_block | current_block] -> 2B samples
-        std::vector<float> fftBuffer(fftSize * 2, 0.0f);  // interleaved real/imag for JUCE FFT
+        // 3a. Input packing: [prev_block | current_block] -> 2B real samples, contiguous,
+        //     in the first half of a 2 * fftSize work buffer (sized in prepareToPlay)
+        float* fftBuffer = fftScratch.data();
+        std::fill(fftScratch.begin(), fftScratch.end(), 0.0f);
         for (int s = 0; s < blockSize; ++s)
         {
-            fftBuffer[s * 2] = prevInputBlocks[n][s];                    // previous block
-            fftBuffer[(s + blockSize) * 2] = ambiBuffer.getSample(n, s); // current block
+            fftBuffer[s] = prevInputBlocks[n][s];                    // previous block
+            fftBuffer[s + blockSize] = ambiBuffer.getSample(n, s);   // current block
         }
 
         // Save current block for next iteration
         for (int s = 0; s < blockSize; ++s)
             prevInputBlocks[n][s] = ambiBuffer.getSample(n, s);
 
-        // 3b. Forward FFT
-        fft->performRealOnlyForwardTransform(fftBuffer.data());
+        // 3b. Forward FFT: the spectrum comes back interleaved [re, im, re, im, ...]
+        fft->performRealOnlyForwardTransform(fftBuffer);
 
         // 3c. Complex multiply-accumulate with left and right ear filters
-        for (int k = 0; k < fftSize; ++k)
+        for (int k = 0; k < numBins; ++k)
         {
             std::complex<float> X(fftBuffer[k * 2], fftBuffer[k * 2 + 1]);
 
@@ -1299,46 +1347,57 @@ void BinauralAmbisonicsDecoder::processBlock(juce::AudioBuffer<float>& buffer)
         }
     }
 
-    // 3d. Inverse FFT for left ear
-    std::vector<float> outBufferLeft(fftSize * 2, 0.0f);
-    for (int k = 0; k < fftSize; ++k)
+    // 3d. Inverse FFT for left ear (bins in interleaved; real samples out, contiguous, scaled by 1 / fftSize)
+    for (int k = 0; k < numBins; ++k)
     {
-        outBufferLeft[k * 2]     = accumLeft[k].real();
-        outBufferLeft[k * 2 + 1] = accumLeft[k].imag();
+        outScratchLeft[k * 2]     = accumLeft[k].real();
+        outScratchLeft[k * 2 + 1] = accumLeft[k].imag();
     }
-    fft->performRealOnlyInverseTransform(outBufferLeft.data());
+    fft->performRealOnlyInverseTransform(outScratchLeft.data());
 
     // 3e. Inverse FFT for right ear
-    std::vector<float> outBufferRight(fftSize * 2, 0.0f);
-    for (int k = 0; k < fftSize; ++k)
+    for (int k = 0; k < numBins; ++k)
     {
-        outBufferRight[k * 2]     = accumRight[k].real();
-        outBufferRight[k * 2 + 1] = accumRight[k].imag();
+        outScratchRight[k * 2]     = accumRight[k].real();
+        outScratchRight[k * 2 + 1] = accumRight[k].imag();
     }
-    fft->performRealOnlyInverseTransform(outBufferRight.data());
+    fft->performRealOnlyInverseTransform(outScratchRight.data());
 
     // 3f. Output packing: take last B samples (overlap-save)
     auto* leftOut  = buffer.getWritePointer(0);
     auto* rightOut = buffer.getWritePointer(1);
     for (int s = 0; s < numSamples; ++s)
     {
-        leftOut[s]  = outBufferLeft[(s + blockSize) * 2];   // skip first B samples
-        rightOut[s] = outBufferRight[(s + blockSize) * 2];
+        leftOut[s]  = outScratchLeft[s + blockSize];   // skip first B samples
+        rightOut[s] = outScratchRight[s + blockSize];
     }
 }
 ```
 
+Corrected 2026-11-18: the block was packed for an FFT that takes interleaved complex input. JUCE 8.0.15's real-only transforms take and return real samples contiguously in the first half of a `2 * fftSize` buffer (`modules/juce_dsp/frequency/juce_FFT.h`), so the old packing transformed a signal with zeros between its samples and read every second output sample. The multiply-accumulate and the inverse now cover bins 0 to `fftSize / 2`, which is all the inverse reads. The work buffers were `std::vector`s created on every call, 18 heap allocations per block on the audio thread; they are now members sized in `prepareToPlay()`. A host block that is not exactly `blockSize` samples is asserted and clamped, because this form cannot handle one (§6.5). The decoder was compiled against JUCE 8.0.15 and run: with a one-tap left filter and a 5-sample-delay right filter, an impulse at sample 10 comes out at sample 10 and 15, so this form adds no latency; with random 200-tap filters on all 16 channels and both ears, eight 256-sample blocks match direct convolution to 1.4e-6.
+
 ### 6.5 Latency Reporting
 
-The UPOLS convolution adds exactly `blockSize` samples of latency (due to the overlap-save buffering). This must be reported to the DAW:
+§6.4 convolves the host block itself, which works only while every host block holds exactly `blockSize` samples, and hosts do not promise that. A plugin therefore runs the convolver on a fixed partition of `blockSize` samples: it collects the input sample by sample, convolves each partition once it is complete and plays the result during the next one. That adds exactly `blockSize` samples of latency (one partition). O-simpleAmbisonics does this with a 64-sample partition and reports 64 samples (`plugins/O-simpleAmbisonics/Source/dsp/BinauralConvolver.h`, grep `GRID-SYNCHRONOUS`). The decoder is a helper class, so it only returns the value; the processor reports it to the DAW:
 
+> **Corrected 2026-11-18** — the decoder declared its own `getLatencySamples()`, which hides the non-virtual JUCE 8 member, so the host never saw the value. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
 ```cpp
-int getLatencySamples() const
+// In BinauralAmbisonicsDecoder: one partition, for the fixed-partition form described above
+int getConvolutionLatency() const noexcept { return blockSize; }
+
+// In the plugin's processor
+class BinauralGranularProcessor : public juce::AudioProcessor
 {
-    // Convolution latency = blockSize samples
-    // Additional latency from filter partitioning if K > 1
-    return blockSize;  // For K=1 (filter fits in one partition)
-}
+public:
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override
+    {
+        decoder.prepareToPlay (sampleRate, samplesPerBlock);
+        setLatencySamples (decoder.getConvolutionLatency());   // the host reads getLatencySamples()
+    }
+
+private:
+    BinauralAmbisonicsDecoder decoder;
+};
 ```
 
 For multi-partition filters (K > 1), the latency is still `blockSize` samples because UPOLS processes all partitions within the current block using a delay line.
@@ -1398,6 +1457,8 @@ void processBlock(...)
 }
 ```
 
+Limitation (2026-11-18): this swap is safe for one reload at a time only. After a swap the old buffer becomes the inactive one, and a second reload that starts while the audio thread is still inside a block that loaded the old pointer writes into the buffer being read. The background thread has to know the audio thread has finished with a buffer (for example by waiting for a block counter the audio thread advances) before it reuses it.
+
 ---
 
 ## 7. Alternatives to Full Convolution
@@ -1417,7 +1478,7 @@ where P = number of parallel sections (typically 6-12 per ear per direction)
 - **Simple interpolation:** Smoothly interpolate biquad coefficients between directions
 - **Tiny memory footprint:** ~60-120 coefficients per direction vs. 256-512 HRIR samples
 - **No FFT required:** Time-domain IIR processing, no block latency
-- **JUCE support:** `juce::dsp::IIR::Filter` provides ready-made biquad implementation
+- **JUCE support:** `juce::dsp::IIR::Filter` provides ready-made biquad implementation. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 
 **Disadvantages:**
 - **Reduced accuracy:** Parametric model approximates the HRTF, losing fine detail
@@ -1440,17 +1501,29 @@ struct ParametricHRTF
     BiquadCoeffs sections[NUM_SECTIONS];
     float itdSamples;  // interaural time delay
 };
+```
 
+> **Corrected 2026-11-18** — the 256 biquads were default-constructed (first-order) and never given coefficients, so the first assignment would re-size their state on the audio thread; each section is now seeded before `prepare()`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
+```cpp
 class ParametricBinauralRenderer
 {
-    // For each ambisonics channel, store left/right parametric HRTFs
-    std::array<ParametricHRTF, 16> leftEarFilters;
-    std::array<ParametricHRTF, 16> rightEarFilters;
+public:
+    static constexpr int B = 256;  // block size of this sketch
 
-    // 16 channels * 2 ears * 8 sections = 256 biquad filter instances
-    juce::dsp::IIR::Filter<float> biquads[16][2][8];
+    // Host thread: seed real second-order coefficients before prepare(), so no section changes order later
+    void prepare(const juce::dsp::ProcessSpec& spec)
+    {
+        for (int ch = 0; ch < 16; ++ch)
+            for (int ear = 0; ear < 2; ++ear)
+                for (int sec = 0; sec < 8; ++sec)
+                {
+                    const auto& c = (ear == 0 ? leftEarFilters : rightEarFilters)[ch].sections[sec];
+                    *biquads[ch][ear][sec].coefficients = std::array<float, 6> { c.b0, c.b1, c.b2, 1.0f, c.a1, c.a2 };
+                    biquads[ch][ear][sec].prepare(spec);
+                }
+    }
 
-    void processBlock(const float ambiInput[16][B], float stereoOut[2][B])
+    void processBlock(const float* const* ambiInput, float* const* stereoOut)   // 16 inputs, 2 outputs, B samples each
     {
         std::fill_n(stereoOut[0], B, 0.0f);
         std::fill_n(stereoOut[1], B, 0.0f);
@@ -1461,19 +1534,27 @@ class ParametricBinauralRenderer
             {
                 for (int sec = 0; sec < 8; ++sec)
                 {
-                    // Process input through this biquad section
-                    float sectionOut[B];
-                    biquads[ch][ear][sec].process(ambiInput[ch], sectionOut, B);
-
-                    // Accumulate to output
+                    // Process input through this biquad section and accumulate to output
+                    auto& biquad = biquads[ch][ear][sec];
                     for (int s = 0; s < B; ++s)
-                        stereoOut[ear][s] += sectionOut[s];
+                        stereoOut[ear][s] += biquad.processSample(ambiInput[ch][s]);
                 }
             }
         }
     }
+
+private:
+    // For each ambisonics channel, store left/right parametric HRTFs
+    std::array<ParametricHRTF, 16> leftEarFilters;
+    std::array<ParametricHRTF, 16> rightEarFilters;
+
+    // 16 channels * 2 ears * 8 sections = 256 biquad filter instances;
+    // prepare() above seeds real second-order coefficients before prepare() on each one
+    juce::dsp::IIR::Filter<float> biquads[16][2][8];
 };
 ```
+
+Corrected 2026-11-18: `IIR::Filter` has no `process (const float*, float*, int)` member in JUCE 8.0.15 (`modules/juce_dsp/processors/juce_IIRFilter.h` declares `process` for a `ProcessContext` and `processSample`), and the arrays were sized with a `B` that was never declared, so the class did not compile. Each section now runs `processSample` inside the accumulate loop, and `B` is a named constant. The class was compiled against JUCE 8.0.15 and run: every section reports order 2 after `prepare()`, and stays order 2 after a block.
 
 **CPU comparison:**
 ```
@@ -1525,7 +1606,7 @@ When binaural processing is too expensive (e.g., on very low-powered devices or 
 
 ```cpp
 // Simple stereo panning from ambisonics (use only W, Y, and X channels)
-void ambiToStereoSimple(const float ambiInput[16][B], float stereoOut[2][B], int B)
+void ambiToStereoSimple(const float* const* ambiInput, float* const* stereoOut, int B)   // 16 in, 2 out
 {
     const float* w = ambiInput[0];   // ACN0: omnidirectional
     const float* y = ambiInput[1];   // ACN1: left-right axis
@@ -1549,7 +1630,7 @@ A more sophisticated stereo downmix can incorporate the Z (up-down) channel for 
 
 ```cpp
 // Enhanced stereo downmix using more ambisonics channels
-void ambiToStereoEnhanced(const float ambiInput[16][B], float stereoOut[2][B], int B)
+void ambiToStereoEnhanced(const float* const* ambiInput, float* const* stereoOut, int B)   // 16 in, 2 out
 {
     const float* w = ambiInput[0];   // W
     const float* y = ambiInput[1];   // Y (left-right)
@@ -1569,6 +1650,8 @@ void ambiToStereoEnhanced(const float ambiInput[16][B], float stereoOut[2][B], i
     }
 }
 ```
+
+Corrected 2026-11-18: both functions declared their parameters as `float [16][B]` with `B` named only after them, which C++ does not accept; they now take arrays of channel pointers, as `juce::AudioBuffer::getArrayOfReadPointers()` and `getArrayOfWritePointers()` provide. Both compiled with clang against the JUCE 8.0.15 harness (they call no JUCE API).
 
 ---
 
@@ -1616,7 +1699,7 @@ void ambiToStereoEnhanced(const float ambiInput[16][B], float stereoOut[2][B], i
 
 17. **libspatialaudio** -- Videolabs. C++ ambisonics encoding/decoding and binaural rendering. LGPLv2.1. [GitHub](https://github.com/videolabs/libspatialaudio)
 
-18. **JUCE dsp::Convolution** -- JUCE Framework. [API Reference](https://docs.juce.com/master/classdsp_1_1Convolution.html)
+18. **JUCE dsp::Convolution** -- JUCE Framework. Read the header of the pinned version, `modules/juce_dsp/frequency/juce_Convolution.h` (JUCE 8.0.15, `.github/juce-version.txt`); the docs site serves a newer major version.
 
 ### Spherical Harmonics and Rotation
 
