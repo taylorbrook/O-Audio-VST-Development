@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-28-PLAN.md
-last_updated: "2026-11-19T17:55:24.231Z"
+stopped_at: Completed 29-29-PLAN.md
+last_updated: "2026-11-19T18:30:59.308Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 29 execution started
-state_head: f42db38d0a762a6dbc110aafd30c52b8e58b7147
+state_head: 2f2e7f6b472787f3351b8028491a8b59416f5348
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 52
-  completed_plans: 50
+  completed_plans: 51
   percent: 38
 ---
 
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 ## Current Position
 
-Phase: 29 (Correction Pass by Cluster) — READY TO EXECUTE
-Plan: 28 of 28
+Phase: 29 (Correction Pass by Cluster) — EXECUTING
+Plan: 30 of 30
 Status: Ready to execute
 Last activity: 2026-11-19 — Phase 29 execution started
 
@@ -150,6 +150,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P26 | 3 min | 3 tasks | 2 files |
 | Phase 29 P27 | 7min | 2 tasks | 1 files |
 | Phase 29 P28 | 4 min | 2 tasks | 2 files |
+| Phase 29 P29 | 13 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -297,6 +298,7 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-27: binaural UPOLS single-partition decoder cuts and asserts filters longer than blockSize + 1 taps (K-partition form of §4.2 for longer); FFT sized to nextPowerOfTwo (2 * blockSize)
 - [Phase 29]: 29 review: 8 findings fixed in 29-25..27; WR-01..03, IN-01..08, IN-11 deferred to Phase 33, 29-REVIEW-DISPOSITION.md open: 0
 - [Phase 29]: 29-28: no resource-index commit; full rescan leaves .claude/resource-index.json byte-identical to HEAD (gap plans changed no frontmatter)
+- [Phase 29]: 29-29: GWR-06 attribution is JUCE 8.0.11 (CHANGE_LIST only); GWR-04 fixed in both 9.1 and 14.1 classes
 
 ### Pending Todos
 
@@ -409,8 +411,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T07:37:17.405Z
-Stopped at: Completed 29-28-PLAN.md
+Last session: 2026-11-19T18:30:59.135Z
+Stopped at: Completed 29-29-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
