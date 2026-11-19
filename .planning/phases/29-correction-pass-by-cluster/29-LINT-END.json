@@ -1,0 +1,1156 @@
+{
+  "counts": {
+    "age-stale": {
+      "matched": 10,
+      "reported": 10,
+      "suppressed": 0
+    },
+    "banner-mismatch": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "coeffs-make-rt": {
+      "matched": 2,
+      "reported": 0,
+      "suppressed": 2
+    },
+    "dep-version-mismatch": {
+      "matched": 2,
+      "reported": 0,
+      "suppressed": 2
+    },
+    "drywet-default-ctor": {
+      "matched": 1,
+      "reported": 0,
+      "suppressed": 1
+    },
+    "iir-default-ctor": {
+      "matched": 23,
+      "reported": 21,
+      "suppressed": 2
+    },
+    "juce-version-stale": {
+      "matched": 20,
+      "reported": 20,
+      "suppressed": 0
+    },
+    "latency-int-cast": {
+      "matched": 1,
+      "reported": 0,
+      "suppressed": 1
+    },
+    "latency-override": {
+      "matched": 1,
+      "reported": 0,
+      "suppressed": 1
+    },
+    "memory-path-cited": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "memory-slug-missing": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "never-verified": {
+      "matched": 26,
+      "reported": 26,
+      "suppressed": 0
+    },
+    "oversampler-no-chunk": {
+      "matched": 19,
+      "reported": 17,
+      "suppressed": 2
+    },
+    "repo-path-missing": {
+      "matched": 1,
+      "reported": 0,
+      "suppressed": 1
+    },
+    "setlatency-outside-processor": {
+      "matched": 26,
+      "reported": 20,
+      "suppressed": 6
+    },
+    "stock-synthesiser": {
+      "matched": 2,
+      "reported": 0,
+      "suppressed": 2
+    },
+    "superseded-target-missing": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "suppression-malformed": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "suppression-missing-reason": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "suppression-unknown-rule": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    },
+    "suppression-unused": {
+      "matched": 0,
+      "reported": 0,
+      "suppressed": 0
+    }
+  },
+  "documents": 104,
+  "findings": [
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-07 is 284 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/2d-scatter-plot-concatenative-synthesis.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/2d-scatter-plot-concatenative-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Bowed-research-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Bowed-research-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 431,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 445,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 642,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 298,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 368,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 464,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/O-Contrabass-body-acoustics.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Contrabass-drone-and-subharmonics.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Contrabass-drone-and-subharmonics.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Contrabass-research-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Contrabass-research-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Formant-deep-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Formant-deep-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/O-Reed-research-synthesis.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/O-Reed-research-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1395,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/ambisonics-binaural-decoding-deep-dive.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1481,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/ambisonics-binaural-decoding-deep-dive.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1553,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/ambisonics-binaural-decoding-deep-dive.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1557,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/ambisonics-binaural-decoding-deep-dive.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 995,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/bass-synthesis.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1007,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/bass-synthesis.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 1050,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/bass-synthesis.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/bow-string-friction-models.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/concatenative-synthesis-comprehensive.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/concatenative-synthesis-plugin-briefs.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 423,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1110,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1224,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1225,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1355,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/delay-effects-comprehensive-guide.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 813,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/detuning-pitch-thickening.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 658,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 854,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 893,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1232,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1274,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/dynamics-processing-compression-limiting.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 308,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/fft-processing-best-practices.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 627,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/fft-processing-best-practices.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 76,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 103,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 109,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/flute-waveguide-juce8-implementation.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.9 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 152,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 242,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/fm-phase-modulation-synthesis-o-simplefm.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 986,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/freeze-spectral-freeze-effects.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1066,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/freeze-spectral-freeze-effects.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 810,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/generative-audio-algorithms-reference.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/generative-plugins-research-synthesis.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/generative-plugins-research-synthesis.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/granular-synthesis-2026-update.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/i18n-zh-hans-localization.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 33,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 70,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 120,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 161,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 179,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 246,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 258,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 376,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/juce8-realtime-safety-traps.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/logic-pro-multichannel-octaphonic-dbap.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 950,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/mallet-percussion-physical-modeling.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 357,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 629,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 741,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 979,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/microtonality-implementation-juce.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 311,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/ml-integration-juce-plugins.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 405,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/ml-integration-juce-plugins.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/ml-plugin-briefs.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/o-tapestop-continuous-mode.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/o-texture-custom-vae-architecture.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 43,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1006,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/parametric-eq-filter-design.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1244,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 1267,
+      "memory": "pattern_oversampler_overruns_on_oversized_host_block",
+      "message": "Oversampling is prepared for a maximum block size; a larger host block overruns its buffers; process the host block in chunks of at most the prepared size (jmin loop) (caveat nearby)",
+      "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
+      "rule": "oversampler-no-chunk",
+      "severity": "info"
+    },
+    {
+      "line": 1293,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/physical-modeling-commercial-analog-modeling-ml-approaches.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/reed-physical-modeling-dsp.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/reed-physical-modeling-dsp.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/reverb-comprehensive-research.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/reverb-comprehensive-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/saf-juce-integration-guide.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 546,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/saf-juce-integration-guide.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/spatial-audio-per-grain-spatialization.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 765,
+      "memory": "critical_iir_filter_default_ctor_is_first_order",
+      "message": "a default-constructed IIR::Filter is first-order (juce_IIRFilter.h:323); the first biquad assignment changes the order and reset() mallocs on the audio thread; seed real second-order coefficients before prepare() (caveat nearby)",
+      "path": "research/spatial-audio-per-grain-spatialization.md",
+      "rule": "iir-default-ctor",
+      "severity": "info"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/spatial-granular-synthesis-research.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/spatial-plugin-briefs.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 553,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 931,
+      "memory": null,
+      "message": "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay() (caveat nearby)",
+      "path": "research/spectral-sequencer-research.md",
+      "rule": "setlatency-outside-processor",
+      "severity": "info"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/spectral-toolbox-synopses.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/spectral-toolbox-synopses.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/spectral-transient-shaper-research.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/spectral-transient-shaper-research.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/stutter-effects/path-a-granular-stutter-engine.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/stutter-effects/path-a-granular-stutter-engine.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/stutter-effects/path-b-beat-repeater.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/stutter-effects/path-b-beat-repeater.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 4,
+      "memory": null,
+      "message": "last_verified 2026-02-06 is 285 days old (threshold 180); re-verify and restamp with verify-freshness.py",
+      "path": "research/stutter-effects/path-c-playhead-modulator.md",
+      "rule": "age-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 5,
+      "memory": null,
+      "message": "juce_version 8.0.4 differs from the JUCE pin 8.0.15 (.github/juce-version.txt)",
+      "path": "research/stutter-effects/path-c-playhead-modulator.md",
+      "rule": "juce-version-stale",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/voice-synthesis-realism.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/wavetable-synthesis-3d-geometry.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/wavetable-synthesis-o-intonationpad.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    },
+    {
+      "line": 1,
+      "memory": null,
+      "message": "never verified (last_verified missing, juce_version missing); verify against the JUCE pin and stamp with verify-freshness.py (D-11)",
+      "path": "research/wavetable-synthesis-o-prism.md",
+      "rule": "never-verified",
+      "severity": "warn"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "infos": 58,
+    "juce_pin": "8.0.15",
+    "memory_dir": "present",
+    "pins_unresolved": 0,
+    "suppressed": 20,
+    "warnings": 56
+  },
+  "suppressed": [
+    {
+      "line": 462,
+      "path": "research/O-Contrabass-bass-waveguide-stability.md",
+      "reason": "pseudocode for the processor's own prepareToPlay(), an AudioProcessor member, as shipped in plugins/O-Contrabass/Source/PluginProcessor.cpp; the enclosing-class check cannot see a class here (27 WR-01 false warn); std::ceil rounds, never truncates",
+      "rule": "setlatency-outside-processor"
+    },
+    {
+      "line": 385,
+      "path": "research/dsp-click-prevention-debugging.md",
+      "reason": "prepareToPlay() override is an AudioProcessor member, so setLatencySamples() is called on the processor; the enclosing-class check reads an earlier helper class (27 WR-01 false warn)",
+      "rule": "setlatency-outside-processor"
+    },
+    {
+      "line": 643,
+      "path": "research/fft-artifact-prevention.md",
+      "reason": "prepareToPlay() and updateLatency() are AudioProcessor members here; the enclosing-class check reads the earlier LowLatencyFFT helper (27 WR-01 false warn)",
+      "rule": "setlatency-outside-processor"
+    },
+    {
+      "line": 652,
+      "path": "research/fft-artifact-prevention.md",
+      "reason": "prepareToPlay() and updateLatency() are AudioProcessor members here; the enclosing-class check reads the earlier LowLatencyFFT helper (27 WR-01 false warn)",
+      "rule": "setlatency-outside-processor"
+    },
+    {
+      "line": 68,
+      "path": "research/framework-updates-2026-07.md",
+      "reason": "historical record: v2.0.3 was the O-Texture ANIRA pin in July 2026; today's pin is in As Built (27 IN-01)",
+      "rule": "dep-version-mismatch"
+    },
+    {
+      "line": 85,
+      "path": "research/framework-updates-2026-07.md",
+      "reason": "historical record: 1.26.0 is the ORT version coupled to the latest ANIRA tag in July 2026, not an ANIRA pin (27 IN-01 false positive)",
+      "rule": "dep-version-mismatch"
+    },
+    {
+      "line": 156,
+      "path": "research/framework-updates-2026-07.md",
+      "reason": "historical record: this file was renamed to note-expression-juce-8.0.9.patch in 7306ca72 (git log --diff-filter=R); see As Built",
+      "rule": "repo-path-missing"
+    },
+    {
+      "line": 239,
+      "path": "research/granular-synthesis-state-of-the-art.md",
+      "reason": "the prose argues against the stock JUCE voice class for grains; it does not recommend it",
+      "rule": "stock-synthesiser"
+    },
+    {
+      "line": 58,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "latency-override"
+    },
+    {
+      "line": 101,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "setlatency-outside-processor"
+    },
+    {
+      "line": 161,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "latency-int-cast"
+    },
+    {
+      "line": 228,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "oversampler-no-chunk"
+    },
+    {
+      "line": 304,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "drywet-default-ctor"
+    },
+    {
+      "line": 362,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "iir-default-ctor"
+    },
+    {
+      "line": 427,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "coeffs-make-rt"
+    },
+    {
+      "line": 450,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "the entry's compiled Right snippet: prepare() assigns second-order ArrayCoefficients before filter.prepare(), so the member is seeded",
+      "rule": "iir-default-ctor"
+    },
+    {
+      "line": 456,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "the entry's Verified against prose cites the allocating maker as JUCE source evidence; it is not code to follow",
+      "rule": "coeffs-make-rt"
+    },
+    {
+      "line": 487,
+      "path": "research/juce8-realtime-safety-traps.md",
+      "reason": "quoted anti-pattern",
+      "rule": "stock-synthesiser"
+    },
+    {
+      "line": 1050,
+      "path": "research/saf-juce-integration-guide.md",
+      "reason": "setLatencySamples is called inside the processor's own prepareToPlay override, which is where the hub's Right form reports latency",
+      "rule": "setlatency-outside-processor"
+    },
+    {
+      "line": 76,
+      "path": "research/wavetable-synthesis-3d-geometry.md",
+      "reason": "quotes the third-party Terrain plugin's author and describes its code; this doc's own design (7.2) uses a per-oscillator halfband decimator, not juce::dsp::Oversampling",
+      "rule": "oversampler-no-chunk"
+    }
+  ],
+  "version": 1
+}
