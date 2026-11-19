@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-09-PLAN.md
-last_updated: "2026-11-19T00:54:41.910Z"
+stopped_at: Completed 29-10-PLAN.md
+last_updated: "2026-11-19T01:05:11.698Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 430345fb4a51b0a65fd213673b57c7253782ad06
+state_head: 99724fb789ce491809e6a5c7743cc4c14260b26a
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 31
+  completed_plans: 32
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 10 of 24
+Plan: 11 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -131,6 +131,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P07 | 16min | 3 tasks | 7 files |
 | Phase 29 P08 | 8 min | 3 tasks | 5 files |
 | Phase 29 P09 | 11 min | 3 tasks | 6 files |
+| Phase 29 P10 | 9 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -235,6 +236,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-09: bass-synthesis §12.2 adopts the hub's two-channel 2x oversampler; the original {1, 2} was one channel at 4x for a stereo buffer
 - [Phase 29]: 29-09: commercial-doc latency fence wrapped in an AudioProcessor subclass instead of suppressing the setlatency-outside-processor false warn
 - [Phase 29]: 29-09: FM plan doc stays unstamped (as-built-noted); its juce_version 8.0.9 row is historical, the other three cluster-2b docs are stamped
+- [Phase 29]: 29-10: 3d-geometry 8.0.14 hit kept historical with a continuation note (pinned 8.0.15 WinWebView2 still has no browser-arguments setter); Terrain oversampler quote suppressed, not corrected
+- [Phase 29]: 29-10: O-IntonationPad per-block ADSR setParameters() with no releasing guard, and its stock synthesiser, recorded as open /improve defects (no plugin edits)
 
 ### Pending Todos
 
@@ -347,8 +350,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T00:54:41.744Z
-Stopped at: Completed 29-09-PLAN.md
+Last session: 2026-11-19T01:05:11.526Z
+Stopped at: Completed 29-10-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
