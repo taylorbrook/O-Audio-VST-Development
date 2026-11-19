@@ -1,0 +1,6 @@
+path	line_8f348be1	col	type	match	class	action
+research/circuit-modeling-fundamentals.md	5	16	juce-version-frontmatter	8.0.4	current claim	stamped 8.0.15 by verify-freshness.py after the P5 claim-check (as of 2026-11-18)
+research/glitch-effects/README.md	5	16	juce-version-frontmatter	8.0.14	historical	kept: the README is as-built-noted and was not claim-checked, so juce_version records the version it was last verified against (D-14)
+research/glitch-effects/degradation-dsp-deep-dive.md	5	16	juce-version-frontmatter	8.0.14	current claim	stamped 8.0.15 by verify-freshness.py after the P5 claim-check (as of 2026-11-18)
+research/glitch-effects/multi-effect-sequencer-reuse-audit.md	5	16	juce-version-frontmatter	8.0.14	historical	kept: the doc is historical and was not stamped, so juce_version records the version it was last verified against (D-14)
+research/glitch-effects/spectral-glitch-datamosh.md	5	16	juce-version-frontmatter	8.0.14	current claim	stamped 8.0.15 by verify-freshness.py after the P5 claim-check (as of 2026-11-18)
