@@ -18,9 +18,14 @@ keywords:
   - o-tapestop
 stages: [0, 2]
 agents: [dsp, research]
+plugins: [O-Polystutter, O-ReverseDelay, O-Freeze, O-Tapestop]
+status: historical
+stale_reason: "A record of the 2026-08-14 O-Polystutter v1.12.4 reuse audit; its line references are pinned to that version, O-Polystutter is now 1.19.1 after a 1.17.0 DSP rewrite, and O-Glitch was never built."
 ---
 
 # Multi-Effect Glitch Sequencer — Suite Reuse Audit
+
+> **Status: Historical** — A record of the 2026-08-14 O-Polystutter v1.12.4 reuse audit; its line references are pinned to that version, O-Polystutter is now 1.19.1 after a 1.17.0 DSP rewrite, and O-Glitch was never built. See [As built](#as-built).
 
 Level 3 deliverable (2026-08-14). Line references are against O-Polystutter v1.12.4. Bottom line: **the suite already contains ~60% of a multi-effect glitch sequencer.**
 
@@ -100,3 +105,17 @@ Level 3 deliverable (2026-08-14). Line references are against O-Polystutter v1.1
 - `plugins/O-ReverseDelay/Source/dsp/{CaptureBuffer,ReverseGrain,GrainScheduler,WindowLut}.h`
 - `plugins/O-Freeze/Source/PluginProcessor.h:67`
 - Tape-start resync (for O-Tapestop): Signalsmith fall-behind → accelerate → crossfade-skip (KVR t=538470); x² deceleration curve for stop.
+
+## As Built
+
+Verified 2026-11-18 at `3ac8f460`.
+
+Do not follow the line numbers in §1 and §3: they point at O-Polystutter 1.12.4. Use the grep tokens below.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| O-Glitch (§3 architecture) | never built | n/a | none as of 2026-11-18 | n/a | n/a |
+| O-Polystutter (the audited code) | changed | 1.19.1, installed, not published (newest tag `O-Polystutter-v1.15.0`) | 1.17.0 replaced `TriggerRouter` with `TriggerScheduler`, split lane rendering at each trigger's sample and moved randomness to a counter-based RNG | `plugins/O-Polystutter/Source/DSP/TriggerScheduler.h` (grep `class TriggerScheduler`) | none |
+| `lane{N}_filter` no-op (§1 warnings) | fixed | 1.13.0 | the per-lane filter now sweeps a low-pass or high-pass on the repeat output | `plugins/O-Polystutter/Source/DSP/RepeatLane.h` (grep `void setFilter`) | none |
+| O-ReverseDelay `WindowLut.h` (§2) | moved | grain-engine 1.1.0 | the window LUT now lives in the shared grain-engine module, which O-ReverseDelay includes; `CaptureBuffer.h`, `ReverseGrain.h` and `GrainScheduler.h` are still in the plugin | `modules/synthesis/grain-engine/cpp/WindowLut.h` (grep `WindowLut`) | none |
+| Standalone O-Tapestop (§2, Key reference files) | shipped | 1.0.0; now 1.7.3, installed, not published (newest tag `O-Tapestop-v1.7.1`) | reduced copies of O-ReverseDelay's `CaptureBuffer.h` and `WindowLut.h` plus its own varispeed voice, not the grain engine; the Signalsmith resync shipped | `plugins/O-Tapestop/Source/dsp/CaptureBuffer.h` (grep `O-ReverseDelay`) | none |
