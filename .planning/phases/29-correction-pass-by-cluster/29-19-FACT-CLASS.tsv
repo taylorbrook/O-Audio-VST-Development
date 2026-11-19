@@ -1,0 +1,5 @@
+path	line_8f348be1	col	type	match	class	action
+research/microtonality-commercial-performance.md	5	16	juce-version-frontmatter	8.0.4	historical	kept: snapshot doc, not stamped; staleness rules exempt snapshot docs
+research/microtonality-comprehensive-database.md	5	16	juce-version-frontmatter	8.0.4	historical	kept: superseded doc, not claim-checked or stamped (P6, D-14); staleness rules exempt superseded docs
+research/microtonality-implementation-juce.md	5	16	juce-version-frontmatter	8.0.4	historical	kept: as-built-noted doc, not stamped; its corrected fences were compiled against 8.0.15 but the full body was not claim-checked (D-14)
+research/microtonality-theory-formats.md	5	16	juce-version-frontmatter	8.0.4	current claim	fixed: restamped to 8.0.15 by verify-freshness.py after the bounded claim-check (no JUCE-calling fence, no repo path, version or module claim in the body; D-11)
