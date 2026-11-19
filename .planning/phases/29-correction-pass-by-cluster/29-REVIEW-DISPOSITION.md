@@ -1,6 +1,7 @@
 ---
 phase: 29
 review: 29-REVIEW.md
+gap_review: 29-GAPS-REVIEW.md
 titles: json
 findings:
   - id: WR-01
@@ -83,8 +84,52 @@ findings:
     severity: info
     disposition: deferred
     title: "`UpdateChecker` notification logic"
+  - id: GWR-01
+    severity: warning
+    disposition: fixed
+    title: "`TapeDelay` bounds the channel against the filter arrays but not against the delay line's prepared channel count"
+  - id: GWR-02
+    severity: warning
+    disposition: fixed
+    title: "`BinauralAmbisonicsDecoder::prepareToPlay` has no lower bound on the block size; a zero block defeats the new FFT sizing and the new tap clamp"
+  - id: GWR-03
+    severity: warning
+    disposition: deferred
+    title: "The filter load now truncates over-long HRTF filters silently in Release, and the doc's own recommended configuration triggers it"
+  - id: GWR-04
+    severity: warning
+    disposition: fixed
+    title: "`LookAheadCompressor::prepare` does not clear the ring, so a second `prepare()` replays stale audio"
+  - id: GWR-05
+    severity: warning
+    disposition: fixed
+    title: "`BinauralAmbisonicsDecoder::prepareToPlay` does not clear the overlap-save history on a second prepare"
+  - id: GWR-06
+    severity: warning
+    disposition: fixed
+    title: "The new source lines say \"JUCE 8.0.15 moved it out of `juce_audio_processors`\"; the move predates 8.0.15"
+  - id: GWR-07
+    severity: warning
+    disposition: deferred
+    title: "The vocoder's carrier setters reallocate the vectors `process()` iterates, with no thread contract (predates the gap plan, same class)"
+  - id: GIN-01
+    severity: info
+    disposition: deferred
+    title: "The new `TapeDelay::process()` never uses the class's `DryWetMixer` and has no denormal guard"
+  - id: GIN-02
+    severity: info
+    disposition: deferred
+    title: "`advanceModulation()` uses `M_PI`, which MSVC does not define by default"
+  - id: GIN-03
+    severity: info
+    disposition: deferred
+    title: "As Built row: \"ports the same steal policy\" is not exact for sustain-pedal notes"
+  - id: GIN-04
+    severity: info
+    disposition: deferred
+    title: "After the fix, the doc's two look-ahead snippets disagree on what 0 ms means"
 open: 0
-total: 20
+total: 31
 recorded: 2026-11-19T04:29:15.694Z
 ---
 
@@ -112,7 +157,19 @@ recorded: 2026-11-19T04:29:15.694Z
 | IN-09 | info | fixed | 29-25 25def2b6 (LookAheadCompressor keeps at least one slot via jmax(1, ...); h25 check.sh look PASS on HEAD 25def2b6: 0 ms gives look-ahead 1, impulse at 1; 5 ms unchanged at 240; base exit 133) |
 | IN-10 | info | fixed | 29-27 5352cda7 (binaural filter load bounded to blockSize + 1 taps per ear and asserted; h27 check.sh taps PASS on HEAD 5352cda7: exact, cut, empty, and 1029 taps ASan clean; base ASan heap-buffer-overflow) |
 | IN-11 | info | deferred | Phase 33 (or /gsd-code-review 29 --fix sooner): UpdateChecker notification logic in licensing-distribution.md needs a design rework (semantic-version compare, instance-owned notification through a SafePointer or WeakReference, bounded read), not a local guard; the doc is outside the five gap docs. Accepted residual against truth G until then |
+| GWR-01 | warning | fixed | 29-29 916a09d3 (TapeDelay bounds processSample() and process() by preparedChannels; h29 check.sh tape-mono PASS on HEAD 2f2e7f6b: mono prepare with a 2-channel buffer exit 0, ch 1 max abs(out-in) 0, stereo checksum equal to base, 3 channels prepared processSample(2, 0.5) gives 0.5; base exit 133) |
+| GWR-02 | warning | fixed | 29-29 2f2e7f6b (block size clamped to jmax(1, samplesPerBlock) in 6.3 and jmax(1, blockSize) in 4.6; h29 check.sh bin-zero and fft46-zero PASS on HEAD 2f2e7f6b: prepareToPlay(48000, 0) gives block 1, FFT 2, exit 0, max err 4.08e-8 against direct convolution; 4.6 block 0 gives getSize 2; base exit 138) |
+| GWR-03 | warning | deferred | Phase 33: documented limit, not a false statement: the 6.3 note already says the single-partition form needs filters of at most blockSize + 1 taps, and the clamp prevents the overrun; making the Release truncation observable (a truncation flag) and the 6.5 partition-length sentence are design additions |
+| GWR-04 | warning | fixed | 29-29 315e8ac9 (LookAheadCompressor 9.1 ring assigned, sized and cleared, on every prepare; the 14.1 CustomCompressor sibling fixed in the same commit, its ring empty at 0 ms; h29 check.sh look-reprep and cc-reprep PASS on HEAD 2f2e7f6b: 240 zeros after re-prepare, max abs 0, 0 ms after 5 ms impulse at 0; base stale 0.5 and 0.00999999978, 0 ms delay 240. Class residual not named by the review: resize-in-prepare in the delay guide CircularDelayBuffer, DualBufferReverseDelay, SingleBufferReverseDelay and the dynamics RMSDetector, Phase 33) |
+| GWR-05 | warning | fixed | 29-29 2f2e7f6b (prevInputBlocks assigned on every prepareToPlay; h29 check.sh bin-reprep PASS on HEAD 2f2e7f6b: silent block after re-prepare 256 to 256 and 256 to 480 max abs 0; base 4.136 and 6.6e-7. Same class residual as GWR-04, Phase 33) |
+| GWR-06 | warning | fixed | 29-29 102f7d5a, 198a515b (three Sources lines attribute juce_audio_processors_headless to JUCE 8.0.11, the ~/JUCE/CHANGE_LIST.md Version 8.0.11 entry; 0 lines in research/ carry the 8.0.15 move claim, base 3; test 76636742 GWR-06 PASS with negative controls on the pre-fix blobs 102f7d5a^ and 198a515b^) |
+| GWR-07 | warning | deferred | Phase 33: inherited design gap in the vocoder carrier setters (no thread contract, allocation on reassignment); needs a stated threading model for three setters (reserve in prepare, clamp to capacity), not a local guard; the WR-06 bound holds on the documented single-thread path |
+| GIN-01 | info | deferred | Phase 33: TapeDelay process() returns the wet signal with no denormal guard; adding the dry / wet mix and denormal scope (or a "wet only, caller mixes" comment) is a consistency change |
+| GIN-02 | info | deferred | Phase 33: M_PI in advanceModulation() (moved, not written, by the WR-05 fix); replace with juce::MathConstants<float>::twoPi in a snippet-portability sweep; the macOS compile is proven, MSVC is not |
+| GIN-03 | info | deferred | Phase 33: As Built wording "ports the same steal policy" is inexact for pedal-sustained notes; reword with the review's text. The VoiceAllocator.h header-comment contradiction it notes belongs to the O-GranulatorInstrument backlog |
+| GIN-04 | info | deferred | Phase 33: 9.1 and 14.1 give 0 ms look-ahead different contracts (one sample vs bypass); pick one. Both are safe; the GWR-04 fix kept the 14.1 bypass contract |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
 Re-running the gate keeps every row it can. A row the current review no longer reports is kept and its Source cell flagged, so a finding does not leave this record silently. ONE exception: when a finding id is REUSED by a different finding, the earlier decision cannot keep a row — the id is taken — and it is dropped. A RECORDED decision (anything but `open`) is named on the console when that happens; a row still at `open` is replaced silently, because `open` records no decision to lose.
+Rows with GWR- / GIN- ids come from 29-GAPS-REVIEW.md (`gap_review`), and test-phase29-corrections.sh asserts all 31 ids, so a regeneration that drops them turns the test red (the GSD ledger regenerator parses only CR / BL / WR / IN ids).
