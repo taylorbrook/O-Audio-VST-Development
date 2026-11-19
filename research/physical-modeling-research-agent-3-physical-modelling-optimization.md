@@ -1,8 +1,8 @@
 ---
 title: "Physical Modelling Synthesis: Performance Optimization and Production Guide"
 created: 2026-01-09
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Practical guide to CPU optimization, SIMD vectorization, algorithm complexity analysis, and hybrid approaches for physical modelling synthesis in real-time audio plugins."
 domain: dsp
 type: guide
@@ -17,6 +17,7 @@ keywords:
   - benchmarks
 stages: [2]
 agents: [dsp]
+status: current
 ---
 
 # Physical Modelling Synthesis: Performance Optimization and Production Guide
@@ -123,6 +124,8 @@ Physical models often require internal oversampling:
 
 **Recommendation**: Use 2x-4x internal oversampling for non-linear PM elements, with efficient polyphase filters.
 
+With JUCE's oversampler, process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk)).
+
 ---
 
 ## 2. Algorithm Complexity Analysis
@@ -170,6 +173,8 @@ Parameter interpolation:                5-10%
 ---
 
 ## 3. Commercial Physical Modelling Analysis
+
+Company, product and CPU details as of 2026-01 (the research date); not refreshed.
 
 ### 3.1 Modartt Pianoteq
 
@@ -946,6 +951,8 @@ public:
 
     float read(float delaySamples) {
         float readPos = writeIndex - delaySamples;
+        if (readPos < 0.0f)
+            readPos += (float) buffer.size();  // wrap before splitting into index + fraction
         int index0 = ((int)readPos) & sizeMask;
         int index1 = (index0 + 1) & sizeMask;
         float frac = readPos - (int)readPos;
@@ -953,6 +960,8 @@ public:
     }
 };
 ```
+
+Corrected 2026-11-18: `read()` now wraps a negative read position before splitting it into index and fraction. Without the wrap, `(int)` truncates toward zero, the fraction goes negative and every read whose delay exceeds the write index extrapolates instead of interpolating.
 
 ### A.2 Lookup Table for Saturation
 
