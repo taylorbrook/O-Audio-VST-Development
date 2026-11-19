@@ -1,7 +1,7 @@
 ---
 title: "O-Reed: Acoustic Properties of Reed Wind Instruments"
 created: 2026-04-04
-juce_version: "8.0.4"
+juce_version: "8.0.15"
 summary: "Comprehensive acoustic reference for reed wind instrument physical modeling. Covers single reed, double reed, free reed, and non-western instruments with bore dimensions, reed parameters, harmonic behavior, extended techniques, and material effects."
 domain: dsp
 type: research
@@ -25,6 +25,9 @@ keywords:
   - extended-techniques
 stages: [0]
 agents: [research, dsp]
+plugins: [O-Reed]
+status: current
+last_verified: 2026-11-18
 ---
 
 # O-Reed: Acoustic Properties of Reed Wind Instruments
@@ -779,6 +782,8 @@ These four domains fully determine the instrument's character. "Material" is a u
 ---
 
 ## 10. Implications for O-Reed Engine Design
+
+As of 2026-11-18 this is the pre-build requirement list, not a description of what shipped: O-Reed 1.7.1 has a 2-segment bore, one lumped tone-hole junction, no free-reed regime and a Dual Bore drone (the §7.3 workaround). See the [O-Reed As Built](O-Reed-research-synthesis.md#as-built).
 
 ### 10.1 Core Model Requirements
 
