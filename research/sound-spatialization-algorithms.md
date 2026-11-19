@@ -10,6 +10,13 @@ keywords:
   - binaural
   - hrtf
   - panning-algorithms
+  - dbap
+summary: "Overview of spatialization techniques for plugins: stereo pan laws and widening, ITD / ILD, HRTF binaural, ambisonics encoding and decoding, VBAP, DBAP for irregular speaker arrays (2011 revised equations), distance and air absorption, room simulation, and the open-source libraries."
+stages: [0, 2]
+agents: [research, dsp]
+status: current
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # Sound Spatialization Algorithms for Audio Plugin Development
 
@@ -536,6 +543,14 @@ Basic VBAP creates point-like sources (only 2-3 speakers active). To create wide
 **When to use VBAP:** Known speaker layout, point-like sources, low CPU budget.
 **When to use Ambisonics:** Scene rotation needed, format-agnostic workflow, binaural output, diffuse sound fields.
 
+### 4.5 DBAP for Irregular Speaker Arrays
+
+VBAP reduces every speaker to a unit direction vector around a central listener, so it discards speaker distance. On an irregular array (a concert hall, an installation, an audience spread through the room) it needs per-speaker gain and delay compensation and still assumes a sweet spot. Distance-Based Amplitude Panning (DBAP; Lossius, Baltazar and de la Hogue, ICMC 2009) makes no assumption about the layout or the listener position: each speaker's gain falls with its distance `d_i` from the virtual source, `v_i = k · w_i / d_i^a`, with `a = R / (20 · log10 2)` for a rolloff `R` in dB per doubling of distance, per-speaker weights `w_i`, a spatial-blur radius `r_s` added inside `d_i`, and `k` chosen so that `Σ v_i² = 1`.
+
+Use the revised paper dated 2011-04-14: it corrects equations 3-6 and 9-10, and copies of the 2009 original with the errors still circulate. Source: https://jamoma.org/publications/attachments/icmc2009-dbap-rev1.pdf, as cited by [logic-pro-multichannel-octaphonic-dbap](logic-pro-multichannel-octaphonic-dbap.md) §5 (researched 2026-08-10); not re-fetched on 2026-11-18 [UNVERIFIED].
+
+Shipped: O-Octagon implements DBAP against the 2011 revised equations, with rolloff, blur, convex-hull projection for sources outside the rig and per-speaker weights (`plugins/O-Octagon/Source/DSP/DbapSolver.h`, grep `2011-04-14`; memory: `pattern_dbap_not_vbap_for_irregular_arrays`). The shipped parameter ranges are in the As Built table of logic-pro-multichannel-octaphonic-dbap.
+
 ---
 
 ## 5. Distance Modeling
@@ -799,6 +814,7 @@ Output: L_ear, R_ear (binaural) or speaker_feeds
 | HOA Ambisonics (3rd order) | Complex | Moderate | Any | Yes | High-quality spatial scenes |
 | VBAP (2D) | Moderate | Low | Multi-speaker | No | Multi-speaker installations |
 | VBAP (3D) | Moderate | Low | Multi-speaker | Yes | Immersive speaker setups |
+| DBAP (§4.5) | Simple-Mod | Low | Multi-speaker | Optional (3D distance) | Irregular arrays, no sweet spot |
 | Distance modeling | Simple-Mod | Low | Any | N/A | Depth/distance perception |
 | ISM early reflections | Moderate | Moderate | Any | Yes | Room simulation |
 
