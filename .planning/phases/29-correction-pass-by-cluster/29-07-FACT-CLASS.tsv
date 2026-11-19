@@ -1,0 +1,5 @@
+path	line_8f348be1	col	type	match	class	action
+research/stutter-effects/path-a-granular-stutter-engine.md	5	16	juce-version-frontmatter	8.0.4	historical	kept: the doc is as-built-noted and was not stamped, so juce_version records the version it was last verified against (D-14)
+research/stutter-effects/path-b-beat-repeater.md	5	16	juce-version-frontmatter	8.0.4	historical	kept: the doc is as-built-noted and was not stamped, so juce_version records the version it was last verified against (D-14)
+research/stutter-effects/path-c-playhead-modulator.md	5	16	juce-version-frontmatter	8.0.4	historical	kept: the doc is as-built-noted and was not stamped, so juce_version records the version it was last verified against (D-14)
+research/stutter-effects/stutter-effects-research-findings.md	5	16	juce-version-frontmatter	8.0.4	current claim	stamped 8.0.15 by verify-freshness.py after the P5 claim-check (as of 2026-11-18)
