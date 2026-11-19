@@ -191,9 +191,9 @@ public:
     void prepare(double sampleRate, float windowMs)
     {
         int windowSamples = static_cast<int>(0.001f * windowMs * sampleRate);
-        buffer.resize(windowSamples, 0.0f);
+        buffer.assign((size_t) juce::jmax(1, windowSamples), 0.0f);   // size AND clear: prepare() can run more than once
         writeIndex = 0;
-        sum = 0.0f;
+        sum = 0.0;
     }
 
     float process(float input)
@@ -203,15 +203,17 @@ public:
         buffer[writeIndex] = squared;
         sum += squared;
         writeIndex = (writeIndex + 1) % (int)buffer.size();
-        return std::sqrt(sum / (float)buffer.size());
+        return (float) std::sqrt(juce::jmax(0.0, sum) / (double)buffer.size());   // the running sum's rounding residue can fall below 0
     }
 
 private:
     std::vector<float> buffer;
     int writeIndex = 0;
-    float sum = 0.0f;
+    double sum = 0.0;   // a float running sum drifts by its rounding residue
 };
 ```
+
+Corrected 2026-11-19: `prepare()` resized the window, which keeps the previous run's squared samples, while it reset the running sum to 0, so after a second `prepare()` (a sample-rate change, an offline bounce) the sum subtracted samples it had never added, went negative whenever the new input was quieter, and the square root returned NaN for the rest of the detector's life. A window under one sample left the buffer empty. The float running sum also kept a rounding residue after loud input, which on digital silence left it below 0 (NaN) or above 0 (silence read about -55 dB). `prepare()` now assigns the window, which sizes and clears it to at least one sample, and the sum is a `double` clamped at 0. Compiled against JUCE 8.0.15 and run: prepared at 48 kHz with a 50 ms window, fed 5000 samples of 0.5, prepared again and fed 20000 samples of 0.25, the detector returns no NaN and ends at 0.25 (the old class returned NaN on all 20000); 200 fresh detectors, each fed one second of seeded noise and then 100 ms of zeros, read NaN in none of the runs and at most 1.79e-8 (-155 dB) on the silence (the old class read NaN in 109 of the 200 runs and up to 0.00175, -55.2 dB, in the others); and a 0 ms window holds one sample and returns 0.5 for an input of 0.5 (the old class indexed an empty buffer, which the hardened standard library trapped).
 
 ### 2.3 True Peak Detection (ITU-R BS.1770)
 
@@ -294,6 +296,7 @@ public:
     void prepare(double sampleRate, float smoothingMs = 5.0f)
     {
         coeff = std::exp(-1.0f / (0.001f * smoothingMs * (float)sampleRate));
+        smoothedGain = 1.0f;   // no stale gain reduction across a second prepare()
     }
 
     float process(float targetGain)
@@ -307,6 +310,8 @@ private:
     float smoothedGain = 1.0f;
 };
 ```
+
+Corrected 2026-11-19: `prepare()` set only the coefficient and kept the smoothed gain, so the first milliseconds after a second `prepare()` carried the previous run's gain reduction; it now resets the gain to unity. Compiled against JUCE 8.0.15 and run: after one second at a target of 0.25 and a second `prepare()` at 48 kHz, the first output for a unity target is 1 (the old class returned 0.253).
 
 ---
 
@@ -1137,6 +1142,8 @@ private:
 ```
 
 Corrected 2026-11-19: `prepare()` resized the look-ahead ring, which keeps the old samples, so a second `prepare()` played the previous run's last samples out first; and turning look-ahead back to 0 ms left the old ring in place, so the audio stayed delayed. `prepare()` now always assigns the ring: empty at 0 ms, sized and cleared otherwise. Compiled against JUCE 8.0.15 and run with stub detectors and smoother (unity gain at the test level): after 1000 samples of 0.01 and a second 5 ms prepare at 48 kHz, the first 240 outputs for silent input are 0 (the old class returned 0.01); after a 5 ms run and a 0 ms prepare an impulse comes out at sample 0 (the old class delayed it by 240); and a fresh 5 ms prepare still delays it by 240.
+
+Corrected 2026-11-19: the note above measured the ring with stub detectors and smoother, which cannot show the state the real ones kept across a second `prepare()` (§2.2, §3.2). With the real `PeakDetector`, `RMSDetector` and `GainSmoother` and RMS detection on, a compressor prepared at 48 kHz, fed 5000 samples of 0.5, prepared again and fed 20000 samples of 0.25 returned the input unreduced (0.249998) with 0 dB of gain reduction, because its detector read NaN, which the decibel conversion maps to its -100 dB floor; a fresh compressor gives 0.125745 and -5.97 dB. Compiled against JUCE 8.0.15 and run with those classes as corrected: the re-prepared compressor now matches a fresh one sample for sample (largest difference 0) with RMS and with peak detection, at 0 and 5 ms look-ahead (the old classes differed by 0.08 to 0.22 over 20000 samples of noise); a single `prepare()` gives output bit-identical to the old classes with peak detection and within 2.24e-7 with RMS detection.
 
 ### 14.2 Gain Reduction Metering
 
