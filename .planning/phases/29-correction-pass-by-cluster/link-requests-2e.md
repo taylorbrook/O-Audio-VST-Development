@@ -1,0 +1,8 @@
+# Link requests — cluster 2e (plan 29-12)
+
+Cross-cluster See-also links and links to docs that do not exist yet, filed for Phase 33 (D-43).
+
+1. From `research/reed-physical-modeling-dsp.md` § As Built (intro paragraph) · target `research/O-Reed-research-synthesis.md#as-built` (plan 29-11) · link text "O-Reed As Built" · reason: the intro names the synthesis doc as the home of the plugin-level As Built, but it is owned by another cluster, so the name is plain text · owner Phase 33.
+2. From `research/reed-physical-modeling-dsp.md` §1 Reed Excitation Models · target `research/O-Reed-acoustic-properties-reed-instruments.md` (plan 29-11) · link text "reed acoustics reference" · reason: the acoustic reference (bore dimensions, reed parameters per instrument) is the measured-data companion to this DSP doc; neither links the other · owner Phase 33.
+3. From `research/reed-physical-modeling-dsp.md` §1.3 Double Reed Models · target a double-reed / O-Bassoon technique doc, **not yet scoped** · link text "double-reed modal synthesis (O-Bassoon)" · reason: the plan expected a Phase 31 double-reed doc, but Phase 31 (DSP-01..DSP-09) names no double-reed or O-Bassoon doc, and O-Bassoon (a modal mode-bank synth) has no research doc. File only if Phase 31-33 creates one; otherwise drop · owner Phase 33.
+4. From `research/flute-physical-modeling-synthesis.md` Appendix A · target `research/flute-waveguide-juce8-implementation.md#as-built` (plan 29-08) · link text "O-Wind As Built" · reason: the new dated pre-build line states what O-Wind 1.22.2 shipped; the implementation doc's As Built is its per-component home · owner Phase 33.
