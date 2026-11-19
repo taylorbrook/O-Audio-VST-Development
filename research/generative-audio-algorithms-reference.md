@@ -1,8 +1,8 @@
 ---
 title: "Generative Audio Algorithms Technical Reference"
 created: 2026-01-25
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Technical deep-dive into algorithmic techniques for generative audio plugins, covering Markov chains, L-systems, cellular automata, Euclidean rhythms, stochastic granular synthesis, chaos systems, advanced LFO variations, and JUCE implementation considerations."
 domain: dsp
 type: research
@@ -17,6 +17,7 @@ keywords:
   - algorithmic-composition
 stages: [0, 2]
 agents: [dsp, research]
+status: current
 ---
 
 # Generative Audio Algorithms: Technical Reference
@@ -806,7 +807,7 @@ class StochasticGranulator {
 - Use `AudioBuffer` for grain source material
 - Implement grain pool with fixed-size array
 - Process in `processBlock()` with sample-accurate scheduling
-- Consider `juce::dsp::Oversampling` for pitch-shifted grains
+- Consider `juce::dsp::Oversampling` for pitch-shifted grains. It is prepared for a maximum block size, so process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk)). In this repo pitched-up grains read through the grain-engine band-limited reader instead (`modules/synthesis/grain-engine/cpp/BandlimitedReader.h`)
 
 **Existing Examples:**
 - [Ross Bencina's implementation paper](https://docslib.org/doc/4055665/implementing-real-time-granular-synthesis-ross-bencina-draft-of-31st-august-2001)
@@ -1047,14 +1048,20 @@ Recent research uses optimal transport for perceptually smooth morphing by findi
 ```cpp
 // Using juce::dsp::FFT
 juce::dsp::FFT fft(10);  // 2^10 = 1024 size
-std::vector<std::complex<float>> fftDataA(1024), fftDataB(1024), output(1024);
+// Real-only transforms work in place on 2 * size floats; size these in prepareToPlay()
+std::vector<float> fftDataA(2 * 1024), fftDataB(2 * 1024), output(2 * 1024);
+using Complex = std::complex<float>;
 
-// In processBlock
+// In processBlock (the first 1024 floats of A and B hold the input frames)
 fft.performRealOnlyForwardTransform(fftDataA.data());
 fft.performRealOnlyForwardTransform(fftDataB.data());
-spectralMorph(fftDataA.data(), fftDataB.data(), output.data(), morphAmount, 1024);
+spectralMorph(reinterpret_cast<const Complex*>(fftDataA.data()),
+              reinterpret_cast<const Complex*>(fftDataB.data()),
+              reinterpret_cast<Complex*>(output.data()), morphAmount, 1024);
 fft.performRealOnlyInverseTransform(output.data());
 ```
+
+Corrected 2026-11-18 against JUCE 8.0.15: the real-only transforms take a `float*` to 2 × size floats, not a `std::complex<float>*` to size values, so the earlier version did not compile.
 
 **Existing Examples:**
 - [Haken Audio Additive Sound Morphing](https://www.hakenaudio.com/addsoundmorph)
@@ -1401,7 +1408,7 @@ The audio thread is real-time critical. Never:
 - Allocate memory
 - Lock mutexes
 - Make system calls
-- Call virtual functions through base pointers
+- Call into code that may lock or allocate behind an interface you cannot see (a virtual call itself is cheap and real-time safe)
 
 **Safe Inter-Thread Communication:**
 ```cpp
@@ -1445,7 +1452,8 @@ void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiOutput
 
         // Check for events at this sample
         while (!eventQueue.empty() && eventQueue.top().time <= currentTime) {
-            auto event = eventQueue.pop();
+            auto event = eventQueue.top();
+            eventQueue.pop();
             midiOutput.addEvent(event.message, sample);
         }
 
