@@ -9,8 +9,15 @@ keywords:
   - competitive-analysis
   - ambisonics-plugins
   - binaural
+summary: "Snapshot of the February 2026 spatial audio market: commercial and free spatializer plugins, open-source C++ spatial libraries (SAF, libmysofa, Steam Audio and others), HRTF datasets and the gaps a JUCE spatial plugin could fill. Not refreshed."
+stages: [0]
+agents: [research]
+status: snapshot
+stale_reason: "market data as of 2026-02; prices and product lists are not refreshed."
 ---
 # Spatial Audio Plugins & Libraries: Market Research
+
+> **Status: Snapshot** — market data as of 2026-02; prices and product lists are not refreshed. See [As built](#as-built).
 
 > Research date: February 2026
 
@@ -221,7 +228,7 @@ keywords:
   - **CroPaC Binaural Decoder**
   - **HO-SIRR:** Room impulse response renderer
 - **Strengths:** Most technically advanced open-source spatial suite. 10th-order Ambisonics. Built-in SOFA support. Excellent for research and production.
-- **Weaknesses:** Optimized for Reaper. GPLv3 license restricts commercial use. Academic UIs.
+- **Weaknesses:** Optimized for Reaper. Academic UIs.
 
 ### Ambisonic Toolkit (ATK)
 - **Website:** https://www.ambisonictoolkit.net/
@@ -337,7 +344,7 @@ keywords:
   - Distance-based frequency attenuation (air absorption)
   - Ambisonic-based reverberation with BRIR convolution
   - Hearing aid and hearing loss simulation
-- **Assessment:** Excellent binaural renderer with unique hearing-accessibility features. GPL license limits commercial redistribution. Good reference for high-quality HRTF convolution algorithms.
+- **Assessment:** Excellent binaural renderer with unique hearing-accessibility features. Good reference for high-quality HRTF convolution algorithms.
 
 ### OpenAL Soft
 - **GitHub:** https://github.com/kcat/openal-soft
@@ -387,6 +394,8 @@ keywords:
 | **OpenAL Soft** | LGPL-2 | No | Custom MHR | Up to 3rd | Yes | Yes (EFX) | Yes (LGPL) |
 | **VISR** | BSD-style | No | Unknown | Yes | Yes | Yes | **Yes** |
 | **libspatialaudio** | LGPL-2.1 | No | No | Yes | Yes | No | Yes (LGPL) |
+
+The "Commercial OK" column was written for a closed-source commercial plugin. Whether this project may use a library is decided by its AGPL-3.0 position instead: see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies), and for SAF's optional modules [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences).
 
 **Recommendation:** SAF + libmysofa is the strongest combination for a JUCE-based spatial audio plugin. SAF provides all the DSP algorithms with a permissive license, libmysofa handles SOFA file I/O, and SPARTA serves as a reference implementation for JUCE integration patterns.
 
@@ -623,3 +632,15 @@ Output Formats: Binaural stereo, 1st-7th order Ambisonics, speaker layouts
 - [SONICOM HRTF Dataset](https://www.sonicom.eu/tools-and-resources/hrtf-dataset/)
 - [LISTEN Database](http://recherche.ircam.fr/equipes/salles/listen/download.html)
 - [RWTH Aachen KEMAR](https://www.akustik.rwth-aachen.de/cms/institut-fuer-hoertechnik-und-akustik/forschung/~lsly/hrtf-datenbank/)
+
+## As Built
+
+Verified 2026-11-18 at `1401f9c9`.
+
+Market data as of 2026-02; not refreshed; refresh is FUT-MKT. The rows below record what the suite shipped against this doc's technical recommendations; no market content was updated.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| SAF as the DSP core (§3, §6 stack) | shipped differently | O-Orbit 1.4.5, installed, not published (last tag `O-Orbit-v1.1.0`) | O-Orbit builds SAF's ISC core modules and uses them for VBAP gain tables only; the SOFA reader, libmysofa, binaural rendering and room simulation are not built | `plugins/O-Orbit/CMakeLists.txt` (grep `SAF_ENABLE_`); `plugins/O-Orbit/Source/DSP/VBAPDataExchange.cpp` (grep `generateVBAPgainTable3D`) | [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences) |
+| HRTF datasets (§4 recommendation) | shipped differently | O-simpleAmbisonics 1.0.2, installed, not published (last tag `O-simpleAmbisonics-v1.0.1`); O-GrainScatter 3.6.0, installed, not published (last tag `O-GrainScatter-v3.0.1`) | no suite plugin ships MIT KEMAR or SONICOM or loads SOFA files: O-simpleAmbisonics bundles SADIE II KU100 filters (Apache-2.0), and O-GrainScatter decodes its HOA3 bus with filters generated from a synthetic spherical-head model | `plugins/O-simpleAmbisonics/Source/dsp/BinauralFilterData.h` (grep `Licensed under the Apache License`); `plugins/O-GrainScatter/Source/dsp/HRIRData.h` (grep `synthetic spherical head model`) | none |
+| O-Octagon | shipped | 1.17.1, published (tag `O-Octagon-v1.17.1`) | an 8-channel DBAP speaker spatializer; this doc names DBAP only as a SPAT Revolution feature | `plugins/O-Octagon/Source/DSP/DbapSolver.h` (grep `2011-04-14`) | none |
