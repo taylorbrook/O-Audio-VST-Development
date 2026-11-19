@@ -1,0 +1,4 @@
+path	line_8f348be1	col	type	match	class	action
+research/umap-dimensionality-reduction-audio-plugins.md	30	21	dep-version	v3.2.0	current claim	fixed: the "Latest release" line now states the repo pin v3.3.2 (GIT_TAG in plugins/O-TextureForge/CMakeLists.txt) with an As of 6c36de33 (2026-11-18) stamp; upstream latest marked [UNVERIFIED] (no re-fetch, D-11)
+research/umap-dimensionality-reduction-audio-plugins.md	640	13	dep-version	v3.2.0	instruction	rewritten: the section 6.3 FetchContent example uses GIT_TAG v3.3.2 with a comment to copy the tag from plugins/O-TextureForge/CMakeLists.txt
+research/ml-integration-juce-plugins.md	1228	7	plugin-count	5 Chowdhury DSP Plugins	historical	kept: false hit, the heading "### 6.5 Chowdhury DSP Plugins" is a section number followed by a product name, not a plugin count; line unchanged
