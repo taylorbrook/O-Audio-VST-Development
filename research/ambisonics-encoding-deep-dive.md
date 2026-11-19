@@ -1381,7 +1381,7 @@ Derivation of selected values:
 
 ### JUCE References
 - JUCE AudioChannelSet: `modules/juce_audio_basics/buffers/juce_AudioChannelSet.h` (JUCE 8.0.15; `AudioChannelSet::ambisonic` is ACN / SN3D)
-- JUCE AudioProcessor: `modules/juce_audio_processors_headless/processors/juce_AudioProcessor.h` (JUCE 8.0.15 moved it out of `juce_audio_processors`)
+- JUCE AudioProcessor: `modules/juce_audio_processors_headless/processors/juce_AudioProcessor.h` (in `juce_audio_processors_headless`, not `juce_audio_processors`, since the module was added in JUCE 8.0.11)
 - Prior research: `research/juce8-multichannel-spatial-audio.md`
 - Prior research: `research/spatial-audio-per-grain-spatialization.md`
 - Reference grain pool: `plugins/O-GrainScatter/Source/dsp/GrainPool.h`
