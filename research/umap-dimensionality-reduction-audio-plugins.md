@@ -10,6 +10,13 @@ keywords:
   - audio-features
   - pca
   - t-sne
+summary: "C++ UMAP options for projecting 19-D audio descriptors to a 2-D scatter plot: umappp (pinned v3.3.2 in O-TextureForge), FluCoMa, PCA and t-SNE comparison, background-thread integration with JUCE, and the FetchContent setup."
+stages: [0, 2]
+agents: [dsp, research]
+status: current
+plugins: [O-TextureForge]
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # UMAP Dimensionality Reduction for Audio Plugin Visualization
 
@@ -27,20 +34,22 @@ This document evaluates C++ implementations of UMAP (Uniform Manifold Approximat
 **Documentation:** https://libscran.github.io/umappp/
 **License:** BSD-2-Clause (fully permissive, commercial use allowed)
 **Author:** Aaron Lun
-**Latest release:** v3.2.0 (November 2025)
+**Version used in this repo:** v3.3.2, the `GIT_TAG` pinned in `plugins/O-TextureForge/CMakeLists.txt` (As of `6c36de33` (2026-11-18)). Upstream's newest release was not re-checked [UNVERIFIED].
 **Header-only:** Yes
 **Language standard:** C++17
 
-**Dependencies (all header-only, fetched via CMake FetchContent):**
-- **Eigen** (v5.0.0) -- linear algebra
-- **knncolle** (v3.0.0) -- nearest-neighbor search framework (supports VP-trees, Annoy, HNSW)
-- **CppIrlba** (v3.0.0) -- truncated SVD for spectral initialization
-- **aarand** (v1.1.0) -- portable random number generation
-- **subpar** (v0.4.0) -- parallelization utilities
-- **sanisizer** (v0.1.3) -- integer sanitization
+**Dependencies (all header-only, fetched by umappp's own `extern/CMakeLists.txt` at the v3.3.2 tag; read 2026-11-18):**
+- **Eigen** (tag 5.0.0) -- linear algebra
+- **knncolle** (`master`, minimum ^3.1.0) -- nearest-neighbor search framework (supports VP-trees, Annoy, HNSW)
+- **irlba** (libscran/irlba, `master`, minimum ^3.1.0) -- truncated SVD for spectral initialization
+- **aarand** (`master`, minimum ^1.1.0) -- portable random number generation
+- **subpar** (`master`, minimum ^0.5.0) -- parallelization utilities
+- **sanisizer** (`master`, minimum ^0.2.0) -- integer sanitization
+
+Four of these float on `master`, so a fresh configure can pull newer headers than the last build did. That already broke O-TextureForge once: see the `_LIBCPP_DISABLE_AVAILABILITY` comment in `plugins/O-TextureForge/CMakeLists.txt`.
 
 **Key strengths:**
-- Production-quality, actively maintained (117 commits, CI/CD with uwot validation)
+- Production-quality, actively maintained (117 commits at the time of writing [UNVERIFIED], CI/CD with uwot validation)
 - Column-major data layout (compatible with Eigen)
 - Epoch-by-epoch execution for progress reporting
 - Built-in multi-threading via `subpar` or custom parallel backend
@@ -48,7 +57,7 @@ This document evaluates C++ implementations of UMAP (Uniform Manifold Approximat
 - Multiple neighbor search backends (exact VP-trees, approximate Annoy/HNSW)
 - Derived from the C++ code in the uwot R package, validated against it
 
-**API surface:**
+**API surface** (the v3.3.2 API; this snippet and the two in §5.3 and §6.1 were compiled against the pinned headers on 2026-11-18. The shipped call is in `plugins/O-TextureForge/Source/dsp/UMAPProjection.cpp`, grep `umappp::initialize<int, double>`):
 
 ```cpp
 #include <umappp/umappp.hpp>
@@ -64,12 +73,13 @@ umappp::Options opt;
 opt.num_neighbors = 15;
 opt.num_epochs = 500;    // auto-chosen if unset
 opt.min_dist = 0.1;
-opt.num_threads = 4;     // parallel neighbor search
-opt.parallel_optimization = false; // usually not worth it
+opt.num_threads = 4;     // neighbor search and most of initialize()
+opt.num_threads_optimize = 1; // layout optimization; >1 is usually not worth it
 
-// Option A: Let umappp handle neighbor search (VP-tree by default)
-knncolle::VptreeBuilder<int, double> vp_builder;
-auto status = umappp::initialize(
+// Option A: exact neighbors with a VP-tree (knncolle 3.x builders take a distance metric)
+knncolle::VptreeBuilder<int, double, double> vp_builder(
+    std::make_shared<knncolle::EuclideanDistance<double, double>>());
+auto status = umappp::initialize<int, double>(
     ndim, nobs, data.data(),
     vp_builder,
     2,                    // output dimensions
@@ -392,7 +402,8 @@ public:
     void run() override
     {
         // 1. Build neighbor index
-        knncolle::VptreeBuilder<int, double> builder;
+        knncolle::VptreeBuilder<int, double, double> builder(
+            std::make_shared<knncolle::EuclideanDistance<double, double>>());
 
         // 2. Configure UMAP
         umappp::Options opt;
@@ -402,7 +413,7 @@ public:
 
         // 3. Initialize
         embedding.resize(2 * nobs);
-        auto status = umappp::initialize(
+        auto status = umappp::initialize<int, double>(
             ndim, nobs, data.data(),
             builder, 2, embedding.data(), opt
         );
@@ -439,11 +450,11 @@ private:
 
         for (int i = 0; i < nobs; ++i)
         {
-            // Column-major: dim 0 at [i], dim 1 at [nobs + i]
-            minX = std::min(minX, embedding[i]);
-            maxX = std::max(maxX, embedding[i]);
-            minY = std::min(minY, embedding[nobs + i]);
-            maxY = std::max(maxY, embedding[nobs + i]);
+            // 2 x nobs column-major: observation i is x at [2i], y at [2i + 1]
+            minX = std::min(minX, embedding[2 * i]);
+            maxX = std::max(maxX, embedding[2 * i]);
+            minY = std::min(minY, embedding[2 * i + 1]);
+            maxY = std::max(maxY, embedding[2 * i + 1]);
         }
 
         double rangeX = maxX - minX;
@@ -453,8 +464,8 @@ private:
 
         for (int i = 0; i < nobs; ++i)
         {
-            embedding[i] = (embedding[i] - minX) / rangeX;
-            embedding[nobs + i] = (embedding[nobs + i] - minY) / rangeY;
+            embedding[2 * i] = (embedding[2 * i] - minX) / rangeX;
+            embedding[2 * i + 1] = (embedding[2 * i + 1] - minY) / rangeY;
         }
     }
 
@@ -512,12 +523,8 @@ std::vector<Point2D> computeUMAP(
     const int nobs = (int)descriptorMatrix.size();
     const int ndim = (int)descriptorMatrix[0].size(); // 19
 
-    // Convert to column-major format for umappp
-    // umappp expects: data[dim * nobs], column-major
-    // Column i (observation i) occupies indices [i*ndim .. (i+1)*ndim-1]
-    // Wait -- umappp docs say "rows are dimensions, columns are observations"
-    // So data layout is: data[dim + obs * ndim] -- but that IS row-major for a dim x obs matrix
-    // Actually for column-major: data[dim + obs * ndim] where dim is row, obs is column
+    // umappp takes an ndim x nobs column-major matrix: rows are dimensions,
+    // columns are observations, so observation i occupies [i*ndim .. (i+1)*ndim-1]
     std::vector<double> data(ndim * nobs);
     for (int i = 0; i < nobs; ++i)
         for (int d = 0; d < ndim; ++d)
@@ -535,8 +542,9 @@ std::vector<Point2D> computeUMAP(
     std::vector<double> embedding(2 * nobs);
 
     // Build neighbor index and initialize UMAP
-    knncolle::VptreeBuilder<int, double> builder;
-    auto status = umappp::initialize(
+    knncolle::VptreeBuilder<int, double, double> builder(
+        std::make_shared<knncolle::EuclideanDistance<double, double>>());
+    auto status = umappp::initialize<int, double>(
         (size_t)ndim,     // data dimensions
         nobs,             // number of observations
         data.data(),      // input data pointer
@@ -550,14 +558,14 @@ std::vector<Point2D> computeUMAP(
     status.run(embedding.data());
 
     // Extract and normalize to [0, 1]
-    // Column-major output: x coords at embedding[0..nobs-1], y at embedding[nobs..2*nobs-1]
+    // The embedding is 2 x nobs column-major: observation i is x at [2i], y at [2i + 1]
     double minX = embedding[0], maxX = embedding[0];
-    double minY = embedding[nobs], maxY = embedding[nobs];
+    double minY = embedding[1], maxY = embedding[1];
     for (int i = 1; i < nobs; ++i) {
-        minX = std::min(minX, embedding[i]);
-        maxX = std::max(maxX, embedding[i]);
-        minY = std::min(minY, embedding[nobs + i]);
-        maxY = std::max(maxY, embedding[nobs + i]);
+        minX = std::min(minX, embedding[2 * i]);
+        maxX = std::max(maxX, embedding[2 * i]);
+        minY = std::min(minY, embedding[2 * i + 1]);
+        maxY = std::max(maxY, embedding[2 * i + 1]);
     }
 
     double rangeX = (maxX - minX > 1e-10) ? (maxX - minX) : 1.0;
@@ -565,8 +573,8 @@ std::vector<Point2D> computeUMAP(
 
     std::vector<Point2D> result(nobs);
     for (int i = 0; i < nobs; ++i) {
-        result[i].x = (float)((embedding[i] - minX) / rangeX);
-        result[i].y = (float)((embedding[nobs + i] - minY) / rangeY);
+        result[i].x = (float)((embedding[2 * i] - minX) / rangeX);
+        result[i].y = (float)((embedding[2 * i + 1] - minY) / rangeY);
     }
 
     return result;
@@ -636,8 +644,8 @@ include(FetchContent)
 # Fetch umappp and all its dependencies
 FetchContent_Declare(
     umappp
-    GIT_REPOSITORY https://github.com/libscran/umappp
-    GIT_TAG v3.2.0
+    GIT_REPOSITORY https://github.com/libscran/umappp.git
+    GIT_TAG v3.3.2   # as pinned in plugins/O-TextureForge/CMakeLists.txt; copy the tag from there
 )
 FetchContent_MakeAvailable(umappp)
 
@@ -645,7 +653,7 @@ FetchContent_MakeAvailable(umappp)
 target_link_libraries(YourPlugin PRIVATE libscran::umappp)
 ```
 
-This will automatically pull in Eigen, knncolle, CppIrlba, and all other dependencies.
+This will automatically pull in Eigen, knncolle, irlba, and all other dependencies (see §1.1: four of them track `master`). The version to use is whatever `GIT_TAG` `plugins/O-TextureForge/CMakeLists.txt` pins; on macOS with a 10.13 deployment target, the knncolle headers also need the `_LIBCPP_DISABLE_AVAILABILITY` definition that file sets.
 
 ---
 
@@ -708,7 +716,7 @@ Store the mean and stddev per dimension so that new points can be normalized con
 Adding umappp to a JUCE plugin introduces:
 - **Eigen** (~15 MB of headers, compile time impact, but header-only)
 - **knncolle** (tiny, header-only)
-- **CppIrlba** (small, header-only)
+- **irlba** (small, header-only)
 - **aarand, subpar, sanisizer** (tiny utility headers)
 
 Since Eigen is already required by FluCoMa and many DSP libraries, this is a reasonable dependency. Eigen headers can be pruned to only include `Core`, `Dense`, and `SparseCore` modules.
