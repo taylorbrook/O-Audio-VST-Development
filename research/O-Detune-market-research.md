@@ -16,9 +16,14 @@ keywords:
   - chorus
 stages: [0]
 agents: [research]
+plugins: [O-Detune]
+status: snapshot
+stale_reason: "market data as of 2026-02; prices and product lists are not refreshed."
 ---
 
 # O-Detune Market Research
+
+> **Status: Snapshot** — market data as of 2026-02; prices and product lists are not refreshed. See [As built](#as-built).
 
 **Project:** O-Detune - Analog-Style Detuning/Pitch Thickening Plugin
 **Researched:** 2026-02-01
@@ -832,3 +837,11 @@ A plugin could offer:
 ---
 
 *Document prepared for O-Detune creative brief development.*
+
+## As Built
+
+Verified 2026-11-18 at `5be3daf7`.
+
+Market data as of 2026-02 (researched 2026-02-01). Not refreshed; refresh is FUT-MKT. No market content was updated.
+
+O-Detune shipped as 1.10.2, installed, not published (last tag `O-Detune-v1.9.0`); version from `plugins/O-Detune/CMakeLists.txt`.
