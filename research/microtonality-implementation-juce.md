@@ -1024,9 +1024,11 @@ public:
         // Analyze modulator
         updateEnvelopes(modulatorInput);
 
-        // Synthesize with carrier frequencies modulated by envelopes
+        // Synthesize with carrier frequencies modulated by envelopes.
+        // One analysis band per carrier: carriers beyond the band count stay silent.
+        const size_t n = std::min(carrierFrequencies.size(), envelopes.size());
         float output = 0.0f;
-        for (size_t i = 0; i < carrierFrequencies.size(); ++i) {
+        for (size_t i = 0; i < n; ++i) {
             float envelope = envelopes[i].getNextValue();   // advance the smoother once per sample
             float carrier = std::sin(carrierPhases[i] * juce::MathConstants<float>::twoPi);
             output += carrier * envelope;
@@ -1035,7 +1037,7 @@ public:
             if (carrierPhases[i] >= 1.0) carrierPhases[i] -= 1.0;
         }
 
-        return output / static_cast<float>(carrierFrequencies.size());
+        return n > 0 ? output / static_cast<float>(n) : 0.0f;
     }
 
 private:
@@ -1050,6 +1052,8 @@ private:
     double sampleRate = 44100.0;
 };
 ```
+
+Corrected 2026-11-19: `process()` looped over every carrier but read one envelope per carrier, and the envelopes are sized from the band count in `prepare()`, so more carriers than bands read past the end of the vector on the audio thread, and no carriers divided by zero (NaN output). It now uses the smaller of the two counts and returns silence when there are no carriers. Compiled against JUCE 8.0.15 and run: 8 carriers over 4 bands stay finite for 4800 samples, 0 carriers return exactly 0, and 4 carriers over 4 bands match the previous output bit for bit.
 
 ---
 
