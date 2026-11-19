@@ -9,8 +9,16 @@ keywords:
   - audio-analysis
   - feature-extraction
   - granular
+summary: "Concatenative synthesis reference: definition, history, the unit-selection pipeline (target and join costs, Viterbi, real-time nearest neighbour), descriptor sets and weighting, real-time constraints, notable systems, and C++/JUCE architecture notes. What O-TextureForge shipped is in its As Built section."
+stages: [0, 2]
+agents: [dsp, research]
+status: as-built-noted
+stale_reason: "O-TextureForge (1.8.1) shipped a macro-targeted engine, not audio-guided unit selection: KD nearest plus position and UMAP / PCA scatter biases, optional softmax picking, steerable weights and a retired-corpus reaper."
+plugins: [O-TextureForge]
 ---
 # Concatenative Synthesis: Comprehensive Technical Reference
+
+> **Status: As-built-noted** — O-TextureForge (1.8.1) shipped a macro-targeted engine, not audio-guided unit selection: KD nearest plus position and UMAP / PCA scatter biases, optional softmax picking, steerable weights and a retired-corpus reaper. See [As built](#as-built).
 
 ## Table of Contents
 1. [What is Concatenative Synthesis?](#1-what-is-concatenative-synthesis)
@@ -653,3 +661,19 @@ This gives a descriptor vector of ~18-19 dimensions (13 MFCCs + 6 scalar descrip
 - [Gist C++ Audio Analysis Library](https://github.com/adamstark/Gist)
 - [Essentia C++ Audio Analysis Library](https://github.com/MTG/essentia)
 - [Schwarz, D. - Google Scholar](https://scholar.google.co.uk/citations?user=uVVKDWAAAAAJ&hl=en)
+
+## As Built
+
+Verified 2026-11-18 at `cadc818e`.
+
+The suite's concatenative engine is O-TextureForge 1.8.1 (installed, not published: no `O-TextureForge-v*` tag). It is an instrument: the search target comes from the Energy / Brightness / Texture macros, MIDI and the scatter position, never from analysed input audio.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Unit selection (§3c) | shipped differently | 1.8.1 | No join cost and no Viterbi. The 8 nearest grains to a Variation-jittered query are rescored with a temporal position bias and a 2-D scatter bias (UMAP coordinates, PCA until UMAP is ready); the lowest score plays | `plugins/O-TextureForge/Source/dsp/GrainScheduler.cpp` (grep `queryGrainIndex`) | none recorded |
+| Softmax picking (§3c "weighted random") | shipped (1.8.0) | 1.8.1 | Pick Spread above 0 caches the 16 nearest to the unjittered target and samples softmax(−(score − best)/τ), τ set from the candidates' own spread; Repeat Avoid penalises the last 8 picks | same file (grep `softmax pick`); `plugins/O-TextureForge/CHANGELOG.md` 1.8.0 | none recorded |
+| Descriptor weighting (§4) | shipped differently | 1.8.1 | Weights are not terms in a hand-written distance sum. Descriptors are z-scored; the three macro dims carry weight 5, and four user weights (0-400 %) pre-scale each dim by √(w·m), so the KD-tree stays plain Euclidean and a weight change builds a new tree off the audio thread | `plugins/O-TextureForge/Source/dsp/GrainMetadata.h` (grep `MACRO_DIM_WEIGHT`); `Source/dsp/SearchIndex.h` | none recorded |
+| Descriptor set (§8 practical set) | shipped differently | 1.8.1 | 19 dims as proposed, but spectral rolloff replaces f0: MFCC 0-12, centroid, flatness, flux, rolloff, RMS, ZCR | `plugins/O-TextureForge/Source/dsp/DescriptorExtractor.cpp` (grep `computeSpectralRolloff`) | none recorded |
+| KD-tree (§8) | shipped | nanoflann 1.10.1 | a static 19-dim `KDTreeSingleIndexAdaptor`, leaf size 10; queries take caller-owned result arrays. 0 heap allocations inside `processBlock` measured by the 1.8.0 harness | `plugins/O-TextureForge/Source/dsp/KDTreeSearch.h` (grep `DESCRIPTOR_DIM`) | none recorded |
+| Corpus swap (§5 "atomic pointer swaps") | shipped, with reclamation | 1.8.1 | An atomic swap alone frees a corpus an in-flight block may still read. The outgoing corpus (and, since 1.8.0, the outgoing search index) is parked and freed once at least 2 blocks have completed since parking, or when no block is in flight | `plugins/O-TextureForge/Source/PluginProcessor.h` (grep `reapRetiredCorpora`) | (memory: `pattern_generation_reaper_freezes_when_host_idles_audio_thread`) |
+| Audio-guided target (§2a, §5 real-time analysis) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
