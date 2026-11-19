@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-12-PLAN.md
-last_updated: "2026-11-19T01:30:02.136Z"
+stopped_at: Completed 29-13-PLAN.md
+last_updated: "2026-11-19T01:49:05.893Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 3d7d022e5ef13fc1ca339cded5fea16c4c8dd129
+state_head: 800506964d49ca2005882f27910f8b283c641808
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 34
+  completed_plans: 35
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 13 of 24
+Plan: 14 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -134,6 +134,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P10 | 9 min | 3 tasks | 6 files |
 | Phase 29 P11 | 12min | 3 tasks | 9 files |
 | Phase 29 P12 | 7min | 3 tasks | 8 files |
+| Phase 29 P13 | 16 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -246,6 +247,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-12: reed-physical-modeling-dsp ends as-built-noted, not current - it is the O-Reed design plan, and O-Reed 1.7.1 diverges on bore, tone holes, morphing and CC mapping
 - [Phase 29]: 29-12: optimisation doc A.1 delay-line read bug fixed in place (negative read position extrapolated), compiled and value-tested; plain 'Corrected' sentence, since G6 callouts need a hub anchor
 - [Phase 29]: 29-12: no Phase 31 double-reed doc is scoped (DSP-01..09); the planned see-also is filed as a conditional link request
+- [Phase 29]: 29-13: voice-synthesis-realism and O-Formant-deep-research are as-built-noted (O-Formant plans that shipped); the four voice technique docs stay current with one dated O-Formant pre-build line each
+- [Phase 29]: 29-13: snippet defects found by reading fences against the JUCE 8.0.15 headers (peak-filter parallel bank, IIRFilter::process, unseeded SmoothedValue, missing ParameterID hints) are fixed in place and compiled, noted with a plain Corrected sentence because G6 admits only hub anchors
 
 ### Pending Todos
 
@@ -358,8 +361,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T01:30:01.965Z
-Stopped at: Completed 29-12-PLAN.md
+Last session: 2026-11-19T01:49:05.715Z
+Stopped at: Completed 29-13-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
