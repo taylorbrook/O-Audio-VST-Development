@@ -1,8 +1,8 @@
 ---
 title: "Commercial Analog Modeling and Modern ML Approaches"
 created: 2026-01-09
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Analysis of commercial analog modeling landscape including Universal Audio, Slate Digital, Softube, and neural network/ML-based approaches for tape emulation, compressor dynamics, and distortion modeling."
 domain: dsp
 type: research
@@ -17,7 +17,7 @@ keywords:
   - compressor
 stages: [0, 2]
 agents: [dsp, research]
-status: needs-fix
+status: current
 ---
 
 # Commercial Analog Modeling and Modern ML Approaches
@@ -1212,24 +1212,42 @@ QualitySettings getSettings(QualityLevel level) {
 
 **Oversampling Implementation:**
 
+Process oversized host blocks in chunks of the prepared size.
+
+> **Corrected 2026-11-18** — the oversampler was never prepared, and the whole host block went to `processSamplesUp()` in one call. See [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk).
 ```cpp
 class OversampledProcessor {
     juce::dsp::Oversampling<float> oversampler;
+    int maxBlock = 512;   // never 0: a process() before prepare() must still advance
 
 public:
-    OversampledProcessor(int factor = 2)
+    OversampledProcessor(int factor = 2)   // log2 of the ratio: 2 = 4x
         : oversampler(2, factor,
                      juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,
                      true) {}  // Use IIR for low latency
 
+    // Call from prepareToPlay(); the processor reports getLatencyInSamples() (see 10.4)
+    void prepare(int samplesPerBlock) {
+        maxBlock = juce::jmax(1, samplesPerBlock);   // 0 would stall the loop below
+        oversampler.initProcessing((size_t)maxBlock);
+    }
+
+    float getLatencyInSamples() const { return oversampler.getLatencyInSamples(); }
+
     void process(juce::AudioBuffer<float>& buffer) {
         auto block = juce::dsp::AudioBlock<float>(buffer);
-        auto upsampled = oversampler.processSamplesUp(block);
+        const int numSamples = buffer.getNumSamples();   // may exceed maxBlock
 
-        // Process at higher sample rate
-        processNonLinear(upsampled);
+        for (int start = 0; start < numSamples; start += maxBlock) {
+            const int n = juce::jmin(maxBlock, numSamples - start);
+            auto sub = block.getSubBlock((size_t)start, (size_t)n);
+            auto upsampled = oversampler.processSamplesUp(sub);
 
-        oversampler.processSamplesDown(block);
+            // Process at higher sample rate
+            processNonLinear(upsampled);
+
+            oversampler.processSamplesDown(sub);
+        }
     }
 };
 ```
@@ -1240,33 +1258,41 @@ public:
 
 | Component | Typical Latency | Mitigation |
 |-----------|-----------------|------------|
-| Oversampling (FIR) | 10-50ms | Use IIR filters |
-| Oversampling (IIR) | 1-5ms | Acceptable |
+| Oversampling (FIR) | 0.7-1.5ms | Use IIR filters |
+| Oversampling (IIR) | under 0.12ms | Acceptable |
 | Linear phase EQ | 20-100ms | Use minimum phase |
 | Neural inference | 1-20ms | Optimize network |
 | Look-ahead limiter | 1-5ms | Design choice |
 
+As of `6de5d964` (2026-11-18), the two oversampling rows are measured from `juce::dsp::Oversampling` in JUCE 8.0.15 at 44.1 kHz, 2x to 8x: the half-band equiripple FIR adds 31 to 64.25 samples and the polyphase IIR 2.34 to 4.95 samples. Both can be fractional, so round before reporting, and process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk)).
+
 **Latency Reporting:**
 
+> **Corrected 2026-11-18** — the example declared its own `getLatencySamples()`, which is not virtual in JUCE 8, so the host never saw the value; the total is now reported with `setLatencySamples()` in `prepareToPlay()`, and the fractional oversampler latency is rounded. See [rt-latency-override](juce8-realtime-safety-traps.md#rt-latency-override).
 ```cpp
-int getLatencySamples() {
-    int latency = 0;
+class AnalogEmulationProcessor : public juce::AudioProcessor {
+    // ... oversampler (10.3), filterChain, useLookAhead, lookAheadSamples
+public:
+    void prepareToPlay(double sampleRate, int samplesPerBlock) override {
+        // ... prepare the oversampler, filters and look-ahead first
+        int latency = 0;
 
-    // Oversampling latency
-    latency += oversampler.getLatencyInSamples();
+        // Oversampling latency (fractional for IIR filters: round it)
+        latency += (int)std::round(oversampler.getLatencyInSamples());
 
-    // Filter latency
-    for (auto& filter : filterChain) {
-        latency += filter.getLatency();
+        // Filter latency
+        for (auto& filter : filterChain) {
+            latency += filter.getLatency();
+        }
+
+        // Look-ahead latency
+        if (useLookAhead) {
+            latency += lookAheadSamples;
+        }
+
+        setLatencySamples(latency);   // the host reads getLatencySamples(); call again if look-ahead is toggled
     }
-
-    // Look-ahead latency
-    if (useLookAhead) {
-        latency += lookAheadSamples;
-    }
-
-    return latency;
-}
+};
 ```
 
 ### 10.5 Preset Design for Analog Emulations
