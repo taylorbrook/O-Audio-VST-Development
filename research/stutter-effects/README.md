@@ -1,4 +1,26 @@
+---
+title: "Stutter Audio Effects Research — Index"
+created: 2026-01-15
+summary: "Index of the 2026-01 stutter-effects research: raw findings plus three implementation plans, Path A granular stutter engine, Path B multi-lane beat repeater and Path C drawable playhead modulator, with a comparison matrix and a recommended build order."
+domain: dsp
+type: guide
+keywords:
+  - stutter
+  - stutter-effects
+  - beat-repeat
+  - granular
+  - playhead-modulation
+  - index
+stages: [0, 2]
+agents: [dsp, research]
+plugins: [O-GrainScatter, O-Polystutter, O-Tapestop]
+status: as-built-noted
+stale_reason: "All three paths shipped in some form: Path B as O-Polystutter (2026-01-15), Path A as O-GrainScatter (2026-02-07), and Path C's drawable envelope in O-Tapestop 1.0.0; the Scatter plugin that Path A was to extend has left the repo."
+---
+
 # Stutter Audio Effects Research
+
+> **Status: As-built-noted** — All three paths shipped in some form: Path B as O-Polystutter (2026-01-15), Path A as O-GrainScatter (2026-02-07), and Path C's drawable envelope in O-Tapestop 1.0.0; the Scatter plugin that Path A was to extend has left the repo. See [As built](#as-built).
 
 **Generated:** 2026-01-14
 **Research Level:** Deep (Level 3 - Parallel Investigation)
@@ -164,3 +186,19 @@ For questions or to begin implementation, run:
 ```
 /implement [PluginName]
 ```
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `991daf11`.
+
+Versions come from each plugin's `CMakeLists.txt` and `CHANGELOG.md`; "published" means a `<Plugin>-vX.Y.Z` tag exists. Each path doc carries its own As Built table.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Path A: Granular Stutter Engine | shipped differently | O-GrainScatter 1.0.0 (2026-02-07); now 3.6.0, installed, not published (newest tag `O-GrainScatter-v3.0.1`) | a new plugin built on Scatter's grain engine, not an extension of Scatter | [path-a As Built](path-a-granular-stutter-engine.md#as-built) | none |
+| Path B: Multi-Lane Beat Repeater | shipped differently | O-Polystutter 1.0.0 (2026-01-15); now 1.19.1, installed, not published (newest tag `O-Polystutter-v1.15.0`) | the envelope-follower and sidechain triggers were removed in 1.3.0; tape degradation is one stage on the summed output | [path-b As Built](path-b-beat-repeater.md#as-built) | none |
+| Path C: Playhead Modulator | shipped differently | O-Tapestop 1.0.0 (2026-08-15); now 1.7.3, installed, not published (newest tag `O-Tapestop-v1.7.1`) | only the drawable envelope shipped, as Scratch mode's speed curve; multiband, harmonic locking and physics were never built | [path-c As Built](path-c-playhead-modulator.md#as-built) | none |
+| Scatter plugin ("80% of code already exists") | removed | n/a | moved out of `plugins/` in commit `b7fcc2d7` (2026-07-02), deleted in `89b427ed` (2026-07-20) | [findings, Level 1](stutter-effects-research-findings.md) | none |
+| Recommended order (A, then B, then C) | shipped differently | n/a | Path B shipped first, then Path A; Path C only as part of O-Tapestop | n/a | none |
