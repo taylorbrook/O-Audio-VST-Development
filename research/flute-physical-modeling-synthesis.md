@@ -1,7 +1,7 @@
 ---
 title: "Flute Physical Modeling Synthesis"
 created: 2026-04-04
-juce_version: "8.0.4"
+juce_version: "8.0.15"
 summary: "Comprehensive technical reference for flute physical modeling synthesis using digital waveguides, covering air jet excitation, bore modeling, tone hole lattice filters, embouchure/breath models, flute-specific physics, and real-time implementation considerations for the O-Wind plugin."
 domain: dsp
 type: research
@@ -21,6 +21,9 @@ keywords:
   - recorder
 stages: [0]
 agents: [research, dsp]
+plugins: [O-Wind]
+status: current
+last_verified: 2026-11-18
 ---
 
 # Flute Physical Modeling Synthesis
@@ -901,6 +904,8 @@ For tongued articulation (new note attack):
 ---
 
 ## Appendix A: Recommended Model Architecture for O-Wind
+
+As of 2026-11-18 this is the pre-build recommendation, not a description of what shipped: O-Wind 1.22.2 keeps the Verge jet-drive with `tanh` saturation, but its bore uses Thiran-interpolated delay lines with no tone-hole junctions (the `toneHoleToggle` parameter is a no-op), every voice runs at 2x oversampling, and it has 8 voices and eight instrument models (`plugins/O-Wind/Source/DSP/InstrumentPresets.h`, grep `allPresets`).
 
 Based on this research, the recommended architecture for the O-Wind plugin:
 
