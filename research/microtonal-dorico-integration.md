@@ -1,10 +1,10 @@
 ---
 title: "Microtonal Dorico Integration: Module Architecture, Setup, Quirks, Troubleshooting"
 created: 2026-04-27
-last_verified: 2026-04-27
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 dorico_version: "6.x"
-summary: "Internal developer reference for the v1.5 microtonal cohort's Dorico integration via VST3 Note Expression. Covers module architecture, canonical Path B setup procedure (Library Manager Import), host-side behavior quirks, and troubleshooting signatures. Source-of-truth notes; not user-facing manual copy."
+summary: "Internal developer reference for Dorico microtonal playback through the note-expression module (VST3 Note Expression, kTuningTypeID) and its consumer plugins. Covers module architecture, the Path B setup procedure (Library Manager Import), host-side quirks including the note-on-only tuning limit, and troubleshooting signatures. Not user-facing manual copy."
 domain: dsp
 type: reference
 keywords:
@@ -17,10 +17,12 @@ keywords:
 stages: [3, 4]
 audience: internal-dev-only
 agents: [dsp]
+status: current
+plugins: [O-Bassoon, O-Bells, O-Bowed, O-Contrabass, O-Formant, O-GranulatorInstrument, O-IntonationPad, O-Lyrica, O-MicrotonalSampler, O-Prism, O-Reed, O-Strata, O-Wind]
 related:
-  - .planning/phases/23-extract/
-  - .planning/phases/24-propagate/
-  - .planning/phases/25-package-docs/
+  - .planning/milestones/v1.5-phases/23-extract/
+  - .planning/milestones/v1.5-phases/24-propagate/
+  - .planning/milestones/v1.5-phases/25-package-docs/
   - .claude/skills/spike-findings-VST-development/
 ---
 
@@ -44,7 +46,8 @@ them.
 
 ## Module Architecture
 
-The `note-expression` module (v1.1.0; `modules/tuning/note-expression/`) provides VST3 Note
+The `note-expression` module (v1.1.2 as of `f68e8298` (2026-11-18), `modules/tuning/note-expression/module.yaml`;
+`modules/tuning/note-expression/`) provides VST3 Note
 Expression (`kTuningTypeID`) plumbing for any JUCE-based plugin that needs Dorico microtonal
 playback. Public API lives under the `Ouaricon::NoteExpression` nested namespace.
 
@@ -101,15 +104,23 @@ because Cubase / Nuendo and other VST3 hosts use it as a capability signal.
 JUCE 8.0.4 silently drops `kNoteExpressionValueEvent` and `noteId`-tagged NoteOn/NoteOff
 events inside `MidiEventList::toMidiBuffer` because they cannot round-trip through
 `juce::MidiMessage`. The Ouaricon JUCE patch
-(`scripts/juce-patches/note-expression-juce-8.0.4.patch`; idempotent applier at
+(`scripts/juce-patches/note-expression-juce-8.0.15.patch`; idempotent applier at
 `scripts/apply-juce-patches.sh`) adds `VST3ClientExtensions::onVst3RawEvent` so the plugin
 sees raw events **before** the lossy conversion. The patch carries a verbatim
 `JUCE-NE-PATCH (Ouaricon local fork, 2026-04-22)` marker that both the apply-script
 idempotency check and the configure-time CMake gate rely on.
 
+The spike ran on JUCE 8.0.4. As of `f68e8298` (2026-11-18) the pin is 8.0.15
+(`.github/juce-version.txt`), and upstream 8.0.15 still returns no MIDI message for a Note
+Expression event (`MidiEventList::toMidiMessage` in
+`modules/juce_audio_processors_headless/format_types/juce_VST3Common.h`, grep
+`kNoteExpressionValueEvent`). The applier picks the patch file named after the pin, and the two
+patched JUCE files are also kept as vendored overrides (`vendored/JUCE-overrides/MANIFEST.txt`).
+
 `VST3Extensions::onVst3RawEvent` (called on the audio thread immediately before
 `processBlock`) pushes events onto an internal `blockEvents` `std::vector<Vst3RawEvent>`
-reserved to 64 slots (T-23-02). The processor calls `drainAndUpdate()` at the top of
+reserved to 64 slots (T-23-02); since module 1.1.1 it drops events past that capacity instead of
+reallocating on the audio thread. The processor calls `drainAndUpdate()` at the top of
 `processBlock` before `renderNextBlock` — this swaps the buffer out to a scratch vector and
 runs the dispatch slot's correlation function (see two-TU split, below).
 
@@ -157,6 +168,10 @@ if (pendingTuningSource != nullptr)
 stringModel.trigger (currentFrequency, velocity);
 ```
 
+The excerpt condenses `HarpSynthVoice::startNote`: the base frequency comes from
+`tuningEngine->getFrequency` plus humanize, and `trigger` also takes the pluck position and finger
+hardness (grep `applyPendingTuning` in that file).
+
 ### TuningEngine composition
 
 The module composes **multiplicatively** with each plugin's existing `TuningEngine` (or any
@@ -171,6 +186,11 @@ O-Reed, O-Bowed, O-Formant, O-IntonationPad, O-Prism) follow the same compositio
 five propagation-pattern variants catalogued in the Phase 24 final-sweep summary
 (classic-Synthesiser-multi-osc, classic-Synthesiser-physical-period,
 classic-Synthesiser-multi-sub-voice, MPE-helper-based, MPE-per-call-site).
+
+As of `f68e8298` (2026-11-18), 13 plugins consume the module (`git grep -l -E
+'note-expression|note_expression' -- 'plugins/*/CMakeLists.txt'`, render-harness CMake files
+excluded): O-Bassoon, O-Bells, O-Bowed, O-Contrabass, O-Formant, O-GranulatorInstrument,
+O-IntonationPad, O-Lyrica, O-MicrotonalSampler, O-Prism, O-Reed, O-Strata, O-Wind.
 
 ### Two-TU split (Phase 23 D-23-04-A architectural fix)
 
@@ -241,8 +261,8 @@ modules/tuning/note-expression/resources/
 
 `module.cmake` adds a per-consumer `install(SCRIPT)` rule keyed off
 `ouaricon_add_module(<Plugin> note-expression)`. The script runs at install time and copies
-both files to the platform-specific Ouaricon shared path (see DOCS-02). Each of the 8 cohort
-plugins' PKG (macOS) / EXE (Windows) installers bundles the same canonical bytes via the
+both files to the platform-specific Ouaricon shared path (see DOCS-02). Each consumer
+plugin's PKG (macOS) / EXE (Windows) installer bundles the same canonical bytes via the
 shared PKG postinstall block in `.claude/skills/plugin-packaging/references/pkg-creation.md`
 and the shared Inno Setup `[Files]` template variables in
 `.claude/skills/plugin-packaging/assets/inno-template.iss`.
@@ -271,7 +291,7 @@ write into Dorico's `Expression Maps/User/` directory.
    Verify under `Library → Expression Maps`.
 
 The import persists across Dorico restarts and version upgrades. Re-importing after a plugin
-reinstall is harmless but unnecessary — the `.doricolib` content is stable across all 8 cohort
+reinstall is harmless but unnecessary — the `.doricolib` content is stable across all consumer
 plugins (byte-identical bundling per Plan 25-02 D-06).
 
 ### Per-project per-channel assignment
@@ -325,8 +345,9 @@ Quarter-sharp C4 in Dorico arrives as:
 
 The plugin must correlate the NE delta to the `noteId` at trigger time, not bias the noteOn
 or derive tuning direction from the NE sign. The two-pass correlation in
-`updatePendingFromEvents` builds a `std::map<int32_t, int> noteIdToPitch` from NoteOns first,
-then resolves each `kTuningTypeID` NE event back to its pitch via the map. **Always correlate
+`updatePendingFromEvents` records each NoteOn's `noteId` and pitch in a fixed 64-slot
+`std::array` (`noteIdToPitch`; a `std::map` that allocated on the audio thread until module
+1.1.2), then resolves each `kTuningTypeID` NE event back to its pitch by a newest-first scan. **Always correlate
 by `noteId`, never by MIDI pitch** — same-pitch retriggers in the same block would otherwise
 collide.
 
@@ -365,6 +386,9 @@ queue entry at trigger time — which is **after** block-rate ingest, when `proc
 `acq_rel` ordering on the `exchange` pairs with the `release` ordering on the
 `updatePendingFromEvents` `store`. Visibility of the value across the audio thread's two
 phases (drain / render) is well-defined under the C++ memory model.
+
+Tuning is exchanged at note-on only: a live mid-note NE change for a note that started in an
+earlier block is dropped, and two sounding notes on one MIDI pitch share one table slot. See [host-dorico-note-expression](host-format-quirks.md#host-dorico-note-expression).
 
 ### kScoreLibrary 48-container schema requirement (NEW — v2 defect lesson)
 
@@ -406,6 +430,10 @@ recovered cd2c2c6 XML body verbatim, but that body was an `<ExpressionMapDefinit
 bundle with all 48 containers. Dorico Library Manager Import failed with the invalid-file-format
 error.
 
+The commit ids in this document (`819b2b4`, `cd2c2c6`, `db20a04`, `b8c9b00`) predate a
+history rewrite and do not resolve in the current repository, nor in the 2026-10-29 commit map;
+`git log -- modules/tuning/note-expression/resources/` lists the Phase 25 commits as they are now.
+
 **v3 protocol (D-03):** bootstrap from the HALion Sonic factory `expressionMapsDefinitions.xml`
 skeleton, empty all containers except `<expressionMapDefinitions>` (set
 `<entities array="true"/>` on each), inject the recovered `<ExpressionMapDefinition>` body
@@ -442,7 +470,7 @@ auto-discovery via Dorico's `Expression Maps/User/` directory. Three rationales:
    reference asset into `~/Library/Application Support/Steinberg/Dorico 6/Expression Maps/User/`
    would auto-populate the Endpoints dropdown without explicit import. **Result: FAIL** —
    the expression map did not appear without an explicit `Library → Library Manager → Import`
-   action. Logged in `.planning/phases/25-package-docs/25-01-WAVE-0-VERIFICATION.md` as
+   action. Logged in `.planning/milestones/v1.5-phases/25-package-docs/25-01-WAVE-0-VERIFICATION.md` as
    informational evidence for v1.6 deferred-ideas.
 
 The cost is one manual import per machine. Documented in the shipped README, in DOCS-02, and
@@ -474,6 +502,7 @@ and is captured as a v1.6 revival candidate.
 total — 8 cohort plugins × {prod, dev}) so dev installs auto-suggest too. Dev users are the
 maintainer cohort and the absence of auto-suggest under dev builds is friction we'll feel
 ourselves. Captured here so future-Claude doesn't re-ask the user.
+(The cohort was 8 plugins at the time; as of `f68e8298` (2026-11-18) the module has 13 consumers.)
 
 **Asset is CID-free.** Without `<pluginNames>` and without Path A's `<endpointconfig>`, the
 shipped XML carries zero plugin GUID references. Dev/prod build flavors ship byte-identical
@@ -523,11 +552,11 @@ specific symptom string the user is most likely to report or observe.
 | "Ouaricon VST3 Note Expression" not in `Play → Endpoints → Expression Map` dropdown | User skipped the one-time Library Manager Import | `Library → Library Manager → Import…` and select `Ouaricon-VST3-NoteExpression.doricolib` from `~/Library/Application Support/Ouaricon/Microtonal Suite/` (macOS) or `%APPDATA%\Ouaricon\Microtonal Suite\` (Windows). The import is global and persists across Dorico restarts. |
 | Library Manager Import fails with "Error opening file: invalid file format" | The `.doricolib` is a `<kScoreLibrary>` fragment, not a full 48-container library bundle (the v2 defect; should not occur with the v3 shipped asset) | Verify `xmllint --xpath 'count(/kScoreLibrary/*)' file` returns 48. If not, re-author from the HALion Sonic factory skeleton per D-03 (bootstrap from `/Applications/Dorico 6.app/Contents/Resources/playback/PluginPresetLibraries/HALion Sonic/expressionMapsDefinitions.xml`, empty containers, inject `<ExpressionMapDefinition>`). The shipped 6,431 B canonical asset is the reference. |
 | Expression map appears in dropdown but quarter-sharp still plays at semitone | (a) `microtonalPlaybackMethod` regressed to `kAuto`/`kPitchBend` in the imported `.doricolib`; OR (b) plugin's NEC handshake broken; OR (c) plugin advertises a CID that Dorico's name+CID match rejects (though Path B's CID-free asset makes this unlikely) | Verify `<microtonalPlaybackMethod>kVST3NoteExpression</microtonalPlaybackMethod>` in the `.doricolib` (`grep -c 'kVST3NoteExpression' file` must return 1). Rebuild plugin and verify `moduleinfo.json` Audio Module Class CID matches build expectations. For dev/prod CID variance on dev installs, verify `OUARICON_DEV_SUFFIX` is consistent between the build and install (dev VST3s advertise `<Plugin>-dev`). |
-| All 8 plugins missing the suite asset on a fresh install | Per-plugin packaging script did not consume the updated shared `pkg-creation.md` / `inno-template.iss` templates; the plugin was packaged with an old template before Plan 25-02 v3 landed | Rebuild PKG/EXE for the affected plugin. Verify the shared template files contain the Microtonal Suite block: `pkg-creation.md` Sections 4a + 4b should include `mkdir -p "$TEMP_DIR/payload/${PLUGIN_NAME}/microtonal-suite"` and `SUITE_DIR="$USER_HOME/Library/Application Support/Ouaricon/Microtonal Suite"`; `inno-template.iss` `[Files]` should include `{{MICROTONAL_SUITE_DORICOLIB_PATH}}` and `{{MICROTONAL_SUITE_README_PATH}}` entries. |
+| A consumer plugin's installer leaves out the suite asset on a fresh install | Per-plugin packaging script did not consume the updated shared `pkg-creation.md` / `inno-template.iss` templates; the plugin was packaged with an old template before Plan 25-02 v3 landed | Rebuild PKG/EXE for the affected plugin. Verify the shared template files contain the Microtonal Suite block: `pkg-creation.md` Sections 4a + 4b should include `mkdir -p "$TEMP_DIR/payload/${PLUGIN_NAME}/microtonal-suite"` and `SUITE_DIR="$USER_HOME/Library/Application Support/Ouaricon/Microtonal Suite"`; `inno-template.iss` `[Files]` should include `{{MICROTONAL_SUITE_DORICOLIB_PATH}}` and `{{MICROTONAL_SUITE_README_PATH}}` entries. |
 | Suite asset landed but file is owned by `root` on macOS | Postinstall script's `chown -R "$ACTUAL_USER:staff"` step missing or failed | Verify `pkg-creation.md` Section 4b heredoc contains the chown for `$USER_HOME/Library/Application Support/Ouaricon`. Rerun installer. Inspect Console.app for postinstall errors during the install pass. The shared template carries the correct chown line per Plan 25-02 v3 commit `b8c9b00`. |
 | Plugin loads in Dorico but `processBlock` never sees NE events (silent failure mode) | JUCE patch missing or stale — `kNoteExpressionValueEvent` and `noteId`-tagged NoteOn/NoteOff are dropped in `MidiEventList::toMidiBuffer` before `onVst3RawEvent` fires | Run `./scripts/apply-juce-patches.sh`. Verify `JUCE-NE-PATCH (Ouaricon local fork, 2026-04-22)` marker present: `grep -rn 'JUCE-NE-PATCH' /Users/taylorbrook/JUCE/modules/`. The CMake configure-time gate in `module.cmake` should fatal-error if the marker is missing, but a stale build directory may bypass the gate — clean reconfigure resolves it. |
 | Dorico smoke test passes for VST3 but AU build fails to link with undefined Steinberg symbols | Pre-Phase 23 D-23-04-A regression — `JucePlugin_Build_VST3` guards in `NoteExpression.h` evaluated at TU-compile site; SharedCode (compiled with VST3=1) carried Steinberg symbol references the AU link line couldn't resolve | Should not occur with current module v1.1.0+ — the two-TU split (cpp/NoteExpression.cpp + cpp/vst3/NoteExpression_VST3.cpp) plus the per-format source routing in `modules/cmake/OuariconModules.cmake` prevent this defect class. Verify `scripts/verify-au-link.sh <Plugin>` passes. If a new consumer fails, confirm the consumer's `CMakeLists.txt` uses the per-format module include convention, not a flat `target_sources`. |
-| Auto-discovery probe (Wave 0) was PASS but v1.5 still ships explicit-import | This is by design (D-01); the probe is informational only. v1.5 ships explicit-import for cross-version determinism. Auto-discovery is a v1.6 candidate | No fix; expected behavior. Log the probe result in `.planning/phases/25-package-docs/25-01-WAVE-0-VERIFICATION.md` with date and Dorico version for v1.6 reference. The current Plan 25-01 Wave 0 v3 probe FAILed; FAIL is the unblocking outcome (v1.5 ships explicit-import regardless). |
+| Auto-discovery probe (Wave 0) was PASS but v1.5 still ships explicit-import | This is by design (D-01); the probe is informational only. v1.5 ships explicit-import for cross-version determinism. Auto-discovery is a v1.6 candidate | No fix; expected behavior. Log the probe result in `.planning/milestones/v1.5-phases/25-package-docs/25-01-WAVE-0-VERIFICATION.md` with date and Dorico version for v1.6 reference. The current Plan 25-01 Wave 0 v3 probe FAILed; FAIL is the unblocking outcome (v1.5 ships explicit-import regardless). |
 
 When in doubt, the canonical reference asset for verifying schema correctness is the v3
 shipped file at
@@ -541,7 +570,7 @@ For the host-binding side, the validated reference experiment is the Path B end-
 install any Ouaricon plugin → Dorico Library Manager Import → load plugin → assign expression
 map → place quarter-sharp accidental on C4 → press play → verify ~269 Hz. The Phase 24
 3-point gate (microtonal pitch + no zipper + polyphonic isolation) and the matrix-PASS
-recorded in `.planning/phases/25-package-docs/25-02-VALIDATION-MATRIX.md` are the ground truth
+recorded in `.planning/milestones/v1.5-phases/25-package-docs/25-02-VALIDATION-MATRIX.md` are the ground truth
 for "plumbing works"; the troubleshooting table above maps observed-symptom back into the
 plumbing layer that broke.
 
