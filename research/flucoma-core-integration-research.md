@@ -10,6 +10,15 @@ keywords:
   - mfcc
   - spectral-features
   - cpp-integration
+  - nanoflann
+  - kd-tree
+summary: "Integrating flucoma-core's C++ algorithms (MFCC, spectral shape, KDTree, UMAP) into a JUCE concatenative-synthesis plugin: architecture, CMake, real-time limits, licences, and the lighter nanoflann path that O-TextureForge took (nanoflann 1.10.1 pin)."
+stages: [0, 2]
+agents: [dsp, research]
+status: current
+plugins: [O-TextureForge]
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # FluCoMa C++ Library Integration Research for Concatenative Synthesis
 
@@ -98,14 +107,14 @@ The CMake INTERFACE library model means you link against `FLUID_DECOMPOSITION` a
 
 ### License
 
-**BSD-3-Clause**, copyright University of Huddersfield. Fully compatible with commercial closed-source plugins. Requirements:
+**BSD-3-Clause**, copyright University of Huddersfield. Whether it can be combined with this project's licence is recorded in [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies). Requirements:
 1. Retain copyright notice in source redistributions
 2. Include copyright notice in binary distribution documentation
 3. Don't use University of Huddersfield name for endorsement
 
 Per the FluCoMa developers on discourse: "if you don't distribute the source or the binary that flucoma has provided then you can legally do whatever you want, because what you are distributing is your own." A simple license text file included with your plugin satisfies the requirements.
 
-All dependencies also have permissive licenses (BSD-3, MPL2, MIT, Zlib). No GPL contamination.
+All dependencies also have permissive licenses (BSD-3, MPL2, MIT, Zlib).
 
 ### flucoma-core vs flucoma-juce
 
@@ -413,7 +422,7 @@ Estimated impact based on dependency analysis:
 | `YINFFT::processFrame` | Mostly | Yes, with caveats | Allocator parameter |
 | `Loudness::processFrame` | Yes | Yes | After init |
 | `OnsetSegmentation::processFrame` | Mostly | Yes, with caveats | Allocator parameter |
-| `KDTree::kNearest` | **Yes** | **Yes** | No allocation, tree traversal only |
+| `KDTree::kNearest` | **Yes** | **Yes** | No allocation, tree traversal only [UNVERIFIED: the section 2 example receives the results as two containers by value] |
 | `MultiStats::process` | No | Background only | Processes entire time series |
 | `UMAP::train` | **No** | **Background only** | Very expensive (seconds to minutes) |
 | `UMAP::transformPoint` | Yes | Yes | After training |
@@ -553,8 +562,8 @@ If you want to minimize:
 | **License** | BSD-3 | BSD |
 | **Header-only** | No (needs FluidTensor, Eigen, foonathan) | **Yes** (single header) |
 | **Dependencies** | Eigen, FluidTensor, foonathan/memory | **None** |
-| **Lines of code** | ~277 (algorithm only) | ~2500 (single file) |
-| **Dynamic insertion** | Yes (`addNode()`) | No (rebuild required) |
+| **Lines of code** | ~277 (algorithm only) | ~4100 (single header at the repo pin) |
+| **Dynamic insertion** | Yes (`addNode()`) | Yes, through the separate `KDTreeSingleIndexDynamicAdaptor`; the static `KDTreeSingleIndexAdaptor` needs a rebuild |
 | **Thread-safe queries** | Not documented | **Yes** (built-in) |
 | **Distance metrics** | L2 only | L1, L2, SO(2), SO(3) |
 | **Performance** | Good | **Excellent** (CRTP, inlined, auto-vectorized) |
@@ -563,20 +572,22 @@ If you want to minimize:
 
 **Recommendation**: If you're NOT using FluCoMa for other things, **nanoflann is clearly superior** for KD-tree -- single header, no dependencies, thread-safe, faster. If you're already using FluCoMa for descriptors, its KDTree is adequate.
 
+**In this repo:** O-TextureForge took the nanoflann route. It fetches nanoflann 1.10.1, the `GIT_TAG` in `plugins/O-TextureForge/CMakeLists.txt` (As of `dca21b49` (2026-11-18)), and wraps a static 19-dimension `KDTreeSingleIndexAdaptor` in `plugins/O-TextureForge/Source/dsp/KDTreeSearch.h` (grep `DESCRIPTOR_DIM`). Copy the tag from that file rather than from this doc.
+
 ### Comparison: FluCoMa UMAP vs umappp
 
 | Aspect | FluCoMa UMAP | umappp (libscran) |
 |---|---|---|
 | **License** | BSD-3 | **BSD-2** |
 | **Header-only** | No | **Yes** |
-| **Dependencies** | Eigen, Spectra, foonathan, etc. | knncolle, Eigen, Boost |
+| **Dependencies** | Eigen, Spectra, foonathan, etc. | knncolle, irlba, Eigen, aarand, subpar, sanisizer (no Boost; the list in umappp's `extern/CMakeLists.txt` at the repo pin) |
 | **C++ Standard** | C++17 | C++17 |
 | **API simplicity** | `train()`, `transformPoint()` | `initialize()`, `run()` |
 | **Incremental execution** | No | **Yes** (step-by-step epochs) |
 | **CMake integration** | Part of FLUID_DECOMPOSITION | FetchContent support |
 | **Maturity** | Research-grade | Derived from uwot (R package) |
 
-**Recommendation**: Both require Eigen. umappp is more modular but adds Boost as a dependency. If you're already pulling in FluCoMa for descriptors, use its UMAP. If rolling your own descriptors, umappp with nanoflann is a clean alternative stack.
+**Recommendation**: Both require Eigen. umappp is more modular; at the repo pin (see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) for the pinned versions) its dependencies are all header-only, and five of them float on upstream `master`. If you're already pulling in FluCoMa for descriptors, use its UMAP. If rolling your own descriptors, umappp with nanoflann is a clean alternative stack.
 
 ### Roll Your Own MFCC/Spectral Descriptors?
 
@@ -648,7 +659,7 @@ There is no official JUCE wrapper. The `flucoma-juce` repository does not exist.
 **Pros:**
 - Battle-tested algorithms from academic research
 - Complete concatenative synthesis pipeline in one dependency
-- BSD-3 license, commercially safe
+- BSD-3 license (see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies))
 - Consistent API and data types across all algorithms
 - Good examples to reference
 
@@ -675,7 +686,7 @@ There is no official JUCE wrapper. The `flucoma-juce` repository does not exist.
 - Still need most of FluCoMa's dependency chain for descriptors
 - Data format conversion between libraries
 - More integration complexity
-- Boost dependency from umappp
+- umappp's header-only dependencies, five of them unpinned (`GIT_TAG master`)
 
 **Best for**: When you need guaranteed thread-safe KNN queries and want maximum control.
 
@@ -726,18 +737,18 @@ Here's why:
 
 ### License Summary for All Paths
 
-| Component | License | Commercial OK? |
+| Component | License | Use in this project |
 |---|---|---|
-| flucoma-core | BSD-3 | Yes |
-| Eigen | MPL2 | Yes |
-| HISSTools | BSD-3 | Yes |
-| nanoflann | BSD | Yes |
-| umappp | BSD-2 | Yes |
-| Essentia | **AGPL-3** | **No** (requires commercial license from UPF) |
-| foonathan/memory | Zlib | Yes |
-| JUCE | Dual (GPL/commercial) | Yes (with JUCE license) |
+| flucoma-core | BSD-3 | see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) |
+| Eigen | MPL2 | see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) |
+| HISSTools | BSD-3 | see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) |
+| nanoflann | BSD | see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) |
+| umappp | BSD-2 | see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) |
+| Essentia | AGPL-3 | see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) |
+| foonathan/memory | Zlib | see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) |
+| JUCE | Dual (AGPLv3 / commercial JUCE licence) | see [lic-juce-licence-tiers](agpl-licensing-dependencies.md#lic-juce-licence-tiers) |
 
-**All recommended paths use commercially-compatible licenses.** Avoid Essentia (AGPL) unless you obtain a commercial license from the Music Technology Group at UPF.
+The project's licence position, and which of these licences it can combine with, live in [lic-agpl-position](agpl-licensing-dependencies.md#lic-agpl-position) and [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies).
 
 ---
 
@@ -807,6 +818,7 @@ loudness.processFrame(window, loudnessDesc, true, true);
 
 ```cpp
 #include "nanoflann.hpp"
+#include <cstdint>
 #include <vector>
 
 // Adaptor for your corpus data
@@ -825,23 +837,29 @@ struct CorpusAdaptor {
 using KDTree = nanoflann::KDTreeSingleIndexAdaptor<
     nanoflann::L2_Simple_Adaptor<float, CorpusAdaptor>,
     CorpusAdaptor,
-    -1  // runtime dimensionality
->;
+    -1,         // runtime dimensionality
+    uint32_t>;  // index type (the default)
 
 // Build tree (do this once when corpus is loaded)
 CorpusAdaptor adaptor{corpusDescriptors};
 KDTree tree(numDimensions, adaptor, {10 /* max leaf size */});
 tree.buildIndex();
 
-// Query k-nearest (thread-safe, no allocation)
-std::vector<nanoflann::ResultItem<size_t, float>> results(k);
-nanoflann::KNNResultSet<float> resultSet(k);
-resultSet.init(results.data(), k);
-tree.findNeighbors(resultSet, queryPoint.data());
+// Result storage: size these once, off the audio thread
+std::vector<uint32_t> indices(k);
+std::vector<float> distances(k);
 
-// results[0].first = index of nearest corpus grain
-// results[0].second = squared L2 distance
+// Query k-nearest (const query; no allocation)
+nanoflann::KNNResultSet<float, uint32_t> resultSet(k);
+resultSet.init(indices.data(), distances.data());
+tree.findNeighbors(resultSet, queryPoint.data());
+const size_t found = resultSet.size();
+
+// indices[0] = index of nearest corpus grain
+// distances[0] = squared L2 distance
 ```
+
+Corrected 2026-11-18 against the nanoflann 1.10.1 pin: `KNNResultSet::init` takes an index array and a distance array, not a `ResultItem` array, so the earlier form did not compile. The shipped form of this query is `plugins/O-TextureForge/Source/dsp/KDTreeSearch.cpp` (grep `KNNResultSet<float, uint32_t>`).
 
 ## Appendix C: Sources
 
