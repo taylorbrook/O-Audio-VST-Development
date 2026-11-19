@@ -35,18 +35,18 @@
 
 ### Corrections (FIX)
 
-- [ ] **FIX-01**: All audit Category 1 code is corrected in place with a "Corrected" callout (or replaced by a pointer to shipped code), each touched doc passes the lint with 0 non-allowlisted errors, and its `needs-fix` flag is cleared.
-- [ ] **FIX-02**: JUCE version, pluginval, module-version and plugin-count facts are aligned with the repo; every hit is classified (historical / current claim / instruction) — no bulk replace.
-- [ ] **FIX-03**: Pre-AGPL licensing advice across the corpus (flucoma, SAF, spatial, per-grain, plugin-development-without-juce, licensing-distribution) is corrected and links to HUB-02.
-- [ ] **FIX-04**: ML/dependency docs are corrected — umappp 3.3.2, ANIRA 2.1.0 FetchContent + ORT 1.19.2 + Contents/Frameworks embedding, O-Texture inference path.
-- [ ] **FIX-05**: Spatial and microtonal docs are corrected — Logic 7.1/device order and measurements, DBAP for irregular arrays, Dorico doc at note-expression 1.1.2 with 13 consumers and the mid-note NE limitation; `microtonality-comprehensive-database` marked superseded with forward links.
-- [ ] **FIX-06**: WebView docs show `withBackend(webview2)` + `withUserDataFolder()` in the canonical example, include the documented WebView traps, and mark the `emitEventIfBrowserIsVisible` thread-safety claim unverified.
+- [x] **FIX-01**: All audit Category 1 code is corrected in place with a "Corrected" callout (or replaced by a pointer to shipped code), each touched doc passes the lint with 0 non-allowlisted errors, and its `needs-fix` flag is cleared.
+- [x] **FIX-02**: JUCE version, pluginval, module-version and plugin-count facts are aligned with the repo; every hit is classified (historical / current claim / instruction) — no bulk replace.
+- [x] **FIX-03**: Pre-AGPL licensing advice across the corpus (flucoma, SAF, spatial, per-grain, plugin-development-without-juce, licensing-distribution) is corrected and links to HUB-02.
+- [x] **FIX-04**: ML/dependency docs are corrected — umappp 3.3.2, ANIRA 2.1.0 FetchContent + ORT 1.19.2 + Contents/Frameworks embedding, O-Texture inference path.
+- [x] **FIX-05**: Spatial and microtonal docs are corrected — Logic 7.1/device order and measurements, DBAP for irregular arrays, Dorico doc at note-expression 1.1.2 with 13 consumers and the mid-note NE limitation; `microtonality-comprehensive-database` marked superseded with forward links.
+- [x] **FIX-06**: WebView docs show `withBackend(webview2)` + `withUserDataFolder()` in the canonical example, include the documented WebView traps, and mark the `emitEventIfBrowserIsVisible` thread-safety claim unverified.
 
 ### Status & Hygiene (STAT)
 
-- [ ] **STAT-01**: Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1, and an "As built" section stating what shipped (or that it was never built).
-- [ ] **STAT-02**: Market/competitor docs carry `status: snapshot` and an as-of date; no fresh market research.
-- [ ] **STAT-03**: Every research doc has valid frontmatter and the resource index covers 100% of indexable docs.
+- [x] **STAT-01**: Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1, and an "As built" section stating what shipped (or that it was never built).
+- [x] **STAT-02**: Market/competitor docs carry `status: snapshot` and an as-of date; no fresh market research.
+- [x] **STAT-03**: Every research doc has valid frontmatter and the resource index covers 100% of indexable docs.
 - [ ] **STAT-04**: Every plugin in PLUGINS.md maps to at least one research doc via the `plugins:` field.
 
 ### Promoted Research (PROM)
@@ -135,15 +135,15 @@ Deferred — tracked, not in this roadmap.
 | HUB-01 | Phase 28 | Complete |
 | HUB-02 | Phase 28 | Complete |
 | HUB-03 | Phase 28 | Complete |
-| FIX-01 | Phase 29 | Gaps Found |
-| FIX-02 | Phase 29 | Gaps Found |
-| FIX-03 | Phase 29 | Gaps Found |
-| FIX-04 | Phase 29 | Gaps Found |
-| FIX-05 | Phase 29 | Gaps Found |
-| FIX-06 | Phase 29 | Gaps Found |
-| STAT-01 | Phase 29 | Gaps Found |
-| STAT-02 | Phase 29 | Gaps Found |
-| STAT-03 | Phase 29 | Gaps Found |
+| FIX-01 | Phase 29 | Complete |
+| FIX-02 | Phase 29 | Complete |
+| FIX-03 | Phase 29 | Complete |
+| FIX-04 | Phase 29 | Complete |
+| FIX-05 | Phase 29 | Complete |
+| FIX-06 | Phase 29 | Complete |
+| STAT-01 | Phase 29 | Complete |
+| STAT-02 | Phase 29 | Complete |
+| STAT-03 | Phase 29 | Complete |
 | STAT-04 | Phase 33 | Pending |
 | PROM-01 | Phase 30 | Pending |
 | PROM-02 | Phase 30 | Pending |
