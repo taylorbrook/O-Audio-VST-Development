@@ -619,8 +619,8 @@ The older VST3 SDK had a 24-channel speaker arrangement limit. JUCE 8.0.15 (the 
 
 - JUCE Source: `modules/juce_audio_basics/buffers/juce_AudioChannelSet.h`
 - JUCE Source: `modules/juce_audio_basics/buffers/juce_AudioChannelSet.cpp`
-- JUCE Source: `modules/juce_audio_processors_headless/processors/juce_AudioProcessor.h` (JUCE 8.0.15 moved it out of `juce_audio_processors`)
-- JUCE Source: `modules/juce_audio_processors_headless/format_types/juce_VST3Common.h` (JUCE 8.0.15 moved it out of `juce_audio_processors`)
+- JUCE Source: `modules/juce_audio_processors_headless/processors/juce_AudioProcessor.h` (in `juce_audio_processors_headless`, not `juce_audio_processors`, since the module was added in JUCE 8.0.11)
+- JUCE Source: `modules/juce_audio_processors_headless/format_types/juce_VST3Common.h` (same module)
 - JUCE Source: `modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp`
 - JUCE Source: `modules/juce_audio_basics/native/juce_CoreAudioLayouts_mac.h`
 - JUCE Source: `modules/juce_dsp/processors/juce_Panner.h`
