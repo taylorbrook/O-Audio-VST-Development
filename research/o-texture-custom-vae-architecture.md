@@ -10,8 +10,16 @@ keywords:
   - audio-features
   - o-texture
   - dimensionality-reduction
+summary: "Original design for O-Texture's texture model: a 1D CNN VAE (4096-sample blocks, 32-dim latent), its training pipeline, latent controls, a GRU prior for generative mode, and ONNX deployment with overlap-add. A design document; what shipped differs, see its As Built section."
+stages: [0, 2]
+agents: [dsp, research]
+status: as-built-noted
+stale_reason: "O-Texture 0.6.2 ships a placeholder decoder run through the raw ONNX Runtime C++ API on its own thread, not a trained VAE on an ANIRA thread pool; the encoder, prior and Transform mode never shipped."
+plugins: [O-Texture]
 ---
 # O-Texture: Custom 1D CNN VAE Architecture Design
+
+> **Status: As-built-noted** — O-Texture 0.6.2 ships a placeholder decoder run through the raw ONNX Runtime C++ API on its own thread, not a trained VAE on an ANIRA thread pool; the encoder, prior and Transform mode never shipped. See [As built](#as-built).
 
 ## Design Goals
 
@@ -936,3 +944,28 @@ The model is mono internally. Create stereo width with decorrelation:
 | Training data quality insufficient | Medium | High | Curate carefully; normalize loudness; remove silence/transients |
 | Prior model generates repetitive sequences | Medium | Medium | Add temperature control; train longer; larger hidden dim |
 | CPU too high for real-time | Low | High | Model is small; quantize to INT8 if needed; profile early |
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `861aedc4`.
+
+Do not follow: §5.3's "ANIRA InferenceHandler" box and §5.5's latency table as a description of the plugin. The diagram is the original design and is kept as written.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| O-Texture plugin | shipped differently | 0.6.2, installed, not published (last tag `O-Texture-v0.1.2`) | Rain is the only source; the other five sources and Transform are disabled ("Coming soon", 0.1.1) | `plugins/O-Texture/CMakeLists.txt` (grep `VERSION 0.6.2`) | none |
+| Model (§1, §2) | shipped differently | placeholder decoder since 0.1.0 | the embedded decoder is a tiny placeholder ONNX model with the §1 I/O shape (32-dim latent to 4096 samples), not a trained VAE | `plugins/O-Texture/Resources/models/placeholder/decoder.onnx`, `scripts/generate_placeholder_models.py`, `plugins/O-Texture/.planning/STATUS.md` (grep `using_placeholder_models`) | a trained model needs the external pipeline (STATUS grep `requires_external_training`) |
+| Inference path (§5.3) | shipped differently | 0.1.1 onward | the raw ONNX Runtime C++ API (`Ort::Session`) on the processor's own `juce::Thread` ("O-Texture Inference", high priority, one request in flight through a sequence-counter handoff), not an ANIRA InferenceHandler thread pool; offline renders decode synchronously | `plugins/O-Texture/Source/PluginProcessor.h` (grep `private juce::Thread`), `plugins/O-Texture/Source/PluginProcessor.cpp` (grep `Ort::Session`) | none |
+| ONNX Runtime | shipped | 1.19.2, linked directly | none; the version is the `ONNXRUNTIME_VERSION` pin | `plugins/O-Texture/CMakeLists.txt` (grep `ONNXRUNTIME_VERSION`) | none |
+| ANIRA (goal 6, §8 Phase 3) | shipped differently | build-time fetch only | fetched solely for its per-platform ONNX Runtime download; not linked or embedded (version: the `GIT_TAG` in that file) | `plugins/O-Texture/CMakeLists.txt` (comment above `FetchContent_Declare`) | none |
+| macOS dylib embedding | shipped | 0.1.0 onward | not covered by this doc: the dylib is copied into each bundle's `Contents/Frameworks`, with rpath `@loader_path/../Frameworks` | `plugins/O-Texture/CMakeLists.txt` (grep `Embedding ONNX Runtime`) | memory: `critical_anira_dylib_distribution` (rule only; versions from the pin) |
+| Overlap-add (§5.4) | shipped | 0.1.0 | none: 4096-sample blocks, 2048-sample hop, Hann window | `plugins/O-Texture/Source/DSP/OverlapAddProcessor.h` (grep `HOP_SIZE`) | none |
+| Latency (§5.5) | shipped differently | 0.1.1 | reports 0 samples: the generator outputs from sample 0, so the 4096-6144 figure does not apply | `plugins/O-Texture/Source/PluginProcessor.cpp` (grep `setLatencySamples`, argument 0) | none |
+| Stereo (§6) | shipped | 0.1.0 | option (c): left and right decode from latents offset on the X and Y dimensions | `plugins/O-Texture/Source/PluginProcessor.cpp` (grep `kStereoOffset`) | none |
+| Evolve / prior (§4) | shipped differently | 0.1.0 | Evolve is 28-channel Perlin noise over the latent dimensions, not the GRU prior; `prior.onnx` stays on disk, unembedded | `plugins/O-Texture/Source/DSP/PerlinNoise1D.h`, `plugins/O-Texture/CMakeLists.txt` (grep `encoder.onnx / prior.onnx`) | none |
+| Controls (§3.2, §5.3) | shipped differently | 0.6.1 | X, Y, Character A / B, Evolve, Freeze, Brightness (one-pole tilt), Mix and Output; no Warmth, Density or Stereo Width control | `plugins/O-Texture/Source/PluginProcessor.cpp` (grep `"BRIGHTNESS"`) | none |
+| Encoder and Transform mode (§1, §5.1) | never built | n/a | never built as of 2026-11-18; only a placeholder `encoder.onnx` sits on disk, unembedded | n/a | n/a |
+| Six trained texture models (§2.4, §5.2) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| Host bypass | open defect | 0.6.2 | not covered by this doc: the declared sidechain bus can reach the output on host bypass | `plugins/O-Texture/Source/PluginProcessor.cpp` (grep `withInput("Sidechain"`) | [host-bypass-sidechain-leak](host-format-quirks.md#host-bypass-sidechain-leak) |
