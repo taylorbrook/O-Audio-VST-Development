@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-18-PLAN.md
-last_updated: "2026-11-19T02:58:55.794Z"
+stopped_at: Completed 29-19-PLAN.md
+last_updated: "2026-11-19T03:12:07.374Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: a3a345e91536efab0a7bef92f10dfdac88bc2bab
+state_head: 7506518b8fb56b8e60c68629e2f712e0e788afb2
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 40
+  completed_plans: 41
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 19 of 24
+Plan: 20 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -140,6 +140,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P16 | 10 min | 3 tasks | 7 files |
 | Phase 29 P17 | 11 min | 3 tasks | 6 files |
 | Phase 29 P18 | 17min | 2 tasks | 4 files |
+| Phase 29 P19 | 8min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -267,6 +268,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-18: binaural §6.3/§6.4 UPOLS fixed in place to the juce::dsp::FFT real-only contract (matches direct convolution to 1.4e-6); O-simpleAmbisonics BinauralConvolver.h named as the shipped reference
 - [Phase 29]: 29-18: binaural §6.5 explains the fixed-partition form (one partition of latency, O-simpleAmbisonics 64) because the harness measured §6.4's host-block form at zero latency
 - [Phase 29]: 29-18: libmysofa float-call delay unit marked [UNVERIFIED]: the vendored copy returns the file's Data.Delay unscaled (minphase commented out in mysofa_open)
+- [Phase 29]: 29-19: No microtonality-comprehensive-database section is only-here (all 54 content sections duplicate a sibling; TOC is navigation), so the siblings carry no See-also line and there is no See-also commit
+- [Phase 29]: 29-19: microtonality-implementation-juce is as-built-noted and not stamped; only its 5 corrected fences were compiled (8.0.15), so its 8.0.4 frontmatter stays historical
+- [Phase 29]: 29-19: superseded_by is written as a one-line flow list because 29-gate.py G4 reads the value on the superseded_by: line
 
 ### Pending Todos
 
@@ -379,8 +383,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T02:58:55.585Z
-Stopped at: Completed 29-18-PLAN.md
+Last session: 2026-11-19T03:12:07.197Z
+Stopped at: Completed 29-19-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
