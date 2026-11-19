@@ -1,3 +1,28 @@
+---
+title: "Gain Staging, Metering, Perceived Loudness & Level Setting Workflows"
+created: 2026-03-08
+last_verified: 2026-11-18
+juce_version: "8.0.15"
+summary: "Findings from six mixing textbooks (Owsinski, Izhaki, Senior, Huber, Stavrou, Moylan) on gain staging, VU, PPM, peak, RMS, K-scale and LUFS metering, perceived loudness and the 85 dB SPL monitoring reference, level-setting workflows, and a quick-reference table of level targets."
+domain: dsp
+type: research
+keywords:
+  - gain-staging
+  - metering
+  - loudness
+  - lufs
+  - vu-meter
+  - k-system
+  - headroom
+  - level-setting
+  - mixing
+  - perceived-loudness
+stages: [0, 2]
+agents: [dsp, research]
+plugins: [O-Gain]
+status: current
+---
+
 # Gain Staging, Metering, Perceived Loudness & Level Setting Workflows
 ## Compiled Research from Mixing Textbooks
 
