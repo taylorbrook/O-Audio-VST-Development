@@ -16,9 +16,14 @@ keywords:
   - voice-pool
 stages: [0, 2]
 agents: [dsp, research]
+plugins: [O-GrainScatter]
+status: as-built-noted
+stale_reason: "Path A shipped as a new plugin, O-GrainScatter 1.0.0 (2026-02-07), built on Scatter's grain engine rather than as an extension of Scatter, which has since left the repo; O-GrainScatter is now 3.6.0, with spatial modes and pitch collections this doc does not cover."
 ---
 
 # Path A: Granular Stutter Engine
+
+> **Status: As-built-noted** — Path A shipped as a new plugin, O-GrainScatter 1.0.0 (2026-02-07), built on Scatter's grain engine rather than as an extension of Scatter, which has since left the repo; O-GrainScatter is now 3.6.0, with spatial modes and pitch collections this doc does not cover. See [As built](#as-built).
 
 **Extend Scatter with Beat-Synchronized Triggering**
 
@@ -689,3 +694,24 @@ After core implementation:
 3. **Modulation Matrix:** LFO → any parameter
 4. **Preset Morphing:** Crossfade between two preset states
 5. **Sidechain Trigger:** External audio triggers stutter
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `85f4ee15`.
+
+Path A shipped as O-GrainScatter. Versions come from `plugins/O-GrainScatter/CMakeLists.txt` and `plugins/O-GrainScatter/CHANGELOG.md`. The plugin is 3.6.0, installed, not published past the newest tag `O-GrainScatter-v3.0.1`. Scatter, the starting point this doc extends, was moved out of `plugins/` in commit `b7fcc2d7` (2026-07-02) and deleted in `89b427ed` (2026-07-20). Every `ScatterAudioProcessor::` function above is a sketch against that deleted source.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Starting point: extend Scatter | shipped differently | O-GrainScatter 1.0.0 (2026-02-07) | a new plugin built on Scatter's grain engine; Scatter itself is gone | `plugins/O-GrainScatter/NOTES.md` (grep `Scatter plugin`) | none |
+| 64-voice grain pool | shipped | 1.0.0 | as planned | `plugins/O-GrainScatter/Source/dsp/GrainPool.h` (grep `MaxVoices = 64`) | none |
+| Tempo tracking and beat-aligned spawning (§1) | shipped | 1.0.0 | six subdivisions (1/4 to 1/32, 1/8T, 1/16T), 120 BPM fallback, DAW loop detection, plus repeat bursts and a stutter gate | `plugins/O-GrainScatter/Source/dsp/TempoTracker.h` (grep `class TempoTracker`) | none |
+| Freeze (§2) | shipped differently | 1.0.0; reworked through 3.x | a snapshot manager with crossfades; frozen grains read from a virtual write head and scatter by at least one grain length | `plugins/O-GrainScatter/Source/dsp/FreezeManager.h` (grep `class FreezeManager`) | none |
+| Pitch ladder (§3.1) | shipped | 1.0.0 | four pitch modes: Random, Ladder Up, Ladder Down, Pendulum | `plugins/O-GrainScatter/Source/dsp/PitchEngine.h` (grep `LadderUp`) | none |
+| Density morph `texture` (§3.2) | shipped differently | 1.0.0 | a Spread control for position scatter; density is its own exponential control (2.0.1) | `plugins/O-GrainScatter/Source/PluginProcessor.cpp` (grep `"spread"`) | none |
+| Euclidean patterns (§3.3) | shipped | 1.0.0 | adds rotation and swing | `plugins/O-GrainScatter/Source/dsp/EuclideanGenerator.h` (grep `namespace EuclideanGenerator`) | none |
+| Scale quantisation | shipped differently | 1.0.0; 3.0.0; 3.6.0 | five scales at 1.0.0; 32 pitch collections at 3.0.0; the shared pitch-collections module at 3.6.0 | `plugins/O-GrainScatter/CHANGELOG.md` (grep `Pitch collections`) | none |
+| Spatial modes (not in this doc) | added | by 2.0.3 (2026-03-08) | azimuth, elevation, trajectory and binaural output | `plugins/O-GrainScatter/Source/dsp/SpatialEncoder.h` (grep `struct SmoothedSHCoeffs`) | none |
+| WebView UI (§4) | shipped differently | 1.0.0 | its own layout and design, with a grain scatter view and a Euclidean circle | `plugins/O-GrainScatter/Source/ui/` | none |
