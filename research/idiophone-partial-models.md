@@ -1,7 +1,7 @@
 ---
 title: "Idiophone Partial Models — Tube, Plate, Bowl, Glass"
 created: 2026-09-20
-juce_version: "8.0.14"
+juce_version: "8.0.15"
 summary: "Modal frequency-ratio and amplitude tables for four non-bell idiophones (tubular bell, free circular plate, singing bowl, wine glass), each with its provenance grade, mapped onto O-Bells' 8-partial voice for the v4.7.0 partialModel parameter."
 domain: dsp
 type: research
@@ -15,11 +15,14 @@ keywords:
   - o-bells
 stages: [0, 2]
 agents: [dsp, research]
+plugins: [O-Bells]
+status: current
+last_verified: 2026-11-18
 ---
 
 # Idiophone Partial Models — Tube, Plate, Bowl, Glass
 
-Written for O-Bells v4.7.0 (`improvements/preset-differentiation-v4.6-v4.8.md`, Step 3, RC-4).
+Written for O-Bells v4.7.0 (`plugins/O-Bells/improvements/preset-differentiation-v4.6-v4.8.md`, Step 3, RC-4).
 The existing bell research (`modal-synthesis-bells-academic-research.md`) covers church bells and
 the free-free BAR series (1 : 2.76 : 5.40 : 8.93) only. This file adds the four bodies the
 `partialModel` parameter needs.
