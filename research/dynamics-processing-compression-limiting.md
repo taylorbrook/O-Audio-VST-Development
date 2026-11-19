@@ -617,7 +617,7 @@ class LookAheadCompressor   // helper: computes the look-ahead, cannot report it
 public:
     void prepare(double sampleRate, float lookAheadMs)
     {
-        delaySamples = static_cast<int>(lookAheadMs * 0.001f * sampleRate);
+        delaySamples = juce::jmax(1, static_cast<int>(lookAheadMs * 0.001f * sampleRate));  // the ring keeps at least one slot
         delayLine.resize(delaySamples, 0.0f);
         writePos = 0;
     }
@@ -664,6 +664,8 @@ private:
 ```
 
 **Note:** In JUCE 8, `getLatencySamples()` is non-virtual. Use `setLatencySamples()` in `prepareToPlay()` to report look-ahead latency to the host.
+
+Corrected 2026-11-19: a look-ahead under one sample (0 ms included) left the ring empty, so `process()` read an empty vector and took a modulo by zero. `prepare()` now keeps one slot, so a 0 ms setting reports and applies one sample of look-ahead. The class was compiled against JUCE 8.0.15 and run with a stub detector and gain computer (0 dB): at 48 kHz a 0 ms setting reports 1 sample and returns an impulse at sample 1, and a 5 ms setting still reports 240 samples and returns it at sample 240.
 
 ### 9.2 Look-Ahead Attack Shaping
 
