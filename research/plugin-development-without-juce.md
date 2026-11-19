@@ -1,8 +1,8 @@
 ---
 title: "Building Audio Plugins Without JUCE: Benefits, Drawbacks, and Alternatives"
 created: 2026-02-06
-last_verified: 2026-02-06
-juce_version: "8.0.4"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Analysis of building audio plugins without JUCE, comparing framework-free and lightweight alternatives. Covers binary size trade-offs, raw VST3/AU SDK approaches, single-header libraries (clap, iPlug2, DPF), cross-platform challenges, and when going JUCE-free makes sense vs. when JUCE's ecosystem advantages outweigh the overhead."
 domain: architecture
 type: research
@@ -18,6 +18,7 @@ keywords:
   - alternatives
 stages: [0]
 agents: [research]
+status: current
 ---
 
 # Building Audio Plugins Without JUCE: Benefits, Drawbacks, and Alternatives
@@ -26,7 +27,7 @@ agents: [research]
 
 JUCE dominates the audio plugin development landscape, but it is not the only path. This document analyzes the trade-offs of going framework-free or using lighter alternatives, grounded in real-world data from this project's own plugin builds and the broader developer community.
 
-**Key finding:** Your current JUCE-built plugins range from 4.3 MB (O-FreqPulse, a simple effect) to 15 MB (O-AnalogEQ, complex with WebView). A minimal VST3 built with raw SDK or single-header approaches can be as small as 14.5 KB -- roughly 300x smaller. However, the binary size savings come at a steep cost in development time, cross-platform support, and ongoing maintenance.
+**Key finding:** In February 2026 this project's JUCE-built plugins ranged from 4.3 MB (O-FreqPulse, a simple effect) to 15 MB (O-AnalogEQ, complex with WebView); the sizes were not re-measured since. A minimal VST3 built with raw SDK or single-header approaches can be as small as 14.5 KB -- roughly 300x smaller. However, the binary size savings come at a steep cost in development time, cross-platform support, and ongoing maintenance.
 
 ---
 
@@ -34,7 +35,7 @@ JUCE dominates the audio plugin development landscape, but it is not the only pa
 
 ### 1.1 Binary Size Reduction
 
-**Your current JUCE plugin sizes (macOS, Release builds):**
+**JUCE plugin sizes measured in February 2026 (macOS, Release builds; not re-measured since):**
 
 | Plugin | VST3 Size | Complexity |
 |--------|-----------|------------|
@@ -43,7 +44,7 @@ JUCE dominates the audio plugin development landscape, but it is not the only pa
 | O-Detune | 4.6 MB | Simple effect |
 | O-Freeze | 4.8 MB | Granular effect |
 | O-Polystutter | 5.2 MB | Sequenced effect |
-| O-SimpleReverb | 5.2 MB | Basic reverb |
+| O-simpleReverb | 5.2 MB | Basic reverb |
 | O-Bells | 5.3 MB | Synthesizer |
 | O-Lyrica | 5.7 MB | Synthesizer |
 | O-Bass | 6.8 MB | Synthesizer |
@@ -75,23 +76,10 @@ Framework-free or lighter approaches offer:
 
 ### 1.3 Licensing Cost Savings
 
-**Current JUCE 8 pricing (as of early 2026):**
-
-| Tier | Monthly | Perpetual | Revenue Limit |
-|------|---------|-----------|---------------|
-| Starter (Free) | $0 | $0 | Unrestricted (AGPLv3 terms) |
-| Educational | $0 | $800 | Up to $20,000 |
-| Indie | $40/user | $800 | Up to $300,000 |
-| Pro | $175/user | $3,500 | Unrestricted |
-
-**Important caveats:**
-- The "free" Starter tier requires AGPLv3 compliance, meaning your plugin source code must be made available if distributed. This is unacceptable for most commercial plugins.
-- Indie at $40/month = $480/year per developer. For a solo developer, this is $480/year ongoing cost.
-- Pro at $175/month = $2,100/year per developer. For a team of 3, that is $6,300/year.
-- Perpetual licenses are one-time but do not include future major version upgrades (30% upgrade discount available).
+JUCE is dual-licensed: AGPLv3, or the commercial JUCE 8 licence with tiered revenue limits. The tiers, limits and EULA terms are recorded in [lic-juce-licence-tiers](agpl-licensing-dependencies.md#lic-juce-licence-tiers). This project takes JUCE under the AGPLv3 option, so no JUCE fee or revenue limit applies to it ([lic-agpl-position](agpl-licensing-dependencies.md#lic-agpl-position)). Licence cost is therefore a reason to leave JUCE only for a product that cannot ship its source under AGPLv3.
 
 **Framework-free alternatives are all free:**
-- Raw VST3 SDK: Free (proprietary Steinberg license, but no fees)
+- Raw VST3 SDK: Free; MIT-licensed since VST SDK 3.8 ([lic-vst3-sdk-licence](agpl-licensing-dependencies.md#lic-vst3-sdk-licence))
 - CLAP: MIT license, completely free
 - Audio Units: Apple's SDK, free (macOS only)
 - iPlug2: Free, open source (multiple licenses)
@@ -362,7 +350,7 @@ Building your own wrappers means discovering and fixing these compatibility issu
 | CPLUG | C99 | VST3, AUv2, CLAP | Permissive | None (bring your own) | <100 KB | 2-3 years |
 | DPF | C++ | VST2/3, CLAP, LV2, LADSPA | ISC | Basic (Cairo/OpenGL) | 1-3 MB | 8+ years |
 | nih-plug | Rust | VST3, CLAP | Multiple | Optional (iced, vizia, egui) | 1-3 MB | 3+ years |
-| Raw VST3 SDK | C++ | VST3 (+ wrappers for AU, AAX) | Steinberg | VSTGUI optional | 200 KB-2 MB | 15+ years |
+| Raw VST3 SDK | C++ | VST3 (+ wrappers for AU, AAX) | MIT since 3.8 ([lic-vst3-sdk-licence](agpl-licensing-dependencies.md#lic-vst3-sdk-licence)) | VSTGUI optional | 200 KB-2 MB | 15+ years |
 | CLAP SDK | C | CLAP only | MIT | None | <50 KB | 3+ years |
 
 ---
@@ -431,13 +419,13 @@ For teams comfortable with Rust:
 
 ### Stay With JUCE For Now -- Here's Why
 
-Given this project's characteristics (18 plugins, solo/small team, WebView GUIs, targeting Mac + Windows), JUCE remains the pragmatic choice:
+Given this project's characteristics (49 plugins in `PLUGINS.md` as of `a60cfc86` (2026-11-18), solo/small team, WebView GUIs, targeting Mac + Windows), JUCE remains the pragmatic choice:
 
 1. **Your WebView hybrid approach already mitigates the biggest JUCE pain point** (slow GUI iteration). You get web dev speed for UI while keeping JUCE's format wrappers.
 
-2. **35 plugins needing cross-platform support** means the format wrapper work alone would take months to replicate.
+2. **49 plugins needing cross-platform support** (`PLUGINS.md`, as of `a60cfc86` (2026-11-18)) means the format wrapper work alone would take months to replicate.
 
-3. **The licensing cost** ($40/month Indie = $480/year) is modest compared to the engineering time saved.
+3. **No licensing cost**: the project takes JUCE under AGPLv3, so no tier or fee applies ([lic-juce-licence-tiers](agpl-licensing-dependencies.md#lic-juce-licence-tiers)).
 
 4. **DAW compatibility** is well-tested in JUCE. Reimplementing this is high-risk, low-reward.
 
@@ -447,7 +435,7 @@ Consider alternatives if:
 - You are building a single, flagship plugin and want absolute control over every aspect
 - Binary size is critical (e.g., distributing via web download in bandwidth-constrained markets)
 - You need CLAP-only distribution (JUCE does not support CLAP natively)
-- You want to avoid AGPL restrictions without paying for a license
+- You must ship under a licence other than AGPL-3.0 and do not want a paid JUCE licence (not this project's case: [lic-agpl-position](agpl-licensing-dependencies.md#lic-agpl-position))
 - You are building a performance-critical plugin where JUCE's abstractions measurably impact latency
 - You are starting a new project from scratch and want to invest in long-term framework independence
 
