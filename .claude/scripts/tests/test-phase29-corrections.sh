@@ -164,6 +164,39 @@ negctl("sc4: stripping '## As Built' from a non-current doc is detected",
 negctl("sc4: injecting status: needs-fix is detected",
        needsfix([(p0, re.sub(r'(?m)^status:.*$', 'status: needs-fix', t, count=1)) for p0, t in items][:1]))
 
+# ---------- GWR-06 (29-29) ----------
+# ~/JUCE/CHANGE_LIST.md adds juce_audio_processors_headless under Version 8.0.11; 8.0.15 has no module change.
+# A: no research/**/*.md (root README included) credits JUCE 8.0.15 with the move.
+# B: both spatial docs attribute the module to 8.0.11; the multichannel VST3Common Sources line ends "(same module)".
+def blob(rev, path):
+    return subprocess.run(["git", "show", "%s:%s" % (rev, path)], capture_output=True, text=True, check=True).stdout
+GWR6_DOCS = [R + "juce8-multichannel-spatial-audio.md", R + "ambisonics-encoding-deep-dive.md"]
+GWR6_ATTR = "since the module was added in JUCE 8.0.11"
+def gwr6_a(items2):
+    return [p0 for p0, t in items2 if re.search(r'8\.0\.15 moved it', t)]
+def gwr6_b(path, t):
+    q = []
+    if GWR6_ATTR not in t: q.append("%s: no '%s'" % (path, GWR6_ATTR))
+    if path.endswith("juce8-multichannel-spatial-audio.md"):
+        vl = [l for l in t.split("\n") if l.startswith("- JUCE Source:") and "juce_VST3Common.h" in l]
+        if len(vl) != 1 or not vl[0].endswith("(same module)"): q.append("%s: VST3Common Sources line %r" % (path, vl))
+    return q
+corpus = []
+for dp, dn, fn in os.walk("research"):
+    for f in fn:
+        if f.endswith(".md"): corpus.append(os.path.join(dp, f))
+corpus = [(p0, read(p0)) for p0 in sorted(corpus)]
+print("INFO GWR-06 corpus docs %d" % len(corpus))
+pa = gwr6_a(corpus)
+if not corpus: pa.append("empty corpus: vacuous")
+case("GWR-06 no research doc credits JUCE 8.0.15 with the headless module move", pa)
+case("GWR-06 both spatial docs attribute the headless module to JUCE 8.0.11", sum((gwr6_b(d, read(d)) for d in GWR6_DOCS), []))
+# negctl: the same predicates on each doc's pre-fix blob (parent of its 29-29 fix commit) must fail
+GWR6_FIX = {GWR6_DOCS[0]: "102f7d5a", GWR6_DOCS[1]: "198a515b"}
+for d in GWR6_DOCS:
+    sha = GWR6_FIX[d]; t0 = blob(sha + "^", d)
+    negctl("gwr-06: pre-fix blob of %s (%s^) is detected" % (d, sha), gwr6_a([(d, t0)]) + gwr6_b(d, t0))
+
 print("PASS" if fails == 0 else "FAILED: %d assertion(s)" % fails)
 sys.exit(1 if fails else 0)
 PY
