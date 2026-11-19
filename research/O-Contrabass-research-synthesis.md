@@ -22,6 +22,9 @@ keywords:
   - vst3-note-expression
 stages: [0]
 agents: [research]
+plugins: [O-Contrabass]
+status: as-built-noted
+stale_reason: "O-Contrabass 1.12.3 shipped this plan on the bow-friction 1.0.0 and note-expression 1.1.2 modules, but with 4 MPE voices instead of mono, 20 presets, no in-loop DC blocker, no elasto-plastic option and no wolf-tone modes."
 source_documents:
   - research/bow-string-friction-models.md
   - research/O-Bowed-research-synthesis.md
@@ -31,6 +34,8 @@ source_documents:
 ---
 
 # O-Contrabass: Research Synthesis
+
+> **Status: As-built-noted** — O-Contrabass 1.12.3 shipped this plan on the bow-friction 1.0.0 and note-expression 1.1.2 modules, but with 4 MPE voices instead of mono, 20 presets, no in-loop DC blocker, no elasto-plastic option and no wolf-tone modes. See [As built](#as-built).
 
 Consolidated DSP research for O-Contrabass — a bass-only physical-modeling bowed-string plugin (E1–G3) with first-class drone features, generated from three parallel Level 3 research agents on top of the existing O-Bowed research foundation.
 
@@ -375,3 +380,31 @@ Decision deferred to planning phase. If extracted, both O-Bowed and O-Contrabass
 - AAS String Studio VS-3 manual.
 - SWAM Double Bass.
 - Madrona Labs Aalto.
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `54e2a4ad`.
+
+O-Contrabass is version 1.12.3 in `plugins/O-Contrabass/CMakeLists.txt`, installed; the newest release tag is `O-Contrabass-v1.7.2`. It consumes the shared `bow-friction` 1.0.0 and `note-expression` 1.1.2 modules through `ouaricon_add_module`. The acoustics, friction and drone reasoning above is not re-derived; per-section detail for the waveguide and body lives in the As Built sections of `O-Contrabass-bass-waveguide-stability.md` and `O-Contrabass-body-acoustics.md`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| §10 / §12 Q2 Shared friction module | shipped | bow-friction 1.0.0 (2026-04-27) | extracted as `HyperbolicFriction` + `BowModel` only; `ElastoPlasticFriction`, `ThermalFriction` and `SchellengGuard` stayed out (the module README lists them as deferred) | `plugins/O-Contrabass/CMakeLists.txt` (grep `ouaricon_add_module(O-Contrabass bow-friction)`) | none |
+| §3 Bass-tuned friction | shipped as written | 1.0.0 | mu_s 0.85 and mu_d 0.25 set through the module setters; v_0 keeps the module's 0.05 | `modules/synthesis/bow-friction/README.md` (grep `setStaticFrictionCoefficient(0.85f)`) | none |
+| §3 / §12 Q1 Elasto-plastic option | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §3 / §7.1 Sub-harmonics by friction bias | shipped as written | 1.0.0 | per-plugin `SubHarmonicBias`, not in the module; F_bow uplift scaled by the Schelleng safe-depth table | `plugins/O-Contrabass/Source/DSP/SubHarmonicBias.h` (grep `kForceBoost`) | none |
+| §4 Four strings E-A-D-G, per-string detune ±1200¢ | shipped as written | 1.0.0 | Active Strings 1-4; each voice holds the 4-string bank and maps the played note to a string | `plugins/O-Contrabass/Source/BowedContrabassVoice.h` (grep `mapMidiNoteToStringIndex`) | none |
+| §4.1-4.2 Dispersion allpass, Lagrange3rd delay | shipped as written | 1.0.0 | see the waveguide-stability As Built | `plugins/O-Contrabass/Source/DSP/WaveguideString.h` (grep `Lagrange3rd> bridgeDelay`) | none |
+| §4.4 2x oversampling | shipped differently | 1.0.0, chunked 1.12.3 | one polyphase IIR stage per voice; host blocks are rendered in chunks of the prepared size since 1.12.3; the latency is reported, so the §9 "0 algorithmic latency" target does not hold | `plugins/O-Contrabass/Source/PluginProcessor.cpp` (grep `renderChunk`) | none ([rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk): fixed) |
+| §5 8-mode body, Size / Damping / Mix | shipped as written | 1.0.0 | see the body-acoustics As Built | `plugins/O-Contrabass/Source/DSP/BodyResonator.h` (grep `kDefaultFreq`) | first-order until seeded: [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor) |
+| §5.4 Wolf suppression and Authentic Arco toggle | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| §6 Bow noise | shipped differently | rebuilt 1.5.0 and 1.12.0 | pitch-synchronous comb noise driven by the string's friction, summed before the body, not a 3-band bed | `plugins/O-Contrabass/Source/DSP/BowNoiseGenerator.h` (grep `rebuilt v1.12.0`) | none |
+| §7.2 Infinite Sustain | shipped differently | 1.0.0 | quadratic loop gain from 0.997, clamped at 0.9999999, with an in-loop `x / sqrt(1 + x²)` saturator; no in-loop DC blocker (the bridge low-pass removes DC) | `plugins/O-Contrabass/Source/DSP/WaveguideString.h` (grep `NO in-loop DC`) | none |
+| §7.3-7.4 Slow Bow LFO, vibrato with onset | shipped as written | 1.0.0 | the LFO depth is scaled by a generated Schelleng safe-depth table | `plugins/O-Contrabass/Source/DSP/SchellengCalibration.h` (grep `safeDepth lookup table`) | none |
+| §7.5 Output protection | shipped as written | 1.0.0 | master saturator plus a zero-latency feedforward limiter | `plugins/O-Contrabass/Source/DSP/MasterLimiter.h` (grep `Zero-Latency Feedforward`) | none |
+| §8 Note Expression, MTS-ESP, Scala, MPE, Expression Macro | shipped as written | 1.0.0 | Note Expression through the shared module, with an on/off parameter | `plugins/O-Contrabass/CMakeLists.txt` (grep `ouaricon_add_module(O-Contrabass note-expression)`) | memory `pattern_note_expression_module_same_block_pitch_keyed` |
+| §8 CC mapping | shipped differently | 1.0.0 | CC11 drives expression; there is no CC2 or aftertouch handler, and CC74 arrives as MPE timbre | `plugins/O-Contrabass/Source/OContrabassMPESynthesiser.h` (grep `controllerNumber == 11`) | none |
+| §9 Polyphony | shipped differently | 1.0.0, stealing 1.3.0 | 4 `MPESynthesiser` voices, not mono; voice stealing works since 1.3.0 | `plugins/O-Contrabass/Source/PluginProcessor.h` (grep `kNumVoices = 4`) | none |
+| §11 Stage 4 preset banks | shipped differently | 1.0.0, 1.6.0 | 20 factory presets (10 more in 1.6.0), not 5 + 5 | `plugins/O-Contrabass/Source/PluginProcessor.cpp` (grep `Orchestral bank`) | none |
