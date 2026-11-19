@@ -22,8 +22,17 @@ related:
   - research/O-Bowed-acoustic-instrument-research.md
   - research/modal-synthesis-bells-academic-research.md
   - plugins/O-Contrabass/.planning/BRIEF.md
-status: needs-fix
+summary: "Pre-build research for the O-Contrabass bass-tuned wood body resonator: an 8-mode 3/4 double-bass modal table, the wolf-tone region, Body Size / Damping / Mix mappings, bass-tuned bow noise, and a parallel-biquad C++ skeleton."
+stages: [0, 1, 2]
+agents: [dsp, research]
+plugins: [O-Contrabass]
+status: as-built-noted
+stale_reason: "O-Contrabass 1.12.3 shipped the 8-mode body bank with this doc's mode table, but with a one-pole 35 Hz dry high-pass, bow noise summed before the body and no wolf-tone model; the §7 skeleton's IIR filters were first-order until after prepare() and are corrected."
 ---
+
+# O-Contrabass — Bass-Tuned Wood Body Resonator: Acoustics & Synthesis Reference
+
+> **Status: As-built-noted** — O-Contrabass 1.12.3 shipped the 8-mode body bank with this doc's mode table, but with a one-pole 35 Hz dry high-pass, bow noise summed before the body and no wolf-tone model; the §7 skeleton's IIR filters were first-order until after prepare() and are corrected. See [As built](#as-built).
 
 ## Executive Summary
 
@@ -287,7 +296,7 @@ and inspect the sum at the output. Expected: a single broad transient with
 ring-down, no audible "doubling" or comb teeth between 60–250 Hz. If you
 see comb teeth, suspect a half-sample delay mismatch from the highpass —
 use a JUCE `dsp::IIR::Filter` with linear-phase compensation, or accept the
-mismatch and drop dry HP order to 1.
+mismatch and drop dry HP order to 1. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 
 ---
 
@@ -355,11 +364,13 @@ the "click" you hear on a real bass when the bowing direction reverses.
 
 ## 7. Concrete C++ Pseudocode — Parallel Biquad Bank with Body Size
 
-Drop-in skeleton matching JUCE 8.0.4 idioms. Uses
+Drop-in skeleton, compiled against JUCE 8.0.15 as of `cd91d8b4` (2026-11-18). Uses
 `juce::dsp::IIR::Filter<float>` (modern DSP module) rather than the older
 `IIRFilter` class — gives you `prepare()` / `process()` / `reset()` and
-plays well with `juce::dsp::ProcessorChain`.
+plays well with `juce::dsp::ProcessorChain`. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 
+> **Corrected 2026-11-18** — the mode filters and the dry high-pass were default-constructed (first-order) and first received biquad coefficients after `prepare()`, so the first processed sample re-sized their state on the audio thread; they now hold second-order coefficients before `prepare()`. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
+> **Corrected 2026-11-18** — `updateCoefficients()` built a new ref-counted object with `Coefficients::makeBandPass()` for every mode on every block; it now assigns `ArrayCoefficients::makeBandPass()` in place, which reuses the storage allocated in `prepare()`. See [rt-coeffs-make-rt](juce8-realtime-safety-traps.md#rt-coeffs-make-rt).
 ```cpp
 #pragma once
 #include <juce_dsp/juce_dsp.h>
@@ -379,17 +390,20 @@ public:
     void prepare (const juce::dsp::ProcessSpec& spec)
     {
         sampleRate = spec.sampleRate;
-        for (auto& m : modes) m.prepare (spec);
         sizeSmoothed.reset (sampleRate, 0.030);   // 30 ms
         dampSmoothed.reset (sampleRate, 0.030);
         mixSmoothed .reset (sampleRate, 0.030);
         sizeSmoothed.setCurrentAndTargetValue (0.75f);
         dampSmoothed.setCurrentAndTargetValue (0.40f);
         mixSmoothed .setCurrentAndTargetValue (0.80f);
-        dryHP.prepare (spec);
-        dryHP.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighPass (
-            sampleRate, 35.0f);
+
+        // Host thread: seed real second-order coefficients before prepare(), so no
+        // filter changes order (and re-allocates its state) on the audio thread.
         updateCoefficients();
+        for (auto& m : modes) m.prepare (spec);
+        *dryHP.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (
+            sampleRate, 35.0f);
+        dryHP.prepare (spec);
     }
 
     void setSize    (float v) { sizeSmoothed.setTargetValue (juce::jlimit (0.f,1.f,v)); }
@@ -437,17 +451,20 @@ private:
             const float Q = kDefaultQ[i] * juce::jmax (0.15f, 1.0f - 0.85f * damp);
             const float gDb = kDefaultGainDb[i] + 1.5f * (s - 0.75f);
 
-            modes[i].coefficients =
-                juce::dsp::IIR::Coefficients<float>::makeBandPass (
+            // In place: a std::array assigned into the existing Coefficients object.
+            *modes[i].coefficients =
+                juce::dsp::IIR::ArrayCoefficients<float>::makeBandPass (
                     sampleRate, f, Q);
             modeGain[i] = juce::Decibels::decibelsToGain (gDb);
         }
     }
 
     double sampleRate = 48000.0;
+    // prepare() seeds real second-order coefficients before prepare() on each mode.
     std::array<juce::dsp::IIR::Filter<float>, kNumModes> modes;
     std::array<float, kNumModes> modeGain {};
-    juce::dsp::IIR::Filter<float> dryHP;
+    // Second-order (identity biquad) from construction; prepare() assigns the high-pass in place.
+    juce::dsp::IIR::Filter<float> dryHP { new juce::dsp::IIR::Coefficients<float> (1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f) };
     juce::SmoothedValue<float> sizeSmoothed, dampSmoothed, mixSmoothed;
 };
 ```
@@ -563,3 +580,20 @@ After implementing the bank:
   §5 "Body Resonance" — the morphable analog of this resonator.
 - `/Users/taylorbrook/Dev/VST-development/research/modal-synthesis-bells-academic-research.md`
   — biquad parallel bank techniques, click-free interpolation patterns.
+
+## As Built
+
+Verified 2026-11-18 at `cd91d8b4`.
+
+O-Contrabass is version 1.12.3 in `plugins/O-Contrabass/CMakeLists.txt`; the newest release tag is `O-Contrabass-v1.7.2`. The acoustics in §1-§6 are not re-derived here; the rows below record what shipped.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| 8-mode modal bank (§1, §7) | shipped as written | 1.12.3 | same frequency, Q and gain table; mono single bank at host rate after the 2x downsample | `plugins/O-Contrabass/Source/DSP/BodyResonator.h` (grep `kDefaultFreq`) | first-order until seeded: the modes are prepared before their coefficients are set, so the first block re-sizes their state on the audio thread ([rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)) |
+| Body Size (§3) | shipped as written | 1.12.3 | frequency scalar `0.85 + 0.30·size` and the 1.5 dB-per-unit gain offset | `plugins/O-Contrabass/Source/DSP/BodyResonator.cpp` (grep `sizeScalar`) | none |
+| Body Damping (§4) | shipped | 1.12.3 | same Q scalar, plus a floor of 0.10 on each mode's Q | `plugins/O-Contrabass/Source/DSP/BodyResonator.cpp` (grep `qEff`) | none |
+| Body Mix and dry path (§5) | shipped differently | 1.12.3 | the dry high-pass is a 35 Hz one-pole, not the §7 biquad | `plugins/O-Contrabass/Source/DSP/BodyResonator.h` (grep `hp35_a`) | none |
+| Coefficient updates (§7) | shipped | 1.12.3 | per-block recompute assigns `ArrayCoefficients::makeBandPass()` in place, as the corrected skeleton does | `plugins/O-Contrabass/Source/DSP/BodyResonator.cpp` (grep `CR-01`) | none |
+| Size / Damping / Mix smoothing (§3, §7) | shipped differently | 1.12.3 | 30 ms linear ramps live in the voice, which pushes the values once per block; the resonator itself has no smoothers | `plugins/O-Contrabass/Source/BowedContrabassVoice.h` (grep `bodySizeSmoothed`) | none |
+| Bow noise (§6, §8) | shipped differently | rebuilt in 1.12.0 | pitch-synchronous comb noise driven by the string's own friction, summed before the body (since 1.5.0), not after it | `plugins/O-Contrabass/Source/DSP/BowNoiseGenerator.h` (grep `rebuilt v1.12.0`) | none |
+| Wolf tone (§2) | never built | n/a | no wolf suppression or coupling as of 2026-11-18 | n/a | n/a |
