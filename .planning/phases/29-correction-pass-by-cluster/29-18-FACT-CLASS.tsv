@@ -1,0 +1,2 @@
+path	line_8f348be1	col	type	match	class	action
+research/ambisonics-encoding-deep-dive.md	17	19	juce-version	8.0.4	current claim	fixed: header now reads JUCE Version 8.0.15 (.github/juce-version.txt), verified 2026-11-18, as of c97991a0, first written against 8.0.4; doc claim-checked (all JUCE-calling fences compiled against 8.0.15) and stamped by verify-freshness.py
