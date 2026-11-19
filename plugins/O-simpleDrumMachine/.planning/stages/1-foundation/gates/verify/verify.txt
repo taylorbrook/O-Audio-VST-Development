@@ -1,0 +1,8 @@
+build rc 0 wall 1s
+state-check rc 0 wall 0s
+install rc 0 wall 0s
+pluginval-vst3 rc 0 wall 17s
+pluginval-au rc 0 wall 18s
+auval rc 0 wall 0s
+check-i18n rc 0 wall 1s
+done

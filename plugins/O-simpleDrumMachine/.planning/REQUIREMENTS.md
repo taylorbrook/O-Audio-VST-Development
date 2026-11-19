@@ -4,7 +4,7 @@
 version: 1.0.0
 plugin: O-simpleDrumMachine
 created: 2026-11-18
-lastUpdated: 2026-11-18
+lastUpdated: 2026-11-19
 ---
 
 ## Overview
@@ -59,7 +59,7 @@ lastUpdated: 2026-11-18
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| COMPAT-01 | Passes pluginval strictness 10 (VST3 and AU) | must | pending | stage-1 |
+| COMPAT-01 | Passes pluginval strictness 10 (VST3 and AU) | must | complete | stage-1 |
 | COMPAT-02 | auval passes as aumu instrument | must | pending | stage-4 |
 
 ### Quality (QUAL)
@@ -122,7 +122,7 @@ lastUpdated: 2026-11-18
 - [ ] Dragging the marker moves the Start param and vice versa (host automation updates the marker)
 
 ### COMPAT-01 / COMPAT-02
-- [ ] pluginval strictness 10 SUCCESS (VST3 + AU)
+- [x] pluginval strictness 10 SUCCESS (VST3 + AU) — stage-1 verify 2026-11-19
 - [ ] `auval -v aumu <subtype> <mfr>` SUCCEEDED
 
 ### QUAL-01: No artifacts
