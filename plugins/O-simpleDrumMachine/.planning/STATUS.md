@@ -2,7 +2,9 @@
 plugin: O-simpleDrumMachine
 stage: 0
 status: complete
-last_updated: 2026-11-18
+last_updated: 2026-11-19
+latest_mockup_version: 1
+mockup_finalized: false
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -38,7 +40,7 @@ Progress: [##..................] 10%
 
 ## Next Steps
 
-1. **UI mockup** for O-simpleDrumMachine → finalize `parameter-spec.md`, adopting the ARCHITECTURE "Contract flags" (cutoff default 1 kHz, Decay Full = top of range, pads 7/9/11 choke = 1, mirrored waveform on Reverse, reword FUNC-06, cowbell dropped)
+1. **UI mockup** (v1 in iteration: `.planning/mockups/v1-ui.yaml` + `v1-ui-test.html`, 1060x640) for O-simpleDrumMachine → finalize `parameter-spec.md`, adopting the ARCHITECTURE "Contract flags" (cutoff default 1 kHz, Decay Full = top of range, pads 7/9/11 choke = 1, mirrored waveform on Reverse, reword FUNC-06, cowbell dropped)
 2. Stage 1: Foundation (CMake, 193 grouped params, binary-ValueTree state, pluginval L10)
 3. Stage 2.1 → 2.3 DSP, Stage 3.1 → 3.3 GUI, Stage 4 polish
 

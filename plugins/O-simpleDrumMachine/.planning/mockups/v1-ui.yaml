@@ -1,0 +1,230 @@
+# v1 UI Design Specification
+# Generated: 2026-11-19
+# Plugin: O-simpleDrumMachine
+# Aesthetic: ouaricon-naturalist-001 (simple family: paper ground, EB Garamond,
+#            seed cross-section knobs, hover help on every control)
+# Positions are measured from v1-ui-test.html in headless Chrome at 1060x640
+# (frame-relative px, the 3px frame border included).
+
+window:
+  width: 1060
+  height: 640
+  resizable: false
+
+colors:
+  background: "#F5E6D3"          # aged paper (radial #FAF0E6 highlight + 3px paper fibre lines)
+  paper_light: "#FAF0E6"
+  frame: "#5C4033"               # 3px frame border
+  border: "#8B7355"              # walnut: borders/decoration only (fails as text)
+  text_primary: "#3C2F2F"        # 10.45 on paper
+  text_secondary: "#5C4033"      # knob labels; 6.4 on the selected-pad sage face
+  text_tertiary: "#715D45"       # walnut AA: 5.11 paper, 5.33 group plate, 4.93 pad foot
+  text_sage: "#4E6839"           # hints/captions: 5.31 on plate
+  sage_fill: "#4E6839"           # pressed segment / pad pill / drop target (paper text 5.10)
+  accent_title: "#6B8E4E"        # title accent only (26px large text, 3.06 >= 3:1)
+  amber: "#7F5410"               # missing / truncated badges (5.20+)
+  well_top: "#2a2118"            # waveform ink well
+  well_bottom: "#1c160f"
+  well_text: "#CBB690"           # 8.57 on the well
+  start_marker: "#D9AE3F"        # gold Start marker + tab (tab text #241B13, 8.12)
+  envelope: "#A9CC7E"            # AD envelope lens on the well
+  flash_ink: "#3C2F2F"           # note-on flash, opacity = 0.10 + 0.55 * vel/127, fades 150 ms
+
+typography:
+  family: "'EB Garamond', Georgia, 'Times New Roman', serif"   # bundled module ui/eb-garamond
+  title: { size: 26px, letter_spacing: 3px, weight: 400 }
+  subtitle: { size: 11px, uppercase: true, letter_spacing: 1.4px }
+  group_title: { size: 12px, uppercase: true, letter_spacing: 1.4px, numeral: "italic roman (i. ii. iii. iv.)" }
+  knob_label: { size: 9.5px, uppercase: true, letter_spacing: 0.6px }
+  knob_value: { size: 11px, tabular_nums: true }
+  pad_note_number: { size: 14px }
+  pad_note_name: { size: 10.5px }
+  pad_sample_name: { size: 13px, user_files: italic }
+  text_floor: 9px                # measured minimum rendered size: 9px
+  contrast_rule: "No reduced-opacity text. Walnut AA variants for tertiary text."
+
+layout:
+  type: custom
+  frame_padding: { top: 14, right: 24, bottom: 16, left: 24 }
+  sections:
+    - id: header
+      bounds: { x: 27, y: 17, width: 1006, height: 50 }
+      contents: [title, subtitle, midi_in_readout, master_level, settings_gear]
+    - id: pads_column
+      bounds: { x: 27, y: 79, width: 456, height: 522 }
+      contents: [pads_label, pad_grid, audition_velocity, keys_hint]
+      note: "MPC order: pad 1 = bottom-left = note 36; rows rise upward; top-right = pad 16 = note 51 (D#2)"
+    - id: editor
+      bounds: { x: 507, y: 79, width: 526, height: 525 }
+      contents: [editor_header, waveform, legend, rack]
+      rack_rows:
+        - [sample, filter]       # i. -> ii.
+        - [amp, choke]           # iii. -> iv.  (signal-flow order, reads left->right, top->bottom)
+  groups:
+    - { id: sample, title: "i. Sample", bounds: { x: 507, y: 347, width: 236, height: 124 } }
+    - { id: filter, title: "ii. Filter", bounds: { x: 753, y: 347, width: 280, height: 124 } }
+    - { id: amp,    title: "iii. Amp",  bounds: { x: 507, y: 481, width: 338, height: 124 }, aside: "envelope drawn on the waveform" }
+    - { id: choke,  title: "iv. Choke", bounds: { x: 855, y: 481, width: 178, height: 124 } }
+
+# ─── Parameters (193): master first, then 16 groups of 12 (ARCHITECTURE D6) ───
+# The editor's 12 controls rebind to padN_* relays on pad select (no proxy
+# "selected pad" params). All 193 relays are registered at editor construction.
+parameters:
+  master:
+    - { id: master_level, type: Float, range: [-60.0, 6.0], default: 0.0, unit: dB, note: "-60 = -inf" }
+  per_pad:                      # id = pad{N}_{suffix}, N = 1..16
+    - { suffix: start,       type: Float,  range: [0.0, 100.0],    default: 0.0,    unit: "%" }
+    - { suffix: tune,        type: Float,  range: [-24.0, 24.0],   default: 0.0,    unit: st, ui_snap: 1, fine_with: Shift }
+    - { suffix: level,       type: Float,  range: [-60.0, 6.0],    default: 0.0,    unit: dB, note: "-60 = -inf" }
+    - { suffix: pan,         type: Float,  range: [-100.0, 100.0], default: 0.0,    display: "L100..C..R100" }
+    - { suffix: attack,      type: Float,  range: [0.0, 100.0],    default: 0.0,    unit: ms, skew_centre: 15 }
+    - { suffix: decay,       type: Float,  range: [10.0, 5000.0],  default: 5000.0, unit: ms, skew_centre: 300, note: ">= 4999.5 displays Full (no decay stage)" }
+    - { suffix: filter_type, type: Choice, choices: [Off, LP, HP], default: 0 }
+    - { suffix: cutoff,      type: Float,  range: [20.0, 20000.0], default: 1000.0, unit: Hz, skew_centre: 1000 }
+    - { suffix: reso,        type: Float,  range: [0.0, 100.0],    default: 0.0,    unit: "%" }
+    - { suffix: reverse,     type: Bool,   default: false }
+    - { suffix: velsens,     type: Float,  range: [0.0, 100.0],    default: 75.0,   unit: "%" }
+    - { suffix: choke,       type: Choice, choices: ["Off", "1", "2", "3", "4"], default: 0, overrides: { pad7: 1, pad9: 1, pad11: 1 } }
+  count: 193
+
+factory_kit:                    # strict GM 36-51 (ARCHITECTURE section 9; cowbell dropped)
+  - { pad: 1,  note: 36, label: "C1",  name: "Kick" }
+  - { pad: 2,  note: 37, label: "C#1", name: "Side Stick" }
+  - { pad: 3,  note: 38, label: "D1",  name: "Snare" }
+  - { pad: 4,  note: 39, label: "D#1", name: "Clap" }
+  - { pad: 5,  note: 40, label: "E1",  name: "Snare 2" }
+  - { pad: 6,  note: 41, label: "F1",  name: "Low Floor Tom" }
+  - { pad: 7,  note: 42, label: "F#1", name: "Closed Hat", choke: 1 }
+  - { pad: 8,  note: 43, label: "G1",  name: "High Floor Tom" }
+  - { pad: 9,  note: 44, label: "G#1", name: "Pedal Hat", choke: 1 }
+  - { pad: 10, note: 45, label: "A1",  name: "Low Tom" }
+  - { pad: 11, note: 46, label: "A#1", name: "Open Hat", choke: 1 }
+  - { pad: 12, note: 47, label: "B1",  name: "Low-Mid Tom" }
+  - { pad: 13, note: 48, label: "C2",  name: "Hi-Mid Tom" }
+  - { pad: 14, note: 49, label: "C#2", name: "Crash" }
+  - { pad: 15, note: 50, label: "D2",  name: "High Tom" }
+  - { pad: 16, note: 51, label: "D#2", name: "Ride" }
+
+pad_states:
+  normal:   "paper face (#FBF3E8 -> #F2E2CD), 1px walnut border, radius 7, inset foot shadow"
+  selected: "2px #3C5C1A border + 3px sage halo, sage-tinted face, thumbnail ink turns sage, fleuron bottom-right"
+  missing:  "dashed border, walnut hatch, dashed flat line, amber MISSING badge, file name italic walnut; editor well reads 'Sample not found' + relink instructions"
+  loading:  "sage sweep across the thumbnail, name reads 'loading...'"
+  truncated: "amber '12 s cap' badge (files > 12 s keep the first 12 s)"
+  drop_over: "sage fill #4E6839, dashed paper border, 'Drop to load' + 'pad N . note M', scale 1.03"
+  flash:    "ink fill under the text, opacity 0.10 + 0.55 * velocity/127, fades over 150 ms"
+  content:  "note number + note name (top-left), choke chip (scissors + group, top-right, when set), mini waveform with dimmed pre-start + gold start tick, sample name (ellipsis)"
+
+controls:
+  # ── Header ──
+  - id: midi_in_readout
+    type: display
+    label: "MIDI in"
+    position: { x: 716, y: 21 }
+    size: { width: 158, height: 36 }
+    shows: "last note-on: 'note . name . vel N' + activity dot"
+
+  - id: master_level
+    type: knob
+    relay: WebSliderRelay
+    parameter: master_level
+    label: "Master"
+    position: { x: 954, y: 19 }
+    size: { width: 40, height: 40 }
+
+  - id: settings_gear
+    type: toggle
+    label: "Settings"
+    position: { x: 1012, y: 28 }
+    size: { width: 21, height: 21 }
+    note: "popover: Language (en/fr/zh-Hans endonyms), Hover help On/Off (family convention)"
+
+  # ── Pads (non-parameter UI; each triggers auditionPad / receives drops) ──
+  - { id: pad_13, type: pad, note: 48, position: { x: 27,  y: 101 }, size: { width: 108, height: 108 } }
+  - { id: pad_14, type: pad, note: 49, position: { x: 143, y: 101 }, size: { width: 108, height: 108 } }
+  - { id: pad_15, type: pad, note: 50, position: { x: 259, y: 101 }, size: { width: 108, height: 108 } }
+  - { id: pad_16, type: pad, note: 51, position: { x: 375, y: 101 }, size: { width: 108, height: 108 } }
+  - { id: pad_9,  type: pad, note: 44, position: { x: 27,  y: 217 }, size: { width: 108, height: 108 } }
+  - { id: pad_10, type: pad, note: 45, position: { x: 143, y: 217 }, size: { width: 108, height: 108 } }
+  - { id: pad_11, type: pad, note: 46, position: { x: 259, y: 217 }, size: { width: 108, height: 108 } }
+  - { id: pad_12, type: pad, note: 47, position: { x: 375, y: 217 }, size: { width: 108, height: 108 } }
+  - { id: pad_5,  type: pad, note: 40, position: { x: 27,  y: 333 }, size: { width: 108, height: 108 } }
+  - { id: pad_6,  type: pad, note: 41, position: { x: 143, y: 333 }, size: { width: 108, height: 108 } }
+  - { id: pad_7,  type: pad, note: 42, position: { x: 259, y: 333 }, size: { width: 108, height: 108 } }
+  - { id: pad_8,  type: pad, note: 43, position: { x: 375, y: 333 }, size: { width: 108, height: 108 } }
+  - { id: pad_1,  type: pad, note: 36, position: { x: 27,  y: 449 }, size: { width: 108, height: 108 } }
+  - { id: pad_2,  type: pad, note: 37, position: { x: 143, y: 449 }, size: { width: 108, height: 108 } }
+  - { id: pad_3,  type: pad, note: 38, position: { x: 259, y: 449 }, size: { width: 108, height: 108 } }
+  - { id: pad_4,  type: pad, note: 39, position: { x: 375, y: 449 }, size: { width: 108, height: 108 } }
+
+  - id: audition_velocity
+    type: slider
+    label: "Audition velocity"
+    ui_only: true                # not a parameter; velocity passed to auditionPad(pad, vel)
+    range: [1, 127]
+    default: 100
+    position: { x: 160, y: 575 }
+    size: { width: 124, height: 22 }
+
+  # ── Editor header ──
+  - id: load_button
+    type: button
+    label: "Load..."
+    native_function: loadPadFromChooser
+    position: { x: 969, y: 81 }
+    size: { width: 64, height: 26 }
+
+  # ── Waveform (Start marker + AD envelope overlay on the sample-time axis) ──
+  - id: waveform
+    type: display
+    position: { x: 507, y: 117 }
+    size: { width: 526, height: 200 }
+    binds: [start, tune, attack, decay, reverse]
+    layers:
+      - "tick grid + axis labels in sample time (ms / s)"
+      - "ghost: whole file, rgba(201,162,123,0.24)"
+      - "what you hear: peaks x envelope from Start, bright tan"
+      - "trimmed head: dark hatch left of Start"
+      - "AD envelope lens (mirrored outline) with A and D nodes + value labels; Full = flat to end"
+      - "gold Start marker + 'START n%' tab; click/drag anywhere sets Start"
+      - "playhead while the selected pad sounds"
+    reverse: "waveform drawn mirrored; Start measured from the displayed left edge"
+    envelope_time_mapping: "x = start + t_real * 2^(tune/12) / sample_length (Tune stretches/compresses the overlay)"
+
+  # ── i. Sample ──
+  - { id: start, type: knob, relay: WebSliderRelay, parameter: "padN_start", label: "Start", position: { x: 523, y: 381 }, size: { width: 48, height: 48 } }
+  - { id: tune,  type: knob, relay: WebSliderRelay, parameter: "padN_tune",  label: "Tune",  position: { x: 587, y: 381 }, size: { width: 48, height: 48 } }
+  - { id: reverse, type: toggle, relay: WebToggleButtonRelay, parameter: "padN_reverse", label: "Reverse", position: { x: 648, y: 392 }, size: { width: 80, height: 30 } }
+
+  # ── ii. Filter ──
+  - { id: filter_type, type: combo, style: segmented, relay: WebComboBoxRelay, parameter: "padN_filter_type", label: "Off | LP | HP", position: { x: 766, y: 384 }, size: { width: 104, height: 28 }, caption: "live plain-language caption under the segments" }
+  - { id: cutoff, type: knob, relay: WebSliderRelay, parameter: "padN_cutoff", label: "Cutoff", position: { x: 883, y: 381 }, size: { width: 48, height: 48 } }
+  - { id: reso,   type: knob, relay: WebSliderRelay, parameter: "padN_reso",   label: "Reso",   position: { x: 947, y: 381 }, size: { width: 48, height: 48 } }
+
+  # ── iii. Amp ──
+  - { id: attack,  type: knob, relay: WebSliderRelay, parameter: "padN_attack",  label: "Attack",   position: { x: 523, y: 515 }, size: { width: 48, height: 48 } }
+  - { id: decay,   type: knob, relay: WebSliderRelay, parameter: "padN_decay",   label: "Decay",    position: { x: 587, y: 515 }, size: { width: 48, height: 48 } }
+  - { id: level,   type: knob, relay: WebSliderRelay, parameter: "padN_level",   label: "Level",    position: { x: 651, y: 515 }, size: { width: 48, height: 48 } }
+  - { id: pan,     type: knob, relay: WebSliderRelay, parameter: "padN_pan",     label: "Pan",      position: { x: 715, y: 515 }, size: { width: 48, height: 48 } }
+  - { id: velsens, type: knob, relay: WebSliderRelay, parameter: "padN_velsens", label: "Vel Sens", position: { x: 779, y: 515 }, size: { width: 48, height: 48 } }
+
+  # ── iv. Choke ──
+  - { id: choke, type: combo, style: segmented, relay: WebComboBoxRelay, parameter: "padN_choke", label: "Off | 1 | 2 | 3 | 4", position: { x: 868, y: 515 }, size: { width: 152, height: 28 }, caption: "lists the other pads sharing the group" }
+
+interaction:
+  knobs: "vertical drag (Shift = fine), wheel, arrow keys, Alt-click = default, double-click dial or readout = type a value"
+  pad_click: "select + audition (auditionPad) at Audition Velocity; Shift = half velocity"
+  midi_note_on: "flash only (no selection change); MIDI-in readout updates"
+  drag_and_drop: "file onto any pad loads it there; onto the waveform loads the selected pad (webview-drop-streaming, midi = 36 + pad)"
+  tooltips: "every control, plain language, family dark tooltip with sage title; shrink-to-fit and flip at frame edges; Hover help toggle in settings"
+
+styling:
+  colors:
+    background: "#F5E6D3"
+    foreground: "#3C2F2F"
+    accent: "#4E6839"
+  fonts:
+    primary: "'EB Garamond', Georgia, 'Times New Roman', serif"
+  knob: "seed cross-section (10 segments, #F5DEB3/#E8D5B7, walnut dividers, #FFF8DC core), 48px editor / 40px master, stem #2C3E10, -135..+135 deg"
+  segmented: "1.5px #3C5C1A border, sage tint, active = #4E6839 fill with #F5E6D3 text"
+  botanical_overlay: "none - simple-family convention (siblings ship without the plate)"
