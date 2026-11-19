@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-14-PLAN.md
-last_updated: "2026-11-19T01:59:43.036Z"
+stopped_at: Completed 29-15-PLAN.md
+last_updated: "2026-11-19T02:12:35.454Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: dd88b6efcca0c58e8c962020962684b487a13706
+state_head: cb1d3654a3d5e078a0ff9a9be501f027ae25cba5
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 36
+  completed_plans: 37
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 15 of 24
+Plan: 16 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -136,6 +136,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P12 | 7min | 3 tasks | 8 files |
 | Phase 29 P13 | 16 min | 3 tasks | 8 files |
 | Phase 29 P14 | 8 min | 2 tasks | 4 files |
+| Phase 29 P15 | 10min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -252,6 +253,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-13: snippet defects found by reading fences against the JUCE 8.0.15 headers (peak-filter parallel bank, IIRFilter::process, unseeded SmoothedValue, missing ParameterID hints) are fixed in place and compiled, noted with a plain Corrected sentence because G6 admits only hub anchors
 - [Phase 29]: 29-14: WebView traps live in cross-platform-webview-best-practices#known-traps (six D-30 entries); the canonical Options chain follows O-AnalogEQ (withBackend(webview2) + WinWebView2.withUserDataFolder, no #if JUCE_WINDOWS)
 - [Phase 29]: 29-14: emitEventIfBrowserIsVisible off-thread use is stated [UNVERIFIED] (8.0.15 takes no lock); call it from the message thread
+- [Phase 29]: 29-15: licensing-distribution keeps only industry description; DRM, activation, trial and licence-check sections deleted; one project-position sentence links lic-agpl-position / lic-pwyw (D-34)
+- [Phase 29]: 29-15: dead repo paths in historical docs - suppression with rename-commit reason when the line carries fact hits (framework-updates), backticks removed when the line is a hit-free table row (repo-modernization-audit)
+- [Phase 29]: 29-15: coverage-audit O-Lyrica -> vocal synthesis mapping was wrong on 2026-03-07 (O-Lyrica is a harp; vocal is O-Formant); recorded in As Built, left for Phase 33 regeneration
 
 ### Pending Todos
 
@@ -364,8 +368,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T01:59:42.845Z
-Stopped at: Completed 29-14-PLAN.md
+Last session: 2026-11-19T02:12:35.285Z
+Stopped at: Completed 29-15-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
