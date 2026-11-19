@@ -9,8 +9,16 @@ keywords:
   - product-briefs
   - competitive-analysis
   - neural-synthesis
+summary: "Seven product briefs for ML plugins written in February 2026 (timbre transfer, neural amp, neural textures, DDSP instrument, hardware capture, voice morph, mixing assistant), with a comparison matrix and suggested starting points. Briefs only; one shipped differently, see its As Built section."
+stages: [0]
+agents: [research]
+status: as-built-noted
+stale_reason: "O-Texture shipped (0.6.2) as a custom 1D CNN VAE design with a placeholder decoder, not RAVE plus a prior; the other six briefs were never built."
+plugins: [O-Texture]
 ---
 # ML/AI Plugin & Application Briefs
+
+> **Status: As-built-noted** — O-Texture shipped (0.6.2) as a custom 1D CNN VAE design with a placeholder decoder, not RAVE plus a prior; the other six briefs were never built. See [As built](#as-built).
 
 Based on deep research into neural audio synthesis, ML inference frameworks, and market opportunities (Feb 2026).
 
@@ -265,3 +273,19 @@ Based on deep research into neural audio synthesis, ML inference frameworks, and
 **If you want the best effort-to-impact ratio**: O-Resynth (Brief 4) — DDSP is easy to train (free, 10 min of audio), tiny models, low CPU, and "hum to violin" is an immediately compelling demo.
 
 **If you want the biggest market opportunity**: O-Capture (Brief 5) — "ToneX for studio gear" addresses a massive unserved market, but it's the hardest to execute.
+
+---
+
+## As Built
+
+Verified 2026-11-18 at `100053e2`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| O-Texture (Brief 3) | shipped differently | 0.6.2, installed, not published (last tag `O-Texture-v0.1.2`) | a custom 1D CNN VAE design, not RAVE plus a prior; the shipped decoder is a placeholder model, Evolve is Perlin noise rather than a prior, Rain is the only source and Transform is disabled. Full detail: [o-texture-custom-vae-architecture As Built](o-texture-custom-vae-architecture.md#as-built) | `plugins/O-Texture/` (grep `VERSION 0.6.2` in its `CMakeLists.txt`) | trained models not yet made |
+| O-Morph (Brief 1) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-NeuralAmp (Brief 2) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-Resynth (Brief 4) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-Capture (Brief 5) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-VoiceMorph (Brief 6) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-SmartMix (Brief 7) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
