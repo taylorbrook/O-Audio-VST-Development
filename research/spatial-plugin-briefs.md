@@ -9,8 +9,16 @@ keywords:
   - product-planning
   - ambisonics
   - binaural
+summary: "Five plugin briefs written 2026-02-08 as plans: O-Orbit (stereo motion), O-Sphere (3D binaural panner), O-Drift (spatial delay / grain), O-Widen (stereo enhancer) and O-Rooms (geometric reverb), with signal flows, parameters, dependencies and a build order. Only O-Orbit was built, as a multichannel VBAP panner."
+stages: [0]
+agents: [research]
+status: as-built-noted
+stale_reason: "O-Orbit shipped SAF VBAP to 2-24 speaker outputs, not equal-power + Haas stereo; O-Sphere, O-Drift, O-Widen and O-Rooms were never built, and O-Octagon shipped outside these briefs."
+plugins: [O-Orbit, O-Octagon]
 ---
 # Spatial Audio Plugin & Application Briefs
+
+> **Status: As-built-noted** — O-Orbit shipped SAF VBAP to 2-24 speaker outputs, not equal-power + Haas stereo; O-Sphere, O-Drift, O-Widen and O-Rooms were never built, and O-Octagon shipped outside these briefs. See [As built](#as-built).
 
 > Based on research: `sound-spatialization-algorithms.md`, `spatial-audio-plugins-market-research.md`
 > Date: 2026-02-08
@@ -367,3 +375,16 @@ Input (mono) -> [Direct Path: HRTF(source->listener direction)]
 1. **O-Widen** or **O-Orbit** first (no external deps, stereo-only, fast to ship)
 2. **O-Sphere** next (fills biggest market gap, establishes SAF integration)
 3. **O-Drift** or **O-Rooms** as ambitious follow-ups
+
+## As Built
+
+Verified 2026-11-18 at `f68e8298`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| O-Orbit (Brief 1) | shipped differently | 1.4.5, installed, not published (last tag `O-Orbit-v1.1.0`) | a multichannel VBAP panner, not a stereo-only motion engine: mono or stereo in, 2 to 24 speaker outputs, SAF VBAP for 4 or more speakers and pairwise panning below that; no Haas delay or decorrelation stage. Motion paths, tempo sync and distance with air absorption shipped as briefed. It builds SAF's ISC core modules, not libmysofa | `plugins/O-Orbit/Source/DSP/VBAPRenderer.cpp` (grep `computeSAFGains`); `plugins/O-Orbit/Source/PluginProcessor.cpp` (grep `isBusesLayoutSupported`) | [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor) (O-Orbit row open); [lic-saf-module-licences](agpl-licensing-dependencies.md#lic-saf-module-licences) |
+| O-Sphere (Brief 2) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-Drift (Brief 3) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-Widen (Brief 4) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-Rooms (Brief 5) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| O-Octagon (not in these briefs) | shipped | 1.17.1, published (tag `O-Octagon-v1.17.1`) | an 8-channel DBAP spatializer for irregular concert arrays, planned in logic-pro-multichannel-octaphonic-dbap rather than here | `plugins/O-Octagon/Source/DSP/DbapSolver.h` (grep `2011-04-14`) | none |
