@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-17-PLAN.md
-last_updated: "2026-11-19T02:39:11.631Z"
+stopped_at: Completed 29-18-PLAN.md
+last_updated: "2026-11-19T02:58:55.794Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 29 execution started
-state_head: 7544adfe27a164d2a90cb00009deab93a25100b3
+state_head: a3a345e91536efab0a7bef92f10dfdac88bc2bab
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 46
-  completed_plans: 39
+  completed_plans: 40
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 18 of 24
+Plan: 19 of 24
 Status: Ready to execute
 Last activity: 2026-11-18 — Phase 29 execution started
 
@@ -139,6 +139,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P15 | 10min | 3 tasks | 8 files |
 | Phase 29 P16 | 10 min | 3 tasks | 7 files |
 | Phase 29 P17 | 11 min | 3 tasks | 6 files |
+| Phase 29 P18 | 17min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -263,6 +264,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-16: Logic ambisonic cells in the DAW matrix read [UNVERIFIED]; the hub records only the ten named surround formats
 - [Phase 29]: 29-17: saf-juce-integration-guide ends stale, not the proposed current - the claim-check found §4 decoding ambisonics with SAF's binauraliser (ambi_bin is the decoder), §5 reading the VBAP table azimuth-major and audio-thread allocations in §3/§4/§7 (D-12)
 - [Phase 29]: 29-17: both SAF spokes link lic-saf-module-licences and state no saf_sofa_reader verdict of their own (D-34); per-grain §4.4/§4.5 shelf code uses ArrayCoefficients in place with the filter seeded before prepare(), compiled against JUCE 8.0.15
+- [Phase 29]: 29-18: binaural §6.3/§6.4 UPOLS fixed in place to the juce::dsp::FFT real-only contract (matches direct convolution to 1.4e-6); O-simpleAmbisonics BinauralConvolver.h named as the shipped reference
+- [Phase 29]: 29-18: binaural §6.5 explains the fixed-partition form (one partition of latency, O-simpleAmbisonics 64) because the harness measured §6.4's host-block form at zero latency
+- [Phase 29]: 29-18: libmysofa float-call delay unit marked [UNVERIFIED]: the vendored copy returns the file's Data.Delay unscaled (minphase commented out in mysofa_open)
 
 ### Pending Todos
 
@@ -375,8 +379,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T02:39:11.463Z
-Stopped at: Completed 29-17-PLAN.md
+Last session: 2026-11-19T02:58:55.585Z
+Stopped at: Completed 29-18-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
