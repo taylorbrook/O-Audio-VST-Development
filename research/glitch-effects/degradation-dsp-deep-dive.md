@@ -1,8 +1,8 @@
 ---
 title: "Digital Audio Degradation Effects — Deep Technical Dive"
 created: 2026-08-14
-last_verified: 2026-08-15
-juce_version: "8.0.14"
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 summary: "Bitcrush, sample-rate reduction, codec/telecom artifact emulation, and broken-media effects: formulas, anti-zipper techniques, and open-source reference implementations for JUCE 8. Primary DSP source for O-Bitrot."
 domain: dsp
 type: algorithm
@@ -20,11 +20,15 @@ keywords:
   - dither
 stages: [0, 2]
 agents: [dsp, research]
+plugins: [O-Bitrot]
+status: current
 ---
 
 # Digital Audio Degradation Effects — Deep Technical Dive
 
 Level 3 research deliverable (2026-08-14). All formulas assume float samples in [-1, 1], `fs` = host sample rate. Primary target: an "O-Bitrot" degradation plugin and degradation modules for O-Glitch.
+
+As of `3ac8f460` (2026-11-18): O-Bitrot shipped (1.0.0, now 1.17.3) on the §6 decomposition; O-Glitch was never built.
 
 ## 1. Bit-Depth Reduction
 
@@ -106,7 +110,7 @@ Kills periodicity error; makes rate fully sweepable ("the only ANALOG bitcrusher
 
 Proper decimation = filter then downsample. For degradation, aliasing is the point — make AA a knob:
 
-- **Pre-filter** tracking `~0.4 × newFs` (4–8 pole Butterworth; `juce::dsp::IIR::ArrayCoefficients`, RT-safe per repo pattern). Recompute at control rate; crossfade two instances over ~10 ms for big jumps.
+- **Pre-filter** tracking `~0.4 × newFs` (4–8 pole Butterworth as cascaded biquads; assign `juce::dsp::IIR::ArrayCoefficients::make*()` in place, see [rt-coeffs-make-rt](../juce8-realtime-safety-traps.md#rt-coeffs-make-rt), and seed real second-order coefficients before prepare(), see [rt-iir-default-ctor](../juce8-realtime-safety-traps.md#rt-iir-default-ctor)). Recompute at control rate; crossfade two instances over ~10 ms for big jumps.
 - **Post "images" filter** at `newFs/2` suppressing ZOH stair images — Decimort 2's exact switchable architecture (it simulates the whole AD/DA path: input filter → S&H **with jitter** → quantizer → output filter). Decimort's Jitter = `phase += rate * (1 + jitterAmt * noise())` → inharmonic sideband hash, cheap and distinctive.
 - **"Analog" option**: resonant 2–4 pole pre-filter with Q — the resonant bump at tracking cutoff is much of vintage-sampler tone.
 
@@ -155,7 +159,7 @@ mono sum → HPF 300 Hz + LPF 3400 Hz (4-pole each) → downsample to 8 kHz (cru
 → optional crackle/hum bed → packet loss (§3.4)
 ```
 
-GSM 06.10 via vendored libgsm (tiny, MIT-style; RSBrokenMedia's `GSMProcessor` shows the pattern): 8 kHz, 160-sample/20 ms frames, scale float → `(gsm_signal)(x * 4096) << 3`, encode+decode round trip per frame.
+GSM 06.10 via vendored libgsm (tiny, MIT-style; RSBrokenMedia's `GSMProcessor` shows the pattern): 8 kHz, 160-sample/20 ms frames, scale float → 13-bit samples in the upper bits: clamp `x * 4096` to ±4095, then multiply by 8 (a plain `<< 3` overflows `gsm_signal` at full scale, and left-shifting a negative value is undefined before C++20), encode+decode round trip per frame. Shipped form: `plugins/O-Bitrot/Source/dsp/CodecStage.h` (grep `floatToGsm`).
 
 ### 3.4 Packet loss — Gilbert–Elliott bursts
 
@@ -202,7 +206,7 @@ github.com/reillypascal/RSBrokenMedia (GPL-3.0, JUCE). One continuously-written 
 
 | Project | License | Value |
 |---|---|---|
-| RSBrokenMedia (github.com/reillypascal/RSBrokenMedia) | GPL-3.0 | Complete broken-media reference: clocked stochastic architecture, real GSM + μ-law, CD-skip machinery. JUCE. (GPL: read for patterns, don't copy code into AGPL suite without checking compatibility — AGPL-3.0 can incorporate GPL-3.0 one-way; verify.) |
+| RSBrokenMedia (github.com/reillypascal/RSBrokenMedia) | GPL-3.0 | Complete broken-media reference: clocked stochastic architecture, real GSM + μ-law, CD-skip machinery. JUCE. GPL-3.0 code can be combined with this AGPL-3.0 project, in both directions; see [lic-agpl-position](../agpl-licensing-dependencies.md#lic-agpl-position). |
 | musicdsp.org #124 Decimator | public | Canonical 10-line fractional-rate S&H + bit reduce |
 | Airwindows DeRez / DeRez2 / DeRez4, BitGlitter, CrunchCoat (github.com/airwindows/airwindows) | MIT | Interpolated hold, per-sample smoothed targets, μ-law wrap, soften blend — MIT, safe to adapt |
 | Airwindows CrunchyGrooveWear | MIT | Vinyl groove-wear via cascaded slew/derivative-domain averaging — vinyl degradation that isn't noise |
@@ -219,6 +223,8 @@ MediaPlayer  — circular buffer + clocked stochastic read heads: tape bends/sto
 ```
 
 All rate/depth params continuous, per-sample-smoothed at the target; all position jumps crossfaded 1–5 ms with a "hard edges" bypass.
+
+Shipped in O-Bitrot, as of `3ac8f460` (2026-11-18): `CrushStage`, `QuantStage` and `CodecStage` as named here; the media player is split into `MediaClock`, `ReadHead`, `CDSkip`, `PacketLossStage` and `RotStage`; no STFT MP3 processor was built. See `plugins/O-Bitrot/Source/dsp/` (grep `class CodecStage`).
 
 ## Key sources
 
