@@ -12,9 +12,16 @@ keywords:
   - repo-hygiene
   - modernization
   - audit
+summary: "Record of the 2026-09-21 read-only repo audit (JUCE 8.0.14 pin and JUCE 9, build efficiency, Claude hooks and agents, CI gates, repo hygiene, instrument module reuse) with a ranked Apply Later list. Most items landed the same day; As Built lists each item done or open."
+stages: [1, 4]
+agents: [build, research]
+status: historical
+stale_reason: "A record of the 2026-09-21 audit at the JUCE 8.0.14 pin; JUCE is now 8.0.15 and most Apply Later items have landed, so its counts and line numbers describe that day."
 ---
 
 # Repo Modernization Audit — 2026-09-21
+
+> **Status: Historical** — A record of the 2026-09-21 audit at the JUCE 8.0.14 pin; JUCE is now 8.0.15 and most Apply Later items have landed, so its counts and line numbers describe that day. See [As built](#as-built).
 
 ## Executive Summary
 
@@ -85,7 +92,7 @@ retrieved 2026-09-21), not from recollection.
 | The per-session context tax is modest and well-structured: roughly **8.5 K tokens** always-on, with the 1.4 MB skills tree correctly loaded on demand rather than eagerly. | `wc -c CLAUDE.md` → 8,664 B; `MEMORY.md` → 19,683 B; 22 project `SKILL.md` descriptions → 5,583 B; total ≈ 33,930 B ≈ **8,482 tokens**; skills tree on disk → 1,467,572 B, surfaced as descriptions only | No action. The lazy-loading design is working; this is not where to cut. | S | Low |
 | **The user memory file is in excellent health — all 225 links resolve.** 86 entries across 19,683 bytes, indexing 226 files in a 996 K directory, with zero dangling targets. | `wc -c MEMORY.md` → 19,683; `grep -c '^- '` → 86 entries; 225 distinct `](*.md)` link targets extracted and `test -e`'d → **0 dangling**; `ls *.md &#124; wc -l` → 226; `du -sh` → 996 K | No pruning needed on integrity grounds. See next row for the one real redundancy. | S | Low |
 | A handful of memory entries restate policy that `CLAUDE.md` already states in full, so those facts are paid for twice in every session. | `MEMORY.md:22` "Trunk-based on main since 2026-08-21" vs `CLAUDE.md` "This project is trunk-based: all plugin work happens on `main`"; `MEMORY.md:23`/`:32` concurrent-session and pathspec-commit entries vs `CLAUDE.md:116` "Path-scope every commit... Never `git add -A`" | Adopt a tiering rule: `CLAUDE.md` holds the *policy*; memory holds only the *surprise that motivated it*. Where memory merely restates the rule, drop the entry and keep the linked detail file. | S | Low |
-| Six `.claude/` path references are genuinely dead out of 111 distinct references harvested — a 95% resolution rate. One is a real staleness signal: a file was moved to `archive/` but is still cited as live. | Harvest of `\.claude/[A-Za-z0-9._/-]*` across `.claude/{commands,agents,skills}/` → 111 distinct, 11 failing `test -e`, of which 3 resolve under `$HOME` (the memory files) and 2 are glob prefixes. Genuinely dead: `.claude/skills/plugin-planning/references/stage-0-research.md` (actual location `.../plugin-planning/archive/stage-0-research.md`), `.claude/CLAUDE.md`, and 4 under `.claude/aesthetics/modern-*` (present dirs are `ouaricon-naturalist-001`, `studio-hardware-001`, `swiss-minimal-001`, `vintage-bakelite-001`, `vintage-hardware-001`) | Fix the six. The `stage-0-research.md` one matters most — a pointer to an archived file invites a future session to treat retired guidance as current. | S | Low |
+| Six `.claude/` path references are genuinely dead out of 111 distinct references harvested — a 95% resolution rate. One is a real staleness signal: a file was moved to `archive/` but is still cited as live. | Harvest of `\.claude/[A-Za-z0-9._/-]*` across `.claude/{commands,agents,skills}/` → 111 distinct, 11 failing `test -e`, of which 3 resolve under `$HOME` (the memory files) and 2 are glob prefixes. Genuinely dead: .claude/skills/plugin-planning/references/stage-0-research.md (actual location `.../plugin-planning/archive/stage-0-research.md`), .claude/CLAUDE.md, and 4 under `.claude/aesthetics/modern-*` (present dirs are `ouaricon-naturalist-001`, `studio-hardware-001`, `swiss-minimal-001`, `vintage-bakelite-001`, `vintage-hardware-001`) | Fix the six. The `stage-0-research.md` one matters most — a pointer to an archived file invites a future session to treat retired guidance as current. | S | Low |
 | `CLAUDE.md`'s own cited reference path resolves, and the references directory is small and intact. | `CLAUDE.md` cites `.claude/references/handoff-protocol.md`; `ls .claude/references/` → `agent-profiles.json`, `handoff-protocol.md`, `preferences-README.md` (3 files) — the cited file is present | No action. | S | Low |
 | Two newer hook capabilities map directly onto friction found above and are currently unused. `async: true` would take the 10-second `regenerate-manifest.py` off the critical path of every edit; `asyncRewake` would still surface a failure. The tooling predates both (`settings.json` last touched 2026-07-20, `agents/` 2026-05-05). | Official reference "Command hook fields" → `async` "If `true`, runs in the background without blocking" and `asyncRewake` "runs in the background and wakes Claude on exit code 2" (retrieved 2026-09-21); `.claude/settings.json` hook entries carry only `['command','timeout','type']` — no `async`, no `if`, no `statusMessage`; `stat` mtimes → `settings.json` 2026-07-20, `skills/` 2026-06-23, `commands/` and `hooks/` 2026-08-21, `agents/` 2026-05-05 | Mark `regenerate-manifest.py` `async: true`. It is a manifest regeneration — nothing downstream in the same turn reads its output. | S | Low |
 
@@ -161,3 +168,29 @@ order. The JUCE-bump group at the end is ordered and must stay ordered.
 - [ ] `/gsd-quick Generate vendored/JUCE-overrides/ from scripts/juce-patches/ in a script and diff it in CI, so the local patch path and the CI whole-file path cannot drift apart.` (§1)
 - [ ] `/gsd-quick Bump .github/juce-version.txt to 8.0.15 and re-derive the two vendored override files from the 8.0.15 tag — BREAKING_CHANGES.md lists no entries between 8.0.13 and 9.0.0, so this is breaking-change-free once the guard above exists.` (§1)
 
+## As Built
+
+Verified 2026-11-18 at `e68f03bd`.
+
+One row per Apply Later item, plus the open findings the list did not carry. Counts, line numbers and the "44 plugins" census above describe 2026-09-21; `PLUGINS.md` lists 49 plugins today.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Hook timeouts in seconds (§3) | done | c4d049b5 (2026-09-21) | none | `.claude/settings.json` (grep `"timeout"`) | none |
+| context7 tool names (§3) | done | 409c5d05 (2026-09-21) | none | `.claude/agents/dsp-agent.md` (grep `mcp__context7__query-docs`) | none |
+| `logs/` gitignored (§5) | done | 8d01d660 (2026-09-21) | rule is root-anchored `/logs/` | `.gitignore` (grep `/logs/`) | none |
+| auval on the macOS CI leg (§4) | done | 8d01d660 (2026-09-21) | none | `.github/workflows/ci-tests.yml` (grep `AU format gate (auval)`) | none |
+| Six dead `.claude/` path references (§3) | open | n/a | the stage-0-research.md pointer is still live; the .claude/CLAUDE.md and aesthetics/modern-* references remain (in `.claude/commands/research.md` and three skill references) | `.claude/agents/research-planning-agent.md` (grep `stage-0-research.md`) | none |
+| Release-tag format in CLAUDE.md (§5) | done | 3cf5af7f (2026-10-29) | none | `CLAUDE.md` (grep `Release tags`) | memory `pattern_release_tag_must_be_plugin_first_or_ci_never_fires` |
+| ccache and `actions/cache` (§2) | open | n/a | neither is configured | `.github/workflows/build-and-release.yml` (no `actions/cache`) | none |
+| pluginval v1.0.3 → v1.0.4 (§4) | open | n/a | both workflows still download v1.0.3 | `.github/workflows/ci-tests.yml` (grep `pluginval/releases/download`) | none |
+| Load-sensitive harness gates [H7] and [sched] (§4) | done | 0c7a6b42 (2026-09-21) | [H7] became a same-run ratio with a contention witness; [sched] asserts deterministic terms only | `plugins/O-Strata/tests/render-harness/main.cpp` (grep `SAME-RUN RATIO`) | none |
+| `resource-provider` registry entry (§6) | done | 88a6153d (2026-10-29) | the entry was dropped, not restored | `modules/registry.yaml` (grep `webview-relay-manager`) | none |
+| 21 golden WAVs beside `.sha256` (§5) | done | history rewrite 2026-10-29 | the goldens were purged from history too, not only from HEAD; no golden WAV is tracked | `git ls-files -- '*.wav'` (11 files, none under `golden/`) | memory `project_history_rewrite_20261029` |
+| WebView `index.js` copies (§1) | open | n/a | still 3 variants: 32 / 5 / 2 copies of `Source/ui/public/js/juce/index.js` | `plugins/*/Source/ui/public/js/juce/index.js` | none |
+| Overrides guard before any bump (§1, JUCE group) | done | 33afd2d5 (2026-09-21) | a provenance manifest of sha256 pairs, checked in both workflows | `scripts/check-juce-overrides.sh`; `vendored/JUCE-overrides/MANIFEST.txt` (grep `juce_version`) | none |
+| Overrides generated from the patch and diffed in CI (§1, JUCE group) | shipped differently | 33afd2d5 (2026-09-21) | CI checks the vendored bytes against recorded fingerprints; it does not regenerate them from `scripts/juce-patches/` | `scripts/check-juce-overrides.sh` (grep `--juce-root`) | none |
+| JUCE 8.0.15 (§1, JUCE group) | done | eac138d0 (2026-09-21) | none | `.github/juce-version.txt` (`8.0.15`) | none |
+| `ci-tests.yml` trigger and plugin list (§4) | open | n/a | still `workflow_dispatch` only, with 3 plugin options (O-Octagon, O-Strata, O-ParametricEQ) | `.github/workflows/ci-tests.yml` (grep `workflow_dispatch`) | none |
+| Home-directory JUCE fallback (§1) | open | n/a | unchanged | `CMakeLists.txt` (grep `add_subdirectory(/Users`) | none |
+| JUCE 9 (§1) | open | n/a | not evaluated since this audit | `.github/juce-version.txt` | none |
