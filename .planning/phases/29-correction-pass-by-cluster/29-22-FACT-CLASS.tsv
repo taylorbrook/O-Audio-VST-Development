@@ -1,0 +1,4 @@
+path	line_8f348be1	col	type	match	class	action
+research/generative-audio-algorithms-reference.md	5	16	juce-version-frontmatter	8.0.4	current claim	fixed: the doc passed the bounded claim-check and is current, so verify-freshness.py restamped juce_version to 8.0.15 (the .github/juce-version.txt pin) with last_verified 2026-11-18
+research/generative-audio-algorithms-reference.md	518	21	plugin-count	12 Randomizer Plugins	historical	kept: false hit, the link text is the title of an external Integraudio article ("Top 12 Randomizer Plugins"), not a count of this repo's plugins; line unchanged
+research/generative-plugins-research-synthesis.md	5	16	juce-version-frontmatter	8.0.4	historical	kept: the doc is plan-unbuilt and was not claim-checked, so its frontmatter juce_version 8.0.4 stays as the version it was researched against (D-14); the juce-version-stale warn is a true signal
