@@ -3,7 +3,7 @@ title: "Generative Audio Plugins Research Synthesis Report"
 created: 2026-01-26
 last_verified: 2026-02-06
 juce_version: "8.0.4"
-summary: "Synthesis of findings from 4 parallel research agents investigating the generative audio plugin landscape, covering commercial market analysis, AI/ML approaches, algorithmic techniques, community pain points, and identified market gaps."
+summary: "Synthesis of findings from 4 parallel research agents investigating the generative audio plugin landscape, covering commercial market analysis, AI/ML approaches, algorithmic techniques, community pain points, and identified market gaps, with seven proposed plugin concepts (a plan; none was built)."
 domain: dsp
 type: research
 keywords:
@@ -15,9 +15,13 @@ keywords:
   - competitive-analysis
 stages: [0]
 agents: [research]
+status: plan-unbuilt
+stale_reason: "None of the seven concepts was built as of 2026-11-18."
 ---
 
 # Generative Audio Plugins: Research Synthesis Report
+
+> **Status: Plan-unbuilt** — none of the seven concepts was built as of 2026-11-18. See [As built](#as-built).
 
 *Compiled January 2026*
 
@@ -273,7 +277,7 @@ Based on gap analysis and technical feasibility, here are 7 concrete plugin conc
 ## Part 6: Technical Resources
 
 ### Saved Reference Documents
-- `docs/generative-audio-algorithms-reference.md` — Full algorithm implementations
+- `research/generative-audio-algorithms-reference.md` — Full algorithm implementations
 
 ### Key Frameworks for Implementation
 - **RTNeural** — Real-time safe neural inference for C++
@@ -315,3 +319,17 @@ Based on gap analysis and technical feasibility, here are 7 concrete plugin conc
 ---
 
 *This report was generated through parallel research agents analyzing commercial products, technical implementations, AI/ML approaches, and community feedback.*
+
+## As Built
+
+Verified 2026-11-18 at `1ce83e38`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| GrooveMind (Concept 1) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| EuclidPlus (Concept 2) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| MicroGen (Concept 3) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| ReactiveRiff (Concept 4) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| SimpleGen (Concept 5) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| LatentPad (Concept 6) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+| PhraseForge (Concept 7) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
