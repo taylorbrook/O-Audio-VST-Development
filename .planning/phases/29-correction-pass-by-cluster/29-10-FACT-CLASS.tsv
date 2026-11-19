@@ -1,0 +1,2 @@
+path	line_8f348be1	col	type	match	class	action
+research/wavetable-synthesis-3d-geometry.md	224	156	juce-version	8.0.14	historical	kept: the WebView2 gotcha names the JUCE version it was checked against when written (2026-09-07); the line is byte-identical, and a new line after it records that the pinned 8.0.15 WinWebView2 options still have no browser-arguments setter (as of 14b351bd, 2026-11-18)
