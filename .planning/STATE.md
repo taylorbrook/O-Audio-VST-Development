@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
-status: executing
-stopped_at: Completed 29-27-PLAN.md
-last_updated: "2026-11-19T07:31:12.702Z"
+status: verifying
+stopped_at: Completed 29-28-PLAN.md
+last_updated: "2026-11-19T07:37:17.615Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 29 execution started
-state_head: 6b2c93b4cbd9016c79cdc12011cfc547489a773a
+state_head: 0eff03d50d15775b5eed68a05badf229a7a874b7
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 50
-  completed_plans: 49
+  completed_plans: 50
   percent: 38
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
 Plan: 28 of 28
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-19 — Phase 29 execution started
 
 Progress: [████░░░░░░] 38% (v1.6: 3/8 phases)
@@ -149,6 +149,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P25 | 6 min | 3 tasks | 2 files |
 | Phase 29 P26 | 3 min | 3 tasks | 2 files |
 | Phase 29 P27 | 7min | 2 tasks | 1 files |
+| Phase 29 P28 | 4 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -294,6 +295,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-26: vocoder process() bounded by min(carriers, envelopes) and returns 0.0f with no carriers; voc-fewer proven by checksum equality with the pre-gap class (correct when carriers <= bands)
 - [Phase 29]: 29-26: As Built voice-allocation row says WtSynthesiser.h ships in O-simpleWavetable 1.0.4 only; O-GranulatorInstrument 1.3.2 ports the steal policy into VoiceAllocator.h (as of 05ac0a9b)
 - [Phase 29]: 29-27: binaural UPOLS single-partition decoder cuts and asserts filters longer than blockSize + 1 taps (K-partition form of §4.2 for longer); FFT sized to nextPowerOfTwo (2 * blockSize)
+- [Phase 29]: 29 review: 8 findings fixed in 29-25..27; WR-01..03, IN-01..08, IN-11 deferred to Phase 33, 29-REVIEW-DISPOSITION.md open: 0
+- [Phase 29]: 29-28: no resource-index commit; full rescan leaves .claude/resource-index.json byte-identical to HEAD (gap plans changed no frontmatter)
 
 ### Pending Todos
 
@@ -406,8 +409,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T07:31:12.511Z
-Stopped at: Completed 29-27-PLAN.md
+Last session: 2026-11-19T07:37:17.405Z
+Stopped at: Completed 29-28-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
