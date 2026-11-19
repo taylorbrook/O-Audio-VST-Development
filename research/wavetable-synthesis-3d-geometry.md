@@ -1,22 +1,27 @@
 ---
 title: Wavetable Synthesis with 3D Geometries
-date: 2026-09-07
-level: 2 (moderate investigation — local KB + primary sources + open-source code)
-confidence: MEDIUM-HIGH (established paradigms, anti-aliasing) / MEDIUM (mesh & volume pipelines — no prior art found)
-tags:
+created: 2026-09-07
+domain: dsp
+type: research
+keywords:
   - wavetable
   - wave-terrain
   - scanned-synthesis
   - anti-aliasing
   - webgl
-related:
-  - research/wavetable-synthesis-comprehensive.md
-  - research/wavetable-synthesis-o-prism.md
-  - plugins/O-Prism/Source/dsp/WavetableGenerator.h
-  - plugins/O-TextureForge (WebGL-in-WebView precedent)
+summary: "Research on driving wavetables from 3D geometry: wave terrain, scanned synthesis, and baking mesh slices and orbits through distance fields into wavetable frames, with aliasing, CPU cost, a WebGL view and a three-stage plan for O-Prism. It is a plan; O-Prism 1.25.0 shipped only the offline-baked Geometry tables."
+stages: [0]
+agents: [dsp, ui, research]
+plugins: [O-Prism]
+status: as-built-noted
+stale_reason: "O-Prism shipped only the offline-baked part of this plan: eight 32-frame Geometry tables in 1.25.0, baked by a repo script; the in-plugin generator, live terrain oscillator, Chebyshev mode, scanned synthesis and 3D WebGL view were never built."
 ---
 
 # Wavetable Synthesis with 3D Geometries
+
+> **Status: As-built-noted** — O-Prism shipped only the offline-baked part of this plan: eight 32-frame Geometry tables in 1.25.0, baked by a repo script; the in-plugin generator, live terrain oscillator, Chebyshev mode, scanned synthesis and 3D WebGL view were never built. See [As built](#as-built).
+
+Written 2026-09-07. Investigation level 2 (moderate investigation — local KB + primary sources + open-source code), with the Level 3 findings in §7; confidence MEDIUM-HIGH (established paradigms, anti-aliasing) / MEDIUM (mesh & volume pipelines — no prior art found). Related: [wavetable-synthesis-comprehensive](wavetable-synthesis-comprehensive.md), [wavetable-synthesis-o-prism](wavetable-synthesis-o-prism.md), `plugins/O-Prism/Source/dsp/WavetableGenerator.h`, `plugins/O-TextureForge` (WebGL-in-WebView precedent).
 
 **Question.** How can 3D geometry — heightmaps, parametric surfaces, meshes, orbits through a volume — drive or generate wavetables in a JUCE plugin, and what does that cost in aliasing, real-time safety, and UI?
 
@@ -67,6 +72,7 @@ Design levers that map to musically obvious controls:
 
 Terrain scanning is a nonlinear sampling process; the output spectrum is not predictable from the orbit fundamental alone. Findings:
 
+<!-- research-lint: allow oversampler-no-chunk reason="quotes the third-party Terrain plugin's author and describes its code; this doc's own design (7.2) uses a per-oscillator halfband decimator, not juce::dsp::Oversampling" -->
 - **Oversampling is the industry answer.** Anderson (KVR thread): "16× is pretty overkill … the butterfly trajectory on a fully saturated terrain, with the highest note on the keyboard — 8× was enough to remove any audible aliasing. For nearly all use cases I would recommend 2×." *Terrain* wraps `renderNextBlock` in `juce::dsp::Oversampling` (`MainProcessor.cpp:83-93`). CPU hit at 16× polyphonic is reported as noticeable.
 - **ADAA is not a drop-in.** Anderson floated "antiderivative of both the trajectory and terrain function independently." For a 2D terrain along a parametric path that is not mathematically sound in general — ADAA needs the antiderivative of the *composite* `f(x(θ), y(θ))` along the path, which has no closed form for arbitrary terrains. Treat ADAA here as an open research item, not a plan.
 - **Chebyshev terrains are exactly bandlimited (design lever, verified by identity).** If the terrain is a polynomial in the Chebyshev basis, `f(x,y) = Σ c_nm T_n(x) T_m(y)`, and the orbit is circular `x = cos θ, y = sin θ`, then `T_n(cos θ) = cos nθ` and `T_m(sin θ) = cos m(θ − π/2)`, so every product term is a finite sum of harmonics ≤ n+m. The output is a trigonometric polynomial with a known maximum harmonic, so you can drop coefficients per pitch exactly like a mipmap level. Ellipses and offsets keep the bound (they are affine in cos/sin). This gives a "bandlimited terrain mode" with zero oversampling — a real differentiator versus *Terrain*.
@@ -222,6 +228,7 @@ Measured in Chromium 152 / ANGLE Metal at DPR 2 (not WKWebView; those numbers ar
 Gotchas, with sources in the list below:
 - **Context loss**: handle `webglcontextlost` (`preventDefault`) and `webglcontextrestored`. WebKit: GLSL `flat` interpolation crashes Apple's shader compiler and silently loses the context; a restored context is invisible until relayout. Repo precedent: O-SpectralShaper's Spectrogram component.
 - **WebView2 GPU**: rendering runs in a separate GPU process; driver TDR kills it (`ProcessFailed`); users can force `--disable-gpu` system-wide, and JUCE 8.0.14's `WinWebView2` exposes no additional-args API. `getContext('webgl2')` can legitimately return null, so the Canvas fallback is mandatory.
+  As of `14b351bd` (2026-11-18), the pinned JUCE 8.0.15 `WinWebView2` options are unchanged in this respect: `withDLLLocation`, `withUserDataFolder`, `withStatusBarDisabled`, `withBuiltInErrorPageDisabled` and `withBackgroundColour`, no browser-arguments setter.
 - **30 Hz push**: use `emitEventIfBrowserIsVisible` + `window.__JUCE__.backend.addEventListener` (O-TextureForge pattern), not `evaluateJavascript` as O-Prism's `timerCallback` does today (JUCE issue #1415 crashed WebView2 release builds inside `evaluateJavascript` with relays). Events are dropped when the view is hidden; never chain the next request off a promise.
 - **Pointer capture does not work in the JUCE web view**; use O-Prism's document-level move/up pattern from `bindKnob`. `wheel` needs `{passive:false}`.
 - **Retina**: backing = `clientWidth × devicePixelRatio`, re-checked per draw.
@@ -264,3 +271,22 @@ Open items that remain genuinely unverified: WKWebView and WebView2 frame times 
 - Level 3 — mesh slicing: Minetto et al., "An optimal algorithm for 3D triangle mesh slicing" (CAD 2017) — https://www.inf.ufpr.br/murilo/public/CAD-slicing.pdf ; Livesu et al., "From 3D Models to 3D Prints" — https://arxiv.org/pdf/1705.03811 ; "Triangle Mesh Slicing and Contour Construction" — https://arxiv.org/pdf/1910.04037 ; Argentieri & Scagliola, "Arbitrary Polygon Oscillator" (DAFx 2026) — https://arxiv.org/html/2608.24726 ; "On canonical parameterizations of 2D shapes" — https://arxiv.org/pdf/2303.15205
 - Level 3 — WebView/WebGL: Khronos "Handling Context Lost" — https://wikis.khronos.org/webgl/HandlingContextLost ; WebKit bugs 286648 / 286297 (`flat` crashes shader compiler), 261331 (context loss on background) — https://bugs.webkit.org/show_bug.cgi?id=286648 ; WebView2 process events — https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-related-events ; WebView2 performance guidance — https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/performance ; WebView2Feedback #2421 (driver corruption) — https://github.com/MicrosoftEdge/WebView2Feedback/issues/2421 ; JUCE issue #1415 (`evaluateJavascript` crash with relays) — https://github.com/juce-framework/JUCE/issues/1415 ; JUCE forum 61472 (WebView flash) — https://forum.juce.com/t/bug-juce-8-webview-and-pagefinishedloading/61472 ; JUCE forum 61156 (pointer capture) — https://forum.juce.com/t/webview-vs-juce-graphics/61156 ; three.js WebGPU code-split PR #29404 — https://github.com/mrdoob/three.js/pull/29404
 - Local: research/wavetable-synthesis-comprehensive.md, research/wavetable-synthesis-o-prism.md, plugins/O-Prism/Source/dsp/WavetableData.h, plugins/O-TextureForge/.planning/BRIEF.md
+
+## As Built
+
+Verified 2026-11-18 at `b47e1697`.
+
+O-Prism is version 1.30.5 in `plugins/O-Prism/CMakeLists.txt`; the newest release tag is `O-Prism-v1.26.0`, which includes the 1.25.0 Geometry bank. The paradigm analysis, benchmarks and aliasing measurements are not re-derived here; the rows below record what shipped against the §7.4 roadmap.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| Stage 1: baked geometry tables | shipped differently | 1.25.0 | eight factory tables (indices 28-35) baked offline by a repo script and embedded as `int16` arrays, 32 frames each rather than 64-256; no in-plugin generator, so no OBJ/STL import, background bake or atomic swap | `plugins/O-Prism/Source/dsp/GeometryTablesData.h` (grep `inline constexpr int kNumTables = 8`) | none |
+| Bake conditioning | shipped as written | 1.25.0 | per-frame DC removal, chained FFT cross-correlation with a polarity test, one global peak; frame 0 also anchored to its steepest rising zero crossing | `scripts/geometry-wavetables/bake_geometry_tables.py` (grep `chained xcorr + polarity`) | none |
+| Mesh slices and volume orbits | shipped differently | 1.25.0 | Star Tilt and Star Points slice a star mesh; Blob Orbit, Knot Torus, Knot Box, Gyroid Orbit and Noise Knot orbit through distance and noise fields; the research default (2,3) torus-knot orbit failed the pitch gate and every orbit table rides an offset | `plugins/O-Prism/Source/dsp/GeometryTablesData.h` (grep `{ "Star Tilt", 32, kStarTilt }`) | none |
+| Terrain orbit sweep | shipped differently | 1.25.0 | one baked table, Terrain Rings (a growing ellipse over a sine-sum terrain); no live scanning | `scripts/geometry-wavetables/bake_geometry_tables.py` (grep `def terrain_rings`) | none |
+| Table loading | shipped as written | 1.25.0 | level 0 copied verbatim, mipmaps generated by the existing pipeline, no re-normalisation | `plugins/O-Prism/Source/dsp/WavetableFactory.cpp` (grep `loadEmbeddedTable`) | none |
+| Gates | shipped | 1.25.0 | baker gates plus a processor harness that renders C4 on every Geometry table | `plugins/O-Prism/tests/geometry_check.cpp` (grep `int main`) | none |
+| Stage 2: live terrain oscillator | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| Chebyshev bandlimited terrain mode | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| Paradigm B: scanned synthesis | never built | as of 2026-11-18 | n/a | n/a | n/a |
+| Stage 3: 3D WebGL view | never built | as of 2026-11-18 | n/a | n/a | n/a |
