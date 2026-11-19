@@ -13,8 +13,16 @@ keywords:
   - audiochannelset
   - au
   - spatial-audio
+summary: "Research plan (2026-08-10) for driving an octaphonic or irregular speaker array from Logic Pro: the 10 named surround formats, 7.1 as an 8-channel transport container, AudioChannelSet as a bitset, DBAP (2011 revised equations) instead of VBAP for irregular arrays, and bounce behaviour. O-Octagon is the shipped result."
+stages: [0, 2]
+agents: [research, dsp]
+status: as-built-noted
+stale_reason: "Written 2026-08-10, before the 2026-08-11 and 2026-08-14 Logic measurements; O-Octagon 1.17.1 shipped this plan's 7.1-container DBAP with 7.1 SDDS and 5.1.2 accepted, the measured Emagic 7.1 output order, and a per-speaker output assignment."
+plugins: [O-Octagon]
 ---
 # Logic Pro 8-Channel Spatialization
+
+> **Status: As-built-noted** — Written 2026-08-10, before the 2026-08-11 and 2026-08-14 Logic measurements; O-Octagon 1.17.1 shipped this plan's 7.1-container DBAP with 7.1 SDDS and 5.1.2 accepted, the measured Emagic 7.1 output order, and a per-speaker output assignment. See [As built](#as-built).
 
 **Researched:** 2026-08-10
 **JUCE version:** 8.0.14 (local `/Users/taylorbrook/JUCE`)
@@ -41,6 +49,8 @@ keywords:
 | 7.1.4 | 12 |
 
 There is no "8 discrete channels" option. If you want 8 speaker feeds out of Logic, the container **must** be 7.1, 7.1 (SDDS), or 5.1.2.
+
+Measured on O-Octagon on 2026-08-11 (Logic offers only these named formats) and 2026-08-14 (Logic plays a 7.1 buffer out in the Emagic default 7.1 order, not the buffer order). See [host-logic-named-surround-formats](host-format-quirks.md#host-logic-named-surround-formats) and [host-logic-7-1-device-order](host-format-quirks.md#host-logic-7-1-device-order).
 
 This is a Logic limitation, not a JUCE or AU one. Both of the layouts you would actually want exist in JUCE and are advertised to the host by the AU wrapper — Logic simply ignores them:
 
@@ -292,3 +302,22 @@ playback without a remap. **Ship this as the default label map.**
 - `research/spatial-audio-per-grain-spatialization.md` §1 — VBAP math and C++ implementation
 - `research/saf-juce-integration-guide.md` §5 — SAF `saf_vbap` API, MDAP spreading
 - `research/juce8-multichannel-spatial-audio.md` — `AudioChannelSet` reference table, `isBusesLayoutSupported()` examples, DAW compatibility matrix
+
+## As Built
+
+Verified 2026-11-18 at `f68e8298`.
+
+| Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
+|---|---|---|---|---|---|
+| O-Octagon (this plan's plugin) | shipped | 1.17.1, published (tag `O-Octagon-v1.17.1`) | none at plan level: a 7.1-container DBAP effect | `plugins/O-Octagon/CMakeLists.txt` (grep `VERSION`) | none |
+| Output containers (§1, §3) | shipped | 1.17.1 | 7.1 is primary; 7.1 SDDS and 5.1.2 are also accepted, as the August measurements require. Since 1.17.1 the VST3 build also accepts a 1 to 8 channel input beside a rig output (Reaper asks for 8 in / 8 out); the AU predicate is unchanged. In Logic, insert through the slot's Stereo → 7.1 entry | `plugins/O-Octagon/Source/Data/RigPolicy.h` (grep `create5point1point2`); `plugins/O-Octagon/Source/PluginProcessor.cpp` (grep `isBusesLayoutSupported`) | [host-logic-named-surround-formats](host-format-quirks.md#host-logic-named-surround-formats) |
+| Output order (§4, §6) | shipped differently | 1.1.0 | measured 2026-08-14: Logic and the Standalone play a `create7point1()` buffer in the Emagic default 7.1 device order (L R Lrs Rrs C LFE Lss Rss), so speakers 3-8 land on outputs 5, 6, 7, 8, 3, 4. The plugin keeps role labels and adds a per-speaker output assignment (double-click a speaker glyph) instead of relying on Logic's I/O assignment | `plugins/O-Octagon/Source/Data/OutputOrder.h` (grep `kDeviceOrder71`); `plugins/O-Octagon/CHANGELOG.md` (grep `speaker→output assignment`) | [host-logic-7-1-device-order](host-format-quirks.md#host-logic-7-1-device-order) |
+| Verify ping (§6) | shipped | 1.17.1 | as recommended; never printed into an offline bounce | `plugins/O-Octagon/Source/DSP/VerifyPing.cpp` (grep `VerifyPing`) | none |
+| Bounce order and LFE gain (§6a) | shipped differently | measured at 1.0.0 (2026-08-14, Logic Pro 12.3) | both §6a tests were run: an interleaved 7.1 bounce carries speakers 1, 2, 3, 4, 7, 8, 5, 6 (L R C LFE Lrs Rrs Lss Rss), not the identity §6a hoped for, and this bounce order differs from the live device order; the LFE slot bounces as an ordinary speaker with no offset or filter | `plugins/O-Octagon/CHANGELOG.md` (grep `canonical interleaved 7.1 bounce order`) | (memory: `critical_juce_buffer_order_vs_logic_device_order`) |
+| DBAP solver (§5.1) | shipped | 1.17.1 | implemented against the 2011-04-14 revised equations | `plugins/O-Octagon/Source/DSP/DbapSolver.h` (grep `2011-04-14`) | none |
+| Rolloff `R` (§5.2) | shipped differently | 1.17.0 | range 3-18 dB per doubling, default 12 (this doc suggested about 4 and a 3-6 range) | `plugins/O-Octagon/CHANGELOG.md` (grep `Rolloff now goes to 18`) | none |
+| Spatial blur `r_s` (§5.2) | shipped differently | 1.17.0 | square law `blur² · 6 · rigScale` with an absolute ceiling, default 0 | `plugins/O-Octagon/Source/DSP/DbapSolver.h` (grep `kBlurScale`) | none |
+| Convex hull (§5.2) | shipped | 1.17.1 | hull projection for sources outside the rig; since 1.13.0 the Air filter is no longer driven by the hull distance | `plugins/O-Octagon/Source/DSP/ConvexHull2D.h` (grep `Projection project`); `plugins/O-Octagon/Source/DSP/HullProcessor.h` (grep `WHY THE DRIVING DISTANCE MOVED OFF THE HULL`) | none |
+| Speaker weights `w_i` (§5.2) | shipped | 1.17.1 | eight automatable weights plus named weight scenes | `plugins/O-Octagon/Source/Data/SceneModel.h` (grep `propWeight`) | none |
+| Field visualization (§5.3) | shipped | 1.17.1 | DBAP level field sampled on the message thread over the full chain | `plugins/O-Octagon/Source/DSP/FieldSampler.h` (grep `DBAP level field`) | none |
+| JUCE line citations (§1, §4) | historical | n/a | the `file:line` citations were read on JUCE 8.0.14; the pin is now 8.0.15 (`.github/juce-version.txt`) | n/a | none |
