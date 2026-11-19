@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 29
 current_phase_name: Correction Pass by Cluster
 status: executing
-stopped_at: Completed 29-25-PLAN.md
-last_updated: "2026-11-19T07:17:26.442Z"
+stopped_at: Completed 29-26-PLAN.md
+last_updated: "2026-11-19T07:22:40.675Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 29 execution started
-state_head: 32205eb08a353f18b37f5e39efbb3da4c9b916da
+state_head: c325253c441a278c47653c3103e67dd3c9a189cf
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 50
-  completed_plans: 47
+  completed_plans: 48
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-18)
 ## Current Position
 
 Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 26 of 28
+Plan: 27 of 28
 Status: Ready to execute
 Last activity: 2026-11-19 — Phase 29 execution started
 
@@ -147,6 +147,7 @@ Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 | Phase 29 P23 | 3min | 2 tasks | 11 files |
 | Phase 29 P24 | 16 min | 3 tasks | 9 files |
 | Phase 29 P25 | 6 min | 3 tasks | 2 files |
+| Phase 29 P26 | 3 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -289,6 +290,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-24: validator baseline emptied (13 to 0) and .claude/frontmatter-issues.txt deletion committed; the generator unlinks it at zero skipped docs
 - [Phase 29]: 29-24: self-test S7 now drops the default on the plugins read (stages went vacuous once every doc had stages); still data-dependent, Phase 33 should make it plant its own doc
 - [Phase 29]: 29-25: gap fixes in 29-03 docs are proven by running the committed snippet (fixed side from git:HEAD, base side from the pre-gap sha, libc++ hardened mode); notes are plain 'Corrected <date>:' paragraphs after the fence so no line lands between an rt-iir-default-ctor callout and its member
+- [Phase 29]: 29-26: vocoder process() bounded by min(carriers, envelopes) and returns 0.0f with no carriers; voc-fewer proven by checksum equality with the pre-gap class (correct when carriers <= bands)
+- [Phase 29]: 29-26: As Built voice-allocation row says WtSynthesiser.h ships in O-simpleWavetable 1.0.4 only; O-GranulatorInstrument 1.3.2 ports the steal policy into VoiceAllocator.h (as of 05ac0a9b)
 
 ### Pending Todos
 
@@ -401,8 +404,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T07:17:26.241Z
-Stopped at: Completed 29-25-PLAN.md
+Last session: 2026-11-19T07:22:40.484Z
+Stopped at: Completed 29-26-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).

@@ -241,11 +241,11 @@ Plans:
      - The WebView canonical example shows `withBackend(webview2)` + `withUserDataFolder()`, with the `emitEventIfBrowserIsVisible` thread-safety claim marked unverified.
   4. Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1 and an "As built" section. `microtonality-comprehensive-database` is `superseded`, with forward links. Every market/competitor doc is `status: snapshot` with an as-of date and no new market content.
   5. Every research doc passes the validator, including the 13 with no frontmatter and the 2 partial ones. The regenerated index covers 100% of indexable docs, and the corpus-check command exits 0.
-**Plans:** 25/28 plans executed (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24)
+**Plans:** 26/28 plans executed (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24)
 
 Plans:
 - [x] 29-25-PLAN.md
-- [ ] 29-26-PLAN.md
+- [x] 29-26-PLAN.md
 - [ ] 29-27-PLAN.md
 - [ ] 29-28-PLAN.md
 
@@ -365,7 +365,7 @@ Plans:
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
 | 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | Complete    | 2026-11-18 |
 | 28. Hub Docs | v1.6 | 4/4 | Complete    | 2026-11-18 |
-| 29. Correction Pass by Cluster | v1.6 | 25/28 | In Progress | - |
+| 29. Correction Pass by Cluster | v1.6 | 26/28 | In Progress | - |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
 | 31. DSP Technique Gap Docs | v1.6 | 0/TBD | Not started | - |
 | 32. Infrastructure Docs | v1.6 | 0/TBD | Not started | - |
