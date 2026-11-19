@@ -1186,8 +1186,10 @@ private:
 void BinauralAmbisonicsDecoder::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     blockSize = samplesPerBlock;
-    fftSize = blockSize * 2;
-    int fftOrder = static_cast<int>(std::log2(fftSize));
+    // juce::dsp::FFT sizes are powers of two: the 2 * blockSize input samples are
+    // zero-padded up to fftSize (exactly 2 * blockSize when blockSize is a power of two)
+    fftSize = juce::nextPowerOfTwo (2 * blockSize);
+    const int fftOrder = juce::findHighestSetBit ((juce::uint32) fftSize);  // exact for a power of two
 
     // Initialize FFT engine
     fft = std::make_unique<juce::dsp::FFT>(fftOrder);
@@ -1273,6 +1275,8 @@ void BinauralAmbisonicsDecoder::loadAndComputeDecodingFilters(double sampleRate)
 ```
 
 Corrected 2026-11-18: `paddedFilter` had `fftSize` floats, but `performRealOnlyForwardTransform` writes `2 * fftSize` (`modules/juce_dsp/frequency/juce_FFT.h`), so every filter transform wrote past the vector; the filter spectra were never sized before they were written; and the FFT work buffers that §6.4 now uses are sized here, off the audio thread. Compiled against JUCE 8.0.15 with the libmysofa calls stubbed; the filter load and spectra were checked through §6.4's impulse test below.
+
+Corrected 2026-11-19: the FFT order was taken from a truncated log2, so for a block size that is not a power of two the FFT was shorter than the 2 * blockSize samples it had to transform (a 480-sample block got a 512-point FFT for 960 samples) and the convolution came out wrong with no assert. `fftSize` is now the next power of two at or above 2 * blockSize, and the 2 * blockSize input samples are zero-padded up to it; every buffer here and in §6.4 is sized from `fftSize`, and §6.4 still reads the output at `s + blockSize`. Compiled against JUCE 8.0.15 and run: at block sizes 256, 300, 480 and 512, random 200-tap filters on all 16 channels and both ears match direct convolution over eight blocks to 1.8e-6 (the old sizing was off by 7.1 at 300 and 8.0 at 480).
 
 ### 6.4 processBlock Implementation
 
