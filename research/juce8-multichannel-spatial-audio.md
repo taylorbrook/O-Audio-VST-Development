@@ -10,11 +10,17 @@ keywords:
   - ambisonics
   - plugin-architecture
   - bus-layout
+summary: "JUCE 8 AudioChannelSet layouts and their VST3 / AAX / CoreAudio equivalents, isBusesLayoutSupported() examples, ambisonics channel conventions, a DAW layout matrix, and the Logic rules: 7.1 arrives in the Emagic default order and only named surround formats are offered."
+stages: [1, 2]
+agents: [dsp, research]
+status: current
+last_verified: 2026-11-18
+juce_version: "8.0.15"
 ---
 # JUCE 8 Multichannel & Spatial Audio for Plugins
 
 ## Research Date: 2026-02-07
-## JUCE Version: 8.0.4
+## JUCE Version: 8.0.15 (re-verified 2026-11-18 at `f68e8298`; pin in `.github/juce-version.txt`)
 
 ---
 
@@ -26,14 +32,14 @@ JUCE 8 provides a comprehensive set of named channel layouts via `juce::AudioCha
 
 | Layout | Channels | JUCE Static Method | VST3 | AAX | CoreAudio/AU |
 |--------|----------|---------------------|-------|-----|--------------|
-| Mono | 1 | `mono()` | kMonoAAX | AAX_eStemFormat_Mono | kAudioChannelLayoutTag_Mono |
+| Mono | 1 | `mono()` | kMono | AAX_eStemFormat_Mono | kAudioChannelLayoutTag_Mono |
 | Stereo | 2 | `stereo()` | kStereo | AAX_eStemFormat_Stereo | kAudioChannelLayoutTag_Stereo |
 | LCR | 3 | `createLCR()` | k30Cine | AAX_eStemFormat_LCR | kAudioChannelLayoutTag_MPEG_3_0_A |
 | Quad | 4 | `quadraphonic()` | k40Music | AAX_eStemFormat_Quad | kAudioChannelLayoutTag_Quadraphonic |
 | 5.0 | 5 | `create5point0()` | k50 | AAX_eStemFormat_5_0 | kAudioChannelLayoutTag_MPEG_5_0_A |
 | 5.1 | 6 | `create5point1()` | k51 | AAX_eStemFormat_5_1 | kAudioChannelLayoutTag_MPEG_5_1_A |
 | 7.0 | 7 | `create7point0()` | k70Music | AAX_eStemFormat_7_0_DTS | kAudioChannelLayoutTag_AudioUnit_7_0 |
-| 7.1 | 8 | `create7point1()` | k71CineSideFill | AAX_eStemFormat_7_1_DTS | kAudioChannelLayoutTag_MPEG_7_1_C |
+| 7.1 | 8 | `create7point1()` | k71CineSideFill | AAX_eStemFormat_7_1_DTS | kAudioChannelLayoutTag_MPEG_7_1_C (JUCE `toCoreAudio`; Logic's 7.1 is `kAudioChannelLayoutTag_Emagic_Default_7_1`, see below) |
 | 5.0.2 | 7 | `create5point0point2()` | n/a | AAX_eStemFormat_5_0_2 | n/a |
 | 5.1.2 | 8 | `create5point1point2()` | n/a | n/a | kAudioChannelLayoutTag_Atmos_5_1_2 |
 | 5.1.4 | 10 | `create5point1point4()` | n/a | n/a | kAudioChannelLayoutTag_Atmos_5_1_4 |
@@ -44,16 +50,22 @@ JUCE 8 provides a comprehensive set of named channel layouts via `juce::AudioCha
 | 9.1.4 | 14 | `create9point1point4()` | k91_4_W | AAX_eStemFormat_9_1_4 | n/a |
 | 9.1.6 | 16 | `create9point1point6()` | k91_6_W | n/a | kAudioChannelLayoutTag_Atmos_9_1_6 |
 | Ambi 1st | 4 | `ambisonic(1)` | kAmbi1stOrderACN | AAX_eStemFormat_Ambi_1_ACN | kAudioChannelLayoutTag_HOA_ACN_SN3D |
-| Ambi 2nd | 9 | `ambisonic(2)` | kAmbi2ndOrderACN | AAX_eStemFormat_Ambi_2_ACN | kAudioChannelLayoutTag_HOA_ACN_SN3D |
+| Ambi 2nd | 9 | `ambisonic(2)` | kAmbi2cdOrderACN | AAX_eStemFormat_Ambi_2_ACN | kAudioChannelLayoutTag_HOA_ACN_SN3D |
 | Ambi 3rd | 16 | `ambisonic(3)` | kAmbi3rdOrderACN | AAX_eStemFormat_Ambi_3_ACN | kAudioChannelLayoutTag_HOA_ACN_SN3D |
 | Ambi 4th | 25 | `ambisonic(4)` | kAmbi4thOrderACN | AAX_eStemFormat_Ambi_4_ACN | kAudioChannelLayoutTag_HOA_ACN_SN3D |
 | Ambi 5th | 36 | `ambisonic(5)` | kAmbi5thOrderACN | AAX_eStemFormat_Ambi_5_ACN | kAudioChannelLayoutTag_HOA_ACN_SN3D |
 | Ambi 6th | 49 | `ambisonic(6)` | kAmbi6thOrderACN | AAX_eStemFormat_Ambi_6_ACN | kAudioChannelLayoutTag_HOA_ACN_SN3D |
 | Ambi 7th | 64 | `ambisonic(7)` | kAmbi7thOrderACN | AAX_eStemFormat_Ambi_7_ACN | kAudioChannelLayoutTag_HOA_ACN_SN3D |
 
+As of `f68e8298` (2026-11-18) every VST3 and AAX identifier above exists in the SDKs bundled with JUCE 8.0.15, and the CoreAudio column is what `toCoreAudio` in `modules/juce_audio_basics/native/juce_CoreAudioLayouts_mac.h` returns (`k71CineSideFill` is the SDK's alias of `k71Music`, `vstspeaker.h`).
+
+The CoreAudio column is the tag JUCE publishes, not what Logic uses. Logic presents 7.1 in the slot order of `kAudioChannelLayoutTag_Emagic_Default_7_1`, so its device order differs from the JUCE buffer order: keep an identity speaker-to-buffer map and never assert a 1..8 ping order. See [host-logic-7-1-device-order](host-format-quirks.md#host-logic-7-1-device-order).
+
+Logic offers only its ten named surround formats and no discrete N-channel bus; an 8-channel plugin must accept 7.1, 7.1 SDDS and 5.1.2. See [host-logic-named-surround-formats](host-format-quirks.md#host-logic-named-surround-formats).
+
 ### 7.1.4 Atmos Channel Composition (12 channels)
 
-Declared in `/Users/taylorbrook/JUCE/modules/juce_audio_basics/buffers/juce_AudioChannelSet.cpp` line 580:
+Declared in `modules/juce_audio_basics/buffers/juce_AudioChannelSet.cpp` (grep `AudioChannelSet::create7point1point4`):
 ```
 left, right, centre, LFE, leftSurroundSide, rightSurroundSide,
 leftSurroundRear, rightSurroundRear, topFrontLeft, topFrontRight,
@@ -235,7 +247,7 @@ JUCE uses the standard **AmbiX** format:
 - **Normalization**: SN3D (Schmidt semi-normalization)
 - This is the de facto standard for ambisonics interchange
 
-From `juce_AudioChannelSet.h` line 372-376:
+From `modules/juce_audio_basics/buffers/juce_AudioChannelSet.h` (grep `JUCE_CALLTYPE ambisonic`):
 ```cpp
 /** Creates a set for ACN, SN3D normalised ambisonic surround setups with a given order.
     Is equivalent to: kAmbiXXXOrderACN (VST), AAX_eStemFormat_Ambi_XXX_ACN (AAX),
@@ -289,15 +301,17 @@ The `juce::dsp::Panner` class is **stereo only** (2 channel output, 1-2 channel 
 | Stereo | Yes | Yes | Yes | Yes | Yes |
 | Quad | Yes | Yes | Yes | Yes | No (stereo max) |
 | 5.1 | Yes | Yes | Yes | Yes | No |
-| 7.1 | Yes | Yes | Yes | Yes | No |
+| 7.1 | Yes (Emagic 7.1 order) | Yes | Yes | Yes | No |
 | 7.1.2 | Yes (10.7+) | Yes | Yes | Yes | No |
 | **7.1.4** | **Yes (10.7+)** | **Yes** | **Yes** | **No** | **No** |
 | 7.1.6 | No | Yes | Yes | No | No |
-| 9.1.6 | Yes (recent) | Yes | Yes | No | No |
-| Ambi 1st | Yes | Yes | Yes | Yes | No |
-| Ambi 2nd | Yes | Yes | Yes | Yes | No |
-| Ambi 3rd | Yes | Yes | Yes | Yes | No |
-| Ambi 4th+ | Partial | **Issues** | Partial | Yes | No |
+| 9.1.6 | No (not a named format) | Yes | Yes | No | No |
+| Ambi 1st | Not a named format [UNVERIFIED] | Yes | Yes | Yes | No |
+| Ambi 2nd | Not a named format [UNVERIFIED] | Yes | Yes | Yes | No |
+| Ambi 3rd | Not a named format [UNVERIFIED] | Yes | Yes | Yes | No |
+| Ambi 4th+ | Not a named format [UNVERIFIED] | **Issues** | Partial | Yes | No |
+
+The Logic column was corrected 2026-11-18 from the August 2026 measurements on O-Octagon: Logic offers exactly ten named surround formats (Quadraphonic, LCRS, 5.1, 6.1, 7.1, 7.1 SDDS, 5.1.2, 5.1.4, 7.1.2, 7.1.4), so a layout outside that list is never negotiated. Whether Logic hosts an ambisonic bus on a plugin was not checked. See [host-logic-named-surround-formats](host-format-quirks.md#host-logic-named-surround-formats).
 
 ### Plugin Format Support for Multichannel
 
@@ -312,15 +326,17 @@ The `juce::dsp::Panner` class is **stereo only** (2 channel output, 1-2 channel 
 
 1. **VST3 High-Order Ambisonics (4th-7th order)**: The VST3 SDK 3.7.8 had a 24-channel limit for ambisonics speaker arrangements. JUCE 8 bundled SDK now supports 5th-7th order via `kAmbi5thOrderACN` etc., but older Reaper versions may still cap at 24 channels.
 
-2. **Logic Pro AU Channel Ordering**: Logic may use different channel arrangement variants ("A" vs "B" layouts) depending on ARM vs x86 architecture. Test on both if supporting Apple Silicon.
+2. **Logic Pro AU Channel Ordering**: Logic plays a `create7point1()` buffer out of its physical outputs in the Emagic default 7.1 order, not JUCE's buffer order; a bounce follows the file's layout tag. Keep an identity map and give every ping test an explicit expected order. See [host-logic-7-1-device-order](host-format-quirks.md#host-logic-7-1-device-order). (The earlier note that the "A" / "B" variant depends on ARM vs x86 had no source and is [UNVERIFIED].)
 
-3. **Logic Pro AU Cache**: Must clear AU cache when changing channel layouts (already in project build guidelines).
+3. **Logic Pro AU Cache**: Must clear AU cache when changing channel layouts (already in project build guidelines). Logic also caches each AU's I/O configuration per plugin version, which a cache clear does not refresh: bump the version when a bus changes. See [host-au-cache](host-format-quirks.md#host-au-cache) and [host-logic-au-io-config-cache](host-format-quirks.md#host-logic-au-io-config-cache).
 
 4. **Reaper Channel Remapping**: When a plugin changes output format (e.g., 7.1.4 to ambisonics), Reaper may incorrectly remap channels based on the original default layout rather than the new format.
 
 5. **Pro Tools 7.1.4**: AAX does NOT support 7.1.4 beds. Maximum Atmos bed in Pro Tools is 7.1.2.
 
 6. **Ableton Live**: Only supports stereo plugins. Multichannel plugins will not work.
+
+7. **Logic Pro AU effects are single-output**: in Logic an AU effect gets one output bus; only an instrument can have several, so do not design a multichannel effect around extra output buses. See [host-logic-named-surround-formats](host-format-quirks.md#host-logic-named-surround-formats).
 
 ---
 
@@ -439,9 +455,9 @@ bool isBusesLayoutSupported (const BusesLayout& layouts) const override
 | `juce_audio_basics/buffers/juce_AudioChannelSet.h` | All channel layouts, ambisonic channel types (ACN0-63), up to 7th order |
 | `juce_audio_basics/buffers/juce_AudioChannelSet.cpp` | Layout construction, `ambisonic(order)` implementation using `(order+1)^2` formula |
 | `juce_audio_basics/native/juce_CoreAudioLayouts_mac.h` | CoreAudio tag mapping, `kAudioChannelLayoutTag_HOA_ACN_SN3D` for ambisonics |
-| `juce_audio_processors/format_types/juce_VST3Common.h` | VST3 speaker arrangement mapping, `Ambisonics::mappings` for 5th-7th order |
+| `juce_audio_processors_headless/format_types/juce_VST3Common.h` | VST3 speaker arrangement mapping, `Ambisonics::mappings` for 5th-7th order |
 | `juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp` | AAX stem format mapping for ambisonics 1st-7th order |
-| `juce_audio_processors/processors/juce_AudioProcessor.h` | `BusesLayout`, `BusesProperties`, `isBusesLayoutSupported()`, bus negotiation API |
+| `juce_audio_processors_headless/processors/juce_AudioProcessor.h` | `BusesLayout`, `BusesProperties`, `isBusesLayoutSupported()`, bus negotiation API |
 | `juce_dsp/processors/juce_Panner.h` | **Stereo-only panner**. NOT suitable for spatial audio. |
 
 ### What Exists in JUCE
@@ -580,14 +596,14 @@ juce_add_plugin(O-SpatialGrain
 ### Target Output Formats (Priority Order)
 
 1. **Stereo** - widest DAW compatibility, use binaural rendering internally
-2. **1st Order Ambisonics (4ch)** - works in Reaper, Logic, Nuendo; interoperable with spatial audio chains
+2. **1st Order Ambisonics (4ch)** - works in Reaper and Nuendo (Logic [UNVERIFIED], see the matrix note); interoperable with spatial audio chains
 3. **3rd Order Ambisonics (16ch)** - high quality, works in Reaper and Nuendo
 4. **7.1.4 Atmos (12ch)** - works in Logic 10.7+, Reaper, Nuendo (NOT Pro Tools)
 5. **5.1 (6ch)** - legacy surround compatibility
 
 ### DAW-Specific Testing Checklist
 
-- **Logic Pro**: Use AU format. Clear AU cache every build. Test on Apple Silicon. Verify with `auval -a`.
+- **Logic Pro**: Use AU format. Clear AU cache every build. Test on Apple Silicon. Verify with `auval -a`. Test 7.1 first and accept 7.1 SDDS and 5.1.2 too ([host-logic-named-surround-formats](host-format-quirks.md#host-logic-named-surround-formats)).
 - **Reaper**: Use VST3 format. Test channel format switching. Watch for remapping bugs.
 - **Nuendo**: Use VST3 format. Best multichannel support. Test ambisonics bus integration.
 - **Pro Tools**: Use AAX format. Limited to 7.1.2 max for Atmos. Ambisonics 1st-7th order via ACN stem formats.
@@ -595,7 +611,7 @@ juce_add_plugin(O-SpatialGrain
 
 ### VST3 Ambisonics Channel Limit Warning
 
-The older VST3 SDK had a 24-channel speaker arrangement limit. JUCE 8.0.4 bundles an updated SDK with 5th-7th order support, but verify that your target DAWs also support these higher orders. Practically, **3rd order (16 channels) is the safe maximum** for broad DAW compatibility.
+The older VST3 SDK had a 24-channel speaker arrangement limit. JUCE 8.0.15 (the pin as of `f68e8298`, `.github/juce-version.txt`) bundles an SDK with 5th-7th order support (`Ambisonics::mappings` in `modules/juce_audio_processors_headless/format_types/juce_VST3Common.h`), but verify that your target DAWs also support these higher orders. Practically, **3rd order (16 channels) is the safe maximum** for broad DAW compatibility.
 
 ---
 
