@@ -303,7 +303,7 @@ Plans:
   2. Each doc's numbers and "As built" section come from the source SUMMARY's Deviations, naming plugin + version, not from pre-build RESEARCH targets. The `grain-engine` doc records actual per-consumer adoption verified against plugin CMake/source.
   3. The adaptive-grain-length doc cites Nielsen (DAFx26) by title, authors and DOI. `git log --all -- '*nielsen-dafx26.txt'` is empty, and no passage is copied from the paper.
   4. No commit in this phase touches `plugins/`, so the plugin-local originals are unchanged. All seven docs pass the validator, citation checker and lint with 0 errors, and each runs 150–400 lines (hard ceiling 600).
-**Plans:** 11/12 plans executed in D-36's three waves. D-36 wave 1 = execution wave 1 (30-01). D-36 wave 2 = execution waves 2-5: batches of at most 3 agents (D-36 concurrency cap), enforced by `depends_on` batch edges so `/gsd-execute-phase` honours the cap. D-36 wave 3 = execution wave 6 (30-12). PROM-07 is read by three source-digest plans (30-08..30-10) and written by one doc plan (30-11); the user accepted that plan count on 2026-11-19 as an amendment to the 30-CONTEXT discretion clause.
+**Plans:** 12/12 plans executed in D-36's three waves. D-36 wave 1 = execution wave 1 (30-01). D-36 wave 2 = execution waves 2-5: batches of at most 3 agents (D-36 concurrency cap), enforced by `depends_on` batch edges so `/gsd-execute-phase` honours the cap. D-36 wave 3 = execution wave 6 (30-12). PROM-07 is read by three source-digest plans (30-08..30-10) and written by one doc plan (30-11); the user accepted that plan count on 2026-11-19 as an amendment to the 30-CONTEXT discretion clause.
 
 Plans:
 **Execution wave 1 — D-36 wave 1**
@@ -328,7 +328,7 @@ Plans:
 - [x] 30-11-PLAN.md — PROM-07 live-input and sample-based polyphonic granular design doc, from the three digests (sibling links requested for 30-12, D-37)
 
 **Execution wave 6 — D-36 wave 3** *(blocked on every doc plan)*
-- [ ] 30-12-PLAN.md — Orchestrator: sibling links, 30-LINK-REQUESTS.md, one index commit, full phase gates, SC1-SC4 evidence
+- [x] 30-12-PLAN.md — Orchestrator: sibling links, 30-LINK-REQUESTS.md, one index commit, full phase gates, SC1-SC4 evidence
 **Parallelism**: 2–3 agents split the seven docs, e.g. granular family (PROM-01, -02, -04, -06, -07) and spectral/spatial (PROM-03, -05). Create-only: agents never edit existing docs. Cross-links go to the link-request list for Phase 33.
 **Commit notes**: `git add research/<new-file>.md` explicitly for each doc. Never stage the untracked plugin files (`nielsen-dafx26.txt`, the O-GranulatorInstrument `gate-report.json`). Read plugin-local sources at a pinned SHA. Never write back-links into `plugins/`.
 
@@ -395,7 +395,7 @@ Plans:
 | 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | Complete    | 2026-11-18 |
 | 28. Hub Docs | v1.6 | 4/4 | Complete    | 2026-11-18 |
 | 29. Correction Pass by Cluster | v1.6 | 32/32 | Complete    | 2026-11-19 |
-| 30. Promoted Plugin Research | v1.6 | 11/12 | In Progress | - |
+| 30. Promoted Plugin Research | v1.6 | 12/12 | In Progress | - |
 | 31. DSP Technique Gap Docs | v1.6 | 0/TBD | Not started | - |
 | 32. Infrastructure Docs | v1.6 | 0/TBD | Not started | - |
 | 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/TBD | Not started | - |

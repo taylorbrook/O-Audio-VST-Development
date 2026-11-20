@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 30
 current_phase_name: Promoted Plugin Research
-status: executing
-stopped_at: Completed 30-11-PLAN.md
-last_updated: "2026-11-20T06:06:37.073Z"
+status: verifying
+stopped_at: Completed 30-12-PLAN.md
+last_updated: "2026-11-20T06:15:19.472Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 30 execution started
-state_head: a996b6ad304b8b679d48283cbee43fa98df25cd8
+state_head: 8bb0c2bf94964fa3ffb729f80c4bd8df5653d107
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 66
-  completed_plans: 65
+  completed_plans: 66
   percent: 50
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 
 Phase: 30 (Promoted Plugin Research) — EXECUTING
 Plan: 12 of 12
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-19 — Phase 30 execution started
 
 Progress: [█████░░░░░] 50% (v1.6: 4/8 phases)
@@ -165,6 +165,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 30 P09 | 23min | 2 tasks | 1 files |
 | Phase 30 P10 | 15min | 2 tasks | 1 files |
 | Phase 30 P11 | 6min | 3 tasks | 1 files |
+| Phase 30 P12 | 22min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -348,6 +349,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 30]: PROM-07 polish digest: 7 replaced pre-build values recorded only as pre-build superseded rows; no stage-3 file opened; both plugins installed, not published (1.2.0, 1.3.2, no tag)
 - [Phase 30]: PROM-07 states both loops as shipped at the pin (normalised loop AGC; level-hold makeup +40 dB x kappa cap, +9 dB ceiling); stage-2 staging and prototype values never appear as values
 - [Phase 30]: PROM-07 headline CPU uses final-tree numbers: live-input 17.03 %, instrument 30.74 % with loop reverbs
+- [Phase 30]: 30-12: sibling links applied by wrapping the docs' existing words only; 30-03's reverse link placed at the As Built mention of adaptive grain length rather than on a heading
+- [Phase 30]: 30-12: resource index committed once, alone, after a structural diff showed only the seven Phase 30 docs added (104 -> 111)
 
 ### Pending Todos
 
@@ -460,8 +463,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T06:06:36.772Z
-Stopped at: Completed 30-11-PLAN.md
+Last session: 2026-11-20T06:15:19.166Z
+Stopped at: Completed 30-12-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
