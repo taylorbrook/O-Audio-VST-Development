@@ -49,7 +49,7 @@ All paths read at `0c90353905f2`.
 
 A frozen snapshot played with one fixed grain length treats a sustained bass note and a burst of noise alike. The aim is a per-grain length that follows how much is happening where the grain starts, at no per-sample cost, with the grain size still meaning the average length and with nothing audible changing when the adaptation amount is zero.
 
-The control signal comes from extrema sampling. Only that control signal is used here: the paper's sparse-domain reconstruction and its splice engine are not, and grains still read the snapshot through the normal band-limited reader.
+The control signal comes from extrema sampling. Only that control signal is used here: the paper's sparse-domain reconstruction and its splice engine are not, and grains still read the snapshot through the normal [band-limited reader](band-limited-grain-reader-mipmap-polyphase.md).
 
 Matthew Nielsen, "Keyframe Audio via Extrema Sampling", International Conference on Digital Audio Effects (DAFx-2026, Cambridge), 2026, pages not listed on the archive page. (https://dafx.de/paper-archive/details/TlJDjO6aNmuslUa9Ku9Pmg, fetched 2026-11-19). DOI: none assigned (DAFx archive checked 2026-11-19)
 
@@ -128,7 +128,7 @@ The block that contains the ready sample starts with a quota of at least W, so t
 
 ### Where it sits in the spawn
 
-Position, scatter (which stays on the grain size, not the adapted length), the read-head pre-roll guard and pitch are computed exactly as without adaptation, so a grain starts at the same point at every amount. Then, for a frozen grain with a > 0 and a ready analysis, the length is replaced; size randomisation multiplies the adapted length with the same random draw; a reverse grain's base moves so its fixed-length start holds; the window tilt is computed after the length. No new random draw is added; the grain scheduler and counter RNG it relies on are described in the grain-engine as-built doc.
+Position, scatter (which stays on the grain size, not the adapted length), the read-head pre-roll guard and pitch are computed exactly as without adaptation, so a grain starts at the same point at every amount. Then, for a frozen grain with a > 0 and a ready analysis, the length is replaced; size randomisation multiplies the adapted length with the same random draw; a reverse grain's base moves so its fixed-length start holds; the window tilt is computed after the length. No new random draw is added; the grain scheduler and counter RNG it relies on are described in [the grain-engine as-built doc](grain-engine-module-as-built.md).
 
 ### Degenerate input
 

@@ -160,7 +160,7 @@ The constructor allocates and integrates; only the read and norm accessors may r
 
 ### Band-limited reader
 
-`BandlimitedReader.h` is optional and leaves the other headers untouched. `MipRing<L>` keeps a stereo ring plus L octave levels built on the write path by a causal 127-tap half-band, `SincBank` holds a 16-tap sinc in 8 cutoff sets × 257 phases, `MipSnapshot` captures every level of a region for freeze playback, and `latchLevel` / `SincBank::setFor` pick the level at spawn and the set from the residual rate. A level-l read needs 9 / 80 / 222 / 506 samples of settled history behind the head, and the read functions clamp to it. Its design, numbers and gates are in the band-limited reader doc.
+`BandlimitedReader.h` is optional and leaves the other headers untouched. `MipRing<L>` keeps a stereo ring plus L octave levels built on the write path by a causal 127-tap half-band, `SincBank` holds a 16-tap sinc in 8 cutoff sets × 257 phases, `MipSnapshot` captures every level of a region for freeze playback, and `latchLevel` / `SincBank::setFor` pick the level at spawn and the set from the residual rate. A level-l read needs 9 / 80 / 222 / 506 samples of settled history behind the head, and the read functions clamp to it. Its design, numbers and gates are in [the band-limited reader doc](band-limited-grain-reader-mipmap-polyphase.md).
 
 ## Migration gates
 
@@ -174,7 +174,7 @@ Two layers of gate stand behind a plugin moving onto the module: the module's ow
 - **R1 to R3, counter RNG.** Ten (seed, counter, slot) keys must reproduce golden hash, `uniformInt` and `uniform` values taken from the plugin copies the module replaced. `Draw` must equal `uniform` on the pre-mixed key over 1000 counters; one million draws must average 0.5 within 1e-3.
 - **S1 to S5, scheduler.** A fixed 137.37-sample interval over 30 s at 48 kHz must put every onset within 1e-6 samples of k × 137.37, with the exact count. A jittered stream must be bit-identical at block sizes 1, 7, 64, 333, 512, 4096 and 16384. With capacity 16 against a gap of 1.5 samples, kept plus dropped must equal the uncapped count and every kept onset must sit at the same sample and frac as in the uncapped run. Jitter must average the nominal within 2e-3 with a floor of 0.1 × nominal; `rescheduleNext` must fire at the next sample when the new gap has passed and at last + new otherwise.
 - **P1 to P6, pool.** Steal-free contributions must be bitwise unscaled. A stolen grain must start its fade at exactly 1, fall by at most 1/240 per sample at 48 kHz and retire after 240 or 241 samples. The built-in control: a victim never rendered after the steal is a hard cut, which the check scores as a step of 1 and fails. The progress victim, spare reuse, refusal and `liveWeight` each have a check.
-- **B1 to B8, reader.** Unity DC per phase, level alignment, stopbands, block-split invariance, no allocation (global `operator new` is counted), snapshot reads equal to live reads, read margins and level / set choice; the band-limited reader doc describes them.
+- **B1 to B8, reader.** Unity DC per phase, level alignment, stopbands, block-split invariance, no allocation (global `operator new` is counted), snapshot reads equal to live reads, read margins and level / set choice; [the band-limited reader doc](band-limited-grain-reader-mipmap-polyphase.md) describes them.
 
 ### Per-plugin migration
 

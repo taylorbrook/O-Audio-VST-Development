@@ -214,7 +214,7 @@ The gates are described, not re-run here.
 
 Verified 2026-11-19 at `0c90353905f2`.
 
-O-GrainScatter is 3.6.0 in `plugins/O-GrainScatter/CMakeLists.txt`; the newest release tag is `O-GrainScatter-v3.0.1`, so 3.6.0 is installed, not published. The reader shipped in grain-engine 1.1.0 (`version:` in `modules/synthesis/grain-engine/module.yaml`) and reached its first consumer in O-GrainScatter 3.3.0. Later entries left the reader unchanged: 3.4.0 added grain skip and window tilt, 3.5.0 adaptive grain length (frozen grains still read through the reader; the alias gate re-ran green with its negative control still failing), 3.5.1 moved the counter RNG to the module and 3.6.0 moved pitch collections to a module. Other consumers of the reader are covered in the grain-engine as-built doc.
+O-GrainScatter is 3.6.0 in `plugins/O-GrainScatter/CMakeLists.txt`; the newest release tag is `O-GrainScatter-v3.0.1`, so 3.6.0 is installed, not published. The reader shipped in grain-engine 1.1.0 (`version:` in `modules/synthesis/grain-engine/module.yaml`) and reached its first consumer in O-GrainScatter 3.3.0. Later entries left the reader unchanged: 3.4.0 added grain skip and window tilt, 3.5.0 [adaptive grain length](adaptive-grain-length-extrema-sampling.md) (frozen grains still read through the reader; the alias gate re-ran green with its negative control still failing), 3.5.1 moved the counter RNG to the module and 3.6.0 moved pitch collections to a module. Other consumers of the reader are covered in [the grain-engine as-built doc](grain-engine-module-as-built.md).
 
 | Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
 |---|---|---|---|---|---|

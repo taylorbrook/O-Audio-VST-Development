@@ -143,7 +143,7 @@ Pulsarets render into their own bus, which takes only the output trim through it
 
 ### Sample content and the reader latch
 
-Sample content reads one period of the source's reference pitch (MIDI note 60, 261.63 Hz) squeezed into the pulsaret, at r = f_content / 261.63 Hz with f_content = (f_p/d) × the pitch-spray factor, so formant 1× on the reference key reads at unit rate. The read starts at the playhead plus position spray, plus r·δ. The window spreads the source's own spectrum by about ±4/L cycles per sample (Blackman-Harris), so for short pulsarets the reader's cutoff is pulled in: mip level and sinc set are latched from an over-filtered rate at the glide's top, while the read position still advances by the true r. The reader can only over-filter. The mipmap and polyphase reader are covered in the band-limited reader doc.
+Sample content reads one period of the source's reference pitch (MIDI note 60, 261.63 Hz) squeezed into the pulsaret, at r = f_content / 261.63 Hz with f_content = (f_p/d) × the pitch-spray factor, so formant 1× on the reference key reads at unit rate. The read starts at the playhead plus position spray, plus r·δ. The window spreads the source's own spectrum by about ±4/L cycles per sample (Blackman-Harris), so for short pulsarets the reader's cutoff is pulled in: mip level and sinc set are latched from an over-filtered rate at the glide's top, while the read position still advances by the true r. The reader can only over-filter. The mipmap and polyphase reader are covered in [the band-limited reader doc](band-limited-grain-reader-mipmap-polyphase.md).
 
 Excerpt at `0c90353905f2` (Sources: shipped code; grep `const double rTop  = r * gamma * pulseGlideMaxUp;`):
 
@@ -160,7 +160,7 @@ Sine content never reads the source, so it sounds with no source loaded.
 ### Mask, skip, spray and glissando
 
 - **Mask** mutes 1 of every N pulses (pulse k when k mod N = N − 1), a stable f_p/N subharmonic line while f_p stays the perceived pitch. Off evaluates no modulo.
-- **Skip** drops pulse k at random with one counter-RNG draw keyed on (note seed, k, skip slot); pitch spray, pan spray and position spray use the same keying on their own slots, so a render is a function of seed and pulse index. The counter RNG is covered in the grain-engine as-built doc.
+- **Skip** drops pulse k at random with one counter-RNG draw keyed on (note seed, k, skip slot); pitch spray, pan spray and position spray use the same keying on their own slots, so a render is a function of seed and pulse index. The counter RNG is covered in [the grain-engine as-built doc](grain-engine-module-as-built.md).
 - **Pitch spray** detunes each pulse's content (formant jitter); f_p is unaffected.
 - **Glissando** (±24 semitones) multiplies the content increment per sample by 2^(g/(12·L)), a geometric glide from start to start × 2^(g/12) across the pulsaret. Zero takes a branch that never multiplies.
 
