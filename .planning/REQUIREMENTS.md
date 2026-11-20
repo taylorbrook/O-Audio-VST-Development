@@ -57,7 +57,7 @@ Each promoted doc is distilled (plugin-agnostic), carries `promoted_from: <path>
 - [x] **PROM-02**: Band-limited mipmap + polyphase reader.
 - [x] **PROM-03**: Spectral diffusion freeze.
 - [x] **PROM-04**: Audio-rate pulsar grains.
-- [ ] **PROM-05**: Generative spatial trajectories (O-Octagon motion engine).
+- [x] **PROM-05**: Generative spatial trajectories (O-Octagon motion engine).
 - [x] **PROM-06**: `grain-engine` module as built (counter RNG, fractional-onset scheduler, fade-on-steal, migration gates, adoption status).
 - [ ] **PROM-07**: Live-input and sample-based polyphonic granular design (O-Granulator / O-GranulatorInstrument).
 
@@ -149,7 +149,7 @@ Deferred — tracked, not in this roadmap.
 | PROM-02 | Phase 30 | Complete |
 | PROM-03 | Phase 30 | Complete |
 | PROM-04 | Phase 30 | Complete |
-| PROM-05 | Phase 30 | Pending |
+| PROM-05 | Phase 30 | Complete |
 | PROM-06 | Phase 30 | Complete |
 | PROM-07 | Phase 30 | Pending |
 | DSP-01 | Phase 31 | Pending |
