@@ -3,6 +3,7 @@ phase: 29
 review: 29-REVIEW.md
 gap_review: 29-GAPS-REVIEW.md
 gap_review2: 29-GAPS2-REVIEW.md
+gap_review3: 29-GAPS3-REVIEW.md
 titles: json
 findings:
   - id: WR-01
@@ -169,8 +170,40 @@ findings:
     severity: info
     disposition: deferred
     title: "\"fixed with a commit sha\" accepts any commit in the repository"
+  - id: G3WR-01
+    severity: warning
+    disposition: deferred
+    title: "`g_g2wr03` passes when the `processBlock()` guard loses its `return;`, and the never-prepared crash comes back"
+  - id: G3WR-02
+    severity: warning
+    disposition: deferred
+    title: "One non-finite input sample silences `RMSDetector` for the rest of its life, and the new clamp reports it as digital silence"
+  - id: G3WR-03
+    severity: warning
+    disposition: deferred
+    title: "A default-constructed `RMSDetector` still has an empty window, so `process()` before `prepare()` indexes an empty vector and takes a remainder by zero"
+  - id: G3WR-04
+    severity: warning
+    disposition: deferred
+    title: "Impossible-state guard: the §6.3 clamp `juce::jmax (1, samplesPerBlock)` can no longer change its argument, and it stays only because an older test predicate requires its text"
+  - id: G3IN-01
+    severity: info
+    disposition: deferred
+    title: "`CustomCompressor` applies `attackMs`, `releaseMs` and `lookAheadMs` only through `prepare()`, and that path now steps the gain to unity in one sample"
+  - id: G3IN-02
+    severity: info
+    disposition: deferred
+    title: "§4.6 still presents the clamp to a 2-point FFT as the correction for a 0 block, and §6.3 now calls that result a defect (deferred G2IN-03, made worse)"
+  - id: G3IN-03
+    severity: info
+    disposition: deferred
+    title: "Four of the seven new partial-revert controls turn red, with the wrong message, on doc edits that leave the fix intact"
+  - id: G3IN-04
+    severity: info
+    disposition: deferred
+    title: "The ledger case label and two section comments still describe the earlier scope"
 open: 0
-total: 41
+total: 49
 recorded: 2026-11-19T04:29:15.694Z
 ---
 
@@ -219,9 +252,18 @@ recorded: 2026-11-19T04:29:15.694Z
 | G2IN-04 | info | deferred | Phase 33: the GWR-06 corpus assertion matches one phrasing; the corpus is clean today (no other headless-plus-version claim); widen the pattern with the Phase 33 test hardening |
 | G2IN-05 | info | deferred | Phase 33: the table-regex half is done in 29-32 (digit-bearing id class in both ledger regexes, with a G2-row negative control); deriving LEDGER_IDS from the review files' headings instead of a hard-coded list remains |
 | G2IN-06 | info | deferred | Phase 33: a fixed row passes on any resolvable commit, including verification HEADs; requiring the first sha after the plan id to equal the GAP-table sha is test hardening |
+| G3WR-01 | warning | deferred | Phase 33: test-strength gap: g_g2wr03 has no `return;` step for the processBlock guard and the new predicates match tokens inside // comments; the fix is in the doc and the full-guard control works; add the step, the partial-revert control and comment stripping with the Phase 33 test hardening (with G2WR-01) |
+| G3WR-02 | warning | deferred | Phase 33: not introduced by this round (the base compressor ends at the same 0 dB): a non-finite input sample latches RMSDetector and PeakDetector; add the isfinite guard to both process() methods in a dynamics-doc snippet-hardening pass |
+| G3WR-03 | warning | deferred | Phase 33: predates the round: a default-constructed RMSDetector has an empty window, so process() before prepare() is undefined behaviour; give the member a one-sample window in the same dynamics-doc pass as G3WR-02 |
+| G3WR-04 | warning | deferred | Phase 33: necessity: the 6.3 clamp jmax (1, samplesPerBlock) is inert after the G2WR-03 guard and stays only because g_gwr02 requires its text; remove the clamp and repoint and rename the GWR-02 predicate in one commit with the Phase 33 test hardening |
+| G3IN-01 | info | deferred | Phase 33: CustomCompressor applies attackMs, releaseMs and lookAheadMs only through prepare(), which now resets the gain to unity; add the comment that prepare() is a full reset (or a coefficient setter) in the dynamics-doc pass |
+| G3IN-02 | info | deferred | Phase 33: 4.6 still presents the 2-point FFT clamp as the correction for a 0 block while 6.3 treats a non-positive block as unprepared; reword 4.6 and its note together with G2IN-03 |
+| G3IN-03 | info | deferred | Phase 33: test robustness: four partial-revert controls go red with the wrong message when a mutation does not apply; the suite fails loudly and passes today; match code only and report unapplied mutations under their own name with the Phase 33 test hardening |
+| G3IN-04 | info | deferred | Phase 33: the label half is done with this ledger update (the case label is built from len(LEDGER_IDS) and the ledger comment names all four reviews); the 29-25..27 / 29-29 scope comment and the 'reverting any gap fix' sentence remain |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
 Re-running the gate keeps every row it can. A row the current review no longer reports is kept and its Source cell flagged, so a finding does not leave this record silently. ONE exception: when a finding id is REUSED by a different finding, the earlier decision cannot keep a row — the id is taken — and it is dropped. A RECORDED decision (anything but `open`) is named on the console when that happens; a row still at `open` is replaced silently, because `open` records no decision to lose.
 Rows with GWR- / GIN- ids come from 29-GAPS-REVIEW.md (`gap_review`), and test-phase29-corrections.sh asserts all 31 ids, so a regeneration that drops them turns the test red (the GSD ledger regenerator parses only CR / BL / WR / IN ids).
 Rows with G2CR- / G2WR- / G2IN- ids come from 29-GAPS2-REVIEW.md (`gap_review2`), and test-phase29-corrections.sh asserts all 41 ids and parses digit-bearing ids, so a regeneration that drops them turns the test red (the GSD regenerator's id pattern is anchored to CR / BL / WR / IN, so it neither parses nor mis-parses them).
+Rows with G3WR- / G3IN- ids come from 29-GAPS3-REVIEW.md (`gap_review3`), dispositioned by hand on 2026-11-19 during /gsd-verify-work 29 (all eight deferred to Phase 33, the verifier's recommendation); test-phase29-corrections.sh asserts all 49 ids.

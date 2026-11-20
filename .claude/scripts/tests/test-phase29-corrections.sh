@@ -198,13 +198,15 @@ for d in GWR6_DOCS:
     negctl("gwr-06: pre-fix blob of %s (%s^) is detected" % (d, sha), gwr6_a([(d, t0)]) + gwr6_b(d, t0))
 
 # ---------- Ledger (29-30) ----------
-# 29-REVIEW-DISPOSITION.md records every finding of 29-REVIEW.md (WR / IN) and 29-GAPS-REVIEW.md (GWR / GIN).
+# 29-REVIEW-DISPOSITION.md records every finding of 29-REVIEW.md (WR / IN), 29-GAPS-REVIEW.md (GWR / GIN),
+# 29-GAPS2-REVIEW.md (G2CR / G2WR / G2IN) and 29-GAPS3-REVIEW.md (G3WR / G3IN).
 # The GSD ledger regenerator parses only CR / BL / WR / IN ids, so a regeneration drops the gap rows: this catches it.
 # Frontmatter entries and table rows are parsed with regular expressions only (no yaml import).
 LEDGER = PH + "/29-REVIEW-DISPOSITION.md"
 LEDGER_IDS = (["WR-%02d" % i for i in range(1, 10)] + ["IN-%02d" % i for i in range(1, 12)]
               + ["GWR-%02d" % i for i in range(1, 8)] + ["GIN-%02d" % i for i in range(1, 5)]
-              + ["G2CR-01"] + ["G2WR-%02d" % i for i in range(1, 4)] + ["G2IN-%02d" % i for i in range(1, 7)])
+              + ["G2CR-01"] + ["G2WR-%02d" % i for i in range(1, 4)] + ["G2IN-%02d" % i for i in range(1, 7)]
+              + ["G3WR-%02d" % i for i in range(1, 5)] + ["G3IN-%02d" % i for i in range(1, 5)])
 LEDGER_FIXED = {"WR-04", "WR-05", "WR-06", "WR-07", "WR-08", "WR-09", "IN-09", "IN-10",
                 "GWR-01", "GWR-02", "GWR-04", "GWR-05", "GWR-06", "G2CR-01", "G2WR-03"}
 _sha_ok = {}
@@ -248,7 +250,7 @@ def ledger(t):
     return q
 lt = read(LEDGER)
 print("INFO ledger rows %d" % len(re.findall(r'(?m)^\| [A-Z][A-Z0-9]*-\d+ \|', lt)))
-case("ledger: 41 findings dispositioned, open 0", ledger(lt))
+case("ledger: %d findings dispositioned, open 0" % len(LEDGER_IDS), ledger(lt))
 # negctls on in-memory copies (the real ledger is never written)
 m_open = lt.replace("  - id: GWR-06\n    severity: warning\n    disposition: fixed\n",
                     "  - id: GWR-06\n    severity: warning\n    disposition: open\n").replace(
