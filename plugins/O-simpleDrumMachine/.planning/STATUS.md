@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_2_research_complete
-gsd_phase: research_complete
+status: stage_2_2_plan_complete
+gsd_phase: plan_complete
 last_updated: 2026-11-20
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_plan_stage_2_2
+next_action: plugin_execute_stage_2_2
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.2 research complete; next 2.2 plan
+Stage: 2 of 4 (DSP) — phase 2.2 plan complete; next 2.2 execute
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -165,3 +165,9 @@ Progress: [####................] 20%
 - H4 needs a 2 ms tail on its test noise (1 ms end fade breaks bit compare); H3a/b, H7b only shift printed correlation
 - Click gate H19: tone at fs/48, events on peaks; new probes H13–H20
 - OPEN for plan: reso formula (A4), choke from empty pad (rec: still chokes), filter-flip margin (compare both held states)
+
+## Stage 2.2 (DSP — shaping, retrigger, choke) — plan complete 2026-11-20
+
+- PLAN: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/PLAN-2.2.md` (12 tasks, 4 waves; audition WAV, no listen pause)
+- RESOLVED (user): reso map Fix A `k = √2 + (0.1−√2)·res` (Q 0.707→10) → amendment A4; empty pad still chokes (dispatch before empty return) → A5; Type-flip κ 2.0–2.5× → compare vs both held states, limit stays 2.0×
+- New harness rows H13–H20 (H18 = ring/wake); H4 re-baselined (2 ms tail on test noise); H10/H12 extended
