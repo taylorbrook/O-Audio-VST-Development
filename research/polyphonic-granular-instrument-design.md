@@ -99,7 +99,7 @@ All paths read at `0c90353905f2`.
 
 ## What both designs take from grain-engine
 
-Both designs link the shared grain-engine module unmodified and take the same parts from it. The grain-engine as-built doc explains each class, and the band-limited reader doc explains the mip ring, the level latch and the sinc bank; neither is re-explained here.
+Both designs link the shared grain-engine module unmodified and take the same parts from it. The [grain-engine as-built doc](grain-engine-module-as-built.md) explains each class, and the [band-limited reader](band-limited-grain-reader-mipmap-polyphase.md) doc explains the mip ring, the level latch and the sinc bank; neither is re-explained here.
 
 | Module part | The live-input engine | The sample-based instrument |
 |---|---|---|

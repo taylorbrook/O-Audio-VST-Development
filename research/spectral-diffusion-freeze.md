@@ -124,7 +124,7 @@ The amount is 0.57, +3.67 dB at β = 1; full compensation of a tone would need 0
 
 ### Determinism and the hop-keyed RNG
 
-Every draw is uniform(seed, counter, slot) from a stateless counter RNG (a splitmix64-style hash of seed, counter and slot; the grain-engine as-built doc covers it). This technique needs only its keying:
+Every draw is uniform(seed, counter, slot) from a stateless counter RNG (a splitmix64-style hash of seed, counter and slot; [the grain-engine as-built doc](grain-engine-module-as-built.md) covers it). This technique needs only its keying:
 
 - phase noise and walk: counter = hop · 4097 + k, one slot each; the hop counter counts synthesised frames, primed frames included;
 - detune and walk rate: counter = engage · 8194 + k and engage · 8194 + 4097 + k on one engage slot;
