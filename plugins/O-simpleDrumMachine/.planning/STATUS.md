@@ -1,9 +1,9 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_2_discuss_complete
-gsd_phase: discuss_complete
-last_updated: 2026-11-19
+status: stage_2_2_research_complete
+gsd_phase: research_complete
+last_updated: 2026-11-20
 latest_mockup_version: 1
 mockup_finalized: true
 finalized_version: 1
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_research_stage_2_2
+next_action: plugin_plan_stage_2_2
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.2 discuss complete; next 2.2 research
+Stage: 2 of 4 (DSP) — phase 2.2 research complete; next 2.2 plan
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -154,3 +154,14 @@ Progress: [####................] 20%
 - RESOLVED (user): audition WAV rendered, **no pause**; ear check is a non-blocking verify item
 - Wire the 2.1 `needsEndFade` flags; the SVF is not reset on choke (natural ring-out)
 - OPEN for research: Off bit-identity fast path, tap crossfade law at high Reso, Start>0 floor re-baselining 2.1 probes
+
+## Stage 2.2 (DSP — shaping, retrigger, choke) — research complete 2026-11-20
+
+- RESEARCH: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/RESEARCH-2.2.md`
+- Contract `k = 2(1−0.95·res)` gives Q 0.5 at Reso 0 → LP/HP −6.02 dB at fc; ROADMAP "−3 dB ±0.5" fails by construction. Proposed `k = √2 + (0.1−√2)·res` (Q 0.707→10) — needs user OK, record as A4
+- Off bit-identity holds arithmetically; add settled-Off fast path (dry copy, SVF keeps updating); 16-sample coef counter persists across chunks
+- Linear tap crossfade (LP+HP notches at fc at all Reso; mid LP↔HP dip −0.7/−1.3/−5.6 dB for ~10 ms)
+- Choke already sample-exact (`PluginProcessor.cpp:575-593`); no per-sample denormal flush needed; integer fade countdown, never restart a fade
+- H4 needs a 2 ms tail on its test noise (1 ms end fade breaks bit compare); H3a/b, H7b only shift printed correlation
+- Click gate H19: tone at fs/48, events on peaks; new probes H13–H20
+- OPEN for plan: reso formula (A4), choke from empty pad (rec: still chokes), filter-flip margin (compare both held states)
