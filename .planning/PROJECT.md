@@ -277,4 +277,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-18 after Phase 28 (Hub Docs: HUB-01..03 complete; `research/juce8-realtime-safety-traps.md`, `research/agpl-licensing-dependencies.md` and `research/host-format-quirks.md` are the canonical hubs, 27 reserved anchors (rt 9, lic 7, host 11) proven present by CHECK 13 and matched to the README by CHECK 11 pairs, gate self-test 30 of 30, `test-hub-structure.sh` guards per-entry fields; `/add-licensing` found removed at HEAD, source-vs-memory disagreements queued for Phase 33)*
+*Last updated: 2026-11-19 after Phase 29 (Correction Pass by Cluster: FIX-01..06 and STAT-01..03 complete; 32 plans across 6 ownership clusters plus three gap rounds; every research doc carries valid frontmatter and no doc is `needs-fix`; `test-phase29-corrections.sh` asserts the gap fixes and a 49-finding review ledger with open 0; 34 review findings deferred to Phase 33 in `29-REVIEW-DISPOSITION.md`; verification passed 7/7, UAT 2/2)*

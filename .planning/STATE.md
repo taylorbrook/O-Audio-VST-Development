@@ -2,39 +2,39 @@
 gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Research Corpus Refresh
-current_phase: 29
-current_phase_name: Correction Pass by Cluster
-status: verifying
-stopped_at: Completed 29-32-PLAN.md
-last_updated: "2026-11-19T20:23:00.842Z"
+current_phase: 30
+current_phase_name: Promoted Plugin Research
+status: planning
+stopped_at: Phase 29 complete, ready to plan Phase 30
+last_updated: "2026-11-20T02:11:53.468Z"
 last_activity: 2026-11-19
-last_activity_desc: Phase 29 execution started
-state_head: 88c9efb86fa0a503549b356d542c03c17add706a
+last_activity_desc: Phase 29 complete, transitioned to Phase 30
+state_head: d9bf0d78287d50e8f69342735044aebb70f0e9de
 progress:
   total_phases: 8
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 54
   completed_plans: 54
-  percent: 38
+  percent: 50
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-18)
+See: .planning/PROJECT.md (updated 2026-11-19)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** Phase 29 — Correction Pass by Cluster
+**Current focus:** Phase 30 — Promoted Plugin Research
 
 ## Current Position
 
-Phase: 29 (Correction Pass by Cluster) — EXECUTING
-Plan: 32 of 32
-Status: Phase complete — ready for verification
-Last activity: 2026-11-19 — Phase 29 execution started
+Phase: 30 — Promoted Plugin Research
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-19 — Phase 29 complete, transitioned to Phase 30
 
-Progress: [████░░░░░░] 38% (v1.6: 3/8 phases)
+Progress: [█████░░░░░] 50% (v1.6: 4/8 phases)
 
 ## Carry-Forward
 
@@ -48,7 +48,7 @@ Progress: [████░░░░░░] 38% (v1.6: 3/8 phases)
 
 - **Phase 28 doc drift outside the corpus**: project `CLAUDE.md` still advertises `/add-licensing` (removed June 2026) and says dev / release bundles share one AU triple (source: `OuDv` vs `OuAu`); six memory entries disagree with source (28-01 / 28-02 / 28-03 SUMMARYs) — memory corrections are Phase 33 work. Build-risk notes in `28-hub-docs/deferred-items.md` (ONNX Runtime download 404, umappp deps on `master`, no THIRD-PARTY-NOTICES.md).
 
-Next: `/gsd-discuss-phase 29` (Correction Pass by Cluster).
+Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 
 ## Performance Metrics
 
@@ -307,6 +307,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29-31: binaural §6.3 keeps the jmax(1, samplesPerBlock) clamp as a no-op after the new guard so the committed GWR-02 predicate stays valid; Phase 33 may retarget it
 - [Phase 29]: 29-31: h29 bin-zero is superseded by G2WR-03 by design (a 0 block now means unprepared, not a 1-sample decoder)
 - [Phase 29]: 29 gap review round 2: G2CR-01 (with the fresh-instance RMS NaN) and G2WR-03 fixed in 29-31; G2WR-01, G2WR-02, G2IN-01..06 deferred to Phase 33; 29-REVIEW-DISPOSITION.md 41 findings, open 0; ledger assertion parses G2 ids
+- [Phase 29]: 29 gap review round 3 (UAT, 2026-11-19): G3WR-01..04 and G3IN-01..04 all deferred to Phase 33 (d9a833cd); 29-REVIEW-DISPOSITION.md 49 findings, open 0; ledger label built from len(LEDGER_IDS)
+- [Phase 29]: UAT decision: accept the recorded behavioural runs (h25..h31 scratch harnesses); no behavioural harness committed in Phase 29; the committed test asserts fix text with pre-fix-blob and partial-revert controls
+- [Phase 29]: verification passed 7/7 (d9bf0d78); FIX-01..06 and STAT-01..03 complete
 
 ### Pending Todos
 
@@ -419,8 +422,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-19T20:23:00.652Z
-Stopped at: Completed 29-32-PLAN.md
+Last session: 2026-11-20T02:12:15.000Z
+Stopped at: Phase 29 complete, ready to plan Phase 30
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).

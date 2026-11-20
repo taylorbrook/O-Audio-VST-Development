@@ -92,7 +92,7 @@ See [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md) for full details.
 - [x] **Phase 26: Index & Discovery Repair** - Index rebuilds completely, discovery/injection work again, schema 1.1.0, known-wrong docs fenced off with `needs-fix`, one-command corpus check (completed 2026-11-17)
 - [x] **Phase 27: Corpus Contract & Lint Baseline** - `research/README.md` contract plus a report-only lint (patterns, citations, staleness) proven on fixture `8f348be1` (completed 2026-11-18)
 - [x] **Phase 28: Hub Docs** - RT-safety traps, AGPL licensing + dependencies, host/format quirks as canonical anchored hubs (completed 2026-11-18)
-- [ ] **Phase 29: Correction Pass by Cluster** - Every existing doc corrected in one pass per file across 6 disjoint ownership clusters (code, facts, banners, frontmatter)
+- [x] **Phase 29: Correction Pass by Cluster** - Every existing doc corrected in one pass per file across 6 disjoint ownership clusters (code, facts, banners, frontmatter) (completed 2026-11-19)
 - [ ] **Phase 30: Promoted Plugin Research** - Seven plugin-proven techniques distilled into plugin-agnostic docs with `promoted_from` provenance
 - [ ] **Phase 31: DSP Technique Gap Docs** - Nine DSP technique docs covering the plugins and families with no research
 - [ ] **Phase 32: Infrastructure Docs** - CI/signing, test-gate map, preset migration, French i18n, JUCE 9/CLAP evaluation, accessibility stub
@@ -241,7 +241,7 @@ Plans:
      - The WebView canonical example shows `withBackend(webview2)` + `withUserDataFolder()`, with the `emitEventIfBrowserIsVisible` thread-safety claim marked unverified.
   4. Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1 and an "As built" section. `microtonality-comprehensive-database` is `superseded`, with forward links. Every market/competitor doc is `status: snapshot` with an as-of date and no new market content.
   5. Every research doc passes the validator, including the 13 with no frontmatter and the 2 partial ones. The regenerated index covers 100% of indexable docs, and the corpus-check command exits 0.
-**Plans:** 32/32 plans executed (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24; gap closure 29-25..29-28; gap closure 2: 29-29, then 29-30; gap closure 3: 29-31, then 29-32 — planned)
+**Plans:** 32/32 plans complete (wave 1: 29-01; wave 2: 29-02..29-23 in parallel, 22 sub-cluster plans; wave 3: 29-24; gap closure 29-25..29-28; gap closure 2: 29-29, then 29-30; gap closure 3: 29-31, then 29-32 — planned)
 
 Plans:
 - [x] 29-25-PLAN.md
@@ -369,7 +369,7 @@ Plans:
 | 26. Index & Discovery Repair | v1.6 | 9/9 | Complete    | 2026-11-17 |
 | 27. Corpus Contract & Lint Baseline | v1.6 | 9/9 | Complete    | 2026-11-18 |
 | 28. Hub Docs | v1.6 | 4/4 | Complete    | 2026-11-18 |
-| 29. Correction Pass by Cluster | v1.6 | 32/32 | In Progress | - |
+| 29. Correction Pass by Cluster | v1.6 | 32/32 | Complete    | 2026-11-19 |
 | 30. Promoted Plugin Research | v1.6 | 0/TBD | Not started | - |
 | 31. DSP Technique Gap Docs | v1.6 | 0/TBD | Not started | - |
 | 32. Infrastructure Docs | v1.6 | 0/TBD | Not started | - |
