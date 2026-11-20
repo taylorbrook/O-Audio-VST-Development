@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_2_verified
-gsd_phase: verify_complete
+status: stage_2_3_discuss_complete
+gsd_phase: discuss_complete
 last_updated: 2026-11-20
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_discuss_stage_2_3
+next_action: plugin_research_stage_2_3
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.2 verified; next 2.3 discuss
+Stage: 2 of 4 (DSP) — phase 2.3 discuss complete; next 2.3 research
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -186,3 +186,11 @@ Progress: [####................] 20%
 - Gates: render-harness 27/27, state-check 8/8, pluginval L10 VST3+AU, auval, check-i18n
 - H19 cutoff NC gated at Reso 0 only (user-approved); H14 factory row uses pad 6
 - Human items: audition ear check (`tests/render-harness/out/audition-2.2.wav`), P14 CC 123 after host idle
+
+## Stage 2.3 (DSP — user samples, lifetime, persistence) — discuss complete 2026-11-20
+
+- CONTEXT: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/CONTEXT-2.3.md`
+- Engine per ARCHITECTURE §6/§7/§8. Pool + de-dupe replaces the 2.1 retire list, using the voiceRefs + entry-counter reaper
+- RESOLVED (user): on a swap the old tail rings on (no cut). Fade-on-swap fallback is pre-approved if the ASan or lifetime gate fails
+- RESOLVED (user): add `resetPadToFactory(pad)`, no `clearPad`. Formats are WAV/AIFF/FLAC only (explicit format manager)
+- OPEN for research: hash basis (input vs embed bytes), worst-case set < 1.5 s, drop-module `onCommitFile` contract, voiceRefs end-path coverage
