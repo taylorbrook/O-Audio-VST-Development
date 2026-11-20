@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 30
 current_phase_name: Promoted Plugin Research
 status: executing
-stopped_at: Phase 30 context gathered
-last_updated: "2026-11-20T03:30:36.828Z"
+stopped_at: Completed 30-01-PLAN.md
+last_updated: "2026-11-20T04:20:42.224Z"
 last_activity: 2026-11-19
-last_activity_desc: Phase 29 complete, transitioned to Phase 30
-state_head: c2e817513caf7e841e514b35e769b1bef7a691e2
+last_activity_desc: Phase 30 execution started
+state_head: 21bbc74006cbf57acac7aa3f288358fb74bb02da
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 66
-  completed_plans: 54
+  completed_plans: 55
   percent: 50
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 
 ## Current Position
 
-Phase: 30 (Promoted Plugin Research) — READY TO EXECUTE
-Plan: Not started
+Phase: 30 (Promoted Plugin Research) — EXECUTING
+Plan: 2 of 12
 Status: Ready to execute
-Last activity: 2026-11-19 — Phase 29 complete, transitioned to Phase 30
+Last activity: 2026-11-19 — Phase 30 execution started
 
 Progress: [█████░░░░░] 50% (v1.6: 4/8 phases)
 
@@ -154,6 +154,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 29 P30 | 6min | 3 tasks | 2 files |
 | Phase 29 P31 | 14 min | 3 tasks | 3 files |
 | Phase 29 P32 | 5 min | 2 tasks | 2 files |
+| Phase 30 P01 | 11 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -310,6 +311,10 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 29]: 29 gap review round 3 (UAT, 2026-11-19): G3WR-01..04 and G3IN-01..04 all deferred to Phase 33 (d9a833cd); 29-REVIEW-DISPOSITION.md 49 findings, open 0; ledger label built from len(LEDGER_IDS)
 - [Phase 29]: UAT decision: accept the recorded behavioural runs (h25..h31 scratch harnesses); no behavioural harness committed in Phase 29; the committed test asserts fix text with pre-fix-blob and partial-revert controls
 - [Phase 29]: verification passed 7/7 (d9bf0d78); FIX-01..06 and STAT-01..03 complete
+- [Phase 30]: Phase 30 PIN is 0c90353905f2; every doc plan reads plugin and module sources at it (30-MANIFEST.md)
+- [Phase 30]: grain-engine adoption at PIN differs from D-31: O-GrainScatter GrainPool/GrainScheduler and O-ReverseDelay GrainScheduler are plugin-local, not module
+- [Phase 30]: PROM-07 universe is 54 tracked files at PIN (not 58); 36 in: 30-08 15, 30-09 15, 30-10 10
+- [Phase 30]: Manifest stage-4 polish rule widened to Source/dsp class or file stems; no polish SUMMARY spells a Source/dsp path
 
 ### Pending Todos
 
@@ -422,9 +427,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T02:19:07.903Z
-Stopped at: Phase 30 context gathered
-Resume file: .planning/phases/30-promoted-plugin-research/30-CONTEXT.md
+Last session: 2026-11-20T04:20:41.919Z
+Stopped at: Completed 30-01-PLAN.md
+Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 
