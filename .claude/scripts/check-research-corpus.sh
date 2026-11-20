@@ -3,7 +3,7 @@
 # check-research-corpus.sh — research corpus gate (D-13, TOOL-09)
 #
 # Usage:
-#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-13 (~6 s)
+#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-14 (~6 s)
 #   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~5 min)
 #
 # WHAT THIS GATE CLAIMS
@@ -96,6 +96,12 @@
 #     research/ is unregistered (D-40). The registry loader already rejects a
 #     rule whose hub anchor is not reserved, so this proves every lint rule
 #     points at an existing hub anchor (SC1).
+#   CHECK 14 (promoted_from resolves): every non-README research/**/*.md whose
+#     frontmatter carries promoted_from holds a '<path>@<sha>' value, and
+#     'git cat-file -e <sha>:<path>' succeeds for it against the repository's
+#     git dir (30 D-06). Two fixtures keep the check from being vacuous while
+#     no corpus doc carries the field: promoted-resolves.md must resolve and
+#     promoted-missing.md must be reported. No git dir resolvable = fail.
 #
 # SELF-TEST (--self-test)
 #   Proves every CHECK above can go red (Pitfall 5: a gate that cannot fail
@@ -103,7 +109,7 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S32 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S34 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
@@ -121,7 +127,9 @@
 #
 # NOTES
 #   Targets bash 3.2 (the macOS system bash) — no bash-4 constructs.
-#   Never calls git, so it also runs inside a plain temp copy of the tree.
+#   CHECK 14 is the only git call, read-only (rev-parse, cat-file -e) against
+#   the real repository's git dir; the self-test exports
+#   RESEARCH_CORPUS_GIT_DIR so the check also runs inside a plain temp copy.
 #   Docs are counted from disk with find.
 #   Scratch output lives under a mktemp -d directory removed on exit.
 #   By design, CHECKs 3 and 5 run the generator on the real tree, which
@@ -179,6 +187,8 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -f "$REPO_ROOT/$FIXTURES/invalid-multi.md" ] || die "fixture not found: $FIXTURES/invalid-multi.md"
 [ -f "$REPO_ROOT/$FIXTURES/invalid-date.md" ] || die "fixture not found: $FIXTURES/invalid-date.md"
 [ -f "$REPO_ROOT/$FIXTURES/valid-reference.md" ] || die "fixture not found: $FIXTURES/valid-reference.md"
+[ -f "$REPO_ROOT/$FIXTURES/promoted-resolves.md" ] || die "fixture not found: $FIXTURES/promoted-resolves.md"
+[ -f "$REPO_ROOT/$FIXTURES/promoted-missing.md" ] || die "fixture not found: $FIXTURES/promoted-missing.md"
 [ -f "$BASELINE" ] || die "baseline not found: .claude/scripts/fixtures/research-validator-baseline.txt"
 [ -f "$REPO_ROOT/$LINT" ] || die "research-lint not found: $LINT"
 [ -f "$REPO_ROOT/$LINT_RULES" ] || die "lint registry not found: $LINT_RULES"
@@ -210,7 +220,7 @@ indent_list() {
 }
 
 # ------------------------------------------------------------------------------
-# --self-test: negative controls for CHECKs 1-13
+# --self-test: negative controls for CHECKs 1-14
 # ------------------------------------------------------------------------------
 # Abort unless the write target $1 resolves (physically) under $ST_ROOT.
 st_guard() {
@@ -394,6 +404,14 @@ PY
                 mutate "$t/$LINT_RULES" ;;
         S32) MUT_OLD="      pattern: '(?i)(on|from|to)\s+the\s+message\s+thread|off\s+the\s+audio\s+thread'" MUT_NEW="      pattern: '(?i)audio thread|allocat|message thread'" \
                 mutate "$t/$LINT_RULES" ;;
+        S33) # a corpus doc whose promoted_from does not resolve (30 D-06)
+            st_guard "$t/research/selftest-promoted-missing.md"
+            cp "$t/$FIXTURES/promoted-missing.md" "$t/research/selftest-promoted-missing.md" ;;
+        S34) # the one cat-file call stubbed to succeed
+            # MUT_OLD is split across two quoted words so this line does not
+            # itself hold the token (mutate needs exactly one occurrence).
+            MUT_OLD='rc = subprocess.run(["git", "--git-dir", gitdir, "cat-file", "-e", sha + ":" + path], '"stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode" MUT_NEW='rc = 0' \
+                mutate "$t/.claude/scripts/check-research-corpus.sh" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -449,6 +467,12 @@ self_test() {
         "$REPO_ROOT"/*) die "self-test: temp root $ST_ROOT is inside the repo" ;;
     esac
     echo "${TAG} self-test root: $ST_ROOT (never $REPO_ROOT)"
+    # CHECK 14 resolves objects against the real repository, not the copy.
+    if [ -z "${RESEARCH_CORPUS_GIT_DIR:-}" ]; then
+        RESEARCH_CORPUS_GIT_DIR="$(git -C "$REPO_ROOT" rev-parse --absolute-git-dir 2>/dev/null)" \
+            || die "self-test: cannot resolve the git dir of $REPO_ROOT for CHECK 14"
+        export RESEARCH_CORPUS_GIT_DIR
+    fi
 
     run_case S0 "positive control" || return 1
     run_case S1 "CHECK 1 (validator baseline)"
@@ -483,6 +507,8 @@ self_test() {
     run_case S30 "CHECK 13 (hub anchors)"
     run_case S31 "CHECK 12 (lint report)"
     run_case S32 "CHECK 12 (lint report)"
+    run_case S33 "CHECK 14 (promoted_from resolves)"
+    run_case S34 "CHECK 14 (promoted_from resolves)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
     if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then
@@ -1743,6 +1769,94 @@ $(grep -v '^checked ' "$WORK/c13.out" | sed 's/^/    /')"
 fi
 C13_COUNT="$(sed -n 's/^checked //p' "$WORK/c13.out" 2>/dev/null || true)"
 echo -e "${YELLOW}${TAG} CHECK 13: ${C13_COUNT:-0} reserved anchors, each once in its own hub file directly above a heading; no unregistered hub anchor.${NC}"
+
+# ------------------------------------------------------------------------------
+# CHECK 14 (promoted_from resolves)
+# ------------------------------------------------------------------------------
+# Every non-README research doc whose frontmatter carries promoted_from names a
+# '<path>@<sha>' that git cat-file -e resolves (30 D-06). The fixtures are the
+# controls: promoted-resolves.md must resolve and promoted-missing.md must not,
+# so the check is not vacuous while no corpus doc carries the field. The git
+# dir is $RESEARCH_CORPUS_GIT_DIR (the self-test sets it, because its tree is a
+# plain copy) or the repository's own; neither = fail closed. Read-only git.
+C14_GITDIR="${RESEARCH_CORPUS_GIT_DIR:-}"
+if [ -z "$C14_GITDIR" ]; then
+    C14_GITDIR="$(git -C "$REPO_ROOT" rev-parse --absolute-git-dir 2>/dev/null || true)"
+fi
+C14_RC=0
+if [ -z "$C14_GITDIR" ] || [ ! -d "$C14_GITDIR" ]; then
+    echo "cannot resolve a git dir (RESEARCH_CORPUS_GIT_DIR unset or not a directory, and $REPO_ROOT is not a git work tree)" > "$WORK/c14.out"
+    C14_RC=1
+else
+    python3 - "$REPO_ROOT" "$C14_GITDIR" "$FIXTURES" > "$WORK/c14.out" 2>&1 <<'PY' || C14_RC=$?
+import os, re, subprocess, sys
+
+root, gitdir, fixtures = sys.argv[1], sys.argv[2], sys.argv[3]
+value_re = re.compile(r"^([^@\s]+)@([0-9a-f]{7,40})$")
+
+
+def promoted_from(path):
+    """The frontmatter promoted_from value (quotes stripped), or None."""
+    with open(path, encoding="utf-8", newline="") as f:
+        lines = f.read().replace("\r\n", "\n").split("\n")
+    if not lines or lines[0].strip() != "---":
+        return None
+    for text in lines[1:]:
+        if text.strip() == "---":
+            break
+        if text.startswith("promoted_from:"):
+            return text[len("promoted_from:"):].strip().strip("'\"")
+    return None
+
+
+def resolve(value):
+    """None when value resolves, else a problem string."""
+    m = value_re.match(value)
+    if not m:
+        return f"malformed promoted_from {value!r} (expected <path>@<7-40 hex sha>)"
+    path, sha = m.group(1), m.group(2)
+    rc = subprocess.run(["git", "--git-dir", gitdir, "cat-file", "-e", sha + ":" + path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    if rc != 0:
+        return f"promoted_from {value!r} does not resolve (git cat-file -e exit {rc})"
+    return None
+
+
+problems = []
+docs = []
+for d, dirs, files in os.walk(os.path.join(root, "research")):
+    dirs.sort()
+    for n in files:
+        if n.endswith(".md") and n != "README.md":
+            docs.append(os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/"))
+checked = 0
+for rel in sorted(docs):
+    value = promoted_from(os.path.join(root, rel))
+    if value is None:
+        continue
+    checked += 1
+    p = resolve(value)
+    if p:
+        problems.append(f"{rel}: {p}")
+
+pos = promoted_from(os.path.join(root, fixtures, "promoted-resolves.md"))
+if pos is None or resolve(pos):
+    problems.append(f"positive fixture does not resolve: {fixtures}/promoted-resolves.md ({pos!r})")
+neg = promoted_from(os.path.join(root, fixtures, "promoted-missing.md"))
+if neg is None or not resolve(neg):
+    problems.append(f"negative fixture resolved: the check is vacuous ({fixtures}/promoted-missing.md, {neg!r})")
+
+for p in problems:
+    print(p)
+print(f"checked {checked}")
+sys.exit(1 if problems else 0)
+PY
+fi
+if [ "$C14_RC" -ne 0 ]; then
+    fail_check "CHECK 14 (promoted_from resolves): every research doc's promoted_from must be '<path>@<sha>' and resolve with git cat-file -e; the positive fixture must resolve and the negative fixture must not. Problems:
+$(grep -v '^checked ' "$WORK/c14.out" | sed 's/^/    /')"
+fi
+C14_COUNT="$(sed -n 's/^checked //p' "$WORK/c14.out" 2>/dev/null || true)"
+echo -e "${YELLOW}${TAG} CHECK 14: ${C14_COUNT:-0} research doc(s) carry promoted_from, each resolving; positive fixture resolves, negative fixture reported.${NC}"
 
 # ------------------------------------------------------------------------------
 # Final report
