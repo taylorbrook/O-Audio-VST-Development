@@ -135,6 +135,7 @@ The phase is create-only. Not in this phase: any edit to an existing research do
 - Whether the `promoted_from` check is a new CHECK 14 or an extension of an existing one.
 - Exact word-run threshold handling in the overlap check (D-28), as long as a planted run is caught.
 - Concurrency cap for wave 2, and whether PROM-07 gets a second plan if its source reading is too large for one context.
+  - **Amended 2026-11-19 (user, during /gsd-plan-phase 30):** PROM-07 may use source-digest plans plus one doc plan (as planned: three digests 30-08..30-10 and writer 30-11), because its tracked sources (~1.2 MB) exceed one plan's context budget. D-36's three logical waves are unchanged; the digests and the cap of 3 concurrent agents are execution batches inside D-36 wave 2.
 - Which sibling links each doc asks for.
 
 </decisions>

@@ -1,0 +1,1 @@
+No external API integration: the phase writes research docs, a manifest, one corpus CHECK and a test script; "API" hits are JUCE prose, and the only external read is one DAFx archive page for a citation.
