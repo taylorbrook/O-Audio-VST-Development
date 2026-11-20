@@ -54,7 +54,7 @@
 Each promoted doc is distilled (plugin-agnostic), carries `promoted_from: <path>@<sha>`, and reflects the source SUMMARY's "Deviations" (as built), not pre-build RESEARCH numbers.
 
 - [x] **PROM-01**: Adaptive grain length via extrema sampling — cites Nielsen (DAFx26) by title/authors/DOI; the paper text is never committed.
-- [ ] **PROM-02**: Band-limited mipmap + polyphase reader.
+- [x] **PROM-02**: Band-limited mipmap + polyphase reader.
 - [ ] **PROM-03**: Spectral diffusion freeze.
 - [ ] **PROM-04**: Audio-rate pulsar grains.
 - [ ] **PROM-05**: Generative spatial trajectories (O-Octagon motion engine).
@@ -146,7 +146,7 @@ Deferred — tracked, not in this roadmap.
 | STAT-03 | Phase 29 | Complete |
 | STAT-04 | Phase 33 | Pending |
 | PROM-01 | Phase 30 | Complete |
-| PROM-02 | Phase 30 | Pending |
+| PROM-02 | Phase 30 | Complete |
 | PROM-03 | Phase 30 | Pending |
 | PROM-04 | Phase 30 | Pending |
 | PROM-05 | Phase 30 | Pending |

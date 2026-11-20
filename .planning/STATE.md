@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 30
 current_phase_name: Promoted Plugin Research
 status: executing
-stopped_at: Completed 30-02-PLAN.md
-last_updated: "2026-11-20T04:28:53.861Z"
+stopped_at: Completed 30-03-PLAN.md
+last_updated: "2026-11-20T04:38:14.598Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 30 execution started
-state_head: 83c5c2145df89219b63d80ba07979a9b3f75dc5c
+state_head: d3706dea08d86c0f47ef7e4741062ed12376be60
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 66
-  completed_plans: 56
+  completed_plans: 57
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 30 (Promoted Plugin Research) — EXECUTING
-Plan: 3 of 12
+Plan: 4 of 12
 Status: Ready to execute
 Last activity: 2026-11-19 — Phase 30 execution started
 
@@ -156,6 +156,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 29 P32 | 5 min | 2 tasks | 2 files |
 | Phase 30 P01 | 11 min | 3 tasks | 5 files |
 | Phase 30 P02 | 5min | 3 tasks | 1 files |
+| Phase 30 P03 | 7min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -318,6 +319,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 30]: Manifest stage-4 polish rule widened to Source/dsp class or file stems; no polish SUMMARY spells a Source/dsp path
 - [Phase 30]: PROM-01 cites the paper by its DAFx archive title 'Keyframe Audio via Extrema Sampling'; the archive page lists no pages, DOI or licence, so the citation says 'pages not listed' and 'DOI: none assigned'
 - [Phase 30]: PROM-01 ready time is 3690 samples (76.9 ms) at 48 kHz: the shipped work count includes the 2048-sample warm-up the RESEARCH formula left out
+- [Phase 30]: PROM-02 states the shipped half-band beta 9.2 and describes the pre-build value only in words
+- [Phase 30]: PROM-02 mip settle span = 126*(2^L-1) level-0 frames (882 at L=3), derived from the shipped header, cited by memory slug
+- [Phase 30]: PROM-02: a 24-tap bank is not a one-constant change (tap back/ahead, margins and set designs follow the tap count)
 
 ### Pending Todos
 
@@ -430,8 +434,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T04:28:53.562Z
-Stopped at: Completed 30-02-PLAN.md
+Last session: 2026-11-20T04:38:14.292Z
+Stopped at: Completed 30-03-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
