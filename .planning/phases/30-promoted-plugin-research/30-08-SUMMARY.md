@@ -26,7 +26,7 @@ key-decisions:
   - "PROM-07 live-input digest: six ARCHITECTURE values the build replaced (release continuation, nearest-degree snap, kappa dB blend, drive law, tap law 1/max(1, N_eff mu1), tanh wet safety) appear only as pre-build superseded rows, each naming its replacing row"
   - "PROM-07 live-input digest: gain_rand is cut-only to -24 dB at 100 % (shipped kGainRandDb), not ARCHITECTURE's 12 dB; recorded in the ledger from source"
   - "PROM-07 live-input digest: RESEARCH files read through their 'Summary for the planner' tables plus the sections the SUMMARY errata name; stage-2 VERIFICATION not read (outside the manifest rule), flagged as an open item for 30-10 / 30-11"
-requirements-completed: [PROM-07]
+requirements-completed: []  # PROM-07 closes in 30-11 (digest only)
 duration: 20min
 completed: 2026-11-20
 ---
