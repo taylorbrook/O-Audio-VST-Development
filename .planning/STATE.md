@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 30
 current_phase_name: Promoted Plugin Research
 status: executing
-stopped_at: Completed 30-10-PLAN.md
-last_updated: "2026-11-20T05:57:33.776Z"
+stopped_at: Completed 30-11-PLAN.md
+last_updated: "2026-11-20T06:06:37.073Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 30 execution started
-state_head: fc7c864dc7bfdda50a80564af97fb78c9a600680
+state_head: a996b6ad304b8b679d48283cbee43fa98df25cd8
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 66
-  completed_plans: 64
+  completed_plans: 65
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 30 (Promoted Plugin Research) — EXECUTING
-Plan: 11 of 12
+Plan: 12 of 12
 Status: Ready to execute
 Last activity: 2026-11-19 — Phase 30 execution started
 
@@ -164,6 +164,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 30 P08 | 20min | 2 tasks | 1 files |
 | Phase 30 P09 | 23min | 2 tasks | 1 files |
 | Phase 30 P10 | 15min | 2 tasks | 1 files |
+| Phase 30 P11 | 6min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -345,6 +346,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 30]: PROM-07 instrument digest: shipped source at PIN already carries stage-4 changes (record-head level-hold makeup, 150-entry destination table); recorded as at-PIN facts and flagged for 30-10
 - [Phase 30]: PROM-07 polish digest: parent stage-4 DSP change is the AGC restage (normalised follower, sat 0 bitwise), inherited by the instrument through its forked FeedbackChain; instrument stage 4 = R1 per-stream feedback with Post/Pre tanks and 150 destinations, R2 level-hold makeup (cap +40 dB x kappa, 0.7 peak limit, +9 dB ceiling) with a 6 dB / 50 ms stop-writing latch
 - [Phase 30]: PROM-07 polish digest: 7 replaced pre-build values recorded only as pre-build superseded rows; no stage-3 file opened; both plugins installed, not published (1.2.0, 1.3.2, no tag)
+- [Phase 30]: PROM-07 states both loops as shipped at the pin (normalised loop AGC; level-hold makeup +40 dB x kappa cap, +9 dB ceiling); stage-2 staging and prototype values never appear as values
+- [Phase 30]: PROM-07 headline CPU uses final-tree numbers: live-input 17.03 %, instrument 30.74 % with loop reverbs
 
 ### Pending Todos
 
@@ -457,8 +460,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T05:57:33.455Z
-Stopped at: Completed 30-10-PLAN.md
+Last session: 2026-11-20T06:06:36.772Z
+Stopped at: Completed 30-11-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
