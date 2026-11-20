@@ -1,14 +1,14 @@
-Started validating: /Users/taylorbrook/Dev/VST-development/build/plugins/O-simpleDrumMachine/O-simpleDrumMachine_artefacts/Release/AU/O-simpleDrumMachine-dev.component
-Random seed: 0x7d3b81b
+Started validating: /Users/taylorbrook/Library/Audio/Plug-Ins/Components/O-simpleDrumMachine-dev.component
+Random seed: 0x467d275
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: /Users/taylorbrook/Dev/VST-development/build/plugins/O-simpleDrumMachine/O-simpleDrumMachine_artefacts/Release/AU/O-simpleDrumMachine-dev.component...
+Starting tests in: pluginval / Scan for plugins located in: /Users/taylorbrook/Library/Audio/Plug-Ins/Components/O-simpleDrumMachine-dev.component...
 Num plugins found: 1
 
 Testing plugin: AudioUnit-O-simpleDrumMachine-dev-f75a981f-61736d6e
 Ouaricon Audio Development: O-simpleDrumMachine-dev v0.1.0
-Completed tests in pluginval / Scan for plugins located in: /Users/taylorbrook/Dev/VST-development/build/plugins/O-simpleDrumMachine/O-simpleDrumMachine_artefacts/Release/AU/O-simpleDrumMachine-dev.component
+Completed tests in pluginval / Scan for plugins located in: /Users/taylorbrook/Library/Audio/Plug-Ins/Components/O-simpleDrumMachine-dev.component
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)
@@ -138,4 +138,4 @@ Completed tests in pluginval / Restoring default layout
 Starting tests in: pluginval / Fuzz parameters...
 Completed tests in pluginval / Fuzz parameters
 SUCCESS
-pv exit 0 wall 2 s
+pv exit 0 wall 3 s

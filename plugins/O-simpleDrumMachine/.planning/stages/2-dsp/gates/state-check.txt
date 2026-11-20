@@ -7,4 +7,3 @@ PASS P4 hostile-blobs
 PASS P5 shell-identity
 PASS P6 render-sanity
 TALLY 8/8 probes passed
-sc exit 0

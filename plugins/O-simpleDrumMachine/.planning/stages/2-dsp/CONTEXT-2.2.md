@@ -68,3 +68,30 @@ ARCHITECTURE components 2, 4 and 5 (plus Algorithm Details: Envelope, SVF, Choke
 ## Next Phase
 
 Ready for: research phase (Stage 2.2)
+
+## Amendments (plan phase)
+
+Recorded 2026-11-20 from PLAN-2.2 D1–D3. `research/ARCHITECTURE.md` (checksum-locked) and `parameter-spec.md` (LOCKED) are **not** edited; where they and this section differ, this section wins for Stage 2.2 onward. CONTEXT-2.1 A1–A3 still apply.
+
+### A4 — Resonance → k map (RESEARCH F1 → PLAN D1, user-approved 2026-11-20)
+
+**Amends:** ARCHITECTURE §5 "Resonance" and Algorithm Details "SVF" (`k = 2(1 − 0.95·res)`), and the `k` formula in the CONTEXT summary above.
+
+- `k = √2 + (0.1 − √2)·res`, with `res = Reso% / 100` (linear in k).
+- Q = 1/k = 0.707 / 1.32 / 10 at Reso 0 / 50 / 100 %. LP (and HP) at fc read −3.01 / +2.42 / +20.0 dB.
+- Why: in the Simper form used here (`hp = x − k·v1 − v2`), Q = 1/k. The contract formula gives Q 0.5 at Reso 0 (−6.02 dB at fc), which contradicts its own "Q 0.707 at 0 %" and fails the ROADMAP "−3 dB ±0.5" test by construction. A4 makes the stated Q range (0.707 → 10, no self-oscillation) true.
+- Gate: H15 (LP/HP −3.01 ±0.5 dB at Reso 0; LP@fc +20 ±0.5 dB at Reso 100 as the k-map liveness).
+
+### A5 — Choke dispatch before the empty-sample return (RESEARCH F2 → PLAN D2, user-approved 2026-11-20)
+
+**Amends (clarification only):** parameter-spec §12 "DSP Usage" for Choke Group, and ARCHITECTURE §2 "Choke". The spec file is not edited.
+
+- `trigger (pad, vel)` runs the choke dispatch **first**: if the pad's choke group g ≠ Off, every *other* pad whose group is g starts its 3 ms fade. Only then does an empty pad (no published sample) return.
+- So a pad in a group silences the rest of the group even when it has no sample, as on hardware, consistent with "empty pads still flash".
+- Reachable only from 2.3 on (pads can be emptied then). Covered now by H17's D2 row through the harness-only `clearPadForTesting` seam.
+
+### D3 — Click-gate margin rule (RESEARCH OPEN-3, user-approved 2026-11-20)
+
+- The QUAL-02 verdict limit stays **≤ 2.0×** for every H19 row. It is never widened.
+- Only for the H19 **Filter Type flip** rows: if a row reads 2.0–2.5× against the plain held reference, it is re-measured as max|Δ²| against **both** held states (the louder of the two — the full-feature κ) and judged against the same 2.0× limit.
+- Above 2.5× on the both-states measure → STOP and report the measured value; no fallback is pre-approved.

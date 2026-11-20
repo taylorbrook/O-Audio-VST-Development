@@ -321,6 +321,16 @@ namespace
         if (! v.isVoid())
             dest = v.toString();
     }
+
+    // Choice raw value -> index 0..maxIndex (rounded, clamped; non-finite -> 0).
+    // Clamped before lround so a hostile raw value never overflows the cast.
+    int choiceIndex (float raw, int maxIndex) noexcept
+    {
+        if (! std::isfinite (raw))
+            return 0;
+        const float clamped = juce::jlimit (0.0f, (float) maxIndex, raw);
+        return juce::jlimit (0, maxIndex, (int) std::lround (clamped));
+    }
 }
 
 //==============================================================================
@@ -456,7 +466,15 @@ void OSimpleDrumMachineAudioProcessor::readEngineParams (osdm::DrumEngine::Param
         p.pan     = raw[(size_t) ParamIDs::Pan]->load (std::memory_order_relaxed);
         p.velSens = raw[(size_t) ParamIDs::VelSens]->load (std::memory_order_relaxed);
         p.reverse = raw[(size_t) ParamIDs::Reverse]->load (std::memory_order_relaxed) > 0.5f;
-        // Attack / Decay / Filter / Choke are not wired until 2.2.
+
+        // Stage 2.2. Floats pass raw (the engine sanitises them); choice
+        // indices are rounded and clamped here.
+        p.attack     = raw[(size_t) ParamIDs::Attack]->load (std::memory_order_relaxed);
+        p.decay      = raw[(size_t) ParamIDs::Decay]->load (std::memory_order_relaxed);
+        p.cutoff     = raw[(size_t) ParamIDs::Cutoff]->load (std::memory_order_relaxed);
+        p.reso       = raw[(size_t) ParamIDs::Reso]->load (std::memory_order_relaxed);
+        p.filterType = choiceIndex (raw[(size_t) ParamIDs::FilterType]->load (std::memory_order_relaxed), 2);
+        p.choke      = choiceIndex (raw[(size_t) ParamIDs::Choke]->load (std::memory_order_relaxed), 4);
     }
 }
 
@@ -526,7 +544,7 @@ void OSimpleDrumMachineAudioProcessor::handleMidiEvent (const juce::uint8* data,
     {
         const int controller = data[1] & 0x7f;
         if (controller == 120 || controller == 123)         // All Sound Off / All Notes Off
-            engine.allStop();
+            engine.fadeAll();                               // both: 3 ms fade-all (CONTEXT-2.2)
     }
 }
 

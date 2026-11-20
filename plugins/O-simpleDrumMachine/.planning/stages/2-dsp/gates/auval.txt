@@ -15,12 +15,12 @@ Component Version: 0.1.0 (0x100)
 --------------------------------------------------
 TESTING OPEN TIMES:
 COLD:
-Time to open AudioUnit:         15.220 ms
+Time to open AudioUnit:         18.342 ms
 WARM:
-Time to open AudioUnit:         0.949  ms
+Time to open AudioUnit:         0.879  ms
 This AudioUnit is a version 2 implementation.
 FIRST TIME:
-Time for initialization:        0.006 ms
+Time for initialization:        0.005 ms
 
 * * PASS
 --------------------------------------------------
@@ -60,7 +60,7 @@ VERIFYING SPECIAL PROPERTIES:
 
 VERIFYING CUSTOM UI
 Cocoa Views Available: 1
-  JUCE_AUCocoaViewClass_2eb8295f8ccd8335
+  JUCE_AUCocoaViewClass_dff598ea720881a7
     PASS
 
 HAS FACTORY PRESETS
@@ -1749,4 +1749,3 @@ Test MIDI
 --------------------------------------------------
 AU VALIDATION SUCCEEDED.
 --------------------------------------------------
-auval exit 0

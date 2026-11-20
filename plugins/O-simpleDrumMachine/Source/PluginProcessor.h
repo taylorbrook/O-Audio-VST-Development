@@ -31,7 +31,9 @@
     Stage 2.1: the sample engine core (osdm::DrumEngine) plays the factory
     kit from MIDI notes 36..51 with Start / Tune / Reverse / Level / Pan /
     Vel Sens and Master. UI pad clicks arrive through a lock-free SPSC FIFO
-    (PLAN-2.1 D2). Stage 3.1 adds the native functions.
+    (PLAN-2.1 D2). Stage 2.2 adds the AD envelope, end fade, 3 ms
+    retrigger / choke / CC 120 + 123 fade-all, and the pad-bus SVF.
+    Stage 3.1 adds the native functions.
 
     Rules carried from the spec:
       - No parameter listeners. No parameter writes another parameter.
