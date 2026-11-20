@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 30
 current_phase_name: Promoted Plugin Research
 status: executing
-stopped_at: Completed 30-04-PLAN.md
-last_updated: "2026-11-20T04:57:43.727Z"
+stopped_at: Completed 30-05-PLAN.md
+last_updated: "2026-11-20T05:06:54.325Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 30 execution started
-state_head: d10e1f5819a90b8e097a16e32aea022e1479dc3b
+state_head: 8d136d91d62a6479125c975f8dae2652b9851bf4
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 66
-  completed_plans: 59
+  completed_plans: 60
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 30 (Promoted Plugin Research) — EXECUTING
-Plan: 6 of 12
+Plan: 7 of 12
 Status: Ready to execute
 Last activity: 2026-11-19 — Phase 30 execution started
 
@@ -159,6 +159,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 30 P03 | 7min | 3 tasks | 1 files |
 | Phase 30 P07 | 9min | 3 tasks | 1 files |
 | Phase 30 P04 | 4min | 3 tasks | 1 files |
+| Phase 30 P05 | 5min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -329,6 +330,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 30]: PROM-03 states the shipped makeup amount 0.57 (+3.67 dB at full diffusion) and the level range over diffusion, never the pre-build 0.5
 - [Phase 30]: PROM-03 describes engage priming as built (32-sample steps, output 192 / 448 samples after engage, 5 ms onset); the pre-build all-on-the-engage-sample priming is in As Built only
 - [Phase 30]: PROM-03 capture lag 0 to H-1 written samples is derived from the shipped analysis countdown, not SUMMARY Deviations as the CONTEXT row of record said
+- [Phase 30]: PROM-04 states content-aware level gains as built (BH 1.469 sine / 1.206 sample; rect/Tukey closed form or 65-point table), never the RESEARCH single gain table
+- [Phase 30]: PROM-04 onset contract as built: exact FM-rate integral plus bracketed-Newton crossing solve to 1e-9 sample; rectangle-rule step (-38 dB) and 3-step Newton (0.70 sample) only as failed forms
+- [Phase 30]: O-simpleGrain VERSION_CODE 0x020000 vs 2.0.1 recorded as an open defect for /improve, not fixed
 
 ### Pending Todos
 
@@ -441,8 +445,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T04:57:43.419Z
-Stopped at: Completed 30-04-PLAN.md
+Last session: 2026-11-20T05:06:54.016Z
+Stopped at: Completed 30-05-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
