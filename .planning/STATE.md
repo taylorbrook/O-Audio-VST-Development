@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 30
 current_phase_name: Promoted Plugin Research
 status: executing
-stopped_at: Completed 30-08-PLAN.md
-last_updated: "2026-11-20T05:24:42.494Z"
+stopped_at: Completed 30-09-PLAN.md
+last_updated: "2026-11-20T05:49:33.984Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 30 execution started
-state_head: b6aa6ccc71cc165696a51d7b6d3a78d9c1c66a56
+state_head: cd60d7ebbd2c966a089b93ea16bcead92c570c78
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 66
-  completed_plans: 62
+  completed_plans: 63
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 30 (Promoted Plugin Research) — EXECUTING
-Plan: 9 of 12
+Plan: 10 of 12
 Status: Ready to execute
 Last activity: 2026-11-19 — Phase 30 execution started
 
@@ -162,6 +162,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 30 P05 | 5min | 3 tasks | 1 files |
 | Phase 30 P06 | 8min | 3 tasks | 1 files |
 | Phase 30 P08 | 20min | 2 tasks | 1 files |
+| Phase 30 P09 | 23min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -339,6 +340,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 30]: PROM-05 states the motion clock as built at the pin: playing carried apart from PPQ valid, finite host-clock check, free-run re-base on entry from sync or hold
 - [Phase 30]: O-Orbit named in PROM-05 As Built and plugins as the source of the path vocabulary and Perlin table (byte-identical copy at PIN)
 - [Phase 30]: PROM-07 live-input digest: six ARCHITECTURE values the build replaced appear only as pre-build superseded rows naming their replacement; gain_rand is -24 dB cut-only from shipped source, not 12 dB
+- [Phase 30]: PROM-07 instrument digest: six ARCHITECTURE values the build replaced appear only as pre-build superseded rows; per-voice headroom +0.02 dB from shipped source, not -6 dB
+- [Phase 30]: PROM-07 instrument digest: shipped source at PIN already carries stage-4 changes (record-head level-hold makeup, 150-entry destination table); recorded as at-PIN facts and flagged for 30-10
 
 ### Pending Todos
 
@@ -451,8 +454,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T05:24:42.177Z
-Stopped at: Completed 30-08-PLAN.md
+Last session: 2026-11-20T05:49:33.671Z
+Stopped at: Completed 30-09-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
