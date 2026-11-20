@@ -5,11 +5,11 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: planning
-stopped_at: Phase 30 complete, ready to plan Phase 31
-last_updated: "2026-11-20T06:33:51.772Z"
+stopped_at: Phase 31 context gathered
+last_updated: "2026-11-20T15:05:36.400Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 30 complete, transitioned to Phase 31
-state_head: 11dfd3aec7cd1a5e03462531208fa548f79cfc89
+state_head: 6222c5847563998c94bf67bfed89187e9806ed5f
 progress:
   total_phases: 8
   completed_phases: 5
@@ -463,9 +463,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T06:15:19.166Z
-Stopped at: Phase 30 complete, ready to plan Phase 31
-Resume file: None
+Last session: 2026-11-20T15:05:36.031Z
+Stopped at: Phase 31 context gathered
+Resume file: .planning/phases/31-dsp-technique-gap-docs/31-CONTEXT.md
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 
