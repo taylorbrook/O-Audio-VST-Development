@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_1_execute_complete
-gsd_phase: execute_complete
+status: stage_2_1_verified
+gsd_phase: verify_complete
 last_updated: 2026-11-19
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_verify_stage_2_1
+next_action: plugin_discuss_stage_2_2
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.1 execute complete
+Stage: 2 of 4 (DSP) — phase 2.1 verified; next 2.2 discuss
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -137,3 +137,11 @@ Progress: [####................] 20%
 - Lean-808 kit approved by the user at the listen checkpoint (no tweaks): 16 FLACs, 0.987 MB
 - Gates (`stages/2-dsp/gates/`): render-harness 14/14, state-check 8/8 (P6 → render-sanity), pluginval L10 VST3 + AU SUCCESS (VST3 1.19 s vs 0.90 s baseline), auval SUCCEEDED, check-i18n PASS; 0 audio-thread allocations
 - Installed (dev). Next: `/plugin-verify O-simpleDrumMachine 2-dsp`
+
+## Stage 2.1 (DSP — engine core + factory kit) — verify complete 2026-11-19
+
+- VERIFICATION: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/VERIFICATION-2.1.md` — ✅ VERIFIED
+- Independent re-run (`stages/2-dsp/gates/verify/`): render-harness 14/14 (identical numbers), state-check 8/8, pluginval L10 VST3 + AU SUCCESS, auval SUCCEEDED, installed == build
+- Requirements complete: FUNC-01, FUNC-03, FUNC-04, DSP-01, DSP-02, DSP-04, DSP-06
+- Human (non-blocking): DAW listen pass; retrigger/choke still hard cuts until 2.2
+- Next: Phase 2.2 (AD envelope, 3 ms retrigger, choke + CC fades, SVF)

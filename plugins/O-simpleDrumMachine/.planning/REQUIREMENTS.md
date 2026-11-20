@@ -19,10 +19,10 @@ lastUpdated: 2026-11-19
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| FUNC-01 | 16 pads triggered by MIDI notes 36–51 in MPC 4×4 order | must | pending | stage-2 |
+| FUNC-01 | 16 pads triggered by MIDI notes 36–51 in MPC 4×4 order | must | complete | stage-2 |
 | FUNC-02 | User sample loading per pad (drag-and-drop + file chooser) | must | pending | stage-3 |
-| FUNC-03 | Synthesized factory kit loaded on instantiation (embedded binary data) | must | pending | stage-2 |
-| FUNC-04 | One-shot playback; note-off ignored | must | pending | stage-2 |
+| FUNC-03 | Synthesized factory kit loaded on instantiation (embedded binary data) | must | complete | stage-2 |
+| FUNC-04 | One-shot playback; note-off ignored | must | complete | stage-2 |
 | FUNC-05 | Pad samples + settings persist in plugin state and restore on reopen | must | pending | stage-2 |
 | FUNC-06 | Restore with absent/corrupt embedded sample data and no original file marks the pad Missing (silent, no crash) | must | pending | stage-2 |
 | FUNC-07 | Choke groups (Off / 1–4) | should | pending | stage-2 |
@@ -31,12 +31,12 @@ lastUpdated: 2026-11-19
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| DSP-01 | Per-pad Start offset (0–100% of sample length) | must | pending | stage-2 |
-| DSP-02 | Per-pad Tune ±24 st via interpolated resampling | must | pending | stage-2 |
+| DSP-01 | Per-pad Start offset (0–100% of sample length) | must | complete | stage-2 |
+| DSP-02 | Per-pad Tune ±24 st via interpolated resampling | must | complete | stage-2 |
 | DSP-03 | Per-pad AD amp envelope (Attack 0–100 ms, Decay 10 ms–5 s / Full) | must | pending | stage-2 |
-| DSP-04 | Per-pad Level, Pan, Velocity Sensitivity | must | pending | stage-2 |
+| DSP-04 | Per-pad Level, Pan, Velocity Sensitivity | must | complete | stage-2 |
 | DSP-05 | Per-pad SVF filter (Off/LP/HP, cutoff, resonance) | should | pending | stage-2 |
-| DSP-06 | Per-pad Reverse playback | should | pending | stage-2 |
+| DSP-06 | Per-pad Reverse playback | should | complete | stage-2 |
 
 ### UI (UI)
 
@@ -72,9 +72,9 @@ lastUpdated: 2026-11-19
 ## Acceptance Criteria Details
 
 ### FUNC-01: MIDI pad triggering
-- [ ] Notes 36–51 each fire exactly one pad (36 = pad 1, bottom-left)
-- [ ] Notes outside 36–51 are ignored
-- [ ] Velocity reaches the pad's level stage
+- [x] Notes 36–51 each fire exactly one pad (36 = pad 1, bottom-left)
+- [x] Notes outside 36–51 are ignored
+- [x] Velocity reaches the pad's level stage
 
 ### FUNC-02: User sample loading
 - [ ] Dropping a WAV/AIFF/FLAC on a pad replaces that pad's sample
@@ -82,10 +82,10 @@ lastUpdated: 2026-11-19
 - [ ] A sample at a different rate from the host plays at the correct pitch
 
 ### FUNC-03: Factory kit
-- [ ] A fresh instance makes sound on all 16 pads with no files on disk
+- [x] A fresh instance makes sound on all 16 pads with no files on disk
 
 ### FUNC-04: One-shot playback
-- [ ] A short note-off does not truncate the sample
+- [x] A short note-off does not truncate the sample
 
 ### FUNC-05: State persistence
 - [ ] Save/reopen in the DAW restores every pad's sample and all params
@@ -95,19 +95,19 @@ lastUpdated: 2026-11-19
 - [ ] Restoring with a moved user file whose embedded data is intact still plays from the embedded copy
 
 ### DSP-01: Start offset
-- [ ] Start 50% begins playback at the sample's midpoint (render-harness check)
-- [ ] Changing Start while a voice plays affects only the next trigger
+- [x] Start 50% begins playback at the sample's midpoint (render-harness check)
+- [x] Changing Start while a voice plays affects only the next trigger
 
 ### DSP-02: Tune
-- [ ] +12 st doubles playback rate (halves length); −12 st halves it
+- [x] +12 st doubles playback rate (halves length); −12 st halves it
 
 ### DSP-03: AD envelope
 - [ ] Decay 100 ms makes output −60 dB (or silent) by ~100 ms past the attack
 - [ ] Decay "Full" plays the whole sample
 
 ### DSP-04: Level / Pan / Vel Sens
-- [ ] Vel Sens 0% gives identical level at vel 1 and 127
-- [ ] Pan hard-left produces silence on the right channel
+- [x] Vel Sens 0% gives identical level at vel 1 and 127
+- [x] Pan hard-left produces silence on the right channel
 
 ### PERF-01: Real-time safety
 - [ ] Alloc gate on processBlock reports zero allocations during triggers, loads, and chokes
