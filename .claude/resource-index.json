@@ -1,7 +1,7 @@
 {
   "$schema": "./resource-index.schema.json",
   "version": "1.1.0",
-  "generated": "2026-11-19T03:51:36Z",
+  "generated": "2026-11-20T06:09:58Z",
   "documents": [
     {
       "path": "research/2d-scatter-plot-concatenative-synthesis.md",
@@ -523,6 +523,37 @@
       ]
     },
     {
+      "path": "research/adaptive-grain-length-extrema-sampling.md",
+      "title": "Adaptive grain length via extrema sampling",
+      "created": "2026-11-19",
+      "last_verified": "2026-11-19",
+      "juce_version": "8.0.15",
+      "summary": "Frozen grains take their length from the span of the next K0 local extrema at their start, with K0 calibrated per snapshot and an offset solved so the clamped mean stays the grain size; as built, sparse-half grains run 5.78x the dense half at full adaptation.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "granular",
+        "grain-length",
+        "extrema-density",
+        "freeze",
+        "b-spline-derivative",
+        "calibration",
+        "signal-adaptive"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-GrainScatter"
+      ],
+      "promoted_from": "plugins/O-GrainScatter/.planning/improvements/adaptive-grain-length/RESEARCH.md@0c90353905f2"
+    },
+    {
       "path": "research/agpl-licensing-dependencies.md",
       "title": "AGPL licensing and dependencies",
       "created": "2026-11-18",
@@ -613,6 +644,80 @@
         "O-GrainScatter",
         "O-simpleAmbisonics"
       ]
+    },
+    {
+      "path": "research/audio-rate-pulsar-grains.md",
+      "title": "Audio-rate pulsar grains: pulsaret trains with a formant clock",
+      "created": "2026-11-19",
+      "last_verified": "2026-11-19",
+      "juce_version": "8.0.15",
+      "summary": "Fire one windowed pulsaret per cycle of a per-sample pulse clock at the pulse rate f_p, its length set by the formant multiplier, and hold the pulsaret's top content rate under 0.10 x fs rather than the formant centre under 0.45 x fs; as built, alias stays at or below -76.4 dB up to formant 32x at the top keys, against a -60 dB target.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "pulsar-synthesis",
+        "pulsaret",
+        "formant",
+        "granular",
+        "audio-rate-grains",
+        "blackman-harris",
+        "window-moments",
+        "anti-aliasing",
+        "fractional-onsets",
+        "rate-fm",
+        "sub-sample-timing",
+        "level-normalisation",
+        "glissando",
+        "pulse-masking",
+        "block-size-invariance"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-simpleGrain"
+      ],
+      "promoted_from": "plugins/O-simpleGrain/.planning/improvements/audio-rate-pulsar-grain-mode/RESEARCH.md@0c90353905f2"
+    },
+    {
+      "path": "research/band-limited-grain-reader-mipmap-polyphase.md",
+      "title": "Band-limited grain reader: half-band mip ring and polyphase sinc bank",
+      "created": "2026-11-19",
+      "last_verified": "2026-11-19",
+      "juce_version": "8.0.15",
+      "summary": "Read a pitched grain from the octave level latched at spawn (floor of log2 of its rate) through a unity-DC 16-tap sinc set chosen from the residual rate; as built, every audible alias of a stereo grain at +12 to +36 semitones sits at or below -80.8 dB (44.1 kHz), against 0 dB for the 4-point polynomial reader it replaced.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "granular",
+        "anti-aliasing",
+        "mipmap",
+        "half-band",
+        "polyphase",
+        "windowed-sinc",
+        "kaiser",
+        "pitch-shift",
+        "resampling",
+        "freeze",
+        "read-guard"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-GrainScatter"
+      ],
+      "promoted_from": "plugins/O-GrainScatter/.planning/improvements/band-limited-reader/RESEARCH.md@0c90353905f2"
     },
     {
       "path": "research/bass-synthesis.md",
@@ -1442,6 +1547,45 @@
       "stale_reason": "None of the seven concepts was built as of 2026-11-18."
     },
     {
+      "path": "research/generative-spatial-trajectories.md",
+      "title": "Generative spatial trajectories: grid-evaluated motion paths for a panned source",
+      "created": "2026-11-19",
+      "last_verified": "2026-11-19",
+      "juce_version": "8.0.15",
+      "summary": "Generate source trajectories as an offset evaluated at each boundary of a 64-sample control grid keyed to the absolute sample counter, the phase a pure function of the sample count or the host PPQ and never integrated per call; as built, six paths render bit-identically at 64, 256, 1024 and ragged block sizes, and a bounce from a grid-aligned song position matches a bounce from zero within 1e-6 m.",
+      "domain": "spatial-audio",
+      "type": "algorithm",
+      "keywords": [
+        "spatial-audio",
+        "trajectories",
+        "motion-paths",
+        "source-motion",
+        "control-grid",
+        "block-size-invariance",
+        "sample-accurate-modulation",
+        "tempo-sync",
+        "ppq",
+        "transport",
+        "perlin-noise",
+        "deterministic-render",
+        "dbap",
+        "display-trace"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Octagon",
+        "O-Orbit"
+      ],
+      "promoted_from": "plugins/O-Octagon/.planning/improvements/motion-engine/RESEARCH.md@0c90353905f2"
+    },
+    {
       "path": "research/glitch-effects/degradation-dsp-deep-dive.md",
       "title": "Digital Audio Degradation Effects — Deep Technical Dive",
       "created": "2026-08-14",
@@ -1578,6 +1722,48 @@
       "plugins": [
         "O-Formant"
       ]
+    },
+    {
+      "path": "research/grain-engine-module-as-built.md",
+      "title": "grain-engine module as built: counter RNG, fractional scheduler, fade-on-steal pool, window tables",
+      "created": "2026-11-19",
+      "last_verified": "2026-11-19",
+      "juce_version": "8.0.15",
+      "summary": "Every random value a grain gets is a pure function of (seed, onset index, slot), and onsets are counted per sample with their fractions kept, so a grain stream is bit-identical at every host block size; as built, eight plugins link the shared module and the scheduler test holds bit-identity at blocks 1 to 16384.",
+      "domain": "dsp",
+      "type": "reference",
+      "keywords": [
+        "granular",
+        "grain-engine",
+        "shared-module",
+        "counter-rng",
+        "scheduler",
+        "fractional-onset",
+        "block-size-invariance",
+        "voice-pool",
+        "fade-on-steal",
+        "window-table",
+        "adoption"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Freeze",
+        "O-GrainScatter",
+        "O-Granulator",
+        "O-GranulatorInstrument",
+        "O-Polystutter",
+        "O-ReverseDelay",
+        "O-TextureForge",
+        "O-simpleGrain"
+      ],
+      "promoted_from": "modules/synthesis/grain-engine/README.md@0c90353905f2"
     },
     {
       "path": "research/granular-synthesis-2026-update.md",
@@ -2432,6 +2618,49 @@
       "status": "current"
     },
     {
+      "path": "research/polyphonic-granular-instrument-design.md",
+      "title": "Polyphonic granular design: a live-input engine and a sample-based instrument, as built",
+      "created": "2026-11-19",
+      "last_verified": "2026-11-19",
+      "juce_version": "8.0.15",
+      "summary": "Run the granular engine on an absolute 32-sample grid that writes the source before any grain reads it, latch every grain at spawn and key every draw on a counter, never a voice slot or host block; as built the live-input engine costs 17.03 % of one core and the 16-voice sample-based instrument 30.74 %, both bit-identical across host block sizes.",
+      "domain": "dsp",
+      "type": "research-synthesis",
+      "keywords": [
+        "granular",
+        "polyphonic-granular",
+        "live-input-granular",
+        "sample-based-granular",
+        "grain-scheduling",
+        "voice-allocation",
+        "voice-stealing",
+        "band-limited-read",
+        "mip-ring",
+        "integer-thinning",
+        "output-law",
+        "partial-coherence",
+        "freeze",
+        "feedback-loop",
+        "tape-feedback",
+        "level-hold",
+        "per-grain-fx",
+        "block-size-invariance"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Granulator",
+        "O-GranulatorInstrument"
+      ],
+      "promoted_from": "plugins/O-Granulator/.planning/research/ARCHITECTURE.md@0c90353905f2"
+    },
+    {
       "path": "research/reed-physical-modeling-dsp.md",
       "title": "O-Reed: Reed Instrument Physical Modeling DSP Research",
       "created": "2026-04-04",
@@ -2709,6 +2938,42 @@
         "O-Orbit",
         "O-Octagon"
       ]
+    },
+    {
+      "path": "research/spectral-diffusion-freeze.md",
+      "title": "Spectral diffusion freeze: averaged magnitudes and phase diffusion",
+      "created": "2026-11-19",
+      "last_verified": "2026-11-19",
+      "juce_version": "8.0.15",
+      "summary": "Freeze an STFT spectrum by RMS-averaging the newest N frames' magnitudes and advancing every bin's phase by its estimated frequency plus a hop-keyed random step of up to diffusion x pi; as built, a half-compensating makeup (+3.67 dB at full diffusion) keeps a chord and pink noise within 2.4 dB of their undiffused level across the whole diffusion range (8192-point frames, 4x overlap).",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "spectral-freeze",
+        "stft",
+        "phase-vocoder",
+        "diffusion",
+        "phase-locking",
+        "identity-phase-locking",
+        "magnitude-averaging",
+        "ornstein-uhlenbeck",
+        "counter-rng",
+        "block-size-invariance",
+        "determinism",
+        "freeze"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Freeze"
+      ],
+      "promoted_from": "plugins/O-Freeze/.planning/improvements/spectral-diffusion-freeze/RESEARCH.md@0c90353905f2"
     },
     {
       "path": "research/spectral-sequencer-research.md",
