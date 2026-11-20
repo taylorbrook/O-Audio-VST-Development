@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 30
 current_phase_name: Promoted Plugin Research
 status: executing
-stopped_at: Completed 30-09-PLAN.md
-last_updated: "2026-11-20T05:49:33.984Z"
+stopped_at: Completed 30-10-PLAN.md
+last_updated: "2026-11-20T05:57:33.776Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 30 execution started
-state_head: cd60d7ebbd2c966a089b93ea16bcead92c570c78
+state_head: fc7c864dc7bfdda50a80564af97fb78c9a600680
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 66
-  completed_plans: 63
+  completed_plans: 64
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 30 (Promoted Plugin Research) — EXECUTING
-Plan: 10 of 12
+Plan: 11 of 12
 Status: Ready to execute
 Last activity: 2026-11-19 — Phase 30 execution started
 
@@ -163,6 +163,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 30 P06 | 8min | 3 tasks | 1 files |
 | Phase 30 P08 | 20min | 2 tasks | 1 files |
 | Phase 30 P09 | 23min | 2 tasks | 1 files |
+| Phase 30 P10 | 15min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -342,6 +343,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 30]: PROM-07 live-input digest: six ARCHITECTURE values the build replaced appear only as pre-build superseded rows naming their replacement; gain_rand is -24 dB cut-only from shipped source, not 12 dB
 - [Phase 30]: PROM-07 instrument digest: six ARCHITECTURE values the build replaced appear only as pre-build superseded rows; per-voice headroom +0.02 dB from shipped source, not -6 dB
 - [Phase 30]: PROM-07 instrument digest: shipped source at PIN already carries stage-4 changes (record-head level-hold makeup, 150-entry destination table); recorded as at-PIN facts and flagged for 30-10
+- [Phase 30]: PROM-07 polish digest: parent stage-4 DSP change is the AGC restage (normalised follower, sat 0 bitwise), inherited by the instrument through its forked FeedbackChain; instrument stage 4 = R1 per-stream feedback with Post/Pre tanks and 150 destinations, R2 level-hold makeup (cap +40 dB x kappa, 0.7 peak limit, +9 dB ceiling) with a 6 dB / 50 ms stop-writing latch
+- [Phase 30]: PROM-07 polish digest: 7 replaced pre-build values recorded only as pre-build superseded rows; no stage-3 file opened; both plugins installed, not published (1.2.0, 1.3.2, no tag)
 
 ### Pending Todos
 
@@ -454,8 +457,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T05:49:33.671Z
-Stopped at: Completed 30-09-PLAN.md
+Last session: 2026-11-20T05:57:33.455Z
+Stopped at: Completed 30-10-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
