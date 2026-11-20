@@ -25,7 +25,7 @@ lastUpdated: 2026-11-19
 | FUNC-04 | One-shot playback; note-off ignored | must | complete | stage-2 |
 | FUNC-05 | Pad samples + settings persist in plugin state and restore on reopen | must | pending | stage-2 |
 | FUNC-06 | Restore with absent/corrupt embedded sample data and no original file marks the pad Missing (silent, no crash) | must | pending | stage-2 |
-| FUNC-07 | Choke groups (Off / 1–4) | should | pending | stage-2 |
+| FUNC-07 | Choke groups (Off / 1–4) | should | complete | stage-2 |
 
 ### DSP (DSP)
 
@@ -33,9 +33,9 @@ lastUpdated: 2026-11-19
 |----|-------------|----------|--------|-------------|
 | DSP-01 | Per-pad Start offset (0–100% of sample length) | must | complete | stage-2 |
 | DSP-02 | Per-pad Tune ±24 st via interpolated resampling | must | complete | stage-2 |
-| DSP-03 | Per-pad AD amp envelope (Attack 0–100 ms, Decay 10 ms–5 s / Full) | must | pending | stage-2 |
+| DSP-03 | Per-pad AD amp envelope (Attack 0–100 ms, Decay 10 ms–5 s / Full) | must | complete | stage-2 |
 | DSP-04 | Per-pad Level, Pan, Velocity Sensitivity | must | complete | stage-2 |
-| DSP-05 | Per-pad SVF filter (Off/LP/HP, cutoff, resonance) | should | pending | stage-2 |
+| DSP-05 | Per-pad SVF filter (Off/LP/HP, cutoff, resonance) | should | complete | stage-2 |
 | DSP-06 | Per-pad Reverse playback | should | complete | stage-2 |
 
 ### UI (UI)
@@ -66,8 +66,8 @@ lastUpdated: 2026-11-19
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| QUAL-01 | No audio artifacts at normal parameter ranges | must | pending | stage-2 |
-| QUAL-02 | Click-free retrigger and choke (~2–5 ms fade) | should | pending | stage-2 |
+| QUAL-01 | No audio artifacts at normal parameter ranges | must | complete | stage-2 |
+| QUAL-02 | Click-free retrigger and choke (~2–5 ms fade) | should | complete | stage-2 |
 
 ## Acceptance Criteria Details
 
@@ -102,8 +102,8 @@ lastUpdated: 2026-11-19
 - [x] +12 st doubles playback rate (halves length); −12 st halves it
 
 ### DSP-03: AD envelope
-- [ ] Decay 100 ms makes output −60 dB (or silent) by ~100 ms past the attack
-- [ ] Decay "Full" plays the whole sample
+- [x] Decay 100 ms makes output −60 dB (or silent) by ~100 ms past the attack — H13 (2.2 verify 2026-11-20)
+- [x] Decay "Full" plays the whole sample — H13 bit-identical
 
 ### DSP-04: Level / Pan / Vel Sens
 - [x] Vel Sens 0% gives identical level at vel 1 and 127
@@ -126,7 +126,7 @@ lastUpdated: 2026-11-19
 - [ ] `auval -v aumu <subtype> <mfr>` SUCCEEDED
 
 ### QUAL-01: No artifacts
-- [ ] Full-range sweeps of all per-pad params produce no NaN/inf, clicks, or denormal spikes
+- [x] Full-range sweeps of all per-pad params produce no NaN/inf, clicks, or denormal spikes — H20 (3 rates, FTZ off, NaN/inf injection) + H19 click gate (2.2 verify 2026-11-20)
 
 ---
 

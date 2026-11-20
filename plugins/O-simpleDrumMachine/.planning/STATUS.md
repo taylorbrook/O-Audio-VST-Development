@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_2_execute_complete
-gsd_phase: execute_complete
+status: stage_2_2_verified
+gsd_phase: verify_complete
 last_updated: 2026-11-20
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_verify_stage_2_2
+next_action: plugin_discuss_stage_2_3
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.2 execute complete; next 2.2 verify
+Stage: 2 of 4 (DSP) — phase 2.2 verified; next 2.3 discuss
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -67,6 +67,13 @@ Progress: [####................] 20%
 - Beatmaker decay01 = 1/e time constant (−72 trim at 8.3τ) → tool needs per-pad max length + raised-cosine fade; lean-808 starting table in Q1
 - Prototype kit 13.8 s → 1.09 MB FLAC (fits 1.2 MB target; cymbals/open hat dominate)
 - OPEN for plan: F4 mip `ceil` rule darkens any Tune > 0 (~10 kHz at +1 st) — proposed floor + 4 quarter-octave kernels; F5 MidiMessageCollector (lock + wall-clock retiming) vs AbstractFifo
+
+## Stage 2.2 (Shaping, retrigger, choke) — verified 2026-11-20
+
+- VERIFICATION: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/VERIFICATION-2.2.md` — ✅ VERIFIED
+- Re-run at 537782f3: render-harness 27/27 (deterministic vs execute), state-check 8/8, pluginval L10 VST3 + AU, auval
+- Complete: DSP-03, DSP-05, FUNC-07, QUAL-01, QUAL-02. PERF-01 pending (loads → 2.3)
+- Human (non-blocking): audition ear check (`tests/render-harness/out/audition-2.2.wav`), P14 CC 123 after host idle
 
 ## Next Steps
 
