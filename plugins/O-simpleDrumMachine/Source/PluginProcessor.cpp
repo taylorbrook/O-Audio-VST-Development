@@ -385,8 +385,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout OSimpleDrumMachineAudioProce
 OSimpleDrumMachineAudioProcessor::OSimpleDrumMachineAudioProcessor()
     : AudioProcessor (BusesProperties()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      engine (formatManager, readerKernels),
       apvts (*this, nullptr, juce::Identifier (kStateType), createParameterLayout())
 {
+    // WAV / AIFF / FLAC (+ Ogg, CoreAudio formats on mac). The reader
+    // kernels (D1) were built by readerKernels' constructor above; the
+    // factory kit is decoded on the first prepareToPlay (needs the host rate).
+    formatManager.registerBasicFormats();
+
     // Cache every raw value once, built from the same suffix table as the layout.
     masterRaw = apvts.getRawParameterValue (ParamIDs::masterLevel);
     jassert (masterRaw != nullptr);
@@ -412,12 +418,19 @@ OSimpleDrumMachineAudioProcessor::~OSimpleDrumMachineAudioProcessor() = default;
 //==============================================================================
 void OSimpleDrumMachineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    juce::ignoreUnused (sampleRate, samplesPerBlock);
     setLatencySamples (0);    // JUCE 8: getLatencySamples() is non-virtual; set it here
+
+    // Synchronous (message thread per the JUCE contract): sizes the pad
+    // buses, stops voices, and decodes the factory kit on the first call /
+    // rebuilds every pad when the rate changed (P5). The smoothers snap to
+    // the current params on the next block (P3).
+    engine.prepare (sampleRate, samplesPerBlock);
 }
 
 void OSimpleDrumMachineAudioProcessor::releaseResources()
 {
+    // Keep the samples: a host that re-prepares at the same rate must not
+    // pay for a rebuild.
 }
 
 bool OSimpleDrumMachineAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -428,13 +441,164 @@ bool OSimpleDrumMachineAudioProcessor::isBusesLayoutSupported (const BusesLayout
     return layouts.getMainInputChannelSet().isDisabled();
 }
 
+void OSimpleDrumMachineAudioProcessor::readEngineParams (osdm::DrumEngine::Params& params) const noexcept
+{
+    params.master = masterRaw->load (std::memory_order_relaxed);
+
+    for (int pad = 0; pad < ParamIDs::kNumPads; ++pad)
+    {
+        const auto& raw = padRaw[(size_t) pad];
+        auto& p = params.pads[(size_t) pad];
+
+        p.start   = raw[(size_t) ParamIDs::Start]->load (std::memory_order_relaxed);
+        p.tune    = raw[(size_t) ParamIDs::Tune]->load (std::memory_order_relaxed);
+        p.level   = raw[(size_t) ParamIDs::Level]->load (std::memory_order_relaxed);
+        p.pan     = raw[(size_t) ParamIDs::Pan]->load (std::memory_order_relaxed);
+        p.velSens = raw[(size_t) ParamIDs::VelSens]->load (std::memory_order_relaxed);
+        p.reverse = raw[(size_t) ParamIDs::Reverse]->load (std::memory_order_relaxed) > 0.5f;
+        // Attack / Decay / Filter / Choke are not wired until 2.2.
+    }
+}
+
+bool OSimpleDrumMachineAudioProcessor::enqueueUiTrigger (int pad, int velocity)
+{
+    if (pad < 0 || pad >= ParamIDs::kNumPads || velocity <= 0)
+        return false;
+
+    int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
+    uiFifo.prepareToWrite (1, start1, size1, start2, size2);
+
+    if (size1 + size2 < 1)
+        return false;                                       // full
+
+    auto& slot = uiQueue[(size_t) (size1 > 0 ? start1 : start2)];
+    slot.pad = (juce::int8) pad;
+    slot.velocity = (juce::uint8) juce::jmin (127, velocity);
+
+    uiFifo.finishedWrite (1);
+    return true;
+}
+
+void OSimpleDrumMachineAudioProcessor::drainUiTriggers() noexcept
+{
+    const int ready = uiFifo.getNumReady();
+    if (ready <= 0)
+        return;
+
+    int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
+    uiFifo.prepareToRead (ready, start1, size1, start2, size2);
+
+    for (int i = 0; i < size1; ++i)
+    {
+        const auto& t = uiQueue[(size_t) (start1 + i)];
+        engine.trigger ((int) t.pad, (int) t.velocity);
+    }
+
+    for (int i = 0; i < size2; ++i)
+    {
+        const auto& t = uiQueue[(size_t) (start2 + i)];
+        engine.trigger ((int) t.pad, (int) t.velocity);
+    }
+
+    uiFifo.finishedRead (size1 + size2);
+}
+
+void OSimpleDrumMachineAudioProcessor::handleMidiEvent (const juce::uint8* data, int numBytes) noexcept
+{
+    // Raw bytes, no juce::MidiMessage (a sysex MidiMessage can heap-allocate).
+    if (data == nullptr || numBytes < 3)
+        return;
+
+    const int status = data[0] & 0xf0;
+
+    if (status == 0x90)
+    {
+        // Note-on with velocity > 0 only. Velocity 0 = note-off: ignored
+        // (one-shot, FUNC-04), as are note-offs and notes outside 36..51.
+        const int note = data[1] & 0x7f;
+        const int velocity = data[2] & 0x7f;
+        const int pad = note - ParamIDs::kFirstNote;
+
+        if (velocity > 0 && pad >= 0 && pad < ParamIDs::kNumPads)
+            engine.trigger (pad, velocity);
+    }
+    else if (status == 0xb0)
+    {
+        const int controller = data[1] & 0x7f;
+        if (controller == 120 || controller == 123)         // All Sound Off / All Notes Off
+            engine.allStop();
+    }
+}
+
 void OSimpleDrumMachineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
-    juce::ignoreUnused (midiMessages);
 
-    // Stage 1 is silent: never leave host data (or garbage) in the output.
+    // Never leave host data (or garbage) in the output; the engine sums
+    // into a zeroed buffer.
     buffer.clear();
+
+    const int numSamples = buffer.getNumSamples();
+    const int numChannels = buffer.getNumChannels();
+    const int maxBlock = engine.getMaximumBlockSize();
+
+    if (numChannels < 1 || maxBlock <= 0)
+        return;                                             // not prepared
+
+    float* outL = buffer.getWritePointer (0);
+    float* outR = numChannels > 1 ? buffer.getWritePointer (1) : nullptr;
+
+    osdm::DrumEngine::Params params;
+    auto it = midiMessages.cbegin();
+    const auto end = midiMessages.cend();
+
+    int cursor = 0;
+    bool firstSlice = true;
+
+    // Sample-accurate sub-slicing. Slice boundary =
+    // min (next event, cursor + maxBlock) (P6: a host block larger than the
+    // prepared size never overruns the pad buses).
+    do
+    {
+        // Params are read once per sub-slice, before that slice's events
+        // (triggers latch them).
+        readEngineParams (params);
+        engine.setParams (params);
+
+        // D2: UI triggers fire at offset 0, before host events.
+        if (firstSlice)
+        {
+            drainUiTriggers();
+            firstSlice = false;
+        }
+
+        for (; it != end; ++it)
+        {
+            const auto meta = *it;
+            if (juce::jmax (0, meta.samplePosition) > cursor)
+                break;
+
+            handleMidiEvent (meta.data, meta.numBytes);
+        }
+
+        int sliceEnd = numSamples;
+        if (it != end)
+            sliceEnd = juce::jmin (sliceEnd, (*it).samplePosition);
+        sliceEnd = juce::jmin (sliceEnd, cursor + maxBlock);
+
+        if (sliceEnd > cursor)
+        {
+            engine.render (outL + cursor, outR != nullptr ? outR + cursor : nullptr, sliceEnd - cursor);
+            cursor = sliceEnd;
+        }
+        else
+        {
+            break;                                          // numSamples == 0, or events past the block end
+        }
+    }
+    while (cursor < numSamples);
+
+    // Extra output channels (none on the supported stereo layout) stay clear.
 }
 
 //==============================================================================

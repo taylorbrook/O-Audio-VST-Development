@@ -24,11 +24,14 @@
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Stage 1 (Foundation): a SILENT instrument shell. MIDI in, stereo out,
-    latency 0, tail 5 s. All 193 parameters (parameter-spec.md, locked) and
-    the final binary state format ('OSDM' + uint32 version + ValueTree with
-    Pads / Samples / UI children). No DSP: processBlock clears its buffer.
-    Stage 2.x adds the sample engine; Stage 3.1 adds the native functions.
+    Stage 1 (Foundation): instrument shell. MIDI in, stereo out, latency 0,
+    tail 5 s. All 193 parameters (parameter-spec.md, locked) and the final
+    binary state format ('OSDM' + uint32 version + ValueTree with
+    Pads / Samples / UI children).
+    Stage 2.1: the sample engine core (osdm::DrumEngine) plays the factory
+    kit from MIDI notes 36..51 with Start / Tune / Reverse / Level / Pan /
+    Vel Sens and Master. UI pad clicks arrive through a lock-free SPSC FIFO
+    (PLAN-2.1 D2). Stage 3.1 adds the native functions.
 
     Rules carried from the spec:
       - No parameter listeners. No parameter writes another parameter.
@@ -42,7 +45,12 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include "ParamIDs.h"
+#include "dsp/DrumEngine.h"
+#include "dsp/SampleData.h"
+#include "dsp/SincTables.h"
 
 #include <array>
 #include <atomic>
@@ -117,6 +125,37 @@ public:
     // True when every cached raw-parameter pointer resolved (harness check).
     bool isRawCacheComplete() const noexcept;
 
+    //==========================================================================
+    // Stage 2.1 engine seams (3.1 editor + tests/render-harness).
+
+    /** UI pad click (D2). Message thread only (single producer). Queued
+        into a lock-free SPSC FIFO and fired at offset 0 of the next block,
+        before host MIDI. pad 0..15, velocity 1..127. Returns false when the
+        FIFO is full or the arguments are out of range. */
+    bool enqueueUiTrigger (int pad, int velocity);
+
+    /** Per-pad activity counter (relaxed atomic, bumped on every note-on). */
+    juce::uint32 getTriggerCount (int pad) const noexcept { return engine.getTriggerCount (pad); }
+    std::array<std::atomic<juce::uint32>, ParamIDs::kNumPads>& triggerCounts() noexcept { return engine.triggerCount; }
+
+    /** The engine itself (harness: loadPadFromMemory, getPadSample,
+        getRebuildCount, getNumActiveVoices). */
+    osdm::DrumEngine& getEngine() noexcept { return engine; }
+    const osdm::DrumEngine& getEngine() const noexcept { return engine; }
+
+    /** Synchronous pad load from encoded bytes (P10 seam). Message thread. */
+    bool loadPadFromMemory (int pad, const void* data, size_t size)
+    {
+        return engine.loadPadFromMemory (pad, data, size);
+    }
+
+    /** The pad's published sample (L0 = levelData (0), len0; mips 1..2). */
+    const osdm::SampleData* getPadSample (int pad) const noexcept { return engine.getPadSample (pad); }
+
+    juce::AudioFormatManager& getFormatManager() noexcept { return formatManager; }
+
+    static constexpr int kUiFifoSize = 256;
+
     // Custom state tags (shared with the state-check harness).
     static constexpr const char* kPadsTag        = "Pads";
     static constexpr const char* kPadTag         = "Pad";
@@ -132,6 +171,27 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+    // Audio thread helpers (no allocation, no locks).
+    void readEngineParams (osdm::DrumEngine::Params& params) const noexcept;
+    void drainUiTriggers() noexcept;
+    void handleMidiEvent (const juce::uint8* data, int numBytes) noexcept;
+
+    // DSP (declared before the APVTS; the engine references the two above it).
+    juce::AudioFormatManager formatManager;
+    osdm::ReaderKernels readerKernels;          // built once, in construction (T7)
+    osdm::DrumEngine engine;
+
+    // D2: UI trigger FIFO (single producer = message thread, single
+    // consumer = audio thread).
+    struct UiTrigger
+    {
+        juce::int8  pad = 0;
+        juce::uint8 velocity = 0;
+    };
+
+    juce::AbstractFifo uiFifo { kUiFifoSize };
+    std::array<UiTrigger, (size_t) kUiFifoSize> uiQueue {};
 
     juce::AudioProcessorValueTreeState apvts;
 

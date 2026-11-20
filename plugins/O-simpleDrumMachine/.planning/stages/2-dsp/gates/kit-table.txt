@@ -1,0 +1,26 @@
+
+ pad note  slug          voice      natural s   final s capped     bytes
+ --- ----  ------------- --------- ---------- --------- ------ ---------
+   0   36  kick          Kick           2.469     1.200    yes     24242
+   1   37  sidestick     Rim            0.094     0.094             4725
+   2   38  snare         Snare          1.249     0.600    yes     61127
+   3   39  clap          Clap           1.374     0.600    yes     66069
+   4   40  snare2        Snare          0.855     0.450    yes     47620
+   5   41  lowfloortom   Tom            1.488     0.800    yes     16813
+   6   42  closedhat     HatClosed      0.323     0.323            34601
+   7   43  highfloortom  Tom            1.489     0.800    yes     16256
+   8   44  pedalhat      HatClosed      0.219     0.219            23425
+   9   45  lowtom        Tom            1.486     0.800    yes     18909
+  10   46  openhat       HatOpen        3.435     1.000    yes    128797
+  11   47  lowmidtom     Tom            1.488     0.800    yes     18385
+  12   48  himidtom      Tom            1.487     0.800    yes     19904
+  13   49  crash         Cymbal         4.836     2.500    yes    273377
+  14   50  hightom       Tom            1.487     0.800    yes     22576
+  15   51  ride          Cymbal         3.144     2.000    yes    209737
+
+ total length 13.786 s, 986563 bytes (0.987 MB)
+ target 1.2 MB: within (82.2%)   cap 1.5 MB: PASS
+
+wrote 16 FLACs to /Users/taylorbrook/Dev/VST-development/plugins/O-simpleDrumMachine/Source/samples/factory
+wrote /Users/taylorbrook/Dev/VST-development/plugins/O-simpleDrumMachine/Source/samples/factory-kit.json
+inspect:  open "/Users/taylorbrook/Dev/VST-development/plugins/O-simpleDrumMachine/Source/samples/factory"

@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
-stage: 1
-status: stage_1_complete_verified
-gsd_phase: verify_complete
+stage: 2
+status: stage_2_1_execute_complete
+gsd_phase: execute_complete
 last_updated: 2026-11-19
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_discuss_stage_2
+next_action: plugin_verify_stage_2_1
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 1 of 4 (Foundation) — verified
+Stage: 2 of 4 (DSP) — phase 2.1 execute complete
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -60,6 +60,13 @@ Progress: [####................] 20%
 - webview-drop-streaming CMake + JS needed in Stage 1 (page imports it); webview-relay-manager not recommended
 - Placeholder file for `_Samples` binary-data target; plain `cmake -S . -B build` reconfigure
 - OPEN: UI child keys — spec uses `selectedPad` + `uiLanguage` (tips in localStorage) vs CONTEXT `tipsEnabled`/`language`; recommendation follows spec, needs user OK
+
+## Stage 2.1 (DSP core + factory kit) — research complete 2026-11-19
+
+- RESEARCH: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/RESEARCH-2.1.md`
+- Beatmaker decay01 = 1/e time constant (−72 trim at 8.3τ) → tool needs per-pad max length + raised-cosine fade; lean-808 starting table in Q1
+- Prototype kit 13.8 s → 1.09 MB FLAC (fits 1.2 MB target; cymbals/open hat dominate)
+- OPEN for plan: F4 mip `ceil` rule darkens any Tune > 0 (~10 kHz at +1 st) — proposed floor + 4 quarter-octave kernels; F5 MidiMessageCollector (lock + wall-clock retiming) vs AbstractFifo
 
 ## Next Steps
 
@@ -111,3 +118,22 @@ Progress: [####................] 20%
 - Independent re-run (`gates/verify/`): state-check 8/8, pluginval L10 VST3 + AU SUCCESS, auval SUCCEEDED, check-i18n PASS
 - COMPAT-01 complete. Human item open (non-blocking): Standalone Web Inspector console
 - Next: Stage 2.1 (DSP — factory kit + voice engine)
+
+## Stage 2.1 (DSP — engine core + factory kit) — discuss complete 2026-11-19
+
+- CONTEXT: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/CONTEXT-2.1.md`
+- Factory kit: **lean 808** voicing; build new tool-only RimVoice + CymbalVoice (crash/ride); **listen checkpoint**: execute pauses for the user's ear check before committing the FLACs (one tweak round)
+- Engine per ARCHITECTURE 1–5; CC 120/123 is a hard-stop stub until 2.2; simple retire list until 2.3
+
+## Stage 2.1 (DSP — engine core + factory kit) — plan complete 2026-11-19
+
+- PLAN: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/PLAN-2.1.md` (13 tasks, 5 waves; listen checkpoint T6 blocks W4)
+- RESOLVED (user): F4 → mip `floor` + 4 quarter-octave kernels (amends ARCHITECTURE D3); F5 → AbstractFifo SPSC UI trigger queue (amends §1). Recorded in CONTEXT-2.1.md by T2; ARCHITECTURE.md not edited.
+- Kit tool opt-in (`OSDM_BUILD_KIT_TOOL`, built in a scratch dir); placeholder sine kit unblocks engine work during the ear check, never committed
+
+## Stage 2.1 (DSP — engine core + factory kit) — execute complete 2026-11-19
+
+- SUMMARY: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/SUMMARY-2.1.md`
+- Lean-808 kit approved by the user at the listen checkpoint (no tweaks): 16 FLACs, 0.987 MB
+- Gates (`stages/2-dsp/gates/`): render-harness 14/14, state-check 8/8 (P6 → render-sanity), pluginval L10 VST3 + AU SUCCESS (VST3 1.19 s vs 0.90 s baseline), auval SUCCEEDED, check-i18n PASS; 0 audio-thread allocations
+- Installed (dev). Next: `/plugin-verify O-simpleDrumMachine 2-dsp`

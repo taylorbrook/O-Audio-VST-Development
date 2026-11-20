@@ -59,9 +59,8 @@
                             PARAM value -> that parameter's default.
       P5  shell-identity    MIDI in, 0 in / 2 out, latency 0, tail 5.0;
                             mono-out, 5.1-out and stereo-in layouts rejected.
-      P6  silent-render     48 k / 512 prepare, 50 blocks of random size
-                            1..2048 with note-ons 36..51 -> every sample is
-                            exactly 0 and finite.
+      P6  render-sanity     48 k / 512 prepare: idle block clears to exact 0;
+                            50 random-size blocks of dense note-ons stay finite, bounded, audible.
 
     One line per probe: "PASS Pn <name>" or "FAIL Pn <name>: <detail>",
     then a tally. Exit 0 only if every probe passes. Explicit checks only;
@@ -1201,10 +1200,33 @@ namespace
     //==========================================================================
     bool probeP6 (juce::String& detail)
     {
+        // Stage 2.1: the shell is no longer silent. P6 now asserts render
+        // sanity: (a) idle with no MIDI -> output cleared to exact zero even
+        // when the host hands in garbage; (b) dense random note-ons over random
+        // block sizes -> every sample finite and bounded (16 pads at -1 dBFS,
+        // constant-power pan <= +3 dB -> |x| < 32), and the kit actually sounds.
         juce::StringArray problems;
         auto proc = makePrepared();
         juce::Random rng (4242);
 
+        {
+            juce::AudioBuffer<float> buf (2, 512);
+            for (int ch = 0; ch < buf.getNumChannels(); ++ch)
+                juce::FloatVectorOperations::fill (buf.getWritePointer (ch), 1.0f, 512);
+            juce::MidiBuffer none;
+            proc->processBlock (buf, none);
+            for (int ch = 0; ch < buf.getNumChannels(); ++ch)
+                for (int i = 0; i < 512; ++i)
+                    if (! juce::exactlyEqual (buf.getSample (ch, i), 0.0f))
+                    {
+                        problems.add ("idle block ch " + juce::String (ch) + " sample " + juce::String (i)
+                                      + " = " + juce::String (buf.getSample (ch, i), 9) + " (want exact 0)");
+                        ch = buf.getNumChannels();
+                        break;
+                    }
+        }
+
+        float overallPeak = 0.0f;
         for (int block = 0; block < 50; ++block)
         {
             const int numSamples = 1 + rng.nextInt (2048);
@@ -1224,17 +1246,22 @@ namespace
                 const float* d = buf.getReadPointer (ch);
                 for (int i = 0; i < numSamples; ++i)
                 {
-                    if (! std::isfinite (d[i]) || ! juce::exactlyEqual (d[i], 0.0f))
+                    if (! std::isfinite (d[i]) || std::abs (d[i]) >= 32.0f)
                     {
                         problems.add ("block " + juce::String (block) + " (" + juce::String (numSamples)
                                       + " samples) ch " + juce::String (ch) + " sample " + juce::String (i)
-                                      + " = " + juce::String (d[i], 9));
+                                      + " = " + juce::String (d[i], 9) + " (non-finite or |x| >= 32)");
                         ch = buf.getNumChannels();
                         break;
                     }
+                    overallPeak = juce::jmax (overallPeak, std::abs (d[i]));
                 }
             }
         }
+
+        if (overallPeak < 0.01f)
+            problems.add ("dense triggering stayed below -40 dBFS (peak " + juce::String (overallPeak, 6)
+                          + "): factory kit not sounding");
 
         // A zero-sample block must return cleanly.
         {
@@ -1276,7 +1303,7 @@ int main()
         { "P3",  "two-reopen",       probeP3  },
         { "P4",  "hostile-blobs",    probeP4  },
         { "P5",  "shell-identity",   probeP5  },
-        { "P6",  "silent-render",    probeP6  },
+        { "P6",  "render-sanity",    probeP6  },
     };
 
     int passed = 0;

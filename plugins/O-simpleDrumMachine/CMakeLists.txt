@@ -16,6 +16,19 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # JUCE reads (never PLUGIN_VERSION).
 set(OSIMPLEDRUMMACHINE_VERSION 0.1.0)
 
+# Offline factory-kit render tool (Stage 2.1 D8). Dev only, OFF by default, so
+# neither CI nor the plugin build ever sees O-simpleBeatmaker sources. Build it
+# in its OWN build dir, never the shared build/. When ON, this directory adds
+# the tool and RETURNS before the plugin target: the tool exists to create the
+# FLACs that the _Samples target below lists, so the plugin must not be
+# configured in the same tree (a missing FLAC fails the configure). The tool
+# can also be configured standalone: tools/render-factory-kit/CMakeLists.txt.
+option(OSDM_BUILD_KIT_TOOL "Build the offline factory-kit render tool (dev only)" OFF)
+if(OSDM_BUILD_KIT_TOOL)
+    add_subdirectory(tools/render-factory-kit)
+    return()
+endif()
+
 juce_add_plugin(O-simpleDrumMachine
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
@@ -42,6 +55,14 @@ target_sources(O-simpleDrumMachine
         Source/StateCodec.cpp
         Source/StateCodec.h
         Source/ParamIDs.h
+        # Stage 2.1 engine (ouaricon_add_processor_console picks up every .cpp
+        # here except PluginEditor, so the test consoles compile them too).
+        Source/dsp/SincTables.cpp
+        Source/dsp/SincTables.h
+        Source/dsp/SampleData.cpp
+        Source/dsp/SampleData.h
+        Source/dsp/DrumEngine.cpp
+        Source/dsp/DrumEngine.h
 )
 
 # Include paths
@@ -108,15 +129,35 @@ target_link_libraries(O-simpleDrumMachine
 juce_generate_juce_header(O-simpleDrumMachine)
 
 # Factory kit binary data. MUST come AFTER juce_generate_juce_header.
-# Stage 1 placeholder (D8): juce_add_binary_data refuses an empty SOURCES list
-# (configure FATAL_ERROR), so factory-kit.json holds {"version":1,"pads":[]}
-# and is not read by code yet. Stage 2.1 APPENDS the rendered FLACs
-# (Source/samples/factory/<slug>.flac); never touch NAMESPACE / HEADER_NAME.
+# Stage 2.1: the lean-808 kit rendered offline by tools/render-factory-kit
+# (48 k mono 24-bit FLAC, committed — the plugin never builds Beatmaker).
+# factory-kit.json documents the render (voice, params, seed, lengths, bytes;
+# "placeholder": true marks the D9 sine stand-ins, which are never committed).
+# Symbols are <slug>_flac; IDs are factory:v1/<slug> (kFactoryKit in
+# PluginProcessor.cpp). GM order, pad 0 = note 36. Never touch NAMESPACE /
+# HEADER_NAME: UIBinaryData is the other namespace.
 juce_add_binary_data(O-simpleDrumMachine_Samples
     NAMESPACE BinaryData
     HEADER_NAME BinaryData.h
     SOURCES
-        Source/samples/factory-kit.json)
+        Source/samples/factory-kit.json
+        Source/samples/factory/kick.flac            # 36
+        Source/samples/factory/sidestick.flac       # 37
+        Source/samples/factory/snare.flac           # 38
+        Source/samples/factory/clap.flac            # 39
+        Source/samples/factory/snare2.flac          # 40
+        Source/samples/factory/lowfloortom.flac     # 41
+        Source/samples/factory/closedhat.flac       # 42
+        Source/samples/factory/highfloortom.flac    # 43
+        Source/samples/factory/pedalhat.flac        # 44
+        Source/samples/factory/lowtom.flac          # 45
+        Source/samples/factory/openhat.flac         # 46
+        Source/samples/factory/lowmidtom.flac       # 47
+        Source/samples/factory/himidtom.flac        # 48
+        Source/samples/factory/crash.flac           # 49
+        Source/samples/factory/hightom.flac         # 50
+        Source/samples/factory/ride.flac            # 51
+)
 
 target_link_libraries(O-simpleDrumMachine PRIVATE O-simpleDrumMachine_Samples)
 
@@ -139,4 +180,9 @@ if(OUARICON_BUILD_TESTS AND APPLE)
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_processor_console(O-simpleDrumMachine ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/state-check/main.cpp state-check)
+    # Stage 2.1 DSP probes (H1-H12). ParamDump.cmake forwards every non-juce,
+    # non-UIResources plugin link, so O-simpleDrumMachine_Samples (the factory
+    # kit) is linked into both consoles.
+    ouaricon_add_processor_console(O-simpleDrumMachine ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/render-harness/main.cpp render-harness)
 endif()
