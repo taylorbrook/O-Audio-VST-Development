@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_1_verified
-gsd_phase: verify_complete
+status: stage_2_2_discuss_complete
+gsd_phase: discuss_complete
 last_updated: 2026-11-19
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_discuss_stage_2_2
+next_action: plugin_research_stage_2_2
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.1 verified; next 2.2 discuss
+Stage: 2 of 4 (DSP) — phase 2.2 discuss complete; next 2.2 research
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -145,3 +145,12 @@ Progress: [####................] 20%
 - Requirements complete: FUNC-01, FUNC-03, FUNC-04, DSP-01, DSP-02, DSP-04, DSP-06
 - Human (non-blocking): DAW listen pass; retrigger/choke still hard cuts until 2.2
 - Next: Phase 2.2 (AD envelope, 3 ms retrigger, choke + CC fades, SVF)
+
+## Stage 2.2 (DSP — shaping, retrigger, choke) — discuss complete 2026-11-19
+
+- CONTEXT: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/CONTEXT-2.2.md`
+- Engine per ARCHITECTURE §2/§4/§5; one `kFadeMs = 3.0` for retrigger, choke, and CC 120/123
+- RESOLVED (user): CC 123 = CC 120 = 3 ms fade-all (Stop means silence)
+- RESOLVED (user): audition WAV rendered, **no pause**; ear check is a non-blocking verify item
+- Wire the 2.1 `needsEndFade` flags; the SVF is not reset on choke (natural ring-out)
+- OPEN for research: Off bit-identity fast path, tap crossfade law at high Reso, Start>0 floor re-baselining 2.1 probes
