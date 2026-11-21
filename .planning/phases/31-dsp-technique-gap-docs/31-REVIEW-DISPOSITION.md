@@ -3,18 +3,38 @@ phase: 31
 review: 31-REVIEW.md
 titles: json
 findings:
+  - id: WR-01
+    severity: warning
+    disposition: open
+    title: "Sampler doc states the cap-15 and cap-14 steal outcomes as unconditional; both hold only in a worst case"
+  - id: WR-02
+    severity: warning
+    disposition: open
+    title: "A7 scope check reads the per-commit file list without checking `git show`'s exit status, so it still passes vacuously (residual of the WR-06 class)"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "Karplus–Strong As Built row puts the start of mode stacking at the clamp onset"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "CR-01 decoy injects all three GIT_* variables at once, so the original leak path is never reproduced and the decoy-HEAD check cannot fire"
+  - id: IN-03
+    severity: info
+    disposition: open
+    title: "A5 body-URL check sees only `http(s)://` URLs; a scheme-less DOI or a name-only citation still slips past the PD-10 cap"
+  - id: IN-04
+    severity: info
+    disposition: open
+    title: "Voice-allocation \"Where the fade lives\" calls the 2 ms tail \"the port's\" two paragraphs after saying it is not in the port"
+  - id: IN-05
+    severity: info
+    disposition: open
+    title: "Analog-EQ alternative still titled \"Transformer or valve stage models\" but now describes only the transformer, and repeats itself"
   - id: CR-01
     severity: critical
     disposition: fixed
     title: "Temp-repo git calls inherit GIT_DIR / GIT_INDEX_FILE and write into the caller's repository or index"
-  - id: WR-01
-    severity: warning
-    disposition: fixed
-    title: "Negative controls are vacuous or missing for at least nine predicates; the \"one NEGCTL per predicate\" claim is false"
-  - id: WR-02
-    severity: warning
-    disposition: fixed
-    title: "Additive doc misstates the maximum spectral tilt"
   - id: WR-03
     severity: warning
     disposition: fixed
@@ -31,52 +51,32 @@ findings:
     severity: warning
     disposition: fixed
     title: "A7 commit-scope check passes vacuously when `git log` fails in `--doc` mode"
-  - id: IN-01
-    severity: info
-    disposition: fixed
-    title: "Additive doc simplifies the stock steal order to \"stops the oldest voice\""
-  - id: IN-02
-    severity: info
-    disposition: fixed
-    title: "Sampler doc links the anti-alias one-pole to the SVF doc, which describes a different filter for that plugin"
-  - id: IN-03
-    severity: info
-    disposition: fixed
-    title: "Karplus–Strong modal clamp onset names Bb6 where the first clamped note is B6"
-  - id: IN-04
-    severity: info
-    disposition: open
-    title: "Smaller gate-script robustness gaps"
-  - id: IN-05
-    severity: info
-    disposition: open
-    title: "`python3 -I` hides a user-site PyYAML; the import failure exits 1, which the contract reserves for \"a FAIL\""
   - id: IN-06
     severity: info
     disposition: fixed
     title: "Cargo-culted pattern — `scratch()` round-trips each mutation through a temp file and guards nothing"
-open: 2
+open: 7
 total: 13
-recorded: 2026-11-21T14:26:22.947Z
+recorded: 2026-11-21T17:32:02.598Z
 ---
 
 # Phase 31: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | fixed | 31-18 ccb28622 |
-| WR-01 | warning | fixed | 31-18 cc7f10d3, ccaf06ef, 7a3cc1b2 |
-| WR-02 | warning | fixed | 31-17 9f7f0cf0 |
-| WR-03 | warning | fixed | 31-17 86ff69ff |
-| WR-04 | warning | fixed | 31-17 4d7065c4 |
-| WR-05 | warning | fixed | 31-17 4927ad9f; 31-18 cc7f10d3 |
-| WR-06 | warning | fixed | 31-18 cc7f10d3 |
-| IN-01 | info | fixed | 31-17 9f7f0cf0 |
-| IN-02 | info | fixed | 31-17 4d7065c4 |
-| IN-03 | info | fixed | 31-17 1283f817 |
-| IN-04 | info | open | 31-18 normalised line numbers in negctl; DECISION_RE scope and per-URL fetch date still open |
+| WR-01 | warning | open | - |
+| WR-02 | warning | open | - |
+| IN-01 | info | open | - |
+| IN-02 | info | open | - |
+| IN-03 | info | open | - |
+| IN-04 | info | open | - |
 | IN-05 | info | open | - |
-| IN-06 | info | fixed | 31-18 cc7f10d3 |
+| CR-01 | critical | fixed | 31-18 ccb28622 (not in the current review) |
+| WR-03 | warning | fixed | 31-17 86ff69ff (not in the current review) |
+| WR-04 | warning | fixed | 31-17 4d7065c4 (not in the current review) |
+| WR-05 | warning | fixed | 31-17 4927ad9f; 31-18 cc7f10d3 (not in the current review) |
+| WR-06 | warning | fixed | 31-18 cc7f10d3 (not in the current review) |
+| IN-06 | info | fixed | 31-18 cc7f10d3 (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
