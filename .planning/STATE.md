@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-11-PLAN.md
-last_updated: "2026-11-21T05:06:50.839Z"
+stopped_at: Completed 31-12-PLAN.md
+last_updated: "2026-11-21T13:10:39.286Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: 8b305ab510a971d59611718ee30db1d29f2b17e0
+state_head: 827558788860b4a3e5d9c809ee358c1fcdf2262a
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 78
+  completed_plans: 79
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 13 of 17
+Plan: 14 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -178,6 +178,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P09 | 45min | 3 tasks | 2 files |
 | Phase 31 P10 | ~60min | 3 tasks | 1 files |
 | Phase 31 P11 | ~30min | 3 tasks | 2 files |
+| Phase 31 P12 | 35 min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -398,6 +399,11 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: DSP-09 plugins = [O-Bowed, O-simplePhysicalModelSynth]; O-Lyrica dropped (dual-rail Lagrange waveguide, not a KS loop)
 - [Phase 31]: DSP-09: the Waveguide string-model choice has no engine at PIN; documented as not built (As Built Status not built)
 - [Phase 31]: DSP-09: O-Bowed sympathetic KS bank's fixed 0.995 loop pole (35 Hz) sets pitch (2.9-5.4 st flat) and ring time (1.5-290 ms); recorded for /improve, not fixed
+- [Phase 31]: 31-12: O-simpleSampler interpolation is a stateless 3rd-order 4-point float Lagrange with taps clamped to [0, len-1]; the double read position is cast to float per read, so fraction resolution is 1/8 sample past 2^20 samples (derived)
+- [Phase 31]: 31-12: O-simpleSampler Stretch grain position and increment are float, so grain pitch quantises (+5 cents per semitone from 2^16 samples, unison past 2^20; derived, routed to /improve)
+- [Phase 31]: 31-12: O-simpleSampler forward loop uses an offset-0 incoming head (sample-continuous wrap), but at default loop start the fade-in leg reads clamped first samples (derived, /improve)
+- [Phase 31]: 31-12: O-simpleSampler steal is the stock policy with an instant envelope reset and no fade; no gate reaches the 16-voice cap (input for 31-15)
+- [Phase 31]: 31-12: digest A's float one-sample threshold (2^24) is off by one octave; 2^23 is correct, flagged for 31-14
 
 ### Pending Todos
 
@@ -510,8 +516,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T05:06:50.537Z
-Stopped at: Completed 31-11-PLAN.md
+Last session: 2026-11-21T13:10:38.983Z
+Stopped at: Completed 31-12-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
