@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
-status: executing
-stopped_at: Completed 31-17-PLAN.md
-last_updated: "2026-11-21T17:08:48.382Z"
+status: verifying
+stopped_at: Completed 31-18-PLAN.md
+last_updated: "2026-11-21T17:21:03.905Z"
 last_activity: 2026-11-21
 last_activity_desc: Phase 31 execution started
-state_head: 1283f81791735728bb7a76c8d9882e5dd9c6133b
+state_head: 4351c8218f1002380ffb10a32ca2e2cae557702c
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 85
-  completed_plans: 84
+  completed_plans: 85
   percent: 63
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
 Plan: 19 of 19
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-21 — Phase 31 execution started
 
 Progress: [██████░░░░] 63% (v1.6: 4/8 phases)
@@ -184,6 +184,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P15 | 16min | 3 tasks | 2 files |
 | Phase 31 P16 | 14min | 3 tasks | 13 files |
 | Phase 31 P17 | 2min | 3 tasks | 5 files |
+| Phase 31 P18 | 11min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -421,6 +422,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-LINK-REQUESTS.md Part 2 carries plugin-local, planning-record and skill-reference contradictions beside research-doc ones so Phase 33 works from one list; plugin fixes route to /improve (31-16)
 - [Phase 31]: 31-17: WR-05 closed by dropping the inline transformer citation (mechanism-only background), not by swapping a Sources row; D-11 3-row bound kept
 - [Phase 31]: 31-17: doc corrections re-derived at PIN a938612e01d3, frontmatter left byte-identical (no re-stamp)
+- [Phase 31]: 31-18: every gate git call runs on clean_git_env() (GIT_* stripped); isolation asserted against a decoy repo each run
+- [Phase 31]: 31-18: negctl requires a targeted expect substring; tracked mutation sweep (79 mutants) proves every gate predicate is controlled
 
 ### Pending Todos
 
@@ -533,8 +536,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T17:08:48.058Z
-Stopped at: Completed 31-17-PLAN.md
+Last session: 2026-11-21T17:21:03.577Z
+Stopped at: Completed 31-18-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
