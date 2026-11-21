@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-10-PLAN.md
-last_updated: "2026-11-21T04:51:02.535Z"
+stopped_at: Completed 31-11-PLAN.md
+last_updated: "2026-11-21T05:06:50.839Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: a26660caaf92b1e9d0582f9ea9ea37c2c7016f4d
+state_head: 8b305ab510a971d59611718ee30db1d29f2b17e0
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 77
+  completed_plans: 78
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 12 of 17
+Plan: 13 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -177,6 +177,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P08 | 40min | 3 tasks | 2 files |
 | Phase 31 P09 | 45min | 3 tasks | 2 files |
 | Phase 31 P10 | ~60min | 3 tasks | 1 files |
+| Phase 31 P11 | ~30min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -394,6 +395,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: DSP-04 plugins = [O-Bells, O-simpleAdditive]; O-Bells is a summed std::sin partial bank (lead correction 15), modal resonator banks dropped
 - [Phase 31]: DSP-04 corrects the plan premise: the drawbar voice is a per-note single-cycle table and its 20 ms scan ramp sits on the summed scan sources before the morph; the per-sample sine bank is O-Bells; inverse-FFT synthesis stated as not built (Smith SASP cited)
 - [Phase 31]: DSP-04 table G: O-simpleAdditive taper silences partial 16 and halves 15 on every note; O-Bells steal fade never renders, pitch envelope peaks at 0.5 cent, unison onset up to +6 dB over 1/sqrt(U)
+- [Phase 31]: DSP-09 plugins = [O-Bowed, O-simplePhysicalModelSynth]; O-Lyrica dropped (dual-rail Lagrange waveguide, not a KS loop)
+- [Phase 31]: DSP-09: the Waveguide string-model choice has no engine at PIN; documented as not built (As Built Status not built)
+- [Phase 31]: DSP-09: O-Bowed sympathetic KS bank's fixed 0.995 loop pole (35 Hz) sets pitch (2.9-5.4 st flat) and ring time (1.5-290 ms); recorded for /improve, not fixed
 
 ### Pending Todos
 
@@ -506,8 +510,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T04:51:02.228Z
-Stopped at: Completed 31-10-PLAN.md
+Last session: 2026-11-21T05:06:50.537Z
+Stopped at: Completed 31-11-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
