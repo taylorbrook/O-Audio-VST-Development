@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Phase 31 context gathered
-last_updated: "2026-11-21T01:25:20.587Z"
-last_activity: 2026-11-19
-last_activity_desc: Phase 30 complete, transitioned to Phase 31
-state_head: d1de0b8e19c7e5b243bae2f195675ffa3e9206fc
+stopped_at: Completed 31-01-PLAN.md
+last_updated: "2026-11-21T02:15:56.251Z"
+last_activity: 2026-11-20
+last_activity_desc: Phase 31 execution started
+state_head: 9035e5f35ad0d7b422e4ed966371e79403d8c0e7
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 66
+  completed_plans: 67
   percent: 63
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-19)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** Phase 30 — Promoted Plugin Research
+**Current focus:** Phase 31 — DSP Technique Gap Docs
 
 ## Current Position
 
-Phase: 31 (DSP Technique Gap Docs) — READY TO EXECUTE
-Plan: Not started
+Phase: 31 (DSP Technique Gap Docs) — EXECUTING
+Plan: 2 of 17
 Status: Ready to execute
-Last activity: 2026-11-19 — Phase 30 complete, transitioned to Phase 31
+Last activity: 2026-11-20 — Phase 31 execution started
 
 Progress: [██████░░░░] 63% (v1.6: 4/8 phases)
 
@@ -166,6 +166,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 30 P10 | 15min | 2 tasks | 1 files |
 | Phase 30 P11 | 6min | 3 tasks | 1 files |
 | Phase 30 P12 | 22min | 3 tasks | 8 files |
+| Phase 31 P01 | 9min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -351,6 +352,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 30]: PROM-07 headline CPU uses final-tree numbers: live-input 17.03 %, instrument 30.74 % with loop reverbs
 - [Phase 30]: 30-12: sibling links applied by wrapping the docs' existing words only; 30-03's reverse link placed at the As Built mention of adaptive grain length rather than on a heading
 - [Phase 30]: 30-12: resource index committed once, alone, after a structural diff showed only the seven Phase 30 docs added (104 -> 111)
+- [Phase 31]: Phase 31 PIN is a938612e01d3 (31-MANIFEST.md); every Phase 31 plan reads plugin and module sources only at it
+- [Phase 31]: test-phase31-gap-docs.sh is the Phase 31 gate: --doc research/<file>.md for the per-doc gate; 54 NEGCTLs, stamp controls always run stamped
 
 ### Pending Todos
 
@@ -463,9 +466,9 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-20T15:05:36.031Z
-Stopped at: Phase 31 context gathered
-Resume file: .planning/phases/31-dsp-technique-gap-docs/31-CONTEXT.md
+Last session: 2026-11-21T02:15:55.932Z
+Stopped at: Completed 31-01-PLAN.md
+Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
 
