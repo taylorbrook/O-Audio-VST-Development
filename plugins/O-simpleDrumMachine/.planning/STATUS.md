@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 4
-status: stage_4_discuss_complete
-gsd_phase: discuss_complete
+status: stage_4_research_complete
+gsd_phase: research_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_research_stage_4
+next_action: plugin_plan_stage_4
 next_stage: 4
 ready_for_implementation: true
 parameter_spec_final: true
@@ -301,3 +301,10 @@ Progress: [###############.....] 75%
 - User: ONE consolidated **blocking** hands-on checklist (all Stage 2/3 carries + ROADMAP DAW pass) in Logic, Ableton, Reaper; execute pauses for it
 - Regression baseline = `stages/3-gui/gates/verify-3.2/`; COMPAT-02 closes on the 1.0.0 build
 - OPEN for research: GM drum-editor note names (host map vs plugin hook), offline bounce right after reopen vs async restore, session-move test method, Windows WebView2 check
+
+## Stage 4 (Validation / Polish) — research complete 2026-11-21
+
+- RESEARCH: `plugins/O-simpleDrumMachine/.planning/stages/4-polish/RESEARCH.md`
+- GM labels: recommend static `getNameForMidiNoteNumber` override (VST3 IUnitInfo pitch names; AU has none in JUCE) + state-check P15 — pending user OK at plan
+- Offline bounce: restore is already synchronous (pool.restore joins before setState returns; H28 pre-prepare) — no code change
+- Session move: rename-folder simulation suffices; Windows: code audit passes, real check at /publish CI
