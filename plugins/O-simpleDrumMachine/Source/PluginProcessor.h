@@ -33,6 +33,10 @@
     Vel Sens and Master. UI pad clicks arrive through a lock-free SPSC FIFO
     (PLAN-2.1 D2). Stage 2.2 adds the AD envelope, end fade, 3 ms
     retrigger / choke / CC 120 + 123 fade-all, and the pad-bus SVF.
+    Stage 2.3: user samples (WAV / AIFF / FLAC, stereo) through the
+    osdm::SamplePool loader, the voiceRefs + entry-counter reaper (processBlock
+    counts every block in and out), embedded lossless sample state with a
+    parallel synchronous restore, and Missing pads that round-trip.
     Stage 3.1 adds the native functions.
 
     Rules carried from the spec:
@@ -52,6 +56,7 @@
 #include "ParamIDs.h"
 #include "dsp/DrumEngine.h"
 #include "dsp/SampleData.h"
+#include "dsp/SamplePool.h"
 #include "dsp/SincTables.h"
 
 #include <array>
@@ -111,9 +116,9 @@ public:
     // Bumped ONLY by a successful setStateInformation.
     std::atomic<juce::uint32> selectionEpoch { 0 };
 
-    // Stage-1 pad model (message thread). Stage 2.x replaces it with the
-    // sample pool; the persisted shape (Pads/Pad index source name origPath)
-    // stays. origPath is metadata only and is never opened in Stage 1.
+    // The persisted pad strings (Pads/Pad index source name origPath), read
+    // from the sample pool's model (Stage 2.3). origPath is opened only as the
+    // restore fallback for a missing / corrupt embed (FUNC-06).
     struct PadSlot
     {
         juce::String source;      // "factory:v1/<slug>" or "user:<hash16>"
@@ -140,16 +145,55 @@ public:
     juce::uint32 getTriggerCount (int pad) const noexcept { return engine.getTriggerCount (pad); }
     std::array<std::atomic<juce::uint32>, ParamIDs::kNumPads>& triggerCounts() noexcept { return engine.triggerCount; }
 
-    /** The engine itself (harness: loadPadFromMemory, getPadSample,
-        getRebuildCount, getNumActiveVoices). */
+    /** The engine itself (harness: getPadSample, getNumActiveVoices, the
+        Stage 2.2 test seams, setParams / trigger / render for engine-direct
+        rows). Samples are loaded through the pool, never the engine. */
     osdm::DrumEngine& getEngine() noexcept { return engine; }
     const osdm::DrumEngine& getEngine() const noexcept { return engine; }
 
-    /** Synchronous pad load from encoded bytes (P10 seam). Message thread. */
-    bool loadPadFromMemory (int pad, const void* data, size_t size)
+    /** The sample pool (loader, reaper, state; harness seams). */
+    osdm::SamplePool& getPool() noexcept { return pool; }
+    const osdm::SamplePool& getPool() const noexcept { return pool; }
+
+    /** Synchronous pad load from encoded bytes (P10 seam; the loader job body
+        inline). Returns false (pad unchanged) when the bytes don't decode.
+        Message thread. */
+    bool loadPadFromMemory (int pad, const void* data, size_t size,
+                            const juce::String& name = {}, const juce::String& origPath = {})
     {
-        return engine.loadPadFromMemory (pad, data, size);
+        return pool.loadSync (pad, data, size, name, origPath);
     }
+
+    //==========================================================================
+    // Stage 2.3 entry points (Stage 3 calls these; message thread).
+
+    /** Async load (loader thread). isTemporary = a drop-session file: origPath "". */
+    void loadPadFromFile (int pad, const juce::File& file, bool isTemporary = false)
+    {
+        pool.loadPadFromFile (pad, file, isTemporary);
+    }
+
+    void loadPadFromBytes (int pad, const juce::String& name, const juce::MemoryBlock& bytes)
+    {
+        pool.loadPadFromBytes (pad, name, bytes);
+    }
+
+    /** webview-drop-streaming OnCommitFile: midi 36..51 -> pad 0..15, velocity ignored. */
+    void onCommitFile (const juce::File& file, int midi, int velocity)
+    {
+        pool.onCommitFile (file, midi, velocity);
+    }
+
+    void resetPadToFactory (int pad)                                  { pool.resetPadToFactory (pad); }
+    osdm::SamplePool::PadInfo getPadInfo (int pad) const              { return pool.getPadInfo (pad); }
+    std::vector<float> getPadPeaks (int pad) const                    { return pool.getPadPeaks (pad); }
+    float getPadPlayhead (int pad) const noexcept                     { return pool.getPadPlayhead (pad); }
+
+    /** prepare / restore passes that built at least one sample (harness H11). */
+    int getRebuildCount() const noexcept                              { return pool.getRebuildCount(); }
+
+    /** Empties a pad (Missing, source ""; harness A5 / D2 rows only). */
+    void clearPadForTesting (int pad)                                 { pool.clearPadForTesting (pad); }
 
     /** The pad's published sample (L0 = levelData (0), len0; mips 1..2). */
     const osdm::SampleData* getPadSample (int pad) const noexcept { return engine.getPadSample (pad); }
@@ -179,10 +223,14 @@ private:
     void drainUiTriggers() noexcept;
     void handleMidiEvent (const juce::uint8* data, int numBytes) noexcept;
 
-    // DSP (declared before the APVTS; the engine references the two above it).
+    // DSP (declared before the APVTS; the engine references the kernels, the
+    // pool references the engine). formatManager holds WAV / AIFF / FLAC only
+    // (D7) and is a message-thread convenience: every decoding context
+    // (loader job, restore / prepare worker) makes its own.
     juce::AudioFormatManager formatManager;
     osdm::ReaderKernels readerKernels;          // built once, in construction (T7)
     osdm::DrumEngine engine;
+    osdm::SamplePool pool { engine };
 
     // D2: UI trigger FIFO (single producer = message thread, single
     // consumer = audio thread).
@@ -205,9 +253,6 @@ private:
     static_assert (ParamIDs::kNumPads * ParamIDs::kParamsPerPad + 1 == ParamIDs::kNumParams,
                    "raw cache covers all 193 parameters");
 
-    // Message-side model. The lock is never taken on the audio thread.
-    mutable juce::CriticalSection modelLock;
-    std::array<PadSlot, ParamIDs::kNumPads> padSlots;
     std::atomic<int> selectedPad { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OSimpleDrumMachineAudioProcessor)

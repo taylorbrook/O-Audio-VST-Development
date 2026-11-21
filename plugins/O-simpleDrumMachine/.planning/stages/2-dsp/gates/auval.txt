@@ -15,9 +15,9 @@ Component Version: 0.1.0 (0x100)
 --------------------------------------------------
 TESTING OPEN TIMES:
 COLD:
-Time to open AudioUnit:         18.342 ms
+Time to open AudioUnit:         5.483 ms
 WARM:
-Time to open AudioUnit:         0.879  ms
+Time to open AudioUnit:         1.250  ms
 This AudioUnit is a version 2 implementation.
 FIRST TIME:
 Time for initialization:        0.005 ms
@@ -60,7 +60,7 @@ VERIFYING SPECIAL PROPERTIES:
 
 VERIFYING CUSTOM UI
 Cocoa Views Available: 1
-  JUCE_AUCocoaViewClass_dff598ea720881a7
+  JUCE_AUCocoaViewClass_925268d724a019e8
     PASS
 
 HAS FACTORY PRESETS

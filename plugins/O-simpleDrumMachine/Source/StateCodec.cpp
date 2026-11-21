@@ -208,9 +208,23 @@ namespace StateCodec
         return block;
     }
 
+    void encodeStateInto (juce::MemoryBlock& dest, const juce::ValueTree& tree, size_t sizeHint)
+    {
+        dest.ensureSize (kHeaderSize + sizeHint + 1, false);
+        {
+            juce::MemoryOutputStream out (dest, false);
+            out.write (kMagic, sizeof (kMagic));
+            out.writeInt ((int) kStateVersion);             // little-endian
+            tree.writeToStream (out);
+            out.flush();
+        }   // the stream trims dest to the bytes written
+    }
+
     juce::MemoryBlock encodeState (const juce::ValueTree& tree)
     {
-        return encodeStateWithVersion (tree, kStateVersion);
+        juce::MemoryBlock block;
+        encodeStateInto (block, tree, 0);
+        return block;
     }
 
     bool hasMagic (const void* data, size_t sizeInBytes)

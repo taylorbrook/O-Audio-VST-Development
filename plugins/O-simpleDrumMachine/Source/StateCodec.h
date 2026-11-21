@@ -55,6 +55,12 @@ namespace StateCodec
     /** 'O','S','D','M', writeInt (kStateVersion), tree.writeToStream. */
     juce::MemoryBlock encodeState (const juce::ValueTree& tree);
 
+    /** The same bytes written straight into dest (replacing its content).
+        dest is pre-sized to 8 + sizeHint first, so a multi-MB state is
+        written without MemoryOutputStream's <= 1 MB growth steps (P4); the
+        stream trims dest to the written size on destruction. */
+    void encodeStateInto (juce::MemoryBlock& dest, const juce::ValueTree& tree, size_t sizeHint);
+
     /** Same layout with an explicit version (forward-compat tests only). */
     juce::MemoryBlock encodeStateWithVersion (const juce::ValueTree& tree, juce::uint32 version);
 

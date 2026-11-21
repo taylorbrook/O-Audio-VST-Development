@@ -94,3 +94,18 @@ Ready for: research phase (Stage 2.3)
 - **D-S1 Stereo:** user samples keep up to 2 channels (ARCHITECTURE §5/§6 as written). 2.1's mono mix-down is replaced for stereo sources; mono sources keep the exact 2.1/2.2 path (H1–H20 unchanged).
 - **D-S2 State size:** lossless native-rate embed stays. The "size ≤ 40 MB" criterion is replaced by: state bytes − Σ unique embed bytes ≤ 64 KB, de-dupe proven, worst case reported (measured ≈ 46.5 MB for 16 × 12 s 48 k 24-bit stereo dense material).
 - See RESEARCH-2.3 for the parallel blocking restore (worst-case set ≈ 450 ms on 4 threads vs 1.65 s serial) and the hash basis (encoded bytes, verified on restore).
+
+## Amendments (plan phase)
+
+PLAN-2.3 decisions that amend the contract. ARCHITECTURE.md, parameter-spec.md and ROADMAP.md are not edited (checksum-gated); these entries are the record.
+
+- **A6 (PLAN-2.3 D1, D2) Pool ownership by deleter-retire; seq_cst publish.**
+  - Every `SampleData` that can reach a pad is owned through a `std::shared_ptr` made by `SamplePool::adopt`. Its deleter does not delete: it hands the raw pointer to a ref-counted `RetireQueue`, stamped with the block-exit counter. The queue's sweep is the only place a `SampleData` is freed. "Last owner gone → retire" is therefore structural on every path (publish, restore, prepare, reset, stale loader results, `getState` snapshots on host threads).
+  - The de-dupe index is `std::map<uint64 hash, std::weak_ptr<SampleData>>` (weak, not `shared_ptr`), so an unused sample retires by itself and a re-adopted one is never freed under its new owner. The factory cache is weak too.
+  - The free rule is unchanged: `voiceRefs == 0 && (exits ≥ stamp + 2 || entries == exits)`, reading exits, then entries (seq_cst, inside the queue lock), then `voiceRefs` (acquire).
+  - Ordering: `padSample` store / load and both block counters are seq_cst (the store→load Dekker pair); `voiceRefs.fetch_add` stays relaxed, `fetch_sub` is release. Publish = `setPadSample` **before** the old owner is released; Missing stores nullptr first.
+  - Amends ARCHITECTURE §7 (pool map value type; "release/acquire" publish → seq_cst; "the old `shared_ptr` moves to a retire list" → the deleter retires it) and this file's "Pool + de-duplication" bullet (map value type).
+- **A7 (PLAN-2.3 D3) Fresh loads build from their embed.**
+  - The loader decodes the file (fold, cap, fade, scrub), encodes the embed, then builds the `SampleData` from `loadSampleFromMemory (embed bytes)`, the same call restore makes. Fresh == restored is bit-exact for every source, including truncated, folded (> 2 ch) and 32-bit integer files (a 32-bit int source plays its 24-bit FLAC copy, ≈ −144 dBFS).
+  - Amends ARCHITECTURE §6 step 4's input (the embed decode, not the original decode) and drops RESEARCH-2.3 Q2 / S1's 32-bit-int exemption.
+- **A8** is reserved for the PLAN-2.3 D13 fade-on-swap fallback and is written only if that fallback is triggered.

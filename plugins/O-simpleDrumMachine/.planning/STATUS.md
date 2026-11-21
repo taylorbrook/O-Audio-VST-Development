@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_3_plan_complete
-gsd_phase: plan_complete
+status: stage_2_3_execute_complete
+gsd_phase: execute_complete
 last_updated: 2026-11-20
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_execute_stage_2_3
+next_action: plugin_verify_stage_2_3
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.3 plan complete; next 2.3 execute
+Stage: 2 of 4 (DSP) — phase 2.3 execute complete; next 2.3 verify
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -202,3 +202,12 @@ Progress: [####................] 20%
 - RESOLVED (user): on a swap the old tail rings on (no cut). Fade-on-swap fallback is pre-approved if the ASan or lifetime gate fails
 - RESOLVED (user): add `resetPadToFactory(pad)`, no `clearPad`. Formats are WAV/AIFF/FLAC only (explicit format manager)
 - OPEN for research: hash basis (input vs embed bytes), worst-case set < 1.5 s, drop-module `onCommitFile` contract, voiceRefs end-path coverage
+
+## Stage 2.3 (DSP — user samples, lifetime, persistence) — execute complete 2026-11-20
+
+- SUMMARY: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/SUMMARY-2.3.md`
+- New SamplePool (deleter-retire A6, weak de-dupe index, 1-thread loader, 4-worker parallel restore), stereo user samples, fresh loads build from their embed (A7), Missing round trip; D13 fallback NOT triggered (A8 unused)
+- Gates: render-harness 35/35 (27 regression rows identical), state-check 13/13, ASan H23a clean + NC live, pluginval L10 VST3+AU, auval, check-i18n, installed == build
+- H21 0 audio-thread allocs (200 swaps × 2 arms); H22 0 overruns, max 91.7 µs / 2666.7 µs; H23 0 poisoned, idle-host live ≤ 18
+- P9 worst-case set 422 ms (4 workers), get 4.6 ms; worst-case state 48.8 MB, overhead 11 KB
+- Human (non-blocking): 2.2 audition + P14 carried; reopen a factory-kit session in a DAW, no audible change

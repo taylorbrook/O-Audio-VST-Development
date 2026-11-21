@@ -35,15 +35,23 @@
         settled fast paths (Off = the dry bus, bit-exact), idle after 64
         quiet samples (pre-Level, no voice), per-chunk NaN scrub.
 
+    Stage 2.3 (PLAN-2.3 T4): stereo voices (D-S1 / D5: a second read pointer,
+    null on mono, so the mono loop is the 2.2 statements, P6), a per-pad
+    playhead for the editor, and the sample pool moved out to SamplePool.
+
     Threads:
-      message : prepare, loadPadFromMemory, loadFactoryKit (allocate, decode)
+      message : prepare (sizes buses, stops voices; allocates)
+      pool    : setPadSample (any non-audio thread, SamplePool only)
       audio   : setParams, trigger, fadeAll, render (no allocation, no locks)
 
-    The pool is one atomic `const SampleData*` per pad (published with
-    release, loaded with acquire) plus the owning unique_ptrs on the message
-    side. A replaced sample moves to a simple retire list that is freed only
-    in prepare (after every voice is stopped) and in the destructor. The 2.3
-    voiceRefs + entry-counter reaper replaces it.
+    The engine holds one atomic `const SampleData*` per pad and nothing else
+    of the samples. SamplePool owns every SampleData (shared_ptr whose
+    deleter retires into its RetireQueue, A6) and publishes with
+    setPadSample BEFORE it drops the old owner (P2). padSample store / load
+    are seq_cst (D2: the store->load Dekker pair against the block
+    counters); voiceRefs.fetch_add is relaxed (it precedes the block exit),
+    fetch_sub is release (the sweep loads with acquire). Every voice end
+    goes through endVoice (RESEARCH-2.3 Q8).
 
   ==============================================================================
 */
@@ -51,7 +59,6 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
-#include <juce_audio_formats/juce_audio_formats.h>
 
 #include "SampleData.h"
 #include "SincTables.h"
@@ -114,34 +121,28 @@ namespace osdm
             float master = 0.0f;      // -60..6 dB, -60 = -inf
         };
 
-        DrumEngine (juce::AudioFormatManager& formatManager, const ReaderKernels& readerKernels);
+        explicit DrumEngine (const ReaderKernels& readerKernels);
         ~DrumEngine();
 
         //======================================================================
-        // Message thread (allocate / decode). Never concurrent with render.
+        // Message thread (allocates). Never concurrent with render.
 
         /** Sizes the 16 stereo pad buses, resets the smoothers (P3: the next
-            setParams snaps them), stops every voice, frees the retire list,
-            and rebuilds every pad whose sample was built for another rate
-            (P5). On the first call that loads the factory kit. */
+            setParams snaps them) and stops every voice (P5). Rebuilding the
+            samples for the new rate is SamplePool::prepare, called right
+            after this. */
         void prepare (double sampleRate, int maximumBlockSize);
 
-        /** Synchronous load of encoded audio bytes (WAV/AIFF/FLAC...) onto a
-            pad (P10 seam / future state-restore entry). The bytes are copied
-            and kept so a rate change can rebuild the pad. Returns false (pad
-            unchanged) when the bytes don't decode. Before the first prepare
-            the bytes are validated and the build is deferred to prepare. */
-        bool loadPadFromMemory (int pad, const void* data, size_t size,
-                                const juce::String& sampleId = {},
-                                const juce::String& displayName = {});
-
-        /** Points every pad at its factory sample (BinaryData "<slug>_flac",
-            ID "factory:v1/<slug>") and builds them now when prepared. */
-        void loadFactoryKit();
+        /** Publishes a pad's sample (seq_cst store, D2). SamplePool only, on
+            a non-audio thread, BEFORE it releases the old owner (P2). */
+        void setPadSample (int pad, const SampleData* sample) noexcept;
 
         /** Factory slug / display name for pad 0..15 (GM 36..51 order). */
         static const char* factorySlug (int pad) noexcept;
         static const char* factoryName (int pad) noexcept;
+
+        /** Pad index of a factory slug ("kick" -> 0), -1 when unknown. */
+        static int factoryIndexForSlug (const juce::String& slug) noexcept;
 
         //======================================================================
         // Audio thread (no allocation, no locks).
@@ -171,16 +172,17 @@ namespace osdm
         //======================================================================
         // Queries (any thread unless noted).
 
-        /** The published sample of a pad (nullptr if none). Message thread /
-            harness: the pointer stays valid until the next prepare or load
-            on that pad. */
+        /** The published sample of a pad (nullptr if none; seq_cst load).
+            Message thread / harness: the pointer stays valid while the pool
+            holds it on a pad (or a voice holds a ref). */
         const SampleData* getPadSample (int pad) const noexcept;
 
         juce::uint32 getTriggerCount (int pad) const noexcept;
 
-        /** Number of prepare / loadFactoryKit passes that rebuilt at least one
-            pad (harness H11). */
-        int getRebuildCount() const noexcept { return rebuildCount.load (std::memory_order_relaxed); }
+        /** Lead-voice position of the pad's latest hit, 0..1 of the played
+            level (relaxed); -1 when that voice has ended or the pad is idle.
+            Written by render, read by the editor timer. */
+        float getPadPlayhead (int pad) const noexcept;
 
         /** Active voices (audio thread or a quiescent harness). */
         int getNumActiveVoices() const noexcept;
@@ -224,11 +226,6 @@ namespace osdm
         int getScrubCount() const noexcept                          { return scrubCount; }
         /** Active voices of one pad (audio thread or a quiescent harness). */
         int activeVoiceCount (int pad) const noexcept;
-        /** Empties a pad (A5 / D2 row): nulls padSample[pad], moves the owned
-            sample to the retire list (voices may still read it until the next
-            prepare) and marks the source None so prepare does not rebuild it.
-            Message thread / quiescent harness only (may allocate). */
-        void clearPadForTesting (int pad);
 
     private:
         enum class EnvStage : juce::uint8 { Attack, Decay, Hold, Tail };
@@ -236,7 +233,8 @@ namespace osdm
         struct Voice
         {
             const SampleData* sample = nullptr;
-            const float* padded = nullptr;      // mip level L, padded buffer start
+            const float* padded = nullptr;      // mip level L, padded buffer start (channel 0)
+            const float* padded1 = nullptr;     // channel 1 of the same level; null = mono (D5)
             const SincTable* kernel = nullptr;
             double pos = 0.0;
             double inc = 0.0;
@@ -280,21 +278,9 @@ namespace osdm
             bool idle = true;
         };
 
-        enum class SourceKind { None, Factory, Memory };
-
-        struct PadSource
-        {
-            SourceKind kind = SourceKind::None;
-            juce::MemoryBlock bytes;            // Memory sources only
-            juce::String id;
-            juce::String name;
-        };
-
         using Smoothed = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
         using SmoothedLog = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>;
 
-        std::unique_ptr<SampleData> buildPad (int pad, double fs);
-        void publish (int pad, std::unique_ptr<SampleData> sample);
         void stopAllVoices() noexcept;
         void endVoice (Voice& v) noexcept;
         void startFade (Voice& v) noexcept;
@@ -303,7 +289,10 @@ namespace osdm
 
         /** Renders one voice additively into the bus. Returns true when the
             voice finished (left the sample, tail done, fade done, or env
-            flushed); `rendered` = samples written before it finished. */
+            flushed); `rendered` = samples written before it finished.
+            Stereo = false is the 2.2 body (x to both buses, P6); true reads
+            both channels with the same index / sinc / phase and gain (D5). */
+        template <bool Stereo>
         bool renderVoice (Voice& v, float* busL, float* busR, int numSamples, int& rendered) noexcept;
         /** Advances the envelope by one output sample. Returns true when the
             voice must end before the next sample. */
@@ -316,20 +305,19 @@ namespace osdm
         void setCoefficients (PadFilter& f, float cutoffHz, float res01) const noexcept;
         void resetFilter (int pad) noexcept;
 
-        juce::AudioFormatManager& formats;
         const ReaderKernels& kernels;
 
-        // Pool
+        // Published samples (owned by SamplePool).
         std::array<std::atomic<const SampleData*>, (size_t) kNumPads> padSample;
-        std::array<std::unique_ptr<SampleData>, (size_t) kNumPads> padOwned;
-        std::vector<std::unique_ptr<SampleData>> retired;
-        std::array<PadSource, (size_t) kNumPads> sources;
-        std::array<double, (size_t) kNumPads> builtFs {};   // rate the pad was last built at (0 = never)
-        std::atomic<int> rebuildCount { 0 };
 
         // Voices
         std::array<Voice, (size_t) kNumVoices> voices {};
         std::array<int, (size_t) kNumPads> nextSlot {};
+
+        // Playhead (editor): the slot the latest trigger used, and the lead
+        // voice's position (relaxed; never feeds the output).
+        std::array<int, (size_t) kNumPads> leadSlot {};
+        std::array<std::atomic<float>, (size_t) kNumPads> playhead;
 
         // Strip + master
         std::array<PadParams, (size_t) kNumPads> latched {};

@@ -62,6 +62,28 @@
       P6  render-sanity     48 k / 512 prepare: idle block clears to exact 0;
                             50 random-size blocks of dense note-ons stay finite, bounded, audible.
 
+    Stage 2.3 (PLAN-2.3 T13; RESEARCH-2.3 S1, S3-S6):
+      P7  restore-exact     user samples (WAV16/24, FLAC16/24, AIFF8, f32 > 0 dBFS,
+                            32i, 13 s capped, 6-ch fold, 96 k) + all 193 params:
+                            save -> fresh -> restore: strings, embed bytes,
+                            restored == decode of its embed == the fresh load
+                            (no exemption, A7); a shared file stays one object.
+      P8  size              one file on 8 pads = 1 Sample child; factory-only =
+                            empty Samples; worst case 16 x 12 s 48 k 24-bit
+                            stereo dense: state - sum(embeds) <= 64 KB (MB INFO);
+                            a re-save holds one Pads / Samples / UI.
+      P9  timing            worst-case get median-of-5 < 30 ms, set (96 k)
+                            median-of-3 < 1.5 s, typical kit set < 150 ms;
+                            INFO: 44.1 -> 96 k prepare, pool RAM, workers.
+      P10 missing           stripped Samples + bad origPath, flipped blob byte,
+                            factory:v9/x, format mp3, data as a string, relative
+                            / FIFO / directory origPath -> Missing, silent hit
+                            with activity, A5 choke still fires; a moved file
+                            with an intact blob plays bit-exact.
+      P11 missing-roundtrip re-save keeps the Missing strings; the file put back
+                            at origPath re-embeds under the same key;
+                            resetPadToFactory exits Missing.
+
     One line per probe: "PASS Pn <name>" or "FAIL Pn <name>: <detail>",
     then a tally. Exit 0 only if every probe passes. Explicit checks only;
     jassert is never the test mechanism.
@@ -77,16 +99,22 @@
 
 #include "PluginProcessor.h"
 #include "StateCodec.h"
+#include "../common/OsdmFixtures.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <sys/stat.h>                       // mkfifo (P10g)
 
 namespace
 {
@@ -1275,6 +1303,701 @@ namespace
     }
 
     //==========================================================================
+    //==========================================================================
+    // Stage 2.3 helpers (PLAN-2.3 T13)
+    //==========================================================================
+    using FF = osdmfx::FileFormat;
+    using Timed = std::pair<int, juce::MidiMessage>;
+    constexpr int kFadeN = 144;                              // ceil (3 ms x 48 k)
+
+    double msNow()
+    {
+        return juce::Time::getMillisecondCounterHiRes();
+    }
+
+    std::unique_ptr<Proc> makePreparedAt (double fs)
+    {
+        auto p = std::make_unique<Proc>();
+        p->setPlayConfigDetails (0, 2, fs, kBlock);
+        p->prepareToPlay (fs, kBlock);
+        return p;
+    }
+
+    juce::MemoryBlock toneFile (FF fmt, int bits, bool isFloat, int channels, double fs, double seconds,
+                                double amp, double baseHz = 300.0)
+    {
+        const int n = juce::jmax (1, (int) (seconds * fs));
+        std::vector<std::vector<float>> chans;
+        for (int c = 0; c < channels; ++c)
+            chans.push_back (osdmfx::tone (n, fs, baseHz + 110.0 * (double) c, amp * (1.0 - 0.1 * (double) c)));
+        return osdmfx::makeAudioFile (fmt, bits, isFloat, chans, fs);
+    }
+
+    bool loadPad (Proc& p, int pad, const juce::MemoryBlock& mb, const juce::String& name, const juce::String& origPath)
+    {
+        return mb.getSize() > 0 && p.loadPadFromMemory (pad, mb.getData(), mb.getSize(), name, origPath);
+    }
+
+    void setRawParam (Proc& p, const juce::String& id, float value)
+    {
+        if (auto* r = p.getAPVTS().getRawParameterValue (id))
+            r->store (value);
+    }
+
+    Timed noteAt (int pos, int note)
+    {
+        return { pos, juce::MidiMessage::noteOn (1, note, (juce::uint8) 127) };
+    }
+
+    Timed ccAt (int pos, int controller)
+    {
+        return { pos, juce::MidiMessage::controllerEvent (1, controller, 0) };
+    }
+
+    struct Rendered
+    {
+        std::vector<float> l, r;
+    };
+
+    Rendered renderEvents (Proc& p, int n, const std::vector<Timed>& evs)
+    {
+        Rendered out;
+        out.l.reserve ((size_t) juce::jmax (0, n));
+        out.r.reserve ((size_t) juce::jmax (0, n));
+        juce::AudioBuffer<float> buf (2, kBlock);
+        juce::MidiBuffer midi;
+
+        for (int t = 0; t < n; t += kBlock)
+        {
+            const int len = juce::jmin (kBlock, n - t);
+            juce::AudioBuffer<float> view (buf.getArrayOfWritePointers(), 2, len);
+            midi.clear();
+            for (const auto& e : evs)
+                if (e.first >= t && e.first < t + len)
+                    midi.addEvent (e.second, e.first - t);
+            p.processBlock (view, midi);
+            out.l.insert (out.l.end(), view.getReadPointer (0), view.getReadPointer (0) + len);
+            out.r.insert (out.r.end(), view.getReadPointer (1), view.getReadPointer (1) + len);
+        }
+        return out;
+    }
+
+    bool sameFloatsSc (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        return a.size() == b.size() && (a.empty() || std::memcmp (a.data(), b.data(), a.size() * sizeof (float)) == 0);
+    }
+
+    bool zeroFromSc (const Rendered& x, size_t from)
+    {
+        for (size_t i = from; i < x.l.size(); ++i)
+            if (! juce::exactlyEqual (x.l[i], 0.0f) || ! juce::exactlyEqual (x.r[i], 0.0f))
+                return false;
+        return true;
+    }
+
+    float peakSc (const std::vector<float>& x, size_t from = 0)
+    {
+        float pk = 0.0f;
+        for (size_t i = from; i < x.size(); ++i)
+            pk = juce::jmax (pk, std::abs (x[i]));
+        return pk;
+    }
+
+    juce::File fixtureDir()
+    {
+        const auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("osdm-fixtures");
+        d.createDirectory();
+        return d;
+    }
+
+    juce::ValueTree samplesOf (const juce::ValueTree& tree)
+    {
+        return tree.getChildWithName (Proc::kSamplesTag);
+    }
+
+    juce::ValueTree sampleChildFor (const juce::ValueTree& tree, const juce::String& source)
+    {
+        const auto hex = source.fromFirstOccurrenceOf ("user:", false, false);
+        const auto samples = samplesOf (tree);
+        for (int i = 0; i < samples.getNumChildren(); ++i)
+        {
+            const auto c = samples.getChild (i);
+            if (c.hasType (osdm::SamplePool::kSampleTag) && c.getProperty (osdm::SamplePool::kHashProp).toString() == hex)
+                return c;
+        }
+        return {};
+    }
+
+    /** Sample children and the sum of their data bytes. */
+    int sampleChildren (const juce::ValueTree& tree, size_t& dataBytes)
+    {
+        dataBytes = 0;
+        int n = 0;
+        const auto samples = samplesOf (tree);
+        for (int i = 0; i < samples.getNumChildren(); ++i)
+        {
+            const auto c = samples.getChild (i);
+            if (! c.hasType (osdm::SamplePool::kSampleTag))
+                continue;
+            ++n;
+            if (const auto* d = c.getProperty (osdm::SamplePool::kDataProp).getBinaryData())
+                dataBytes += d->getSize();
+        }
+        return n;
+    }
+
+    double medianOf (std::vector<double> v)
+    {
+        if (v.empty())
+            return 0.0;
+        std::sort (v.begin(), v.end());
+        return v[v.size() / 2];
+    }
+
+    //==========================================================================
+    // P7 restore-exact (FUNC-05, RESEARCH S1)
+    bool probeP7 (juce::String& detail)
+    {
+        juce::StringArray problems;
+
+        auto src = makePrepared();
+        const auto targets = makeTargets (*src, problems);
+        for (const auto& t : targets)
+            t.param->setValueNotifyingHost (t.norm);
+
+        struct Spec { const char* label; FF fmt; int bits; bool isFloat; int ch; double fs; double seconds; double amp; };
+        const Spec specs[] = {
+            { "WAV16 mono 44.1k",      FF::Wav,  16, false, 1, 44100.0, 0.5,  0.5 },
+            { "WAV24 stereo 48k",      FF::Wav,  24, false, 2, 48000.0, 0.5,  0.5 },
+            { "FLAC24 stereo 44.1k",   FF::Flac, 24, false, 2, 44100.0, 0.5,  0.5 },
+            { "AIFF8 mono",            FF::Aiff, 8,  false, 1, 48000.0, 0.5,  0.5 },
+            { "WAVf32 stereo pk 1.5",  FF::Wav,  32, true,  2, 48000.0, 0.5,  1.5 },
+            { "WAV32i stereo",         FF::Wav,  32, false, 2, 48000.0, 0.5,  0.5 },
+            { "WAV24 stereo 13 s",     FF::Wav,  24, false, 2, 48000.0, 13.0, 0.5 },
+            { "WAV24 6-ch",            FF::Wav,  24, false, 6, 48000.0, 0.5,  0.5 },
+            { "FLAC16 stereo 96k",     FF::Flac, 16, false, 2, 96000.0, 0.5,  0.5 },
+        };
+
+        std::vector<juce::MemoryBlock> files;
+        for (const auto& s : specs)
+            files.push_back (toneFile (s.fmt, s.bits, s.isFloat, s.ch, s.fs, s.seconds, s.amp));
+
+        constexpr int kPads = 10;                             // pad 9 = pad 1's file
+        for (int p = 0; p < kPads; ++p)
+        {
+            const int fi = p == 9 ? 1 : p;
+            const juce::String name ("P7 pad " + juce::String (p));
+            const juce::String path ("/Users/osdm-test/samples/p7-pad" + juce::String (p) + ".wav");
+            if (files[(size_t) fi].getSize() == 0)
+                problems.add (juce::String (specs[fi].label) + ": the JUCE writer refused the fixture");
+            else if (! loadPad (*src, p, files[(size_t) fi], name, path))
+                problems.add ("pad " + juce::String (p) + " (" + specs[fi].label + ") load rejected");
+        }
+
+        const auto before = allValues (*src);
+        const auto mb = saveState (*src);
+
+        auto fresh = makePrepared();
+        loadState (*fresh, mb);
+        const auto after = allValues (*fresh);
+
+        if (before.size() != after.size())
+            problems.add ("value counts differ");
+        else
+            for (size_t i = 0; i < before.size(); ++i)
+                if (! sameBits (before[i], after[i]))
+                {
+                    problems.add ("param " + juce::String ((int) i) + " not bit-equal after restore");
+                    break;
+                }
+
+        juce::AudioFormatManager formats;
+        osdm::registerAllowedFormats (formats);
+
+        for (int p = 0; p < kPads; ++p)
+        {
+            const auto a = src->getPadSlot (p);
+            const auto b = fresh->getPadSlot (p);
+            if (a.source != b.source || a.name != b.name || a.origPath != b.origPath)
+                problems.add ("pad " + juce::String (p) + ": strings differ after restore");
+
+            const auto* fs = src->getPadSample (p);
+            const auto* rs = fresh->getPadSample (p);
+            if (fs == nullptr || rs == nullptr || fs->embed == nullptr || rs->embed == nullptr)
+            {
+                problems.add ("pad " + juce::String (p) + ": no sample / embed");
+                continue;
+            }
+
+            if (fs->embed->bytes != rs->embed->bytes)
+                problems.add ("pad " + juce::String (p) + ": restored embed bytes != saved");
+
+            std::string why;
+            auto ref = osdm::loadSampleFromMemory (rs->embed->bytes.getData(), rs->embed->bytes.getSize(), kFs, formats);
+            if (ref != nullptr)
+                ref->truncated = rs->embed->truncated;       // as the pool sets it (P7)
+            if (ref == nullptr || ! osdmfx::memcmpLevels (*rs, *ref, &why))
+                problems.add ("pad " + juce::String (p) + ": restored != decode of its embed (" + juce::String (why) + ")");
+            if (! osdmfx::memcmpLevels (*rs, *fs, &why))
+                problems.add ("pad " + juce::String (p) + ": restored != fresh load (" + juce::String (why) + ", no exemption)");
+        }
+
+        if (fresh->getPadSample (1) == nullptr || fresh->getPadSample (1) != fresh->getPadSample (9))
+            problems.add ("pads 1 and 9 (one file) are not pointer-equal after restore");
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    //==========================================================================
+    // P8 size (D-S2, RESEARCH S3) and the worst-case instance P9 reuses.
+    std::unique_ptr<Proc> gWorst;                             // reset in main before JUCE shuts down
+    juce::MemoryBlock gWorstBlob;
+    bool gWorstOk = false;
+
+    Proc* worstCase (juce::StringArray& problems)
+    {
+        if (gWorst == nullptr)
+        {
+            // 16 distinct x 12 s 48 k 24-bit stereo dense, in an instance prepared at 96 k (P9).
+            gWorst = makePreparedAt (96000.0);
+            gWorstOk = true;
+            const int n = (int) (12.0 * 48000.0);
+            for (int p = 0; p < kNumPads; ++p)
+            {
+                const auto mb = osdmfx::makeAudioFile (FF::Wav, 24, false,
+                                                       { osdmfx::denseContent (5000 + 2 * p, n), osdmfx::denseContent (5001 + 2 * p, n) },
+                                                       48000.0);
+                if (! loadPad (*gWorst, p, mb, "worst " + juce::String (p), {}))
+                    gWorstOk = false;
+            }
+            gWorstBlob = saveState (*gWorst);
+        }
+        if (! gWorstOk)
+            problems.add ("worst-case kit: a load was rejected");
+        return gWorst.get();
+    }
+
+    bool probeP8 (juce::String& detail)
+    {
+        juce::StringArray problems;
+        constexpr long long kSlack = 65536;
+
+        auto measure = [] (const juce::MemoryBlock& mb, int& children, long long& overhead)
+        {
+            juce::uint32 v = 0;
+            const auto t = decode (mb, v);
+            size_t sum = 0;
+            children = sampleChildren (t, sum);
+            overhead = (long long) mb.getSize() - (long long) sum;
+        };
+
+        // (a) One file on 8 pads.
+        juce::MemoryBlock blobA;
+        {
+            auto p = makePrepared();
+            const auto f = toneFile (FF::Wav, 24, false, 2, kFs, 2.0, 0.5);
+            for (int pad = 0; pad < 8; ++pad)
+                if (! loadPad (*p, pad, f, "one", {}))
+                    problems.add ("(a) pad " + juce::String (pad) + " load rejected");
+            blobA = saveState (*p);
+            int ch = 0;
+            long long ov = 0;
+            measure (blobA, ch, ov);
+            if (ch != 1)
+                problems.add ("(a) " + juce::String (ch) + " Sample children (want 1)");
+            if (ov > kSlack)
+                problems.add ("(a) state - embeds = " + juce::String (ov) + " bytes > 64 KB");
+            std::cout << "INFO P8 (a) 8 pads one file: " << ch << " Sample child, overhead " << ov << " bytes\n";
+        }
+
+        // (b) Factory only.
+        {
+            auto p = makePrepared();
+            const auto mb = saveState (*p);
+            juce::uint32 v = 0;
+            const auto t = decode (mb, v);
+            if (samplesOf (t).getNumChildren() != 0)
+                problems.add ("(b) factory-only Samples holds " + juce::String (samplesOf (t).getNumChildren()) + " children");
+            std::cout << "INFO P8 (b) factory-only state " << mb.getSize() << " bytes\n";
+        }
+
+        // (c) Worst case.
+        {
+            auto* w = worstCase (problems);
+            const auto mb = saveState (*w);
+            int ch = 0;
+            long long ov = 0;
+            measure (mb, ch, ov);
+            if (ch != kNumPads)
+                problems.add ("(c) " + juce::String (ch) + " Sample children (want 16)");
+            if (ov > kSlack)
+                problems.add ("(c) state - embeds = " + juce::String (ov) + " bytes > 64 KB");
+            std::cout << "INFO P8 (c) worst case 16 x 12 s 48 k 24-bit stereo dense: "
+                      << juce::String ((double) mb.getSize() / (1024.0 * 1024.0), 2) << " MB, overhead " << ov << " bytes\n";
+        }
+
+        // (d) A re-save after a restore: one Pads, one Samples, one UI.
+        {
+            auto p = makePrepared();
+            loadState (*p, blobA);
+            juce::uint32 v = 0;
+            const auto t = decode (saveState (*p), v);
+            for (const char* type : { Proc::kPadsTag, Proc::kSamplesTag, Proc::kUiTag })
+                if (countType (t, type) != 1)
+                    problems.add ("(d) re-save holds " + juce::String (countType (t, type)) + " " + type);
+        }
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    //==========================================================================
+    // P9 timing (RESEARCH S4)
+    bool probeP9 (juce::String& detail)
+    {
+        juce::StringArray problems;
+        auto* w = worstCase (problems);
+
+        // get: median of 5 on the 96 k worst-case instance.
+        std::vector<double> gets;
+        for (int i = 0; i < 5; ++i)
+        {
+            juce::MemoryBlock mb;
+            const double t0 = msNow();
+            w->getStateInformation (mb);
+            gets.push_back (msNow() - t0);
+        }
+        const double getMed = medianOf (gets);
+        if (! (getMed < 30.0))
+            problems.add ("worst-case get median " + juce::String (getMed, 2) + " ms >= 30 ms (STOP and report)");
+
+        // set: median of 3 into fresh instances prepared at 96 k.
+        std::vector<double> sets;
+        int workers = -1;
+        juce::String setRuns;
+        for (int i = 0; i < 3; ++i)
+        {
+            auto f = makePreparedAt (96000.0);
+            const double t0 = msNow();
+            f->setStateInformation (gWorstBlob.getData(), (int) gWorstBlob.getSize());
+            const double ms = msNow() - t0;
+            sets.push_back (ms);
+            workers = f->getPool().getRestoreWorkerCountForTesting();
+            setRuns << (i > 0 ? ", " : "") << juce::String (ms, 1);
+            int ready = 0;
+            for (int p = 0; p < kNumPads; ++p)
+                if (f->getPadSample (p) != nullptr && f->getPadSample (p)->embed != nullptr)
+                    ++ready;
+            if (ready != kNumPads)
+                problems.add ("set run " + juce::String (i) + ": " + juce::String (ready) + "/16 user pads restored");
+        }
+        const double setMed = medianOf (sets);
+        if (! (setMed < 1500.0))
+            problems.add ("worst-case set median " + juce::String (setMed, 1) + " ms >= 1.5 s (STOP and report)");
+
+        // Typical kit: 16 x 1 s mono 16-bit 44.1 k sources, 48 k host.
+        juce::MemoryBlock typical;
+        {
+            auto s = makePrepared();
+            for (int p = 0; p < kNumPads; ++p)
+                if (! loadPad (*s, p, toneFile (FF::Wav, 16, false, 1, 44100.0, 1.0, 0.5, 200.0 + 37.0 * (double) p), "t", {}))
+                    problems.add ("typical kit pad " + juce::String (p) + " load rejected");
+            typical = saveState (*s);
+        }
+        std::vector<double> tsets;
+        for (int i = 0; i < 3; ++i)
+        {
+            auto f = makePrepared();
+            const double t0 = msNow();
+            f->setStateInformation (typical.getData(), (int) typical.getSize());
+            tsets.push_back (msNow() - t0);
+        }
+        const double typMed = medianOf (tsets);
+        if (! (typMed < 150.0))
+            problems.add ("typical kit set median " + juce::String (typMed, 1) + " ms >= 150 ms (STOP and report)");
+
+        // INFO: 44.1 -> 96 k prepareToPlay for the worst-case pool; pool RAM.
+        double prepMs = -1.0;
+        {
+            auto r = makePreparedAt (44100.0);
+            r->setStateInformation (gWorstBlob.getData(), (int) gWorstBlob.getSize());
+            r->setPlayConfigDetails (0, 2, 96000.0, kBlock);
+            const double t0 = msNow();
+            r->prepareToPlay (96000.0, kBlock);
+            prepMs = msNow() - t0;
+        }
+
+        double ramBytes = 0.0;
+        {
+            std::vector<const osdm::SampleData*> seen;
+            for (int p = 0; p < kNumPads; ++p)
+            {
+                const auto* s = w->getPadSample (p);
+                if (s == nullptr || std::find (seen.begin(), seen.end(), s) != seen.end())
+                    continue;
+                seen.push_back (s);
+                for (const auto& ch : s->mip)
+                    for (const auto& lv : ch)
+                        ramBytes += (double) lv.size() * (double) sizeof (float);
+            }
+        }
+
+        std::cout << "INFO P9 get median " << juce::String (getMed, 2) << " ms; set (96 k) runs " << setRuns
+                  << " ms, median " << juce::String (setMed, 1) << " ms, workers " << workers
+                  << "; typical kit set median " << juce::String (typMed, 1) << " ms; 44.1 -> 96 k prepare "
+                  << juce::String (prepMs, 1) << " ms; worst-case pool RAM at 96 k "
+                  << juce::String (ramBytes / (1024.0 * 1024.0), 1) << " MB\n";
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    //==========================================================================
+    // P10 / P11 Missing (FUNC-06, RESEARCH S5 / S6)
+    struct MissingBase
+    {
+        std::unique_ptr<Proc> proc;
+        juce::MemoryBlock blob;
+        juce::MemoryBlock pad2Bytes;
+        juce::String pad2Path, pad4Path, pad2Source, pad4Source;
+    };
+
+    /** A saved session with user pads 2 and 4 whose origPaths do not exist
+        (pad 2's path is where P11 later puts the file back). */
+    MissingBase makeMissingBase (juce::StringArray& problems)
+    {
+        MissingBase b;
+        b.proc = makePrepared();
+        const auto dir = fixtureDir();
+        b.pad2Path = dir.getNonexistentChildFile ("p11-pad2", ".wav", false).getFullPathName();
+        b.pad4Path = dir.getNonexistentChildFile ("p10-pad4", ".wav", false).getFullPathName();
+        b.pad2Bytes = toneFile (FF::Wav, 24, false, 2, kFs, 0.5, 0.5, 350.0);
+        const auto pad4Bytes = toneFile (FF::Wav, 16, false, 1, kFs, 0.5, 0.5, 520.0);
+
+        if (! loadPad (*b.proc, 2, b.pad2Bytes, "Pad Two", b.pad2Path)
+            || ! loadPad (*b.proc, 4, pad4Bytes, "Pad Four", b.pad4Path))
+            problems.add ("base session: user pad load rejected");
+
+        b.pad2Source = b.proc->getPadSlot (2).source;
+        b.pad4Source = b.proc->getPadSlot (4).source;
+        if (! b.pad2Source.startsWith ("user:") || ! b.pad4Source.startsWith ("user:"))
+            problems.add ("base session: pads 2 / 4 are not user sources");
+
+        b.blob = saveState (*b.proc);
+        return b;
+    }
+
+    juce::ValueTree treeOf (const juce::MemoryBlock& mb)
+    {
+        juce::uint32 v = 0;
+        return decode (mb, v);
+    }
+
+    void setPadString (juce::ValueTree& tree, int index, const char* prop, const juce::String& value)
+    {
+        auto pc = padChild (tree, index);
+        if (pc.isValid())
+            pc.setProperty (prop, value, nullptr);
+    }
+
+    void stripSampleChildren (juce::ValueTree& tree)
+    {
+        auto s = samplesOf (tree);
+        if (s.isValid())
+            s.removeAllChildren (nullptr);
+    }
+
+    /** Affected pads Missing + null; a hit on the first one is silent with
+        activity; on choke 1 it still silences a sounding pad 10 (A5). */
+    void checkMissing (Proc& p, const std::vector<int>& affected, const juce::String& label, juce::StringArray& problems)
+    {
+        for (const int pad : affected)
+        {
+            const auto info = p.getPool().getPadInfo (pad);
+            if (info.state != osdm::SamplePool::PadState::Missing)
+                problems.add (label + ": pad " + juce::String (pad) + " not Missing");
+            if (p.getPadSample (pad) != nullptr)
+                problems.add (label + ": pad " + juce::String (pad) + " still has a sample");
+        }
+
+        const int ap = affected.front();
+        const juce::uint32 c0 = p.getTriggerCount (ap);
+        const auto withHit = renderEvents (p, 4096, { noteAt (0, 36 + ap) });
+        const auto none = renderEvents (p, 4096, {});
+        if (! sameFloatsSc (withHit.l, none.l) || ! sameFloatsSc (withHit.r, none.r))
+            problems.add (label + ": the Missing pad's hit is not bit-identical to no hit");
+        if (p.getTriggerCount (ap) != c0 + 1u)
+            problems.add (label + ": triggerCount +" + juce::String ((int) (p.getTriggerCount (ap) - c0)) + " (want +1)");
+
+        // A5: the Missing pad on choke group 1 silences the open hat (pad 10, group 1).
+        setRawParam (p, ParamIDs::padParamId (ap + 1, ParamIDs::Choke), 1.0f);
+        constexpr int ev = 1017;
+        const auto ref = renderEvents (p, ev + 4096, { noteAt (0, 46) });
+        renderEvents (p, kBlock, { ccAt (0, 120) });
+        renderEvents (p, 4096, {});
+        const auto choked = renderEvents (p, ev + 4096, { noteAt (0, 46), noteAt (ev, 36 + ap) });
+
+        const bool live = peakSc (ref.l, (size_t) (ev + kFadeN)) > 0.0f;
+        if (! live)
+            problems.add (label + ": the open hat is silent after event + fadeN without a choke (vacuous)");
+        if (! zeroFromSc (choked, (size_t) (ev + kFadeN)))
+            problems.add (label + ": the Missing pad's hit did not choke pad 10 from event + fadeN (A5)");
+    }
+
+    bool probeP10 (juce::String& detail)
+    {
+        juce::StringArray problems;
+        auto b = makeMissingBase (problems);
+
+        // (i) A moved file with an intact blob: Ready, plays bit-exact.
+        {
+            auto fresh = makePrepared();
+            loadState (*fresh, b.blob);
+            const auto info = fresh->getPool().getPadInfo (2);
+            if (info.state != osdm::SamplePool::PadState::Ready || fresh->getPadSample (2) == nullptr)
+                problems.add ("(i) moved file + intact blob: pad 2 not Ready");
+            const auto want = renderEvents (*b.proc, 32768, { noteAt (0, 38) });
+            const auto got = renderEvents (*fresh, 32768, { noteAt (0, 38) });
+            if (! sameFloatsSc (want.l, got.l) || ! sameFloatsSc (want.r, got.r))
+                problems.add ("(i) restored pad 2 does not play bit-exact");
+            if (! (peakSc (got.l) > 0.0f))
+                problems.add ("(i) pad 2 hit silent (vacuous)");
+        }
+
+        const auto fifo = fixtureDir().getNonexistentChildFile ("osdm-fifo", "", false);
+        const bool fifoOk = ::mkfifo (fifo.getFullPathName().toRawUTF8(), 0600) == 0;
+        if (! fifoOk)
+            problems.add ("(g) mkfifo failed: the FIFO arm is not exercised");
+
+        struct Variant
+        {
+            const char* label;
+            std::vector<int> affected;
+            std::function<void (juce::ValueTree&)> edit;
+        };
+
+        const juce::String pad2Source = b.pad2Source;
+        const juce::String dirPath = fixtureDir().getFullPathName();
+        const juce::String fifoPath = fifo.getFullPathName();
+
+        const std::vector<Variant> variants {
+            { "(a) Samples stripped, origPath absent", { 2, 4 }, [] (juce::ValueTree& t) { stripSampleChildren (t); } },
+            { "(b) one blob byte flipped", { 2 }, [pad2Source] (juce::ValueTree& t)
+                {
+                    auto c = sampleChildFor (t, pad2Source);
+                    if (const auto* d = c.getProperty (osdm::SamplePool::kDataProp).getBinaryData())
+                    {
+                        juce::MemoryBlock copy (*d);
+                        auto* bytes = static_cast<juce::uint8*> (copy.getData());
+                        bytes[copy.getSize() / 2] = (juce::uint8) (bytes[copy.getSize() / 2] ^ 0x5a);
+                        c.setProperty (osdm::SamplePool::kDataProp, juce::var (copy), nullptr);
+                    }
+                } },
+            { "(c) factory:v9/x", { 6 }, [] (juce::ValueTree& t) { setPadString (t, 6, Proc::kSourceProp, "factory:v9/x"); } },
+            { "(d) format mp3", { 2 }, [pad2Source] (juce::ValueTree& t)
+                { sampleChildFor (t, pad2Source).setProperty (osdm::SamplePool::kFormatProp, "mp3", nullptr); } },
+            { "(e) data as a string", { 2 }, [pad2Source] (juce::ValueTree& t)
+                { sampleChildFor (t, pad2Source).setProperty (osdm::SamplePool::kDataProp, "not binary data", nullptr); } },
+            { "(f) relative origPath", { 2, 4 }, [] (juce::ValueTree& t)
+                { stripSampleChildren (t); setPadString (t, 2, Proc::kOrigPathProp, "kick.wav"); } },
+            { "(g) FIFO origPath", { 2, 4 }, [fifoPath] (juce::ValueTree& t)
+                { stripSampleChildren (t); setPadString (t, 2, Proc::kOrigPathProp, fifoPath); } },
+            { "(h) directory origPath", { 2, 4 }, [dirPath] (juce::ValueTree& t)
+                { stripSampleChildren (t); setPadString (t, 2, Proc::kOrigPathProp, dirPath); } },
+        };
+
+        int applied = 0;
+        for (const auto& v : variants)
+        {
+            auto tree = treeOf (b.blob);
+            v.edit (tree);
+            auto fresh = makePrepared();
+            loadState (*fresh, StateCodec::encodeState (tree));      // must return (FIFO: P18)
+            checkMissing (*fresh, v.affected, v.label, problems);
+            ++applied;
+        }
+
+        if (fifoOk)
+            fifo.deleteFile();
+        if (applied != (int) variants.size())
+            problems.add ("only " + juce::String (applied) + " variants ran");
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    bool probeP11 (juce::String& detail)
+    {
+        juce::StringArray problems;
+        auto b = makeMissingBase (problems);
+        const auto baseT = treeOf (b.blob);
+
+        // (a) Re-save P10a: identical Pads strings, no Sample for pads 2 / 4.
+        auto tree = treeOf (b.blob);
+        stripSampleChildren (tree);
+        auto a = makePrepared();
+        loadState (*a, StateCodec::encodeState (tree));
+        const auto resaved = saveState (*a);
+        const auto rt = treeOf (resaved);
+
+        for (int p = 0; p < kNumPads; ++p)
+            for (const char* prop : { Proc::kSourceProp, Proc::kNameProp, Proc::kOrigPathProp })
+                if (padChild (rt, p).getProperty (prop).toString() != padChild (baseT, p).getProperty (prop).toString())
+                    problems.add ("(a) pad " + juce::String (p) + " " + prop + " changed by the Missing round trip");
+        size_t bytes = 0;
+        if (sampleChildren (rt, bytes) != 0)
+            problems.add ("(a) the re-save holds Sample children for Missing pads");
+
+        // (b) Put the original file back at origPath and reopen the re-saved state.
+        const juce::File pad2File (b.pad2Path);
+        if (! pad2File.replaceWithData (b.pad2Bytes.getData(), b.pad2Bytes.getSize()))
+            problems.add ("(b) could not write the file back to origPath");
+        {
+            auto r = makePrepared();
+            loadState (*r, resaved);
+            const auto info = r->getPool().getPadInfo (2);
+            if (info.state != osdm::SamplePool::PadState::Ready || r->getPadSample (2) == nullptr)
+                problems.add ("(b) pad 2 not Ready after the file came back");
+            if (info.source != b.pad2Source)
+                problems.add ("(b) re-embedded source '" + info.source + "' != original '" + b.pad2Source + "'");
+
+            const auto again = treeOf (saveState (*r));
+            const auto c = sampleChildFor (again, b.pad2Source);
+            const auto* d = c.getProperty (osdm::SamplePool::kDataProp).getBinaryData();
+            if (! c.isValid() || d == nullptr)
+                problems.add ("(b) the re-save has no Sample for pad 2");
+            else if (c.getProperty (osdm::SamplePool::kHashProp).toString()
+                     != osdm::hashToHex16 (osdm::fnv1a64 (d->getData(), d->getSize())))
+                problems.add ("(b) Sample hash != fnv1a64 (embed)");
+            if (r->getPool().getPadInfo (4).state != osdm::SamplePool::PadState::Missing)
+                problems.add ("(b) pad 4 (file still absent) not Missing");
+        }
+        pad2File.deleteFile();
+
+        // (c) resetPadToFactory exits Missing.
+        a->resetPadToFactory (2);
+        {
+            const auto info = a->getPool().getPadInfo (2);
+            if (info.state != osdm::SamplePool::PadState::Ready || info.source != "factory:v1/snare"
+                || info.name != "Snare" || info.origPath.isNotEmpty())
+                problems.add ("(c) after reset: " + info.source + " / " + info.name + " / '" + info.origPath + "'");
+            const auto hit = renderEvents (*a, 8192, { noteAt (0, 38) });
+            if (! (peakSc (hit.l) > 0.0f))
+                problems.add ("(c) reset pad 2 hit is silent");
+            const auto t = treeOf (saveState (*a));
+            const auto pc = padChild (t, 2);
+            if (pc.getProperty (Proc::kSourceProp).toString() != "factory:v1/snare"
+                || pc.getProperty (Proc::kNameProp).toString() != "Snare"
+                || pc.getProperty (Proc::kOrigPathProp).toString().isNotEmpty())
+                problems.add ("(c) the re-save does not show the factory strings");
+        }
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    //==========================================================================
     bool report (const char* tag, const char* name, bool (*probe) (juce::String&))
     {
         juce::String detail;
@@ -1304,6 +2027,11 @@ int main()
         { "P4",  "hostile-blobs",    probeP4  },
         { "P5",  "shell-identity",   probeP5  },
         { "P6",  "render-sanity",    probeP6  },
+        { "P7",  "restore-exact",    probeP7  },
+        { "P8",  "state-size",       probeP8  },
+        { "P9",  "state-timing",     probeP9  },
+        { "P10", "missing",          probeP10 },
+        { "P11", "missing-roundtrip", probeP11 },
     };
 
     int passed = 0;
@@ -1316,5 +2044,8 @@ int main()
     }
 
     std::cout << "TALLY " << passed << "/" << total << " probes passed\n";
+
+    // The cached worst-case instance must die before JUCE shuts down.
+    gWorst.reset();
     return passed == total ? 0 : 1;
 }

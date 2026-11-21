@@ -21,7 +21,8 @@
   ==============================================================================
 
     O-simpleDrumMachine render-harness - Stage 2.1 DSP probes (PLAN-2.1 T11)
-    + Stage 2.2 probes H13-H20 (PLAN-2.2 T8-T10).
+    + Stage 2.2 probes H13-H20 (PLAN-2.2 T8-T10)
+    + Stage 2.3 (PLAN-2.3): H12 FAIL-gated; rows H21-H28 below.
 
     Every probe drives the real OSimpleDrumMachineAudioProcessor (the editor
     TU is never compiled: JUCE_WEB_BROWSER=0) at 48 k / 512 unless stated.
@@ -83,8 +84,8 @@
       H11  rate change (P5)      prepare 44.1 -> 96 -> 96 -> 48 k with a
                                  voice sounding: rebuild once per change,
                                  none on a repeat; voices stopped; finite.
-      H12  alloc (advisory)      malloc_logger count over 200 dense blocks.
-                                 Nonzero = WARN (formal gate is 2.3).
+      H12  alloc                 malloc_logger count over 200 dense blocks.
+                                 Nonzero = FAIL (2.3; advisory WARN in 2.1/2.2).
                                  (2.2: + filters, retriggers inside 3 ms,
                                  chokes, CC 120 and CC 123.)
 
@@ -127,12 +128,42 @@
                                  NaN/inf into every float param -> restored
                                  render == fresh instance.
 
+    Stage 2.3 (PLAN-2.3 D12; RESEARCH-2.3 rows; T11 / T12):
+      H21  alloc (PERF-01)       FAIL-gated malloc_logger, single-thread and
+                                 threaded arms, 200 pad swaps per arm under
+                                 MIDI load (sync seam, async drain, reset,
+                                 state round trips) + sweeps.
+      H22  RT-paced load         48 k / 128 spin-paced audio thread; a 12 s
+           (PERF-02)             96 k stereo file loads mid-run: 0 overruns,
+                                 max < 50 % of the period; injected-overrun
+                                 control counted exactly once.
+      H23  lifetime / UAF        poison-quarantine deleter, swaps every 50 ms
+                                 with an idle host mid-run; NC (immediate
+                                 reaper) poisons; saturation arm live == 64.
+      H23a ASan                  build-asan/ only (OSDM_HARNESS_ASAN); not in
+                                 the default tally (--only H23a / H23a-nc).
+      H24  ordering              last request wins; restore cancels a pending
+                                 load; a failed load keeps the pad's sample.
+      H25  formats (FUNC-02)     WAV / AIFF / FLAC accepted (embed format per
+                                 source), Ogg / CAF / M4A / junk rejected (NC:
+                                 basic manager decodes them), fold, cap,
+                                 onCommitFile mapping.
+      H26  stereo (D-S1)         channel independence (R == 0 exactly) under
+                                 Tune / Reverse / LP; pitch across rates.
+      H27  de-dupe (FUNC-05)     one file on 8 pads = one object, one Sample
+                                 child; cross-session de-dupe.
+      H28  pre-prepare restore   setState before prepare builds once at
+                                 prepare and plays bit-identical first hits.
+
     One line per probe: "PASS|FAIL|WARN <tag> <name>: <measured values>",
     then a tally. Exit 0 only if no probe FAILs. Explicit checks only;
     jassert is never the test mechanism.
 
     CLI:
-      render-harness                    all rows (H1 .. H20)
+      render-harness                    all rows (H1 .. H28; 35 rows)
+      render-harness --only H23a        ASan build only (-DOSDM_HARNESS_ASAN=ON): arm A
+                                        with real deletes; --only H23a-nc must die
+                                        with an ASan heap-use-after-free report
       render-harness --only H13,H19     only the listed tags (H1 runs H1/H1b/H1c)
       render-harness --audition         writes tests/render-harness/out/
                                         audition-2.2.wav (48 k / 24-bit /
@@ -153,10 +184,13 @@
 #include "BinaryData.h"
 #include "ParamIDs.h"
 #include "PluginProcessor.h"
+#include "StateCodec.h"
+#include "../common/OsdmFixtures.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -167,12 +201,16 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if JUCE_MAC
  #include <pthread.h>
+ #include <pthread/qos.h>
 
 // libmalloc's stack-logging hook (O-Bells / O-simpleWavetable pattern).
 extern "C"
@@ -207,7 +245,7 @@ namespace
         if (ok) ++gPass; else ++gFail;
     }
 
-    void warnRow (const char* tag, const char* name, bool ok, const std::string& detail)
+    [[maybe_unused]] void warnRow (const char* tag, const char* name, bool ok, const std::string& detail)
     {
         std::cout << (ok ? "PASS " : "WARN ") << tag << " " << name << ": " << detail << "\n";
         std::cout.flush();
@@ -1743,7 +1781,7 @@ namespace
         auto& eng = rig.engine();
         long nonFinite = 0;
 
-        const int c0 = eng.getRebuildCount();
+        const int c0 = rig.proc->getRebuildCount();
         std::string trail = "start " + std::to_string (c0);
 
         auto step = [&] (double fs, int wantDelta, const char* label)
@@ -1753,9 +1791,9 @@ namespace
             nonFinite += countNonFinite (pre.l) + countNonFinite (pre.r);
             const int activeBefore = rig.blocksRun > 0 ? eng.getNumActiveVoices() : 0;
 
-            const int before = eng.getRebuildCount();
+            const int before = rig.proc->getRebuildCount();
             rig.prepareAt (fs);
-            const int after = eng.getRebuildCount();
+            const int after = rig.proc->getRebuildCount();
             const int activeAfter = eng.getNumActiveVoices();
 
             if (after - before != wantDelta)
@@ -1779,9 +1817,9 @@ namespace
 
         // First prepare (44.1 k) builds the kit once.
         {
-            const int before = eng.getRebuildCount();
+            const int before = rig.proc->getRebuildCount();
             rig.prepare();
-            const int after = eng.getRebuildCount();
+            const int after = rig.proc->getRebuildCount();
             if (after - before != 1)
                 problems.push_back ("first prepare 44.1k: rebuilds +" + std::to_string (after - before) + " want +1");
             trail += ", 44.1k +" + std::to_string (after - before);
@@ -1800,7 +1838,7 @@ namespace
     }
 
     //==========================================================================
-    // H12 alloc (advisory)
+    // H12 alloc (FAIL-gated from Stage 2.3, RESEARCH-2.3 Q4)
     void probeH12()
     {
        #if JUCE_MAC
@@ -1869,12 +1907,12 @@ namespace
         const long nf = countNonFinite (out.l) + countNonFinite (out.r);
         const bool ok = liveness >= 1 && count == 0;
 
-        warnRow ("H12", "alloc", ok,
-                 "malloc_logger: " + std::to_string (count) + " allocation(s) in " + std::to_string (numBlocks - 1)
-                 + " armed blocks of dense triggering (16 note-ons/block + 3 retrigger triplets < 3 ms + hat choke"
-                   " + CC120/CC123 + UI FIFO; LP/HP/Reso/A/D/chokes from h10Params); liveness malloc(64) counted "
-                 + std::to_string (liveness) + (liveness >= 1 ? " (hook live)" : " (HOOK DEAD - count meaningless)")
-                 + "; non-finite " + std::to_string (nf) + (ok ? "" : " [advisory in 2.1; formal gate in 2.3]"));
+        row ("H12", "alloc", ok,
+             "malloc_logger: " + std::to_string (count) + " allocation(s) in " + std::to_string (numBlocks - 1)
+             + " armed blocks of dense triggering (16 note-ons/block + 3 retrigger triplets < 3 ms + hat choke"
+               " + CC120/CC123 + UI FIFO; LP/HP/Reso/A/D/chokes from h10Params); liveness malloc(64) counted "
+             + std::to_string (liveness) + (liveness >= 1 ? " (hook live)" : " (HOOK DEAD - count meaningless)")
+             + "; non-finite " + std::to_string (nf));
        #else
         warnRow ("H12", "alloc", false, "malloc_logger probe is macOS-only; not run");
        #endif
@@ -2560,7 +2598,7 @@ namespace
         // A5 / D2: an EMPTY pad 42 still chokes 46.
         {
             auto rig = makeRig();
-            rig->engine().clearPadForTesting (6);
+            rig->proc->clearPadForTesting (6);
             const bool empty = rig->proc->getPadSample (6) == nullptr;
             const auto out = rig->run (n, { on (0, kOpen, 127), on (ev, kClosed, 127) });
             const bool zero = zeroFrom (out, (size_t) (ev + nFade));
@@ -3414,6 +3452,1657 @@ namespace
     }
 
     //==========================================================================
+    //==========================================================================
+    // Stage 2.3 helpers (PLAN-2.3 T11 / T12)
+    //==========================================================================
+    using Clock = std::chrono::steady_clock;
+
+    inline void cpuRelax() noexcept
+    {
+       #if defined (__aarch64__) || defined (__arm64__)
+        asm volatile ("yield");
+       #elif defined (__x86_64__) || defined (__i386__)
+        asm volatile ("pause");
+       #endif
+    }
+
+    double nsBetween (Clock::time_point a, Clock::time_point b)
+    {
+        return (double) std::chrono::duration_cast<std::chrono::nanoseconds> (b - a).count();
+    }
+
+    double nowMs()
+    {
+        return juce::Time::getMillisecondCounterHiRes();
+    }
+
+    juce::MemoryBlock wavF32 (const std::vector<std::vector<float>>& chans, double fs)
+    {
+        return osdmfx::makeAudioFile (osdmfx::FileFormat::Wav, 32, true, chans, fs);
+    }
+
+    bool loadBytesSync (Proc& p, int pad0, const juce::MemoryBlock& mb)
+    {
+        return mb.getSize() > 0 && p.loadPadFromMemory (pad0, mb.getData(), mb.getSize());
+    }
+
+    std::vector<juce::MidiBuffer> perBlockMidi (const std::vector<Ev>& evs, int numBlocks, int block)
+    {
+        std::vector<juce::MidiBuffer> out ((size_t) juce::jmax (1, numBlocks));
+        for (const auto& e : evs)
+        {
+            const int b = e.pos / block;
+            if (b >= 0 && b < numBlocks)
+                out[(size_t) b].addEvent (e.msg, e.pos - b * block);
+        }
+        return out;
+    }
+
+    std::vector<Ev> allPadHits (int pos, int vel)
+    {
+        std::vector<Ev> evs;
+        for (int p = 0; p < kNumPads; ++p)
+            evs.push_back (on (pos, kFirstNote + p, vel));
+        return evs;
+    }
+
+    std::set<const osdm::SampleData*> distinctPadSamples (Proc& p)
+    {
+        std::set<const osdm::SampleData*> s;
+        for (int pad = 0; pad < kNumPads; ++pad)
+            if (const auto* d = p.getPadSample (pad))
+                s.insert (d);
+        return s;
+    }
+
+    /** The embed's own reader facts (format check, H25). */
+    struct EmbedFacts
+    {
+        bool ok = false;
+        int bits = 0;
+        bool isFloat = false;
+        int numChannels = 0;
+        juce::int64 length = 0;
+        float lastFrame = 0.0f;
+    };
+
+    EmbedFacts embedFacts (const juce::MemoryBlock& bytes)
+    {
+        EmbedFacts f;
+        juce::AudioFormatManager formats;
+        osdm::registerAllowedFormats (formats);
+        std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (std::make_unique<juce::MemoryInputStream> (bytes, false)));
+        if (r == nullptr)
+            return f;
+
+        f.ok = true;
+        f.bits = (int) r->bitsPerSample;
+        f.isFloat = r->usesFloatingPointData;
+        f.numChannels = (int) r->numChannels;
+        f.length = r->lengthInSamples;
+
+        if (f.length > 0)
+        {
+            juce::AudioBuffer<float> last ((int) r->numChannels, 1);
+            last.clear();
+            if (r->read (last.getArrayOfWritePointers(), (int) r->numChannels, f.length - 1, 1))
+                f.lastFrame = last.getSample (0, 0);
+        }
+        return f;
+    }
+
+    juce::File makeToneFile (double seconds, double fs, int bits, bool isFloat, int channels, const char* ext,
+                             osdmfx::FileFormat fmt, double baseHz = 440.0)
+    {
+        const int n = juce::jmax (1, (int) (seconds * fs));
+        std::vector<std::vector<float>> chans;
+        for (int c = 0; c < channels; ++c)
+            chans.push_back (makeSine (n, fs, baseHz * (1.0 + 0.5 * (double) c), 0.4));
+        const auto mb = osdmfx::makeAudioFile (fmt, bits, isFloat, chans, fs);
+        return mb.getSize() > 0 ? osdmfx::writeTempFile (mb, ext) : juce::File();
+    }
+
+    /** 12 s 96 k stereo 24-bit WAV, L 440 Hz / R 660 Hz (H22, H24). */
+    juce::File makeLongStereoWav()
+    {
+        return makeToneFile (12.0, 96000.0, 24, false, 2, ".wav", osdmfx::FileFormat::Wav);
+    }
+
+    //==========================================================================
+    // RtBench (T11): a dedicated audio thread at user-interactive QoS that
+    // spin-waits (never sleeps) to t0 + k period, calls processBlock with a
+    // pre-sized buffer and pre-built per-block MIDI, records each block's wall
+    // time, and counts poisoned blocks (!isfinite or |x| >= 1e3).
+    // MEMORY pattern_realtime_paced_bench_core_idle_artefact.
+    struct BlockStats
+    {
+        double meanUs = 0.0, p99Us = 0.0, maxUs = 0.0;
+        int overruns = 0;
+        int n = 0;
+    };
+
+    struct RtBench
+    {
+        RtBench (Proc& p, double sampleRate, int blockSize, bool paced, int blocks)
+            : proc (p), fs (sampleRate), block (blockSize),
+              periodNs (paced ? 1.0e9 * (double) blockSize / sampleRate : 0.0),
+              numBlocks (blocks), buf (2, blockSize)
+        {
+            wallNs.assign ((size_t) juce::jmax (1, blocks), 0.0);
+        }
+
+        ~RtBench() { stop(); }
+
+        void start()
+        {
+            th = std::thread ([this] { runLoop(); });
+            while (! started.load())
+                std::this_thread::yield();
+        }
+
+        void stop()
+        {
+            stopFlag.store (true);
+            if (th.joinable())
+                th.join();
+        }
+
+        void waitFinished()
+        {
+            if (th.joinable())
+                th.join();
+        }
+
+        double elapsedSeconds() const   { return nsBetween (t0, Clock::now()) * 1.0e-9; }
+        double slotSeconds (int s) const { return (double) s * (double) block / fs; }
+
+        BlockStats stats() const
+        {
+            BlockStats st;
+            const int n = juce::jmin ((int) wallNs.size(), processed.load());
+            if (n <= 0)
+                return st;
+
+            std::vector<double> v (wallNs.begin(), wallNs.begin() + n);
+            double sum = 0.0;
+            for (const double x : v)
+            {
+                sum += x;
+                if (x > periodNs)
+                    ++st.overruns;
+            }
+            std::sort (v.begin(), v.end());
+            st.n = n;
+            st.meanUs = sum / (double) n * 1.0e-3;
+            st.p99Us = v[(size_t) juce::jlimit (0, n - 1, (int) std::ceil (0.99 * (double) n) - 1)] * 1.0e-3;
+            st.maxUs = v.back() * 1.0e-3;
+            return st;
+        }
+
+        void runLoop()
+        {
+           #if JUCE_MAC
+            (void) pthread_set_qos_class_self_np (QOS_CLASS_USER_INTERACTIVE, 0);
+
+            if (armAllocs)
+            {
+                // P12: the hook is scoped to THIS thread; liveness malloc first.
+                audioThread = pthread_self();
+                allocCount = 0;
+                allocArmed = true;
+                gAllocSink = std::malloc (64);
+                allocArmed = false;
+                std::free (gAllocSink);
+                gAllocSink = nullptr;
+                liveness = allocCount;
+                allocCount = 0;
+            }
+           #endif
+
+            t0 = Clock::now();
+            started.store (true);
+
+            for (int k = 0; numBlocks <= 0 || k < numBlocks; ++k)
+            {
+                if (stopFlag.load())
+                    break;
+
+                if (periodNs > 0.0)
+                {
+                    const auto deadline = t0 + std::chrono::nanoseconds ((long long) (periodNs * (double) k));
+                    while (Clock::now() < deadline)
+                        cpuRelax();
+                }
+
+                slot.store (k);
+
+                if (k >= pauseFrom && k < pauseTo)
+                    continue;                                // idle host: spin, no processBlock
+
+                auto& m = midi.empty() ? noMidi : midi[(size_t) k % midi.size()];
+                const bool arm = armAllocs && processed.load() >= 1;   // warm-up block unarmed
+
+                const auto a = Clock::now();
+                if (arm)
+                    armAlloc (true);
+                proc.processBlock (buf, m);
+                if (k == injectAt)
+                {
+                    const auto until = a + std::chrono::nanoseconds ((long long) injectNs);
+                    while (Clock::now() < until)
+                        cpuRelax();
+                }
+                if (arm)
+                    armAlloc (false);
+                const auto b = Clock::now();
+
+                if ((size_t) k < wallNs.size())
+                    wallNs[(size_t) k] = nsBetween (a, b);
+
+                int nf = 0;
+                bool bad = false;
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const float* d = buf.getReadPointer (ch);
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const float v = d[i];
+                        if (! std::isfinite (v))
+                        {
+                            ++nf;
+                            bad = true;
+                        }
+                        else if (std::abs (v) >= 1.0e3f)
+                        {
+                            bad = true;
+                        }
+                    }
+                }
+                if (nf > 0)
+                    nonFinite.fetch_add (nf);
+                if (bad)
+                    poisoned.fetch_add (1);
+
+                processed.fetch_add (1);
+            }
+
+            finished.store (true);
+        }
+
+        Proc& proc;
+        double fs;
+        int block;
+        double periodNs;
+        int numBlocks;                     // <= 0: until stop()
+        juce::AudioBuffer<float> buf;
+        std::vector<juce::MidiBuffer> midi; // cycled
+        juce::MidiBuffer noMidi;
+        std::vector<double> wallNs;
+        int pauseFrom = -1;
+        int pauseTo = -1;
+        int injectAt = -1;
+        double injectNs = 0.0;
+        bool armAllocs = false;
+        int liveness = 0;
+
+        std::atomic<int> slot { 0 };
+        std::atomic<int> processed { 0 };
+        std::atomic<int> poisoned { 0 };
+        std::atomic<int> nonFinite { 0 };
+        std::atomic<bool> stopFlag { false };
+        std::atomic<bool> started { false };
+        std::atomic<bool> finished { false };
+        Clock::time_point t0;
+        std::thread th;
+    };
+
+    bool waitProcessed (const RtBench& b, int target, double timeoutMs = 10000.0)
+    {
+        const double end = nowMs() + timeoutMs;
+        while (b.processed.load() < target)
+        {
+            if (b.finished.load() || nowMs() > end)
+                return false;
+            std::this_thread::yield();
+        }
+        return true;
+    }
+
+    std::string statsStr (const BlockStats& s)
+    {
+        return "mean " + fx (s.meanUs, 1) + " us, p99 " + fx (s.p99Us, 1) + " us, max " + fx (s.maxUs, 1)
+             + " us, overruns " + std::to_string (s.overruns) + " / " + std::to_string (s.n) + " blk";
+    }
+
+    //==========================================================================
+    // H21 alloc (PERF-01), FAIL-gated
+    std::vector<Ev> h21Events (int numBlocks, int block, juce::int64 seed)
+    {
+        // The H12 stimulus (every pad every block, so notes 36-39 hit the
+        // swapped pads in every block), widened to numBlocks.
+        juce::Random rng (seed);
+        std::vector<Ev> evs;
+        for (int b = 0; b < numBlocks; ++b)
+        {
+            const int t0 = b * block;
+            for (int p = 0; p < kNumPads; ++p)
+                evs.push_back (on (t0 + rng.nextInt (block), kFirstNote + p, 1 + rng.nextInt (127)));
+            if (b % 10 == 9)
+                evs.push_back (cc (t0 + rng.nextInt (block), 120));
+
+            for (int r = 0; r < 3; ++r)
+            {
+                const int p = rng.nextInt (kNumPads);
+                const int t = t0 + rng.nextInt (juce::jmax (1, block - 128));
+                evs.push_back (on (t, kFirstNote + p, 100));
+                evs.push_back (on (t + 20 + rng.nextInt (40), kFirstNote + p, 90));
+                evs.push_back (on (t + 70 + rng.nextInt (40), kFirstNote + p, 80));
+            }
+            evs.push_back (on (t0 + rng.nextInt (block), 42, 100));
+            if (b % 10 == 4)
+                evs.push_back (cc (t0 + rng.nextInt (block), 123));
+        }
+        std::stable_sort (evs.begin(), evs.end(), [] (const Ev& a, const Ev& c) { return a.pos < c.pos; });
+        return evs;
+    }
+
+    void probeH21()
+    {
+       #if JUCE_MAC
+        std::vector<std::string> problems;
+        const int numBlocks = 400;
+        constexpr int kSwaps = 200;
+        const auto evs = h21Events (numBlocks, kBlock, 2121);
+
+        // 6 pre-generated files, 2 of them stereo.
+        std::vector<juce::MemoryBlock> files;
+        for (int i = 0; i < 6; ++i)
+        {
+            const double hz = 300.0 + 97.0 * (double) i;
+            const int n = (int) (0.5 * kFs);
+            if (i < 2)
+                files.push_back (wavF32 ({ makeSine (n, kFs, hz, 0.4), makeSine (n, kFs, hz * 1.5, 0.3) }, kFs));
+            else
+                files.push_back (wavF32 ({ makeSine (n, kFs, hz, 0.4) }, kFs));
+        }
+
+        // Arm A swap k: pads 0-3; every 25th reset, every 50th a state round
+        // trip, every 5th re-uses an earlier file (index-hit path); a sweep after each.
+        auto doSwap = [&files] (Proc& p, int k) -> bool
+        {
+            const int pad = k % 4;
+            bool ok = true;
+            if (k % 50 == 49)
+            {
+                juce::MemoryBlock st;
+                p.getStateInformation (st);
+                p.setStateInformation (st.getData(), (int) st.getSize());
+            }
+            else if (k % 25 == 24)
+            {
+                p.resetPadToFactory (pad);
+            }
+            else
+            {
+                const int fi = (k % 5 == 4) ? (k / 5) % 6 : k % 6;
+                ok = loadBytesSync (p, pad, files[(size_t) fi]);
+            }
+            p.getPool().sweepRetired();
+            return ok;
+        };
+
+        auto* previous = malloc_logger;
+        malloc_logger = countAllocation;
+
+        // Arm A: single thread, only processBlock armed (Rig::processOne).
+        int livenessA = 0, countA = -1, swapsA = 0;
+        long nfA = 0;
+        {
+            Rig rig;
+            h10Params (rig);
+
+            audioThread = pthread_self();
+            allocCount = 0;
+            armAlloc (true);
+            gAllocSink = std::malloc (64);
+            armAlloc (false);
+            std::free (gAllocSink);
+            gAllocSink = nullptr;
+            livenessA = allocCountNow();
+            allocCount = 0;
+
+            rig.countAllocs = true;
+            rig.blocksRun = 0;
+            Stereo out;
+            out.l.reserve ((size_t) (numBlocks * kBlock));
+            out.r.reserve ((size_t) (numBlocks * kBlock));
+
+            for (int b = 0; b < numBlocks; ++b)
+            {
+                rig.processOne (b * kBlock, kBlock, evs, out);
+                if (b % 2 == 1 && swapsA < kSwaps)
+                {
+                    if (! doSwap (*rig.proc, swapsA))
+                        problems.push_back ("arm A swap " + std::to_string (swapsA) + " load rejected");
+                    ++swapsA;
+                }
+            }
+
+            rig.countAllocs = false;
+            countA = allocCountNow();
+            nfA = countNonFinite (out.l) + countNonFinite (out.r);
+        }
+
+        // Arm B: threaded. The audio thread is a std::thread (hook scoped to
+        // it, liveness malloc on it first), back-to-back blocks, armed after
+        // the warm-up; main swaps after every >= 2 audio blocks.
+        int livenessB = 0, countB = -1, swapsB = 0;
+        long nfB = 0;
+        {
+            Rig rig;
+            h10Params (rig);
+            auto& pool = rig.proc->getPool();
+
+            RtBench bench (*rig.proc, kFs, kBlock, false, 0);
+            bench.midi = perBlockMidi (evs, numBlocks, kBlock);
+            bench.armAllocs = true;
+            bench.start();
+
+            if (! waitProcessed (bench, 2))
+                problems.push_back ("arm B: audio thread never ran 2 blocks");
+
+            for (int k = 0; k < kSwaps; ++k)
+            {
+                const int c = bench.processed.load();
+                if (! waitProcessed (bench, c + 2))
+                {
+                    problems.push_back ("arm B: audio thread stalled at swap " + std::to_string (k));
+                    break;
+                }
+
+                const int pad = k % 4;
+                bool ok = true;
+                if (k % 2 == 0)
+                {
+                    ok = loadBytesSync (*rig.proc, pad, files[(size_t) (k % 6)]);
+                }
+                else
+                {
+                    rig.proc->loadPadFromBytes (pad, "h21", files[(size_t) (k % 6)]);
+                    ok = pool.waitForLoadsForTesting (10000);
+                }
+                pool.sweepRetired();
+                if (! ok)
+                    problems.push_back ("arm B swap " + std::to_string (k) + " failed");
+                ++swapsB;
+            }
+
+            bench.stop();
+            countB = allocCountNow();
+            livenessB = bench.liveness;
+            nfB = bench.nonFinite.load();
+        }
+
+        malloc_logger = previous;
+
+        if (livenessA != 1) problems.push_back ("arm A liveness malloc counted " + std::to_string (livenessA) + " (want 1)");
+        if (livenessB != 1) problems.push_back ("arm B liveness malloc counted " + std::to_string (livenessB) + " (want 1)");
+        if (countA != 0)    problems.push_back ("arm A: " + std::to_string (countA) + " audio-thread allocation(s)");
+        if (countB != 0)    problems.push_back ("arm B: " + std::to_string (countB) + " audio-thread allocation(s)");
+        if (swapsA != kSwaps || swapsB != kSwaps)
+            problems.push_back ("swaps " + std::to_string (swapsA) + " / " + std::to_string (swapsB) + " (want 200 per arm)");
+        if (nfA != 0 || nfB != 0)
+            problems.push_back ("non-finite samples " + std::to_string (nfA) + " / " + std::to_string (nfB));
+
+        row ("H21", "alloc-swaps", problems.empty(),
+             "arm A (single thread, " + std::to_string (numBlocks) + " x 512 blk): " + std::to_string (countA)
+             + " alloc(s), " + std::to_string (swapsA) + " swaps (sync / reset / state), liveness " + std::to_string (livenessA)
+             + "; arm B (threaded): " + std::to_string (countB) + " alloc(s), " + std::to_string (swapsB)
+             + " swaps (sync / async + drain), liveness " + std::to_string (livenessB) + "; non-finite "
+             + std::to_string (nfA + nfB) + (problems.empty() ? std::string() : " | " + join (problems)));
+       #else
+        row ("H21", "alloc-swaps", false, "malloc_logger probe is macOS-only; not run");
+       #endif
+    }
+
+    //==========================================================================
+    // H22 RT-paced load (PERF-02)
+    void probeH22()
+    {
+        std::vector<std::string> problems, info;
+        const double fs = 48000.0;
+        constexpr int blk = 128;
+        const double periodUs = 1.0e6 * (double) blk / fs;
+        const int blocks10 = (int) std::lround (10.0 * fs / (double) blk);
+
+        // Kit: pads 0-7 stereo 2 s dense user samples, 8-15 factory; even pads
+        // Tune +/-7 st, 4 pads LP (stereo sinc voices in the block cost).
+        Rig rig (fs, blk, false);
+        for (int p = 0; p < 8; ++p)
+        {
+            const int n = (int) (2.0 * fs);
+            const auto mb = wavF32 ({ osdmfx::denseContent (2200 + p, n, fs), osdmfx::denseContent (2300 + p, n, fs) }, fs);
+            if (! loadBytesSync (*rig.proc, p, mb))
+                problems.push_back ("kit pad " + std::to_string (p) + " load rejected");
+        }
+        for (int p = 0; p < kNumPads; p += 2)
+            rig.raw (p, ParamIDs::Tune, (p % 4 == 0) ? 7.0f : -7.0f);
+        for (const int p : { 1, 3, 9, 11 })
+        {
+            rig.raw (p, ParamIDs::FilterType, 1.0f);
+            rig.raw (p, ParamIDs::Cutoff, 2000.0f);
+        }
+        rig.prepare();
+
+        // Every pad on 1/32 notes at 120 BPM (3000 samples).
+        std::vector<Ev> evs;
+        for (int t = 0; t < blocks10 * blk; t += 3000)
+            for (const auto& e : allPadHits (t, 100))
+                evs.push_back (e);
+        const auto midi = perBlockMidi (evs, blocks10, blk);
+
+        // Arm A: control, no load.
+        BlockStats stA;
+        {
+            RtBench b (*rig.proc, fs, blk, true, blocks10);
+            b.midi = midi;
+            b.start();
+            b.waitFinished();
+            stA = b.stats();
+        }
+        info.push_back ("A control: " + statsStr (stA));
+        const bool envOk = stA.overruns == 0 && stA.maxUs < 0.5 * periodUs;
+        if (! envOk)
+            problems.push_back ("arm A (control, no load) already overruns or exceeds 50 % of the period: STOP, "
+                                "this is the environment, not the loader");
+
+        // Arm B: a 12 s 96 k stereo 24-bit WAV loads on pad 5 at 2.0 s.
+        BlockStats stB;
+        int issueSlot = -1, publishSlot = -1;
+        const auto fileA = makeLongStereoWav();
+        if (! fileA.existsAsFile())
+            problems.push_back ("could not write the 12 s 96 k fixture");
+        const auto* before5 = rig.proc->getPadSample (5);
+        {
+            RtBench b (*rig.proc, fs, blk, true, blocks10);
+            b.midi = midi;
+            b.start();
+            const int issueAt = (int) std::lround (2.0 * fs / (double) blk);
+
+            while (! b.finished.load())
+            {
+                const int s = b.slot.load();
+                if (issueSlot < 0 && s >= issueAt)
+                {
+                    rig.proc->loadPadFromFile (5, fileA);
+                    issueSlot = s;
+                }
+                if (issueSlot >= 0 && publishSlot < 0)
+                {
+                    rig.proc->getPool().drainLoadResultsForTesting();
+                    const auto* now5 = rig.proc->getPadSample (5);
+                    if (now5 != before5 && now5 != nullptr && now5->numCh == 2 && juce::exactlyEqual (now5->fsSrc, 96000.0))
+                        publishSlot = b.slot.load();
+                }
+                std::this_thread::sleep_for (std::chrono::milliseconds (5));
+            }
+            b.waitFinished();
+            stB = b.stats();
+        }
+
+        const double pubSec = publishSlot >= 0 ? (double) publishSlot * (double) blk / fs : -1.0;
+        const double latencyMs = (publishSlot >= 0 && issueSlot >= 0) ? (double) (publishSlot - issueSlot) * periodUs * 1.0e-3 : -1.0;
+        info.push_back ("B load: " + statsStr (stB) + ", publish at " + fx (pubSec, 3) + " s (latency " + fx (latencyMs, 1) + " ms)");
+
+        if (stB.overruns != 0)
+            problems.push_back ("arm B: " + std::to_string (stB.overruns) + " overrun(s)");
+        if (! (stB.maxUs < 0.5 * periodUs))
+            problems.push_back ("arm B: max " + fx (stB.maxUs, 1) + " us >= 50 % of the " + fx (periodUs, 1) + " us period");
+        if (! (pubSec > 2.0 && pubSec < 8.0))
+            problems.push_back ("publish not observed within (2, 8) s (" + fx (pubSec, 3) + " s)");
+
+        // The first pad-5 hit after the publish: solo (CC 120 + silence first).
+        {
+            rig.run (blk, { cc (0, 120) });
+            rig.run (4096);
+            const auto hit = rig.run (8192, { on (0, kFirstNote + 5, 127) });
+            const bool loud = std::max (peakOf (hit.l), peakOf (hit.r)) > 0.0f;
+            const bool lrDiffer = ! compareVec (hit.l, hit.r).equal;
+            if (! loud || ! lrDiffer)
+                problems.push_back (std::string ("pad-5 hit after the publish: ") + (loud ? "" : "silent ") + (lrDiffer ? "" : "L == R"));
+            info.push_back (std::string ("pad-5 hit ") + (loud ? "non-silent" : "SILENT") + ", L " + (lrDiffer ? "!=" : "==") + " R");
+        }
+
+        // Arm C: a 3 ms spin inside block 100's timed region -> exactly 1 overrun.
+        BlockStats stC;
+        {
+            RtBench b (*rig.proc, fs, blk, true, (int) std::lround (1.0 * fs / (double) blk));
+            b.midi = midi;
+            b.injectAt = 100;
+            b.injectNs = 3.0e6;
+            b.start();
+            b.waitFinished();
+            stC = b.stats();
+        }
+        info.push_back ("C injected: overruns " + std::to_string (stC.overruns));
+        if (stC.overruns != 1)
+            problems.push_back ("arm C: " + std::to_string (stC.overruns) + " overrun(s) counted (want exactly 1): overrun counter dead");
+
+        fileA.deleteFile();
+
+        row ("H22", "rt-paced-load", problems.empty(),
+             "48 k / 128 (period " + fx (periodUs, 1) + " us): " + join (info)
+             + (problems.empty() ? std::string() : " | " + join (problems)));
+    }
+
+    //==========================================================================
+    // H23 lifetime / UAF (poison quarantine)
+    struct Quarantine
+    {
+        std::mutex lock;
+        std::vector<osdm::SampleData*> parked;
+        std::atomic<int> count { 0 };
+
+        void park (osdm::SampleData* s)
+        {
+            // Every mip vector of both channels, padding included.
+            for (auto& ch : s->mip)
+                for (auto& lv : ch)
+                    std::fill (lv.begin(), lv.end(), 1.0e30f);
+
+            const std::lock_guard<std::mutex> g (lock);
+            parked.push_back (s);
+            count.fetch_add (1);
+        }
+
+        ~Quarantine()
+        {
+            for (auto* s : parked)
+                delete s;
+        }
+    };
+
+    std::vector<juce::MemoryBlock> h23Corpus()
+    {
+        // 12 mono + 4 stereo 2 s tones, distinct hashes.
+        std::vector<juce::MemoryBlock> c;
+        const int n = (int) (2.0 * kFs);
+        for (int i = 0; i < 16; ++i)
+        {
+            const double hz = 180.0 + 41.0 * (double) i;
+            if (i < 12)
+                c.push_back (wavF32 ({ makeSine (n, kFs, hz, 0.5) }, kFs));
+            else
+                c.push_back (wavF32 ({ makeSine (n, kFs, hz, 0.5), makeSine (n, kFs, hz * 1.25, 0.4) }, kFs));
+        }
+        return c;
+    }
+
+    std::vector<juce::MidiBuffer> h23Midi (int numBlocks)
+    {
+        // Pad 0 every 4 blocks, pad 1 every 6, the others at random (seeded).
+        juce::Random rng (2323);
+        std::vector<Ev> evs;
+        for (int b = 0; b < numBlocks; ++b)
+        {
+            const int t0 = b * 128;
+            if (b % 4 == 0)
+                evs.push_back (on (t0, kFirstNote, 110));
+            if (b % 6 == 0)
+                evs.push_back (on (t0 + 7, kFirstNote + 1, 110));
+            if (rng.nextInt (4) == 0)
+                evs.push_back (on (t0 + rng.nextInt (128), kFirstNote + 2 + rng.nextInt (kNumPads - 2), 90));
+        }
+        return perBlockMidi (evs, numBlocks, 128);
+    }
+
+    struct H23Run
+    {
+        int blocks = 0;
+        int poisoned = 0;
+        long nonFinite = 0;
+        int scrubDelta = 0;
+        int maxLiveIdle = 0;
+        int idleSamples = 0;
+        int maxRetired = 0;
+        int swaps = 0;
+        int liveEnd = -1;
+        int distinct = -1;
+        int parked = 0;
+        int built = 0;
+    };
+
+    /** Arm A (seconds 12, idle 4-6 s) or arm NC (immediate reaper). Without
+        the quarantine (H23a) retired samples are really deleted. */
+    H23Run runH23Threaded (double seconds, bool nc, bool quarantine, std::vector<std::string>& problems)
+    {
+        H23Run r;
+        Quarantine q;                                         // outlives the rig (P11)
+        const double fs = kFs;
+        constexpr int blk = 128;
+        const int numBlocks = (int) std::lround (seconds * fs / (double) blk);
+        const auto corpus = h23Corpus();
+
+        auto rig = std::make_unique<Rig> (fs, blk, false);
+        auto& pool = rig->proc->getPool();
+        if (quarantine)
+            pool.setRetireDeleterForTesting ([&q] (osdm::SampleData* s) { q.park (s); });
+        if (nc)
+            pool.setReaperImmediateForTesting (true);
+
+        // P15: pads 0 and 1 dry (Filter Off) and Decay Full.
+        for (const int p : { 0, 1 })
+        {
+            rig->raw (p, ParamIDs::FilterType, 0.0f);
+            rig->raw (p, ParamIDs::Decay, 5000.0f);
+        }
+        rig->prepare();
+
+        if (! loadBytesSync (*rig->proc, 0, corpus[0]) || ! loadBytesSync (*rig->proc, 1, corpus[1]))
+            problems.push_back ("initial corpus load rejected");
+
+        juce::MemoryBlock saved;
+        rig->proc->getStateInformation (saved);
+        const int scrub0 = rig->engine().getScrubCount();
+
+        {
+            RtBench bench (*rig->proc, fs, blk, true, numBlocks);
+            bench.midi = h23Midi (numBlocks);
+            if (! nc)
+            {
+                bench.pauseFrom = (int) std::lround (4.0 * fs / (double) blk);
+                bench.pauseTo   = (int) std::lround (6.0 * fs / (double) blk);
+            }
+            bench.start();
+
+            double next0 = 0.05, next1 = 0.10, nextState = 1.0;
+            int path = 0;
+            int corpusIdx = 2;
+
+            // P16: the publish path rotates sync seam -> async + drain -> reset;
+            // a setState of the saved state once per second.
+            auto swap = [&] (int pad)
+            {
+                const auto& f = corpus[(size_t) (corpusIdx++ % (int) corpus.size())];
+                const int mode = nc ? 0 : (path++ % 3);
+                if (mode == 0)
+                {
+                    loadBytesSync (*rig->proc, pad, f);
+                }
+                else if (mode == 1)
+                {
+                    rig->proc->loadPadFromBytes (pad, "h23", f);
+                    pool.waitForLoadsForTesting (5000);
+                }
+                else
+                {
+                    rig->proc->resetPadToFactory (pad);
+                }
+                ++r.swaps;
+            };
+
+            while (! bench.finished.load())
+            {
+                const double t = bench.elapsedSeconds();
+
+                if (! nc && t >= nextState)
+                {
+                    rig->proc->setStateInformation (saved.getData(), (int) saved.getSize());
+                    nextState += 1.0;
+                    ++r.swaps;
+                }
+                if (t >= next0)
+                {
+                    swap (0);
+                    next0 = std::max (next0 + 0.05, t);
+                }
+                if (t >= next1)
+                {
+                    swap (1);
+                    next1 = std::max (next1 + 0.10, t);
+                }
+
+                pool.sweepRetired();
+
+                const int s = bench.slot.load();
+                if (s >= bench.pauseFrom && s < bench.pauseTo)
+                {
+                    r.maxLiveIdle = std::max (r.maxLiveIdle, pool.getLiveSampleCount());
+                    ++r.idleSamples;
+                }
+                r.maxRetired = std::max (r.maxRetired, pool.getRetiredCount());
+
+                std::this_thread::sleep_for (std::chrono::milliseconds (1));
+            }
+
+            bench.waitFinished();
+            r.blocks = bench.processed.load();
+            r.poisoned = bench.poisoned.load();
+            r.nonFinite = bench.nonFinite.load();
+        }
+
+        r.scrubDelta = rig->engine().getScrubCount() - scrub0;
+
+        if (! nc)
+        {
+            // All pads hit, 20 blocks, sweep: only the pads' own samples survive.
+            rig->run (blk, allPadHits (0, 100));
+            for (int i = 0; i < 20; ++i)
+                rig->run (blk);
+            pool.sweepRetired();
+
+            r.distinct = (int) distinctPadSamples (*rig->proc).size();
+            r.liveEnd = pool.getLiveSampleCount();
+            r.built = pool.getBuildCountForTesting();
+            r.parked = q.count.load();
+        }
+
+        rig.reset();                                          // the rig dies first, then the quarantine
+        return r;
+    }
+
+    struct H23S
+    {
+        int liveIdleStart = -1;
+        int maxLive = 0;
+        int liveAfterRounds = -1;
+        int liveEnd = -1;
+    };
+
+    /** Arm S: deterministic saturation, single thread, choke Off on all pads. */
+    H23S runH23S (std::vector<std::string>& problems)
+    {
+        H23S r;
+        Rig rig (kFs, kBlock, false);
+        for (int p = 0; p < kNumPads; ++p)
+            rig.raw (p, ParamIDs::Choke, 0.0f);
+        rig.prepare();
+        auto& pool = rig.proc->getPool();
+        const int n = (int) (2.0 * kFs);
+
+        auto publishRound = [&] (int round)
+        {
+            for (int p = 0; p < kNumPads; ++p)
+            {
+                const double hz = 90.0 + 2.5 * (double) (round * kNumPads + p);
+                if (! loadBytesSync (*rig.proc, p, wavF32 ({ makeSine (n, kFs, hz, 0.3) }, kFs)))
+                    problems.push_back ("arm S round " + std::to_string (round) + " pad " + std::to_string (p) + " rejected");
+            }
+        };
+
+        // Three rounds: publish on all 16, then one 1-sample block with a hit on all 16.
+        for (int round = 0; round < 3; ++round)
+        {
+            publishRound (round);
+            rig.run (1, allPadHits (0, 100));
+        }
+
+        // A 4th sample on all pads, then no processing: 3 voice-held + 1 current per pad.
+        publishRound (3);
+        pool.sweepRetired();
+        r.liveIdleStart = pool.getLiveSampleCount();
+
+        for (int round = 4; round < 14; ++round)
+        {
+            publishRound (round);
+            pool.sweepRetired();
+            r.maxLive = std::max (r.maxLive, pool.getLiveSampleCount());
+        }
+        r.liveAfterRounds = pool.getLiveSampleCount();
+
+        // Resume: one block of hits on all pads, 2 x 128-sample blocks, sweep.
+        rig.run (128, allPadHits (0, 100));
+        rig.run (128);
+        rig.run (128);
+        pool.sweepRetired();
+        r.liveEnd = pool.getLiveSampleCount();
+        return r;
+    }
+
+    void probeH23()
+    {
+        std::vector<std::string> problems, info;
+
+        // Arm A (threaded, 12 s, idle host 4-6 s).
+        const auto a = runH23Threaded (12.0, false, true, problems);
+        info.push_back ("A: " + std::to_string (a.blocks) + " blk, " + std::to_string (a.swaps) + " publishes, poisoned "
+                        + std::to_string (a.poisoned) + ", scrub delta " + std::to_string (a.scrubDelta) + ", max live idle "
+                        + std::to_string (a.maxLiveIdle) + " (" + std::to_string (a.idleSamples) + " samples), end live "
+                        + std::to_string (a.liveEnd) + " / distinct " + std::to_string (a.distinct) + ", parked "
+                        + std::to_string (a.parked) + " / adopted - live " + std::to_string (a.built - a.liveEnd)
+                        + ", max retired running " + std::to_string (a.maxRetired) + " (info)");
+
+        if (a.poisoned != 0)
+            problems.push_back ("arm A: " + std::to_string (a.poisoned) + " poisoned block(s)");
+        if (a.nonFinite != 0)
+            problems.push_back ("arm A: " + std::to_string (a.nonFinite) + " non-finite sample(s)");
+        if (a.scrubDelta != 0)
+            problems.push_back ("arm A: scrub delta " + std::to_string (a.scrubDelta));
+        if (a.idleSamples == 0)
+            problems.push_back ("arm A: the idle window was never sampled (vacuous)");
+        if (a.maxLiveIdle > 64)
+            problems.push_back ("arm A: max live during the idle " + std::to_string (a.maxLiveIdle) + " > 64");
+        if (a.liveEnd != a.distinct)
+            problems.push_back ("arm A: live " + std::to_string (a.liveEnd) + " != distinct pad samples " + std::to_string (a.distinct));
+        if (a.parked != a.built - a.liveEnd)
+            problems.push_back ("arm A: parked " + std::to_string (a.parked) + " != adopted - live " + std::to_string (a.built - a.liveEnd));
+
+        // Arm NC (threaded, 3 s, immediate reaper).
+        const auto c = runH23Threaded (3.0, true, true, problems);
+        info.push_back ("NC (immediate reaper): poisoned " + std::to_string (c.poisoned) + " over " + std::to_string (c.blocks) + " blk");
+        if (c.poisoned < 1)
+            problems.push_back ("arm NC: 0 poisoned blocks: race window never opened");
+
+        // Arm S (deterministic saturation).
+        const auto s = runH23S (problems);
+        info.push_back ("S: live at idle start " + std::to_string (s.liveIdleStart) + ", max over 10 rounds "
+                        + std::to_string (s.maxLive) + ", after " + std::to_string (s.liveAfterRounds) + ", after resume "
+                        + std::to_string (s.liveEnd));
+        if (s.liveIdleStart != 64)
+            problems.push_back ("arm S: live " + std::to_string (s.liveIdleStart) + " at the idle start (want 64): vacuous");
+        if (s.maxLive > 64 || s.liveAfterRounds != 64)
+            problems.push_back ("arm S: max live " + std::to_string (s.maxLive) + ", end " + std::to_string (s.liveAfterRounds)
+                                + " (want <= 64, end 64)");
+        if (s.liveEnd != 16)
+            problems.push_back ("arm S: live after resume + sweep " + std::to_string (s.liveEnd) + " (want 16)");
+
+        row ("H23", "lifetime-uaf", problems.empty(), join (info) + (problems.empty() ? std::string() : " | " + join (problems)));
+    }
+
+   #if defined (OSDM_HARNESS_ASAN) && OSDM_HARNESS_ASAN
+    // H23a: arms A / NC with REAL deletes (no quarantine) under ASan. The NC
+    // run must die with a heap-use-after-free report (detector liveness);
+    // reaching its row means the detector did not fire.
+    void probeH23a (bool nc)
+    {
+        std::vector<std::string> problems;
+        const auto r = runH23Threaded (nc ? 3.0 : 12.0, nc, false, problems);
+
+        if (nc)
+        {
+            row ("H23a-nc", "asan-nc", false, "immediate reaper with real deletes finished without an ASan report: detector dead ("
+                 + std::to_string (r.blocks) + " blk)");
+            return;
+        }
+
+        if (r.liveEnd != r.distinct)
+            problems.push_back ("live " + std::to_string (r.liveEnd) + " != distinct " + std::to_string (r.distinct));
+        if (r.nonFinite != 0)
+            problems.push_back (std::to_string (r.nonFinite) + " non-finite sample(s)");
+
+        row ("H23a", "asan-lifetime", problems.empty(),
+             "no ASan report over " + std::to_string (r.blocks) + " blk, " + std::to_string (r.swaps) + " publishes, idle 4-6 s"
+             + (problems.empty() ? std::string() : " | " + join (problems)));
+    }
+   #endif
+
+    //==========================================================================
+    // H24 ordering
+    void probeH24()
+    {
+        std::vector<std::string> problems, info;
+        const auto fileA = makeLongStereoWav();
+        if (! fileA.existsAsFile())
+            problems.push_back ("could not write the 12 s 96 k fixture A");
+
+        const auto bBytes = wavF32 ({ makeSine ((int) (0.1 * kFs), kFs, 880.0, 0.5) }, kFs);
+
+        // (a) Two rapid loads on pad 2: only the later one (B) publishes.
+        {
+            Rig rig;
+            auto& pool = rig.proc->getPool();
+            const int pub0 = pool.getPublishCountForTesting (2);
+            const int drop0 = pool.getDroppedResultCountForTesting();
+
+            pool.setLoaderHoldForTesting (true);
+            rig.proc->loadPadFromFile (2, fileA);
+            rig.proc->loadPadFromBytes (2, "B", bBytes);
+            pool.releaseLoaderHoldForTesting();
+            if (! pool.waitForLoadsForTesting (60000))
+                problems.push_back ("(a) loads did not finish");
+
+            const auto* s = rig.proc->getPadSample (2);
+            const auto padInfo = pool.getPadInfo (2);
+            bool equalB = false;
+            std::string why;
+            if (s != nullptr && s->embed != nullptr)
+            {
+                juce::AudioFormatManager formats;
+                osdm::registerAllowedFormats (formats);
+                const auto ref = osdm::loadSampleFromMemory (s->embed->bytes.getData(), s->embed->bytes.getSize(), kFs, formats);
+                equalB = ref != nullptr && osdmfx::memcmpLevels (*s, *ref, &why);
+            }
+            const int pubD = pool.getPublishCountForTesting (2) - pub0;
+            const int dropD = pool.getDroppedResultCountForTesting() - drop0;
+
+            if (! equalB)                     problems.push_back ("(a) pad 2 != decode of B's embed (" + why + ")");
+            if (pubD != 1)                    problems.push_back ("(a) publishCount +" + std::to_string (pubD) + " (want +1)");
+            if (dropD != 1)                   problems.push_back ("(a) dropped +" + std::to_string (dropD) + " (want +1)");
+            if (padInfo.name != "B")          problems.push_back ("(a) name '" + padInfo.name.toStdString() + "'");
+            if (padInfo.state != osdm::SamplePool::PadState::Ready) problems.push_back ("(a) pad 2 not Ready");
+            info.push_back (std::string ("(a) A then B: pad 2 = B ") + (equalB ? "bit-equal" : "DIFFERS") + ", publish +"
+                            + std::to_string (pubD) + ", dropped +" + std::to_string (dropD));
+        }
+
+        // (a) NC: A alone publishes.
+        {
+            Rig rig;
+            auto& pool = rig.proc->getPool();
+            const int pub0 = pool.getPublishCountForTesting (2);
+            rig.proc->loadPadFromFile (2, fileA);
+            pool.waitForLoadsForTesting (60000);
+            const auto* s = rig.proc->getPadSample (2);
+            const int pubD = pool.getPublishCountForTesting (2) - pub0;
+            const bool isA = s != nullptr && s->numCh == 2 && juce::exactlyEqual (s->fsSrc, 96000.0);
+            if (pubD != 1 || ! isA)
+                problems.push_back ("(a) NC: A alone publish +" + std::to_string (pubD) + (isA ? "" : ", pad is not A"));
+            info.push_back ("NC A alone: publish +" + std::to_string (pubD) + (isA ? ", pad = A" : ", pad != A"));
+        }
+
+        // (b) A pending on pad 5, then setState (factory default): the late result drops.
+        {
+            Rig rig;
+            auto& pool = rig.proc->getPool();
+            juce::MemoryBlock factoryState;
+            rig.proc->getStateInformation (factoryState);
+            const int drop0 = pool.getDroppedResultCountForTesting();
+
+            pool.setLoaderHoldForTesting (true);
+            rig.proc->loadPadFromFile (5, fileA);
+            rig.proc->setStateInformation (factoryState.getData(), (int) factoryState.getSize());
+            pool.releaseLoaderHoldForTesting();
+            pool.waitForLoadsForTesting (60000);
+
+            const auto padInfo = pool.getPadInfo (5);
+            const auto* s = rig.proc->getPadSample (5);
+            const int dropD = pool.getDroppedResultCountForTesting() - drop0;
+            const bool factory = padInfo.source == "factory:v1/lowfloortom" && s != nullptr && s->id == "factory:v1/lowfloortom";
+            if (! factory)
+                problems.push_back ("(b) pad 5 source '" + padInfo.source.toStdString() + "' / sample "
+                                    + (s != nullptr ? s->id.toStdString() : std::string ("null")));
+            if (dropD != 1)
+                problems.push_back ("(b) dropped +" + std::to_string (dropD) + " (want +1)");
+            info.push_back (std::string ("(b) restore over a pending load: pad 5 ") + (factory ? "factory lowfloortom" : "WRONG")
+                            + ", dropped +" + std::to_string (dropD));
+        }
+
+        // (c) A then junk on pad 7: A drops, junk fails, the original stays.
+        {
+            Rig rig;
+            auto& pool = rig.proc->getPool();
+            const auto* original = rig.proc->getPadSample (7);
+            const int drop0 = pool.getDroppedResultCountForTesting();
+            const int err0 = pool.getPadInfo (7).errorCount;
+
+            const juce::String text ("this is not audio, just some text bytes for the loader to reject. ");
+            juce::MemoryBlock junk;
+            for (int i = 0; i < 20; ++i)
+                junk.append (text.toRawUTF8(), text.getNumBytesAsUTF8());
+
+            pool.setLoaderHoldForTesting (true);
+            rig.proc->loadPadFromFile (7, fileA);
+            rig.proc->loadPadFromBytes (7, "junk", junk);
+            pool.releaseLoaderHoldForTesting();
+            pool.waitForLoadsForTesting (60000);
+
+            const auto padInfo = pool.getPadInfo (7);
+            const int dropD = pool.getDroppedResultCountForTesting() - drop0;
+            if (dropD != 1)                                   problems.push_back ("(c) dropped +" + std::to_string (dropD));
+            if (rig.proc->getPadSample (7) != original)      problems.push_back ("(c) pad 7 sample changed");
+            if (padInfo.state != osdm::SamplePool::PadState::Ready) problems.push_back ("(c) pad 7 not Ready");
+            if (padInfo.lastError != "unsupported")          problems.push_back ("(c) lastError '" + padInfo.lastError.toStdString() + "'");
+            if (padInfo.errorCount != err0 + 1)              problems.push_back ("(c) errorCount +" + std::to_string (padInfo.errorCount - err0));
+            info.push_back ("(c) A then junk: dropped +" + std::to_string (dropD) + ", pad 7 "
+                            + (rig.proc->getPadSample (7) == original ? "kept" : "CHANGED") + ", lastError '"
+                            + padInfo.lastError.toStdString() + "'");
+        }
+
+        fileA.deleteFile();
+        row ("H24", "ordering", problems.empty(), join (info) + (problems.empty() ? std::string() : " | " + join (problems)));
+    }
+
+    //==========================================================================
+    // H25 formats (FUNC-02 C++)
+    juce::File afconvertTo (const juce::File& in, const char* fileType, const char* dataFormat, const char* ext, std::string& why)
+    {
+        const auto out = in.getSiblingFile (in.getFileNameWithoutExtension() + "-conv" + ext);
+        out.deleteFile();
+
+        juce::StringArray args;
+        args.add ("/usr/bin/afconvert");
+        args.add ("-f");
+        args.add (fileType);
+        args.add ("-d");
+        args.add (dataFormat);
+        args.add (in.getFullPathName());
+        args.add (out.getFullPathName());
+
+        juce::ChildProcess cp;
+        if (! cp.start (args, 0))
+        {
+            why = "afconvert did not start";
+            return {};
+        }
+        if (! cp.waitForProcessToFinish (30000))
+        {
+            cp.kill();
+            why = "afconvert timed out";
+            return {};
+        }
+        if (cp.getExitCode() != 0 || ! out.existsAsFile() || out.getSize() <= 0)
+        {
+            why = "afconvert exit " + std::to_string (cp.getExitCode());
+            return {};
+        }
+        return out;
+    }
+
+    void probeH25()
+    {
+        std::vector<std::string> problems, info;
+        Rig rig;
+        auto& pool = rig.proc->getPool();
+        constexpr int pad = 0;
+        using FF = osdmfx::FileFormat;
+
+        auto waitLoads = [&pool, &problems] (const std::string& tag)
+        {
+            if (! pool.waitForLoadsForTesting (60000))
+                problems.push_back (tag + ": load did not finish");
+        };
+
+        // Accepted: WAV 8/16/24/32i/f32, AIFF 8/16/24, FLAC 16/24, mono + stereo, + 6-ch WAV24.
+        struct Accept { const char* label; FF fmt; int bits; bool isFloat; const char* ext; const char* wantFmt; int wantBits; bool wantFloat; };
+        const Accept accepts[] = {
+            { "WAV8",   FF::Wav,  8,  false, ".wav",  "flac", 16, false },
+            { "WAV16",  FF::Wav,  16, false, ".wav",  "flac", 16, false },
+            { "WAV24",  FF::Wav,  24, false, ".wav",  "flac", 24, false },
+            { "WAV32i", FF::Wav,  32, false, ".wav",  "flac", 24, false },
+            { "WAVf32", FF::Wav,  32, true,  ".wav",  "wav",  32, true  },
+            { "AIFF8",  FF::Aiff, 8,  false, ".aiff", "flac", 16, false },
+            { "AIFF16", FF::Aiff, 16, false, ".aiff", "flac", 16, false },
+            { "AIFF24", FF::Aiff, 24, false, ".aiff", "flac", 24, false },
+            { "FLAC16", FF::Flac, 16, false, ".flac", "flac", 16, false },
+            { "FLAC24", FF::Flac, 24, false, ".flac", "flac", 24, false },
+        };
+
+        int accepted = 0, acceptTotal = 0;
+        auto checkAccepted = [&] (const std::string& tag, int wantCh, const char* wantFmt, int wantBits, bool wantFloat,
+                                  int pub0, int err0)
+        {
+            ++acceptTotal;
+            const auto pi = pool.getPadInfo (pad);
+            const auto* s = rig.proc->getPadSample (pad);
+            std::vector<std::string> bad;
+            if (pi.state != osdm::SamplePool::PadState::Ready) bad.push_back ("not Ready");
+            if (pool.getPublishCountForTesting (pad) != pub0 + 1) bad.push_back ("no publish");
+            if (pi.errorCount != err0) bad.push_back ("error '" + pi.lastError.toStdString() + "'");
+            if (s == nullptr || s->embed == nullptr)
+            {
+                bad.push_back ("no sample / embed");
+            }
+            else
+            {
+                const auto& e = *s->embed;
+                const auto h = osdm::hashToHex16 (osdm::fnv1a64 (e.bytes.getData(), e.bytes.getSize()));
+                if (e.hash16 != h || pi.source != "user:" + h) bad.push_back ("hash16 != fnv1a64 (embed)");
+                const auto facts = embedFacts (e.bytes);
+                if (e.format != wantFmt || ! facts.ok || facts.bits != wantBits || facts.isFloat != wantFloat)
+                    bad.push_back ("embed " + e.format.toStdString() + std::to_string (facts.bits) + (facts.isFloat ? "f" : "")
+                                   + " want " + wantFmt + std::to_string (wantBits) + (wantFloat ? "f" : ""));
+                if (s->numCh != wantCh) bad.push_back ("numCh " + std::to_string (s->numCh));
+            }
+            if (bad.empty())
+                ++accepted;
+            else
+                problems.push_back (tag + ": " + join (bad, ", "));
+        };
+
+        for (const auto& c : accepts)
+        {
+            for (const int ch : { 1, 2 })
+            {
+                const int n = (int) (0.25 * kFs);
+                std::vector<std::vector<float>> chans;
+                for (int k = 0; k < ch; ++k)
+                    chans.push_back (makeSine (n, kFs, 440.0 * (1.0 + 0.5 * (double) k), 0.5));
+                const auto bytes = osdmfx::makeAudioFile (c.fmt, c.bits, c.isFloat, chans, kFs);
+                const std::string tag = std::string (c.label) + (ch == 1 ? " mono" : " stereo");
+                if (bytes.getSize() == 0)
+                {
+                    problems.push_back (tag + ": the JUCE writer refused the fixture");
+                    continue;
+                }
+
+                const auto file = osdmfx::writeTempFile (bytes, c.ext);
+                {
+                    const int pub0 = pool.getPublishCountForTesting (pad), err0 = pool.getPadInfo (pad).errorCount;
+                    rig.proc->loadPadFromFile (pad, file);
+                    waitLoads (tag + " file");
+                    checkAccepted (tag + " (file)", ch, c.wantFmt, c.wantBits, c.wantFloat, pub0, err0);
+                }
+                {
+                    const int pub0 = pool.getPublishCountForTesting (pad), err0 = pool.getPadInfo (pad).errorCount;
+                    rig.proc->loadPadFromBytes (pad, c.label, bytes);
+                    waitLoads (tag + " bytes");
+                    checkAccepted (tag + " (bytes)", ch, c.wantFmt, c.wantBits, c.wantFloat, pub0, err0);
+                }
+                file.deleteFile();
+            }
+        }
+
+        // 6-ch WAV24 DC, ch k = (k + 1) / 8: accepted + the fold (D5).
+        double foldL = -1.0, foldR = -1.0;
+        {
+            const int n = (int) (0.25 * kFs);
+            std::vector<std::vector<float>> chans;
+            for (int k = 0; k < 6; ++k)
+                chans.push_back (makeDc (n, (float) (k + 1) / 8.0f));
+            const auto bytes = osdmfx::makeAudioFile (FF::Wav, 24, false, chans, kFs);
+            const auto file = osdmfx::writeTempFile (bytes, ".wav");
+            for (const int viaFile : { 1, 0 })
+            {
+                const int pub0 = pool.getPublishCountForTesting (pad), err0 = pool.getPadInfo (pad).errorCount;
+                if (viaFile == 1) rig.proc->loadPadFromFile (pad, file);
+                else              rig.proc->loadPadFromBytes (pad, "6ch", bytes);
+                waitLoads ("6-ch WAV24");
+                checkAccepted (std::string ("6-ch WAV24 (") + (viaFile == 1 ? "file)" : "bytes)"), 2, "flac", 24, false, pub0, err0);
+            }
+            if (const auto* s = rig.proc->getPadSample (pad); s != nullptr && s->numCh == 2 && s->len0 > 0)
+            {
+                foldL = (double) s->levelData (0, 0)[s->len0 / 2];
+                foldR = (double) s->levelData (0, 1)[s->len0 / 2];
+            }
+            if (! (std::abs (foldL - 0.375) <= 1.2e-7) || ! (std::abs (foldR - 0.5) <= 1.2e-7))
+                problems.push_back ("fold: L " + fx (foldL, 9) + " (want 0.375), R " + fx (foldR, 9) + " (want 0.5), tol 1.2e-7");
+            file.deleteFile();
+        }
+        info.push_back ("accepted " + std::to_string (accepted) + "/" + std::to_string (acceptTotal)
+                        + " (file + bytes, embed format checked); fold L " + fx (foldL, 7) + " R " + fx (foldR, 7));
+
+        // Cap: a 13 s 44.1 k stereo 24-bit file.
+        {
+            const double fs441 = 44100.0;
+            const int n = (int) (13.0 * fs441);
+            const auto bytes = osdmfx::makeAudioFile (FF::Wav, 24, false, { makeDc (n, 0.5f), makeDc (n, 0.25f) }, fs441);
+            const auto file = osdmfx::writeTempFile (bytes, ".wav");
+            rig.proc->loadPadFromFile (pad, file);
+            waitLoads ("cap");
+            const auto pi = pool.getPadInfo (pad);
+            const auto* s = rig.proc->getPadSample (pad);
+            EmbedFacts facts;
+            if (s != nullptr && s->embed != nullptr)
+                facts = embedFacts (s->embed->bytes);
+            const bool lastOk = facts.ok && std::abs ((double) facts.lastFrame) <= 0.5 / 44.0;
+            if (! pi.truncated)               problems.push_back ("cap: PadInfo.truncated false");
+            if (facts.length != 529200)       problems.push_back ("cap: embed has " + std::to_string (facts.length) + " frames (want 529200)");
+            if (! lastOk)                     problems.push_back ("cap: last frame " + sci (facts.lastFrame) + " > 1/44 of 0.5");
+            info.push_back (std::string ("cap 13 s: truncated ") + (pi.truncated ? "true" : "FALSE") + ", embed "
+                            + std::to_string (facts.length) + " frames, last " + sci (facts.lastFrame));
+            file.deleteFile();
+        }
+
+        // Rejected.
+        int rejected = 0, rejectTotal = 0;
+        auto checkRejected = [&] (const std::string& tag, const std::function<void()>& load)
+        {
+            ++rejectTotal;
+            const auto* before = rig.proc->getPadSample (pad);
+            const int err0 = pool.getPadInfo (pad).errorCount;
+            load();
+            waitLoads (tag);
+            const auto pi = pool.getPadInfo (pad);
+            std::vector<std::string> bad;
+            if (rig.proc->getPadSample (pad) != before)       bad.push_back ("pointer changed");
+            if (pi.state != osdm::SamplePool::PadState::Ready) bad.push_back ("not Ready");
+            if (pi.lastError.isEmpty())                       bad.push_back ("lastError empty");
+            if (pi.errorCount != err0 + 1)                    bad.push_back ("errorCount +" + std::to_string (pi.errorCount - err0));
+            if (bad.empty())
+                ++rejected;
+            else
+                problems.push_back ("rejected " + tag + ": " + join (bad, ", "));
+        };
+
+        juce::AudioFormatManager basic;                       // P14 NC: these DO decode with the basic set
+        basic.registerBasicFormats();
+        std::vector<std::string> ncNotes;
+
+        const int toneN = (int) (0.25 * kFs);
+        const auto oggBytes = osdmfx::makeAudioFile (FF::Ogg, 32, true, { makeSine (toneN, kFs, 440.0, 0.5) }, kFs);
+        if (oggBytes.getSize() == 0)
+        {
+            problems.push_back ("Ogg fixture: the JUCE writer refused");
+        }
+        else
+        {
+            checkRejected ("Ogg", [&] { rig.proc->loadPadFromBytes (pad, "ogg", oggBytes); });
+            std::unique_ptr<juce::AudioFormatReader> r (basic.createReaderFor (std::make_unique<juce::MemoryInputStream> (oggBytes, false)));
+            if (r == nullptr) problems.push_back ("NC: Ogg does not decode with registerBasicFormats (vacuous)");
+            else              ncNotes.push_back ("Ogg");
+        }
+
+        {
+            const auto wavIn = osdmfx::writeTempFile (osdmfx::makeAudioFile (FF::Wav, 16, false, { makeSine (toneN, kFs, 440.0, 0.5) }, kFs), ".wav");
+            struct Conv { const char* label; const char* type; const char* data; const char* ext; };
+            const Conv convs[] = { { "CAF/LPCM", "caff", "LEI16", ".caf" }, { "M4A/AAC", "m4af", "aac", ".m4a" } };
+            for (const auto& cv : convs)
+            {
+                std::string why;
+                const auto out = afconvertTo (wavIn, cv.type, cv.data, cv.ext, why);
+                if (! out.existsAsFile())
+                {
+                    info.push_back (std::string ("SKIP ") + cv.label + " (" + why + ")");
+                    continue;
+                }
+                checkRejected (cv.label, [&] { rig.proc->loadPadFromFile (pad, out); });
+                std::unique_ptr<juce::AudioFormatReader> r (basic.createReaderFor (out));
+                if (r == nullptr) problems.push_back (std::string ("NC: ") + cv.label + " does not decode with registerBasicFormats (vacuous)");
+                else              ncNotes.push_back (cv.label);
+                out.deleteFile();
+            }
+            wavIn.deleteFile();
+        }
+
+        {
+            const juce::String text ("plain text, not an audio file at all. ");
+            juce::MemoryBlock txt;
+            for (int i = 0; i < 16; ++i)
+                txt.append (text.toRawUTF8(), text.getNumBytesAsUTF8());
+            checkRejected ("text bytes", [&] { rig.proc->loadPadFromBytes (pad, "text", txt); });
+
+            const auto wav16 = osdmfx::makeAudioFile (FF::Wav, 16, false, { makeSine (toneN, kFs, 440.0, 0.5) }, kFs);
+            const juce::MemoryBlock cut (wav16.getData(), juce::jmin ((size_t) 30, wav16.getSize()));
+            checkRejected ("WAV cut to 30 bytes", [&] { rig.proc->loadPadFromBytes (pad, "cut", cut); });
+
+            const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("osdm-fixtures");
+            dir.createDirectory();
+            const auto empty = dir.getNonexistentChildFile ("empty", ".wav", false);
+            empty.create();
+            checkRejected ("0-byte file", [&] { rig.proc->loadPadFromFile (pad, empty); });
+            empty.deleteFile();
+
+            checkRejected ("directory", [&] { rig.proc->loadPadFromFile (pad, dir); });
+            checkRejected ("nonexistent path", [&] { rig.proc->loadPadFromFile (pad, dir.getChildFile ("does-not-exist-osdm.wav")); });
+        }
+        info.push_back ("rejected " + std::to_string (rejected) + "/" + std::to_string (rejectTotal) + " (NC basic decodes: "
+                        + join (ncNotes, ", ") + ")");
+
+        // onCommitFile: midi 45 -> pad 9 (origPath "", name = stem); 35 / 52 queue nothing.
+        {
+            const auto file = osdmfx::writeTempFile (osdmfx::makeAudioFile (FF::Wav, 16, false, { makeSine (toneN, kFs, 523.0, 0.5) }, kFs), ".wav");
+            const int pub9 = pool.getPublishCountForTesting (9);
+            rig.proc->onCommitFile (file, 45, 100);
+            waitLoads ("onCommitFile 45");
+            const auto pi = pool.getPadInfo (9);
+            const bool ok45 = pool.getPublishCountForTesting (9) == pub9 + 1 && pi.origPath.isEmpty()
+                           && pi.name == file.getFileNameWithoutExtension() && pi.state == osdm::SamplePool::PadState::Ready;
+            if (! ok45)
+                problems.push_back ("onCommitFile (45): pad 9 publish/origPath/name wrong (name '" + pi.name.toStdString()
+                                    + "', origPath '" + pi.origPath.toStdString() + "')");
+
+            std::vector<int> pubs;
+            for (int p = 0; p < kNumPads; ++p)
+                pubs.push_back (pool.getPublishCountForTesting (p));
+            const int drop0 = pool.getDroppedResultCountForTesting();
+            rig.proc->onCommitFile (file, 35, 100);
+            rig.proc->onCommitFile (file, 52, 100);
+            int loading = 0;
+            for (int p = 0; p < kNumPads; ++p)
+                if (pool.getPadInfo (p).state == osdm::SamplePool::PadState::Loading)
+                    ++loading;
+            waitLoads ("onCommitFile 35/52");
+            int moved = 0;
+            for (int p = 0; p < kNumPads; ++p)
+                if (pool.getPublishCountForTesting (p) != pubs[(size_t) p])
+                    ++moved;
+            if (loading != 0 || moved != 0 || pool.getDroppedResultCountForTesting() != drop0)
+                problems.push_back ("onCommitFile 35/52 queued work (loading " + std::to_string (loading) + ", publishes "
+                                    + std::to_string (moved) + ")");
+            info.push_back (std::string ("onCommitFile 45 -> pad 9 ") + (ok45 ? "ok" : "WRONG") + ", 35/52 ignored");
+            file.deleteFile();
+        }
+
+        row ("H25", "formats", problems.empty(), join (info) + (problems.empty() ? std::string() : " | " + join (problems)));
+    }
+
+    //==========================================================================
+    // H26 stereo (D-S1)
+    void probeH26()
+    {
+        std::vector<std::string> problems, info;
+        const int n = (int) kFs;
+        const auto sine = makeSine (n, kFs, 1000.0, 0.501187234);   // -6 dBFS
+        const std::vector<float> zero ((size_t) n, 0.0f);
+
+        auto render = [&] (const std::vector<float>& l, const std::vector<float>& r, double srcFs,
+                           const std::function<void (Rig&)>& cfg) -> Stereo
+        {
+            Rig rig (kFs, kBlock, false);
+            if (! loadBytesSync (*rig.proc, 0, wavF32 ({ l, r }, srcFs)))
+                problems.push_back ("stereo load rejected");
+            rig.raw (0, ParamIDs::VelSens, 0.0f);
+            if (cfg)
+                cfg (rig);
+            rig.prepare();
+            return rig.run ((int) ((double) l.size() * kFs / srcFs) + 4096, { on (0, kFirstNote, 127) });
+        };
+
+        struct Case { const char* label; std::function<void (Rig&)> cfg; };
+        const Case cases[] = {
+            { "Tune 0",      nullptr },
+            { "Tune +3",     [] (Rig& r) { r.raw (0, ParamIDs::Tune, 3.0f); } },
+            { "Reverse",     [] (Rig& r) { r.raw (0, ParamIDs::Reverse, 1.0f); } },
+            { "LP 2k R50",   [] (Rig& r) { r.raw (0, ParamIDs::FilterType, 1.0f); r.raw (0, ParamIDs::Cutoff, 2000.0f); r.raw (0, ParamIDs::Reso, 50.0f); } },
+        };
+
+        for (const auto& c : cases)
+        {
+            const auto out = render (sine, zero, kFs, c.cfg);
+            const bool rZero = allExactlyZero (out.r);
+            const bool lLive = peakOf (out.l) > 0.0f;
+            if (! rZero || ! lLive)
+                problems.push_back (std::string (c.label) + ": R " + (rZero ? "0" : dbStr (peakOf (out.r))) + ", L " + dbStr (peakOf (out.l)));
+            info.push_back (std::string (c.label) + " R " + (rZero ? "exactly 0" : "NON-ZERO") + " / L " + dbStr (peakOf (out.l)));
+        }
+
+        // (e) L = 0, R = sine, Pan -100 -> both outputs 0.
+        {
+            const auto out = render (zero, sine, kFs, [] (Rig& r) { r.raw (0, ParamIDs::Pan, -100.0f); });
+            const bool both = allExactlyZero (out.l) && allExactlyZero (out.r);
+            if (! both)
+                problems.push_back ("(e) L=0 R=sine Pan -100: L " + dbStr (peakOf (out.l)) + ", R " + dbStr (peakOf (out.r)));
+            info.push_back (std::string ("(e) Pan -100 on R-only: ") + (both ? "L == R == 0" : "NOT silent"));
+        }
+
+        // (f) 44.1 k stereo file (L 1 kHz, R 1.5 kHz) in a 48 k host.
+        {
+            const double src = 44100.0;
+            const int ns = (int) src;
+            const auto out = render (makeSine (ns, src, 1000.0, 0.5), makeSine (ns, src, 1500.0, 0.5), src, nullptr);
+            const double hzL = autocorrPitch (out.l, 4096, 16384, kFs);
+            const double hzR = autocorrPitch (out.r, 4096, 16384, kFs);
+            const double eL = hzL > 0.0 ? std::abs (hzL / 1000.0 - 1.0) : 1.0;
+            const double eR = hzR > 0.0 ? std::abs (hzR / 1500.0 - 1.0) : 1.0;
+            if (! (eL <= 0.001) || ! (eR <= 0.001))
+                problems.push_back ("(f) pitch L " + fx (hzL, 3) + " Hz, R " + fx (hzR, 3) + " Hz (limit 0.1 %)");
+            info.push_back ("(f) 44.1k->48k L " + fx (hzL, 3) + " Hz (" + fx (eL * 100.0, 4) + " %), R " + fx (hzR, 3)
+                            + " Hz (" + fx (eR * 100.0, 4) + " %)");
+        }
+
+        row ("H26", "stereo", problems.empty(), join (info) + (problems.empty() ? std::string() : " | " + join (problems)));
+    }
+
+    //==========================================================================
+    // H27 de-dupe (FUNC-05)
+    int countSampleChildren (const juce::MemoryBlock& state)
+    {
+        juce::uint32 version = 0;
+        const auto tree = StateCodec::decodeState (state.getData(), state.getSize(), version);
+        const auto samples = tree.getChildWithName (Proc::kSamplesTag);
+        int n = 0;
+        for (int i = 0; i < samples.getNumChildren(); ++i)
+            if (samples.getChild (i).hasType (osdm::SamplePool::kSampleTag))
+                ++n;
+        return n;
+    }
+
+    void probeH27()
+    {
+        std::vector<std::string> problems, info;
+        const auto file = makeToneFile (1.0, kFs, 24, false, 2, ".wav", osdmfx::FileFormat::Wav, 330.0);
+        const auto other = makeToneFile (1.0, kFs, 24, false, 2, ".wav", osdmfx::FileFormat::Wav, 410.0);
+
+        juce::MemoryBlock saved;
+        {
+            Rig rig;
+            auto& pool = rig.proc->getPool();
+            const int b0 = pool.getBuildCountForTesting();
+            for (int p = 0; p < 8; ++p)
+                rig.proc->loadPadFromFile (p, file);
+            if (! pool.waitForLoadsForTesting (60000))
+                problems.push_back ("8 loads did not finish");
+
+            const auto* s0 = rig.proc->getPadSample (0);
+            int equal = 0;
+            for (int p = 0; p < 8; ++p)
+                if (s0 != nullptr && rig.proc->getPadSample (p) == s0)
+                    ++equal;
+            const int builds = pool.getBuildCountForTesting() - b0;
+            pool.sweepRetired();
+            const int live = pool.getLiveSampleCount();
+            const int distinct = (int) distinctPadSamples (*rig.proc).size();
+            rig.proc->getStateInformation (saved);
+            const int children = countSampleChildren (saved);
+
+            if (equal != 8)            problems.push_back ("8 pads: " + std::to_string (equal) + " pointer-equal (want 8)");
+            if (builds != 1)           problems.push_back ("8 loads built " + std::to_string (builds) + " (want 1)");
+            if (live != distinct)      problems.push_back ("live " + std::to_string (live) + " != distinct " + std::to_string (distinct));
+            if (children != 1)         problems.push_back ("getState holds " + std::to_string (children) + " Sample children (want 1)");
+            info.push_back ("8 x one file: " + std::to_string (equal) + "/8 pointer-equal, build +" + std::to_string (builds)
+                            + ", live " + std::to_string (live) + " == distinct " + std::to_string (distinct) + ", Sample children "
+                            + std::to_string (children));
+        }
+
+        {
+            Rig rig;
+            auto& pool = rig.proc->getPool();
+            const int b0 = pool.getBuildCountForTesting();
+            rig.proc->setStateInformation (saved.getData(), (int) saved.getSize());
+            const auto* s0 = rig.proc->getPadSample (0);
+            int equal = 0;
+            for (int p = 0; p < 8; ++p)
+                if (s0 != nullptr && rig.proc->getPadSample (p) == s0)
+                    ++equal;
+            const int restoreBuilds = pool.getBuildCountForTesting() - b0;
+
+            // Cross-session de-dupe (D4): the original file again -> the restored object.
+            const int b1 = pool.getBuildCountForTesting();
+            rig.proc->loadPadFromFile (8, file);
+            pool.waitForLoadsForTesting (60000);
+            const bool same8 = s0 != nullptr && rig.proc->getPadSample (8) == s0;
+            const int dropBuilds = pool.getBuildCountForTesting() - b1;
+
+            // NC: a different file -> a distinct object, one build.
+            const int b2 = pool.getBuildCountForTesting();
+            rig.proc->loadPadFromFile (9, other);
+            pool.waitForLoadsForTesting (60000);
+            const auto* s9 = rig.proc->getPadSample (9);
+            const bool distinct9 = s9 != nullptr && s9 != s0 && s9->numCh == 2;
+            const int ncBuilds = pool.getBuildCountForTesting() - b2;
+
+            if (equal != 8)           problems.push_back ("restored: " + std::to_string (equal) + "/8 pointer-equal");
+            if (restoreBuilds != 1)   problems.push_back ("restore built " + std::to_string (restoreBuilds) + " (want 1)");
+            if (! same8)              problems.push_back ("re-drop on pad 8 is not the restored object");
+            if (dropBuilds != 0)      problems.push_back ("re-drop built " + std::to_string (dropBuilds) + " (want 0)");
+            if (! distinct9 || ncBuilds != 1)
+                problems.push_back ("NC: other file on pad 9 " + std::string (distinct9 ? "distinct" : "NOT distinct") + ", build +"
+                                    + std::to_string (ncBuilds) + " (want +1)");
+            info.push_back ("restore: " + std::to_string (equal) + "/8 pointer-equal, build +" + std::to_string (restoreBuilds)
+                            + "; re-drop pad 8 " + (same8 ? "== restored" : "DIFFERENT") + ", build +" + std::to_string (dropBuilds)
+                            + "; NC pad 9 " + (distinct9 ? "distinct" : "SAME") + ", build +" + std::to_string (ncBuilds));
+        }
+
+        file.deleteFile();
+        other.deleteFile();
+        row ("H27", "dedupe", problems.empty(), join (info) + (problems.empty() ? std::string() : " | " + join (problems)));
+    }
+
+    //==========================================================================
+    // H28 pre-prepare restore (RESEARCH S2)
+    void probeH28()
+    {
+        std::vector<std::string> problems, info;
+        const int n = (int) (0.5 * kFs);
+        const auto a = wavF32 ({ makeSine (n, kFs, 300.0, 0.4), makeSine (n, kFs, 450.0, 0.3) }, kFs);
+        const auto b = wavF32 ({ makeSine (n, kFs, 520.0, 0.4), makeSine (n, kFs, 610.0, 0.3) }, kFs);
+        const auto c = wavF32 ({ makeSine (n, kFs, 700.0, 0.4) }, kFs);
+
+        auto hits = [&] (Rig& rig) -> std::vector<Stereo>
+        {
+            std::vector<Stereo> out;
+            for (int p = 0; p < 4; ++p)
+            {
+                out.push_back (rig.run (n + 2048, { on (0, kFirstNote + p, 127) }));
+                rig.run (kBlock, { cc (0, 120) });
+                rig.run (4096);
+            }
+            return out;
+        };
+
+        juce::MemoryBlock saved;
+        std::vector<Stereo> ref;
+        {
+            // pads 0-3 user: 2 stereo, 2 mono; pad 3 = pad 0's file.
+            Rig src;
+            if (! loadBytesSync (*src.proc, 0, a) || ! loadBytesSync (*src.proc, 1, b)
+                || ! loadBytesSync (*src.proc, 2, c) || ! loadBytesSync (*src.proc, 3, a))
+                problems.push_back ("source loads rejected");
+            src.proc->getStateInformation (saved);
+            ref = hits (src);
+        }
+
+        Rig dst (kFs, kBlock, false);                         // NOT prepared
+        auto& pool = dst.proc->getPool();
+        dst.proc->setStateInformation (saved.getData(), (int) saved.getSize());
+
+        int ready = 0, nulls = 0;
+        for (int p = 0; p < kNumPads; ++p)
+        {
+            if (pool.getPadInfo (p).state == osdm::SamplePool::PadState::Ready) ++ready;
+            if (dst.proc->getPadSample (p) == nullptr) ++nulls;
+        }
+        const int rb0 = dst.proc->getRebuildCount();
+        const int bc0 = pool.getBuildCountForTesting();
+        if (ready != kNumPads || nulls != kNumPads || rb0 != 0 || bc0 != 0)
+            problems.push_back ("before prepare: Ready " + std::to_string (ready) + "/16, null " + std::to_string (nulls)
+                                + "/16, rebuild " + std::to_string (rb0) + ", build " + std::to_string (bc0) + " (want 16/16/0/0)");
+
+        dst.prepare();
+        const int rb = dst.proc->getRebuildCount() - rb0;
+        const int bc = pool.getBuildCountForTesting() - bc0;
+        if (rb != 1 || bc != 15)
+            problems.push_back ("prepare: rebuild +" + std::to_string (rb) + " (want +1), build " + std::to_string (bc) + " (want 15)");
+
+        const auto got = hits (dst);
+        int same = 0;
+        for (size_t i = 0; i < ref.size() && i < got.size(); ++i)
+            if (compareVec (ref[i].l, got[i].l).equal && compareVec (ref[i].r, got[i].r).equal)
+                ++same;
+        const bool firstLoud = ! got.empty() && peakOf (got[0].l, 0, (size_t) kBlock) > 0.0f;
+        if (same != 4)
+            problems.push_back (std::to_string (same) + "/4 hits bit-identical to the reference");
+        if (! firstLoud)
+            problems.push_back ("first block after prepare is silent");
+
+        info.push_back ("pre-prepare: Ready " + std::to_string (ready) + "/16, null " + std::to_string (nulls) + "/16, rebuild "
+                        + std::to_string (rb0) + ", build " + std::to_string (bc0) + "; prepare: rebuild +" + std::to_string (rb)
+                        + ", build " + std::to_string (bc) + "; hits " + std::to_string (same) + "/4 bit-identical, first block "
+                        + (firstLoud ? "non-silent" : "SILENT"));
+
+        row ("H28", "preprepare-restore", problems.empty(), join (info) + (problems.empty() ? std::string() : " | " + join (problems)));
+    }
+
+    //==========================================================================
     // Audition WAV (PLAN T10): tests/render-harness/out/audition-2.2.wav
     juce::File auditionDir()
     {
@@ -3669,7 +5358,7 @@ int main (int argc, char* argv[])
         return only.empty() || std::find (only.begin(), only.end(), std::string (tag)) != only.end();
     };
 
-    std::cout << "O-simpleDrumMachine render-harness (Stage 2.2)\n";
+    std::cout << "O-simpleDrumMachine render-harness (Stage 2.3)\n";
     std::cout.flush();
 
     if (want ("H1"))  probeH1();
@@ -3692,6 +5381,22 @@ int main (int argc, char* argv[])
     if (want ("H18")) probeH18();
     if (want ("H19")) probeH19();
     if (want ("H20")) probeH20();
+    if (want ("H21")) probeH21();
+    if (want ("H22")) probeH22();
+    if (want ("H23")) probeH23();
+    if (want ("H24")) probeH24();
+    if (want ("H25")) probeH25();
+    if (want ("H26")) probeH26();
+    if (want ("H27")) probeH27();
+    if (want ("H28")) probeH28();
+
+    // H23a / H23a-nc: ASan build only, and only when named explicitly (never in
+    // the default tally).
+   #if defined (OSDM_HARNESS_ASAN) && OSDM_HARNESS_ASAN
+    auto named = [&only] (const char* tag) { return std::find (only.begin(), only.end(), std::string (tag)) != only.end(); };
+    if (named ("H23a"))    probeH23a (false);
+    if (named ("H23a-nc")) probeH23a (true);
+   #endif
 
     std::cout << "TALLY " << gPass << " pass, " << gFail << " fail, " << gWarn << " warn ("
               << (gPass + gFail + gWarn) << " rows)\n";

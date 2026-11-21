@@ -20,10 +20,6 @@
 
 #include "DrumEngine.h"
 
-// Factory kit binary data: NAMESPACE BinaryData, HEADER_NAME BinaryData.h
-// (O-simpleDrumMachine_Samples). Distinct from the editor's UIBinaryData.
-#include "BinaryData.h"
-
 #include <cmath>
 #include <limits>
 
@@ -91,8 +87,8 @@ namespace osdm
     }
 
     //==========================================================================
-    DrumEngine::DrumEngine (juce::AudioFormatManager& formatManager, const ReaderKernels& readerKernels)
-        : formats (formatManager), kernels (readerKernels)
+    DrumEngine::DrumEngine (const ReaderKernels& readerKernels)
+        : kernels (readerKernels)
     {
         for (auto& c : triggerCount)
             c.store (0u, std::memory_order_relaxed);
@@ -100,14 +96,8 @@ namespace osdm
         for (auto& p : padSample)
             p.store (nullptr, std::memory_order_relaxed);
 
-        // Every pad starts on its factory sample; the first prepare builds them.
-        for (int pad = 0; pad < kNumPads; ++pad)
-        {
-            auto& src = sources[(size_t) pad];
-            src.kind = SourceKind::Factory;
-            src.id   = juce::String ("factory:v1/") + kKit[(size_t) pad].slug;
-            src.name = kKit[(size_t) pad].name;
-        }
+        for (auto& ph : playhead)
+            ph.store (-1.0f, std::memory_order_relaxed);
 
         for (int pad = 0; pad < kNumPads; ++pad)
         {
@@ -119,7 +109,7 @@ namespace osdm
     DrumEngine::~DrumEngine()
     {
         for (auto& p : padSample)
-            p.store (nullptr, std::memory_order_release);
+            p.store (nullptr, std::memory_order_seq_cst);
     }
 
     const char* DrumEngine::factorySlug (int pad) noexcept
@@ -132,56 +122,25 @@ namespace osdm
         return kKit[(size_t) juce::jlimit (0, kNumPads - 1, pad)].name;
     }
 
-    //==========================================================================
-    // Message thread
-    //==========================================================================
-    std::unique_ptr<SampleData> DrumEngine::buildPad (int pad, double fs)
+    int DrumEngine::factoryIndexForSlug (const juce::String& slug) noexcept
     {
-        const auto& src = sources[(size_t) pad];
-        std::unique_ptr<SampleData> s;
-
-        switch (src.kind)
-        {
-            case SourceKind::Factory:
-            {
-                const juce::String resource = juce::String (kKit[(size_t) pad].slug) + "_flac";
-                int size = 0;
-                const char* data = BinaryData::getNamedResource (resource.toRawUTF8(), size);
-
-                if (data != nullptr && size > 0)
-                    s = loadSampleFromMemory (data, (size_t) size, fs, formats);
-                break;
-            }
-
-            case SourceKind::Memory:
-                if (src.bytes.getSize() > 0)
-                    s = loadSampleFromMemory (src.bytes.getData(), src.bytes.getSize(), fs, formats);
-                break;
-
-            case SourceKind::None:
-                break;
-        }
-
-        if (s != nullptr)
-        {
-            s->id = src.id;
-            s->name = src.name;
-        }
-
-        return s;
+        for (int pad = 0; pad < kNumPads; ++pad)
+            if (slug == kKit[(size_t) pad].slug)
+                return pad;
+        return -1;
     }
 
-    void DrumEngine::publish (int pad, std::unique_ptr<SampleData> sample)
+    //==========================================================================
+    // Message thread / pool
+    //==========================================================================
+    void DrumEngine::setPadSample (int pad, const SampleData* sample) noexcept
     {
-        auto& owned = padOwned[(size_t) pad];
+        if (pad < 0 || pad >= kNumPads)
+            return;
 
-        // The old object stays alive on the retire list: a voice (or an
-        // in-flight block that already loaded the pointer) may still read it.
-        if (owned != nullptr)
-            retired.push_back (std::move (owned));
-
-        owned = std::move (sample);
-        padSample[(size_t) pad].store (owned.get(), std::memory_order_release);
+        // D2: seq_cst (the store half of the store->load pair against the
+        // pool's counter reads; trigger's load is the other half).
+        padSample[(size_t) pad].store (sample, std::memory_order_seq_cst);
     }
 
     void DrumEngine::prepare (double newSampleRate, int maximumBlockSize)
@@ -222,95 +181,13 @@ namespace osdm
         // (reset() keeps the OLD target, NaN included: the snap is mandatory, P8.)
         pendingSnap = true;
 
-        // P5: no voice may hold a pointer into anything freed below.
+        // P5: no voice may hold a pointer into anything the pool frees after
+        // this (SamplePool::prepare rebuilds and sweeps next; the voices
+        // dropped their refs here, and the host is not processing).
         stopAllVoices();
-        retired.clear();
 
-        bool rebuilt = false;
-        for (int pad = 0; pad < kNumPads; ++pad)
-        {
-            if (sources[(size_t) pad].kind == SourceKind::None)
-                continue;
-
-            if (juce::exactlyEqual (builtFs[(size_t) pad], sampleRate))
-                continue;                                    // unchanged fs: skip (P5)
-
-            padSample[(size_t) pad].store (nullptr, std::memory_order_release);
-            publish (pad, buildPad (pad, sampleRate));
-            builtFs[(size_t) pad] = sampleRate;
-            rebuilt = true;
-        }
-
-        // Voices are stopped and the host is not processing: free now.
-        retired.clear();
-
-        if (rebuilt)
-            rebuildCount.fetch_add (1, std::memory_order_relaxed);
-    }
-
-    bool DrumEngine::loadPadFromMemory (int pad, const void* data, size_t size,
-                                        const juce::String& sampleId,
-                                        const juce::String& displayName)
-    {
-        if (pad < 0 || pad >= kNumPads || data == nullptr || size == 0)
-            return false;
-
-        PadSource src;
-        src.kind = SourceKind::Memory;
-        src.bytes.replaceAll (data, size);
-        src.name = displayName;
-
-        const bool prepared = sampleRate > 0.0;
-        const double fs = prepared ? sampleRate : 48000.0;
-
-        auto s = loadSampleFromMemory (src.bytes.getData(), src.bytes.getSize(), fs, formats);
-        if (s == nullptr)
-            return false;                                    // undecodable: pad unchanged
-
-        src.id = sampleId.isNotEmpty() ? sampleId
-                                       : juce::String ("user:")
-                                             + juce::String::toHexString (s->hash).paddedLeft ('0', 16);
-        s->id = src.id;
-        s->name = src.name;
-
-        sources[(size_t) pad] = std::move (src);
-
-        if (prepared)
-        {
-            publish (pad, std::move (s));
-            builtFs[(size_t) pad] = sampleRate;
-            rebuildCount.fetch_add (1, std::memory_order_relaxed);
-        }
-        else
-        {
-            builtFs[(size_t) pad] = 0.0;                     // built by the first prepare
-        }
-
-        return true;
-    }
-
-    void DrumEngine::loadFactoryKit()
-    {
-        const bool prepared = sampleRate > 0.0;
-
-        for (int pad = 0; pad < kNumPads; ++pad)
-        {
-            auto& src = sources[(size_t) pad];
-            src.kind = SourceKind::Factory;
-            src.bytes.reset();
-            src.id   = juce::String ("factory:v1/") + kKit[(size_t) pad].slug;
-            src.name = kKit[(size_t) pad].name;
-            builtFs[(size_t) pad] = 0.0;
-
-            if (prepared)
-            {
-                publish (pad, buildPad (pad, sampleRate));
-                builtFs[(size_t) pad] = sampleRate;
-            }
-        }
-
-        if (prepared)
-            rebuildCount.fetch_add (1, std::memory_order_relaxed);
+        for (auto& ph : playhead)
+            ph.store (-1.0f, std::memory_order_relaxed);
     }
 
     //==========================================================================
@@ -320,7 +197,14 @@ namespace osdm
     {
         if (pad < 0 || pad >= kNumPads)
             return nullptr;
-        return padSample[(size_t) pad].load (std::memory_order_acquire);
+        return padSample[(size_t) pad].load (std::memory_order_seq_cst);
+    }
+
+    float DrumEngine::getPadPlayhead (int pad) const noexcept
+    {
+        if (pad < 0 || pad >= kNumPads)
+            return -1.0f;
+        return playhead[(size_t) pad].load (std::memory_order_relaxed);
     }
 
     juce::uint32 DrumEngine::getTriggerCount (int pad) const noexcept
@@ -382,26 +266,6 @@ namespace osdm
             f.ic1[ch] = nan;
             f.ic2[ch] = nan;
         }
-    }
-
-    void DrumEngine::clearPadForTesting (int pad)
-    {
-        if (pad < 0 || pad >= kNumPads)
-            return;
-
-        padSample[(size_t) pad].store (nullptr, std::memory_order_release);
-
-        // Voices of this pad may still hold the pointer: keep it alive on the
-        // retire list until the next prepare (which stops every voice first).
-        if (padOwned[(size_t) pad] != nullptr)
-            retired.push_back (std::move (padOwned[(size_t) pad]));
-
-        auto& src = sources[(size_t) pad];
-        src.kind = SourceKind::None;
-        src.bytes.reset();
-        src.id = {};
-        src.name = {};
-        builtFs[(size_t) pad] = 0.0;
     }
 
     //==========================================================================
@@ -491,11 +355,14 @@ namespace osdm
 
     void DrumEngine::endVoice (Voice& v) noexcept
     {
+        // D2: release, so the pool's acquire load of 0 happens after every
+        // read this voice made of the sample.
         if (v.sample != nullptr)
-            v.sample->voiceRefs.fetch_sub (1, std::memory_order_relaxed);
+            v.sample->voiceRefs.fetch_sub (1, std::memory_order_release);
 
         v.sample = nullptr;
         v.padded = nullptr;
+        v.padded1 = nullptr;
         v.kernel = nullptr;
         v.active = false;
         v.fading = false;
@@ -563,7 +430,7 @@ namespace osdm
         }
 
         // 2. Empty pad.
-        const SampleData* s = padSample[(size_t) pad].load (std::memory_order_acquire);
+        const SampleData* s = padSample[(size_t) pad].load (std::memory_order_seq_cst);   // D2
         if (s == nullptr || s->len0 <= 0)
             return;
 
@@ -575,6 +442,7 @@ namespace osdm
 
         auto& slotIndex = nextSlot[(size_t) pad];
         auto& v = voices[(size_t) (base + slotIndex)];
+        leadSlot[(size_t) pad] = slotIndex;                  // playhead: the latest hit's slot
         slotIndex = (slotIndex + 1) % kSlotsPerPad;
 
         if (v.active)
@@ -608,6 +476,7 @@ namespace osdm
             v.kernelIndex = 0;
             v.len = len;
             v.padded = s->paddedLevel (0);
+            v.padded1 = s->numCh == 2 ? s->paddedLevel (0, 1) : nullptr;
             v.kernel = &kernels.table (0);
             v.pos = std::floor (reverse ? (1.0 - startFrac) * span : startFrac * span);
             v.inc = (double) dir;
@@ -633,6 +502,7 @@ namespace osdm
             v.kernelIndex = k;
             v.len = len;
             v.padded = s->paddedLevel (level);
+            v.padded1 = s->numCh == 2 ? s->paddedLevel (level, 1) : nullptr;
             v.kernel = &kernels.table (k);
             v.pos = reverse ? (1.0 - startFrac) * span : startFrac * span;
             v.inc = rL * (double) dir;
@@ -726,6 +596,7 @@ namespace osdm
         return false;
     }
 
+    template <bool Stereo>
     bool DrumEngine::renderVoice (Voice& v, float* busL, float* busR, int numSamples, int& rendered) noexcept
     {
         const int len = v.len;
@@ -741,6 +612,11 @@ namespace osdm
         const float* frames = v.padded + SampleData::kPad;   // direct path
         const float* padded = v.padded;                       // sinc path
         const SincTable& table = *v.kernel;
+
+        // Stereo (D5): channel 1 of the same level, read with the same index,
+        // sinc and phase. Unused (and null) in the mono instantiation.
+        [[maybe_unused]] const float* frames1 = Stereo ? v.padded1 + SampleData::kPad : nullptr;
+        [[maybe_unused]] const float* padded1 = Stereo ? v.padded1 : nullptr;
 
         bool finished = false;
         int i = 0;
@@ -772,9 +648,19 @@ namespace osdm
                     g *= (float) e;
             }
 
-            const float x = (direct ? frames[(int) pos] : readSinc (padded, pos, table)) * g;
-            busL[i] += x;
-            busR[i] += x;
+            if constexpr (Stereo)
+            {
+                const float xL = (direct ? frames[(int) pos]  : readSinc (padded,  pos, table)) * g;
+                const float xR = (direct ? frames1[(int) pos] : readSinc (padded1, pos, table)) * g;
+                busL[i] += xL;
+                busR[i] += xR;
+            }
+            else
+            {
+                const float x = (direct ? frames[(int) pos] : readSinc (padded, pos, table)) * g;
+                busL[i] += x;
+                busR[i] += x;
+            }
             pos += inc;
 
             if (advanceEnvelope (v))
@@ -1000,6 +886,7 @@ namespace osdm
                 tapOff[(size_t) pad].skip (numSamples);
                 tapLP[(size_t) pad].skip (numSamples);
                 tapHP[(size_t) pad].skip (numSamples);
+                playhead[(size_t) pad].store (-1.0f, std::memory_order_relaxed);
                 continue;
             }
 
@@ -1030,8 +917,12 @@ namespace osdm
                 if (! v.active)
                     continue;
 
+                // D5: one dispatch per voice per chunk (null padded1 = mono).
                 int rendered = 0;
-                if (renderVoice (v, busL, busR, numSamples, rendered))
+                const bool finished = v.padded1 != nullptr
+                                        ? renderVoice<true>  (v, busL, busR, numSamples, rendered)
+                                        : renderVoice<false> (v, busL, busR, numSamples, rendered);
+                if (finished)
                 {
                     endVoice (v);
                     activeEnd = juce::jmax (activeEnd, rendered);
@@ -1040,6 +931,16 @@ namespace osdm
                 {
                     activeEnd = numSamples;
                 }
+            }
+
+            // Playhead (editor): the latest hit's voice, 0..1 of its level;
+            // -1 once it has ended. Relaxed; the output is untouched.
+            {
+                const auto& lead = voices[(size_t) (base + leadSlot[(size_t) pad])];
+                float ph = -1.0f;
+                if (lead.active)
+                    ph = (float) juce::jlimit (0.0, 1.0, lead.pos / (double) juce::jmax (1, lead.len - 1));
+                playhead[(size_t) pad].store (ph, std::memory_order_relaxed);
             }
 
             // 3 + 4. SVF + taps, idle count.

@@ -1,0 +1,10 @@
+== H23a (ASan, real delete) ==
+exit=0
+O-simpleDrumMachine render-harness (Stage 2.3)
+PASS H23a asan-lifetime: no ASan report over 3750 blk, 369 publishes, idle 4-6 s
+TALLY 1 pass, 0 fail, 0 warn (1 rows)
+
+== H23a-nc (ASan, immediate reaper; expect heap-use-after-free) ==
+exit=134
+==38021==ERROR: AddressSanitizer: heap-use-after-free on address 0x000110f71220 at pc 0x00010418831c bp 0x00016bf1a5b0 sp 0x00016bf1a5a8
+SUMMARY: AddressSanitizer: heap-use-after-free DrumEngine.cpp:660 in bool osdm::DrumEngine::renderVoice<false>(osdm::DrumEngine::Voice&, float*, float*, int, int&)

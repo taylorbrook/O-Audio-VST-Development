@@ -63,6 +63,10 @@ target_sources(O-simpleDrumMachine
         Source/dsp/SampleData.h
         Source/dsp/DrumEngine.cpp
         Source/dsp/DrumEngine.h
+        # Stage 2.3 sample pool: loader, reaper, embedded state (also picked
+        # up by both test consoles).
+        Source/dsp/SamplePool.cpp
+        Source/dsp/SamplePool.h
 )
 
 # Include paths
@@ -185,4 +189,15 @@ if(OUARICON_BUILD_TESTS AND APPLE)
     # kit) is linked into both consoles.
     ouaricon_add_processor_console(O-simpleDrumMachine ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/render-harness/main.cpp render-harness)
+
+    # Stage 2.3 H23a: AddressSanitizer on the render-harness console ONLY
+    # (O-Strata precedent). Configure it in its own build-asan/ tree with
+    # SKIP_PLUGINS for every other plugin; never in the shared build/. The
+    # define compiles the --only H23a / H23a-nc arms in.
+    option(OSDM_HARNESS_ASAN "AddressSanitizer on O-simpleDrumMachine-render-harness only (Stage 2.3 H23a)" OFF)
+    if(OSDM_HARNESS_ASAN)
+        target_compile_definitions(O-simpleDrumMachine-render-harness PRIVATE OSDM_HARNESS_ASAN=1)
+        target_compile_options(O-simpleDrumMachine-render-harness PRIVATE -fsanitize=address -fno-omit-frame-pointer)
+        target_link_options(O-simpleDrumMachine-render-harness PRIVATE -fsanitize=address)
+    endif()
 endif()

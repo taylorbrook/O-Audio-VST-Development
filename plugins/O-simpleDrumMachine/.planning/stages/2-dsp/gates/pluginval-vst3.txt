@@ -1,5 +1,5 @@
 Started validating: /Users/taylorbrook/Library/Audio/Plug-Ins/VST3/O-simpleDrumMachine-dev.vst3
-Random seed: 0x1effb12
+Random seed: 0x1c42329
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
@@ -135,4 +135,3 @@ Completed tests in pluginval / Restoring default layout
 Starting tests in: pluginval / Fuzz parameters...
 Completed tests in pluginval / Fuzz parameters
 SUCCESS
-pv exit 0 wall 1 s

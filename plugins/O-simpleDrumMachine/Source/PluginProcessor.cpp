@@ -395,13 +395,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout OSimpleDrumMachineAudioProce
 OSimpleDrumMachineAudioProcessor::OSimpleDrumMachineAudioProcessor()
     : AudioProcessor (BusesProperties()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      engine (formatManager, readerKernels),
+      engine (readerKernels),
       apvts (*this, nullptr, juce::Identifier (kStateType), createParameterLayout())
 {
-    // WAV / AIFF / FLAC (+ Ogg, CoreAudio formats on mac). The reader
-    // kernels (D1) were built by readerKernels' constructor above; the
-    // factory kit is decoded on the first prepareToPlay (needs the host rate).
-    formatManager.registerBasicFormats();
+    // WAV / AIFF / FLAC only (D7, CONTEXT-2.3: identical on macOS and
+    // Windows). The reader kernels (D1) were built by readerKernels'
+    // constructor above; the pool builds the factory kit on the first
+    // prepareToPlay (needs the host rate).
+    osdm::registerAllowedFormats (formatManager);
 
     // Cache every raw value once, built from the same suffix table as the layout.
     masterRaw = apvts.getRawParameterValue (ParamIDs::masterLevel);
@@ -418,23 +419,27 @@ OSimpleDrumMachineAudioProcessor::OSimpleDrumMachineAudioProcessor()
     }
 
     jassert (getParameters().size() == ParamIDs::kNumParams);
-
-    for (int pad = 0; pad < ParamIDs::kNumPads; ++pad)
-        padSlots[(size_t) pad] = defaultPadSlot (pad);
 }
 
-OSimpleDrumMachineAudioProcessor::~OSimpleDrumMachineAudioProcessor() = default;
+OSimpleDrumMachineAudioProcessor::~OSimpleDrumMachineAudioProcessor()
+{
+    // P11: the pool stops its timer and loader and frees every sample while
+    // the engine still exists.
+    pool.shutdown();
+}
 
 //==============================================================================
 void OSimpleDrumMachineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     setLatencySamples (0);    // JUCE 8: getLatencySamples() is non-virtual; set it here
 
-    // Synchronous (message thread per the JUCE contract): sizes the pad
-    // buses, stops voices, and decodes the factory kit on the first call /
-    // rebuilds every pad when the rate changed (P5). The smoothers snap to
-    // the current params on the next block (P3).
+    // Synchronous (message thread per the JUCE contract): the engine sizes
+    // the pad buses and stops every voice; then the pool builds the factory
+    // kit on the first call / rebuilds every pad when the rate changed (P5,
+    // D6 parallel), publishes and sweeps. The smoothers snap to the current
+    // params on the next block (P3).
     engine.prepare (sampleRate, samplesPerBlock);
+    pool.prepare (sampleRate);
 }
 
 void OSimpleDrumMachineAudioProcessor::releaseResources()
@@ -550,6 +555,12 @@ void OSimpleDrumMachineAudioProcessor::handleMidiEvent (const juce::uint8* data,
 
 void OSimpleDrumMachineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
+    // Reaper block counters (ARCHITECTURE section 7, P1): the entry count is
+    // the FIRST statement and the exit count is an RAII guard, so every
+    // return path below (the not-prepared one included) is counted.
+    pool.blockEnter();
+    const osdm::SamplePool::BlockExitGuard blockExitGuard { pool };
+
     juce::ScopedNoDenormals noDenormals;
 
     // Never leave host data (or garbage) in the output; the engine sums
@@ -670,8 +681,12 @@ OSimpleDrumMachineAudioProcessor::PadSlot OSimpleDrumMachineAudioProcessor::defa
 
 OSimpleDrumMachineAudioProcessor::PadSlot OSimpleDrumMachineAudioProcessor::getPadSlot (int pad) const
 {
-    const juce::ScopedLock sl (modelLock);
-    return padSlots[(size_t) juce::jlimit (0, ParamIDs::kNumPads - 1, pad)];
+    const auto info = pool.getPadInfo (juce::jlimit (0, ParamIDs::kNumPads - 1, pad));
+    PadSlot slot;
+    slot.source   = info.source;
+    slot.name     = info.name;
+    slot.origPath = info.origPath;
+    return slot;
 }
 
 bool OSimpleDrumMachineAudioProcessor::isRawCacheComplete() const noexcept
@@ -692,12 +707,19 @@ bool OSimpleDrumMachineAudioProcessor::isRawCacheComplete() const noexcept
 //
 //   OSimpleDrumMachine            (APVTS state, 193 PARAM children)
 //   ├── Pads   └── Pad index=int source=str name=str origPath=str   (x16)
-//   ├── Samples                   (empty until Stage 2)
+//   ├── Samples └── Sample hash=str format=str truncated=bool data=MemoryBlock
+//   │                             (one per unique user embed, Stage 2.3)
 //   └── UI     selectedPad=int uiLanguage=str
 //
 // Written as 'OSDM' + uint32 version + binary ValueTree (StateCodec).
+//
+// Stage 2.3 (D11): the pool snapshot is taken under its lock only; the tree
+// is built and written with no lock held, straight into a pre-sized destData
+// (P4), so this is safe on any non-audio host thread. It never encodes audio.
 void OSimpleDrumMachineAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    const auto snap = pool.snapshot();
+
     auto state = apvts.copyState();
 
     // Never re-emit a custom child that rode in on a replaceState (stale-child
@@ -711,23 +733,31 @@ void OSimpleDrumMachineAudioProcessor::getStateInformation (juce::MemoryBlock& d
     }
 
     juce::ValueTree pads (kPadsTag);
+    for (int i = 0; i < ParamIDs::kNumPads; ++i)
     {
-        const juce::ScopedLock sl (modelLock);
-
-        for (int i = 0; i < ParamIDs::kNumPads; ++i)
-        {
-            const auto& slot = padSlots[(size_t) i];
-            juce::ValueTree pad (kPadTag);
-            pad.setProperty (kIndexProp,    i,             nullptr);
-            pad.setProperty (kSourceProp,   slot.source,   nullptr);
-            pad.setProperty (kNameProp,     slot.name,     nullptr);
-            pad.setProperty (kOrigPathProp, slot.origPath, nullptr);
-            pads.appendChild (pad, nullptr);
-        }
+        const auto& slot = snap.pads[(size_t) i];
+        juce::ValueTree pad (kPadTag);
+        pad.setProperty (kIndexProp,    i,             nullptr);
+        pad.setProperty (kSourceProp,   slot.source,   nullptr);
+        pad.setProperty (kNameProp,     slot.name,     nullptr);
+        pad.setProperty (kOrigPathProp, slot.origPath, nullptr);
+        pads.appendChild (pad, nullptr);
     }
     state.appendChild (pads, nullptr);
 
-    state.appendChild (juce::ValueTree (kSamplesTag), nullptr);
+    // One Sample child per unique user embed; Missing pads write their
+    // stored strings above and no Sample (the round trip, FUNC-06).
+    juce::ValueTree samples (kSamplesTag);
+    for (const auto& embed : snap.embeds)
+    {
+        juce::ValueTree sample (osdm::SamplePool::kSampleTag);
+        sample.setProperty (osdm::SamplePool::kHashProp,      embed->hash16,    nullptr);   // string (D4)
+        sample.setProperty (osdm::SamplePool::kFormatProp,    embed->format,    nullptr);   // string
+        sample.setProperty (osdm::SamplePool::kTruncatedProp, embed->truncated, nullptr);   // bool
+        sample.setProperty (osdm::SamplePool::kDataProp,      juce::var (embed->bytes), nullptr);
+        samples.appendChild (sample, nullptr);
+    }
+    state.appendChild (samples, nullptr);
 
     juce::ValueTree ui (kUiTag);
     ui.setProperty (kSelectedPadProp, getSelectedPad(), nullptr);                       // int
@@ -735,8 +765,7 @@ void OSimpleDrumMachineAudioProcessor::getStateInformation (juce::MemoryBlock& d
                     languageCode (uiLanguage.load (std::memory_order_acquire)), nullptr);  // string
     state.appendChild (ui, nullptr);
 
-    const auto block = StateCodec::encodeState (state);
-    destData.replaceAll (block.getData(), block.getSize());
+    StateCodec::encodeStateInto (destData, state, snap.embedBytes + 65536);
 }
 
 void OSimpleDrumMachineAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -767,10 +796,18 @@ void OSimpleDrumMachineAudioProcessor::setStateInformation (const void* data, in
         return;
 
     // 3. Parse the custom children into a fresh model. A version > 1 is read
-    //    best-effort: known children and properties only.
-    std::array<PadSlot, ParamIDs::kNumPads> newSlots;
+    //    best-effort: known children and properties only. A pad whose entry
+    //    is absent defaults to its factory sample, so Stage-1 states restore
+    //    as before.
+    std::array<osdm::SamplePool::RestorePad, ParamIDs::kNumPads> newPads;
     for (int i = 0; i < ParamIDs::kNumPads; ++i)
-        newSlots[(size_t) i] = defaultPadSlot (i);
+    {
+        const auto def = defaultPadSlot (i);
+        auto& rp = newPads[(size_t) i];
+        rp.source   = def.source;
+        rp.name     = def.name;
+        rp.origPath = def.origPath;
+    }
 
     const auto padsTree = tree.getChildWithName (kPadsTag);
     if (padsTree.isValid())
@@ -784,12 +821,16 @@ void OSimpleDrumMachineAudioProcessor::setStateInformation (const void* data, in
             if (! (index >= 0.0 && index <= (double) (ParamIDs::kNumPads - 1)))
                 continue;                                           // absent, NaN or out of range
 
-            auto& slot = newSlots[(size_t) index];
-            readStringProp (padTree, kSourceProp,   slot.source);
-            readStringProp (padTree, kNameProp,     slot.name);
-            readStringProp (padTree, kOrigPathProp, slot.origPath); // metadata only, never opened
+            auto& rp = newPads[(size_t) index];
+            readStringProp (padTree, kSourceProp,   rp.source);
+            readStringProp (padTree, kNameProp,     rp.name);
+            readStringProp (padTree, kOrigPathProp, rp.origPath);   // the FUNC-06 fallback only
         }
     }
+
+    // The FIRST Samples child (P10), taken before the strip below removes it
+    // from the tree (this handle keeps its data alive).
+    const auto samplesTree = tree.getChildWithName (kSamplesTag);
 
     int newSelected = 0;
     bool languagePresent = false;
@@ -841,11 +882,6 @@ void OSimpleDrumMachineAudioProcessor::setStateInformation (const void* data, in
         }
     }
 
-    {
-        const juce::ScopedLock sl (modelLock);
-        padSlots = newSlots;
-    }
-
     apvts.replaceState (tree);
 
     selectedPad.store (newSelected, std::memory_order_release);
@@ -855,8 +891,12 @@ void OSimpleDrumMachineAudioProcessor::setStateInformation (const void* data, in
     // 5. The page adopts `selectedPad` only when this moves.
     selectionEpoch.fetch_add (1u, std::memory_order_acq_rel);
 
-    // Steps 3-4 of ARCHITECTURE section 8 (synchronous decode + publish,
-    // cancelPendingUpdate) arrive with the sample engine in Stage 2.x.
+    // 6. ARCHITECTURE section 8 steps 3-4 (Stage 2.3): cancel pending loads,
+    //    verify + decode each unique embed (parallel, blocking), fall back to
+    //    origPath, publish, or Missing. Synchronous: an offline bounce right
+    //    after this renders the restored samples. Never waits on the message
+    //    thread (the host may call this from a worker thread).
+    pool.restore (newPads, samplesTree);
 }
 
 //==============================================================================

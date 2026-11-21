@@ -120,10 +120,14 @@ namespace osdm
         }
 
         //======================================================================
+        // Peaks: one waveform. A stereo pair takes the min over both channels
+        // and the max over both (kNumPeakPairs unchanged, D5); mono is the
+        // 2.1 loop as it was.
         void computePeaks (SampleData& s)
         {
             const int len = s.len0;
             const float* x = s.levelData (0);
+            const float* x1 = s.numCh > 1 ? s.levelData (0, 1) : nullptr;
             constexpr int numPairs = SampleData::kNumPeakPairs;
 
             s.peaks.assign ((size_t) numPairs * 2u, 0.0f);
@@ -145,6 +149,15 @@ namespace osdm
                 {
                     lo = juce::jmin (lo, x[i]);
                     hi = juce::jmax (hi, x[i]);
+                }
+
+                if (x1 != nullptr)
+                {
+                    for (int i = begin; i < end; ++i)
+                    {
+                        lo = juce::jmin (lo, x1[i]);
+                        hi = juce::jmax (hi, x1[i]);
+                    }
                 }
 
                 s.peaks[(size_t) (2 * b)]     = lo;
@@ -172,9 +185,100 @@ namespace osdm
                 rev = juce::jmax (rev, std::abs (x[i]));
             }
 
+            // Stereo: OR over the channels (= the max over both, D5).
+            if (s.numCh > 1)
+            {
+                const float* x1 = s.levelData (0, 1);
+                for (int i = 0; i < window && i < len; ++i)
+                {
+                    fwd = juce::jmax (fwd, std::abs (x1[len - 1 - i]));
+                    rev = juce::jmax (rev, std::abs (x1[i]));
+                }
+            }
+
             s.needsEndFade[0] = fwd > kThreshold;
             s.needsEndFade[1] = rev > kThreshold;
         }
+
+        //======================================================================
+        // Truncation fade (ARCHITECTURE section 6 step 2), then the isfinite
+        // scrub, in the 2.1 order (SampleData.cpp 2.2 :311-324), per channel.
+        void fadeAndScrub (std::vector<float>& x, int n, bool truncated, double fsSrc)
+        {
+            // Truncated -> 1 ms linear end fade at the cut. Never applied to a
+            // source under the cap.
+            if (truncated)
+            {
+                const int fadeLen = juce::jlimit (1, n, juce::roundToInt (0.001 * fsSrc));
+                for (int k = 0; k < fadeLen; ++k)
+                {
+                    const float g = (float) (fadeLen - 1 - k) / (float) fadeLen;
+                    x[(size_t) (n - fadeLen + k)] *= g;
+                }
+            }
+
+            // Non-finite input (a hostile float WAV) never reaches the reader.
+            for (auto& v : x)
+                if (! std::isfinite (v))
+                    v = 0.0f;
+        }
+
+        juce::MemoryBlock writeEmbed (const DecodedAudio& d, bool flac, int bits)
+        {
+            using SampleFormat = juce::AudioFormatWriterOptions::SampleFormat;
+
+            std::unique_ptr<juce::AudioFormat> format;
+            if (flac) format = std::make_unique<juce::FlacAudioFormat>();
+            else      format = std::make_unique<juce::WavAudioFormat>();
+
+            const auto options = juce::AudioFormatWriterOptions{}
+                                     .withSampleRate (d.fsSrc)
+                                     .withNumChannels (d.numCh)
+                                     .withBitsPerSample (bits)
+                                     .withSampleFormat (flac ? SampleFormat::integral
+                                                             : SampleFormat::floatingPoint);
+
+            juce::MemoryBlock out;
+            bool ok = false;
+            {
+                std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (out, false);
+                auto writer = format->createWriterFor (stream, options);
+                if (writer == nullptr)
+                    return {};
+
+                const float* chans[2] = { d.ch[0].data(), d.numCh > 1 ? d.ch[1].data() : nullptr };
+                ok = writer->writeFromFloatArrays (chans, d.numCh, d.numFrames);
+            }   // the writer finalises the header; the stream it owns trims `out`
+
+            return ok ? out : juce::MemoryBlock{};
+        }
+    }
+
+    //==========================================================================
+    juce::String toString (LoadError e)
+    {
+        switch (e)
+        {
+            case LoadError::None:         return "none";
+            case LoadError::Unsupported:  return "unsupported";
+            case LoadError::Unreadable:   return "unreadable";
+            case LoadError::Empty:        return "empty";
+            case LoadError::BadRate:      return "bad-rate";
+            case LoadError::OutOfMemory:  return "out-of-memory";
+        }
+        return "unknown";
+    }
+
+    void registerAllowedFormats (juce::AudioFormatManager& formats)
+    {
+        formats.registerFormat (new juce::WavAudioFormat(), true);
+        formats.registerFormat (new juce::AiffAudioFormat(), false);
+        formats.registerFormat (new juce::FlacAudioFormat(), false);
+    }
+
+    juce::String hashToHex16 (juce::uint64 hash)
+    {
+        return juce::String::toHexString (hash).paddedLeft ('0', 16);
     }
 
     //==========================================================================
@@ -250,83 +354,212 @@ namespace osdm
         if (data == nullptr || size == 0 || ! (fsHost > 0.0))
             return nullptr;
 
-        // 1. Decode (the bytes are not copied: false).
-        std::unique_ptr<juce::AudioFormatReader> reader (
-            formats.createReaderFor (std::make_unique<juce::MemoryInputStream> (data, size, false)));
+        // 1-2. Decode (the bytes are not copied: false), cap, fade, scrub.
+        const auto decoded = decodeAudio (std::make_unique<juce::MemoryInputStream> (data, size, false), formats);
+        if (! decoded.ok())
+            return nullptr;
+
+        // 4-6.
+        auto s = buildSample (decoded, fsHost);
+        if (s == nullptr)
+            return nullptr;
+
+        // 7. Hash over the bytes this was built from (an embed, per A7 / D4).
+        s->hash = static_cast<juce::int64> (fnv1a64 (data, size));
+        return s;
+    }
+
+    //==========================================================================
+    DecodedAudio decodeAudio (std::unique_ptr<juce::InputStream> stream, juce::AudioFormatManager& formats)
+    {
+        DecodedAudio out;
+
+        if (stream == nullptr)
+        {
+            out.error = LoadError::Unreadable;
+            return out;
+        }
+
+        // 1. Decode, opened by content (D7: never by extension).
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (std::move (stream)));
 
         if (reader == nullptr)
-            return nullptr;
+        {
+            out.error = LoadError::Unsupported;
+            return out;
+        }
 
         const double fsSrc = reader->sampleRate;
         if (! (fsSrc >= kMinSourceRate && fsSrc <= kMaxSourceRate))
-            return nullptr;
+        {
+            out.error = LoadError::BadRate;
+            return out;
+        }
 
-        const int numCh = (int) reader->numChannels;
-        if (numCh < 1 || numCh > kMaxChannels)
-            return nullptr;
+        const int srcCh = (int) reader->numChannels;
+        if (srcCh < 1 || srcCh > kMaxChannels)
+        {
+            out.error = LoadError::Unsupported;
+            return out;
+        }
 
         const juce::int64 total = reader->lengthInSamples;
         if (total <= 0)
-            return nullptr;
+        {
+            out.error = LoadError::Empty;
+            return out;
+        }
 
-        // 2. Cap at 12 s at the source rate.
+        // 2. Cap at 12 s at the source rate, computed BEFORE any allocation (P17).
         const auto capFrames = (juce::int64) std::floor (SampleData::kMaxSeconds * fsSrc);
         const bool truncated = total > capFrames;
         const int n = (int) juce::jmin (total, capFrames);
         if (n <= 0)
-            return nullptr;
-
-        juce::AudioBuffer<float> decoded (numCh, n);
-        decoded.clear();
-
-        if (! reader->read (decoded.getArrayOfWritePointers(), numCh, 0, n))
-            return nullptr;
-
-        reader.reset();
-
-        // Mono mix-down. A mono source is copied untouched (bit-exact L0).
-        std::vector<float> mono ((size_t) n, 0.0f);
-        if (numCh == 1)
         {
-            const float* c0 = decoded.getReadPointer (0);
-            std::copy (c0, c0 + n, mono.begin());
+            out.error = LoadError::Empty;
+            return out;
+        }
+
+        out.fsSrc = fsSrc;
+        out.truncated = truncated;
+        out.isFloat = reader->usesFloatingPointData;
+        out.bitsPerSample = (int) reader->bitsPerSample;
+        out.srcChannels = srcCh;
+
+        if (srcCh <= SampleData::kMaxChannels)
+        {
+            // 1 or 2 channels: one read of all n frames (the 2.1 call). Each
+            // channel is copied untouched (a mono source stays bit-exact L0).
+            juce::AudioBuffer<float> decoded (srcCh, n);
+            decoded.clear();
+
+            if (! reader->read (decoded.getArrayOfWritePointers(), srcCh, 0, n))
+            {
+                out.error = LoadError::Unreadable;
+                return out;
+            }
+
+            reader.reset();
+
+            for (int ch = 0; ch < srcCh; ++ch)
+            {
+                auto& dst = out.ch[(size_t) ch];
+                dst.assign ((size_t) n, 0.0f);
+                const float* c = decoded.getReadPointer (ch);
+                std::copy (c, c + n, dst.begin());
+            }
+
+            decoded.setSize (0, 0);
+            out.numCh = srcCh;
         }
         else
         {
-            const float g = 1.0f / (float) numCh;
-            for (int ch = 0; ch < numCh; ++ch)
+            // > 2 channels (D5): fold in 65536-frame chunks (P17, memory
+            // <= 2 n + 64 x 65536 floats). Even channel indices -> L, odd -> R,
+            // each side scaled by 1 / its own channel count.
+            constexpr int kChunk = 65536;
+            const int countL = (srcCh + 1) / 2;
+            const int countR = srcCh / 2;
+
+            auto& left  = out.ch[0];
+            auto& right = out.ch[1];
+            left.assign ((size_t) n, 0.0f);
+            right.assign ((size_t) n, 0.0f);
+
+            juce::AudioBuffer<float> scratch (srcCh, juce::jmin (kChunk, n));
+
+            for (int pos = 0; pos < n; pos += kChunk)
             {
-                const float* c = decoded.getReadPointer (ch);
-                for (int i = 0; i < n; ++i)
-                    mono[(size_t) i] += c[i];
+                const int len = juce::jmin (kChunk, n - pos);
+                scratch.clear();
+
+                if (! reader->read (scratch.getArrayOfWritePointers(), srcCh, (juce::int64) pos, len))
+                {
+                    out.error = LoadError::Unreadable;
+                    out.ch[0].clear();
+                    out.ch[1].clear();
+                    return out;
+                }
+
+                for (int c = 0; c < srcCh; ++c)
+                {
+                    float* dst = (c % 2 == 0 ? left.data() : right.data()) + pos;
+                    const float* src = scratch.getReadPointer (c);
+                    for (int i = 0; i < len; ++i)
+                        dst[i] += src[i];
+                }
             }
-            for (auto& v : mono)
-                v *= g;
+
+            reader.reset();
+            scratch.setSize (0, 0);
+
+            const float gL = 1.0f / (float) countL;
+            const float gR = 1.0f / (float) countR;
+            for (auto& v : left)
+                v *= gL;
+            for (auto& v : right)
+                v *= gR;
+
+            out.numCh = 2;
         }
 
-        decoded.setSize (0, 0);
+        out.numFrames = n;
 
-        // Truncated -> 1 ms linear end fade at the cut (ARCHITECTURE section 6
-        // step 2). Never applied to a source under the cap.
-        if (truncated)
+        // Per channel: the truncation fade, then the isfinite scrub (2.1 order).
+        for (int ch = 0; ch < out.numCh; ++ch)
+            fadeAndScrub (out.ch[(size_t) ch], n, truncated, fsSrc);
+
+        return out;
+    }
+
+    //==========================================================================
+    std::shared_ptr<EmbedBlob> encodeEmbed (const DecodedAudio& decoded)
+    {
+        if (! decoded.ok())
+            return nullptr;
+
+        // Port of O-simpleGrain encodeSessionCopy: integer sources -> FLAC at
+        // 16 or 24 bit (lossless for 8/16/24-bit files; 32-bit int lands on
+        // the 24-bit grid, which A7 makes the played copy too); float sources
+        // -> 32-bit float WAV (peaks over 0 dBFS survive).
+        const bool useFlac = ! decoded.isFloat;
+        const int flacBits = decoded.bitsPerSample <= 16 ? 16 : 24;
+
+        juce::MemoryBlock bytes = writeEmbed (decoded, useFlac, useFlac ? flacBits : 32);
+        juce::String format = useFlac ? "flac" : "wav";
+
+        // A FLAC encoder that refuses the stream (e.g. a rate libFLAC cannot
+        // carry) falls back to f32 WAV, which is lossless for any integer
+        // source up to 24 bit.
+        if (bytes.getSize() == 0 && useFlac)
         {
-            const int fadeLen = juce::jlimit (1, n, juce::roundToInt (0.001 * fsSrc));
-            for (int k = 0; k < fadeLen; ++k)
-            {
-                const float g = (float) (fadeLen - 1 - k) / (float) fadeLen;
-                mono[(size_t) (n - fadeLen + k)] *= g;
-            }
+            bytes = writeEmbed (decoded, false, 32);
+            format = "wav";
         }
 
-        // Non-finite input (a hostile float WAV) never reaches the reader.
-        for (auto& v : mono)
-            if (! std::isfinite (v))
-                v = 0.0f;
+        if (bytes.getSize() == 0)
+            return nullptr;
 
-        // 4. Rate convert (D4).
-        const std::vector<float> level0 = convertRate (mono.data(), n, fsSrc, fsHost);
-        mono.clear();
-        mono.shrink_to_fit();
+        auto blob = std::make_shared<EmbedBlob>();
+        blob->hash = fnv1a64 (bytes.getData(), bytes.getSize());
+        blob->hash16 = hashToHex16 (blob->hash);
+        blob->format = format;
+        blob->truncated = decoded.truncated;
+        blob->bytes = std::move (bytes);
+        return blob;
+    }
+
+    //==========================================================================
+    std::unique_ptr<SampleData> buildSample (const DecodedAudio& decoded, double fsHost)
+    {
+        if (! decoded.ok() || ! (fsHost > 0.0))
+            return nullptr;
+
+        const int n = decoded.numFrames;
+        const double fsSrc = decoded.fsSrc;
+
+        // 4. Rate convert (D4). Channel 0: the 2.1/2.2 statements (P6).
+        const std::vector<float> level0 = convertRate (decoded.ch[0].data(), n, fsSrc, fsHost);
 
         if (level0.empty())
             return nullptr;
@@ -334,13 +567,15 @@ namespace osdm
         auto s = std::make_unique<SampleData>();
         s->fsSrc = fsSrc;
         s->fsHost = fsHost;
-        s->truncated = truncated;
+        s->truncated = decoded.truncated;
+        s->numCh = decoded.numCh > 1 ? 2 : 1;
 
         constexpr int pad = SampleData::kPad;
         const int len0 = (int) level0.size();
 
-        s->mip[0].assign ((size_t) len0 + 2u * (size_t) pad, 0.0f);
-        std::copy (level0.begin(), level0.end(), s->mip[0].begin() + pad);
+        auto& mip0 = s->mip[0];
+        mip0[0].assign ((size_t) len0 + 2u * (size_t) pad, 0.0f);
+        std::copy (level0.begin(), level0.end(), mip0[0].begin() + pad);
         s->lenL[0] = len0;
         s->len0 = len0;
 
@@ -349,15 +584,35 @@ namespace osdm
         for (int level = 1; level < SampleData::kNumLevels; ++level)
         {
             int lenOut = 0;
-            s->mip[(size_t) level] = decimateBy2 (s->mip[(size_t) (level - 1)],
-                                                  s->lenL[(size_t) (level - 1)], h, lenOut);
+            mip0[(size_t) level] = decimateBy2 (mip0[(size_t) (level - 1)],
+                                                s->lenL[(size_t) (level - 1)], h, lenOut);
             s->lenL[(size_t) level] = lenOut;
         }
 
-        // 6. Peaks, end-fade flags. 7. Hash over the encoded bytes.
+        // Channel 1 (stereo only): the same steps, the same lengths.
+        if (s->numCh == 2)
+        {
+            const std::vector<float> level0R = convertRate (decoded.ch[1].data(), n, fsSrc, fsHost);
+            if ((int) level0R.size() != len0)
+                return nullptr;
+
+            auto& mip1 = s->mip[1];
+            mip1[0].assign ((size_t) len0 + 2u * (size_t) pad, 0.0f);
+            std::copy (level0R.begin(), level0R.end(), mip1[0].begin() + pad);
+
+            for (int level = 1; level < SampleData::kNumLevels; ++level)
+            {
+                int lenOut = 0;
+                mip1[(size_t) level] = decimateBy2 (mip1[(size_t) (level - 1)],
+                                                    s->lenL[(size_t) (level - 1)], h, lenOut);
+                if (lenOut != s->lenL[(size_t) level])
+                    return nullptr;
+            }
+        }
+
+        // 6. Peaks, end-fade flags.
         computePeaks (*s);
         computeEndFade (*s);
-        s->hash = static_cast<juce::int64> (fnv1a64 (data, size));
 
         return s;
     }
