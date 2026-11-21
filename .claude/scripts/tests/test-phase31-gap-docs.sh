@@ -12,14 +12,40 @@
 #      stages [2], agents [dsp, research], domain dsp, the PD-7 type; no promoted_from key (D-16);
 #      stamped last_verified and juce_version == the CI pin (.github/juce-version.txt).
 #   A1u union (full mode only): the nine SC1 plugins are a subset of the union of every doc's plugins.
-#   Controls: POSCTL proves one synthetic stamped doc per profile (base, alt, module) passes; one NEGCTL
-#   per predicate proves each predicate can fail (a mutation counts only when it adds a problem the
-#   base did not have; a mutation that leaves the text unchanged is itself a FAIL).
+#   A2 shape: 150-600 lines (INFO above 400, PD-13); the `##` headings outside fences equal the doc's PD-6
+#      profile exactly; Sources holds the `| Path | Role |` table whose every Role (trailing parenthetical
+#      removed) is in the PD-2 vocabulary: repo-role rows hold one backticked path that resolves at PIN
+#      (git cat-file -e), memory rows are exactly (memory: `<slug>`), external rows carry a fetch date or
+#      [UNVERIFIED], JUCE rows hold a backticked modules/juce_ path; the line "All paths read at `<PIN>`.";
+#      As Built opens with "Verified <date> at `<PIN>`.", carries the Phase 29 table, every Status is in the
+#      PD-1 set, every Subject starts with a PLUGINS.md name or a backticked modules/ path, plugin rows and
+#      the plugins list match both ways (D-05), every plugin row's Shipped cell holds the manifest version
+#      and the manifest's published / "installed, not published" state (PD-12); no file:line citation
+#      anywhere (Phase 30 review IN-07 forms).
+#   A3 key numbers: the header, >= 4 rows, every Source set and free of URLs and the word external
+#      (D-11, PD-10), every Kind valid.
+#   A4 body hygiene (D-13): preamble and every section except Sources, Module variant and As Built (fences
+#      included) name no PLUGINS.md plugin, no plugins/ path, no decision id, no version triple other than
+#      the JUCE pin.
+#   A5 externals (D-11, PD-10): every non-fence line with a URL carries "fetched <yyyy-mm-dd>" or
+#      [UNVERIFIED]; the count of external Sources rows is between the doc's minimum and 3.
+#   A6 required citations (PD-11, SC3): each of the doc's required tokens occurs in the doc.
+#   A7 commit scope (D-27, D-28): no `<type>(31[-NN[b]]):` commit in PIN..HEAD (files listed with
+#      git show --name-only --no-renames) touches plugins/, modules/, agent memory, the compaction
+#      snapshot, state.json, the paper or a gate-report.json, or any research/*.md other than the eleven;
+#      full mode also needs, for each doc on disk, one such commit whose file list is exactly that doc.
+#   Controls: POSCTL proves one synthetic stamped doc per profile (base, alt, module) passes A1-A6; one
+#   NEGCTL per predicate proves each predicate can fail (a mutation counts only when it adds a problem the
+#   base did not have; a mutation that leaves the text unchanged is itself a FAIL). The A7 extraction is
+#   exercised on a real rename commit in a temp repo (WR-06); the Sources resolution control uses a path
+#   that exists at HEAD and on disk but not at PIN and asserts that precondition first (WR-02, WR-03).
 #
 # WHAT IT DOES NOT CLAIM
 #   * Content correctness: whether a number or a statement matches the shipped code is the claim-check's
 #     job (doc_protocol D10), not this script's.
-#   * Parameter IDs in a body are not machine-checked.
+#   * Parameter IDs in a body are not machine-checked; neither are memory text, quoted standard text or
+#     the lint-trapped API spellings (research-lint.py and the D11(c) scan own those).
+#   * A Sources path is checked to exist at PIN, not that the doc read it there.
 #
 # Read-only on the tree: temp files live only under tempfile.mkdtemp() and are removed at exit.
 # stdlib + PyYAML; no network. Exit 0 = no FAIL, 1 = a FAIL, 2 = usage error.
@@ -342,6 +368,228 @@ def a1u(plugin_lists):
     return ["union of plugins misses SC1 plugin " + n for n in SC1 if n not in union]
 
 
+def strip_paren(role):
+    return re.sub(r"\s*\([^)]*\)\s*$", "", role).strip()
+
+
+def src_rows(text):
+    _, body = split_fm(text)
+    _, secs = sections(body)
+    src = section(secs, "Sources")
+    return table(src, SRC_HEADER) if src is not None else None
+
+
+def subject_plugin(subj):
+    for n in PLUGIN_NAMES:
+        if re.match(re.escape(n) + r"(?![\w-])", subj):
+            return n
+    return None
+
+
+def a2(text, req, skip_len):
+    profile = BY_REQ[req][2]
+    p, info = [], []
+    n = len(text.splitlines())
+    if not skip_len and not (150 <= n <= 600):
+        p.append("length %d outside 150-600" % n)
+    if n > 400:
+        info.append("length %d above the 400-line target (PD-13): record the reason in the SUMMARY" % n)
+    fm, body = split_fm(text)
+    _, secs = sections(body)
+    heads = [h for h, _ in secs]
+    if heads != PROFILES[profile]:
+        p.append("## sequence %r != %r" % (heads, PROFILES[profile]))
+    src = section(secs, "Sources")
+    if src is None:
+        p.append("no Sources section")
+    else:
+        rows = table(src, SRC_HEADER)
+        if rows is None:
+            p.append("Sources has no " + SRC_HEADER + " table")
+        else:
+            for r in rows:
+                if len(r) < 2:
+                    p.append("Sources row has %d cell(s): %r" % (len(r), r))
+                    continue
+                path, role = r[0], strip_paren(r[1])
+                if role in REPO_ROLES:
+                    ticks = re.findall(r"\x60([^\x60]+)\x60", path)
+                    if len(ticks) != 1:
+                        p.append("Sources repo-role row needs exactly one backticked path: " + path)
+                        continue
+                    rp = ticks[0].split("#", 1)[0]
+                    if not resolves(rp):
+                        p.append("Sources path does not resolve at PIN: " + rp)
+                elif role == "memory slug":
+                    if not MEM_CELL_RE.match(path):
+                        p.append("Sources memory row is not exactly (memory: `<slug>`): " + path)
+                elif role == "external":
+                    if not (FETCH_RE.search(path) or "[UNVERIFIED]" in path):
+                        p.append("Sources external row has neither a fetch date nor [UNVERIFIED]: " + path)
+                elif role == "JUCE 8.0.15 source":
+                    if not re.search(r"\x60modules/juce_[^\x60]+\x60", path):
+                        p.append("Sources JUCE row has no backticked modules/juce_ path: " + path)
+                else:
+                    p.append("Sources Role not in the PD-2 vocabulary: " + r[1])
+        if ("All paths read at `%s`." % PIN) not in src.split("\n"):
+            p.append("Sources lacks the line: All paths read at `<PIN>`.")
+    fm_pl = plugins_of(text)
+    ab = section(secs, "As Built")
+    if ab is None:
+        p.append("no As Built section")
+    else:
+        first = next((l for l in ab.split("\n") if l.strip()), "")
+        if not re.match(r"^Verified \d{4}-\d{2}-\d{2} at \x60" + PIN + r"\x60\.$", first):
+            p.append("As Built first line is not 'Verified <date> at `<PIN>`.'")
+        rows = table(ab, AB_HEADER)
+        if rows is None:
+            p.append("As Built lacks the Phase 29 table header")
+        else:
+            seen = set()
+            for r in rows:
+                if len(r) < 6:
+                    p.append("As Built row has %d cell(s): %r" % (len(r), r))
+                    continue
+                if r[1] not in AB_STATUS:
+                    p.append("As Built Status cell invalid: " + r[1])
+                name = subject_plugin(r[0])
+                if name is None:
+                    if not re.match(r"^\x60modules/[^\x60]+\x60", r[0]):
+                        p.append("As Built Subject starts with neither a PLUGINS.md name nor a backticked modules/ path: " + r[0])
+                    continue
+                seen.add(name)
+                if name not in fm_pl:
+                    p.append("As Built row for " + name + " but plugins does not list it")
+                v = VERSIONS.get(name)
+                if v is None:
+                    p.append("no manifest versions row for " + name)
+                    continue
+                ver, _, pub = v
+                if not re.search(r"(?<![\d.])" + re.escape(ver) + r"(?!\.?\d)", r[2]):
+                    p.append("As Built Shipped cell for %s lacks the version at PIN %s: %s" % (name, ver, r[2]))
+                if pub == "yes":
+                    if "published" not in r[2] or "not published" in r[2]:
+                        p.append("As Built Shipped cell for %s must say published (manifest: yes): %s" % (name, r[2]))
+                elif "installed, not published" not in r[2]:
+                    p.append("As Built Shipped cell for %s must say installed, not published (manifest: no): %s" % (name, r[2]))
+            for n in fm_pl:
+                if n not in seen:
+                    p.append("plugins entry " + n + " has no As Built row")
+    for k, line in enumerate(text.split("\n"), 1):
+        m = LINECITE_RE.search(line)
+        if m:
+            p.append("line citation at doc line %d: %s" % (k, m.group(0)))
+    return p, info
+
+
+def a3(text):
+    _, body = split_fm(text)
+    _, secs = sections(body)
+    kn = section(secs, "Key numbers")
+    if kn is None:
+        return ["no Key numbers section"]
+    rows = table(kn, KN_HEADER)
+    if rows is None:
+        return ["Key numbers lacks the header " + KN_HEADER]
+    p = []
+    if len(rows) < 4:
+        p.append("Key numbers has %d rows, needs >= 4" % len(rows))
+    for r in rows:
+        if len(r) < 5:
+            p.append("Key numbers row has %d cells" % len(r))
+            continue
+        if not r[3]:
+            p.append("Key numbers row with an empty Source: " + r[0])
+        elif URL_RE.search(r[3]) or re.search(r"(?i)\bexternal\b", r[3]):
+            p.append("Key numbers Source is a URL or external (D-11): " + r[0])
+        if r[4] not in KN_KINDS:
+            p.append("Key numbers Kind invalid: " + r[4])
+    return p
+
+
+A4_EXEMPT = ("Sources", "Module variant", "As Built")
+
+
+def body_of(text):
+    _, body = split_fm(text)
+    pre, secs = sections(body)
+    return "\n".join([pre] + [c for h, c in secs if h not in A4_EXEMPT])
+
+
+def a4(text, req):
+    b = body_of(text)
+    p = []
+    for m in DECISION_RE.finditer(b):
+        p.append("decision id in body: " + m.group(0))
+    for name, rx in PLUGIN_RES:
+        if rx.search(b):
+            p.append("plugin name in body: " + name)
+    if "plugins/" in b:
+        p.append("plugins/ path in body")
+    for m in SEMVER_RE.finditer(b):
+        if m.group(0) != JUCE_PIN:
+            p.append("version triple in body: " + m.group(0))
+    return p
+
+
+def nonfence_lines(text):
+    closer = None
+    for k, line in enumerate(text.split("\n"), 1):
+        if closer is not None:
+            if closer.match(line):
+                closer = None
+            continue
+        m = FENCE_RE.match(line)
+        if m:
+            run = m.group(1)
+            closer = re.compile(r"^ {0,3}" + re.escape(run[0]) + "{" + str(len(run)) + ",}\\s*$")
+            continue
+        yield k, line
+
+
+def a5(text, req):
+    ext_min = BY_REQ[req][4]
+    p = []
+    for k, line in nonfence_lines(text):
+        if URL_RE.search(line) and not (FETCH_RE.search(line) or "[UNVERIFIED]" in line):
+            p.append("URL without a fetch date or [UNVERIFIED] at doc line %d" % k)
+    rows = src_rows(text) or []
+    n = sum(1 for r in rows if len(r) > 1 and strip_paren(r[1]) == "external")
+    if not (ext_min <= n <= 3):
+        p.append("%d external Sources row(s), needs %d..3" % (n, ext_min))
+    return p
+
+
+def a6(text, req):
+    return ["required citation missing: " + tok for tok in BY_REQ[req][5] if tok not in text]
+
+
+def commit_files(repo, sha):
+    """Files a commit touches; --no-renames lists both sides of a rename (Phase 30 review WR-01)."""
+    out = subprocess.run(["git", "-C", repo, "show", "--name-only", "--no-renames", "--format=", sha],
+                         capture_output=True, text=True).stdout
+    return [f for f in out.splitlines() if f]
+
+
+def a7(commits, docs_on_disk, full_mode):
+    """commits: list of (sha, subject, [files]); only subjects matching PHASE_SUBJ_RE are phase commits."""
+    p = []
+    banned_exact = {".claude/compaction-snapshot.md", ".planning/state.json"}
+    phase = [c for c in commits if PHASE_SUBJ_RE.match(c[1])]
+    for sha, subj, files in phase:
+        for f in files:
+            if (f.startswith(("plugins/", "modules/", ".claude/agent-memory/")) or f in banned_exact
+                    or f.endswith("nielsen-dafx26.txt") or f.endswith("gate-report.json")):
+                p.append("%s %s touches %s" % (sha[:8], subj.split(":")[0], f))
+            elif f.startswith("research/") and f.endswith(".md") and f not in ELEVEN:
+                p.append("%s %s edits an existing research doc %s (D-14)" % (sha[:8], subj.split(":")[0], f))
+    if full_mode:
+        for d in docs_on_disk:
+            if not any(files == [d] for _, _, files in phase):
+                p.append("no phase commit holds exactly " + d)
+    return p
+
+
 # ---------------------------------------------------------------- per-doc cases
 selected = [BY_FILE[mode_doc]] if mode_doc else DOCS
 texts = {}
@@ -354,6 +602,14 @@ for req, file, profile, _, _, _ in selected:
     t = read(file)
     texts[req] = t
     case("A1 " + file, a1(t, req, allow_unstamped))
+    p2, info = a2(t, req, skip_length)
+    for line in info:
+        print("INFO " + file + " " + line)
+    case("A2 shape " + file, p2)
+    case("A3 key numbers " + file, a3(t))
+    case("A4 body hygiene " + file, a4(t, req))
+    case("A5 externals " + file, a5(t, req))
+    case("A6 required citations " + file, a6(t, req))
 
 # ---------------------------------------------------------------- phase invariants
 if not full:
@@ -362,6 +618,19 @@ elif len(texts) < len(DOCS):
     skip("A1u SC1 union", "%d of %d docs missing" % (len(DOCS) - len(texts), len(DOCS)))
 else:
     case("A1u SC1 union", a1u([plugins_of(t) for t in texts.values()]))
+
+commits = []
+for line in git("log", "--format=%H%x09%s", PIN + "..HEAD").stdout.splitlines():
+    sha, _, subj = line.partition("\t")
+    if PHASE_SUBJ_RE.match(subj):
+        commits.append((sha, subj, commit_files(".", sha)))
+print("INFO A7 %d phase commit(s) in %s..HEAD" % (len(commits), PIN))
+on_disk = [d for d in ELEVEN if os.path.isfile(d)] if full else []
+case("A7 commit scope", a7(commits, on_disk, full))
+if full:
+    for d in ELEVEN:
+        if not os.path.isfile(d):
+            skip("A7 one-file commit " + d, "missing file (A1 fails it)")
 
 # ---------------------------------------------------------------- positive controls
 SYN_PLUGINS = {"DSP-01a": ["O-MultiBandCompressor"], "DSP-01b": ["O-Comp", "O-MultiBandCompressor"],
@@ -449,8 +718,8 @@ def synthetic(req):
 SYN = {r: synthetic(r) for r in BY_REQ}
 for preq, pname in (("DSP-01b", "base"), ("DSP-01a", "alt"), ("DSP-08", "module")):
     s = SYN[preq]
-    pos = a1(s, preq, False)
-    label = "synthetic %s-profile doc (%s, stamped) passes A1" % (pname, preq)
+    pos = a1(s, preq, False) + a2(s, preq, False)[0] + a3(s) + a4(s, preq) + a5(s, preq) + a6(s, preq)
+    label = "synthetic %s-profile doc (%s, stamped) passes A1-A6" % (pname, preq)
     if pos:
         fails += 1
         print("FAIL POSCTL " + label + "  " + str(pos)[:600])
@@ -560,6 +829,242 @@ for name, mut in (("A1 juce_version -> \"8.0.14\"", lambda t: mutate_fm(t, _set(
         negctl(name, A1stamp(STAMP_BASE), A1stamp(m))
 negctl("A1u synthetic union missing O-simpleBeatmaker", a1u([SC1]),
        a1u([[n for n in SC1 if n != "O-simpleBeatmaker"]]))
+
+
+# ---- table and section mutation helpers (all return the text unchanged when they find nothing to change)
+def into_section(text, heading, line):
+    m = re.search(r"(?m)^## " + re.escape(heading) + r"\s*$", text)
+    if not m:
+        return text
+    return text[:m.end()] + "\n\n" + line + "\n" + text[m.end():]
+
+
+def _table_span(lines, header):
+    """(first data-row index, end index) of the table whose header line is exactly header, else None."""
+    for k, l in enumerate(lines):
+        if l.strip() == header and k + 1 < len(lines) and lines[k + 1].strip().startswith("|"):
+            e = k + 2
+            while e < len(lines) and lines[e].strip().startswith("|"):
+                e += 1
+            return k + 2, e
+    return None
+
+
+def _cells(l):
+    return [c.strip() for c in l.strip().strip("|").split("|")]
+
+
+def _row(cells):
+    return "| " + " | ".join(cells) + " |"
+
+
+def insert_row(text, header, row):
+    lines = text.split("\n")
+    sp = _table_span(lines, header)
+    if sp is None:
+        return text
+    lines.insert(sp[0], row)
+    return "\n".join(lines)
+
+
+def mutate_row(text, header, pred, fn):
+    lines = text.split("\n")
+    sp = _table_span(lines, header)
+    if sp is None:
+        return text
+    for k in range(sp[0], sp[1]):
+        c = _cells(lines[k])
+        if pred(c):
+            lines[k] = _row(fn(c))
+            return "\n".join(lines)
+    return text
+
+
+def drop_rows(text, header, pred):
+    lines = text.split("\n")
+    sp = _table_span(lines, header)
+    if sp is None:
+        return text
+    kept = [l for l in lines[sp[0]:sp[1]] if not pred(_cells(l))]
+    return "\n".join(lines[:sp[0]] + kept + lines[sp[1]:])
+
+
+def keep_rows(text, header, n):
+    lines = text.split("\n")
+    sp = _table_span(lines, header)
+    if sp is None or sp[1] - sp[0] <= n:
+        return text
+    return "\n".join(lines[:sp[0] + n] + lines[sp[1]:])
+
+
+def _set_cell(i, v):
+    def f(c):
+        c = list(c)
+        c[i] = v
+        return c
+    return f
+
+
+def move_problem_above_sources(text):
+    m = re.search(r"(?ms)^## Problem[ \t]*\n.*?(?=^## )", text)
+    if not m:
+        return text
+    t2 = text[:m.start()] + text[m.end():]
+    s = re.search(r"(?m)^## Sources[ \t]*$", t2)
+    return t2[:s.start()] + m.group(0) + t2[s.start():] if s else text
+
+
+def _is_plugin_row(c):
+    return len(c) >= 3 and subject_plugin(c[0]) is not None
+
+
+def _other_plugin(t):
+    have = set(plugins_of(t))
+    for n in PLUGIN_NAMES:
+        if n in VERSIONS and n not in have:
+            return n
+    return next(n for n in PLUGIN_NAMES if n not in have)
+
+
+def _ext_row(k):
+    return "| Example Author %d, Extra source (https://example.org/extra%d, fetched 2026-11-20) | external |" % (k, k)
+
+
+def _four_externals(t):
+    n = sum(1 for r in (src_rows(t) or []) if len(r) > 1 and strip_paren(r[1]) == "external")
+    for k in range(max(1, 4 - n)):
+        t = insert_row(t, SRC_HEADER, _ext_row(k))
+    return t
+
+
+HEAD_NOT_PIN = ".claude/scripts/tests/test-phase31-gap-docs.sh"
+A2chk = lambda t: a2(t, BREQ, False)[0]
+A3chk = a3
+A4chk = lambda t: a4(t, BREQ)
+A5chk = lambda t: a5(t, BREQ)
+neg = [
+    # A2 shape
+    ("A2 doc truncated to 100 lines", lambda t: "\n".join(t.split("\n")[:100]) + "\n", A2chk),
+    ("A2 '## Extra' appended after As Built", lambda t: t.rstrip("\n") + "\n\n## Extra\n\nMore.\n", A2chk),
+    ("A2 '## Problem' moved above Sources", move_problem_above_sources, A2chk),
+    ("A2 a Sources Role 'notes'", lambda t: insert_row(t, SRC_HEADER, "| `PLUGINS.md` | notes |"), A2chk),
+    ("A2 a memory Sources row without backticks",
+     lambda t: insert_row(t, SRC_HEADER, "| (memory: pattern_gate_stimulus_below_threshold_is_vacuous) | memory slug |"), A2chk),
+    ("A2 the 'All paths read' line removed", lambda t: t.replace("All paths read at `%s`.\n" % PIN, "", 1), A2chk),
+    ("A2 wrong sha in the Verified line",
+     lambda t: re.sub(r"(?m)^(Verified \d{4}-\d{2}-\d{2} at `)[0-9a-f]{12}(`\.)$", r"\g<1>0000000000ff\g<2>", t, count=1), A2chk),
+    ("A2 an As Built Status cell 'done'", lambda t: mutate_row(t, AB_HEADER, lambda c: len(c) >= 2, _set_cell(1, "done")), A2chk),
+    ("A2 an As Built row for a plugin not in plugins",
+     lambda t: insert_row(t, AB_HEADER, "| %s | shipped | %s | none | `PLUGINS.md` (grep `O-`) | none |"
+                          % (_other_plugin(t), shipped_cell(_other_plugin(t)))), A2chk),
+    ("A2 a plugins entry with no As Built row", lambda t: mutate_fm(t, _add_plugin(_other_plugin(t))), A2chk),
+    ("A2 a Shipped version changed to 0.0.1",
+     lambda t: mutate_row(t, AB_HEADER, _is_plugin_row, lambda c: c[:2] + [SEMVER_RE.sub("0.0.1", c[2], count=1)] + c[3:]), A2chk),
+    ("A2 'installed, not published' swapped for 'published' on an unpublished plugin",
+     lambda t: mutate_row(t, AB_HEADER, lambda c: _is_plugin_row(c) and "installed, not published" in c[2],
+                          lambda c: c[:2] + [c[2].replace("installed, not published", "published")] + c[3:]), A2chk),
+    ("A2 Foo.h:120 line citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h:120 for the loop."), A2chk),
+    ("A2 Foo.h#L120 line citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h#L120 for the loop."), A2chk),
+    ("A2 Foo.h line 120 citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h line 120 for the loop."), A2chk),
+    # A3 key numbers
+    ("A3 one Kind -> target", lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(4, "target")), A3chk),
+    ("A3 rows cut to 3", lambda t: keep_rows(t, KN_HEADER, 3), A3chk),
+    ("A3 one Source emptied", lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(3, "")), A3chk),
+    ("A3 a URL in a Source cell",
+     lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(3, "https://example.org/x (fetched 2026-11-20)")), A3chk),
+    # A4 body hygiene
+    ("A4 O-Comp inserted into Algorithm", lambda t: into_section(t, "Algorithm", "As in O-Comp."), A4chk),
+    ("A4 D-12 inserted into Problem", lambda t: into_section(t, "Problem", "Per D-12 this holds."), A4chk),
+    ("A4 1.14.2 inserted into Problem", lambda t: into_section(t, "Problem", "Since 1.14.2 the network holds."), A4chk),
+    ("A4 plugins/O-Comp/Source/PluginProcessor.cpp inserted into Pitfalls",
+     lambda t: into_section(t, "Pitfalls", "See plugins/O-Comp/Source/PluginProcessor.cpp for the ramp."), A4chk),
+    # A5 externals
+    ("A5 a URL line without a fetch date",
+     lambda t: into_section(t, "Algorithm", "See https://example.org/paper for the derivation."), A5chk),
+    ("A5 a fourth external Sources row", _four_externals, A5chk),
+]
+for name, mut, chk in neg:
+    run_neg(name, BASE, mut, chk)
+
+# A2 Sources resolution at PIN, not at HEAD or on disk (WR-02, WR-03): the precondition is asserted first.
+pre_ok = (os.path.exists(HEAD_NOT_PIN) and git("cat-file", "-e", "HEAD:" + HEAD_NOT_PIN).returncode == 0
+          and not resolves(HEAD_NOT_PIN))
+if not pre_ok:
+    fails += 1
+    print("FAIL NEGCTL A2 Sources row present at HEAD and on disk but absent at PIN  precondition: " + HEAD_NOT_PIN
+          + " must exist on disk and at HEAD and not at PIN")
+else:
+    run_neg("A2 Sources row present at HEAD and on disk but absent at PIN (" + HEAD_NOT_PIN + ")", BASE,
+            lambda t: insert_row(t, SRC_HEADER, "| `" + HEAD_NOT_PIN + "` | shipped test |"), A2chk)
+
+# A5 minimum: every external row removed from a DSP-02-profile doc (DSP-02 needs at least one, PD-10).
+D2 = texts.get("DSP-02", SYN["DSP-02"])
+m = scratch(drop_rows(D2, SRC_HEADER, lambda c: len(c) > 1 and strip_paren(c[1]) == "external"))
+if m == D2:
+    not_applied("A5 every external row removed from a DSP-02-profile doc")
+else:
+    negctl("A5 every external row removed from a DSP-02-profile doc", a5(D2, "DSP-02"), a5(m, "DSP-02"))
+
+# A6: each required token of each doc removed is reported (one control per doc that has required tokens).
+for req, file, _, _, _, toks in DOCS:
+    if not toks:
+        continue
+    b = texts.get(req, SYN[req])
+    base6 = a6(b, req)
+    missed = []
+    for tok in toks:
+        mt = scratch(b.replace(tok, ""))
+        if mt == b or not [q for q in a6(mt, req) if q not in base6]:
+            missed.append(tok)
+    name = "A6 %s each of %d required token(s) removed is reported (%s)" % (
+        req, len(toks), "real doc" if req in texts else "synthetic doc")
+    if missed:
+        fails += 1
+        print("FAIL NEGCTL " + name + "  mutation not detected or not applied for: " + ", ".join(missed))
+    else:
+        print("PASS NEGCTL " + name)
+
+# A7: synthetic commit lists
+negctl("A7 phase commit touching plugins/O-Comp/CMakeLists.txt", a7([], [], False),
+       a7([("f" * 40, "docs(31-02): x", [ELEVEN[0], "plugins/O-Comp/CMakeLists.txt"])], [], False))
+negctl("A7 phase commit touching modules/registry.yaml", a7([], [], False),
+       a7([("e" * 40, "docs(31-03): x", ["modules/registry.yaml"])], [], False))
+negctl("A7 subject filter admits the (31-01b) scope", a7([], [], False),
+       a7([("d" * 40, "docs(31-01b): x", ["modules/registry.yaml"])], [], False))
+negctl("A7 phase commit editing research/dynamics-processing-compression-limiting.md", a7([], [], False),
+       a7([("c" * 40, "docs(31-04): x", ["research/dynamics-processing-compression-limiting.md"])], [], False))
+negctl("A7 phase commit touching .claude/agent-memory/dsp-agent.md", a7([], [], False),
+       a7([("b" * 40, "docs(31-05): x", [".claude/agent-memory/dsp-agent.md"])], [], False))
+negctl("A7 full mode: a doc on disk without its one-file commit", a7([], [], True), a7([], [ELEVEN[0]], True))
+
+
+# A7 real extraction (WR-06): a rename commit in a temp repo under mkdtemp must list its source path.
+def git_tmp(repo, *a):
+    env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    return subprocess.run(["git", "-C", repo, "-c", "user.name=phase31-test", "-c", "user.email=phase31-test@example.invalid",
+                           "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull] + list(a),
+                          capture_output=True, text=True, env=env)
+
+
+trepo = os.path.join(tmpd, "rename-repo")
+os.makedirs(os.path.join(trepo, "plugins", "X"))
+with open(os.path.join(trepo, "plugins", "X", "a.md"), "w", encoding="utf-8") as f:
+    f.write("# A\n\nA plugin-local research file that a phase commit moves into research/.\n" * 3)
+steps = [git_tmp(trepo, "init", "-q"),
+         git_tmp(trepo, "add", "plugins/X/a.md"),
+         git_tmp(trepo, "commit", "-q", "-m", "docs(31-01): seed")]
+os.makedirs(os.path.join(trepo, "research"))
+steps += [git_tmp(trepo, "mv", "plugins/X/a.md", "research/a.md"),
+          git_tmp(trepo, "commit", "-q", "-m", "docs(31-02): x")]
+rsha = git_tmp(trepo, "rev-parse", "HEAD").stdout.strip()
+if any(s.returncode for s in steps) or not rsha:
+    fails += 1
+    print("FAIL NEGCTL A7 real extraction on a temp-repo rename  temp repo setup failed: "
+          + "; ".join(s.stderr.strip() for s in steps if s.returncode)[:300])
+else:
+    rfiles = commit_files(trepo, rsha)
+    negctl("A7 real extraction on a temp-repo rename lists plugins/X/a.md (WR-01, WR-06)", [],
+           [q for q in a7([(rsha, "docs(31-02): x", rfiles)], [], False) if q.endswith("touches plugins/X/a.md")])
 
 footer()
 PY
