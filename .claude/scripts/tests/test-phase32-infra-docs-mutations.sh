@@ -11,8 +11,10 @@
 #     line that is exactly `PY`; the unmutated extraction run with --controls-only must exit 0 and end
 #     "PASS (0 skipped)".
 #   * Set A: one mutant per `p.append(` line, the line replaced by `pass` at the same indentation.
-#   * Set B: fixed literal replacements for the condition-level predicates (`return [...]` problem lists and
-#     the bounds). Each old string must occur exactly once in the extraction.
+#   * Set B: fixed literal replacements for the condition-level predicates (`return [...]` problem lists, the
+#     A9 path bans, the line-citation forms, the subject scope, --no-renames, the GIT_* filter, the PD-10
+#     tokeniser (NGRAM, NFKC, lowercase) and every bound). Each old string must occur exactly once. Floors:
+#     set A >= 60, set B >= 25.
 #   A mutant is killed only when it exits 1 and its last non-empty stdout line starts with "FAILED:".
 #
 # WHAT IT DOES NOT CLAIM
@@ -39,7 +41,7 @@ if sys.argv[2:]:
 GATE = ".claude/scripts/tests/test-phase32-infra-docs.sh"
 START = 'exec python3 -I - "$ROOT" "$@" <<\'PY\''
 TIMEOUT = 180
-FLOOR_A = 20
+FLOOR_A = 60
 
 try:
     with open(GATE, encoding="utf-8") as f:
@@ -99,13 +101,53 @@ if n_a < FLOOR_A:
     print("FAIL MUT set A too small (%d p.append lines, needs >= %d)" % (n_a, FLOOR_A))
 
 # ---------------------------------------------------------------- set B: condition-level predicates
+PREFIXES = r'("plugins/", "modules/", ".github/", ".claude/agent-memory/")'
+BANNED = r'{".claude/compaction-snapshot.md", ".planning/state.json", ".claude/frontmatter-issues.txt"}'
+SUFFIXES = r'("nielsen-dafx26.txt", "gate-report.json")'
 FIXED = [
+    # return [...] problem lists
     ("A1 frontmatter return", r'return ["frontmatter missing or not YAML"]', r'return []'),
     ("A6 required citation return",
      r'return ["required citation missing: " + tok for tok in BY_REQ[req][10] if tok not in text]', r'return []'),
+    # A9 path bans
+    ("A9 plugins/ prefix dropped", PREFIXES, r'("modules/", ".github/", ".claude/agent-memory/")'),
+    ("A9 modules/ prefix dropped", PREFIXES, r'("plugins/", ".github/", ".claude/agent-memory/")'),
+    ("A9 .github/ prefix dropped", PREFIXES, r'("plugins/", "modules/", ".claude/agent-memory/")'),
+    ("A9 agent-memory prefix dropped", PREFIXES, r'("plugins/", "modules/", ".github/")'),
+    ("A9 compaction-snapshot ban dropped", BANNED, r'{".planning/state.json", ".claude/frontmatter-issues.txt"}'),
+    ("A9 state.json ban dropped", BANNED, r'{".claude/compaction-snapshot.md", ".claude/frontmatter-issues.txt"}'),
+    ("A9 frontmatter-issues ban dropped", BANNED, r'{".claude/compaction-snapshot.md", ".planning/state.json"}'),
+    ("A9 nielsen-dafx26.txt suffix ban dropped", SUFFIXES, r'("gate-report.json",)'),
+    ("A9 gate-report.json suffix ban dropped", SUFFIXES, r'("nielsen-dafx26.txt",)'),
+    # A2 line-citation forms
+    ("A2 Foo.h:120 citation form dropped", r'(?::L?\d+\b|#L\d+\b|', r'(?:#L\d+\b|'),
+    ("A2 Foo.h#L120 citation form dropped", r'|#L\d+\b|', r'|'),
+    ("A2 Foo.h line 120 citation form dropped", r'|\x60?,?[ \t]+lines?[ \t]+\d+\b)', r')'),
+    ("A2 Foo.h, line 120 comma form dropped", r'\x60?,?[ \t]+lines?', r'\x60?[ \t]+lines?'),
+    ("A2 (l. 120) citation form dropped", r'|\(l{1,2}\.[ \t]*\d+', r''),
+    # A9 subject filter, rename listing, CR-01 environment filter
+    ("A9 subject scope 32 -> 31", r'\(32(-\d{2})?\)', r'\(31(-\d{2})?\)'),
+    ("A9 --no-renames dropped", r'"--no-renames", ', r''),
+    ("CR-01 GIT_* filter disabled", r'not k.startswith("GIT_")', r'True'),
+    # A7 PD-10 tokeniser
+    ("A7 NGRAM 8 -> 9", r'NGRAM = 8', r'NGRAM = 9'),
+    ("A7 NGRAM 8 -> 7", r'NGRAM = 8', r'NGRAM = 7'),
+    ("A7 NFKC normalisation dropped", r's = unicodedata.normalize("NFKC", s)', r's = s'),
+    ("A7 lowercasing dropped", r's = s.lower()', r's = s'),
+    # bounds
     ("A2 length upper bound dropped", r'lo <= n <= GATE_HI', r'lo <= n'),
     ("A2 length lower bound dropped", r'lo <= n <= GATE_HI', r'n <= GATE_HI'),
+    ("A5 externals upper bound dropped", r'ext_min <= n <= ext_max', r'ext_min <= n'),
+    ("A5 externals lower bound dropped", r'ext_min <= n <= ext_max', r'n <= ext_max'),
+    ("A5 fetch-date upper side dropped", r'PIN_DATE <= d <= today', r'PIN_DATE <= d'),
+    ("A5 fetch-date lower side dropped", r'PIN_DATE <= d <= today', r'd <= today'),
+    ("A2 preamble bullet upper bound dropped", r'4 <= nb <= 8', r'4 <= nb'),
+    ("A2 preamble bullet lower bound dropped", r'4 <= nb <= 8', r'nb <= 8'),
 ]
+FLOOR_B = 25
+if len(FIXED) < FLOOR_B:
+    failures += 1
+    print("FAIL MUT set B too small (%d fixed mutants, needs >= %d)" % (len(FIXED), FLOOR_B))
 for label, old, new in FIXED:
     found = SRC.count(old)
     if found != 1:
