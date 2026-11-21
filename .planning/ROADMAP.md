@@ -94,7 +94,7 @@ See [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md) for full details.
 - [x] **Phase 28: Hub Docs** - RT-safety traps, AGPL licensing + dependencies, host/format quirks as canonical anchored hubs (completed 2026-11-18)
 - [x] **Phase 29: Correction Pass by Cluster** - Every existing doc corrected in one pass per file across 6 disjoint ownership clusters (code, facts, banners, frontmatter) (completed 2026-11-19)
 - [x] **Phase 30: Promoted Plugin Research** - Seven plugin-proven techniques distilled into plugin-agnostic docs with `promoted_from` provenance (completed 2026-11-19)
-- [ ] **Phase 31: DSP Technique Gap Docs** - Nine DSP technique docs covering the plugins and families with no research
+- [ ] **Phase 31: DSP Technique Gap Docs** - Eleven DSP technique docs covering the plugins and families with no research
 - [ ] **Phase 32: Infrastructure Docs** - CI/signing, test-gate map, preset migration, French i18n, JUCE 9/CLAP evaluation, accessibility stub
 - [ ] **Phase 33: Close-Out & Drift-Guard Enforcement** - Generated 49/49 coverage audit, `status` required, strict lint, final index, out-of-research fixes (registry.yaml last)
 
@@ -342,7 +342,41 @@ Plans:
   2. Each doc names its repo sources (module / plugin source paths) on the first screen. The citation checker is green: every repo path resolves, every memory slug exists, every version matches its pin, and every external fact carries a URL + fetch date or `[UNVERIFIED]`.
   3. RT traps are linked to hub anchors, not re-explained. The voice-allocation doc links the `Synthesiser` voice-steal entry and describes the WtSynthesiser port. The sidechain material links the host-format-quirks sidechain anchor. The lint reports 0 errors.
   4. Each doc runs 150–400 lines (hard ceiling 600) and passes the validator, and the corpus-check command exits 0.
-**Plans**: TBD
+**Plans:** 17 plans in D-25's three waves. D-25 wave 1 = execution waves 1-2 (31-01, then 31-01b; split for the context budget). D-25 wave 2 = execution waves 3-7: batches of at most 3 agents, enforced by `depends_on` batch edges. D-25 wave 3 = execution wave 8 (31-16). DSP-05 is read by three source-digest plans (31-07, 31-12, 31-13) and written by one doc plan (31-14), under the 31-CONTEXT discretion clause.
+
+Plans:
+**Execution wave 1 — D-25 wave 1**
+- [ ] 31-01-PLAN.md — Pin, versions and tags at the pin, phase test script; shared doc protocol and planner decisions PD-1..PD-14
+
+**Execution wave 2 — D-25 wave 1, continued** *(blocked on 31-01)*
+- [ ] 31-01b-PLAN.md — Source manifest at the pin: candidates verified/dropped, per-doc sources, lead corrections, technique introductions, DSP-05 digest split
+
+**Execution wave 3 — batch 2a, dynamics / stereo** *(blocked on 31-01 and 31-01b; max 3 agents)*
+- [ ] 31-02-PLAN.md — DSP-01a Linkwitz-Riley multiband crossovers
+- [ ] 31-03-PLAN.md — DSP-01b sidechain routing and detector filtering (host- sidechain anchors)
+- [ ] 31-04-PLAN.md — DSP-01c mid/side processing (sixteen candidates, gain-law survey)
+
+**Execution wave 4 — batch 2b** *(batch edges on 31-02..31-04; max 3 agents)*
+- [ ] 31-05-PLAN.md — DSP-07 metering ballistics (as-built survey; true-peak and LUFS not built)
+- [ ] 31-06-PLAN.md — DSP-08 analog EQ modelling (module variant, analog-eq-unit RT defect)
+- [ ] 31-07-PLAN.md — DSP-05 digest A: O-MicrotonalSampler
+
+**Execution wave 5 — batch 2c, synthesis** *(batch edges on 31-05..31-07; max 3 agents)*
+- [ ] 31-08-PLAN.md — DSP-02 virtual-analog oscillators (PolyBLEP)
+- [ ] 31-09-PLAN.md — DSP-03 ZDF/TPT SVF with bounded self-oscillation (ladder not built)
+- [ ] 31-10-PLAN.md — DSP-04 additive partial bank
+
+**Execution wave 6 — batch 2d** *(batch edges on 31-08..31-10; max 3 agents)*
+- [ ] 31-11-PLAN.md — DSP-09 Karplus-Strong and simple physical models
+- [ ] 31-12-PLAN.md — DSP-05 digest B: O-simpleSampler
+- [ ] 31-13-PLAN.md — DSP-05 digest C: O-simpleBeatmaker
+
+**Execution wave 7 — batch 2e, instruments / voicing** *(data dependencies on the three digests; batch edges on 31-11..31-13)*
+- [ ] 31-14-PLAN.md — DSP-05 sampler / beatmaker design doc from the three digests (DSP-05 boundary and precision edges authored)
+- [ ] 31-15-PLAN.md — DSP-06 voice allocation, WtSynthesiser port, per-note control comparison (rt-stock-synthesiser link)
+
+**Execution wave 8 — D-25 wave 3** *(blocked on every plan)*
+- [ ] 31-16-PLAN.md — Orchestrator: sibling links, 31-LINK-REQUESTS.md, one index commit, full phase gates, SC1-SC4 evidence, closed ledgers
 **Parallelism**: 2–3 agents by family. Create-only.
   - dynamics / stereo / metering: DSP-01, DSP-07, DSP-08
   - synthesis: DSP-02, DSP-03, DSP-04, DSP-09
