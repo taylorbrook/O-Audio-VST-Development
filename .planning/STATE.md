@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-02-PLAN.md
-last_updated: "2026-11-21T02:50:18.988Z"
+stopped_at: Completed 31-03-PLAN.md
+last_updated: "2026-11-21T03:03:03.632Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: 3974ab098503778c69d88cbc4693b8f590d04a32
+state_head: a6369e1175931e21083525d6cbf4bbc171716104
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 69
+  completed_plans: 70
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 4 of 17
+Plan: 5 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -169,6 +169,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P01 | 9min | 2 tasks | 3 files |
 | Phase 31 P01b | 17min | 2 tasks | 1 files |
 | Phase 31 P02 | 7min | 3 tasks | 2 files |
+| Phase 31 P03 | 7min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -363,6 +364,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-02: DSP-01a plugins are O-MultiBandCompressor, O-Bass and O-FreqPulse; MBC shipped as written, Bass and FreqPulse shipped differently
 - [Phase 31]: 31-02: O-Bass ships a two-band linear-phase FIR split; the crossover doc says only the multiband linear-phase network is not built
 - [Phase 31]: 31-02: no shipped gate covers crossover-sum flatness or the phase-match chain; 0.014 dB is the 1.3.0 CHANGELOG harness
+- [Phase 31]: 31-03: DSP-01b plugins O-Comp and O-MultiBandCompressor; compressor-unit gets a module As Built row (shares O-Comp's detector design, no key input) per D-10
+- [Phase 31]: 31-03: both one-pole coefficient forms stated as pseudocode with a = 1 - c; level-domain vs gain-domain smoothing assigned per plugin in As Built
 
 ### Pending Todos
 
@@ -475,8 +478,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T02:50:18.680Z
-Stopped at: Completed 31-02-PLAN.md
+Last session: 2026-11-21T03:03:03.339Z
+Stopped at: Completed 31-03-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
