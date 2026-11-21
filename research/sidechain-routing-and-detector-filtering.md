@@ -105,7 +105,7 @@ Excerpt at `a938612e01d3` (Sources: shipped code; grep `replicate slot 0`):
 
 The reverse case, a stereo key against a mono main, reads only the first key channel, because the detector loop runs over the main channel count.
 
-The multiband compressor declares only a stereo main input and output and leaves the layout rule at the framework default (every layout accepted). Its key is always internal: each band's own signal after the crossover. Band splitting is covered by the suite's crossover doc.
+The multiband compressor declares only a stereo main input and output and leaves the layout rule at the framework default (every layout accepted). Its key is always internal: each band's own signal after the crossover. Band splitting is covered by [linkwitz-riley-multiband-crossovers](linkwitz-riley-multiband-crossovers.md).
 
 ### Key choice and fallback
 
@@ -187,7 +187,7 @@ Excerpt at `a938612e01d3` (Sources: shipped code; grep `linkedLevel = std::max(l
                 }
 ```
 
-Averaging the signed samples first, (L + R)/2, is a mono fold-down of the key: a hard-panned source reads 6 dB low, decorrelated stereo 3 to 6 dB low, and anti-phase material cancels to nothing (memory: `pattern_stereo_link_must_rectify_before_summing`). Mono and centred material detect the same either way. A mid/side mode that compresses mid and side independently needs the other topology, one unlinked detector per channel with its own filters, ballistics and makeup; that mode belongs to the suite's mid/side doc.
+Averaging the signed samples first, (L + R)/2, is a mono fold-down of the key: a hard-panned source reads 6 dB low, decorrelated stereo 3 to 6 dB low, and anti-phase material cancels to nothing (memory: `pattern_stereo_link_must_rectify_before_summing`). Mono and centred material detect the same either way. A mid/side mode that compresses mid and side independently needs the other topology, one unlinked detector per channel with its own filters, ballistics and makeup; that mode belongs to [mid-side-processing](mid-side-processing.md).
 
 ### Per-band detector filters
 
@@ -195,7 +195,7 @@ In the multiband compressor every band has its own key high-pass and low-pass, w
 
 ### Key listen
 
-Key listen replaces the output with the filtered key so the user hears what the detector hears. In the single-band compressor the replacement happens after the detector has read the sample, so the envelope keeps running and the gain-reduction meter stays true while monitoring:
+Key listen replaces the output with the filtered key so the user hears what the detector hears. In the single-band compressor the replacement happens after the detector has read the sample, so the envelope keeps running and [the gain-reduction meter](metering-ballistics-true-peak.md) stays true while monitoring:
 
 Excerpt at `a938612e01d3` (Sources: shipped code; grep `channelPtrs[ch][sample] = scListen ? filteredKey[ch]`):
 

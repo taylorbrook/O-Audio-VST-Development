@@ -88,7 +88,7 @@ A meter answers two different questions with one moving shape. The level questio
 
 Each hand-off loses or bends something. A plain store in a callback that runs every 1.3 ms is read once per 33 ms, so most blocks are never seen. A smoothing factor applied once per animation frame is a different filter on a 120 Hz display. A number called "300 ms" in one API is a time constant, in another a rise time, in a third a cutoff period. And a compressor already has attack and release constants, which are easy to mistake for the meter's own.
 
-Background on what VU, PPM, RMS and loudness meters are for, and which to read when, is in [gain-staging-metering-loudness-textbook-research](gain-staging-metering-loudness-textbook-research.md), section "2. Metering"; this doc records how the suite's meters are built and timed. How a compressor's detector and its gain-reduction readout work is in [dynamics-processing-compression-limiting](dynamics-processing-compression-limiting.md), section "14.2 Gain Reduction Metering"; the detector itself is covered by the suite's sidechain doc.
+Background on what VU, PPM, RMS and loudness meters are for, and which to read when, is in [gain-staging-metering-loudness-textbook-research](gain-staging-metering-loudness-textbook-research.md), section "2. Metering"; this doc records how the suite's meters are built and timed. How a compressor's detector and its gain-reduction readout work is in [dynamics-processing-compression-limiting](dynamics-processing-compression-limiting.md), section "14.2 Gain Reduction Metering"; the detector itself is covered by [sidechain-routing-and-detector-filtering](sidechain-routing-and-detector-filtering.md).
 
 ## Algorithm
 
