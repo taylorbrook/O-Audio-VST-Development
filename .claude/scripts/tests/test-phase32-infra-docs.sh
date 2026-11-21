@@ -544,6 +544,181 @@ def a2(text, req, skip_len):
     return p, info
 
 
+def fence_lines(text):
+    """(doc line, line) for every line inside a fence (the fence markers excluded)."""
+    closer = None
+    for k, line in enumerate(text.split("\n"), 1):
+        if closer is not None:
+            if closer.match(line):
+                closer = None
+            else:
+                yield k, line
+            continue
+        m = FENCE_RE.match(line)
+        if m:
+            run = m.group(1)
+            closer = re.compile(r"^ {0,3}" + re.escape(run[0]) + "{" + str(len(run)) + ",}\\s*$")
+
+
+def tables(content, header):
+    """(number of tables whose header line is exactly header, data rows of all of them)."""
+    lines = content.split("\n")
+    n, rows, k = 0, [], 0
+    while k < len(lines):
+        if lines[k].strip() != header:
+            k += 1
+            continue
+        n += 1
+        k += 2
+        while k < len(lines) and lines[k].strip().startswith("|"):
+            rows.append([c.strip() for c in lines[k].strip().strip("|").split("|")])
+            k += 1
+    return n, rows
+
+
+MEM_SLUG_CELL_RE = re.compile(r"^\x60([A-Za-z0-9][A-Za-z0-9_-]*)\x60$")
+ENF_PATH_RE = re.compile(r"^\x60([^\x60]+)\x60(?:\s.*)?$")
+
+
+def map_slugs(text):
+    """Slugs in the INFRA-02 gate-map Memory cells (well-formed cells only)."""
+    _, body = split_fm(text)
+    _, rows = tables(body, GATE_HEADER)
+    return [MEM_SLUG_CELL_RE.match(r[2]).group(1) for r in rows if len(r) == 4 and MEM_SLUG_CELL_RE.match(r[2])]
+
+
+def census_gaps(text):
+    have = set(map_slugs(text))
+    return [s for s in CENSUS_ROWS if s not in have]
+
+
+def a3(text, req, partial):
+    """Doc content: INFRA-01 fences and stamp, INFRA-02 gate map vs census, INFRA-05 verdict and cost table, INFRA-06
+    stub, census and probe section. partial: the census-coverage problem is left to an INFO line."""
+    p = []
+    _, body = split_fm(text)
+    _, secs = sections(body)
+    if req == "INFRA-01":
+        for k, line in fence_lines(text):
+            if WF_STEP_RE.match(line):
+                p.append("workflow step restated in a fence at doc line %d" % k)
+    if req in ("INFRA-01", "INFRA-05", "INFRA-06") and not ASOF_RE.search(text):
+        p.append("no as-of stamp at PIN")
+    if req == "INFRA-02":
+        n_tab, rows = tables(body, GATE_HEADER)
+        if n_tab == 0:
+            p.append("no gate map table")
+        seen = {}
+        for r in rows:
+            if len(r) != 4:
+                p.append("gate row has %d cell(s): %r" % (len(r), r))
+                continue
+            m = MEM_SLUG_CELL_RE.match(r[2])
+            if not m:
+                p.append("Memory cell is not one backticked slug: " + r[2])
+                continue
+            slug = m.group(1)
+            seen[slug] = seen.get(slug, 0) + 1
+            if not r[1]:
+                p.append("empty Rule for " + slug)
+            em = ENF_PATH_RE.match(r[3])
+            if r[3] != MANUAL and not (em and resolves(em.group(1).rstrip("/"))):
+                p.append("Enforced by is neither manual / plan-level nor a backticked path resolving at PIN: " + r[3])
+            if slug not in CENSUS:
+                p.append("slug not in the manifest census: " + slug)
+        for slug, c in sorted(seen.items()):
+            if c > 1:
+                p.append("slug has %d map rows: %s" % (c, slug))
+        if not partial:
+            for slug in census_gaps(text):
+                p.append("census row slug has no map row: " + slug)
+        n3 = sum(1 for _, l in nonfence_lines(body) if l.startswith("### "))
+        if n3 < 4:
+            p.append("fewer than 4 ### gate-type groups: %d" % n3)
+    if req == "INFRA-05":
+        v = section(secs, "Verdict")
+        if v is None:
+            p.append("no Verdict section")
+        else:
+            if "no migration this milestone" not in v.lower():
+                p.append("Verdict lacks: no migration this milestone")
+            if "Owner: maintainer" not in v:
+                p.append("Verdict lacks: Owner: maintainer")
+            if "Revisit when" not in v:
+                p.append("Verdict lacks: Revisit when")
+        cost = table(body, COST_HEADER)
+        if cost is None:
+            p.append("no migration-cost table")
+        else:
+            if len(cost) < 5:
+                p.append("migration-cost table has %d row(s), needs >= 5" % len(cost))
+            for r in cost:
+                c = r[1] if len(r) > 1 else ""
+                if not re.fullmatch(r"\d+", c):
+                    p.append("Count at PIN is not an integer: " + c)
+    if req == "INFRA-06":
+        lines = body.split("\n")
+        h = next((k for k, l in enumerate(lines) if l.startswith("# ")), None)
+        first = next((l for l in lines[h + 1:] if l.strip()), "") if h is not None else ""
+        if not STUB_RE.match(first):
+            p.append("first line under the H1 is not the stub callout")
+        cen = table(body, CENSUS_HEADER)
+        if cen is None:
+            p.append("no census table")
+        else:
+            for a in CENSUS_ATTRS:
+                if not any(a in " ".join(r[:2]) for r in cen):
+                    p.append("census lacks attribute " + a)
+            for r in cen:
+                for c in r[2:6]:
+                    if not re.fullmatch(r"\d+", c):
+                        p.append("census number cell is not an integer: " + c)
+        ns = section(secs, "Next step: VoiceOver / Narrator probe") or ""
+        if "VoiceOver" not in ns:
+            p.append("Next step section lacks VoiceOver")
+        if "Narrator" not in ns:
+            p.append("Next step section lacks Narrator")
+    return p
+
+
+def a4(text):
+    """PD-14 secrets, whole file."""
+    p = []
+    for m in TEAMID_RE.finditer(text):
+        p.append("team-ID shape: " + m.group(0))
+    if DEVID_RE.search(text):
+        p.append("signing identity string")
+    for m in EMAIL_RE.finditer(text):
+        p.append("email shape: " + m.group(0))
+    return p
+
+
+def a5(text, req, today):
+    """PD-3 externals: row counts, no URL in a lane A doc, fetch dates inside PIN_DATE..today, body URLs in Sources."""
+    _, _, _, _, _, _, _, ext_min, ext_max, _, _ = BY_REQ[req]
+    p = []
+    ext = [r for r in (src_rows(text) or []) if len(r) > 1 and strip_paren(r[1]) == "external"]
+    n = len(ext)
+    if not (ext_min <= n <= ext_max):
+        p.append("%d external Sources row(s), needs %d..%d" % (n, ext_min, ext_max))
+    if ext_max == 0:
+        for k, line in enumerate(text.split("\n"), 1):
+            if URL_RE.search(line):
+                p.append("URL in an internally sourced doc at doc line %d" % k)
+        return p
+    for k, line in nonfence_lines(text):
+        if URL_RE.search(line) and not FETCH_RE.search(line):
+            p.append("URL without a fetch date at doc line %d" % k)
+        for d in FETCH_RE.findall(line):
+            if not (PIN_DATE <= d <= today):
+                p.append("fetch date %s outside %s..%s at doc line %d" % (d, PIN_DATE, today, k))
+    src_urls = {u.rstrip(".,;:") for r in ext for u in BODY_URL_RE.findall(r[0])}
+    body_urls = {u.rstrip(".,;:") for _, line in nonfence_lines(text) for u in BODY_URL_RE.findall(line)}
+    for url in sorted(body_urls - src_urls):
+        p.append("body URL not in Sources: " + url)
+    return p
+
+
 def a6(text, req):
     return ["required citation missing: " + tok for tok in BY_REQ[req][10] if tok not in text]
 
@@ -605,6 +780,12 @@ else:
         for line in info2:
             print("INFO " + file + " " + line)
         case("A2 shape " + file, p2)
+        if req == "INFRA-02" and partial_map:
+            for s in census_gaps(t):
+                print("INFO " + file + " --partial-map: census row slug has no map row yet: " + s)
+        case("A3 content " + file, a3(t, req, partial_map))
+        case("A4 secrets " + file, a4(t))
+        case("A5 externals " + file, a5(t, req, TODAY))
         case("A6 required citations " + file, a6(t, req))
 
 # ---------------------------------------------------------------- phase invariants
@@ -737,7 +918,8 @@ SYN = {r: synthetic(r) for r in BY_REQ}
 
 def all_classes(text, req):
     """Every assertion class on one doc, as the positive controls run them."""
-    return a1(text, req, False) + a2(text, req, False)[0] + a6(text, req)
+    return (a1(text, req, False) + a2(text, req, False)[0] + a3(text, req, False) + a4(text) + a5(text, req, TODAY)
+            + a6(text, req))
 
 
 for req in BY_REQ:
@@ -1003,6 +1185,142 @@ else:
     run_neg("A2 JUCE row path absent under ~/JUCE (INFRA-03)", SYN["INFRA-03"],
             lambda t: insert_row(t, SRC_HEADER, "| \x60" + JUCE_ABSENT + "\x60 | JUCE 8.0.15 source |"), _a2("INFRA-03"),
             "JUCE path not under ~/JUCE: " + JUCE_ABSENT)
+
+# ---- A3 doc content
+def _a3(req, partial=False):
+    return lambda t: a3(t, req, partial)
+
+
+def _is_gate_row(c):
+    return len(c) == 4 and MEM_SLUG_CELL_RE.match(c[2]) is not None
+
+
+def drop_first_map_row(t):
+    return drop_rows(t, GATE_HEADER, lambda c: len(c) == 4 and c[2] == "\x60" + CENSUS_ROWS[0] + "\x60")
+
+
+def first_gate_row(t):
+    _, rows = tables(split_fm(t)[1], GATE_HEADER)
+    return _row(rows[0]) if rows else ""
+
+
+def cut_h3(t):
+    """One ### group heading removed (its rows stay), so the doc has one group fewer."""
+    hs = re.findall(r"(?m)^### .*$", t)
+    return t.replace(hs[-1] + "\n", "", 1) if hs else t
+
+
+A3_RUN = "\x60\x60\x60yaml\nrun: echo x\n\x60\x60\x60"
+NEXT_LINE = "Run VoiceOver on macOS and Narrator on Windows, then record what each reader announces."
+neg_a3 = [
+    ("A3 fence holding run: echo x", "INFRA-01", lambda t: into_section(t, "Body", A3_RUN),
+     "workflow step restated in a fence"),
+    ("A3 as-of stamp removed", "INFRA-01", lambda t: ASOF_RE.sub("at the pin", t), "no as-of stamp at PIN"),
+    ("A3 as-of stamp removed", "INFRA-05", lambda t: ASOF_RE.sub("at the pin", t), "no as-of stamp at PIN"),
+    ("A3 as-of stamp removed", "INFRA-06", lambda t: ASOF_RE.sub("at the pin", t), "no as-of stamp at PIN"),
+    ("A3 gate map header renamed", "INFRA-02", lambda t: t.replace(GATE_HEADER, "| Gate | Rule | Memory | Enforced by |"),
+     "no gate map table"),
+    ("A3 a 3-cell gate row", "INFRA-02", lambda t: insert_row(t, GATE_HEADER, "| a | b | c |"), "gate row has 3 cell(s)"),
+    ("A3 Memory cell with two slugs", "INFRA-02",
+     lambda t: mutate_row(t, GATE_HEADER, _is_gate_row, lambda c: c[:2] + [c[2] + " \x60" + SYN_MEM + "\x60"] + c[3:]),
+     "Memory cell is not one backticked slug"),
+    ("A3 a Rule cell emptied", "INFRA-02", lambda t: mutate_row(t, GATE_HEADER, _is_gate_row, _set_cell(1, "")),
+     "empty Rule for"),
+    ("A3 Enforced by see the README", "INFRA-02",
+     lambda t: mutate_row(t, GATE_HEADER, _is_gate_row, _set_cell(3, "see the README")), "Enforced by is neither"),
+    ("A3 row for a slug outside the census", "INFRA-02",
+     lambda t: insert_row(t, GATE_HEADER, "| Synthetic group 1 | A rule. | \x60pattern_not_in_census_negctl\x60 | "
+                          + MANUAL + " |"), "slug not in the manifest census: pattern_not_in_census_negctl"),
+    ("A3 a duplicated map row", "INFRA-02", lambda t: insert_row(t, GATE_HEADER, first_gate_row(t)) if first_gate_row(t) else t,
+     "slug has 2 map rows"),
+    ("A3 a census row slug's map row dropped", "INFRA-02", drop_first_map_row, "census row slug has no map row"),
+    ("A3 ### groups cut to 3", "INFRA-02", cut_h3, "fewer than 4 ### gate-type groups: 3"),
+    ("A3 Verdict heading renamed", "INFRA-05", lambda t: re.sub(r"(?m)^## Verdict[ \t]*$", "## Conclusion", t, count=1),
+     "no Verdict section"),
+    ("A3 verdict phrase removed", "INFRA-05", lambda t: t.replace("no migration this milestone", "a migration later", 1),
+     "Verdict lacks: no migration this milestone"),
+    ("A3 owner removed", "INFRA-05", lambda t: t.replace("Owner: maintainer. ", "", 1), "Verdict lacks: Owner: maintainer"),
+    ("A3 revisit removed", "INFRA-05", lambda t: t.replace(" Revisit when: a synthetic trigger fires.", "", 1),
+     "Verdict lacks: Revisit when"),
+    ("A3 cost header changed", "INFRA-05", lambda t: t.replace(COST_HEADER, COST_HEADER.replace("| Migration note |", "| Note |")),
+     "no migration-cost table"),
+    ("A3 cost rows cut to 4", "INFRA-05",
+     lambda t: drop_rows(t, COST_HEADER, lambda c: bool(c) and c[0] == "Synthetic surface 5"),
+     "migration-cost table has 4 row(s)"),
+    ("A3 a Count about 12", "INFRA-05", lambda t: mutate_row(t, COST_HEADER, lambda c: len(c) == 4, _set_cell(1, "about 12")),
+     "Count at PIN is not an integer"),
+    ("A3 stub line removed", "INFRA-06", lambda t: t.replace(STUB_LINE + "\n", "", 1),
+     "first line under the H1 is not the stub callout"),
+    ("A3 census header changed", "INFRA-06",
+     lambda t: t.replace(CENSUS_HEADER, CENSUS_HEADER.replace("| Max per plugin |", "| Max |")), "no census table"),
+    ("A3 alt= row dropped", "INFRA-06", lambda t: drop_rows(t, CENSUS_HEADER, lambda c: bool(c) and c[0] == "alt="),
+     "census lacks attribute alt="),
+    ("A3 a number cell n/a", "INFRA-06", lambda t: mutate_row(t, CENSUS_HEADER, lambda c: len(c) == 6, _set_cell(2, "n/a")),
+     "census number cell is not an integer"),
+    ("A3 VoiceOver removed from Next step", "INFRA-06",
+     lambda t: t.replace(NEXT_LINE, "Run Narrator on Windows, then record what it announces.", 1),
+     "Next step section lacks VoiceOver"),
+    ("A3 Narrator removed from Next step", "INFRA-06",
+     lambda t: t.replace(NEXT_LINE, "Run VoiceOver on macOS, then record what it announces.", 1),
+     "Next step section lacks Narrator"),
+]
+for name, req, mut, expect in neg_a3:
+    run_neg(name + " (" + req + ")", SYN[req], mut, _a3(req), expect)
+_pm = drop_first_map_row(SYN["INFRA-02"])
+posctl("A3 --partial-map: a census row slug without a map row is no problem (INFRA-02)",
+       a3(_pm, "INFRA-02", True) if _pm != SYN["INFRA-02"] else ["mutation not applied"])
+
+# ---- A4 secrets (the team-ID and identity strings are assembled from halves, so this file holds neither whole)
+neg_a4 = [
+    ("A4 team-ID shape inserted", lambda t: into_section(t, "Body", "Team " + "AB12C" + "D34EF" + " signs it."),
+     "team-ID shape:"),
+    ("A4 signing identity prefix inserted",
+     lambda t: into_section(t, "Body", "The identity is " + "Developer ID " + "Application" + ": Example."),
+     "signing identity string"),
+    ("A4 email shape inserted", lambda t: into_section(t, "Body", "Write to " + "someone" + "@example.org for access."),
+     "email shape:"),
+]
+for name, mut, expect in neg_a4:
+    run_neg(name + " (INFRA-01)", SYN["INFRA-01"], mut, a4, expect)
+_fp = into_section(SYN["INFRA-01"], "Body", "The workflow pins \x60actions/checkout@v4.4.0\x60, reads APPLE_TEAM_ID and "
+                   "MACOS_CERTIFICATE_PWD, builds VST3 at 0123456789ab on macos-15.")
+posctl("A4 false-positive guard", a4(_fp) if _fp != SYN["INFRA-01"] else ["mutation not applied"])
+
+
+# ---- A5 externals
+def _a5(req):
+    return lambda t: a5(t, req, TODAY)
+
+
+def five_externals(t):
+    for k in range(4):
+        t = insert_row(t, SRC_HEADER, "| Example Org %d, Extra spec (https://example.org/extra%d, fetched %s) | external |"
+                       % (k, k, PIN_DATE))
+    return t
+
+
+neg_a5 = [
+    ("A5 fifth external row", "INFRA-05", five_externals, "5 external Sources row(s), needs 1..4"),
+    ("A5 every external row removed", "INFRA-05",
+     lambda t: drop_rows(t, SRC_HEADER, lambda c: len(c) > 1 and strip_paren(c[1]) == "external"),
+     "0 external Sources row(s), needs 1..4"),
+    ("A5 a URL inside a fence", "INFRA-01", lambda t: into_section(t, "Body", "\x60\x60\x60\nhttps://example.org/x\n\x60\x60\x60"),
+     "URL in an internally sourced doc"),
+    ("A5 one external row", "INFRA-01",
+     lambda t: insert_row(t, SRC_HEADER, "| Example Org, Example spec (" + SYN_URL + ", fetched " + PIN_DATE + ") | external |"),
+     "1 external Sources row(s), needs 0..0"),
+    ("A5 a URL line without a fetch date", "INFRA-05", lambda t: into_section(t, "Body", "See " + SYN_URL + " for the spec."),
+     "URL without a fetch date"),
+    ("A5 fetch date 2020-01-01", "INFRA-05",
+     lambda t: into_section(t, "Body", "See " + SYN_URL + " (fetched 2020-01-01)."), "fetch date 2020-01-01 outside"),
+    ("A5 fetch date 2999-01-01", "INFRA-06",
+     lambda t: into_section(t, "Body", "See " + SYN_URL + " (fetched 2999-01-01)."), "fetch date 2999-01-01 outside"),
+    ("A5 body URL not in Sources", "INFRA-05",
+     lambda t: into_section(t, "Body", "See https://example.org/not-in-sources (fetched " + PIN_DATE + ")."),
+     "body URL not in Sources: https://example.org/not-in-sources"),
+]
+for name, req, mut, expect in neg_a5:
+    run_neg(name + " (" + req + ")", SYN[req], mut, _a5(req), expect)
 
 # ---- A6 required citations: each requirement's first PD-11 token removed.
 for req in BY_REQ:
