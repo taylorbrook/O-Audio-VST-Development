@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 4
-status: stage_4_research_complete
-gsd_phase: research_complete
+status: stage_4_plan_complete
+gsd_phase: plan_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_plan_stage_4
+next_action: plugin_execute_stage_4
 next_stage: 4
 ready_for_implementation: true
 parameter_spec_final: true
@@ -308,3 +308,9 @@ Progress: [###############.....] 75%
 - GM labels: recommend static `getNameForMidiNoteNumber` override (VST3 IUnitInfo pitch names; AU has none in JUCE) + state-check P15 — pending user OK at plan
 - Offline bounce: restore is already synchronous (pool.restore joins before setState returns; H28 pre-prepare) — no code change
 - Session move: rename-folder simulation suffices; Windows: code audit passes, real check at /publish CI
+
+## Stage 4 (Validation / Polish) — plan complete 2026-11-21
+
+- PLAN: `plugins/O-simpleDrumMachine/.planning/stages/4-polish/PLAN.md` (9 tasks, 5 waves)
+- D1 approved: static `getNameForMidiNoteNumber` (36–51 GM names, English) + state-check P15 (appended last, NC)
+- T8 = blocking hands-on checklist (Logic / Ableton / Reaper); execute pauses there
