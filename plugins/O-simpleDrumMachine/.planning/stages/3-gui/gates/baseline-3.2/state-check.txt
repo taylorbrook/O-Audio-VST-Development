@@ -1,0 +1,20 @@
+PASS P0 param-contract
+PASS P1 roundtrip-exact
+PASS P2a ui-and-pads
+PASS P2b codec-types
+PASS P3 two-reopen
+PASS P4 hostile-blobs
+PASS P5 shell-identity
+PASS P6 render-sanity
+PASS P7 restore-exact
+INFO P8 (a) 8 pads one file: 1 Sample child, overhead 9921 bytes
+INFO P8 (b) factory-only state 9870 bytes
+INFO P8 (c) worst case 16 x 12 s 48 k 24-bit stereo dense: 48.79 MB, overhead 11074 bytes
+PASS P8 state-size
+INFO P9 get median 4.37 ms; set (96 k) runs 439.6, 433.9, 436.5 ms, median 436.5 ms, workers 4; typical kit set median 10.1 ms; 44.1 -> 96 k prepare 422.4 ms; worst-case pool RAM at 96 k 246.1 MB
+PASS P9 state-timing
+PASS P10 missing
+PASS P11 missing-roundtrip
+PASS P12 ui-persist
+TALLY 14/14 probes passed
+EXIT 0

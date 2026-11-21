@@ -141,6 +141,24 @@ public:
         FIFO is full or the arguments are out of range. */
     bool enqueueUiTrigger (int pad, int velocity);
 
+    /** Stage 3.2 activity stamps (editor uiTick reads; audio-thread writes).
+        Stamped by noteActivity() immediately before every engine.trigger
+        (host MIDI and the UI FIFO drain alike, so an audition updates the
+        MIDI-in readout exactly as a host note does). */
+    juce::uint8 getLastPadVelocity (int pad) const noexcept
+    {
+        return (pad >= 0 && pad < ParamIDs::kNumPads)
+            ? lastPadVelocity[(size_t) pad].load (std::memory_order_relaxed) : (juce::uint8) 0;
+    }
+
+    /** Packed seq << 16 | note << 8 | velocity. seq 0 = no note yet. One
+        acquire load so note, velocity and seq can never tear. */
+    juce::uint64 getLastNoteWord() const noexcept { return lastNoteWord.load (std::memory_order_acquire); }
+
+    /** Test seam (state-check P13 wrap row): seeds the audio-thread-only
+        sequence counter. Call only while no block is running. */
+    void setNoteSeqForTesting (juce::uint32 seq) noexcept { noteSeq = seq; }
+
     /** Per-pad activity counter (relaxed atomic, bumped on every note-on). */
     juce::uint32 getTriggerCount (int pad) const noexcept { return engine.getTriggerCount (pad); }
     std::array<std::atomic<juce::uint32>, ParamIDs::kNumPads>& triggerCounts() noexcept { return engine.triggerCount; }
@@ -225,6 +243,18 @@ private:
     void drainUiTriggers() noexcept;
     void handleMidiEvent (const juce::uint8* data, int numBytes) noexcept;
 
+    /** Stage 3.2: stamps the activity the editor's uiTick reads. Audio
+        thread, immediately BEFORE engine.trigger. Relaxed / release stores
+        only: no allocation, no lock, no effect on the audio. */
+    void noteActivity (int pad, int vel) noexcept
+    {
+        lastPadVelocity[(size_t) pad].store ((juce::uint8) vel, std::memory_order_relaxed);
+        if (++noteSeq == 0) noteSeq = 1;               // wrap guard: 0 stays "no note yet"
+        lastNoteWord.store (((juce::uint64) noteSeq << 16)
+                            | ((juce::uint64) (ParamIDs::kFirstNote + pad) << 8)
+                            | (juce::uint64) vel, std::memory_order_release);
+    }
+
     // DSP (declared before the APVTS; the engine references the kernels, the
     // pool references the engine). formatManager holds WAV / AIFF / FLAC only
     // (D7) and is a message-thread convenience: every decoding context
@@ -256,6 +286,13 @@ private:
                    "raw cache covers all 193 parameters");
 
     std::atomic<int> selectedPad { 0 };
+
+    // Stage 3.2 activity stamps (noteActivity writes, the editor reads).
+    std::array<std::atomic<juce::uint8>, ParamIDs::kNumPads> lastPadVelocity {};
+    std::atomic<juce::uint64> lastNoteWord { 0 };      // seq<<16 | note<<8 | vel ; seq 0 = none yet
+    static_assert (std::atomic<juce::uint64>::is_always_lock_free,
+                   "lastNoteWord must be a lock-free 64-bit atomic (audio thread writes it)");
+    juce::uint32 noteSeq = 0;                          // audio thread only (single writer)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OSimpleDrumMachineAudioProcessor)
 };

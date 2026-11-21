@@ -20,14 +20,16 @@
 /*
   ==============================================================================
 
-    O-simpleDrumMachine - Plugin Editor (Stage 3.1: relays, binding, selected pad)
+    O-simpleDrumMachine - Plugin Editor (Stage 3.1: relays, binding, selected pad;
+                                         Stage 3.2: uiTick, chooser, reset native)
     Ouaricon Audio
     Developer: Taylor Brook
 
     Adapted from .planning/mockups/v1-PluginEditor.h. Stage 3.1 restores the
     193 relays + attachments (145 slider / 32 combo / 16 toggle), the drop
-    SessionManager and the 12 native functions the page calls. No Timer
-    until Stage 3.2 (plan D5: uiTick / getUiActivitySnapshot).
+    SessionManager and the 12 native functions the page calls. Stage 3.2
+    adds the 30 Hz uiTick Timer, the real async Load... chooser and the 13th
+    native, resetPadToFactory (A10).
 
   ==============================================================================
 */
@@ -37,6 +39,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 
+#include "InfoRevision.h"
 #include "PluginProcessor.h"
 #include "WebViewDropStreaming.h"   // modules/core/webview-drop-streaming 1.0.0
 
@@ -45,7 +48,8 @@
 #include <optional>
 #include <vector>
 
-class OSimpleDrumMachineAudioProcessorEditor : public juce::AudioProcessorEditor
+class OSimpleDrumMachineAudioProcessorEditor : public juce::AudioProcessorEditor,
+                                               private juce::Timer
 {
 public:
     explicit OSimpleDrumMachineAudioProcessorEditor (OSimpleDrumMachineAudioProcessor&);
@@ -55,7 +59,15 @@ public:
     void resized() override;
 
 private:
-    using PadInfoTable = std::array<osdm::SamplePool::PadInfo, (size_t) ParamIDs::kNumPads>;
+    // Pad-table revision: osdm::computeInfoRevision (InfoRevision.h, Stage 3.2 P1).
+    using PadInfoTable = osdm::PadInfoTable;
+
+    // Stage 3.2: the 30 Hz uiTick (level-triggered state only; exactly the 8
+    // keys the page's onUiTick reads). Started only when the WebView exists.
+    void timerCallback() override;
+
+    // The 16 PadInfos (getPadInfo native + uiTick infoRevision).
+    PadInfoTable snapshotPadInfos() const;
 
     // Bare-path resource provider ("/", "/js/i18n.js", ...).
     std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url);
@@ -66,11 +78,6 @@ private:
     // getPadPeaks native: { pad, generation, peaks } resampled to `pairs`.
     juce::var buildPadPeaksVar (int pad, int pairs) const;
 
-    /** Editor-derived pad-table revision (plan D4): mixes selectionEpoch with
-        every pad's (generation, state, errorCount). Positive int31. Stage
-        3.2's uiTick reuses it; there is no pool counter. */
-    static int computeInfoRevision (const PadInfoTable& infos, juce::uint32 epoch) noexcept;
-
     // Native functions read and write the processor through this.
     OSimpleDrumMachineAudioProcessor& audioProcessor;
 
@@ -80,6 +87,10 @@ private:
     double timingT0Ms = 0.0;
     double timingDefaultsMs = -1.0;
     bool   timingInteractiveLogged = false;
+
+    // uiTick playhead flip: each pad's CURRENT padN_reverse raw value
+    // (cached once in the constructor; RESEARCH-3.2 section 1).
+    std::array<std::atomic<float>*, (size_t) ParamIDs::kNumPads> reverseRaw {};
 
     // ========================================================================
     // CRITICAL MEMBER DECLARATION ORDER
@@ -111,6 +122,12 @@ private:
     std::vector<std::unique_ptr<juce::WebSliderParameterAttachment>>       sliderAttachments;
     std::vector<std::unique_ptr<juce::WebComboBoxParameterAttachment>>     comboAttachments;
     std::vector<std::unique_ptr<juce::WebToggleButtonParameterAttachment>> toggleAttachments;
+
+    // Stage 3.2 Load... chooser (after the attachments: destroying it
+    // dismisses an open native panel; its callback holds only a SafePointer
+    // and never a NativeFunctionCompletion). One dialog at a time.
+    std::unique_ptr<juce::FileChooser> chooser;
+    bool chooserOpen = false;
 
     // Windows only: shown instead of the WebView when WebView2 cannot start
     // (webView stays null). Null on macOS and whenever the WebView exists.

@@ -52,6 +52,7 @@ target_sources(O-simpleDrumMachine
         Source/PluginProcessor.h
         Source/PluginEditor.cpp
         Source/PluginEditor.h
+        Source/InfoRevision.h
         Source/StateCodec.cpp
         Source/StateCodec.h
         Source/ParamIDs.h

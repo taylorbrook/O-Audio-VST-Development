@@ -93,6 +93,21 @@
                             instance starts at pad 0 / en, so a restore that
                             ignored the UI child fails.
 
+    Stage 3.2 (PLAN-3.2 T9):
+      P13 activity-stamp    processBlock MIDI 36 v90 + 51 v127, then one
+                            enqueueUiTrigger (4, 64): lastPadVelocity 90 / 127
+                            / 64, packed word note 40 vel 64 seq 3 (audition
+                            and host notes share the stamp path). Velocity-0
+                            note-on stamps nothing. An empty pad still stamps.
+                            Wrap: noteSeq seeded 0xffffffff -> next seq is 1,
+                            never 0.
+      P14 restore-revision  osdm::computeInfoRevision (InfoRevision.h, the
+                            editor's helper) moves when setStateInformation
+                            restores different pads, and moves from the pad
+                            table alone (epoch held). P1 identity: the four
+                            fixed tables of gates/baseline-3.2/info-revision.txt
+                            hash to the HEAD (2bbf209f) editor values.
+
     One line per probe: "PASS Pn <name>" or "FAIL Pn <name>: <detail>",
     then a tally. Exit 0 only if every probe passes. Explicit checks only;
     jassert is never the test mechanism.
@@ -106,6 +121,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_core/juce_core.h>
 
+#include "InfoRevision.h"
 #include "PluginProcessor.h"
 #include "StateCodec.h"
 #include "../common/OsdmFixtures.h"
@@ -2062,6 +2078,236 @@ namespace
     }
 
     //==========================================================================
+    // P13 activity-stamp (PLAN-3.2 T9, RESEARCH-3.2 section 2)
+    struct NoteWord { juce::uint32 seq; int note; int vel; };
+
+    NoteWord unpack (juce::uint64 w)
+    {
+        return { (juce::uint32) (w >> 16), (int) ((w >> 8) & 0xffu), (int) (w & 0xffu) };
+    }
+
+    juce::String wordText (juce::uint64 w)
+    {
+        const auto u = unpack (w);
+        return "seq " + juce::String ((juce::int64) u.seq) + " note " + juce::String (u.note)
+               + " vel " + juce::String (u.vel);
+    }
+
+    void runBlock (Proc& p, juce::MidiBuffer& midi)
+    {
+        juce::AudioBuffer<float> buf (2, kBlock);
+        buf.clear();
+        p.processBlock (buf, midi);
+    }
+
+    bool probeP13 (juce::String& detail)
+    {
+        juce::StringArray problems;
+
+        {
+            auto p = makePrepared();
+
+            // Non-vacuity: a fresh instance has no stamps yet.
+            if (p->getLastNoteWord() != 0)
+                problems.add ("fresh instance word " + wordText (p->getLastNoteWord()) + " (want 0)");
+            for (int k = 0; k < kNumPads; ++k)
+                if (p->getLastPadVelocity (k) != 0)
+                    problems.add ("fresh pad " + juce::String (k) + " velocity "
+                                  + juce::String ((int) p->getLastPadVelocity (k)) + " (want 0)");
+
+            // Host MIDI: note 36 v90 at 0, note 51 v127 at 100.
+            {
+                juce::MidiBuffer midi;
+                midi.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 90), 0);
+                midi.addEvent (juce::MidiMessage::noteOn (1, 51, (juce::uint8) 127), 100);
+                runBlock (*p, midi);
+            }
+            if (p->getLastPadVelocity (0) != 90)
+                problems.add ("pad 0 velocity " + juce::String ((int) p->getLastPadVelocity (0)) + " (want 90)");
+            if (p->getLastPadVelocity (15) != 127)
+                problems.add ("pad 15 velocity " + juce::String ((int) p->getLastPadVelocity (15)) + " (want 127)");
+            {
+                const auto u = unpack (p->getLastNoteWord());
+                if (u.seq != 2 || u.note != 51 || u.vel != 127)
+                    problems.add ("after MIDI word " + wordText (p->getLastNoteWord()) + " (want seq 2 note 51 vel 127)");
+            }
+
+            // Audition: the UI FIFO drain stamps exactly like a host note.
+            if (! p->enqueueUiTrigger (4, 64))
+                problems.add ("enqueueUiTrigger (4, 64) refused");
+            {
+                juce::MidiBuffer none;
+                runBlock (*p, none);
+            }
+            if (p->getLastPadVelocity (4) != 64)
+                problems.add ("pad 4 velocity " + juce::String ((int) p->getLastPadVelocity (4)) + " (want 64)");
+            {
+                const auto u = unpack (p->getLastNoteWord());
+                if (u.seq != 3 || u.note != 40 || u.vel != 64)
+                    problems.add ("after audition word " + wordText (p->getLastNoteWord()) + " (want seq 3 note 40 vel 64)");
+            }
+            if (p->getTriggerCount (4) != 1)
+                problems.add ("pad 4 trigger count " + juce::String ((juce::int64) p->getTriggerCount (4)) + " (want 1)");
+
+            // Velocity-0 note-on is a note-off: no stamp.
+            {
+                juce::MidiBuffer midi;
+                midi.addEvent (juce::MidiMessage::noteOn (1, 45, (juce::uint8) 0), 0);
+                runBlock (*p, midi);
+            }
+            if (unpack (p->getLastNoteWord()).seq != 3 || p->getLastPadVelocity (9) != 0)
+                problems.add ("velocity-0 note-on stamped: word " + wordText (p->getLastNoteWord()));
+
+            // An empty pad still stamps (the readout shows what was PLAYED).
+            p->clearPadForTesting (7);
+            {
+                juce::MidiBuffer midi;
+                midi.addEvent (juce::MidiMessage::noteOn (1, 43, (juce::uint8) 55), 0);
+                runBlock (*p, midi);
+            }
+            if (p->getLastPadVelocity (7) != 55)
+                problems.add ("empty pad 7 velocity " + juce::String ((int) p->getLastPadVelocity (7)) + " (want 55)");
+            {
+                const auto u = unpack (p->getLastNoteWord());
+                if (u.seq != 4 || u.note != 43 || u.vel != 55)
+                    problems.add ("empty pad word " + wordText (p->getLastNoteWord()) + " (want seq 4 note 43 vel 55)");
+            }
+        }
+
+        // Wrap guard: seq 0xffffffff + 1 -> 1, never 0.
+        {
+            auto p = makePrepared();
+            p->setNoteSeqForTesting (0xffffffffu);
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::noteOn (1, 38, (juce::uint8) 100), 0);
+            runBlock (*p, midi);
+            const auto u = unpack (p->getLastNoteWord());
+            if (u.seq != 1 || u.note != 38 || u.vel != 100)
+                problems.add ("wrap word " + wordText (p->getLastNoteWord()) + " (want seq 1 note 38 vel 100)");
+
+            // And the seed one below the wrap reaches 0xffffffff intact (the
+            // 48-bit seq field does not truncate it).
+            auto q = makePrepared();
+            q->setNoteSeqForTesting (0xfffffffeu);
+            juce::MidiBuffer m2;
+            m2.addEvent (juce::MidiMessage::noteOn (1, 38, (juce::uint8) 100), 0);
+            runBlock (*q, m2);
+            if (unpack (q->getLastNoteWord()).seq != 0xffffffffu)
+                problems.add ("pre-wrap word " + wordText (q->getLastNoteWord()) + " (want seq 4294967295)");
+        }
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    //==========================================================================
+    // P14 restore-revision (PLAN-3.2 T9, plan P1)
+    osdm::PadInfoTable padTable (const Proc& p)
+    {
+        osdm::PadInfoTable t;
+        for (int k = 0; k < kNumPads; ++k)
+            t[(size_t) k] = p.getPadInfo (k);
+        return t;
+    }
+
+    // tuple = { state, generation, errorCount } (gates/baseline-3.2/info-revision.txt)
+    osdm::PadInfoTable fixedTable (const std::array<std::array<juce::uint32, 3>, 16>& rows)
+    {
+        osdm::PadInfoTable t;
+        for (size_t k = 0; k < rows.size(); ++k)
+        {
+            t[k].state      = (osdm::SamplePool::PadState) (int) rows[k][0];
+            t[k].generation = rows[k][1];
+            t[k].errorCount = (int) rows[k][2];
+        }
+        return t;
+    }
+
+    bool probeP14 (juce::String& detail)
+    {
+        juce::StringArray problems;
+
+        // (a) P1 identity: the helper reproduces HEAD 2bbf209f's editor hash.
+        {
+            using Rows = std::array<std::array<juce::uint32, 3>, 16>;
+            const Rows v1 { { {0,1,0},{0,1,0},{0,1,0},{0,1,0},{0,1,0},{0,1,0},{0,1,0},{1,0,0},
+                              {0,1,0},{2,0,0},{0,1,0},{0,1,0},{0,0,0},{0,1,1},{0,1,0},{0,1,0} } };
+            const Rows v2 {};
+            Rows v3 {};
+            for (juce::uint32 k = 0; k < 16; ++k)
+                v3[k] = { k % 3, k + 1, k };
+            Rows v4 {};
+            for (auto& r : v4)
+                r = { 2u, 4294967295u, 2147483647u };
+
+            struct Case { const char* name; const Rows* rows; juce::uint32 epoch; int want; };
+            const Case cases[] = {
+                { "V1-stub31",  &v1, 1u,          1338866775 },
+                { "V2-zero",    &v2, 0u,          1371130901 },
+                { "V3-pattern", &v3, 3735928559u, 259402072  },
+                { "V4-extreme", &v4, 7u,          811395682  },
+            };
+            for (const auto& c : cases)
+            {
+                const int got = osdm::computeInfoRevision (fixedTable (*c.rows), c.epoch);
+                std::cout << "INFO P14 identity " << c.name << " revision " << got
+                          << (got == c.want ? " (== HEAD)" : " (HEAD differs)") << "\n";
+                if (got != c.want)
+                    problems.add (juce::String (c.name) + " revision " + juce::String (got)
+                                  + " want " + juce::String (c.want));
+            }
+        }
+
+        // (b) A restore under an open editor moves infoRevision.
+        {
+            auto src = makePrepared();
+            const auto user = toneFile (FF::Wav, 24, false, 2, kFs, 0.25, 0.5);
+            if (! loadPad (*src, 3, user, "P14 user", "/Users/osdm-test/samples/p14.wav"))
+                problems.add ("P14 user load on pad 3 rejected");
+            const auto saved = saveState (*src);
+
+            auto fresh = makePrepared();
+            const auto t0 = padTable (*fresh);
+            const auto e0 = fresh->selectionEpoch.load();
+            const int h0 = osdm::computeInfoRevision (t0, e0);
+
+            // Non-vacuity: before the restore the fresh pad 3 is factory.
+            if (! t0[3].source.startsWith ("factory:"))
+                problems.add ("fresh pad 3 source '" + t0[3].source + "' (want factory)");
+
+            loadState (*fresh, saved);
+            const auto t1 = padTable (*fresh);
+            const auto e1 = fresh->selectionEpoch.load();
+            const int h1 = osdm::computeInfoRevision (t1, e1);
+            const int h1PadsOnly = osdm::computeInfoRevision (t1, e0);
+
+            std::cout << "INFO P14 restore H0 " << h0 << " H1 " << h1 << " (pads only " << h1PadsOnly
+                      << "); pad 3 gen " << (juce::int64) t0[3].generation << " -> "
+                      << (juce::int64) t1[3].generation << "\n";
+
+            if (t1[3].source != src->getPadInfo (3).source)
+                problems.add ("restored pad 3 source '" + t1[3].source + "'");
+            if (h1 == h0)
+                problems.add ("infoRevision unchanged across restore (" + juce::String (h0) + ")");
+            if (h1PadsOnly == h0)
+                problems.add ("pad table alone did not move infoRevision (only the epoch did)");
+
+            // Steady state: no change -> same revision (the page re-pulls only on a move).
+            if (osdm::computeInfoRevision (padTable (*fresh), fresh->selectionEpoch.load()) != h1)
+                problems.add ("revision not stable without a change");
+
+            // Same pads, restore again: the epoch alone moves it (page re-adopts selection).
+            loadState (*fresh, saved);
+            const int h2 = osdm::computeInfoRevision (padTable (*fresh), fresh->selectionEpoch.load());
+            if (h2 == h1)
+                problems.add ("second restore did not move infoRevision");
+        }
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    //==========================================================================
     bool report (const char* tag, const char* name, bool (*probe) (juce::String&))
     {
         juce::String detail;
@@ -2097,6 +2343,8 @@ int main()
         { "P10", "missing",          probeP10 },
         { "P11", "missing-roundtrip", probeP11 },
         { "P12", "ui-persist",       probeP12 },
+        { "P13", "activity-stamp",   probeP13 },
+        { "P14", "restore-revision", probeP14 },
     };
 
     int passed = 0;

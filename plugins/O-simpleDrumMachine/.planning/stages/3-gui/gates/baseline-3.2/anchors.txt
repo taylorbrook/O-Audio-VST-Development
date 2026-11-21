@@ -1,0 +1,20 @@
+Stage 3.2 T1 line-anchor check at HEAD 2bbf209f (before any 3.2 edit; O-simpleDrumMachine tree clean)
+
+MATCH (no drift)
+  PluginProcessor.cpp:517, :523   drainUiTriggers engine.trigger (2 loops)
+  PluginProcessor.cpp:546         handleMidiEvent engine.trigger
+  PluginEditor.cpp:463            computeInfoRevision definition
+  index.html:1159                 AUDIO_EXT_RE (wav|wave|aif|aiff|flac|mp3|ogg)
+  index.html:2455-2474            onUiTick
+  index.html:2479-2480            backend.addEventListener('uiTick', ...)   (plan said :2480; the call opens at 2479)
+  index.html:968-971              #wave-msg markup
+  index.html:2123-2140            showWaveMessage
+  index.html:2189                 drawWave ctx.font EB Garamond
+  index.html:468                  .wave-msg pointer-events: none (rule opens at :465; plan's "468-472" range = 465-472)
+  i18n.js:495-539                 TIP_BINDINGS (plan ":495-537"; closing ]; at :539)
+
+DRIFT / CORRECTIONS
+  index.html tooltip renderer     showTooltip is :2545-2590 (above->below flip :2574-2579; horizontal clamp :2581-2582) — within the plan's 2545-2592 range, no real drift
+  TIP_BINDINGS row count          HEAD has 36 rows, not 37 (RESEARCH-3.2 section 6 / PLAN T8 "37 -> 38" miscount). After T8: 37 rows (+1 #wave-reset).
+  generic-overrides.json:1584     Missing pad entry (pad index 9 = pad 10, state "missing") — matches
+  stub getPadInfo.revision        hand-written constant 1 in generic-overrides.json:1478, NOT a computed hash; P1 identity baseline therefore uses the HEAD C++ body on fixed tables (info-revision.txt)

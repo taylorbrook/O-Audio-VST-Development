@@ -514,12 +514,14 @@ void OSimpleDrumMachineAudioProcessor::drainUiTriggers() noexcept
     for (int i = 0; i < size1; ++i)
     {
         const auto& t = uiQueue[(size_t) (start1 + i)];
+        noteActivity ((int) t.pad, (int) t.velocity);
         engine.trigger ((int) t.pad, (int) t.velocity);
     }
 
     for (int i = 0; i < size2; ++i)
     {
         const auto& t = uiQueue[(size_t) (start2 + i)];
+        noteActivity ((int) t.pad, (int) t.velocity);
         engine.trigger ((int) t.pad, (int) t.velocity);
     }
 
@@ -543,7 +545,10 @@ void OSimpleDrumMachineAudioProcessor::handleMidiEvent (const juce::uint8* data,
         const int pad = note - ParamIDs::kFirstNote;
 
         if (velocity > 0 && pad >= 0 && pad < ParamIDs::kNumPads)
+        {
+            noteActivity (pad, velocity);
             engine.trigger (pad, velocity);
+        }
     }
     else if (status == 0xb0)
     {

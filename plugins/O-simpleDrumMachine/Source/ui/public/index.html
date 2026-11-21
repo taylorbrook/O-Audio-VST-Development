@@ -469,7 +469,19 @@ input[type="text"] { -webkit-user-select: text; user-select: text; cursor: text;
 }
 .wave-msg-title { font-size: 17px; font-style: italic; color: #EADBC0; }
 .wave-msg-body  { margin-top: 6px; font-size: 12px; line-height: 1.35; color: var(--well-ink); }
-.wave-msg[hidden], .wave-tab[hidden], .wave-env[hidden], .wave-msg-body[hidden] { display: none; }
+/* A10 "Restore factory sample": a text link inside the Missing message. The
+   box is pointer-events: none (clicks reach the well), so the link opts back
+   in or it is visible but unclickable (RESEARCH-3.2 section 7). */
+.wave-msg-link {
+    pointer-events: auto;
+    margin-top: 8px; padding: 0;
+    border: none; background: none;
+    font: inherit; font-size: 12px;
+    color: var(--well-ink); text-decoration: underline; text-underline-offset: 2px;
+    cursor: pointer;
+}
+.wave-msg-link:focus-visible { outline: 1px solid var(--well-ink); outline-offset: 2px; }
+.wave-msg[hidden], .wave-tab[hidden], .wave-env[hidden], .wave-msg-body[hidden], .wave-msg-link[hidden] { display: none; }
 
 .wave-legend {
     margin-top: 6px; height: 14px;
@@ -968,6 +980,7 @@ input[type="text"] { -webkit-user-select: text; user-select: text; cursor: text;
                 <div class="wave-msg" id="wave-msg" hidden>
                     <div class="wave-msg-title" id="wave-msg-title"></div>
                     <div class="wave-msg-body" id="wave-msg-body" hidden></div>
+                    <button type="button" class="wave-msg-link" id="wave-reset" data-i18n="ui.waveRestoreFactory" hidden>Restore factory sample</button>
                 </div>
             </div>
             <div class="wave-legend">
@@ -1156,7 +1169,7 @@ const WAVE_PAIRS         = 1024;  // min/max pairs for the selected pad's well
 const AUDITION_VEL_DEFAULT = 100;
 const AUDITION_VEL_MIN   = 1;     // MIDI velocity, not a parameter range
 const AUDITION_VEL_MAX   = 127;
-const AUDIO_EXT_RE       = /\.(wav|wave|aif|aiff|flac|mp3|ogg)$/i;
+const AUDIO_EXT_RE       = /\.(wav|wave|aif|aiff|flac)$/i;   // D7 formats only: an .mp3 drop is not-audio at once
 
 // Physical keys (KeyboardEvent.code) → pads, rows top→bottom like the grid.
 const KEY_PADS = {
@@ -2124,7 +2137,9 @@ function showWaveMessage(kind, name) {
     const box = document.getElementById('wave-msg');
     const title = document.getElementById('wave-msg-title');
     const body = document.getElementById('wave-msg-body');
+    const reset = document.getElementById('wave-reset');
     if (!box) return;
+    if (reset) reset.hidden = kind !== 'missing';      // A10: Missing pads only
     box.hidden = kind === null;
     if (kind === null) return;
     body.hidden = kind !== 'missing';
@@ -2349,6 +2364,10 @@ function initWave() {
         well.addEventListener('lostpointercapture', endWaveDrag);
         setStartFromPointer(e);
     });
+    // A10: put the factory sample back on a Missing pad. The gen bump comes
+    // back through uiTick's infoRevision (tile, badge and waveform refresh).
+    const reset = document.getElementById('wave-reset');
+    if (reset) reset.addEventListener('click', () => callNative('resetPadToFactory', selectedPad - 1));
     window.addEventListener('resize', () => markWave());
 }
 
@@ -2577,6 +2596,7 @@ function showTooltip(target) {
         top = anchor.bottom + TOOLTIP_MARGIN;
         placement = 'below';
     }
+    top = Math.min(top, window.innerHeight - height - TOOLTIP_MARGIN);   // O2: bottom edge too
     const anchorCentreX = anchor.left + anchor.width / 2;
     const maxLeft = window.innerWidth - width - TOOLTIP_MARGIN;
     const left = Math.max(TOOLTIP_MARGIN, Math.min(maxLeft, anchorCentreX - width / 2));
@@ -2781,6 +2801,13 @@ function init() {
     if (langSel) langSel.addEventListener('change', () => refreshEditor());
 
     try { initNativeEvents(); }    catch (e) { console.error('native events init failed:', e); }
+
+    // The wave canvas draws its axis text in EB Garamond; a canvas keeps the
+    // fallback face if it paints before the woff2 arrives, so repaint once
+    // the face is loaded (MEMORY pattern_canvas_text_needs_font_load_repaint).
+    if (document.fonts && document.fonts.load)
+        document.fonts.load("10px 'EB Garamond'").then(() => markWave()).catch(() => {});
+
     fetchPadInfo();
 }
 

@@ -1,0 +1,16 @@
+== O-simpleDrumMachine tooltip-probe ==
+   stub=generic seed=overrides
+   viewport 1060 x 640 (Playwright viewport option)
+   window.inner 1060 x 640
+   TIP_BINDINGS 37 rows; TOOLTIP_DELAY_MS 350; wait 450 ms per target
+-- en
+  ok   (census en) 35/35 controls resolve a non-empty tip
+  ok   (clamp en) 37/37 tooltips shown inside 1060 x 640
+-- fr
+  ok   (census fr) 35/35 controls resolve a non-empty tip
+  ok   (clamp fr) 37/37 tooltips shown inside 1060 x 640
+-- zh-Hans
+  ok   (census zh-Hans) 35/35 controls resolve a non-empty tip
+  ok   (clamp zh-Hans) 37/37 tooltips shown inside 1060 x 640
+TALLY PASS — 0 failure(s); census rows 105, clamp rows 111
+EXIT 0

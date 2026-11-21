@@ -1,0 +1,27 @@
+PASS P0 param-contract
+PASS P1 roundtrip-exact
+PASS P2a ui-and-pads
+PASS P2b codec-types
+PASS P3 two-reopen
+PASS P4 hostile-blobs
+PASS P5 shell-identity
+PASS P6 render-sanity
+PASS P7 restore-exact
+INFO P8 (a) 8 pads one file: 1 Sample child, overhead 9921 bytes
+INFO P8 (b) factory-only state 9870 bytes
+INFO P8 (c) worst case 16 x 12 s 48 k 24-bit stereo dense: 48.79 MB, overhead 11074 bytes
+PASS P8 state-size
+INFO P9 get median 4.29 ms; set (96 k) runs 427.7, 427.3, 422.1 ms, median 427.3 ms, workers 4; typical kit set median 9.9 ms; 44.1 -> 96 k prepare 413.1 ms; worst-case pool RAM at 96 k 246.1 MB
+PASS P9 state-timing
+PASS P10 missing
+PASS P11 missing-roundtrip
+PASS P12 ui-persist
+PASS P13 activity-stamp
+INFO P14 identity V1-stub31 revision 1338866775 (== HEAD)
+INFO P14 identity V2-zero revision 1371130901 (== HEAD)
+INFO P14 identity V3-pattern revision 259402072 (== HEAD)
+INFO P14 identity V4-extreme revision 811395682 (== HEAD)
+INFO P14 restore H0 331369109 H1 1550820612 (pads only 1303170837); pad 3 gen 1 -> 2
+PASS P14 restore-revision
+TALLY 16/16 probes passed
+EXIT 0

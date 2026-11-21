@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 3
-status: stage_3_2_plan_complete
-gsd_phase: plan_complete
+status: stage_3_2_execute_complete
+gsd_phase: execute_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_execute_stage_3_2
+next_action: plugin_verify_stage_3_2
 next_stage: 3
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — 3.2 plan complete; next 3.2 execute (Stage 3 = 2 phases, A9)
+Stage: 3 of 4 (GUI) — 3.2 execute complete; next 3.2 verify (last Stage 3 phase, A9; then Stage 4)
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [##########..........] 50%
 

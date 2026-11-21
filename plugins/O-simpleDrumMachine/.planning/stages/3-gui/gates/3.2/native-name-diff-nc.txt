@@ -1,0 +1,6 @@
+NC: scratch copy, editor registers resetPadToFactoryX
+page names (13): auditionPad dropSessionAddFile dropSessionCommitFile dropSessionCommitFolder dropSessionStart getPadInfo getPadPeaks getParameterDefaults getUiLanguage loadPadFromChooser resetPadToFactory selectPad setUiLanguage 
+C++  names (13): auditionPad dropSessionAddFile dropSessionCommitFile dropSessionCommitFolder dropSessionStart getPadInfo getPadPeaks getParameterDefaults getUiLanguage loadPadFromChooser resetPadToFactoryX selectPad setUiLanguage 
+C++-only (info): resetPadToFactoryX 
+FAIL page-only names (bridge gap): resetPadToFactory 
+EXIT 1

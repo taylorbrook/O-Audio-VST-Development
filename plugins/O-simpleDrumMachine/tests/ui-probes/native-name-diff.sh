@@ -17,7 +17,8 @@
 #  that silently does nothing in a DAW — pattern_webview_native_fn_bridge_gap).
 #  C++-only names are printed for information.
 #  Non-vacuity: both sets must be non-empty and the page set must hold at
-#  least the 12 names RESEARCH-3.1 §3 inventories; an extractor that matched
+#  least the 13 names (RESEARCH-3.1 §3 inventories 12; Stage 3.2 adds
+#  resetPadToFactory); an extractor that matched
 #  nothing fails rather than passing on an empty diff.
 #
 #  Usage: bash plugins/O-simpleDrumMachine/tests/ui-probes/native-name-diff.sh
@@ -50,8 +51,8 @@ NCPP=$(wc -l < "$TMP/cpp" | tr -d ' ')
 echo "page names ($NPAGE): $(tr '\n' ' ' < "$TMP/page")"
 echo "C++  names ($NCPP): $(tr '\n' ' ' < "$TMP/cpp")"
 
-if [ "$NPAGE" -lt 12 ] || [ "$NCPP" -lt 1 ]; then
-    echo "FAIL vacuous: page set $NPAGE (< 12) or C++ set $NCPP empty — the extractor matched nothing useful"
+if [ "$NPAGE" -lt 13 ] || [ "$NCPP" -lt 1 ]; then
+    echo "FAIL vacuous: page set $NPAGE (< 13) or C++ set $NCPP empty — the extractor matched nothing useful"
     exit 2
 fi
 

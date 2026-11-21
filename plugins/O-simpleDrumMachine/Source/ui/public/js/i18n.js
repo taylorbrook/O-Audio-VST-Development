@@ -144,6 +144,16 @@ export const I18N = Object.freeze({
               b: '选中打击垫的采样，从左到右按时间排列。淡色是文件的全部内容；亮色是经过开始点和包络之后真正能听到的部分。在这里单击或拖动即可移动金色的开始标记。',
               reviewed: 'mt' },
     },
+    'wave-reset': {
+        en: { t: 'Restore factory sample',
+              b: 'Put the original factory sample back on this pad.' },
+        fr: { t: 'Restaurer l’échantillon d’usine',
+              b: 'Remet l’échantillon d’usine d’origine sur ce pad.',
+              reviewed: false },
+        'zh-Hans': { t: '恢复出厂采样',
+              b: '把原来的出厂采样放回这个打击垫。',
+              reviewed: 'mt' },
+    },
 
     // ── i. Sample ───────────────────────────────────────────────────────────
     'knob-start': {
@@ -375,6 +385,9 @@ export const LABELS = Object.freeze({
     'ui.waveMissingBody': { en: { t: '{name} could not be restored with this project. Drag it onto the pad again, or press Load… to find it.' },
                           fr: { t: '{name} n’a pas pu être restauré avec ce projet. Glissez-le de nouveau sur le pad, ou appuyez sur Charger… pour le retrouver.', reviewed: false },
                           'zh-Hans': { t: '{name}无法随本项目恢复。请再次把它拖到打击垫上，或按“载入…”找到它。', reviewed: 'mt' } },
+    'ui.waveRestoreFactory': { en: { t: 'Restore factory sample' },
+                          fr: { t: 'Restaurer l’échantillon d’usine', reviewed: false },
+                          'zh-Hans': { t: '恢复出厂采样', reviewed: 'mt' } },
     'ui.waveEmpty':     { en: { t: 'No sample on this pad yet. Drag an audio file here, or press Load….' },
                           fr: { t: 'Aucun échantillon sur ce pad pour l’instant. Glissez un fichier audio ici, ou appuyez sur Charger….', reviewed: false },
                           'zh-Hans': { t: '这个打击垫还没有采样。把音频文件拖到这里，或按“载入…”。', reviewed: 'mt' } },
@@ -520,6 +533,7 @@ export const TIP_BINDINGS = [
 
     ['#btn-load',            'btn-load'],
     ['#wave-well',           'wave-well'],
+    ['#wave-reset',          'wave-reset'],
 
     ['#knob-start',          'knob-start'],
     ['#knob-tune',           'knob-tune'],

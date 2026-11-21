@@ -1,0 +1,14 @@
+NC A: scratch PluginEditor.cpp with the playheadPos setProperty line deleted
+page onUiTick reads (8): infoRevision lastNote lastSeq lastVelocity playheadPad playheadPos triggers velocities 
+C++ uiTick keys     (7): infoRevision lastNote lastSeq lastVelocity playheadPad triggers velocities 
+page-only: playheadPos 
+C++-only:  
+FAIL uiTick key sets differ
+EXIT 1
+NC B: scratch index.html reading d.lastVel instead of d.lastVelocity
+page onUiTick reads (8): infoRevision lastNote lastSeq lastVel playheadPad playheadPos triggers velocities 
+C++ uiTick keys     (8): infoRevision lastNote lastSeq lastVelocity playheadPad playheadPos triggers velocities 
+page-only: lastVel 
+C++-only:  lastVelocity 
+FAIL uiTick key sets differ
+EXIT 1

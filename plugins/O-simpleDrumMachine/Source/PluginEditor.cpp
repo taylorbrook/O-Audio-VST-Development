@@ -20,7 +20,7 @@
 /*
   ==============================================================================
 
-    O-simpleDrumMachine - Plugin Editor implementation (Stage 3.1)
+    O-simpleDrumMachine - Plugin Editor implementation (Stage 3.1 + 3.2)
     Ouaricon Audio
     Developer: Taylor Brook
 
@@ -29,18 +29,19 @@
     resource provider (all 9 branches), the WebView2 backend + user-data
     folder + areOptionsSupported probe + runtime link, 1060 x 640 fixed.
 
-    Stage 3.1 adds the 193 relays + attachments and the 12 native names the
-    page calls (an unregistered name never settles its promise — MEMORY
-    pattern_webview_native_fn_bridge_gap):
+    Stage 3.1 adds the 193 relays + attachments and the native names the
+    page calls, 13 since Stage 3.2 (an unregistered name never settles its
+    promise — MEMORY pattern_webview_native_fn_bridge_gap):
 
       getParameterDefaults  getUiLanguage  setUiLanguage  selectPad
       auditionPad  getPadInfo  getPadPeaks                    (full)
-      loadPadFromChooser                                      (stub until 3.2)
+      loadPadFromChooser  resetPadToFactory                   (Stage 3.2)
       dropSessionStart  dropSessionAddFile
       dropSessionCommitFile  dropSessionCommitFolder          (SessionManager)
 
-    No Timer / uiTick until Stage 3.2 (plan D5). No parameterChanged
-    listeners; no parameter ever writes another parameter.
+    Stage 3.2: a 30 Hz Timer emits "uiTick" (8 level-triggered keys, see
+    timerCallback). No parameterChanged listeners; no parameter ever writes
+    another parameter.
 
   ==============================================================================
 */
@@ -134,6 +135,42 @@ namespace
     }
 
     double nowMs() noexcept { return juce::Time::getMillisecondCounterHiRes(); }
+
+    // Per-machine UI preferences (family convention, O-MultiBandCompressor
+    // makeUiPrefsOptions): ~/Library/Application Support/Ouaricon/
+    // O-simpleDrumMachine.settings on macOS, %APPDATA%\Ouaricon\ on Windows.
+    // A user preference, never session state.
+    const char* const kLastSampleFolderKey = "lastSampleFolder";
+
+    juce::PropertiesFile::Options makeUiPrefsOptions()
+    {
+        juce::PropertiesFile::Options options;
+        options.applicationName     = "O-simpleDrumMachine";
+        options.filenameSuffix      = "settings";
+        options.folderName          = "Ouaricon";
+        options.osxLibrarySubFolder = "Application Support";
+        return options;
+    }
+
+    // The Load... dialog's start folder: the last folder a sample was chosen
+    // from, else ~/Music (also when the stored folder no longer exists).
+    juce::File startFolder()
+    {
+        juce::PropertiesFile prefs (makeUiPrefsOptions());
+        const auto path = prefs.getValue (kLastSampleFolderKey);
+        // isAbsolutePath first: File (String) asserts on a relative path.
+        if (path.isNotEmpty() && juce::File::isAbsolutePath (path))
+            if (const juce::File stored (path); stored.isDirectory())
+                return stored;
+        return juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+    }
+
+    void storeLastFolder (const juce::File& folder)
+    {
+        juce::PropertiesFile prefs (makeUiPrefsOptions());
+        prefs.setValue (kLastSampleFolderKey, folder.getFullPathName());
+        prefs.saveIfNeeded();
+    }
 }
 
 // ── Resource provider ───────────────────────────────────────────────────────
@@ -346,12 +383,51 @@ OSimpleDrumMachineAudioProcessorEditor::OSimpleDrumMachineAudioProcessorEditor (
             complete (pad < 0 ? juce::var() : buildPadPeaksVar (pad, pairs));
         });
 
-    // Stage 3.2 owns the processor-held FileChooser. Registered now so the
-    // page's Load... button never waits on an unregistered name.
+    // Load... button: async FileChooser for WAV / AIFF / FLAC on the pad
+    // selected at CLICK time. complete() returns at once and is never
+    // captured by the chooser callback (MEMORY
+    // pattern_webview_launchasync_safepointer_no_complete): after an editor
+    // close it would use-after-free the WebView. Feedback (tile, peaks,
+    // truncated / load-failed toasts) arrives through the infoRevision pull.
     options = options.withNativeFunction ("loadPadFromChooser",
-        [] (NativeArgs, NativeCompletion complete)
+        [this] (NativeArgs args, NativeCompletion complete)
         {
-            complete (juce::var (true));   // 3.2
+            const int pad = padArg (args, 0);
+            complete (juce::var (true));               // up front; the page ignores the result
+
+            if (pad < 0 || chooserOpen)
+                return;                                // one dialog at a time
+
+            chooserOpen = true;
+            chooser = std::make_unique<juce::FileChooser> ("Load sample", startFolder(),   // O3: English title
+                                                           "*.wav;*.wave;*.aif;*.aiff;*.flac");
+            chooser->launchAsync (juce::FileBrowserComponent::openMode
+                                    | juce::FileBrowserComponent::canSelectFiles,
+                [safe = juce::Component::SafePointer<OSimpleDrumMachineAudioProcessorEditor> (this), pad]
+                (const juce::FileChooser& fc)
+                {
+                    if (safe == nullptr)
+                        return;                        // editor gone: nothing to touch
+
+                    safe->chooserOpen = false;
+                    const auto file = fc.getResult();
+                    if (file == juce::File{})
+                        return;                        // cancelled
+
+                    storeLastFolder (file.getParentDirectory());
+                    safe->audioProcessor.loadPadFromFile (pad, file, false);   // origPath kept (FUNC-06)
+                });
+        });
+
+    // A10: "Restore factory sample" link on a Missing pad. Synchronous on
+    // the message thread; the gen bump reaches the page through uiTick's
+    // infoRevision. args (pad 0..15).
+    options = options.withNativeFunction ("resetPadToFactory",
+        [this] (NativeArgs args, NativeCompletion complete)
+        {
+            if (const int pad = padArg (args, 0); pad >= 0)
+                audioProcessor.resetPadToFactory (pad);
+            complete (juce::var());
         });
 
     // dropSessionStart / AddFile / CommitFolder / CommitFile (module, live).
@@ -435,6 +511,7 @@ OSimpleDrumMachineAudioProcessorEditor::OSimpleDrumMachineAudioProcessorEditor (
     {
         addAndMakeVisible (*webView);
         webView->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
+        startTimerHz (30);                             // uiTick; never without a WebView
     }
     else
     {
@@ -448,6 +525,14 @@ OSimpleDrumMachineAudioProcessorEditor::OSimpleDrumMachineAudioProcessorEditor (
         addAndMakeVisible (*webView2RuntimeLink);
     }
 
+    // uiTick playhead flip reads each pad's current Reverse value.
+    for (int pad = 0; pad < ParamIDs::kNumPads; ++pad)
+    {
+        reverseRaw[(size_t) pad] = apvts.getRawParameterValue (
+            ParamIDs::padParamId (pad + 1, (int) ParamIDs::Reverse));
+        jassert (reverseRaw[(size_t) pad] != nullptr);
+    }
+
     // v1-ui.yaml window: 1060 x 640, fixed (ui-design-rules.md Rule 4: <= 800 px tall).
     setSize (1060, 640);
     setResizable (false, false);
@@ -455,42 +540,79 @@ OSimpleDrumMachineAudioProcessorEditor::OSimpleDrumMachineAudioProcessorEditor (
 
 OSimpleDrumMachineAudioProcessorEditor::~OSimpleDrumMachineAudioProcessorEditor()
 {
+    stopTimer();   // FIRST: no uiTick may reach a WebView being torn down
+
     // Members are destroyed in reverse declaration order:
-    // webView2RuntimeLink -> attachments -> WebView -> dropSessions -> relays.
+    // webView2RuntimeLink -> chooser -> attachments -> WebView -> dropSessions
+    // -> relays.
 }
 
 // ── Native-function helpers ─────────────────────────────────────────────────
-int OSimpleDrumMachineAudioProcessorEditor::computeInfoRevision (const PadInfoTable& infos,
-                                                                juce::uint32 epoch) noexcept
-{
-    // FNV-1a over 32-bit words: epoch, then per pad (generation, state, errorCount).
-    juce::uint32 h = 2166136261u;
-    auto mix = [&h] (juce::uint32 v) noexcept
-    {
-        for (int b = 0; b < 4; ++b)
-        {
-            h ^= (v >> (8 * b)) & 0xffu;
-            h *= 16777619u;
-        }
-    };
-
-    mix (epoch);
-    for (const auto& info : infos)
-    {
-        mix (info.generation);
-        mix ((juce::uint32) info.state);
-        mix ((juce::uint32) info.errorCount);
-    }
-
-    const int rev = (int) (h & 0x7fffffffu);   // positive int31: the JS compare stays an int
-    return rev == 0 ? 1 : rev;
-}
-
-juce::var OSimpleDrumMachineAudioProcessorEditor::buildPadInfoVar() const
+OSimpleDrumMachineAudioProcessorEditor::PadInfoTable
+OSimpleDrumMachineAudioProcessorEditor::snapshotPadInfos() const
 {
     PadInfoTable infos;
     for (int pad = 0; pad < ParamIDs::kNumPads; ++pad)
         infos[(size_t) pad] = audioProcessor.getPadInfo (pad);
+    return infos;
+}
+
+// ── Stage 3.2: the 30 Hz uiTick ─────────────────────────────────────────────
+// Level-triggered state only (MEMORY pattern_webview_one_shot_state_push_
+// stale_on_preset_load): a dropped tick loses nothing. The 8 keys are exactly
+// the page's onUiTick reads (index.html; key-diff gate
+// tests/ui-probes/uitick-key-diff.sh): keep every setProperty literal here.
+void OSimpleDrumMachineAudioProcessorEditor::timerCallback()
+{
+    if (webView == nullptr)
+        return;
+
+    const auto infos = snapshotPadInfos();
+    const auto epoch = audioProcessor.selectionEpoch.load (std::memory_order_acquire);
+
+    juce::Array<juce::var> triggers, velocities;
+    triggers.ensureStorageAllocated (ParamIDs::kNumPads);
+    velocities.ensureStorageAllocated (ParamIDs::kNumPads);
+
+    auto& counts = audioProcessor.triggerCounts();
+    for (int k = 0; k < ParamIDs::kNumPads; ++k)
+    {
+        triggers.add ((juce::int64) counts[(size_t) k].load (std::memory_order_relaxed));
+        velocities.add ((int) audioProcessor.getLastPadVelocity (k));
+    }
+
+    // One acquire load: seq << 16 | note << 8 | vel (never torn).
+    const auto word = audioProcessor.getLastNoteWord();
+    const auto seq  = (juce::int64) (word >> 16);
+    const int  note = (int) ((word >> 8) & 0xffu);
+    const int  vel  = (int) (word & 0xffu);
+
+    // Playhead: the selected pad's newest voice, in STORAGE coordinates
+    // (-1 = idle). The page draws Reverse mirrored, so flip with the pad's
+    // CURRENT Reverse value, not the voice's latched direction.
+    const int   sel = juce::jlimit (0, ParamIDs::kNumPads - 1, audioProcessor.getSelectedPad());
+    const float ph  = audioProcessor.getPadPlayhead (sel);
+    const auto* revRaw = reverseRaw[(size_t) sel];
+    const bool  rev = revRaw != nullptr && revRaw->load (std::memory_order_relaxed) > 0.5f;
+    const int    playheadPad = ph >= 0.0f ? sel : -1;
+    const double playheadPos = ph >= 0.0f ? (double) (rev ? 1.0f - ph : ph) : 0.0;
+
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("infoRevision", osdm::computeInfoRevision (infos, epoch));
+    o->setProperty ("triggers",     triggers);
+    o->setProperty ("velocities",   velocities);
+    o->setProperty ("lastSeq",      seq);
+    o->setProperty ("lastNote",     note);
+    o->setProperty ("lastVelocity", vel);
+    o->setProperty ("playheadPad",  playheadPad);
+    o->setProperty ("playheadPos",  playheadPos);
+
+    webView->emitEventIfBrowserIsVisible ("uiTick", juce::var (o));
+}
+
+juce::var OSimpleDrumMachineAudioProcessorEditor::buildPadInfoVar() const
+{
+    const auto infos = snapshotPadInfos();
 
     const auto epoch = audioProcessor.selectionEpoch.load (std::memory_order_acquire);
 
@@ -513,7 +635,7 @@ juce::var OSimpleDrumMachineAudioProcessorEditor::buildPadInfoVar() const
     }
 
     auto* root = new juce::DynamicObject();
-    root->setProperty ("revision",       computeInfoRevision (infos, epoch));
+    root->setProperty ("revision",       osdm::computeInfoRevision (infos, epoch));
     root->setProperty ("selected",       audioProcessor.getSelectedPad());
     root->setProperty ("selectionEpoch", (juce::int64) epoch);
     root->setProperty ("pads",           pads);

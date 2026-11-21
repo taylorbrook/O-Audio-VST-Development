@@ -1,0 +1,3 @@
+Wave 1 sanity (T1-T8 applied, uncommitted, build_20261121_103132):
+  render-harness vs baseline-3.2 (mask.py: numbers in H22/H23/P9 rows + "wall N ms"): 0 diff lines; unmasked: 6 lines (timing only)
+  state-check   vs baseline-3.2 (same mask): 0 diff lines; unmasked: 2 lines (P9 timing only)

@@ -1325,7 +1325,14 @@
     "pad15_reverse": false,
     "pad16_reverse": false
   },
+  "_why_3_2": {
+    "resetPadToFactory": "Stage 3.2 (PLAN-3.2 T10, A10): the C++ native completes juce::var() -> null. A static null keeps the page's promise settling; every call is recorded in window.__stubNativeCalls ({ name, args }), so live-probe (g) asserts resetPadToFactory(pad0) from there. Without the entry the stub's benign default (true, a reset* name) would still record, but the shape would differ from C++.",
+    "loadPadFromChooser": "Stage 3.2 (T10): the C++ native completes true up front, before the native panel opens; the page ignores the result. Recorded in window.__stubNativeCalls; the dialog itself is a human item.",
+    "uiTick": "No override needed: the generic stub's window.__stubEmit('uiTick', payload) calls the listener the page registered with window.__JUCE__.backend.addEventListener('uiTick', ...). Probes drive the 8-key level-triggered payload through it (activity, MIDI-in, infoRevision re-pull, playhead)."
+  },
   "natives": {
+    "resetPadToFactory": null,
+    "loadPadFromChooser": true,
     "getParameterDefaults": {
       "master_level": 0,
       "pad1_start": 0,

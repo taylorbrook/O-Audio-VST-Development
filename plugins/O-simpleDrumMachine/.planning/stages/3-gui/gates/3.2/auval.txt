@@ -1,0 +1,1752 @@
+
+    AU Validation Tool
+    Version: 1.10.0 
+    Copyright 2003-2019, Apple Inc. All Rights Reserved.
+    Specify -h (-help) for command options
+
+--------------------------------------------------
+VALIDATING AUDIO UNIT: 'aumu' - 'OsDm' - 'OuDv'
+--------------------------------------------------
+Manufacturer String: Ouaricon Audio Development
+AudioUnit Name: O-simpleDrumMachine-dev
+Component Version: 0.1.0 (0x100)
+
+* * PASS
+--------------------------------------------------
+TESTING OPEN TIMES:
+COLD:
+Time to open AudioUnit:         4.987 ms
+WARM:
+Time to open AudioUnit:         1.167  ms
+This AudioUnit is a version 2 implementation.
+FIRST TIME:
+Time for initialization:        0.005 ms
+
+* * PASS
+--------------------------------------------------
+VERIFYING DEFAULT SCOPE FORMATS:
+Input Scope Bus Configuration:
+ Default Bus Count:0
+
+Output Scope Bus Configuration:
+ Default Bus Count:1
+    Bus Name: Output
+    Default Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+    Has Channel Layouts: 0x650002 0x660002 0x670002 0x6A0002 
+    Default Layout:
+	Tag=0x650002, Num Chan Descs=0
+
+* * PASS
+--------------------------------------------------
+VERIFYING REQUIRED PROPERTIES:
+
+* * PASS
+--------------------------------------------------
+VERIFYING RECOMMENDED PROPERTIES:
+  VERIFYING PROPERTY: Latency
+    PASS
+
+* * PASS
+--------------------------------------------------
+VERIFYING OPTIONAL PROPERTIES:
+  VERIFYING PROPERTY: Tail Time
+    PASS
+  VERIFYING PROPERTY: Bypass Effect
+    PASS
+
+* * PASS
+--------------------------------------------------
+VERIFYING SPECIAL PROPERTIES:
+
+VERIFYING CUSTOM UI
+Cocoa Views Available: 1
+  JUCE_AUCocoaViewClass_d08f973c7c805af6
+    PASS
+
+HAS FACTORY PRESETS
+    ID:   0    Name: Untitled
+
+VERIFYING CLASS INFO
+    PASS
+
+TESTING HOST CALLBACKS
+    PASS
+
+* * PASS
+--------------------------------------------------
+PUBLISHED PARAMETER INFO:
+
+# # # 193 Global Scope Parameters:
+Parameter ID:1340495719
+Name: Master Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 1
+# Full Clump Name: Pad 1 · note 36
+# Short (4 Chars limit) Clump Name: Pad 1 · note 36
+Parameter ID:725881564
+Name: Pad 1 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:928623475
+Name: Pad 1 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1027555696
+Name: Pad 1 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1027630489
+Name: Pad 1 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1133288160
+Name: Pad 1 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:1313206185
+Name: Pad 1 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1371401550
+Name: Pad 1 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1682406817
+Name: Pad 1 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1775688195
+Name: Pad 1 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:1776510521
+Name: Pad 1 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1783917059
+Name: Pad 1 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1790808801
+Name: Pad 1 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 2
+# Full Clump Name: Pad 2 · note 37
+# Short (4 Chars limit) Clump Name: Pad 2 · note 37
+Parameter ID:515708228
+Name: Pad 2 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:516530554
+Name: Pad 2 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:523937092
+Name: Pad 2 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:530828834
+Name: Pad 2 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:726805085
+Name: Pad 2 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:839885153
+Name: Pad 2 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:908532872
+Name: Pad 2 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:966728237
+Name: Pad 2 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1056184847
+Name: Pad 2 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1056259640
+Name: Pad 2 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1268652660
+Name: Pad 2 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2022436002
+Name: Pad 2 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 3
+# Full Clump Name: Pad 3 · note 38
+# Short (4 Chars limit) Clump Name: Pad 3 · note 38
+Parameter ID:214981539
+Name: Pad 3 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:503859559
+Name: Pad 3 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:546482146
+Name: Pad 3 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:562054924
+Name: Pad 3 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:727728606
+Name: Pad 3 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1084813998
+Name: Pad 3 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1084888791
+Name: Pad 3 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1403211909
+Name: Pad 3 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:1404034235
+Name: Pad 3 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1411440773
+Name: Pad 3 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1418332515
+Name: Pad 3 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1608681845
+Name: Pad 3 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 4
+# Full Clump Name: Pad 4 · note 39
+# Short (4 Chars limit) Clump Name: Pad 4 · note 39
+Parameter ID:99186246
+Name: Pad 4 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:143231942
+Name: Pad 4 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:144054268
+Name: Pad 4 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:151460806
+Name: Pad 4 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:157381611
+Name: Pad 4 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:158352548
+Name: Pad 4 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:253079139
+Name: Pad 4 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:555010724
+Name: Pad 4 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:728652127
+Name: Pad 4 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1113443149
+Name: Pad 4 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1113517942
+Name: Pad 4 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1948711030
+Name: Pad 4 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 5
+# Full Clump Name: Pad 5 · note 40
+# Short (4 Chars limit) Clump Name: Pad 5 · note 40
+Parameter ID:141256567
+Name: Pad 5 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:729575648
+Name: Pad 5 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:895039909
+Name: Pad 5 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1030735623
+Name: Pad 5 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:1031557949
+Name: Pad 5 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1038964487
+Name: Pad 5 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1045856229
+Name: Pad 5 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1142072300
+Name: Pad 5 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1142147093
+Name: Pad 5 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1841996581
+Name: Pad 5 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1900191946
+Name: Pad 5 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2107159780
+Name: Pad 5 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+
+# # Parameters for clump: 6
+# Full Clump Name: Pad 6 · note 41
+# Short (4 Chars limit) Clump Name: Pad 6 · note 41
+Parameter ID:481285752
+Name: Pad 6 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:730499169
+Name: Pad 6 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1170701451
+Name: Pad 6 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1170776244
+Name: Pad 6 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1235069094
+Name: Pad 6 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1437323268
+Name: Pad 6 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1495518633
+Name: Pad 6 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1813756773
+Name: Pad 6 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:1918239304
+Name: Pad 6 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:1919061630
+Name: Pad 6 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1926468168
+Name: Pad 6 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1933359910
+Name: Pad 6 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 7
+# Full Clump Name: Pad 7 · note 42
+# Short (4 Chars limit) Clump Name: Pad 7 · note 42
+Parameter ID:658259337
+Name: Pad 7 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = 1, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:659081663
+Name: Pad 7 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:666488201
+Name: Pad 7 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:673379943
+Name: Pad 7 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:731422690
+Name: Pad 7 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:821314937
+Name: Pad 7 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1032649955
+Name: Pad 7 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1090845320
+Name: Pad 7 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1199330602
+Name: Pad 7 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1199405395
+Name: Pad 7 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1520353766
+Name: Pad 7 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:1575098279
+Name: Pad 7 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 8
+# Full Clump Name: Pad 8 · note 43
+# Short (4 Chars limit) Clump Name: Pad 8 · note 43
+Parameter ID:627976642
+Name: Pad 8 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:686172007
+Name: Pad 8 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:732346211
+Name: Pad 8 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1161344122
+Name: Pad 8 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1226950759
+Name: Pad 8 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:1227959753
+Name: Pad 8 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1228034546
+Name: Pad 8 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1545763018
+Name: Pad 8 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:1546585344
+Name: Pad 8 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1553991882
+Name: Pad 8 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1560883624
+Name: Pad 8 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1915127464
+Name: Pad 8 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 9
+# Full Clump Name: Pad 9 · note 44
+# Short (4 Chars limit) Clump Name: Pad 9 · note 44
+Parameter ID:107673001
+Name: Pad 9 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:223303329
+Name: Pad 9 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:281498694
+Name: Pad 9 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:285783051
+Name: Pad 9 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = 1, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:286605377
+Name: Pad 9 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:294011915
+Name: Pad 9 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:300903657
+Name: Pad 9 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:733269732
+Name: Pad 9 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:933547752
+Name: Pad 9 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:1256588904
+Name: Pad 9 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1256663697
+Name: Pad 9 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1501373307
+Name: Pad 9 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 10
+# Full Clump Name: Pad 10 · note 45
+# Short (4 Chars limit) Clump Name: Pad 10 · note 45
+Parameter ID:329420535
+Name: Pad 10 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:330242861
+Name: Pad 10 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:337649399
+Name: Pad 10 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:344541141
+Name: Pad 10 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:426712572
+Name: Pad 10 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:426787365
+Name: Pad 10 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:487322471
+Name: Pad 10 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:983594192
+Name: Pad 10 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1241105813
+Name: Pad 10 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1576065333
+Name: Pad 10 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1634260698
+Name: Pad 10 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1982974164
+Name: Pad 10 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+
+# # Parameters for clump: 11
+# Full Clump Name: Pad 11 · note 46
+# Short (4 Chars limit) Clump Name: Pad 11 · note 46
+Parameter ID:455341723
+Name: Pad 11 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:455416516
+Name: Pad 11 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:827351656
+Name: Pad 11 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:984517713
+Name: Pad 11 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1171392020
+Name: Pad 11 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1216924216
+Name: Pad 11 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = 1, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:1217746542
+Name: Pad 11 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1225153080
+Name: Pad 11 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1229587385
+Name: Pad 11 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1232044822
+Name: Pad 11 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1581134998
+Name: Pad 11 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1689571157
+Name: Pad 11 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+
+# # Parameters for clump: 12
+# Full Clump Name: Pad 12 · note 47
+# Short (4 Chars limit) Clump Name: Pad 12 · note 47
+Parameter ID:483970874
+Name: Pad 12 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:484045667
+Name: Pad 12 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:766718707
+Name: Pad 12 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:824914072
+Name: Pad 12 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:985441234
+Name: Pad 12 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1167380841
+Name: Pad 12 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1396168150
+Name: Pad 12 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:1921164183
+Name: Pad 12 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2104427897
+Name: Pad 12 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:2105250223
+Name: Pad 12 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2112656761
+Name: Pad 12 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2119548503
+Name: Pad 12 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 13
+# Full Clump Name: Pad 13 · note 48
+# Short (4 Chars limit) Clump Name: Pad 13 · note 48
+Parameter ID:113709720
+Name: Pad 13 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:362045394
+Name: Pad 13 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:420240759
+Name: Pad 13 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:512600025
+Name: Pad 13 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:512674818
+Name: Pad 13 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:844447930
+Name: Pad 13 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:845270256
+Name: Pad 13 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:852676794
+Name: Pad 13 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:859568536
+Name: Pad 13 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:986364755
+Name: Pad 13 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1102765143
+Name: Pad 13 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:1507410026
+Name: Pad 13 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 14
+# Full Clump Name: Pad 14 · note 49
+# Short (4 Chars limit) Clump Name: Pad 14 · note 49
+Parameter ID:15567446
+Name: Pad 14 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:453738905
+Name: Pad 14 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:541229176
+Name: Pad 14 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:541303969
+Name: Pad 14 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:809362136
+Name: Pad 14 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:987288276
+Name: Pad 14 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1731951611
+Name: Pad 14 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:1732773937
+Name: Pad 14 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1740180475
+Name: Pad 14 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1747072217
+Name: Pad 14 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1847439211
+Name: Pad 14 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2104855729
+Name: Pad 14 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 15
+# Full Clump Name: Pad 15 · note 50
+# Short (4 Chars limit) Clump Name: Pad 15 · note 50
+Parameter ID:39984748
+Name: Pad 15 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:471971644
+Name: Pad 15 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:472793970
+Name: Pad 15 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:480200508
+Name: Pad 15 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:487092250
+Name: Pad 15 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:515959129
+Name: Pad 15 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:569858327
+Name: Pad 15 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:569933120
+Name: Pad 15 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:793768090
+Name: Pad 15 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:988211797
+Name: Pad 15 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1700182416
+Name: Pad 15 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1758377781
+Name: Pad 15 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+
+# # Parameters for clump: 16
+# Full Clump Name: Pad 16 · note 51
+# Short (4 Chars limit) Clump Name: Pad 16 · note 51
+Parameter ID:222556122
+Name: Pad 16 Filter Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = HP
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: LP
+Value: 2,  String: HP
+  -parameter PASS
+
+Parameter ID:380013933
+Name: Pad 16 Velocity Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 75 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:598487478
+Name: Pad 16 Resonance
+Parameter Type: Generic
+Values: Minimum = 0 %, Default = 0 %, Maximum = 100 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:598562271
+Name: Pad 16 Tune
+Parameter Type: Generic
+Values: Minimum = −24 st, Default = 0 st, Maximum = +24 st
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:989135318
+Name: Pad 16 Pan
+Parameter Type: Generic
+Values: Minimum = L100, Default = C, Maximum = R100
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1133797275
+Name: Pad 16 Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1295509103
+Name: Pad 16 Attack
+Parameter Type: Generic
+Values: Minimum = 0 ms, Default = 0 ms, Maximum = 100 ms
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1353704468
+Name: Pad 16 Cutoff
+Parameter Type: Generic
+Values: Minimum = 20 Hz, Default = 1000 Hz, Maximum = 20.0 kHz
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1359475325
+Name: Pad 16 Choke Group
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = 4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Off
+Value: 1,  String: 1
+Value: 2,  String: 2
+Value: 3,  String: 3
+Value: 4,  String: 4
+  -parameter PASS
+
+Parameter ID:1360297651
+Name: Pad 16 Decay
+Parameter Type: Generic
+Values: Minimum = 10 ms, Default = Full, Maximum = Full
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1367704189
+Name: Pad 16 Level
+Parameter Type: Generic
+Values: Minimum = −∞, Default = 0.0 dB, Maximum = +6.0 dB
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1374595931
+Name: Pad 16 Start
+Parameter Type: Generic
+Values: Minimum = 0.0 %, Default = 0.0 %, Maximum = 100.0 %
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Testing that parameters retain value across reset and initialization
+  PASS
+
+* * PASS
+--------------------------------------------------
+FORMAT TESTS:
+
+Reported Channel Capabilities (explicit):
+      [0, 2]  
+
+No Input, Output Chans:
+0-1   0-2   0-4   0-5   0-6   0-7   0-8
+      X                                   
+
+# # AudioChannelLayouts (4), Output Scope:
+ChannelLayout is Writable: T
+The Unit publishes the following Channel Layouts:
+  0x650002, 0x660002, 0x670002, 0x6A0002, 
+
+Is Audio Channel Layout Available:
+Mono    Stereo  Binau.  AU_4    Ambi.   AU_5    AU_5_0  AU_6    AU_6_0  AU_7_0  AU_7_0F AU_8    AU_5_1  AU_6_1  AU_7_1  AU_7_1F 
+        X       X                                                                                                               
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x650002, Successsful
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x6A0002, Successsful
+
+* * PASS
+--------------------------------------------------
+RENDER TESTS:
+
+Output Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Render Test at 512 frames
+Slicing Render Test at 64 frames
+  PASS
+
+
+Render Test at 64 frames, sample rate: 22050 Hz
+Render Test at 137 frames, sample rate: 96000 Hz
+Render Test at 4096 frames, sample rate: 48000 Hz
+Render Test at 4096 frames, sample rate: 192000 Hz
+Render Test at 4096 frames, sample rate: 11025 Hz
+Render Test at 512 frames, sample rate: 44100 Hz
+  PASS
+
+Bad Max Frames - Render should fail
+  PASS
+
+Checking parameter setting
+Using AudioUnitSetParameter
+Using AudioUnitScheduleParameter
+  PASS
+
+Checking ramped parameter scheduling
+  PASS
+
+Test MIDI
+  PASS
+
+* * PASS
+--------------------------------------------------
+AU VALIDATION SUCCEEDED.
+--------------------------------------------------
+EXIT 0
