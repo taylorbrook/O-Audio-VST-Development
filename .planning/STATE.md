@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-01b-PLAN.md
-last_updated: "2026-11-21T02:34:55.465Z"
+stopped_at: Completed 31-02-PLAN.md
+last_updated: "2026-11-21T02:50:18.988Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: fa16bcbc9d759c0c97694a44d73f424e00fde573
+state_head: 3974ab098503778c69d88cbc4693b8f590d04a32
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 68
+  completed_plans: 69
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 3 of 17
+Plan: 4 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -168,6 +168,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 30 P12 | 22min | 3 tasks | 8 files |
 | Phase 31 P01 | 9min | 2 tasks | 3 files |
 | Phase 31 P01b | 17min | 2 tasks | 1 files |
+| Phase 31 P02 | 7min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -359,6 +360,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-01b: O-Gain ships processor VU 300 ms and BS.1770 LUFS; true-peak not built (sample peak only); D-09 LUFS-not-built lead refuted
 - [Phase 31]: 31-01b: further D-05 verified plugins O-Bass, O-FreqPulse (DSP-01a), O-Detune (DSP-01c), O-Bells (DSP-04), O-Bowed (DSP-09)
 - [Phase 31]: 31-01b: 5 of the nine SC1 plugins use the stock synthesiser; note-expression has 13 plugin consumers + 2 render harnesses
+- [Phase 31]: 31-02: DSP-01a plugins are O-MultiBandCompressor, O-Bass and O-FreqPulse; MBC shipped as written, Bass and FreqPulse shipped differently
+- [Phase 31]: 31-02: O-Bass ships a two-band linear-phase FIR split; the crossover doc says only the multiband linear-phase network is not built
+- [Phase 31]: 31-02: no shipped gate covers crossover-sum flatness or the phase-match chain; 0.014 dB is the 1.3.0 CHANGELOG harness
 
 ### Pending Todos
 
@@ -471,8 +475,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T02:34:55.174Z
-Stopped at: Completed 31-01b-PLAN.md
+Last session: 2026-11-21T02:50:18.680Z
+Stopped at: Completed 31-02-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
