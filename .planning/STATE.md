@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
-status: executing
-stopped_at: Completed 31-15-PLAN.md
-last_updated: "2026-11-21T13:57:38.181Z"
+status: verifying
+stopped_at: Completed 31-16-PLAN.md
+last_updated: "2026-11-21T14:12:44.646Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: f5695082ce88ebed26435c7e5081b05f0c008f3b
+state_head: 6aceb6fe38b22a6fff7611a991305dc67c9a0af2
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 82
+  completed_plans: 83
   percent: 63
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
 Plan: 17 of 17
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-20 — Phase 31 execution started
 
 Progress: [██████░░░░] 63% (v1.6: 4/8 phases)
@@ -182,6 +182,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P13 | 30min | 2 tasks | 1 files |
 | Phase 31 P14 | ~30min | 3 tasks | 2 files |
 | Phase 31 P15 | 16min | 3 tasks | 2 files |
+| Phase 31 P16 | 14min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -415,6 +416,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: DSP-06 plugins = 21 (16 stock-class, 4 juce::MPESynthesiser, O-GranulatorInstrument); the steal-allocation trap is one sentence naming both the stock class and juce::MPESynthesiser, linked to rt-stock-synthesiser; Open items link the anchor, never open/fixed
 - [Phase 31]: Cap subclasses (O-Bassoon default cap 8, O-MicrotonalSampler) call the stock steal search with idle voices present: cap <= 14 does not hold, cap 15 steals the lowest held note (derived, code-read plus policy simulation, not measured)
 - [Phase 31]: O-Bowed and O-Reed keep juce::MPESynthesiser stealing off, so notes past the pool are dropped (corrects the 31-11 carry-forward for O-Bowed)
+- [Phase 31]: Phase 31 sibling links: doc-reference phrases ('the suite's X doc') become [target-stem](target.md); claim phrases are wrapped with their own words as link text so no sentence loses content (31-16)
+- [Phase 31]: 31-LINK-REQUESTS.md Part 2 carries plugin-local, planning-record and skill-reference contradictions beside research-doc ones so Phase 33 works from one list; plugin fixes route to /improve (31-16)
 
 ### Pending Todos
 
@@ -527,8 +530,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T13:57:37.837Z
-Stopped at: Completed 31-15-PLAN.md
+Last session: 2026-11-21T14:12:44.320Z
+Stopped at: Completed 31-16-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
