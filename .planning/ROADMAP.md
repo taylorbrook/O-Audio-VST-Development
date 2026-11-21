@@ -342,14 +342,14 @@ Plans:
   2. Each doc names its repo sources (module / plugin source paths) on the first screen. The citation checker is green: every repo path resolves, every memory slug exists, every version matches its pin, and every external fact carries a URL + fetch date or `[UNVERIFIED]`.
   3. RT traps are linked to hub anchors, not re-explained. The voice-allocation doc links the `Synthesiser` voice-steal entry and describes the WtSynthesiser port. The sidechain material links the host-format-quirks sidechain anchor. The lint reports 0 errors.
   4. Each doc runs 150–400 lines (hard ceiling 600) and passes the validator, and the corpus-check command exits 0.
-**Plans:** 1/17 plans executed in D-25's three waves. D-25 wave 1 = execution waves 1-2 (31-01, then 31-01b; split for the context budget). D-25 wave 2 = execution waves 3-7: batches of at most 3 agents, enforced by `depends_on` batch edges. D-25 wave 3 = execution wave 8 (31-16). DSP-05 is read by three source-digest plans (31-07, 31-12, 31-13) and written by one doc plan (31-14), under the 31-CONTEXT discretion clause.
+**Plans:** 2/17 plans executed in D-25's three waves. D-25 wave 1 = execution waves 1-2 (31-01, then 31-01b; split for the context budget). D-25 wave 2 = execution waves 3-7: batches of at most 3 agents, enforced by `depends_on` batch edges. D-25 wave 3 = execution wave 8 (31-16). DSP-05 is read by three source-digest plans (31-07, 31-12, 31-13) and written by one doc plan (31-14), under the 31-CONTEXT discretion clause.
 
 Plans:
 **Execution wave 1 — D-25 wave 1**
 - [x] 31-01-PLAN.md — Pin, versions and tags at the pin, phase test script; shared doc protocol and planner decisions PD-1..PD-14
 
 **Execution wave 2 — D-25 wave 1, continued** *(blocked on 31-01)*
-- [ ] 31-01b-PLAN.md — Source manifest at the pin: candidates verified/dropped, per-doc sources, lead corrections, technique introductions, DSP-05 digest split
+- [x] 31-01b-PLAN.md — Source manifest at the pin: candidates verified/dropped, per-doc sources, lead corrections, technique introductions, DSP-05 digest split
 
 **Execution wave 3 — batch 2a, dynamics / stereo** *(blocked on 31-01 and 31-01b; max 3 agents)*
 - [ ] 31-02-PLAN.md — DSP-01a Linkwitz-Riley multiband crossovers
@@ -430,7 +430,7 @@ Plans:
 | 28. Hub Docs | v1.6 | 4/4 | Complete    | 2026-11-18 |
 | 29. Correction Pass by Cluster | v1.6 | 32/32 | Complete    | 2026-11-19 |
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
-| 31. DSP Technique Gap Docs | v1.6 | 1/17 | In Progress | - |
+| 31. DSP Technique Gap Docs | v1.6 | 2/17 | In Progress | - |
 | 32. Infrastructure Docs | v1.6 | 0/TBD | Not started | - |
 | 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/TBD | Not started | - |
 

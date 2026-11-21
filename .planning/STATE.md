@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-01-PLAN.md
-last_updated: "2026-11-21T02:15:56.251Z"
+stopped_at: Completed 31-01b-PLAN.md
+last_updated: "2026-11-21T02:34:55.465Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: 9035e5f35ad0d7b422e4ed966371e79403d8c0e7
+state_head: fa16bcbc9d759c0c97694a44d73f424e00fde573
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 67
+  completed_plans: 68
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 2 of 17
+Plan: 3 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -167,6 +167,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 30 P11 | 6min | 3 tasks | 1 files |
 | Phase 30 P12 | 22min | 3 tasks | 8 files |
 | Phase 31 P01 | 9min | 2 tasks | 3 files |
+| Phase 31 P01b | 17min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -354,6 +355,10 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 30]: 30-12: resource index committed once, alone, after a structural diff showed only the seven Phase 30 docs added (104 -> 111)
 - [Phase 31]: Phase 31 PIN is a938612e01d3 (31-MANIFEST.md); every Phase 31 plan reads plugin and module sources only at it
 - [Phase 31]: test-phase31-gap-docs.sh is the Phase 31 gate: --doc research/<file>.md for the per-doc gate; 54 NEGCTLs, stamp controls always run stamped
+- [Phase 31]: 31-01b: O-MultiBandCompressor MS_MODE introduced in 1.0.0, not 1.7.0
+- [Phase 31]: 31-01b: O-Gain ships processor VU 300 ms and BS.1770 LUFS; true-peak not built (sample peak only); D-09 LUFS-not-built lead refuted
+- [Phase 31]: 31-01b: further D-05 verified plugins O-Bass, O-FreqPulse (DSP-01a), O-Detune (DSP-01c), O-Bells (DSP-04), O-Bowed (DSP-09)
+- [Phase 31]: 31-01b: 5 of the nine SC1 plugins use the stock synthesiser; note-expression has 13 plugin consumers + 2 render harnesses
 
 ### Pending Todos
 
@@ -466,8 +471,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T02:15:55.932Z
-Stopped at: Completed 31-01-PLAN.md
+Last session: 2026-11-21T02:34:55.174Z
+Stopped at: Completed 31-01b-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
