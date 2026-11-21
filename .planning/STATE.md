@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-06-PLAN.md
-last_updated: "2026-11-21T03:46:55.163Z"
+stopped_at: Completed 31-07-PLAN.md
+last_updated: "2026-11-21T03:58:49.623Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: 1d729a43ecd709858bd67c630b8d6ba2612461ae
+state_head: cfda877499eab67374a4a741935623c60a3e792b
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 73
+  completed_plans: 74
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 8 of 17
+Plan: 9 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -173,6 +173,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P04 | 11min | 3 tasks | 1 files |
 | Phase 31 P05 | 30min | 3 tasks | 2 files |
 | Phase 31 P06 | ~25min | 3 tasks | 1 files |
+| Phase 31 P07 | 25min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -378,6 +379,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: Phase 31-06: DSP-08 plugins [O-AnalogEQ, O-Marimba]; analog-eq-unit gets its own As Built row (shipped differently, ships inside O-Marimba)
 - [Phase 31]: Phase 31-06: analog-eq-unit allocating coefficient rebuild (alias IIRCoefficients) and per-block String-built parameter lookup confirmed at PIN; recorded for /improve with missing smoothing, output ramp, band crossfade and Nyquist clamp
 - [Phase 31]: Phase 31-06: coeffs-make-rt lint is blind to a local IIRCoefficients alias of the allocating dsp class (0 lint vs 8 scan hits on the module header); Phase 33 lint-gap request
+- [Phase 31]: 31-07: O-MicrotonalSampler loads every sample into RAM at the host rate (no disk streaming); velocity band = (vel-1)/floor(128/N), edge value selects the lower layer
+- [Phase 31]: 31-07: derived defects routed to /improve, not fixed: 8-sample loop-wrap repeat (gate blind) and hard-cut cap steal (5 ms tail unreachable on that path)
+- [Phase 31]: 31-07: CC crossfade memory predates 1.23.8 (voice reads audio-thread CC atom); keyswitch opt-in memory agrees with code - EDGE-02 input
 
 ### Pending Todos
 
@@ -490,8 +494,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T03:46:54.853Z
-Stopped at: Completed 31-06-PLAN.md
+Last session: 2026-11-21T03:58:49.314Z
+Stopped at: Completed 31-07-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
