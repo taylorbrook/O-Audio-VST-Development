@@ -342,7 +342,7 @@ Plans:
   2. Each doc names its repo sources (module / plugin source paths) on the first screen. The citation checker is green: every repo path resolves, every memory slug exists, every version matches its pin, and every external fact carries a URL + fetch date or `[UNVERIFIED]`.
   3. RT traps are linked to hub anchors, not re-explained. The voice-allocation doc links the `Synthesiser` voice-steal entry and describes the WtSynthesiser port. The sidechain material links the host-format-quirks sidechain anchor. The lint reports 0 errors.
   4. Each doc runs 150–400 lines (hard ceiling 600) and passes the validator, and the corpus-check command exits 0.
-**Plans:** 17/17 plans executed in D-25's three waves. D-25 wave 1 = execution waves 1-2 (31-01, then 31-01b; split for the context budget). D-25 wave 2 = execution waves 3-7: batches of at most 3 agents, enforced by `depends_on` batch edges. D-25 wave 3 = execution wave 8 (31-16). DSP-05 is read by three source-digest plans (31-07, 31-12, 31-13) and written by one doc plan (31-14), under the 31-CONTEXT discretion clause.
+**Plans:** 19 plans: 17 executed in D-25's three waves, plus 2 gap-closure plans (31-17, 31-18) from 31-VERIFICATION.md (gaps_found 8/11). D-25 wave 1 = execution waves 1-2 (31-01, then 31-01b; split for the context budget). D-25 wave 2 = execution waves 3-7: batches of at most 3 agents, enforced by `depends_on` batch edges. D-25 wave 3 = execution wave 8 (31-16). DSP-05 is read by three source-digest plans (31-07, 31-12, 31-13) and written by one doc plan (31-14), under the 31-CONTEXT discretion clause.
 
 Plans:
 **Execution wave 1 — D-25 wave 1**
@@ -377,6 +377,12 @@ Plans:
 
 **Execution wave 8 — D-25 wave 3** *(blocked on every plan)*
 - [x] 31-16-PLAN.md — Orchestrator: sibling links, 31-LINK-REQUESTS.md, one index commit, full phase gates, SC1-SC4 evidence, closed ledgers
+
+**Gap closure, execution wave 1**
+- [ ] 31-17-PLAN.md — Doc fixes: additive tilt maximum (91.2 dB), sampler polyphony-cap boundary plus open item, voice-allocation links, analog-EQ citation inside Sources, IN-01..IN-03 (WR-02..WR-05)
+
+**Gap closure, execution wave 2** *(blocked on 31-17)*
+- [ ] 31-18-PLAN.md — Gate hardening: GIT_* stripped with decoy isolation case (CR-01), targeted negctl plus a control per predicate and a mutation sweep (WR-01), body-URL-in-Sources (WR-05), git-log checks (WR-06), dispositions
 **Parallelism**: 2–3 agents by family. Create-only.
   - dynamics / stereo / metering: DSP-01, DSP-07, DSP-08
   - synthesis: DSP-02, DSP-03, DSP-04, DSP-09
