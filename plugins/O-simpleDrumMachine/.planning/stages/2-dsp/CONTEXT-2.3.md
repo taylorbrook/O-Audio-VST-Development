@@ -88,3 +88,9 @@ ARCHITECTURE components 6, 7 and 8, plus Thread Boundaries and the Implementatio
 ## Next Phase
 
 Ready for: research phase (Stage 2.3)
+
+## Amendments (research, 2026-11-20, user-approved)
+
+- **D-S1 Stereo:** user samples keep up to 2 channels (ARCHITECTURE §5/§6 as written). 2.1's mono mix-down is replaced for stereo sources; mono sources keep the exact 2.1/2.2 path (H1–H20 unchanged).
+- **D-S2 State size:** lossless native-rate embed stays. The "size ≤ 40 MB" criterion is replaced by: state bytes − Σ unique embed bytes ≤ 64 KB, de-dupe proven, worst case reported (measured ≈ 46.5 MB for 16 × 12 s 48 k 24-bit stereo dense material).
+- See RESEARCH-2.3 for the parallel blocking restore (worst-case set ≈ 450 ms on 4 threads vs 1.65 s serial) and the hash basis (encoded bytes, verified on restore).

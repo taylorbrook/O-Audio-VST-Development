@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_3_discuss_complete
-gsd_phase: discuss_complete
+status: stage_2_3_research_complete
+gsd_phase: research_complete
 last_updated: 2026-11-20
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_research_stage_2_3
+next_action: plugin_plan_stage_2_3
 next_stage: 2
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.3 discuss complete; next 2.3 research
+Stage: 2 of 4 (DSP) — phase 2.3 research complete; next 2.3 plan
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [####................] 20%
 
@@ -74,6 +74,14 @@ Progress: [####................] 20%
 - Re-run at 537782f3: render-harness 27/27 (deterministic vs execute), state-check 8/8, pluginval L10 VST3 + AU, auval
 - Complete: DSP-03, DSP-05, FUNC-07, QUAL-01, QUAL-02. PERF-01 pending (loads → 2.3)
 - Human (non-blocking): audition ear check (`tests/render-harness/out/audition-2.2.wav`), P14 CC 123 after host idle
+
+## Stage 2.3 (User samples, lifetime, persistence) — research complete 2026-11-20
+
+- RESEARCH: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/RESEARCH-2.3.md`
+- User decisions: D-S1 add stereo SampleData (mono path untouched); D-S2 lossless embed, size gate = Σ embeds + ≤ 64 KB (40 MB dropped; worst case ≈ 46.5 MB)
+- Worst-case restore 1.65 s serial → ≈ 450 ms with a 4-thread blocking parallel rebuild
+- Hash = FNV over encoded bytes (FLAC deterministic), verified on restore; voiceRefs fetch_sub → release, seq_cst counters/pointer
+- ASan works again (clang 21); poison-quarantine UAF row added as primary verdict
 
 ## Next Steps
 
