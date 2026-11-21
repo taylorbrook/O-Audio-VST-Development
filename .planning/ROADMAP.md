@@ -94,7 +94,7 @@ See [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md) for full details.
 - [x] **Phase 28: Hub Docs** - RT-safety traps, AGPL licensing + dependencies, host/format quirks as canonical anchored hubs (completed 2026-11-18)
 - [x] **Phase 29: Correction Pass by Cluster** - Every existing doc corrected in one pass per file across 6 disjoint ownership clusters (code, facts, banners, frontmatter) (completed 2026-11-19)
 - [x] **Phase 30: Promoted Plugin Research** - Seven plugin-proven techniques distilled into plugin-agnostic docs with `promoted_from` provenance (completed 2026-11-19)
-- [ ] **Phase 31: DSP Technique Gap Docs** - Eleven DSP technique docs covering the plugins and families with no research
+- [x] **Phase 31: DSP Technique Gap Docs** - Eleven DSP technique docs covering the plugins and families with no research (completed 2026-11-21)
 - [ ] **Phase 32: Infrastructure Docs** - CI/signing, test-gate map, preset migration, French i18n, JUCE 9/CLAP evaluation, accessibility stub
 - [ ] **Phase 33: Close-Out & Drift-Guard Enforcement** - Generated 49/49 coverage audit, `status` required, strict lint, final index, out-of-research fixes (registry.yaml last)
 
@@ -342,7 +342,7 @@ Plans:
   2. Each doc names its repo sources (module / plugin source paths) on the first screen. The citation checker is green: every repo path resolves, every memory slug exists, every version matches its pin, and every external fact carries a URL + fetch date or `[UNVERIFIED]`.
   3. RT traps are linked to hub anchors, not re-explained. The voice-allocation doc links the `Synthesiser` voice-steal entry and describes the WtSynthesiser port. The sidechain material links the host-format-quirks sidechain anchor. The lint reports 0 errors.
   4. Each doc runs 150–400 lines (hard ceiling 600) and passes the validator, and the corpus-check command exits 0.
-**Plans:** 19/19 plans executed: 17 executed in D-25's three waves, plus 2 gap-closure plans (31-17, 31-18) from 31-VERIFICATION.md (gaps_found 8/11). D-25 wave 1 = execution waves 1-2 (31-01, then 31-01b; split for the context budget). D-25 wave 2 = execution waves 3-7: batches of at most 3 agents, enforced by `depends_on` batch edges. D-25 wave 3 = execution wave 8 (31-16). DSP-05 is read by three source-digest plans (31-07, 31-12, 31-13) and written by one doc plan (31-14), under the 31-CONTEXT discretion clause.
+**Plans:** 19/19 plans complete: 17 executed in D-25's three waves, plus 2 gap-closure plans (31-17, 31-18) from 31-VERIFICATION.md (gaps_found 8/11). D-25 wave 1 = execution waves 1-2 (31-01, then 31-01b; split for the context budget). D-25 wave 2 = execution waves 3-7: batches of at most 3 agents, enforced by `depends_on` batch edges. D-25 wave 3 = execution wave 8 (31-16). DSP-05 is read by three source-digest plans (31-07, 31-12, 31-13) and written by one doc plan (31-14), under the 31-CONTEXT discretion clause.
 
 Plans:
 **Execution wave 1 — D-25 wave 1**
@@ -436,7 +436,7 @@ Plans:
 | 28. Hub Docs | v1.6 | 4/4 | Complete    | 2026-11-18 |
 | 29. Correction Pass by Cluster | v1.6 | 32/32 | Complete    | 2026-11-19 |
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
-| 31. DSP Technique Gap Docs | v1.6 | 19/19 | In Progress | - |
+| 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
 | 32. Infrastructure Docs | v1.6 | 0/TBD | Not started | - |
 | 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/TBD | Not started | - |
 

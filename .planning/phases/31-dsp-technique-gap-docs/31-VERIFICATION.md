@@ -1,10 +1,49 @@
 ---
 phase: 31-dsp-technique-gap-docs
-verified: 2026-11-21T15:10:00Z
-status: gaps_found
-score: 8/11 must-haves verified
+verified: 2026-11-21T17:50:00Z
+status: passed
+score: 11/11 must-haves verified
 covered_files:
+  - .claude/scripts/tests/test-phase31-gap-docs-mutations.sh
   - .claude/scripts/tests/test-phase31-gap-docs.sh
+  - .planning/phases/31-dsp-technique-gap-docs/31-01-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-01-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-01b-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-01b-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-02-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-02-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-03-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-03-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-04-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-04-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-05-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-05-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-06-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-06-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-07-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-07-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-08-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-08-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-09-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-09-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-10-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-10-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-11-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-11-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-12-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-12-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-13-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-13-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-14-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-14-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-15-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-15-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-16-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-16-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-17-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-17-SUMMARY.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-18-PLAN.md
+  - .planning/phases/31-dsp-technique-gap-docs/31-18-SUMMARY.md
   - research/additive-synthesis-partial-bank.md
   - research/analog-eq-modelling.md
   - research/karplus-strong-simple-physical-models.md
@@ -16,154 +55,149 @@ covered_files:
   - research/subtractive-filters-zdf-svf.md
   - research/virtual-analog-oscillators-polyblep.md
   - research/voice-allocation-rt-safe-stealing.md
-covered_digest: "v4:sha256:266aa1e7a02c44efc21680664c6b97b96e0fef4d295eafc857800386750c2684"
+covered_digest: "v4:sha256:51ec07d7d2b6dfd28cc48b4de9448327487d34e116f13bf1e4a758a71b1c4e76"
 behavior_unverified: 0
 overrides_applied: 0
-gaps:
-  - truth: "Per D-27 (31-01 must_haves): test-phase31-gap-docs.sh is read-only on the tree"
-    status: partial
-    reason: "Holds under a plain invocation (git status identical before and after). Fails when GIT_INDEX_FILE or GIT_DIR is inherited (CR-01): git_tmp copies os.environ, so the temp-repo rename control writes research/a.md into the caller's index or repo. Reproduced here against a scratch index; the real index was untouched. The project's temp-index commit workflow and git hooks both set these variables."
-    artifacts:
-      - path: ".claude/scripts/tests/test-phase31-gap-docs.sh"
-        issue: "line 1043: env = dict(os.environ, ...) keeps GIT_DIR / GIT_INDEX_FILE / GIT_WORK_TREE"
-    missing:
-      - "Strip every GIT_* variable from the git_tmp environment; assert git rev-parse --git-dir inside the temp repo resolves under tmpd"
-  - truth: "Per D-27 (31-01 must_haves): one negative control per predicate"
-    status: partial
-    reason: "negctl() passes on any new problem, not the targeted one (confirmed at lines 78-86), and the 'doc truncated to 100 lines' control also drops As Built so A2 fires on other checks. Review mutation testing found about nine predicates (length bound, A4 plugins/ path, external-row fetch date, JUCE row path, As Built subject, published-direction Shipped cell, A3 'external' word, A7 four path bans, line-citation form) that can be deleted while the suite still prints PASS."
-    artifacts:
-      - path: ".claude/scripts/tests/test-phase31-gap-docs.sh"
-        issue: "negctl lacks an expected-substring argument; several predicates have no control"
-    missing:
-      - "negctl(name, base, mut, expect=...) matching the targeted problem text"
-      - "One targeted control per uncovered predicate; truncation that keeps all sections"
-  - truth: "Per PD-10 / SC2: per-doc external-source bound (1..3 rows) with every external fact URL + fetch date"
-    status: partial
-    reason: "Sources table holds exactly 3 external rows and every body URL carries a fetch date, so the roadmap SC2 and the row-count check pass. But analog-eq-modelling.md line 164 cites a fourth external source (Paiva et al., doi 10.1155/2011/347645) in the body only, outside Sources (WR-05). The gate cannot see body URLs absent from Sources."
-    artifacts:
-      - path: "research/analog-eq-modelling.md"
-        issue: "line 164: fourth external citation not in the Sources table"
-    missing:
-      - "Swap it into Sources for one of the three rows, or restate the transformer point without a URL; add a gate check for body URLs absent from Sources"
-  - truth: "Docs are grounded in shipped code (SC2 spirit): no misstated figures or cross-doc contradictions"
-    status: partial
-    reason: "Two verified content defects. (a) additive-synthesis-partial-bank.md:78 says 'at full tilt the sixteenth harmonic sits 45.6 dB under'; code (AdditiveVoice.h:470, rate = (spectralDecay + velLevel*velToDecay)*0.35, only clamped below) reaches r=0.70 and about 91.2 dB with both controls at maximum; 45.6 dB is Spectral Decay alone (WR-02). (b) sampler-beatmaker-design.md:191 describes the O-MicrotonalSampler polyphony cap as working, while voice-allocation-rt-safe-stealing.md:272 records that a cap of 14 or less does not hold and 15 steals the real lowest held note, and line 197 links to the sampler doc as though it covered both capped instruments (WR-04). Also WR-03 (mis-anchored link at voice-allocation:210) and WR-06 (A7 passes vacuously if git log fails)."
-    artifacts:
-      - path: "research/additive-synthesis-partial-bank.md"
-        issue: "line 78 tilt maximum misstated"
-      - path: "research/sampler-beatmaker-design.md"
-        issue: "line 191 and the As Built O-MicrotonalSampler row omit the cap-does-not-hold open item"
-      - path: "research/voice-allocation-rt-safe-stealing.md"
-        issue: "lines 197 and 210 link text overclaims the target"
-    missing:
-      - "Qualify the tilt sentence (45.6 dB at Spectral Decay 100 %, 91.2 dB with Velocity to Decay also at maximum)"
-      - "Qualify the sampler cap sentence and add the open item; reword/drop the two voice-allocation links"
+re_verification:
+  previous_status: gaps_found
+  previous_score: 8/11
+  gaps_closed:
+    - "Gap 1: gate read-only under inherited GIT_* (CR-01), closed by 31-18"
+    - "Gap 2: one targeted negative control per predicate, closed by 31-18"
+    - "Gap 3: no external citation outside Sources in analog-eq-modelling.md (WR-05), closed by 31-17 and 31-18"
+    - "Gap 4: additive tilt maximum, sampler cap sentence, voice-allocation links, closed by 31-17"
+  gaps_remaining: []
+  regressions: []
+advisory:
+  - finding: "WR-01: sampler-beatmaker-design.md lines 191 and 283, and voice-allocation-rt-safe-stealing.md lines 272 and 296, state the cap-15 and cap-14-or-less steal outcomes as unconditional; both are worst cases of the stock search"
+    category: other
+    reason: "Confirmed against JUCE 8.0.15 findVoiceToSteal. The cap-15 victim is the oldest unprotected voice, not necessarily the lowest held note. The cap-14 failure holds when no active voice is releasing. The docs already label the claim 'derived from the stock code and a policy simulation, not measured'. The substantive finding (the stock search miscounts idle voices, so enforcing a cap through it is unreliable) is correct. Fix is a wording qualification."
+    evidence_status: "deterministic (JUCE source read), non-blocking"
+  - finding: "WR-02: commit_files() in test-phase31-gap-docs.sh ignores the exit status of git show, so A7 can pass a commit whose file list it never read"
+    category: other
+    reason: "A robustness hole in the phase-local gate. No must-have promises it. I checked the A7 prohibition independently (no phase-31 commit touches plugins/ or modules/), so it is not hiding a present violation."
+    evidence_status: "deterministic (code read), non-blocking"
 ---
 
 # Phase 31: DSP Technique Gap Docs Verification Report
 
 **Phase Goal:** The DSP families the suite relies on, and the plugins that have no research anywhere, get grounded technique docs distilled from shipped code, modules and memory.
-**Verified:** 2026-11-21T15:10:00Z
-**Status:** gaps_found
-**Re-verification:** No, initial verification
+**Verified:** 2026-11-21T17:50:00Z
+**Status:** passed
+**Re-verification:** Yes, after gap closure plans 31-17 and 31-18
 
 ## Verdict
 
-The phase goal is achieved. All eleven docs exist, are tracked, sit inside 150-400 lines, cover all nine plugins, anchor to repo sources, and pass the lint with 0 findings. The corpus check and the phase gate pass. The gaps are narrow: two plan-level promises about the gate script (CR-01 and WR-01) do not hold as worded, one external citation sits outside Sources (WR-05), and two doc statements overreach (WR-02, WR-04). None of the five defeats a roadmap success criterion. I classified them as gaps rather than waving them through because each was reproduced or read in code, and each contradicts a stated must-have. They are small, so a single closure plan, or an explicit override for the script items, resolves them.
+The goal is achieved and all four gaps in the prior report are closed. Eleven tracked research docs cover the nine DSP requirements. The citation lint reports 0 findings on every doc. The phase gate and the mutation sweep both pass when I run them. The two open review warnings (WR-01, WR-02) are advisory: neither defeats a roadmap success criterion or a must-have, and neither hides a present violation. Both are recorded in the `advisory:` block above for a follow-up.
+
+## Prior Gaps: Re-check
+
+| # | Prior gap | Status | Evidence from this run |
+|---|-----------|--------|------------------------|
+| 1 | Gate not read-only under inherited `GIT_INDEX_FILE` / `GIT_DIR` (CR-01) | CLOSED | `clean_git_env()` (script line 126) strips every `GIT_*` key and is used by `git()` and `commit_files()`. I re-ran the gate with `GIT_INDEX_FILE` pointing at a scratch copy of the index: exit 0, `PASS (0 skipped)`, scratch index sha1 identical before and after, no `research/a.md` stage entry. The real `.git/index` hash was unchanged. |
+| 2 | Negative controls untargeted, about nine predicates deletable | CLOSED | Gate output has 84 `PASS NEGCTL` lines and 0 `FAIL`. `test-phase31-gap-docs-mutations.sh` ends `INFO 55 p.append mutants, 24 fixed mutants` then `PASS (79 mutants killed)`. |
+| 3 | Fourth external citation (Paiva) outside Sources in `analog-eq-modelling.md` (WR-05) | CLOSED | Sources holds exactly 3 external rows (W3C cookbook, Vicanek, Yeh and Smith). Every URL in the body (lines 162 and 163) is one of those three, each with a fetch date. Line 164 is now mechanism-only with no URL. The gate prints `PASS A5 externals research/analog-eq-modelling.md`, and A5 now also rejects body URLs absent from Sources. |
+| 4a | Additive tilt maximum misstated (WR-02 of the earlier review) | CLOSED | Line 78 now reads 45.6 dB with the decay amount at maximum and velocity-to-decay at 0, and 91.2 dB with both at maximum and a full-velocity note (r reaches 0.70). I checked it against `AdditiveVoice.h` at PIN `a938612e01d3`: `r = (spectralDecay + velLevel * velToDecay) * kDecayRateMax`, `kDecayRateMax = 0.35`, clamped only below with `jmax(0, r)`. |
+| 4b | Sampler doc describes the voice cap as working; voice-allocation records that it does not | CLOSED (see advisory WR-01 on residual wording) | Sampler line 191 and the As Built O-MicrotonalSampler row now carry the cap boundary and an open item, and cite voice-allocation. The two docs agree on the direction: the cap does not hold below the full pool. |
+| 4c | Voice-allocation links overclaim the target (WR-03, WR-04) | CLOSED | The cap-override bullet (line 197) now says "one of them is the multi-sample instrument in sampler-beatmaker-design", scoped to one instrument. The "2 ms raised cosine" now points to the in-doc WtSynthesiser section, not the additive doc. |
 
 ## Goal Achievement
 
-### Observable Truths (roadmap contract first)
+### Observable Truths
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| SC1 | New docs cover all nine DSP topics; each `plugins:` names covered plugins; union covers the nine named plugins | VERIFIED | 11 docs on disk, all `git ls-files` tracked. Union of `plugins:` includes O-Comp, O-MultiBandCompressor, O-AnalogEQ, O-MicrotonalSampler, O-simpleSubtractive, O-simpleAdditive, O-simpleSampler, O-simpleBeatmaker, O-simplePhysicalModelSynth. DSP-01 spans three docs |
-| SC2 | First screen names repo sources; citation checker green (paths, slugs, versions, external URL + fetch date or UNVERIFIED) | VERIFIED (caveat WR-05) | `## Sources` at line 26 in all 11 docs. `research-lint.py` on the 11: 0 findings (repo-path-missing, memory-slug-missing, dep-version-mismatch, memory-path-cited all 0). 81 intra-repo links, 0 broken, every `#anchor` resolves. One body URL missing from Sources (see gap 3) but it carries URL + fetch date |
-| SC3 | RT traps linked to hub anchors, not re-explained; voice-allocation links Synthesiser voice-steal entry and describes WtSynthesiser port; sidechain links host-format-quirks sidechain anchor; lint 0 errors | VERIFIED | voice-allocation links `juce8-realtime-safety-traps.md#rt-stock-synthesiser` and has a WtSynthesiser port section (Sources lists `WtSynthesiser.h`); sidechain doc links `host-format-quirks.md#host-au-unrouted-sidechain-silence`, `#host-bypass-sidechain-leak`, `#host-logic-au-io-config-cache`. Lint 0 errors |
-| SC4 | Each doc 150-400 lines (ceiling 600), validator passes, corpus-check exits 0 | VERIFIED | Lines: 248, 292, 287, 194, 213, 209, 289, 309, 245, 194, 216. `check-research-corpus.sh`: `PASS - 122 research docs, baseline 0, 122 indexed, 1 excluded`, exit 0 |
-| P1 | PIN recorded and sources read at it (D-21) | VERIFIED | 31-MANIFEST.md `PIN: a938612e01d3`; gate reports 46 phase commits in PIN..HEAD |
-| P2 | Gate script enforces As Built set, Sources profile, external bound, per-doc citations; ends `PASS (0 skipped)` | VERIFIED | Re-ran: ends `PASS (0 skipped)`, 126 PASS lines |
-| P3 | Commit-scope extraction uses `--no-renames` with a real rename control; `(31-01b)` subject control | VERIFIED | Rename and `(31-01b)` NEGCTL lines pass; 44 `docs(31-...)` commits in range. WR-06 (vacuous pass if `git log` fails) is a robustness gap, not a present failure |
-| P4 | Gate script is read-only on the tree | FAILED (partial) | Plain run: `git status --short` unchanged. With `GIT_INDEX_FILE` set, run wrote `research/a.md` into that index (`git ls-files --stage` confirms). See gap 1 |
-| P5 | One negative control per predicate | FAILED (partial) | `negctl()` accepts any new problem; truncation control also trips other checks. See gap 2 |
-| P6 | PLAN prohibitions: no `plugins/` or `modules/` change, no edit of existing research docs, `nielsen-dafx26.txt` not opened | VERIFIED (judgment) | No `plugins/` or `modules/` path in phase scope (A7 bans pass; the dirty `plugins/O-simpleDrumMachine` and `modules/registry.yaml` entries belong to other sessions and are untouched by this run). Eleven docs are new files |
-| P7 | Docs are accurate to the pinned code | PARTIAL | Reviewer recomputed several hundred anchors and derived numbers and found them matching. Two defects confirmed by reading code and sibling doc (gap 4) |
+| SC1 | Docs cover all nine DSP topics; the union of `plugins:` names the nine plugins | VERIFIED | 11 docs on disk, all tracked (`git ls-files` returns 1 for each). DSP-01 is covered by M/S, sidechain and Linkwitz-Riley docs. The other eight requirements map to one doc each (see Requirements Coverage). |
+| SC2 | Each doc names repo sources up front; citation checker is green | VERIFIED | `research-lint.py` on all 11: `Findings: 0 (error 0, warn 0, info 0)` each. The gate's A5 check passes for every doc, including the new body-URL-in-Sources predicate. |
+| SC3 | RT traps linked to hub anchors; voice-allocation links the Synthesiser voice-steal entry and describes the WtSynthesiser port; sidechain links the host-format-quirks anchor | VERIFIED | Unchanged since the prior report, and the gate's link and anchor checks pass in this run. |
+| SC4 | Each doc 150-400 lines; validator passes; corpus check exits 0 | VERIFIED | Line counts: additive 209, analog-eq 194, karplus 216, linkwitz 248, metering 245, mid-side 287, sampler 289, sidechain 292, subtractive 213, polyblep 194, voice-allocation 309. `check-research-corpus.sh`: `PASS - 122 research docs, baseline 0, 122 indexed, 1 excluded`, exit 0. |
+| P1 | PIN recorded and sources read at it | VERIFIED | `31-MANIFEST.md` records `PIN: a938612e01d3`. The 31-17 and 31-18 plans re-derive figures with `git show` at the PIN. |
+| P2 | Gate enforces As Built set, Sources profile, external bound and per-doc citations; ends `PASS (0 skipped)` | VERIFIED | Ran it: 158 `PASS` lines, 0 `FAIL`, last lines `PASS (0 skipped)` and `rc=0`. |
+| P3 | Commit-scope extraction uses `--no-renames` with a rename control | VERIFIED | `commit_files()` uses `--no-renames`. The rename control passes among the 84 NEGCTL lines. |
+| P4 | Gate is read-only on the tree | VERIFIED | `git status --short` identical before and after a full gate run. Also holds under an inherited `GIT_INDEX_FILE` (gap 1). Previously partial. |
+| P5 | One negative control per predicate | VERIFIED | Targeted `negctl(name, base, mut, expect)`; 84 NEGCTL lines; the sweep kills 79 of 79 mutants. Previously partial. |
+| P6 | Prohibitions: no `plugins/` or `modules/` change by this phase, no edit of pre-existing research docs, `nielsen-dafx26.txt` unopened | VERIFIED (judgment) | I walked every commit in `a938612e01d3..HEAD` whose subject carries a phase-31 tag (67 commits) and listed their files: none under `plugins/` or `modules/`. The `plugins/O-simpleDrumMachine` commits in the range are another session's and carry their own subjects. The 17/18 range changed five new Phase 31 docs under `research/` plus the two gate scripts and planning files. I did not open `nielsen-dafx26.txt`. |
+| P7 | Docs accurate to pinned code | VERIFIED, with advisory | The tilt figures and the Karplus-Strong clamp onsets (B6 at full inharmonicity, D#7 at none) match code at the PIN. The sampler cap wording is a worst case (WR-01, advisory). |
 
-**Score:** 8/11 (SC1-SC4, P1, P2, P3, P6 verified; P4, P5, P7 partial).
+**Score:** 11/11 truths verified (0 present, behavior-unverified).
 
 ### Required Artifacts
 
 | Artifact | Status | Details |
 |----------|--------|---------|
-| 11 research docs (names per 31-MANIFEST `## Docs`) | VERIFIED | Exist, tracked, 194-309 lines, `status: current`, `juce_version: "8.0.15"`, `last_verified` set |
-| `.claude/scripts/tests/test-phase31-gap-docs.sh` | VERIFIED (exists, substantive, runs) | See gaps 1-2 for property failures |
-| `31-MANIFEST.md`, `COVERAGE.md` | VERIFIED | PIN, versions table (47 rows), 17 lead corrections |
+| 11 research docs | VERIFIED | Exist, tracked, 194-309 lines, lint 0 findings |
+| `.claude/scripts/tests/test-phase31-gap-docs.sh` | VERIFIED | Substantive and wired. Passes, read-only, GIT_* isolated |
+| `.claude/scripts/tests/test-phase31-gap-docs-mutations.sh` | VERIFIED | Tracked, `PASS (79 mutants killed)` |
+| `31-MANIFEST.md`, `COVERAGE.md`, `31-REVIEW-DISPOSITION.md` | VERIFIED | Present. The disposition records 6 findings fixed and 7 open (2 warnings, 5 info). |
 
 ### Key Link Verification
 
 | From | To | Status | Details |
 |------|----|--------|---------|
-| gate script | 31-MANIFEST.md PIN and versions table | WIRED | log reads `INFO PIN a938612e01d3`, `versions table: 47 row(s)` |
-| voice-allocation doc | rt-stock-synthesiser hub anchor | WIRED | anchor present in `juce8-realtime-safety-traps.md` |
-| sidechain doc | host-format-quirks sidechain anchors | WIRED | three anchors, all resolve |
-| 11 docs, 81 intra-repo links | targets and anchors | WIRED | 0 missing, 0 anchor misses (own script) |
-| voice-allocation:210 to additive doc | "2 ms raised cosine" | NOT SUPPORTED | target does not describe it (WR-03) |
+| Gate script | MANIFEST PIN and versions table | WIRED | Gate reads PIN `a938612e01d3` |
+| Sampler doc | voice-allocation cap pitfall | WIRED | Link text and target agree on the cap boundary |
+| Voice-allocation doc | sampler doc | WIRED | Scoped to the one sampler instrument |
+| Voice-allocation 2 ms raised cosine | in-doc WtSynthesiser section | WIRED | No longer points to the additive doc |
+| Additive doc | `AdditiveVoice.h` `effectiveDecayRate()` | WIRED | Figures re-derived and match |
 
-### Data-Flow Trace (Level 4), Probes, Behavioral Spot-Checks
+### Behavioral Spot-Checks and Probes
 
-Not applicable: documentation phase, no runtime data flow, no declared probes. The gate script and corpus check were run (below).
+Documentation phase, no runtime code and no declared probes. The gate, sweep and corpus check were run directly.
 
 | Check | Command | Result | Status |
 |-------|---------|--------|--------|
-| Phase gate | `bash .claude/scripts/tests/test-phase31-gap-docs.sh` | `PASS (0 skipped)`; `git status` unchanged | PASS |
-| Corpus check | `bash .claude/scripts/check-research-corpus.sh` | PASS, 122 docs, 122 indexed, exit 0 | PASS |
-| Lint on the 11 docs | `research-lint.py <11 docs>` | 0 findings | PASS |
-| Env contamination | `GIT_INDEX_FILE=<scratch> bash ...gap-docs.sh` | stage entry `research/a.md` written to scratch index | FAIL (CR-01 reproduced) |
-| Debt markers | grep TBD/FIXME/XXX in docs and script | 0 | PASS |
+| Phase gate | `bash .claude/scripts/tests/test-phase31-gap-docs.sh` | 158 PASS, 0 FAIL, `PASS (0 skipped)`, exit 0 | PASS |
+| Gate under foreign index | `GIT_INDEX_FILE=<scratch copy> bash ...gap-docs.sh` | exit 0, scratch index unchanged, real index unchanged | PASS |
+| Mutation sweep | `bash .claude/scripts/tests/test-phase31-gap-docs-mutations.sh` | `PASS (79 mutants killed)`, exit 0 | PASS |
+| Corpus check | `bash .claude/scripts/check-research-corpus.sh` | PASS, 122 docs, exit 0 | PASS |
+| Lint, 11 docs | `research-lint.py` each | 0 findings each | PASS |
+| Tree state | `git status --short` before and after the runs | identical | PASS |
+| Debt markers | grep TBD/FIXME/XXX in the 11 docs and both scripts | none | PASS |
 
 ### Requirements Coverage
 
-| Requirement | Plan(s) | Description | Status | Evidence |
-|-------------|---------|-------------|--------|----------|
-| DSP-01 | 31-02, 31-03, 31-04 (+ 31-01 umbrella) | M/S, sidechain, LR multiband | SATISFIED | three docs, 248 / 292 / 287 lines |
-| DSP-02 | 31-08 | PolyBLEP oscillators | SATISFIED | `virtual-analog-oscillators-polyblep.md` |
-| DSP-03 | 31-09 | Ladder/SVF, self-oscillation | SATISFIED | `subtractive-filters-zdf-svf.md` (ZDF SVF; ladder as a not-built alternative per as-built scope) |
-| DSP-04 | 31-10 | Additive synthesis | SATISFIED with defect | doc exists; line 78 tilt figure misstated (gap 4) |
-| DSP-05 | 31-07, 31-12, 31-13, 31-14 | Sampler / beatmaker | SATISFIED with defect | `sampler-beatmaker-design.md`; line 191 cap claim conflicts with DSP-06 doc (gap 4) |
-| DSP-06 | 31-15 | Voice allocation, WtSynthesiser port | SATISFIED | `voice-allocation-rt-safe-stealing.md` |
-| DSP-07 | 31-05 | Metering ballistics, true-peak | SATISFIED | `metering-ballistics-true-peak.md` (as-built survey) |
-| DSP-08 | 31-06 | Analog EQ modelling | SATISFIED with defect | doc exists; 4th external citation (gap 3) |
-| DSP-09 | 31-11 | Karplus-Strong | SATISFIED | `karplus-strong-simple-physical-models.md` |
+| Requirement | Source Plan | Description | Status | Evidence |
+|-------------|-------------|-------------|--------|----------|
+| DSP-01 | 31-02, 31-03, 31-04, 31-18 | M/S, sidechain, LR multiband | SATISFIED | three docs |
+| DSP-02 | 31-08, 31-18 | PolyBLEP oscillators | SATISFIED | `virtual-analog-oscillators-polyblep.md` |
+| DSP-03 | 31-09, 31-18 | Ladder/SVF, self-oscillation | SATISFIED | `subtractive-filters-zdf-svf.md` |
+| DSP-04 | 31-10, 31-17, 31-18 | Additive synthesis | SATISFIED | `additive-synthesis-partial-bank.md`, tilt figure corrected |
+| DSP-05 | 31-07, 31-12, 31-13, 31-14, 31-17, 31-18 | Sampler / beatmaker | SATISFIED | `sampler-beatmaker-design.md`; cap wording advisory (WR-01) |
+| DSP-06 | 31-15, 31-17, 31-18 | Voice allocation, WtSynthesiser port | SATISFIED | `voice-allocation-rt-safe-stealing.md` |
+| DSP-07 | 31-05, 31-18 | Metering ballistics, true-peak | SATISFIED | `metering-ballistics-true-peak.md` |
+| DSP-08 | 31-06, 31-17, 31-18 | Analog EQ modelling | SATISFIED | `analog-eq-modelling.md`, 3 external rows |
+| DSP-09 | 31-11, 31-17, 31-18 | Karplus-Strong | SATISFIED | `karplus-strong-simple-physical-models.md`, B6 onset corrected |
 
-All nine IDs appear in PLAN frontmatter and in REQUIREMENTS.md (lines 66-74, traceability 155-163, marked Complete). No orphaned requirements.
+All nine IDs appear in PLAN frontmatter and are marked Complete in REQUIREMENTS.md (checkbox list and traceability table). No orphaned requirements.
 
 ### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| `.claude/scripts/tests/test-phase31-gap-docs.sh` | 1043 | inherits `GIT_*` env | Blocker for the "read-only" must-have only | corrupts caller index in hook / temp-index contexts |
-| same | 78-86 | untargeted `negctl` | Warning | vacuous controls |
-| same | 622-629 | unchecked `git log` return code | Warning | A7 can pass vacuous (WR-06) |
-| same | 746-751 | `scratch()` round-trip guards nothing | Info (IN-06) | dead code |
-| docs | various | IN-01, IN-02, IN-03 wording items (additive steal order, sampler-to-SVF link, Bb6 vs B6) | Info | minor accuracy |
+| `test-phase31-gap-docs.sh` | 594-598 | `commit_files()` ignores `git show` return code | Warning (advisory, WR-02) | A7 can pass a commit it did not read |
+| `sampler-beatmaker-design.md`, `voice-allocation-rt-safe-stealing.md` | 191, 283 / 272, 296 | worst case stated as the rule | Warning (advisory, WR-01) | Cap-15 and cap-14 outcomes are conditional |
+| `karplus-strong-simple-physical-models.md` | 215 | As Built cell says modes "stack" from B6 | Info (IN-01) | Single clamped mode stacks with nothing |
+| gate script | 1231-1297 | CR-01 decoy injects all three GIT_* at once | Info (IN-02) | Detection works through other checks |
+| gate script | 203-205 | A5 sees only `http(s)://` URLs | Info (IN-03) | Scheme-less citations not caught |
+| `voice-allocation-rt-safe-stealing.md` | 210 | "the port's 2 ms" contradicts line 191 | Info (IN-04) | Wording |
+| `analog-eq-modelling.md` | 164 | bullet title mentions valve stages | Info (IN-05) | Wording |
+
+No debt markers, no stubs.
+
+### Judgment on the two open review warnings
+
+- **WR-01 (cap-boundary wording): advisory.** I read `findVoiceToSteal` in JUCE 8.0.15. An idle voice reports note -1 and becomes `low`, which removes protection from the real lowest note. Rule 4 then returns the oldest unprotected voice, which is not necessarily the lowest held note. So "a cap of 15 steals the real lowest held note" is a worst case, as the review says. The cap-14 failure also needs the pool to have no releasing voice. This does not block the goal: the prior gap was the sampler doc describing the cap as working, which is now fixed in direction, and the docs mark the claim "derived from the stock code and a policy simulation, not measured". The fix is a wording qualification in four places.
+- **WR-02 (`git show` exit status): advisory.** It is a hardening gap in a phase-local gate script. No PLAN must-have or roadmap criterion promises it. The gate's per-commit check is not what proves P6; I checked that independently with `git show` over the phase commits.
 
 ### Human Verification Required
 
-None required for status. Decision requested: gaps 1 and 2 concern the gate script, not the deliverable docs. If you would rather ship them as known limitations, add overrides to this file's frontmatter. Suggested form:
-
-```yaml
-overrides:
-  - must_have: "test-phase31-gap-docs.sh is read-only on the tree"
-    reason: "Holds under plain invocation; GIT_* contamination only in hook/temp-index runs; gate is phase-local"
-    accepted_by: "{name}"
-    accepted_at: "{ISO timestamp}"
-```
+None.
 
 ### Gaps Summary
 
-One closure plan covers all five: harden the gate (strip `GIT_*`, expected-substring `negctl`, missing controls, `git log` rc check, body-URL-vs-Sources check) and fix three doc sentences (additive tilt, sampler cap plus open item, voice-allocation links) and one citation (Paiva into or out of Sources). The 13 review findings in 31-REVIEW-DISPOSITION.md remain open; the info items IN-01 to IN-06 can ride along. Phase 33 re-checks drift guards, so the docs and script should be corrected before then.
+No gaps. Suggested follow-up, not required for the phase: one small plan covering WR-01 (four wording sites), WR-02 (a return-code check plus one control and one sweep entry) and the info items IN-01 to IN-05. Phase 33's drift-guard pass would be the natural place to batch it.
 
 ---
 
-_Verified: 2026-11-21T15:10:00Z_
+_Verified: 2026-11-21T17:50:00Z_
 _Verifier: Claude (gsd-verifier)_
