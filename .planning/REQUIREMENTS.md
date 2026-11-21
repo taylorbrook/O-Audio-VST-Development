@@ -65,7 +65,7 @@ Each promoted doc is distilled (plugin-agnostic), carries `promoted_from: <path>
 
 - [x] **DSP-01**: Mid/side processing, sidechain routing and multiband crossovers (Linkwitz-Riley summing).
 - [x] **DSP-02**: Virtual-analog oscillators and anti-aliasing (PolyBLEP).
-- [ ] **DSP-03**: Subtractive filters (ladder / SVF, self-oscillation).
+- [x] **DSP-03**: Subtractive filters (ladder / SVF, self-oscillation).
 - [ ] **DSP-04**: Additive synthesis.
 - [ ] **DSP-05**: Sampler / beatmaker design (streaming, round-robin, velocity layers, crossfades).
 - [ ] **DSP-06**: Voice allocation and RT-safe voice stealing (WtSynthesiser port, MPE vs stock Synthesiser).
@@ -154,7 +154,7 @@ Deferred — tracked, not in this roadmap.
 | PROM-07 | Phase 30 | Complete |
 | DSP-01 | Phase 31 | Complete |
 | DSP-02 | Phase 31 | Complete |
-| DSP-03 | Phase 31 | Pending |
+| DSP-03 | Phase 31 | Complete |
 | DSP-04 | Phase 31 | Pending |
 | DSP-05 | Phase 31 | Pending |
 | DSP-06 | Phase 31 | Pending |
