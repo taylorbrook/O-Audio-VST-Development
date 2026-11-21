@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-13-PLAN.md
-last_updated: "2026-11-21T13:19:32.532Z"
+stopped_at: Completed 31-14-PLAN.md
+last_updated: "2026-11-21T13:29:23.559Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: 74f37a968fdd26f9f94fe2c210691b3d6a3c02d9
+state_head: fcabbd35ec25e64fe2b181f07e454fa83e0e55d6
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 80
+  completed_plans: 81
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 15 of 17
+Plan: 16 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -180,6 +180,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P11 | ~30min | 3 tasks | 2 files |
 | Phase 31 P12 | 35 min | 2 tasks | 1 files |
 | Phase 31 P13 | 30min | 2 tasks | 1 files |
+| Phase 31 P14 | ~30min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -408,6 +409,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-13: O-simpleBeatmaker drums are 5 synthesised structs for 6 voices, no pool or steal; retrigger resets the envelope in place (lead correction 7 confirmed)
 - [Phase 31]: 31-13: swing removed in O-simpleBeatmaker 1.6.0 (parameter inert); 31-14 treats swing as history, not a live technique
 - [Phase 31]: 31-13: beatmaker step placement = stateless half-sample-shifted window aligned to ppq 0; humanize late-only [0,+30 ms] with fixed per-voice seeds and a 64-entry carry-over queue
+- [Phase 31]: 31-14: DSP-05 plugins = [O-MicrotonalSampler, O-simpleBeatmaker, O-simpleSampler]; float-precision threshold 2^23 samples (174.8 s at 48 kHz), not 2^24
+- [Phase 31]: 31-14: swing documented as not applied at the pin (hidden inert parameter); second Alternative not built is memory-mapped reading, since the single-sample voice ships a stretch mode
 
 ### Pending Todos
 
@@ -520,8 +523,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T13:19:32.231Z
-Stopped at: Completed 31-13-PLAN.md
+Last session: 2026-11-21T13:29:23.251Z
+Stopped at: Completed 31-14-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
