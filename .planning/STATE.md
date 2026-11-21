@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-12-PLAN.md
-last_updated: "2026-11-21T13:10:39.286Z"
+stopped_at: Completed 31-13-PLAN.md
+last_updated: "2026-11-21T13:19:32.532Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: 827558788860b4a3e5d9c809ee358c1fcdf2262a
+state_head: 74f37a968fdd26f9f94fe2c210691b3d6a3c02d9
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 79
+  completed_plans: 80
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 14 of 17
+Plan: 15 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -179,6 +179,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P10 | ~60min | 3 tasks | 1 files |
 | Phase 31 P11 | ~30min | 3 tasks | 2 files |
 | Phase 31 P12 | 35 min | 2 tasks | 1 files |
+| Phase 31 P13 | 30min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -404,6 +405,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-12: O-simpleSampler forward loop uses an offset-0 incoming head (sample-continuous wrap), but at default loop start the fade-in leg reads clamped first samples (derived, /improve)
 - [Phase 31]: 31-12: O-simpleSampler steal is the stock policy with an instant envelope reset and no fade; no gate reaches the 16-voice cap (input for 31-15)
 - [Phase 31]: 31-12: digest A's float one-sample threshold (2^24) is off by one octave; 2^23 is correct, flagged for 31-14
+- [Phase 31]: 31-13: O-simpleBeatmaker drums are 5 synthesised structs for 6 voices, no pool or steal; retrigger resets the envelope in place (lead correction 7 confirmed)
+- [Phase 31]: 31-13: swing removed in O-simpleBeatmaker 1.6.0 (parameter inert); 31-14 treats swing as history, not a live technique
+- [Phase 31]: 31-13: beatmaker step placement = stateless half-sample-shifted window aligned to ppq 0; humanize late-only [0,+30 ms] with fixed per-voice seeds and a 64-entry carry-over queue
 
 ### Pending Todos
 
@@ -516,8 +520,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T13:10:38.983Z
-Stopped at: Completed 31-12-PLAN.md
+Last session: 2026-11-21T13:19:32.231Z
+Stopped at: Completed 31-13-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
