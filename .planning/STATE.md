@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-16-PLAN.md
-last_updated: "2026-11-21T17:05:04.951Z"
-last_activity: 2026-11-20
+stopped_at: Completed 31-17-PLAN.md
+last_updated: "2026-11-21T17:08:48.382Z"
+last_activity: 2026-11-21
 last_activity_desc: Phase 31 execution started
-state_head: 7a8b080d27db05455ecbee326e6c95ecb745226f
+state_head: 1283f81791735728bb7a76c8d9882e5dd9c6133b
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 85
-  completed_plans: 83
+  completed_plans: 84
   percent: 63
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 
 ## Current Position
 
-Phase: 31 (DSP Technique Gap Docs) — READY TO EXECUTE
-Plan: 17 of 17
+Phase: 31 (DSP Technique Gap Docs) — EXECUTING
+Plan: 19 of 19
 Status: Ready to execute
-Last activity: 2026-11-20 — Phase 31 execution started
+Last activity: 2026-11-21 — Phase 31 execution started
 
 Progress: [██████░░░░] 63% (v1.6: 4/8 phases)
 
@@ -183,6 +183,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P14 | ~30min | 3 tasks | 2 files |
 | Phase 31 P15 | 16min | 3 tasks | 2 files |
 | Phase 31 P16 | 14min | 3 tasks | 13 files |
+| Phase 31 P17 | 2min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -418,6 +419,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: O-Bowed and O-Reed keep juce::MPESynthesiser stealing off, so notes past the pool are dropped (corrects the 31-11 carry-forward for O-Bowed)
 - [Phase 31]: Phase 31 sibling links: doc-reference phrases ('the suite's X doc') become [target-stem](target.md); claim phrases are wrapped with their own words as link text so no sentence loses content (31-16)
 - [Phase 31]: 31-LINK-REQUESTS.md Part 2 carries plugin-local, planning-record and skill-reference contradictions beside research-doc ones so Phase 33 works from one list; plugin fixes route to /improve (31-16)
+- [Phase 31]: 31-17: WR-05 closed by dropping the inline transformer citation (mechanism-only background), not by swapping a Sources row; D-11 3-row bound kept
+- [Phase 31]: 31-17: doc corrections re-derived at PIN a938612e01d3, frontmatter left byte-identical (no re-stamp)
 
 ### Pending Todos
 
@@ -530,8 +533,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T14:12:44.320Z
-Stopped at: Completed 31-16-PLAN.md
+Last session: 2026-11-21T17:08:48.058Z
+Stopped at: Completed 31-17-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
