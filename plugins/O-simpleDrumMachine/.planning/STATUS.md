@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 2
-status: stage_2_3_execute_complete
-gsd_phase: execute_complete
+status: stage_2_complete_verified
+gsd_phase: verify_complete
 last_updated: 2026-11-20
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,8 +13,8 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_verify_stage_2_3
-next_stage: 2
+next_action: plugin_discuss_stage_3_1
+next_stage: 3
 ready_for_implementation: true
 parameter_spec_final: true
 ui_scaffolding_phase_complete: true
@@ -32,9 +32,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — phase 2.3 execute complete; next 2.3 verify
+Stage: 2 of 4 (DSP) — COMPLETE (2.1–2.3 verified); next Stage 3.1 discuss
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
-Progress: [####................] 20%
+Progress: [##########..........] 50%
 
 ## Completed So Far
 
@@ -82,6 +82,13 @@ Progress: [####................] 20%
 - Worst-case restore 1.65 s serial → ≈ 450 ms with a 4-thread blocking parallel rebuild
 - Hash = FNV over encoded bytes (FLAC deterministic), verified on restore; voiceRefs fetch_sub → release, seq_cst counters/pointer
 - ASan works again (clang 21); poison-quarantine UAF row added as primary verdict
+
+## Stage 2.3 (User samples, lifetime, persistence) — verified 2026-11-20
+
+- VERIFICATION: `plugins/O-simpleDrumMachine/.planning/stages/2-dsp/VERIFICATION-2.3.md` — ✅ VERIFIED; Stage 2 complete
+- Re-run (plugin tree 12facd5f): render-harness 35/35, state-check 13/13, ASan H23a clean + NC live, pluginval L10 VST3 + AU, auval, check-i18n
+- Complete: FUNC-05, FUNC-06, PERF-01, PERF-02 (all stage-2 reqs done)
+- Human (non-blocking): factory-session reopen in DAW, FUNC-05 DAW save/reopen, 2.2 audition + P14
 
 ## Next Steps
 

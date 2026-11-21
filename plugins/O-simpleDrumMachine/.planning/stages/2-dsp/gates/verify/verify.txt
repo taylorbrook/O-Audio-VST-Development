@@ -1,6 +1,6 @@
-Stage 2.2 verify re-run 2026-11-20 @ b2006023
+Stage 2.3 verify re-run 2026-11-20 @ 8ed0d922 (plugin tree = 12facd5f)
 build: ninja no work to do, 0 warnings
-O-simpleDrumMachine render-harness (Stage 2.2)
+O-simpleDrumMachine render-harness (Stage 2.3)
 PASS H1 routing: 16/16 notes routed; min pad peak -1.00 dB (pad 0); 35/52 exactly 0, counters moved 0; note-off@+48 smp vs none: bit-identical over 59648 smp
 PASS H1b vel0-ignored: alone: exactly 0, counters +0; vel-0 on @+48 smp over a hit: bit-identical
 PASS H1c ui-fifo: UI(5,100) vs MIDI note 41 @0: bit-identical, vs MIDI @1: differs (neg ok), pad5 count 1, peak -3.91 dB
@@ -27,9 +27,17 @@ PASS H19 click-ccfade: CC 120 fade-all at a peak, 48k: 1.72x (NC 170.2x)
 PASS H19 click-start: Start > 0, 9 phases, 1 ms floor: 44.1k worst 1.40x (NC 33.8x), 48.0k worst 1.43x (NC 36.1x), 96.0k worst 1.03x (NC 35.5x)
 PASS H19 click-type: 48k tone 1 kHz, 10 ms linear taps: LP->HP@4k R0 1.62x (NC 209.1x), HP->LP@4k R0 1.07x (NC 35.5x), HP->Off@4k R0 1.07x (NC 38.3x), Off->HP@4k R0 1.81x (NC 173.2x), Off->LP@250 R0 1.84x (NC 173.3x), LP->HP@4k R100 1.88x (NC 176.7x), HP->LP@4k R100 1.08x (NC 38.4x), HP->Off@4k R100 1.08x (NC 38.7x), Off->HP@4k R100 1.81x (NC 173.7x), Off->LP@250 R100 1.77x (NC 173.6x)
 PASS H19 click-cutoff: 48k LP, 20 ms log cutoff, K=16 vs K=1: 250->4k R0 1.03x (vs static 1.03x info), 4k->250 R0 1.00x (vs static 1.00x info), 20->20k R0 1.09x (vs static 2.59x info, NC smoothing 0 18.3x), 20k->20 R0 1.03x (vs static 1.44x info), 250->4k R100 1.02x (vs static 2.33x info), 4k->250 R100 1.00x (vs static 1.00x info), 20->20k R100 1.09x (vs static 7.86x info, NC smoothing 0 6.6x info), 20k->20 R100 1.00x (vs static 1.00x info)
-PASS H20 qual01-sweep: 44.1k A (processBlock): 705600 smp / 170 blk: non-finite 0, >=1e3 0 (peak 5.81), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 20 ms (info); 44.1k B (engine, FTZ off): 705600 smp / 173 blk: non-finite 0, >=1e3 0 (peak 2.31), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 17 ms (info); 44.1k C (NaN/+inf/-inf x 145 float params): non-finite 0, restored vs fresh bit-identical, scrubs 0; 48.0k A (processBlock): 768000 smp / 190 blk: non-finite 0, >=1e3 0 (peak 1.92), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 23 ms (info); 48.0k B (engine, FTZ off): 768000 smp / 193 blk: non-finite 0, >=1e3 0 (peak 2.26), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 20 ms (info); 48.0k C (NaN/+inf/-inf x 145 float params): non-finite 0, restored vs fresh bit-identical, scrubs 0; 96.0k A (processBlock): 1536000 smp / 372 blk: non-finite 0, >=1e3 0 (peak 2.06), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 50 ms (info); 96.0k B (engine, FTZ off): 1536000 smp / 357 blk: non-finite 0, >=1e3 0 (peak 2.50), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 48 ms (info); 96.0k C (NaN/+inf/-inf x 145 float params): non-finite 0, restored vs fresh bit-identical, scrubs 0
-TALLY 27 pass, 0 fail, 0 warn (27 rows)
-rh exit 0 (non-wall lines identical to execute gates/render-harness.txt)
+PASS H20 qual01-sweep: 44.1k A (processBlock): 705600 smp / 170 blk: non-finite 0, >=1e3 0 (peak 5.81), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 20 ms (info); 44.1k B (engine, FTZ off): 705600 smp / 173 blk: non-finite 0, >=1e3 0 (peak 2.31), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 17 ms (info); 44.1k C (NaN/+inf/-inf x 145 float params): non-finite 0, restored vs fresh bit-identical, scrubs 0; 48.0k A (processBlock): 768000 smp / 190 blk: non-finite 0, >=1e3 0 (peak 1.92), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 21 ms (info); 48.0k B (engine, FTZ off): 768000 smp / 193 blk: non-finite 0, >=1e3 0 (peak 2.26), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 19 ms (info); 48.0k C (NaN/+inf/-inf x 145 float params): non-finite 0, restored vs fresh bit-identical, scrubs 0; 96.0k A (processBlock): 1536000 smp / 372 blk: non-finite 0, >=1e3 0 (peak 2.06), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 47 ms (info); 96.0k B (engine, FTZ off): 1536000 smp / 357 blk: non-finite 0, >=1e3 0 (peak 2.50), subnormal out 0, SVF state bad/subnormal 0/0, scrubs 0, wall 44 ms (info); 96.0k C (NaN/+inf/-inf x 145 float params): non-finite 0, restored vs fresh bit-identical, scrubs 0
+PASS H21 alloc-swaps: arm A (single thread, 400 x 512 blk): 0 alloc(s), 200 swaps (sync / reset / state), liveness 1; arm B (threaded): 0 alloc(s), 200 swaps (sync / async + drain), liveness 1; non-finite 0
+PASS H22 rt-paced-load: 48 k / 128 (period 2666.7 us): A control: mean 19.4 us, p99 36.1 us, max 48.6 us, overruns 0 / 3750 blk; B load: mean 21.2 us, p99 37.2 us, max 62.6 us, overruns 0 / 3750 blk, publish at 2.085 s (latency 85.3 ms); pad-5 hit non-silent, L != R; C injected: overruns 1
+PASS H23 lifetime-uaf: A: 3750 blk, 369 publishes, poisoned 0, scrub delta 0, max live idle 18 (1459 samples), end live 16 / distinct 16, parked 273 / adopted - live 273, max retired running 4 (info); NC (immediate reaper): poisoned 261 over 1125 blk; S: live at idle start 64, max over 10 rounds 64, after 64, after resume 16
+PASS H24 ordering: (a) A then B: pad 2 = B bit-equal, publish +1, dropped +1; NC A alone: publish +1, pad = A; (b) restore over a pending load: pad 5 factory lowfloortom, dropped +1; (c) A then junk: dropped +1, pad 7 kept, lastError 'unsupported'
+PASS H25 formats: accepted 42/42 (file + bytes, embed format checked); fold L 0.3749999 R 0.4999999; cap 13 s: truncated true, embed 529200 frames, last 0.000e+00; rejected 8/8 (NC basic decodes: Ogg, CAF/LPCM, M4A/AAC); onCommitFile 45 -> pad 9 ok, 35/52 ignored
+PASS H26 stereo: Tune 0 R exactly 0 / L -6.00 dB; Tune +3 R exactly 0 / L -6.00 dB; Reverse R exactly 0 / L -6.00 dB; LP 2k R50 R exactly 0 / L -4.44 dB; (e) Pan -100 on R-only: L == R == 0; (f) 44.1k->48k L 1000.000 Hz (0.0000 %), R 1500.000 Hz (0.0000 %)
+PASS H27 dedupe: 8 x one file: 8/8 pointer-equal, build +1, live 9 == distinct 9, Sample children 1; restore: 8/8 pointer-equal, build +1; re-drop pad 8 == restored, build +0; NC pad 9 distinct, build +1
+PASS H28 preprepare-restore: pre-prepare: Ready 16/16, null 16/16, rebuild 0, build 0; prepare: rebuild +1, build 15; hits 4/4 bit-identical, first block non-silent
+TALLY 35 pass, 0 fail, 0 warn (35 rows)
+rh exit 0 (27 regression rows identical to execute; H21-H28 differ only in timing fields: H22 bench us, H23 NC poisoned 261 vs 262, idle-sample count 1459 vs 1462)
 PASS P0 param-contract
 PASS P1 roundtrip-exact
 PASS P2a ui-and-pads
@@ -38,9 +46,20 @@ PASS P3 two-reopen
 PASS P4 hostile-blobs
 PASS P5 shell-identity
 PASS P6 render-sanity
-TALLY 8/8 probes passed
-sc exit 0
-installed == build: diff -rq clean (VST3 + component, -dev only, no unsuffixed variant)
-pluginval L10 VST3: SUCCESS (process wall 16.55 s incl. launch)
-pluginval L10 AU: SUCCESS (process wall 16.82 s incl. launch)
+PASS P7 restore-exact
+INFO P8 (a) 8 pads one file: 1 Sample child, overhead 9921 bytes
+INFO P8 (b) factory-only state 9870 bytes
+INFO P8 (c) worst case 16 x 12 s 48 k 24-bit stereo dense: 48.79 MB, overhead 11074 bytes
+PASS P8 state-size
+INFO P9 get median 4.09 ms; set (96 k) runs 419.9, 420.1, 419.8 ms, median 419.9 ms, workers 4; typical kit set median 9.9 ms; 44.1 -> 96 k prepare 410.7 ms; worst-case pool RAM at 96 k 246.1 MB
+PASS P9 state-timing
+PASS P10 missing
+PASS P11 missing-roundtrip
+TALLY 13/13 probes passed
+sc exit 0 (P0-P11 identical bar P9 wall times: set 96k 419.9/420.1 ms)
+ASan H23a: exit 0, 0 reports; H23a-nc: exit 134, heap-use-after-free reported (detector live)
+pluginval L10 VST3 (in-process, --skip-gui-tests): SUCCESS, 1 s
+pluginval L10 AU: SUCCESS, 1 s
 auval: AU VALIDATION SUCCEEDED.
+check-i18n: ALL CHECKS PASS (50 plugins)
+installed == build: diff -rq clean (-dev only, no unsuffixed variant)

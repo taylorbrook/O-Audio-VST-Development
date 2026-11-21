@@ -23,8 +23,8 @@ lastUpdated: 2026-11-19
 | FUNC-02 | User sample loading per pad (drag-and-drop + file chooser) | must | pending | stage-3 |
 | FUNC-03 | Synthesized factory kit loaded on instantiation (embedded binary data) | must | complete | stage-2 |
 | FUNC-04 | One-shot playback; note-off ignored | must | complete | stage-2 |
-| FUNC-05 | Pad samples + settings persist in plugin state and restore on reopen | must | pending | stage-2 |
-| FUNC-06 | Restore with absent/corrupt embedded sample data and no original file marks the pad Missing (silent, no crash) | must | pending | stage-2 |
+| FUNC-05 | Pad samples + settings persist in plugin state and restore on reopen | must | complete | stage-2 |
+| FUNC-06 | Restore with absent/corrupt embedded sample data and no original file marks the pad Missing (silent, no crash) | must | complete | stage-2 |
 | FUNC-07 | Choke groups (Off / 1–4) | should | complete | stage-2 |
 
 ### DSP (DSP)
@@ -52,8 +52,8 @@ lastUpdated: 2026-11-19
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| PERF-01 | Real-time safe audio processing (no allocations/locks in processBlock) | must | pending | stage-2 |
-| PERF-02 | Sample decode + resample runs off the audio thread; atomic buffer swap | must | pending | stage-2 |
+| PERF-01 | Real-time safe audio processing (no allocations/locks in processBlock) | must | complete | stage-2 |
+| PERF-02 | Sample decode + resample runs off the audio thread; atomic buffer swap | must | complete | stage-2 |
 
 ### Compatibility (COMPAT)
 
@@ -88,11 +88,11 @@ lastUpdated: 2026-11-19
 - [x] A short note-off does not truncate the sample
 
 ### FUNC-05: State persistence
-- [ ] Save/reopen in the DAW restores every pad's sample and all params
+- [x] Save/reopen in the DAW restores every pad's sample and all params
 
 ### FUNC-06: Missing file
-- [ ] Restoring a state whose embedded sample data is absent or corrupt *and* whose original path is gone shows the pad as Missing; audio stays silent and safe (harness: strip the `Sample` child and point `origPath` at a nonexistent file)
-- [ ] Restoring with a moved user file whose embedded data is intact still plays from the embedded copy
+- [x] Restoring a state whose embedded sample data is absent or corrupt *and* whose original path is gone shows the pad as Missing; audio stays silent and safe (harness: strip the `Sample` child and point `origPath` at a nonexistent file)
+- [x] Restoring with a moved user file whose embedded data is intact still plays from the embedded copy
 
 ### DSP-01: Start offset
 - [x] Start 50% begins playback at the sample's midpoint (render-harness check)
@@ -110,10 +110,10 @@ lastUpdated: 2026-11-19
 - [x] Pan hard-left produces silence on the right channel
 
 ### PERF-01: Real-time safety
-- [ ] Alloc gate on processBlock reports zero allocations during triggers, loads, and chokes
+- [x] Alloc gate on processBlock reports zero allocations during triggers, loads, and chokes
 
 ### PERF-02: Off-thread loading
-- [ ] Loading a large file during playback causes no dropouts
+- [x] Loading a large file during playback causes no dropouts
 
 ### UI-01: Pad grid
 - [ ] Each pad shows its sample name and note number; incoming MIDI flashes the matching pad
