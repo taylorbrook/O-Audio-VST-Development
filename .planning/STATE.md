@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-03-PLAN.md
-last_updated: "2026-11-21T03:03:03.632Z"
+stopped_at: Completed 31-04-PLAN.md
+last_updated: "2026-11-21T03:17:19.074Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: a6369e1175931e21083525d6cbf4bbc171716104
+state_head: d79a5633ec7c448c0a59f2e2dbd904faf285bc4c
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 70
+  completed_plans: 71
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 5 of 17
+Plan: 6 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -170,6 +170,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P01b | 17min | 2 tasks | 1 files |
 | Phase 31 P02 | 7min | 3 tasks | 2 files |
 | Phase 31 P03 | 7min | 3 tasks | 2 files |
+| Phase 31 P04 | 11min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -366,6 +367,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-02: no shipped gate covers crossover-sum flatness or the phase-match chain; 0.014 dB is the 1.3.0 CHANGELOG harness
 - [Phase 31]: 31-03: DSP-01b plugins O-Comp and O-MultiBandCompressor; compressor-unit gets a module As Built row (shares O-Comp's detector design, no key input) per D-10
 - [Phase 31]: 31-03: both one-pole coefficient forms stated as pseudocode with a = 1 - c; level-domain vs gain-domain smoothing assigned per plugin in As Built
+- [Phase 31]: 31-04: DSP-01c doc research/mid-side-processing.md covers eight plugins (O-Bowed, O-Contrabass, O-Detune, O-Gain, O-MultiBandCompressor, O-Prism, O-Strata, O-Wind); eight candidates dropped
+- [Phase 31]: 31-04: D-06 finding - suite ships two M/S laws (0.5 in six plugins, 1/sqrt2 in two); every pair matched (unity round trip); matters only for O-MultiBandCompressor thresholds (+3.01 dB centred in mid) and O-Gain's exposed Encode; reported for /improve, not fixed
+- [Phase 31]: 31-04: O-Detune (width-loop skip gate) and O-Contrabass / O-Wind (allpass decorrelator notches the fold-down at 800 Hz) are shipped differently; suspected O-Detune width latch recorded in table G
 
 ### Pending Todos
 
@@ -478,8 +482,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T03:03:03.339Z
-Stopped at: Completed 31-03-PLAN.md
+Last session: 2026-11-21T03:17:18.783Z
+Stopped at: Completed 31-04-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
