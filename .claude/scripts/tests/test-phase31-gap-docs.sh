@@ -1076,6 +1076,44 @@ neg = [
 for name, mut, chk, expect in neg:
     run_neg(name, BASE, mut, chk, expect)
 
+# Remaining predicates: frontmatter, section and table presence, row widths.
+neg_rest = [
+    ("A1 frontmatter removed", lambda t: re.sub(r"\A---\n.*?\n---\n", "", t, count=1, flags=re.S), A1chk,
+     "frontmatter missing or not YAML"),
+    ("A2 Sources heading renamed", lambda t: re.sub(r"(?m)^## Sources[ \t]*$", "## Source list", t, count=1), A2chk,
+     "no Sources section"),
+    ("A2 Sources table header renamed", lambda t: t.replace(SRC_HEADER, "| File | Role |", 1), A2chk, "Sources has no "),
+    ("A2 Sources row with one cell", lambda t: insert_row(t, SRC_HEADER, "| only |"), A2chk, "Sources row has 1 cell(s)"),
+    ("A2 Sources repo-role row with two backticked paths",
+     lambda t: insert_row(t, SRC_HEADER, "| `PLUGINS.md` and `README.md` | shipped code |"), A2chk,
+     "needs exactly one backticked path"),
+    ("A2 As Built heading renamed", lambda t: re.sub(r"(?m)^## As Built[ \t]*$", "## As Shipped", t, count=1), A2chk,
+     "no As Built section"),
+    ("A2 As Built table header changed",
+     lambda t: t.replace(AB_HEADER, AB_HEADER.replace("| Open items |", "| Notes |"), 1), A2chk,
+     "lacks the Phase 29 table header"),
+    ("A2 As Built row with two cells", lambda t: insert_row(t, AB_HEADER, "| X | shipped |"), A2chk, "As Built row has 2 cell(s)"),
+    ("A3 Key numbers heading renamed", lambda t: re.sub(r"(?m)^## Key numbers[ \t]*$", "## Numbers", t, count=1), A3chk,
+     "no Key numbers section"),
+    ("A3 Key numbers header changed", lambda t: t.replace(KN_HEADER, KN_HEADER.replace("| Kind |", "| Type |"), 1), A3chk,
+     "Key numbers lacks the header"),
+    ("A3 Key numbers row with two cells", lambda t: insert_row(t, KN_HEADER, "| a | b |"), A3chk, "Key numbers row has 2 cells"),
+]
+for name, mut, chk, expect in neg_rest:
+    run_neg(name, BASE, mut, chk, expect)
+
+# A2 missing manifest row: a PLUGINS.md name with no versions row, listed in plugins and given an As Built row.
+NOVER = next((n for n in PLUGIN_NAMES if n not in VERSIONS), None)
+if NOVER is None:
+    fails += 1
+    print("FAIL NEGCTL A2 missing manifest row precondition: every PLUGINS.md name has a versions row")
+else:
+    run_neg("A2 plugin with no manifest versions row (" + NOVER + ")", BASE,
+            lambda t: insert_row(mutate_fm(t, _add_plugin(NOVER)), AB_HEADER,
+                                 "| %s | shipped | 1.0.0 (installed, not published; newest tag none) | none "
+                                 "| `PLUGINS.md` (grep `O-`) | none |" % NOVER), A2chk,
+            "no manifest versions row for " + NOVER)
+
 # A2 published direction (PD-12): a manifest-published plugin's Shipped cell must say published.
 PUB_REQ, PUB_NAME = next(((r, n) for r in BY_REQ for n in SYN_PLUGINS.get(r, SYN_DEFAULT_PLUGINS)
                           if VERSIONS.get(n, ("", "", ""))[2] == "yes"), (None, None))
