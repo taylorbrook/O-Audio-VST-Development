@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-14-PLAN.md
-last_updated: "2026-11-21T13:29:23.559Z"
+stopped_at: Completed 31-15-PLAN.md
+last_updated: "2026-11-21T13:57:38.181Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: fcabbd35ec25e64fe2b181f07e454fa83e0e55d6
+state_head: f5695082ce88ebed26435c7e5081b05f0c008f3b
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 81
+  completed_plans: 82
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 16 of 17
+Plan: 17 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -181,6 +181,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P12 | 35 min | 2 tasks | 1 files |
 | Phase 31 P13 | 30min | 2 tasks | 1 files |
 | Phase 31 P14 | ~30min | 3 tasks | 2 files |
+| Phase 31 P15 | 16min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -411,6 +412,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-13: beatmaker step placement = stateless half-sample-shifted window aligned to ppq 0; humanize late-only [0,+30 ms] with fixed per-voice seeds and a 64-entry carry-over queue
 - [Phase 31]: 31-14: DSP-05 plugins = [O-MicrotonalSampler, O-simpleBeatmaker, O-simpleSampler]; float-precision threshold 2^23 samples (174.8 s at 48 kHz), not 2^24
 - [Phase 31]: 31-14: swing documented as not applied at the pin (hidden inert parameter); second Alternative not built is memory-mapped reading, since the single-sample voice ships a stretch mode
+- [Phase 31]: DSP-06 plugins = 21 (16 stock-class, 4 juce::MPESynthesiser, O-GranulatorInstrument); the steal-allocation trap is one sentence naming both the stock class and juce::MPESynthesiser, linked to rt-stock-synthesiser; Open items link the anchor, never open/fixed
+- [Phase 31]: Cap subclasses (O-Bassoon default cap 8, O-MicrotonalSampler) call the stock steal search with idle voices present: cap <= 14 does not hold, cap 15 steals the lowest held note (derived, code-read plus policy simulation, not measured)
+- [Phase 31]: O-Bowed and O-Reed keep juce::MPESynthesiser stealing off, so notes past the pool are dropped (corrects the 31-11 carry-forward for O-Bowed)
 
 ### Pending Todos
 
@@ -523,8 +527,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T13:29:23.251Z
-Stopped at: Completed 31-14-PLAN.md
+Last session: 2026-11-21T13:57:37.837Z
+Stopped at: Completed 31-15-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
