@@ -69,7 +69,7 @@ Each promoted doc is distilled (plugin-agnostic), carries `promoted_from: <path>
 - [ ] **DSP-04**: Additive synthesis.
 - [ ] **DSP-05**: Sampler / beatmaker design (streaming, round-robin, velocity layers, crossfades).
 - [ ] **DSP-06**: Voice allocation and RT-safe voice stealing (WtSynthesiser port, MPE vs stock Synthesiser).
-- [ ] **DSP-07**: Metering ballistics and true-peak (vu-meter module).
+- [x] **DSP-07**: Metering ballistics and true-peak (vu-meter module).
 - [ ] **DSP-08**: Analog EQ modelling (O-AnalogEQ, analog-eq-unit module).
 - [ ] **DSP-09**: Karplus-Strong / simple physical-model synthesis (O-simplePhysicalModelSynth).
 
@@ -158,7 +158,7 @@ Deferred — tracked, not in this roadmap.
 | DSP-04 | Phase 31 | Pending |
 | DSP-05 | Phase 31 | Pending |
 | DSP-06 | Phase 31 | Pending |
-| DSP-07 | Phase 31 | Pending |
+| DSP-07 | Phase 31 | Complete |
 | DSP-08 | Phase 31 | Pending |
 | DSP-09 | Phase 31 | Pending |
 | INFRA-01 | Phase 32 | Pending |

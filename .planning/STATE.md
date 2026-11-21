@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 31
 current_phase_name: DSP Technique Gap Docs
 status: executing
-stopped_at: Completed 31-04-PLAN.md
-last_updated: "2026-11-21T03:17:19.074Z"
+stopped_at: Completed 31-05-PLAN.md
+last_updated: "2026-11-21T03:33:32.694Z"
 last_activity: 2026-11-20
 last_activity_desc: Phase 31 execution started
-state_head: d79a5633ec7c448c0a59f2e2dbd904faf285bc4c
+state_head: b3dd333d0f0eb1eb5cf20daaa6bcd2cbef32539c
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 83
-  completed_plans: 71
+  completed_plans: 72
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 31 (DSP Technique Gap Docs) — EXECUTING
-Plan: 6 of 17
+Plan: 7 of 17
 Status: Ready to execute
 Last activity: 2026-11-20 — Phase 31 execution started
 
@@ -171,6 +171,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P02 | 7min | 3 tasks | 2 files |
 | Phase 31 P03 | 7min | 3 tasks | 2 files |
 | Phase 31 P04 | 11min | 3 tasks | 1 files |
+| Phase 31 P05 | 30min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -370,6 +371,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-04: DSP-01c doc research/mid-side-processing.md covers eight plugins (O-Bowed, O-Contrabass, O-Detune, O-Gain, O-MultiBandCompressor, O-Prism, O-Strata, O-Wind); eight candidates dropped
 - [Phase 31]: 31-04: D-06 finding - suite ships two M/S laws (0.5 in six plugins, 1/sqrt2 in two); every pair matched (unity round trip); matters only for O-MultiBandCompressor thresholds (+3.01 dB centred in mid) and O-Gain's exposed Encode; reported for /improve, not fixed
 - [Phase 31]: 31-04: O-Detune (width-loop skip gate) and O-Contrabass / O-Wind (allpass decorrelator notches the fold-down at 800 Hz) are shipped differently; suspected O-Detune width latch recorded in table G
+- [Phase 31]: 31-05: DSP-07 plugins = the manifest's seven verified (O-Gain included); LUFS described as built per lead correction 11; Alternatives not built = true-peak, live EBU Mode readouts, second-order VU needle
+- [Phase 31]: 31-05: JUCE BallisticsFilter time T is a time constant of T/2pi; O-Gain's 300 ms VU reaches 99% in ~187 ms, so no plugin matches the VU 300 ms rise (shipped differently)
+- [Phase 31]: 31-05: vu-meter module As Built row is not built (no plugin CMakeLists links it at PIN; used_by stale)
 
 ### Pending Todos
 
@@ -482,8 +486,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T03:17:18.783Z
-Stopped at: Completed 31-04-PLAN.md
+Last session: 2026-11-21T03:33:32.346Z
+Stopped at: Completed 31-05-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
