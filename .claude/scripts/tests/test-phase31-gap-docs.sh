@@ -28,15 +28,20 @@
 #      included) name no PLUGINS.md plugin, no plugins/ path, no decision id, no version triple other than
 #      the JUCE pin.
 #   A5 externals (D-11, PD-10): every non-fence line with a URL carries "fetched <yyyy-mm-dd>" or
-#      [UNVERIFIED]; the count of external Sources rows is between the doc's minimum and 3.
+#      [UNVERIFIED]; the count of external Sources rows is between the doc's minimum and 3; every URL on a
+#      non-fence line is one of the Sources external rows' URLs ("body URL not in Sources", WR-05).
 #   A6 required citations (PD-11, SC3): each of the doc's required tokens occurs in the doc.
 #   A7 commit scope (D-27, D-28): no `<type>(31[-NN[b]]):` commit in PIN..HEAD (files listed with
 #      git show --name-only --no-renames) touches plugins/, modules/, agent memory, the compaction
 #      snapshot, state.json, the paper or a gate-report.json, or any research/*.md other than the eleven;
 #      full mode also needs, for each doc on disk, one such commit whose file list is exactly that doc.
+#      Both modes: `git log PIN..HEAD` must exit 0, and 0 phase commits while any of the eleven docs exists
+#      on disk is a FAIL (WR-06).
 #   Controls: POSCTL proves one synthetic stamped doc per profile (base, alt, module) passes A1-A6; one
-#   NEGCTL per predicate proves each predicate can fail (a mutation counts only when it adds a problem the
-#   base did not have; a mutation that leaves the text unchanged is itself a FAIL). The A7 extraction is
+#   NEGCTL per predicate proves each predicate can fail: a control passes only when the mutation adds a
+#   problem new to it (doc line numbers normalised) that contains the control's expected substring; a
+#   mutation that leaves the text unchanged is itself a FAIL. The companion sweep
+#   test-phase31-gap-docs-mutations.sh neutralises each predicate in turn and proves every one is killed. The A7 extraction is
 #   exercised on a real rename commit in a temp repo (WR-06); the Sources resolution control uses a path
 #   that exists at HEAD and on disk but not at PIN and asserts that precondition first (WR-02, WR-03).
 #
@@ -77,15 +82,22 @@ def case(name, probs):
         print("PASS " + name)
 
 
-def negctl(name, base_probs, mut_probs):
-    """Detected = the mutated copy has a problem the base did not have."""
+def norm_problem(p):
+    """Doc line numbers removed, so a problem shifted by a mutation is not counted as new (IN-04)."""
+    return re.sub(r"doc line \d+", "doc line N", p)
+
+
+def negctl(name, base_probs, mut_probs, expect):
+    """Detected = the mutated copy has a problem, new to it after line-number normalisation, containing expect."""
     global fails
-    new = [p for p in mut_probs if p not in base_probs]
-    if new:
+    base_n = {norm_problem(p) for p in base_probs}
+    new = [p for p in mut_probs if norm_problem(p) not in base_n]
+    if any(expect in p for p in new):
         print("PASS NEGCTL " + name)
     else:
         fails += 1
-        print("FAIL NEGCTL " + name + "  mutation not detected: check is vacuous")
+        print("FAIL NEGCTL " + name + "  expected a new problem containing " + repr(expect) + "; new problems: "
+              + str(new)[:300])
 
 
 def not_applied(name):
@@ -190,6 +202,7 @@ LINECITE_RE = re.compile(r"[\w./-]+\.[A-Za-z][A-Za-z0-9]{0,5}(?::L?\d+\b|#L\d+\b
 PHASE_SUBJ_RE = re.compile(r"^\w+\(31(-\d{2}b?)?\):")
 URL_RE = re.compile(r"https?://")
 FETCH_RE = re.compile(r"fetched \d{4}-\d{2}-\d{2}")
+BODY_URL_RE = re.compile(r"https?://[^\s)\]>|]+")
 
 # ---------------------------------------------------------------- CLI
 mode_doc = None
@@ -565,6 +578,12 @@ def a5(text, req):
     n = sum(1 for r in rows if len(r) > 1 and strip_paren(r[1]) == "external")
     if not (ext_min <= n <= 3):
         p.append("%d external Sources row(s), needs %d..3" % (n, ext_min))
+    # WR-05: every URL on a non-fence line must be one of the Sources external rows' URLs.
+    src_urls = {u.rstrip(".,;:") for r in rows if len(r) > 1 and strip_paren(r[1]) == "external"
+                for u in BODY_URL_RE.findall(r[0])}
+    body_urls = {u.rstrip(".,;:") for _, line in nonfence_lines(text) for u in BODY_URL_RE.findall(line)}
+    for url in sorted(body_urls - src_urls):
+        p.append("body URL not in Sources: " + url)
     return p
 
 
@@ -598,6 +617,16 @@ def a7(commits, docs_on_disk, full_mode):
     return p
 
 
+def a7_log(rc, err, n_phase, n_docs):
+    """WR-06: a failing git log, or 0 phase commits while any of the eleven docs exists, is a FAIL (both modes)."""
+    p = []
+    if rc != 0:
+        p.append("git log " + PIN + "..HEAD failed (exit %d): %s" % (rc, err.strip()[:300]))
+    elif n_docs > 0 and n_phase == 0:
+        p.append("0 phase commits while %d of the eleven docs exist on disk" % n_docs)
+    return p
+
+
 # ---------------------------------------------------------------- per-doc cases
 selected = [BY_FILE[mode_doc]] if mode_doc else DOCS
 texts = {}
@@ -628,11 +657,15 @@ else:
     case("A1u SC1 union", a1u([plugins_of(t) for t in texts.values()]))
 
 commits = []
-for line in git("log", "--format=%H%x09%s", PIN + "..HEAD").stdout.splitlines():
-    sha, _, subj = line.partition("\t")
-    if PHASE_SUBJ_RE.match(subj):
-        commits.append((sha, subj, commit_files(".", sha)))
+glog = git("log", "--format=%H%x09%s", PIN + "..HEAD")
+if glog.returncode == 0:
+    for line in glog.stdout.splitlines():
+        sha, _, subj = line.partition("\t")
+        if PHASE_SUBJ_RE.match(subj):
+            commits.append((sha, subj, commit_files(".", sha)))
 print("INFO A7 %d phase commit(s) in %s..HEAD" % (len(commits), PIN))
+n_docs_on_disk = sum(1 for d in ELEVEN if os.path.isfile(d))
+case("A7 git log and phase-commit presence", a7_log(glog.returncode, glog.stderr, len(commits), n_docs_on_disk))
 on_disk = [d for d in ELEVEN if os.path.isfile(d)] if full else []
 case("A7 commit scope", a7(commits, on_disk, full))
 if full:
@@ -704,7 +737,7 @@ def synthetic(req):
           "## How it was verified", "", "Gates are described, not re-run here.", ""]
     if profile in ("alt", "module"):
         L += ["## Alternatives not built", "",
-              "- **A steeper network.** It trades latency for slope (https://example.org/alt, fetched 2026-11-20).", ""]
+              "- **A steeper network.** It trades latency for slope (https://example.org/primary, fetched 2026-11-20).", ""]
     L += ["## Pitfalls", "", "A gain change without a ramp clicks."] + body_tokens + [""]
     k = 0
     while len(L) < 140:
@@ -751,14 +784,6 @@ else:
 SBASE = SYN[BREQ]
 
 
-def scratch(text):
-    """Round-trip a mutated copy through a temp file (never inside the repo)."""
-    q = os.path.join(tmpd, "negctl.md")
-    with open(q, "w", encoding="utf-8") as f:
-        f.write(text)
-    return read(q)
-
-
 def mutate_fm(text, fn):
     """Apply fn to the parsed frontmatter dict; return text unchanged when fn changes nothing."""
     m = re.match(r"---\n(.*?)\n---\n", text, re.S)
@@ -799,17 +824,18 @@ def _swap_type(fm):
     fm["type"] = "reference" if fm.get("type") == "algorithm" else "algorithm"
 
 
-def run_neg(name, base, mutate, check):
-    """Mutate base (fall back to the synthetic of the same req when the mutation does not apply) and require a new problem."""
-    m = scratch(mutate(base))
+def run_neg(name, base, mutate, check, expect):
+    """Mutate base (fall back to the synthetic of the same req when the mutation does not apply) and require a new
+    problem containing expect."""
+    m = mutate(base)
     b = base
     if m == base and base is not SBASE:
         b = SBASE
-        m = scratch(mutate(SBASE))
+        m = mutate(SBASE)
     if m == b:
         not_applied(name)
         return
-    negctl(name, check(b), check(m))
+    negctl(name, check(b), check(m), expect)
 
 
 # Stamp predicates are exercised with unstamped=False on a stamped base (WR-04).
@@ -817,26 +843,28 @@ STAMP_BASE = SBASE if any(p.startswith(("last_verified", "juce_version")) for p 
 A1chk = lambda t: a1(t, BREQ, BUNST)
 A1stamp = lambda t: a1(t, BREQ, False)
 neg_a1 = [
-    ("A1 plugins emptied", lambda t: mutate_fm(t, _set("plugins", [])), A1chk),
-    ("A1 O-Nope added to plugins", lambda t: mutate_fm(t, _add_plugin("O-Nope")), A1chk),
-    ("A1 status -> draft", lambda t: mutate_fm(t, _set("status", "draft")), A1chk),
-    ("A1 stages -> [3]", lambda t: mutate_fm(t, _set("stages", [3])), A1chk),
-    ("A1 agents -> [dsp]", lambda t: mutate_fm(t, _set("agents", ["dsp"])), A1chk),
-    ("A1 domain -> tooling", lambda t: mutate_fm(t, _set("domain", "tooling")), A1chk),
-    ("A1 type swapped", lambda t: mutate_fm(t, _swap_type), A1chk),
-    ("A1 promoted_from added", lambda t: mutate_fm(t, _set("promoted_from", "research/README.md@" + PIN)), A1chk),
+    ("A1 plugins emptied", lambda t: mutate_fm(t, _set("plugins", [])), A1chk, "plugins missing or empty"),
+    ("A1 O-Nope added to plugins", lambda t: mutate_fm(t, _add_plugin("O-Nope")), A1chk, "not a PLUGINS.md name: O-Nope"),
+    ("A1 status -> draft", lambda t: mutate_fm(t, _set("status", "draft")), A1chk, "status is not current"),
+    ("A1 stages -> [3]", lambda t: mutate_fm(t, _set("stages", [3])), A1chk, "stages is not [2]"),
+    ("A1 agents -> [dsp]", lambda t: mutate_fm(t, _set("agents", ["dsp"])), A1chk, "agents is not [dsp, research]"),
+    ("A1 domain -> tooling", lambda t: mutate_fm(t, _set("domain", "tooling")), A1chk, "domain is not dsp"),
+    ("A1 type swapped", lambda t: mutate_fm(t, _swap_type), A1chk, "type is not "),
+    ("A1 promoted_from added", lambda t: mutate_fm(t, _set("promoted_from", "research/README.md@" + PIN)), A1chk,
+     "promoted_from present"),
 ]
-for name, mut, chk in neg_a1:
-    run_neg(name, BASE, mut, chk)
-for name, mut in (("A1 juce_version -> \"8.0.14\"", lambda t: mutate_fm(t, _set("juce_version", "8.0.14"))),
-                  ("A1 last_verified removed", lambda t: mutate_fm(t, _del("last_verified")))):
-    m = scratch(mut(STAMP_BASE))
+for name, mut, chk, expect in neg_a1:
+    run_neg(name, BASE, mut, chk, expect)
+for name, mut, expect in (("A1 juce_version -> \"8.0.14\"", lambda t: mutate_fm(t, _set("juce_version", "8.0.14")),
+                           "juce_version missing or not"),
+                          ("A1 last_verified removed", lambda t: mutate_fm(t, _del("last_verified")), "last_verified missing")):
+    m = mut(STAMP_BASE)
     if m == STAMP_BASE:
         not_applied(name)
     else:
-        negctl(name, A1stamp(STAMP_BASE), A1stamp(m))
+        negctl(name, A1stamp(STAMP_BASE), A1stamp(m), expect)
 negctl("A1u synthetic union missing O-simpleBeatmaker", a1u([SC1]),
-       a1u([[n for n in SC1 if n != "O-simpleBeatmaker"]]))
+       a1u([[n for n in SC1 if n != "O-simpleBeatmaker"]]), "misses SC1 plugin O-simpleBeatmaker")
 
 
 # ---- table and section mutation helpers (all return the text unchanged when they find nothing to change)
@@ -945,6 +973,27 @@ def _four_externals(t):
     return t
 
 
+def shrink_sections(text):
+    """Every section kept; all but Sources, Module variant, Key numbers and As Built cut to one line (length control).
+    Returns text unchanged when the kept sections alone reach 150 lines, so run_neg falls back to the synthetic doc."""
+    m = re.match(r"---\n.*?\n---\n", text, re.S)
+    head = m.group(0) if m else ""
+    pre, secs = sections(text[len(head):])
+    keep = ("Sources", "Module variant", "Key numbers", "As Built")
+    out = head + "\n".join([pre] + ["## " + h + "\n" + (c if h in keep else "\nShortened for the length control.\n")
+                                     for h, c in secs])
+    return out if len(out.splitlines()) < 150 else text
+
+
+def pad_pitfalls(text):
+    """Filler lines right after the Pitfalls heading until the doc has 610 lines (length control)."""
+    n = 610 - len(text.splitlines())
+    m = re.search(r"(?m)^## Pitfalls[ \t]*$", text)
+    if not m or n <= 0:
+        return text
+    return text[:m.end()] + "\n" + "\n".join(["Filler line for the length control."] * n) + text[m.end():]
+
+
 HEAD_NOT_PIN = ".claude/scripts/tests/test-phase31-gap-docs.sh"
 A2chk = lambda t: a2(t, BREQ, False)[0]
 A3chk = a3
@@ -952,47 +1001,96 @@ A4chk = lambda t: a4(t, BREQ)
 A5chk = lambda t: a5(t, BREQ)
 neg = [
     # A2 shape
-    ("A2 doc truncated to 100 lines", lambda t: "\n".join(t.split("\n")[:100]) + "\n", A2chk),
-    ("A2 '## Extra' appended after As Built", lambda t: t.rstrip("\n") + "\n\n## Extra\n\nMore.\n", A2chk),
-    ("A2 '## Problem' moved above Sources", move_problem_above_sources, A2chk),
-    ("A2 a Sources Role 'notes'", lambda t: insert_row(t, SRC_HEADER, "| `PLUGINS.md` | notes |"), A2chk),
+    ("A2 length below 150 with every section kept", shrink_sections, A2chk, "outside 150-600"),
+    ("A2 length above 600 with every section kept", pad_pitfalls, A2chk, "outside 150-600"),
+    ("A2 '## Extra' appended after As Built", lambda t: t.rstrip("\n") + "\n\n## Extra\n\nMore.\n", A2chk, "## sequence"),
+    ("A2 '## Problem' moved above Sources", move_problem_above_sources, A2chk, "## sequence"),
+    ("A2 a Sources Role 'notes'", lambda t: insert_row(t, SRC_HEADER, "| `PLUGINS.md` | notes |"), A2chk,
+     "not in the PD-2 vocabulary: notes"),
     ("A2 a memory Sources row without backticks",
-     lambda t: insert_row(t, SRC_HEADER, "| (memory: pattern_gate_stimulus_below_threshold_is_vacuous) | memory slug |"), A2chk),
-    ("A2 the 'All paths read' line removed", lambda t: t.replace("All paths read at `%s`.\n" % PIN, "", 1), A2chk),
+     lambda t: insert_row(t, SRC_HEADER, "| (memory: pattern_gate_stimulus_below_threshold_is_vacuous) | memory slug |"), A2chk,
+     "memory row is not exactly"),
+    ("A2 external Sources row without a fetch date",
+     lambda t: insert_row(t, SRC_HEADER, "| Example Author, Undated source (https://example.org/undated) | external |"), A2chk,
+     "external row has neither a fetch date nor [UNVERIFIED]"),
+    ("A2 JUCE Sources row without a modules/juce_ path",
+     lambda t: insert_row(t, SRC_HEADER, "| juce_IIRFilter.h without a path | JUCE 8.0.15 source |"), A2chk,
+     "JUCE row has no backticked modules/juce_ path"),
+    ("A2 the 'All paths read' line removed", lambda t: t.replace("All paths read at `%s`.\n" % PIN, "", 1), A2chk,
+     "lacks the line: All paths read at"),
     ("A2 wrong sha in the Verified line",
-     lambda t: re.sub(r"(?m)^(Verified \d{4}-\d{2}-\d{2} at `)[0-9a-f]{12}(`\.)$", r"\g<1>0000000000ff\g<2>", t, count=1), A2chk),
-    ("A2 an As Built Status cell 'done'", lambda t: mutate_row(t, AB_HEADER, lambda c: len(c) >= 2, _set_cell(1, "done")), A2chk),
+     lambda t: re.sub(r"(?m)^(Verified \d{4}-\d{2}-\d{2} at `)[0-9a-f]{12}(`\.)$", r"\g<1>0000000000ff\g<2>", t, count=1), A2chk,
+     "As Built first line is not"),
+    ("A2 an As Built Status cell 'done'", lambda t: mutate_row(t, AB_HEADER, lambda c: len(c) >= 2, _set_cell(1, "done")), A2chk,
+     "Status cell invalid: done"),
+    ("A2 As Built Subject with neither a plugin name nor a modules/ path",
+     lambda t: insert_row(t, AB_HEADER, "| Example subject | shipped | 1.0.0 | none | `PLUGINS.md` (grep `O-`) | none |"), A2chk,
+     "Subject starts with neither"),
     ("A2 an As Built row for a plugin not in plugins",
      lambda t: insert_row(t, AB_HEADER, "| %s | shipped | %s | none | `PLUGINS.md` (grep `O-`) | none |"
-                          % (_other_plugin(t), shipped_cell(_other_plugin(t)))), A2chk),
-    ("A2 a plugins entry with no As Built row", lambda t: mutate_fm(t, _add_plugin(_other_plugin(t))), A2chk),
+                          % (_other_plugin(t), shipped_cell(_other_plugin(t)))), A2chk, "but plugins does not list it"),
+    ("A2 a plugins entry with no As Built row", lambda t: mutate_fm(t, _add_plugin(_other_plugin(t))), A2chk, "has no As Built row"),
     ("A2 a Shipped version changed to 0.0.1",
-     lambda t: mutate_row(t, AB_HEADER, _is_plugin_row, lambda c: c[:2] + [SEMVER_RE.sub("0.0.1", c[2], count=1)] + c[3:]), A2chk),
+     lambda t: mutate_row(t, AB_HEADER, _is_plugin_row, lambda c: c[:2] + [SEMVER_RE.sub("0.0.1", c[2], count=1)] + c[3:]), A2chk,
+     "lacks the version at PIN"),
     ("A2 'installed, not published' swapped for 'published' on an unpublished plugin",
      lambda t: mutate_row(t, AB_HEADER, lambda c: _is_plugin_row(c) and "installed, not published" in c[2],
-                          lambda c: c[:2] + [c[2].replace("installed, not published", "published")] + c[3:]), A2chk),
-    ("A2 Foo.h:120 line citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h:120 for the loop."), A2chk),
-    ("A2 Foo.h#L120 line citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h#L120 for the loop."), A2chk),
-    ("A2 Foo.h line 120 citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h line 120 for the loop."), A2chk),
+                          lambda c: c[:2] + [c[2].replace("installed, not published", "published")] + c[3:]), A2chk,
+     "must say installed, not published"),
+    ("A2 Foo.h:120 line citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h:120 for the loop."), A2chk,
+     "Foo.h:120"),
+    ("A2 Foo.h#L120 line citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h#L120 for the loop."), A2chk,
+     "Foo.h#L120"),
+    ("A2 Foo.h line 120 citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h line 120 for the loop."), A2chk,
+     "Foo.h line 120"),
+    ("A2 Foo.h, line 120 citation inserted", lambda t: into_section(t, "Algorithm", "See Foo.h, line 120 for the loop."), A2chk,
+     "Foo.h, line 120"),
+    ("A2 (l. 120) citation inserted", lambda t: into_section(t, "Algorithm", "See the loop (l. 120) for the ramp."), A2chk,
+     "(l. 120"),
     # A3 key numbers
-    ("A3 one Kind -> target", lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(4, "target")), A3chk),
-    ("A3 rows cut to 3", lambda t: keep_rows(t, KN_HEADER, 3), A3chk),
-    ("A3 one Source emptied", lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(3, "")), A3chk),
+    ("A3 one Kind -> target", lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(4, "target")), A3chk,
+     "Kind invalid: target"),
+    ("A3 rows cut to 3", lambda t: keep_rows(t, KN_HEADER, 3), A3chk, "needs >= 4"),
+    ("A3 one Source emptied", lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(3, "")), A3chk, "empty Source"),
     ("A3 a URL in a Source cell",
-     lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(3, "https://example.org/x (fetched 2026-11-20)")), A3chk),
+     lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(3, "https://example.org/x (fetched 2026-11-20)")), A3chk,
+     "Source is a URL or external"),
+    ("A3 Source cell holds the word external and no URL",
+     lambda t: mutate_row(t, KN_HEADER, lambda c: len(c) >= 5, _set_cell(3, "an external paper")), A3chk,
+     "Source is a URL or external"),
     # A4 body hygiene
-    ("A4 O-Comp inserted into Algorithm", lambda t: into_section(t, "Algorithm", "As in O-Comp."), A4chk),
-    ("A4 D-12 inserted into Problem", lambda t: into_section(t, "Problem", "Per D-12 this holds."), A4chk),
-    ("A4 1.14.2 inserted into Problem", lambda t: into_section(t, "Problem", "Since 1.14.2 the network holds."), A4chk),
-    ("A4 plugins/O-Comp/Source/PluginProcessor.cpp inserted into Pitfalls",
-     lambda t: into_section(t, "Pitfalls", "See plugins/O-Comp/Source/PluginProcessor.cpp for the ramp."), A4chk),
+    ("A4 O-Comp inserted into Algorithm", lambda t: into_section(t, "Algorithm", "As in O-Comp."), A4chk, "plugin name in body: O-Comp"),
+    ("A4 D-12 inserted into Problem", lambda t: into_section(t, "Problem", "Per D-12 this holds."), A4chk, "decision id in body: D-12"),
+    ("A4 1.14.2 inserted into Problem", lambda t: into_section(t, "Problem", "Since 1.14.2 the network holds."), A4chk,
+     "version triple in body: 1.14.2"),
+    ("A4 plugins/X/y.h inserted into Pitfalls", lambda t: into_section(t, "Pitfalls", "See plugins/X/y.h for the ramp."), A4chk,
+     "plugins/ path in body"),
     # A5 externals
     ("A5 a URL line without a fetch date",
-     lambda t: into_section(t, "Algorithm", "See https://example.org/paper for the derivation."), A5chk),
-    ("A5 a fourth external Sources row", _four_externals, A5chk),
+     lambda t: into_section(t, "Algorithm", "See https://example.org/paper for the derivation."), A5chk, "URL without a fetch date"),
+    ("A5 a fourth external Sources row", _four_externals, A5chk, "external Sources row(s), needs"),
+    ("A5 body URL absent from Sources",
+     lambda t: into_section(t, "Algorithm", "See https://example.org/not-in-sources (fetched 2026-11-20) for the derivation."), A5chk,
+     "body URL not in Sources: https://example.org/not-in-sources"),
 ]
-for name, mut, chk in neg:
-    run_neg(name, BASE, mut, chk)
+for name, mut, chk, expect in neg:
+    run_neg(name, BASE, mut, chk, expect)
+
+# A2 published direction (PD-12): a manifest-published plugin's Shipped cell must say published.
+PUB_REQ, PUB_NAME = next(((r, n) for r in BY_REQ for n in SYN_PLUGINS.get(r, SYN_DEFAULT_PLUGINS)
+                          if VERSIONS.get(n, ("", "", ""))[2] == "yes"), (None, None))
+if PUB_REQ is None:
+    fails += 1
+    print("FAIL NEGCTL A2 published-direction precondition: no synthetic doc lists a manifest-published plugin")
+else:
+    pb = SYN[PUB_REQ]
+    pm = mutate_row(pb, AB_HEADER, lambda c: len(c) >= 3 and c[0] == PUB_NAME,
+                    lambda c: c[:2] + [c[2].replace("(published", "(not published")] + c[3:])
+    if pm == pb:
+        not_applied("A2 published plugin's Shipped cell says not published")
+    else:
+        negctl("A2 published plugin's Shipped cell says not published (" + PUB_NAME + ")", a2(pb, PUB_REQ, False)[0],
+               a2(pm, PUB_REQ, False)[0], "must say published (manifest: yes)")
 
 # A2 Sources resolution at PIN, not at HEAD or on disk (WR-02, WR-03): the precondition is asserted first.
 pre_ok = (os.path.exists(HEAD_NOT_PIN) and git("cat-file", "-e", "HEAD:" + HEAD_NOT_PIN).returncode == 0
@@ -1003,15 +1101,17 @@ if not pre_ok:
           + " must exist on disk and at HEAD and not at PIN")
 else:
     run_neg("A2 Sources row present at HEAD and on disk but absent at PIN (" + HEAD_NOT_PIN + ")", BASE,
-            lambda t: insert_row(t, SRC_HEADER, "| `" + HEAD_NOT_PIN + "` | shipped test |"), A2chk)
+            lambda t: insert_row(t, SRC_HEADER, "| `" + HEAD_NOT_PIN + "` | shipped test |"), A2chk,
+            "does not resolve at PIN: " + HEAD_NOT_PIN)
 
 # A5 minimum: every external row removed from a DSP-02-profile doc (DSP-02 needs at least one, PD-10).
 D2 = texts.get("DSP-02", SYN["DSP-02"])
-m = scratch(drop_rows(D2, SRC_HEADER, lambda c: len(c) > 1 and strip_paren(c[1]) == "external"))
+m = drop_rows(D2, SRC_HEADER, lambda c: len(c) > 1 and strip_paren(c[1]) == "external")
 if m == D2:
     not_applied("A5 every external row removed from a DSP-02-profile doc")
 else:
-    negctl("A5 every external row removed from a DSP-02-profile doc", a5(D2, "DSP-02"), a5(m, "DSP-02"))
+    negctl("A5 every external row removed from a DSP-02-profile doc", a5(D2, "DSP-02"), a5(m, "DSP-02"),
+           "external Sources row(s), needs")
 
 # A6: each required token of each doc removed is reported (one control per doc that has required tokens).
 for req, file, _, _, _, toks in DOCS:
@@ -1021,8 +1121,8 @@ for req, file, _, _, _, toks in DOCS:
     base6 = a6(b, req)
     missed = []
     for tok in toks:
-        mt = scratch(b.replace(tok, ""))
-        if mt == b or not [q for q in a6(mt, req) if q not in base6]:
+        mt = b.replace(tok, "")
+        if mt == b or ("required citation missing: " + tok) not in [q for q in a6(mt, req) if q not in base6]:
             missed.append(tok)
     name = "A6 %s each of %d required token(s) removed is reported (%s)" % (
         req, len(toks), "real doc" if req in texts else "synthetic doc")
@@ -1034,16 +1134,27 @@ for req, file, _, _, _, toks in DOCS:
 
 # A7: synthetic commit lists
 negctl("A7 phase commit touching plugins/O-Comp/CMakeLists.txt", a7([], [], False),
-       a7([("f" * 40, "docs(31-02): x", [ELEVEN[0], "plugins/O-Comp/CMakeLists.txt"])], [], False))
+       a7([("f" * 40, "docs(31-02): x", [ELEVEN[0], "plugins/O-Comp/CMakeLists.txt"])], [], False),
+       "touches plugins/O-Comp/CMakeLists.txt")
 negctl("A7 phase commit touching modules/registry.yaml", a7([], [], False),
-       a7([("e" * 40, "docs(31-03): x", ["modules/registry.yaml"])], [], False))
+       a7([("e" * 40, "docs(31-03): x", ["modules/registry.yaml"])], [], False), "touches modules/registry.yaml")
 negctl("A7 subject filter admits the (31-01b) scope", a7([], [], False),
-       a7([("d" * 40, "docs(31-01b): x", ["modules/registry.yaml"])], [], False))
+       a7([("d" * 40, "docs(31-01b): x", ["modules/registry.yaml"])], [], False), "docs(31-01b) touches modules/registry.yaml")
 negctl("A7 phase commit editing research/dynamics-processing-compression-limiting.md", a7([], [], False),
-       a7([("c" * 40, "docs(31-04): x", ["research/dynamics-processing-compression-limiting.md"])], [], False))
+       a7([("c" * 40, "docs(31-04): x", ["research/dynamics-processing-compression-limiting.md"])], [], False),
+       "edits an existing research doc")
 negctl("A7 phase commit touching .claude/agent-memory/dsp-agent.md", a7([], [], False),
-       a7([("b" * 40, "docs(31-05): x", [".claude/agent-memory/dsp-agent.md"])], [], False))
-negctl("A7 full mode: a doc on disk without its one-file commit", a7([], [], True), a7([], [ELEVEN[0]], True))
+       a7([("b" * 40, "docs(31-05): x", [".claude/agent-memory/dsp-agent.md"])], [], False),
+       "touches .claude/agent-memory/dsp-agent.md")
+for k, f in enumerate((".claude/compaction-snapshot.md", ".planning/state.json", "docs/nielsen-dafx26.txt",
+                       "docs/x/gate-report.json")):
+    negctl("A7 phase commit touching " + f, a7([], [], False),
+           a7([("%x" % (k + 1) * 40, "docs(31-06): x", [f])], [], False), "touches " + f)
+negctl("A7 full mode: a doc on disk without its one-file commit", a7([], [], True), a7([], [ELEVEN[0]], True),
+       "no phase commit holds exactly")
+negctl("A7 git log failure is reported", a7_log(0, "", 1, 1), a7_log(128, "fatal: bad revision", 0, 1), "..HEAD failed")
+negctl("A7 zero phase commits with docs on disk is reported", a7_log(0, "", 1, 1), a7_log(0, "", 0, 1),
+       "0 phase commits while")
 
 
 # A7 real extraction (WR-06): a rename commit in a temp repo under mkdtemp must list its source path.
@@ -1130,7 +1241,8 @@ if any(s.returncode for s in dsteps + steps) or not rsha or not dhead_before:
           + "; ".join(s.stderr.strip() for s in dsteps + steps if s.returncode)[:300])
 else:
     negctl("A7 real extraction on a temp-repo rename lists plugins/X/a.md (WR-01, WR-06)", [],
-           [q for q in a7([(rsha, "docs(31-02): x", rfiles)], [], False) if q.endswith("touches plugins/X/a.md")])
+           [q for q in a7([(rsha, "docs(31-02): x", rfiles)], [], False) if q.endswith("touches plugins/X/a.md")],
+           "touches plugins/X/a.md")
 
 # CR-01 detectors: the isolation case can fail on each of its three problems.
 ISO_OK = isolation_problems("absent", "absent", "a" * 40, "a" * 40, tgitdir, tgitdir)
@@ -1142,11 +1254,12 @@ nenv = clean_git_env()
 nenv["GIT_INDEX_FILE"] = neg_index
 subprocess.run(["git", "-C", trepo, "add", "research/b.md"], capture_output=True, text=True, env=nenv)
 negctl("CR-01 detector: a kept GIT_INDEX_FILE writes the decoy index", ISO_OK,
-       isolation_problems(index_snapshot(neg_index), nidx_before, "a" * 40, "a" * 40, tgitdir, tgitdir))
+       isolation_problems(index_snapshot(neg_index), nidx_before, "a" * 40, "a" * 40, tgitdir, tgitdir), "index changed")
 negctl("CR-01 detector: decoy HEAD moved", ISO_OK,
-       isolation_problems("absent", "absent", "b" * 40, "a" * 40, tgitdir, tgitdir))
+       isolation_problems("absent", "absent", "b" * 40, "a" * 40, tgitdir, tgitdir), "decoy HEAD changed")
 negctl("CR-01 detector: temp repo git dir outside the temp dir", ISO_OK,
-       isolation_problems("absent", "absent", "a" * 40, "a" * 40, os.path.realpath(root) + "/.git", tgitdir))
+       isolation_problems("absent", "absent", "a" * 40, "a" * 40, os.path.realpath(root) + "/.git", tgitdir),
+       "git dir not under the temp dir")
 
 footer()
 PY
