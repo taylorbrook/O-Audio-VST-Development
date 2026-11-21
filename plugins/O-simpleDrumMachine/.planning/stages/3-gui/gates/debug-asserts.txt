@@ -1,0 +1,10 @@
+Debug build (scratch dir, not build/): /private/tmp/claude-501/-Users-taylorbrook-Dev-VST-development/5c84fb74-a801-4a3b-b28e-602943b1a7ac/scratchpad/debug-build, CMAKE_BUILD_TYPE=Debug, SKIP_PLUGINS=all but O-simpleDrumMachine; target O-simpleDrumMachine_Standalone
+[75/76] Linking CXX executable plugins/O-simpleDrumMachine/O-simpleDrumMachine_artefacts/Debug/Standalone/O-simpleDrumMachine-dev.app/Contents/MacOS/O-simpleDrumMachine-dev
+EXIT 0
+--- Debug Standalone launch (OSDM_EDITOR_TIMING=1), stderr:
+JUCE v8.0.15
+OSDM_EDITOR_TIMING defaults=280.4 interactive=281.5
+--- 'JUCE Assertion failure' lines: 0
+(JUCE_DEBUG: jassert -> logAssertion -> DBG -> stderr; a failing jassert with no debugger attached logs and continues)
+Detector liveness: the 'JUCE v8.0.15' line above is JUCE's own startup DBG(), so the DBG -> stderr channel that logAssertion uses is live in this run. The timing line proves the editor constructor (with the 193 index-for-index jasserts) ran to completion.
+VERDICT: PASS (0 assertion failures)

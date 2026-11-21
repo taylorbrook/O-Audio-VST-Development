@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 3
-status: stage_3_1_plan_complete
-gsd_phase: plan_complete
+status: stage_3_1_execute_complete
+gsd_phase: execute_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_execute_stage_3_1
+next_action: plugin_verify_stage_3_1
 next_stage: 3
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — 3.1 plan complete; next 3.1 execute (Stage 3 = 2 phases, A9)
+Stage: 3 of 4 (GUI) — 3.1 execute complete; next 3.1 verify (Stage 3 = 2 phases, A9)
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [##########..........] 50%
 
@@ -245,3 +245,12 @@ Progress: [##########..........] 50%
 - PLAN: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/PLAN-3.1.md` — 13 tasks, 4 waves
 - User OK (D1–D3): knob-drag ender in index.html (mockup now frozen record), additive SamplePool fields (generation, errorName, peaks+gen snapshot), dropSession* live
 - New gates: state-check P12 ui-persist (→ 14/14), tests/ui-probes/binding-probe.mjs (+ negative control), native-name-diff.sh, ui-stub overrides, i18n-states.json
+
+## Stage 3.1 (GUI — relays, binding, selected pad) — execute complete 2026-11-21
+
+- SUMMARY: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/SUMMARY-3.1.md`
+- 193 relays + attachments, 12 natives (loadPadFromChooser stub until 3.2, dropSession* live), PadInfo generation/errorName + peaks snapshot, D1 knob-drag ender
+- Gates: render-harness 35/35 + state-check P0–P11 identical to baseline, P12 new (14/14), pluginval L10 VST3+AU, auval, check-i18n, fr/zh lint, check-ui-labels, boot-all-uis, binding probe 125/125 (NC fails (d)), native-name diff
+- Open-to-interactive ≈ 205 ms median (< 500 ms; no A11)
+- User decision: pinned `.pad-pill` 135 px + `.ed-hint` 131 px so `#ed-name` holds 166 px in en/fr/zh (check-ui-labels 8 FAIL → 0); index.html no longer byte-matches the mockup
+- Human (non-blocking): DAW automation pad 1/16, editor open feel, WAV drop on pad 5, editor-head look in 3 languages

@@ -187,6 +187,8 @@ public:
     void resetPadToFactory (int pad)                                  { pool.resetPadToFactory (pad); }
     osdm::SamplePool::PadInfo getPadInfo (int pad) const              { return pool.getPadInfo (pad); }
     std::vector<float> getPadPeaks (int pad) const                    { return pool.getPadPeaks (pad); }
+    /** Peaks + generation in one poolLock snapshot (Stage 3.1 getPadPeaks native). */
+    std::vector<float> getPadPeaks (int pad, juce::uint32& genOut) const { return pool.getPadPeaks (pad, genOut); }
     float getPadPlayhead (int pad) const noexcept                     { return pool.getPadPlayhead (pad); }
 
     /** prepare / restore passes that built at least one sample (harness H11). */

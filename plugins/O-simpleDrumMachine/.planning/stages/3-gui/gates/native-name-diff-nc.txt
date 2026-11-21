@@ -1,0 +1,5 @@
+page names (12): auditionPad dropSessionAddFile dropSessionCommitFile dropSessionCommitFolder dropSessionStart getPadInfo getPadPeaks getParameterDefaults getUiLanguage loadPadFromChooser selectPad setUiLanguage 
+C++  names (12): auditionPad dropSessionAddFile dropSessionCommitFile dropSessionCommitFolder dropSessionStart getPadInfo getPadPeaksX getParameterDefaults getUiLanguage loadPadFromChooser selectPad setUiLanguage 
+C++-only (info): getPadPeaksX 
+FAIL page-only names (bridge gap): getPadPeaks 
+EXIT 1

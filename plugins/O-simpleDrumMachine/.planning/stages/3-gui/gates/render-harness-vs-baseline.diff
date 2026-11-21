@@ -1,0 +1,6 @@
+masked fields: every number in the H22/H23 rows and the P9 INFO line (PASS/FAIL tag and wording kept), "wall N ms"
+--- baseline
++++ stage-3.1
+@@ -37,0 +38 @@
++EXIT 0
+DIFF LINES: 1

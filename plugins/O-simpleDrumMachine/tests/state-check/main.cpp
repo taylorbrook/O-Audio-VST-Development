@@ -84,6 +84,15 @@
                             at origPath re-embeds under the same key;
                             resetPadToFactory exits Missing.
 
+    Stage 3.1 (PLAN-3.1 T7):
+      P12 ui-persist        setSelectedPad 11 + uiLanguage fr -> save -> fresh
+                            instance restore: both values kept; selectionEpoch
+                            +1 exactly on the restore, +0 on a plain
+                            setSelectedPad (the page adopts selection only
+                            when the epoch moves). Non-vacuity: the fresh
+                            instance starts at pad 0 / en, so a restore that
+                            ignored the UI child fails.
+
     One line per probe: "PASS Pn <name>" or "FAIL Pn <name>: <detail>",
     then a tally. Exit 0 only if every probe passes. Explicit checks only;
     jassert is never the test mechanism.
@@ -1998,6 +2007,61 @@ namespace
     }
 
     //==========================================================================
+    // P12 ui-persist (PLAN-3.1 T7)
+    bool probeP12 (juce::String& detail)
+    {
+        juce::StringArray problems;
+
+        auto src = makePrepared();
+        const auto srcEpoch0 = src->selectionEpoch.load();
+        src->setSelectedPad (11);
+        src->uiLanguage.store (Proc::languageIndex ("fr"));
+        if (src->selectionEpoch.load() != srcEpoch0)
+            problems.add ("plain setSelectedPad moved selectionEpoch "
+                          + juce::String ((juce::int64) srcEpoch0) + " -> "
+                          + juce::String ((juce::int64) src->selectionEpoch.load()));
+        if (src->getSelectedPad() != 11)
+            problems.add ("source selectedPad=" + juce::String (src->getSelectedPad()));
+
+        const auto saved = saveState (*src);
+
+        auto fresh = makePrepared();
+        // Non-vacuity: the fresh instance must NOT already hold the values.
+        if (fresh->getSelectedPad() == 11 || fresh->uiLanguage.load() == Proc::languageIndex ("fr"))
+            problems.add ("fresh instance already holds pad 11 / fr (probe would be vacuous)");
+
+        const auto epochBefore = fresh->selectionEpoch.load();
+        loadState (*fresh, saved);
+        const auto epochAfter = fresh->selectionEpoch.load();
+
+        if (fresh->getSelectedPad() != 11)
+            problems.add ("restored selectedPad=" + juce::String (fresh->getSelectedPad()));
+        if (Proc::languageCode (fresh->uiLanguage.load()) != "fr")
+            problems.add ("restored uiLanguage=" + Proc::languageCode (fresh->uiLanguage.load()));
+        if (epochAfter != epochBefore + 1u)
+            problems.add ("restore moved selectionEpoch by "
+                          + juce::String ((juce::int64) epochAfter - (juce::int64) epochBefore) + " (want +1)");
+
+        // A plain setSelectedPad after the restore must not move it.
+        fresh->setSelectedPad (4);
+        if (fresh->selectionEpoch.load() != epochAfter)
+            problems.add ("post-restore setSelectedPad moved selectionEpoch");
+        if (fresh->getSelectedPad() != 4)
+            problems.add ("post-restore setSelectedPad(4) reads " + juce::String (fresh->getSelectedPad()));
+
+        // A second restore bumps exactly once more.
+        loadState (*fresh, saved);
+        if (fresh->selectionEpoch.load() != epochAfter + 1u)
+            problems.add ("second restore moved selectionEpoch by "
+                          + juce::String ((juce::int64) fresh->selectionEpoch.load() - (juce::int64) epochAfter) + " (want +1)");
+        if (fresh->getSelectedPad() != 11)
+            problems.add ("second restore selectedPad=" + juce::String (fresh->getSelectedPad()));
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    //==========================================================================
     bool report (const char* tag, const char* name, bool (*probe) (juce::String&))
     {
         juce::String detail;
@@ -2032,6 +2096,7 @@ int main()
         { "P9",  "state-timing",     probeP9  },
         { "P10", "missing",          probeP10 },
         { "P11", "missing-roundtrip", probeP11 },
+        { "P12", "ui-persist",       probeP12 },
     };
 
     int passed = 0;

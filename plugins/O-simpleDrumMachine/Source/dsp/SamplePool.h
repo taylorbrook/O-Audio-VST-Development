@@ -153,7 +153,9 @@ namespace osdm
             juce::String name;
             juce::String origPath;
             juce::String lastError;     // "" or toString (LoadError)
+            juce::String errorName;     // name of the load that failed ("" when none; Stage 3.1 D2)
             int errorCount = 0;
+            juce::uint32 generation = 0; // PadModel::gen (Stage 3.1 D2; the page's peak-cache key)
             bool truncated = false;
             int numChannels = 0;        // 0 = not built
             double lengthSeconds = 0.0; // of the built level 0 (0 = not built)
@@ -228,6 +230,11 @@ namespace osdm
 
         PadInfo getPadInfo (int pad) const;
         std::vector<float> getPadPeaks (int pad) const;
+
+        /** Peaks and the pad's generation read under ONE poolLock scope
+            (Stage 3.1 D2): a publish between two separate reads would pair
+            new peaks with the old generation. */
+        std::vector<float> getPadPeaks (int pad, juce::uint32& genOut) const;
         float getPadPlayhead (int pad) const noexcept     { return engine.getPadPlayhead (pad); }
 
         int getRebuildCount() const noexcept              { return rebuildCount.load(); }
@@ -272,6 +279,7 @@ namespace osdm
             std::shared_ptr<const EmbedBlob> embed;     // user pads (also held before the first prepare)
             juce::uint32 requestSeq = 0;
             juce::String lastError;
+            juce::String lastErrorName;                 // set with lastError, cleared with it (3.1 D2)
             int errorCount = 0;
             int publishCount = 0;                       // seam
             juce::uint32 gen = 0;                       // bumped by every publish / setMissing

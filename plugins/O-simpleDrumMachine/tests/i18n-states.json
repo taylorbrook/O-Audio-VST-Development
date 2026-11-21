@@ -1,0 +1,8 @@
+[
+  { "name": "settings-popover-open", "click": "#gear-btn" },
+  { "name": "pad-drop-over",
+    "_why": "transform:none = the prefers-reduced-motion rendering (index.html .pad.drop-over transform:none). The default scale(1.03) is uniform, but assertion [4] compares transformed text rects with untransformed clientWidth, so it reads every pad-drop caption as 3% too wide.",
+    "eval": "const g = document.getElementById('gear-btn'); if (g && g.getAttribute('aria-expanded') === 'true') g.click(); document.querySelectorAll('.drop-over').forEach((e) => e.classList.remove('drop-over')); const p = document.getElementById('pad-5'); if (!p) throw new Error('pad-drop-over: no #pad-5'); p.classList.add('drop-over'); p.style.transform = 'none'; if (getComputedStyle(p.querySelector('.pad-drop')).display === 'none') throw new Error('pad-drop-over: .pad-drop overlay did not show');" },
+  { "name": "well-drop-over",
+    "eval": "document.querySelectorAll('.drop-over').forEach((e) => e.classList.remove('drop-over')); const w = document.getElementById('wave-well'); if (!w) throw new Error('well-drop-over: no #wave-well'); w.classList.add('drop-over');" }
+]

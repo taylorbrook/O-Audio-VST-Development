@@ -20,15 +20,14 @@
 /*
   ==============================================================================
 
-    O-simpleDrumMachine - Plugin Editor (Stage 1: static v1 UI)
+    O-simpleDrumMachine - Plugin Editor (Stage 3.1: relays, binding, selected pad)
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Adapted from .planning/mockups/v1-PluginEditor.h. Stage 1 serves the
-    finalized v1 page through the real resource provider with NO relays, NO
-    attachments, NO native functions and NO timer (plan D6). Their member
-    slots stay below, commented "Stage 3.1", in the order Stage 3.1 must
-    restore: relays -> drop SessionManager -> WebView -> attachments.
+    Adapted from .planning/mockups/v1-PluginEditor.h. Stage 3.1 restores the
+    193 relays + attachments (145 slider / 32 combo / 16 toggle), the drop
+    SessionManager and the 12 native functions the page calls. No Timer
+    until Stage 3.2 (plan D5: uiTick / getUiActivitySnapshot).
 
   ==============================================================================
 */
@@ -39,12 +38,14 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 #include "PluginProcessor.h"
-// #include "WebViewDropStreaming.h"   // Stage 3.1 (modules/core/webview-drop-streaming 1.0.0)
+#include "WebViewDropStreaming.h"   // modules/core/webview-drop-streaming 1.0.0
 
+#include <array>
+#include <memory>
 #include <optional>
+#include <vector>
 
 class OSimpleDrumMachineAudioProcessorEditor : public juce::AudioProcessorEditor
-                                               // , private juce::Timer   // Stage 3.1 (30 Hz uiTick)
 {
 public:
     explicit OSimpleDrumMachineAudioProcessorEditor (OSimpleDrumMachineAudioProcessor&);
@@ -54,46 +55,62 @@ public:
     void resized() override;
 
 private:
-    // Stage 3.1: void timerCallback() override;   (level-triggered "uiTick")
+    using PadInfoTable = std::array<osdm::SamplePool::PadInfo, (size_t) ParamIDs::kNumPads>;
 
     // Bare-path resource provider ("/", "/js/i18n.js", ...).
     std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url);
 
-    // Stage 3.1's native functions read and write the processor through this.
+    // getPadInfo native: the 16-pad table + selection + revision (plan D4).
+    juce::var buildPadInfoVar() const;
+
+    // getPadPeaks native: { pad, generation, peaks } resampled to `pairs`.
+    juce::var buildPadPeaksVar (int pad, int pairs) const;
+
+    /** Editor-derived pad-table revision (plan D4): mixes selectionEpoch with
+        every pad's (generation, state, errorCount). Positive int31. Stage
+        3.2's uiTick reuses it; there is no pool counter. */
+    static int computeInfoRevision (const PadInfoTable& infos, juce::uint32 epoch) noexcept;
+
+    // Native functions read and write the processor through this.
     OSimpleDrumMachineAudioProcessor& audioProcessor;
 
-    // Stage 3.1: uiTick change detection (message thread only).
-    // juce::int64 lastTickHash = 0;
-    // int ticksSinceEmit = 0;
+    // Open-time stamps (plan T5): OSDM_EDITOR_TIMING=1, read once in the
+    // constructor. Unset = no output, no behaviour change.
+    bool   timingEnabled = false;
+    double timingT0Ms = 0.0;
+    double timingDefaultsMs = -1.0;
+    bool   timingInteractiveLogged = false;
 
     // ========================================================================
-    // CRITICAL MEMBER DECLARATION ORDER (kept from the v1 template)
+    // CRITICAL MEMBER DECLARATION ORDER
     // Order: Relays -> drop SessionManager -> WebView -> Attachments
+    //        -> webView2RuntimeLink
     // Members are destroyed in REVERSE order: attachments first (the WebView
     // is still alive for their last evaluateJavascript), then the WebView,
     // then the SessionManager whose native-function lambdas the WebView
     // holds, then the relays. Wrong order = release-build crash on reload.
     // ========================================================================
 
-    // 1. RELAYS FIRST — Stage 3.1
+    // 1. RELAYS FIRST (built from the ParamIDs relay tables)
     //    sliderRelays[0] = master_level, then pad1..pad16 x 9      = 145
     //    comboRelays     = pad1..pad16 x (filter_type, choke)      =  32
     //    toggleRelays    = pad1..pad16 x reverse                    =  16
-    // std::vector<std::unique_ptr<juce::WebSliderRelay>>       sliderRelays;     // Stage 3.1
-    // std::vector<std::unique_ptr<juce::WebComboBoxRelay>>     comboRelays;      // Stage 3.1
-    // std::vector<std::unique_ptr<juce::WebToggleButtonRelay>> toggleRelays;     // Stage 3.1
+    std::vector<std::unique_ptr<juce::WebSliderRelay>>       sliderRelays;
+    std::vector<std::unique_ptr<juce::WebComboBoxRelay>>     comboRelays;
+    std::vector<std::unique_ptr<juce::WebToggleButtonRelay>> toggleRelays;
 
     // Drop streaming: its getNativeFunctions() lambdas capture this object,
     // so it must outlive the WebView (declared before it).
-    // std::unique_ptr<Ouaricon::WebViewDropStreaming::SessionManager> dropSessions;   // Stage 3.1
+    std::unique_ptr<Ouaricon::WebViewDropStreaming::SessionManager> dropSessions;
 
     // 2. WEBVIEW SECOND
     std::unique_ptr<juce::WebBrowserComponent> webView;
 
-    // 3. ATTACHMENTS LAST — Stage 3.1
-    // std::vector<std::unique_ptr<juce::WebSliderParameterAttachment>>       sliderAttachments;   // Stage 3.1
-    // std::vector<std::unique_ptr<juce::WebComboBoxParameterAttachment>>     comboAttachments;    // Stage 3.1
-    // std::vector<std::unique_ptr<juce::WebToggleButtonParameterAttachment>> toggleAttachments;   // Stage 3.1
+    // 3. ATTACHMENTS LAST (index-for-index with the relay vectors; an entry
+    //    is null only if its parameter is missing — Release never crashes)
+    std::vector<std::unique_ptr<juce::WebSliderParameterAttachment>>       sliderAttachments;
+    std::vector<std::unique_ptr<juce::WebComboBoxParameterAttachment>>     comboAttachments;
+    std::vector<std::unique_ptr<juce::WebToggleButtonParameterAttachment>> toggleAttachments;
 
     // Windows only: shown instead of the WebView when WebView2 cannot start
     // (webView stays null). Null on macOS and whenever the WebView exists.

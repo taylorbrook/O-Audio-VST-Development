@@ -20,29 +20,27 @@
 /*
   ==============================================================================
 
-    O-simpleDrumMachine - Plugin Editor implementation (Stage 1: static v1 UI)
+    O-simpleDrumMachine - Plugin Editor implementation (Stage 3.1)
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Adapted from .planning/mockups/v1-PluginEditor.cpp. Kept: the bare-path
+    Adapted from .planning/mockups/v1-PluginEditor.cpp against the real
+    processor API (RESEARCH-3.1 section 2). Kept from Stage 1: the bare-path
     resource provider (all 9 branches), the WebView2 backend + user-data
     folder + areOptionsSupported probe + runtime link, 1060 x 640 fixed.
 
-    Stripped until Stage 3.1 (plan D6 — register NO native functions; JUCE
-    only creates the native-function provider when one is registered, and a
-    PARTIAL set would leave the page's calls to the missing names trapping
-    jassertfalse with promises that never settle):
-      - 193 relays + attachments (145 slider / 32 combo / 16 toggle), built
-        from the ParamIDs relay tables (ParamIDs.h)
-      - the drop-streaming SessionManager and its dropSession* natives
-      - getParameterDefaults  getUiLanguage  setUiLanguage
-        getPadInfo  getPadPeaks  selectPad  auditionPad  loadPadFromChooser
-      - the 30 Hz "uiTick" Timer
+    Stage 3.1 adds the 193 relays + attachments and the 12 native names the
+    page calls (an unregistered name never settles its promise — MEMORY
+    pattern_webview_native_fn_bridge_gap):
 
-    Without them the page renders its static layout: every promise to an
-    unregistered name stays pending (pads read "loading…", the well reads
-    "Loading…"), and the JUCE frontend logs "unknown to the backend"
-    warnings. Nothing throws.
+      getParameterDefaults  getUiLanguage  setUiLanguage  selectPad
+      auditionPad  getPadInfo  getPadPeaks                    (full)
+      loadPadFromChooser                                      (stub until 3.2)
+      dropSessionStart  dropSessionAddFile
+      dropSessionCommitFile  dropSessionCommitFolder          (SessionManager)
+
+    No Timer / uiTick until Stage 3.2 (plan D5). No parameterChanged
+    listeners; no parameter ever writes another parameter.
 
   ==============================================================================
 */
@@ -50,8 +48,15 @@
 #include "PluginEditor.h"
 #include "UIBinaryData.h"   // UI resources (NAMESPACE UIBinaryData; the factory kit uses BinaryData)
 
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
 namespace
 {
+    using NativeArgs       = const juce::Array<juce::var>&;
+    using NativeCompletion = juce::WebBrowserComponent::NativeFunctionCompletion;
+
     auto makeBinaryResource (const char* data, int size, const char* mimeType)
         -> std::optional<juce::WebBrowserComponent::Resource>
     {
@@ -61,6 +66,74 @@ namespace
             juce::String (mimeType)
         };
     }
+
+    // Relay ID lists from the ParamIDs tables (their order matches the page).
+    juce::StringArray makeSliderIds()
+    {
+        juce::StringArray ids { ParamIDs::masterLevel };
+        for (int pad = 1; pad <= ParamIDs::kNumPads; ++pad)
+            for (auto* suffix : ParamIDs::kSliderSuffixes)
+                ids.add (ParamIDs::padParamId (pad, suffix));
+        return ids;                                                   // 145
+    }
+
+    juce::StringArray makeComboIds()
+    {
+        juce::StringArray ids;
+        for (int pad = 1; pad <= ParamIDs::kNumPads; ++pad)
+            for (auto* suffix : ParamIDs::kComboSuffixes)
+                ids.add (ParamIDs::padParamId (pad, suffix));
+        return ids;                                                   // 32
+    }
+
+    juce::StringArray makeToggleIds()
+    {
+        juce::StringArray ids;
+        for (int pad = 1; pad <= ParamIDs::kNumPads; ++pad)
+            for (auto* suffix : ParamIDs::kToggleSuffixes)
+                ids.add (ParamIDs::padParamId (pad, suffix));
+        return ids;                                                   // 16
+    }
+
+    // Native args arrive as JS doubles: clamp every pad argument to 0..15.
+    // -1 = argument missing.
+    int padArg (NativeArgs args, int index = 0)
+    {
+        return args.size() > index ? juce::jlimit (0, ParamIDs::kNumPads - 1, (int) args[index]) : -1;
+    }
+
+    // Pitfall 7: PadState -> page "state".
+    const char* stateCode (osdm::SamplePool::PadState s)
+    {
+        switch (s)
+        {
+            case osdm::SamplePool::PadState::Ready:   return "ok";
+            case osdm::SamplePool::PadState::Loading: return "loading";
+            case osdm::SamplePool::PadState::Missing: return "missing";
+        }
+        return "missing";
+    }
+
+    // Pitfall 7: source prefix -> page "kind" ("" -> empty).
+    const char* kindCode (const juce::String& source)
+    {
+        if (source.startsWith ("factory:")) return "factory";
+        if (source.startsWith ("user:"))    return "user";
+        if (source.isEmpty())               return "empty";
+        return "user";   // any other stored string is a user sample the restore couldn't place
+    }
+
+    // Pitfall 7: SamplePool lastError -> the page's two codes.
+    const char* errorCode (const juce::String& lastError)
+    {
+        if (lastError == "unsupported" || lastError == "empty" || lastError == "bad-rate")
+            return "notAudio";
+        if (lastError == "unreadable" || lastError == "out-of-memory")
+            return "unreadable";
+        return "";
+    }
+
+    double nowMs() noexcept { return juce::Time::getMillisecondCounterHiRes(); }
 }
 
 // ── Resource provider ───────────────────────────────────────────────────────
@@ -126,20 +199,164 @@ OSimpleDrumMachineAudioProcessorEditor::OSimpleDrumMachineAudioProcessorEditor (
     : AudioProcessorEditor (&p),
       audioProcessor (p)
 {
-    // Stage 3.1 reads the processor from the native functions; Stage 1 has none.
-    juce::ignoreUnused (audioProcessor);
+    // T5: open-time stamp t0 = first statement of the constructor body.
+    timingT0Ms = nowMs();
+    if (const char* env = std::getenv ("OSDM_EDITOR_TIMING"))
+        timingEnabled = juce::String (env).trim() == "1";
 
-    // 1. RELAYS (before the WebView) — Stage 3.1.
-    // 1b. Drop streaming SessionManager (before the WebView) — Stage 3.1.
+    const auto sliderIds = makeSliderIds();
+    const auto comboIds  = makeComboIds();
+    const auto toggleIds = makeToggleIds();
+    jassert (sliderIds.size() == 145 && comboIds.size() == 32 && toggleIds.size() == 16);
 
-    // 2. WEBVIEW options ------------------------------------------------------
+   #if JUCE_DEBUG
+    {
+        // Pitfall 2: the three relay tables cover the 193 APVTS IDs exactly once.
+        juce::StringArray relayIds (sliderIds);
+        relayIds.addArray (comboIds);
+        relayIds.addArray (toggleIds);
+        auto allIds = ParamIDs::allIds();
+        relayIds.sort (false);
+        allIds.sort (false);
+        jassert (relayIds == allIds);
+    }
+   #endif
+
+    // 1. RELAYS (before the WebView) ----------------------------------------
+    sliderRelays.reserve ((size_t) sliderIds.size());
+    comboRelays.reserve ((size_t) comboIds.size());
+    toggleRelays.reserve ((size_t) toggleIds.size());
+
+    for (const auto& id : sliderIds)
+        sliderRelays.push_back (std::make_unique<juce::WebSliderRelay> (id));
+    for (const auto& id : comboIds)
+        comboRelays.push_back (std::make_unique<juce::WebComboBoxRelay> (id));
+    for (const auto& id : toggleIds)
+        toggleRelays.push_back (std::make_unique<juce::WebToggleButtonRelay> (id));
+
+    // 1b. Drop streaming SessionManager (before the WebView: the WebView holds
+    //     its lambdas). Plan D3: onCommitFile goes straight to the processor,
+    //     which maps midi - 36 -> pad and loads the temp file (isTemporary).
+    {
+        Ouaricon::WebViewDropStreaming::SessionManager::Config cfg;
+        cfg.tempDirPrefix = "o-simpledrummachine-drop-";   // per-plugin: the reaper matches the prefix
+        cfg.onCommitFile = [this] (const juce::File& file, int midi, int vel)
+        {
+            audioProcessor.onCommitFile (file, midi, vel);
+        };
+        // The page drops one file per pad and never commits a folder; the
+        // module requires the callback, so it is a deliberate no-op.
+        cfg.onCommitFolder = [] (const juce::File&, const juce::String&, int,
+                                 const juce::String&, bool, bool, int, bool) {};
+        dropSessions = std::make_unique<Ouaricon::WebViewDropStreaming::SessionManager> (std::move (cfg));
+    }
+
+    // 2. WEBVIEW options + relay registration -------------------------------
     auto options = juce::WebBrowserComponent::Options{}
         .withNativeIntegrationEnabled()
         .withKeepPageLoadedWhenBrowserIsHidden()
         .withResourceProvider ([this] (const auto& url) { return getResource (url); });
 
-    // Stage 3.1: options.withOptionsFrom (*relay) for all 193 relays, then the
-    // native functions listed in the file header and the dropSession* set.
+    for (const auto& relay : sliderRelays)  options = options.withOptionsFrom (*relay);
+    for (const auto& relay : comboRelays)   options = options.withOptionsFrom (*relay);
+    for (const auto& relay : toggleRelays)  options = options.withOptionsFrom (*relay);
+
+    // ── Native functions (all run on the message thread) ────────────────────
+
+    // Every slider's default in ENGINEERING units (Alt/Option-click reset).
+    // The page converts back through scaledToNorm() against the live relay
+    // properties.
+    options = options.withNativeFunction ("getParameterDefaults",
+        [this, sliderIds] (NativeArgs, NativeCompletion complete)
+        {
+            if (timingEnabled && timingDefaultsMs < 0.0)
+                timingDefaultsMs = nowMs() - timingT0Ms;
+
+            auto* obj = new juce::DynamicObject();
+            for (const auto& id : sliderIds)
+                if (auto* param = audioProcessor.getAPVTS().getParameter (id))
+                    obj->setProperty (id, param->convertFrom0to1 (param->getDefaultValue()));
+            complete (juce::var (obj));
+        });
+
+    // Interface language (the i18n canon's initI18n() calls both).
+    options = options.withNativeFunction ("getUiLanguage",
+        [this] (NativeArgs, NativeCompletion complete)
+        {
+            complete (juce::var (OSimpleDrumMachineAudioProcessor::languageCode (
+                audioProcessor.uiLanguage.load (std::memory_order_acquire))));
+        });
+
+    options = options.withNativeFunction ("setUiLanguage",
+        [this] (NativeArgs args, NativeCompletion complete)
+        {
+            // languageIndex() maps anything that is not "fr" or "zh-Hans" to en.
+            if (args.size() > 0)
+                audioProcessor.uiLanguage.store (
+                    OSimpleDrumMachineAudioProcessor::languageIndex (args[0].toString()),
+                    std::memory_order_release);
+            complete (juce::var());
+        });
+
+    // UI selection (persisted, NOT a parameter). args (pad 0..15).
+    options = options.withNativeFunction ("selectPad",
+        [this] (NativeArgs args, NativeCompletion complete)
+        {
+            if (const int pad = padArg (args, 0); pad >= 0)
+                audioProcessor.setSelectedPad (pad);
+            complete (juce::var());
+        });
+
+    // Mouse / computer-key audition through the UI trigger FIFO (CONTEXT-2.1
+    // F5), fired at offset 0 of the next block. args (pad 0..15, vel 1..127).
+    options = options.withNativeFunction ("auditionPad",
+        [this] (NativeArgs args, NativeCompletion complete)
+        {
+            const int pad = padArg (args, 0);
+            const int vel = args.size() > 1 ? juce::jlimit (1, 127, (int) args[1]) : 100;
+            if (pad >= 0)
+                audioProcessor.enqueueUiTrigger (pad, vel);
+            complete (juce::var());
+        });
+
+    // Pad table snapshot. fetchPadInfo() is the last statement of the page's
+    // init(), so its FIRST arrival marks "page bound and painting" (T5).
+    options = options.withNativeFunction ("getPadInfo",
+        [this] (NativeArgs, NativeCompletion complete)
+        {
+            auto info = buildPadInfoVar();
+
+            if (timingEnabled && ! timingInteractiveLogged)
+            {
+                timingInteractiveLogged = true;
+                std::fprintf (stderr, "OSDM_EDITOR_TIMING defaults=%.1f interactive=%.1f\n",
+                              timingDefaultsMs, nowMs() - timingT0Ms);
+                std::fflush (stderr);
+            }
+
+            complete (info);
+        });
+
+    // Min/max display peaks for one pad: args (pad 0..15, pairs 16..2048).
+    options = options.withNativeFunction ("getPadPeaks",
+        [this] (NativeArgs args, NativeCompletion complete)
+        {
+            const int pad   = padArg (args, 0);
+            const int pairs = args.size() > 1 ? juce::jlimit (16, 2048, (int) args[1]) : 512;
+            complete (pad < 0 ? juce::var() : buildPadPeaksVar (pad, pairs));
+        });
+
+    // Stage 3.2 owns the processor-held FileChooser. Registered now so the
+    // page's Load... button never waits on an unregistered name.
+    options = options.withNativeFunction ("loadPadFromChooser",
+        [] (NativeArgs, NativeCompletion complete)
+        {
+            complete (juce::var (true));   // 3.2
+        });
+
+    // dropSessionStart / AddFile / CommitFolder / CommitFile (module, live).
+    for (auto& [name, fn] : dropSessions->getNativeFunctions())
+        options = options.withNativeFunction (name, std::move (fn));
 
    #if JUCE_WINDOWS
     // REQUIRED on Windows: name the backend. Backend::defaultBackend is the
@@ -174,9 +391,46 @@ OSimpleDrumMachineAudioProcessorEditor::OSimpleDrumMachineAudioProcessorEditor (
     if (webView2Available)
         webView = std::make_unique<juce::WebBrowserComponent> (options);
 
-    // 3. ATTACHMENTS (after the WebView; 3-arg ctor, nullptr undoManager) —
-    //    Stage 3.1, index-for-index with the relay vectors.
+    // 3. ATTACHMENTS (after the WebView; 3-arg ctor, nullptr undoManager) ----
+    // Index-for-index with the relay vectors. A missing parameter (ID drift)
+    // asserts in Debug; Release keeps a null slot so the vectors stay aligned.
+    auto& apvts = audioProcessor.getAPVTS();
 
+    sliderAttachments.reserve (sliderRelays.size());
+    for (size_t i = 0; i < sliderRelays.size(); ++i)
+    {
+        auto* param = apvts.getParameter (sliderIds[(int) i]);
+        jassert (param != nullptr && param->paramID == sliderIds[(int) i]);
+        sliderAttachments.push_back (param != nullptr
+            ? std::make_unique<juce::WebSliderParameterAttachment> (*param, *sliderRelays[i], nullptr)
+            : nullptr);
+    }
+
+    comboAttachments.reserve (comboRelays.size());
+    for (size_t i = 0; i < comboRelays.size(); ++i)
+    {
+        auto* param = apvts.getParameter (comboIds[(int) i]);
+        jassert (param != nullptr && param->paramID == comboIds[(int) i]);
+        comboAttachments.push_back (param != nullptr
+            ? std::make_unique<juce::WebComboBoxParameterAttachment> (*param, *comboRelays[i], nullptr)
+            : nullptr);
+    }
+
+    toggleAttachments.reserve (toggleRelays.size());
+    for (size_t i = 0; i < toggleRelays.size(); ++i)
+    {
+        auto* param = apvts.getParameter (toggleIds[(int) i]);
+        jassert (param != nullptr && param->paramID == toggleIds[(int) i]);
+        toggleAttachments.push_back (param != nullptr
+            ? std::make_unique<juce::WebToggleButtonParameterAttachment> (*param, *toggleRelays[i], nullptr)
+            : nullptr);
+    }
+
+    jassert (sliderAttachments.size() + comboAttachments.size() + toggleAttachments.size()
+             == (size_t) ParamIDs::kNumParams);
+
+    // Attachments above stay valid without a WebView: the relays drop their
+    // events while no browser is registered.
     if (webView != nullptr)
     {
         addAndMakeVisible (*webView);
@@ -197,15 +451,113 @@ OSimpleDrumMachineAudioProcessorEditor::OSimpleDrumMachineAudioProcessorEditor (
     // v1-ui.yaml window: 1060 x 640, fixed (ui-design-rules.md Rule 4: <= 800 px tall).
     setSize (1060, 640);
     setResizable (false, false);
-
-    // Stage 3.1: startTimerHz (30);
 }
 
 OSimpleDrumMachineAudioProcessorEditor::~OSimpleDrumMachineAudioProcessorEditor()
 {
-    // Stage 3.1: stopTimer();
     // Members are destroyed in reverse declaration order:
-    // (attachments) -> WebView -> (dropSessions) -> (relays).
+    // webView2RuntimeLink -> attachments -> WebView -> dropSessions -> relays.
+}
+
+// ── Native-function helpers ─────────────────────────────────────────────────
+int OSimpleDrumMachineAudioProcessorEditor::computeInfoRevision (const PadInfoTable& infos,
+                                                                juce::uint32 epoch) noexcept
+{
+    // FNV-1a over 32-bit words: epoch, then per pad (generation, state, errorCount).
+    juce::uint32 h = 2166136261u;
+    auto mix = [&h] (juce::uint32 v) noexcept
+    {
+        for (int b = 0; b < 4; ++b)
+        {
+            h ^= (v >> (8 * b)) & 0xffu;
+            h *= 16777619u;
+        }
+    };
+
+    mix (epoch);
+    for (const auto& info : infos)
+    {
+        mix (info.generation);
+        mix ((juce::uint32) info.state);
+        mix ((juce::uint32) info.errorCount);
+    }
+
+    const int rev = (int) (h & 0x7fffffffu);   // positive int31: the JS compare stays an int
+    return rev == 0 ? 1 : rev;
+}
+
+juce::var OSimpleDrumMachineAudioProcessorEditor::buildPadInfoVar() const
+{
+    PadInfoTable infos;
+    for (int pad = 0; pad < ParamIDs::kNumPads; ++pad)
+        infos[(size_t) pad] = audioProcessor.getPadInfo (pad);
+
+    const auto epoch = audioProcessor.selectionEpoch.load (std::memory_order_acquire);
+
+    juce::Array<juce::var> pads;
+    pads.ensureStorageAllocated (ParamIDs::kNumPads);
+
+    for (const auto& info : infos)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("name",          info.name);
+        o->setProperty ("kind",          juce::String (kindCode (info.source)));
+        o->setProperty ("state",         juce::String (stateCode (info.state)));
+        o->setProperty ("truncated",     info.truncated);
+        o->setProperty ("lengthSeconds", info.lengthSeconds);
+        o->setProperty ("generation",    (juce::int64) info.generation);
+        o->setProperty ("error",         juce::String (errorCode (info.lastError)));
+        o->setProperty ("errorName",     info.errorName);
+        o->setProperty ("errorSeq",      info.errorCount);
+        pads.add (juce::var (o));
+    }
+
+    auto* root = new juce::DynamicObject();
+    root->setProperty ("revision",       computeInfoRevision (infos, epoch));
+    root->setProperty ("selected",       audioProcessor.getSelectedPad());
+    root->setProperty ("selectionEpoch", (juce::int64) epoch);
+    root->setProperty ("pads",           pads);
+    return juce::var (root);
+}
+
+juce::var OSimpleDrumMachineAudioProcessorEditor::buildPadPeaksVar (int pad, int pairs) const
+{
+    juce::uint32 generation = 0;
+    const auto src = audioProcessor.getPadPeaks (pad, generation);   // one poolLock snapshot
+
+    // Pitfall 6: min-of-mins / max-of-maxes over floor(k*N/pairs) ..
+    // floor((k+1)*N/pairs) - 1 (never point sampling: transients survive),
+    // clamped to [-1, 1] for display. Empty source -> empty array.
+    const int n = (int) (src.size() / 2);
+    const int outPairs = juce::jmin (pairs, n);
+
+    juce::Array<juce::var> peaks;
+    peaks.ensureStorageAllocated (outPairs * 2);
+
+    for (int k = 0; k < outPairs; ++k)
+    {
+        const int a = (int) (((juce::int64) k * n) / outPairs);
+        const int z = juce::jmax (a + 1, (int) (((juce::int64) (k + 1) * n) / outPairs));
+
+        float lo = src[(size_t) a * 2];
+        float hi = src[(size_t) a * 2 + 1];
+        for (int i = a + 1; i < z; ++i)
+        {
+            lo = juce::jmin (lo, src[(size_t) i * 2]);
+            hi = juce::jmax (hi, src[(size_t) i * 2 + 1]);
+        }
+
+        if (! std::isfinite (lo)) lo = 0.0f;
+        if (! std::isfinite (hi)) hi = 0.0f;
+        peaks.add ((double) juce::jlimit (-1.0f, 1.0f, lo));
+        peaks.add ((double) juce::jlimit (-1.0f, 1.0f, hi));
+    }
+
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("pad",        pad);
+    o->setProperty ("generation", (juce::int64) generation);
+    o->setProperty ("peaks",      peaks);
+    return juce::var (o);
 }
 
 // ── Layout ──────────────────────────────────────────────────────────────────

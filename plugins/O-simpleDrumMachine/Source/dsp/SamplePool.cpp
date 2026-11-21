@@ -417,6 +417,7 @@ namespace osdm
         m.state = PadState::Ready;
         m.restState = PadState::Ready;
         m.lastError = {};
+        m.lastErrorName = {};
         ++m.publishCount;
         ++m.gen;
 
@@ -638,6 +639,7 @@ namespace osdm
                 if (sp == nullptr)
                 {
                     m.lastError = toString (LoadError::OutOfMemory);
+                    m.lastErrorName = m.name;
                     ++m.errorCount;
                     setMissingLocked (p);
                     continue;
@@ -853,6 +855,7 @@ namespace osdm
             if (m.state == PadState::Loading)
                 m.state = m.restState;
             m.lastError = toString (r.error);
+            m.lastErrorName = r.name;
             ++m.errorCount;
             return Applied::Failed;
         }
@@ -885,6 +888,7 @@ namespace osdm
                 if (m.state == PadState::Loading)
                     m.state = m.restState;
                 m.lastError = toString (LoadError::OutOfMemory);
+                m.lastErrorName = r.name;   // the file that failed, not the pad's kept sample
                 ++m.errorCount;
                 return Applied::Failed;
             }
@@ -1044,6 +1048,7 @@ namespace osdm
                     if (m.state == PadState::Loading)
                         m.state = m.restState;
                     m.lastError = toString (LoadError::OutOfMemory);
+                    m.lastErrorName = m.name;
                     ++m.errorCount;
                 }
                 else
@@ -1093,7 +1098,9 @@ namespace osdm
         info.name = m.name;
         info.origPath = m.origPath;
         info.lastError = m.lastError;
+        info.errorName = m.lastErrorName;
         info.errorCount = m.errorCount;
+        info.generation = m.gen;
 
         if (m.sample != nullptr)
         {
@@ -1111,11 +1118,19 @@ namespace osdm
 
     std::vector<float> SamplePool::getPadPeaks (int pad) const
     {
+        juce::uint32 gen = 0;
+        return getPadPeaks (pad, gen);
+    }
+
+    std::vector<float> SamplePool::getPadPeaks (int pad, juce::uint32& genOut) const
+    {
+        genOut = 0;
         if (pad < 0 || pad >= kNumPads)
             return {};
 
         const juce::ScopedLock sl (poolLock);
         const auto& m = pads[(size_t) pad];
+        genOut = m.gen;
         return m.sample != nullptr ? m.sample->peaks : std::vector<float>();
     }
 
@@ -1673,6 +1688,7 @@ namespace osdm
                     m.name = rp.name;
                     m.origPath = rp.origPath;
                     m.lastError = {};
+                    m.lastErrorName = {};
                     setMissingLocked (p);
                 }
             }

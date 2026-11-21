@@ -407,6 +407,9 @@ input[type="text"] { -webkit-user-select: text; user-select: text; cursor: text;
     border-radius: 10px; padding: 4px 9px 3px;
     white-space: nowrap; font-variant-numeric: tabular-nums;
     flex: 0 0 auto;
+    /* Pinned at the widest pad × language so #ed-name never moves (check-ui-labels [7]).
+       Measured "Pad 16 · Note 51 · D#2": en 134.05, fr 134.05, zh-Hans 130.36 px. */
+    min-width: 135px; text-align: center;
 }
 .ed-name {
     flex: 1 1 auto; min-width: 0;
@@ -414,7 +417,11 @@ input[type="text"] { -webkit-user-select: text; user-select: text; cursor: text;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     line-height: 1.1;
 }
-.ed-hint { font-size: 10.5px; font-style: italic; color: var(--text-sage-mid); white-space: nowrap; flex: 0 0 auto; }
+.ed-hint {
+    font-size: 10.5px; font-style: italic; color: var(--text-sage-mid); white-space: nowrap; flex: 0 0 auto;
+    /* Pinned at the widest language (check-ui-labels [7]): en 113.75, fr 117.70, zh-Hans 130.55 px. */
+    min-width: 131px; text-align: right;
+}
 .btn-load {
     font-family: inherit; font-size: 11px; letter-spacing: 0.5px;
     color: var(--green-darkest);
@@ -1440,6 +1447,7 @@ function bindKnob(juce, id) {
             try { knob.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
         }
     };
+    gestureEnders.push(() => onUp());
 
     knob.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;

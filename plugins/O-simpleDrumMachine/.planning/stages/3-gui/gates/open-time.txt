@@ -1,0 +1,24 @@
+O-simpleDrumMachine Stage 3.1 T12 — editor open time (Release Standalone)
+Binary: build/plugins/O-simpleDrumMachine/O-simpleDrumMachine_artefacts/Release/Standalone/O-simpleDrumMachine-dev.app, OSDM_EDITOR_TIMING=1
+t0 = first statement of the editor ctor; defaults = first getParameterDefaults call; interactive = first getPadInfo call (last line of page init()).
+Screen lock check (ioreg CGSSessionScreenIsLocked count): before 0, after 0 (0 = unlocked).
+Cold = fresh process after deleting the app's WebKit caches (~/Library/Caches/<bundle id>, ~/Library/WebKit/<bundle id>) and a 5 s idle gap; the OS file cache was NOT purged (needs sudo), so 'cold' is cold for WebKit state only.
+Warm = back-to-back fresh processes, 1 s gap, caches kept.
+
+raw:
+  cold 1 OSDM_EDITOR_TIMING defaults=204.9 interactive=205.2
+  cold 2 OSDM_EDITOR_TIMING defaults=200.9 interactive=201.1
+  cold 3 OSDM_EDITOR_TIMING defaults=198.2 interactive=198.4
+  cold 4 OSDM_EDITOR_TIMING defaults=210.8 interactive=211.0
+  cold 5 OSDM_EDITOR_TIMING defaults=209.4 interactive=209.7
+  warm 1 OSDM_EDITOR_TIMING defaults=209.5 interactive=209.7
+  warm 2 OSDM_EDITOR_TIMING defaults=203.5 interactive=203.7
+  warm 3 OSDM_EDITOR_TIMING defaults=198.5 interactive=198.7
+  warm 4 OSDM_EDITOR_TIMING defaults=208.9 interactive=209.1
+  warm 5 OSDM_EDITOR_TIMING defaults=208.9 interactive=209.1
+
+cold (n=5): median defaults 204.9 ms, median interactive 205.2 ms (range interactive 198.4-211.0)
+warm (n=5): median defaults 208.9 ms, median interactive 209.1 ms (range interactive 198.7-209.7)
+
+VERDICT: PASS — interactive median < 500 ms in both arms (all 10 runs 198.4-211.0 ms). D7/A11 fallback not needed.
+Debug build (scratch, see debug-asserts.txt) for reference: defaults=280.4 interactive=281.5 ms (single run, not a gate).

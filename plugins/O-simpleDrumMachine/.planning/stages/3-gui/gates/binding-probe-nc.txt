@@ -1,0 +1,134 @@
+== O-simpleDrumMachine binding-probe (NEGATIVE CONTROL: pre-D1 page, knob ender removed) ==
+   stub=generic seed=overrides
+-- pad 1
+  ok   (a) drag master_level: 1 pair, 11 write(s) on master_level
+  ok   (a) wheel master_level: 1 pair, 2 write(s) on master_level
+  ok   (a) entry master_level "-6": 1 pair, 1 write(s) on master_level
+  ok   (a) alt master_level: 1 pair, 1 write(s) on master_level
+  ok   (a) drag start: 1 pair, 11 write(s) on pad1_start
+  ok   (a) wheel start: 1 pair, 2 write(s) on pad1_start
+  ok   (a) entry start "12.5": 1 pair, 1 write(s) on pad1_start
+  ok   (a) alt start: 1 pair, 1 write(s) on pad1_start
+  ok   (a) drag tune: 1 pair, 11 write(s) on pad1_tune
+  ok   (a) wheel tune: 1 pair, 2 write(s) on pad1_tune
+  ok   (a) entry tune "5": 1 pair, 1 write(s) on pad1_tune
+  ok   (a) alt tune: 1 pair, 1 write(s) on pad1_tune
+  ok   (a) drag cutoff: 1 pair, 11 write(s) on pad1_cutoff
+  ok   (a) wheel cutoff: 1 pair, 2 write(s) on pad1_cutoff
+  ok   (a) entry cutoff "2.5k": 1 pair, 1 write(s) on pad1_cutoff
+  ok   (a) alt cutoff: 1 pair, 1 write(s) on pad1_cutoff
+  ok   (a) drag reso: 1 pair, 11 write(s) on pad1_reso
+  ok   (a) wheel reso: 1 pair, 2 write(s) on pad1_reso
+  ok   (a) entry reso "33": 1 pair, 1 write(s) on pad1_reso
+  ok   (a) alt reso: 1 pair, 1 write(s) on pad1_reso
+  ok   (a) drag attack: 1 pair, 11 write(s) on pad1_attack
+  ok   (a) wheel attack: 1 pair, 2 write(s) on pad1_attack
+  ok   (a) entry attack "8": 1 pair, 1 write(s) on pad1_attack
+  ok   (a) alt attack: 1 pair, 1 write(s) on pad1_attack
+  ok   (a) drag decay: 1 pair, 11 write(s) on pad1_decay
+  ok   (a) wheel decay: 1 pair, 2 write(s) on pad1_decay
+  ok   (a) entry decay "250": 1 pair, 1 write(s) on pad1_decay
+  ok   (a) alt decay: 1 pair, 1 write(s) on pad1_decay
+  ok   (a) drag level: 1 pair, 11 write(s) on pad1_level
+  ok   (a) wheel level: 1 pair, 2 write(s) on pad1_level
+  ok   (a) entry level "-9": 1 pair, 1 write(s) on pad1_level
+  ok   (a) alt level: 1 pair, 1 write(s) on pad1_level
+  ok   (a) drag pan: 1 pair, 11 write(s) on pad1_pan
+  ok   (a) wheel pan: 1 pair, 2 write(s) on pad1_pan
+  ok   (a) entry pan "R40": 1 pair, 1 write(s) on pad1_pan
+  ok   (a) alt pan: 1 pair, 1 write(s) on pad1_pan
+  ok   (a) drag velsens: 1 pair, 11 write(s) on pad1_velsens
+  ok   (a) wheel velsens: 1 pair, 2 write(s) on pad1_velsens
+  ok   (a) entry velsens "60": 1 pair, 1 write(s) on pad1_velsens
+  ok   (a) alt velsens: 1 pair, 1 write(s) on pad1_velsens
+  ok   (b) filter_type: 1 setChoiceIndex(2) on pad1_filter_type
+  ok   (b) choke: 1 setChoiceIndex(3) on pad1_choke
+  ok   (b) reverse: 1 setValue(true) on pad1_reverse
+  ok   (c) host master_level = 3.5: readout "+3.5 dB", stem moved
+  ok   (c) host pad1_start = 25: readout "25.0 %", stem moved
+  ok   (c) host pad1_tune = -7: readout "−7 st", stem moved
+  ok   (c) host pad1_cutoff = 2500: readout "2.50 kHz", stem moved
+  ok   (c) host pad1_reso = 40: readout "40 %", stem moved
+  ok   (c) host pad1_attack = 20: readout "20 ms", stem moved
+  ok   (c) host pad1_decay = 1500: readout "1.50 s", stem moved
+  ok   (c) host pad1_level = -12: readout "−12.0 dB", stem moved
+  ok   (c) host pad1_pan = -30: readout "L30", stem moved
+  ok   (c) host pad1_velsens = 50: readout "50 %", stem moved
+  ok   (c) host pad1_filter_type = 1: segment 1 on
+  ok   (c) host pad1_choke = 4: segment 4 on
+  ok   (c) host pad1_reverse = false: aria-pressed false
+  ok   (c) host pad1_reverse = true: aria-pressed true
+-- pad 16
+  ok   (a) drag master_level: 1 pair, 11 write(s) on master_level
+  ok   (a) wheel master_level: 1 pair, 2 write(s) on master_level
+  ok   (a) entry master_level "-6": 1 pair, 1 write(s) on master_level
+  ok   (a) alt master_level: 1 pair, 1 write(s) on master_level
+  ok   (a) drag start: 1 pair, 11 write(s) on pad16_start
+  ok   (a) wheel start: 1 pair, 2 write(s) on pad16_start
+  ok   (a) entry start "12.5": 1 pair, 1 write(s) on pad16_start
+  ok   (a) alt start: 1 pair, 1 write(s) on pad16_start
+  ok   (a) drag tune: 1 pair, 11 write(s) on pad16_tune
+  ok   (a) wheel tune: 1 pair, 2 write(s) on pad16_tune
+  ok   (a) entry tune "5": 1 pair, 1 write(s) on pad16_tune
+  ok   (a) alt tune: 1 pair, 1 write(s) on pad16_tune
+  ok   (a) drag cutoff: 1 pair, 11 write(s) on pad16_cutoff
+  ok   (a) wheel cutoff: 1 pair, 2 write(s) on pad16_cutoff
+  ok   (a) entry cutoff "2.5k": 1 pair, 1 write(s) on pad16_cutoff
+  ok   (a) alt cutoff: 1 pair, 1 write(s) on pad16_cutoff
+  ok   (a) drag reso: 1 pair, 11 write(s) on pad16_reso
+  ok   (a) wheel reso: 1 pair, 2 write(s) on pad16_reso
+  ok   (a) entry reso "33": 1 pair, 1 write(s) on pad16_reso
+  ok   (a) alt reso: 1 pair, 1 write(s) on pad16_reso
+  ok   (a) drag attack: 1 pair, 11 write(s) on pad16_attack
+  ok   (a) wheel attack: 1 pair, 2 write(s) on pad16_attack
+  ok   (a) entry attack "8": 1 pair, 1 write(s) on pad16_attack
+  ok   (a) alt attack: 1 pair, 1 write(s) on pad16_attack
+  ok   (a) drag decay: 1 pair, 11 write(s) on pad16_decay
+  ok   (a) wheel decay: 1 pair, 2 write(s) on pad16_decay
+  ok   (a) entry decay "250": 1 pair, 1 write(s) on pad16_decay
+  ok   (a) alt decay: 1 pair, 1 write(s) on pad16_decay
+  ok   (a) drag level: 1 pair, 11 write(s) on pad16_level
+  ok   (a) wheel level: 1 pair, 2 write(s) on pad16_level
+  ok   (a) entry level "-9": 1 pair, 1 write(s) on pad16_level
+  ok   (a) alt level: 1 pair, 1 write(s) on pad16_level
+  ok   (a) drag pan: 1 pair, 11 write(s) on pad16_pan
+  ok   (a) wheel pan: 1 pair, 2 write(s) on pad16_pan
+  ok   (a) entry pan "R40": 1 pair, 1 write(s) on pad16_pan
+  ok   (a) alt pan: 1 pair, 1 write(s) on pad16_pan
+  ok   (a) drag velsens: 1 pair, 11 write(s) on pad16_velsens
+  ok   (a) wheel velsens: 1 pair, 2 write(s) on pad16_velsens
+  ok   (a) entry velsens "60": 1 pair, 1 write(s) on pad16_velsens
+  ok   (a) alt velsens: 1 pair, 1 write(s) on pad16_velsens
+  ok   (b) filter_type: 1 setChoiceIndex(2) on pad16_filter_type
+  ok   (b) choke: 1 setChoiceIndex(2) on pad16_choke
+  ok   (b) reverse: 1 setValue(true) on pad16_reverse
+  ok   (c) host master_level = 3.5: readout "+3.5 dB", stem moved
+  ok   (c) host pad16_start = 25: readout "25.0 %", stem moved
+  ok   (c) host pad16_tune = -7: readout "−7 st", stem moved
+  ok   (c) host pad16_cutoff = 2500: readout "2.50 kHz", stem moved
+  ok   (c) host pad16_reso = 40: readout "40 %", stem moved
+  ok   (c) host pad16_attack = 20: readout "20 ms", stem moved
+  ok   (c) host pad16_decay = 1500: readout "1.50 s", stem moved
+  ok   (c) host pad16_level = -12: readout "−12.0 dB", stem moved
+  ok   (c) host pad16_pan = -30: readout "L30", stem moved
+  ok   (c) host pad16_velsens = 50: readout "50 %", stem moved
+  ok   (c) host pad16_filter_type = 1: segment 1 on
+  ok   (c) host pad16_choke = 4: segment 4 on
+  ok   (c) host pad16_reverse = false: aria-pressed false
+  ok   (c) host pad16_reverse = true: aria-pressed true
+-- (d) rebinding: drag on pad 3, restore-driven select of pad 5
+  FAIL (d) sliderDragEnded on pad3_level: 1 total, 0 at the switch (want 1 / 1)
+  ok   (d) zero events on pad5_level
+  FAIL (d) pointermoves after the switch wrote 8 time(s) (to pad3_level)
+-- (e) non-vacuity
+  ok   (e) a-drag: 260 event(s) observed
+  ok   (e) a-wheel: 80 event(s) observed
+  ok   (e) a-entry: 60 event(s) observed
+  ok   (e) a-alt: 60 event(s) observed
+  ok   (e) b-seg: 4 event(s) observed
+  ok   (e) b-toggle: 2 event(s) observed
+  ok   (e) c-host: 28 event(s) observed
+  ok   (e) d-rebind: 14 event(s) observed
+   natives unknown to the stub (benign defaults, info): selectPad, auditionPad
+TALLY FAIL — 2 failure(s) [negative control]
+EXIT 2

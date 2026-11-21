@@ -1,0 +1,4 @@
+VST3 diff EXIT 0
+AU diff EXIT 0
+O-simpleDrumMachine-dev.component
+O-simpleDrumMachine-dev.vst3
