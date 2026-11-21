@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 3
-status: stage_3_2_research_complete
-gsd_phase: research_complete
+status: stage_3_2_plan_complete
+gsd_phase: plan_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_plan_stage_3_2
+next_action: plugin_execute_stage_3_2
 next_stage: 3
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — 3.2 research complete; next 3.2 plan (Stage 3 = 2 phases, A9)
+Stage: 3 of 4 (GUI) — 3.2 plan complete; next 3.2 execute (Stage 3 = 2 phases, A9)
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [##########..........] 50%
 
@@ -279,3 +279,9 @@ Progress: [##########..........] 50%
 - Chooser: family prefs file `Ouaricon/O-simpleDrumMachine.settings` key `lastSampleFolder` (fallback Music); complete() up front, SafePointer callback
 - Tooltips: census 100 % (37 rows) + 1 for the A10 link; renderer lacks a bottom clamp; wave canvas lacks the fonts.load repaint; A10 link needs pointer-events:auto
 - OPEN for plan (user OK): O1 trim AUDIO_EXT_RE (mp3/ogg), O2 tooltip bottom clamp, O3 English chooser title
+
+## Stage 3.2 — plan complete 2026-11-21
+
+- PLAN: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/PLAN-3.2.md` (16 tasks, 4 waves)
+- Approved: O1 trim AUDIO_EXT_RE to wav/aif/flac; O2 tooltip bottom clamp; O3 chooser title English "Load sample"
+- Planner: P1 computeInfoRevision → pure `Source/InfoRevision.h`; P2 activity-stamp test = state-check P13 (+ P14 restore-revision) → 16/16
