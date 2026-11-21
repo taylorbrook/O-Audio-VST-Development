@@ -68,7 +68,7 @@ A plucked or struck tone is a short burst of energy followed by a resonance that
 
 Four things go wrong in practice. The pitch is set by the whole loop's delay, so the loop filter's own delay detunes the note unless it is taken out of the line length, and the error grows with pitch. An integer line length quantises the pitch, coarsely at the top of the keyboard where a period is only a few tens of samples. A loop whose gain reaches one at any frequency rings forever or blows up. And a resonator bank or a loop whose partials reach half the sample rate has nothing sensible to put there.
 
-The suite ships the loop in two forms: a teaching synth that drives either a Karplus-Strong string or an eight-mode modal bank from a pluck, strike or bow exciter, and a bank of passive sympathetic strings driven by a bowed instrument's bridge signal. Struck-bar and bell background for the modal path is in [mallet-percussion-physical-modeling](mallet-percussion-physical-modeling.md). Voice stealing in general is covered by the suite's voice-allocation doc.
+The suite ships the loop in two forms: a teaching synth that drives either a Karplus-Strong string or an eight-mode modal bank from a pluck, strike or bow exciter, and a bank of passive sympathetic strings driven by a bowed instrument's bridge signal. Struck-bar and bell background for the modal path is in [mallet-percussion-physical-modeling](mallet-percussion-physical-modeling.md). Voice stealing in general is covered by [voice-allocation-rt-safe-stealing](voice-allocation-rt-safe-stealing.md).
 
 ## Algorithm
 
