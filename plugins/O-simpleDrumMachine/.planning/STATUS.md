@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
-stage: 3
-status: stage_3_complete_verified
-gsd_phase: verify_complete
+stage: 4
+status: stage_4_discuss_complete
+gsd_phase: discuss_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_discuss_stage_4
+next_action: plugin_research_stage_4
 next_stage: 4
 ready_for_implementation: true
 parameter_spec_final: true
@@ -293,3 +293,11 @@ Progress: [###############.....] 75%
 - Requirements: FUNC-02, UI-01, UI-02, UI-03, UI-04 complete → all Stage 3 requirements complete
 - Human (non-blocking): flashes on 36/51 + click audition, Finder drop pad 5 / well, Load… folder memory, Reverse cursor, Missing → Restore factory, DAW restore refresh, reset link in en/fr/zh; 3.1 / Stage 2 carries
 - Next: Stage 4 (Validation / Polish) — `/plugin-discuss O-simpleDrumMachine 4-polish`
+
+## Stage 4 (Validation / Polish) — discuss complete 2026-11-21
+
+- CONTEXT: `plugins/O-simpleDrumMachine/.planning/stages/4-polish/CONTEXT.md`
+- User: pure validation (no presets/kits/params); 1.0.0 local (CHANGELOG, PLUGINS.md → Working), `/publish` later
+- User: ONE consolidated **blocking** hands-on checklist (all Stage 2/3 carries + ROADMAP DAW pass) in Logic, Ableton, Reaper; execute pauses for it
+- Regression baseline = `stages/3-gui/gates/verify-3.2/`; COMPAT-02 closes on the 1.0.0 build
+- OPEN for research: GM drum-editor note names (host map vs plugin hook), offline bounce right after reopen vs async restore, session-move test method, Windows WebView2 check
