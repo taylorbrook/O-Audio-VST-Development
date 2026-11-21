@@ -400,7 +400,31 @@ Plans:
   3. The test/gate methodology doc is a map in which every row is gate type → one-line rule → memory slug. Every slug resolves, and no memory paragraph is copied.
   4. The preset/state doc covers preset-manager hooks, per-param version gates, ValueTree type loss and skew, with module/file citations. The French i18n doc covers lint, glossary and width budgets and links its zh-Hans counterpart.
   5. The JUCE 9/CLAP doc is an evaluation only: what shipped, what is missing, migration cost and unknowns, each external fact with URL + fetch date. It recommends no migration this milestone. The accessibility doc is a bannered stub with the current state of WebView plugin editors and open questions, naming the VoiceOver/Narrator probe as the next step.
-**Plans**: TBD
+**Plans:** 9 plans. D-28 wave 1 = execution waves 1-2 (32-01, then 32-02; split for the context budget). D-28 wave 2 = execution waves 3-6 in two lanes, at most two doc plans at once: lane A (no web) 32-03 → 32-04 → 32-05 → 32-06; lane B (web) 32-07 → 32-08. D-28 wave 3 = execution wave 7 (32-09).
+
+Plans:
+**Execution wave 1 — D-28 wave 1**
+- [ ] 32-01-PLAN.md — Pin, manifest (Docs, per-doc Sources, INFRA-02 slug census, Skipped), COVERAGE.md, phase gate skeleton; planner decisions PD-1..PD-16 and the shared doc protocol
+
+**Execution wave 2 — D-28 wave 1, continued** *(blocked on 32-01)*
+- [ ] 32-02-PLAN.md — Phase gate complete (A2-A8, POSCTL per doc, targeted NEGCTL per predicate) and its mutation sweep
+
+**Execution wave 3 — lane A ∥ lane B** *(blocked on 32-01, 32-02)*
+- [ ] 32-03-PLAN.md — INFRA-01 CI / signing / notarization link map (lane A)
+- [ ] 32-07-PLAN.md — INFRA-05 JUCE 9 / CLAP evaluation, no-migration verdict (lane B, web)
+
+**Execution wave 4** *(lane edges on 32-03 and 32-07)*
+- [ ] 32-04-PLAN.md — INFRA-02 test-gate map, one row per census slug (lane A)
+- [ ] 32-08-PLAN.md — INFRA-06 accessibility stub: census, JUCE WebView path, probe protocol (lane B, web)
+
+**Execution wave 5** *(lane edge on 32-04)*
+- [ ] 32-05-PLAN.md — INFRA-03 preset / state / migration with As Built (lane A)
+
+**Execution wave 6** *(lane edge on 32-05)*
+- [ ] 32-06-PLAN.md — INFRA-04 French i18n with As Built, zh-Hans counterpart (lane A)
+
+**Execution wave 7 — D-28 wave 3** *(blocked on every plan)*
+- [ ] 32-09-PLAN.md — Orchestrator: full gate, one index commit, 32-LINK-REQUESTS.md, sweep and corpus self-test, SC1-SC5 evidence, closed ledgers
 **Parallelism**: 2 agents. One writes internally sourced docs (INFRA-01..04). The other writes external-research docs (INFRA-05, INFRA-06), where web research is allowed and the output is an evaluation or stub. Create-only.
 **Commit notes**: `git add` each new doc explicitly. Do not edit existing docs. The orchestrator commits the index/issues files once per wave.
 
