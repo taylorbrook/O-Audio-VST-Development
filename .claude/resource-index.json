@@ -1,7 +1,7 @@
 {
   "$schema": "./resource-index.schema.json",
   "version": "1.1.0",
-  "generated": "2026-11-20T06:09:58Z",
+  "generated": "2026-11-21T14:05:15Z",
   "documents": [
     {
       "path": "research/2d-scatter-plot-concatenative-synthesis.md",
@@ -554,6 +554,45 @@
       "promoted_from": "plugins/O-GrainScatter/.planning/improvements/adaptive-grain-length/RESEARCH.md@0c90353905f2"
     },
     {
+      "path": "research/additive-synthesis-partial-bank.md",
+      "title": "Additive synthesis with a band-limited sine partial bank, as built",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Sum sine partials, leave out every partial that could reach Nyquist before it is summed, start each at phase zero and normalise for the worst-case peak; as built the drawbar voice writes at most 15 of 16 harmonics into a 2048-point table rebuilt at most every 5 ms behind a 20 ms linear scan ramp, and the bell voice runs 8 to 96 sine oscillators per note (0.26-3.1 % of a core at 48 kHz).",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "additive-synthesis",
+        "partial-bank",
+        "sine-oscillator-bank",
+        "harmonic-series",
+        "inharmonic-partials",
+        "band-limiting",
+        "nyquist",
+        "single-cycle-table",
+        "spectral-morph",
+        "zipper-noise",
+        "parameter-smoothing",
+        "normalisation",
+        "unison",
+        "inverse-fft",
+        "cpu-cost"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bells",
+        "O-simpleAdditive"
+      ]
+    },
+    {
       "path": "research/agpl-licensing-dependencies.md",
       "title": "AGPL licensing and dependencies",
       "created": "2026-11-18",
@@ -643,6 +682,47 @@
       "plugins": [
         "O-GrainScatter",
         "O-simpleAmbisonics"
+      ]
+    },
+    {
+      "path": "research/analog-eq-modelling.md",
+      "title": "Analog-style EQ: four RBJ biquad bands and a tanh stage, as built",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Build an analog-style EQ from four cookbook biquads (low shelf, two bells, high shelf) whose coefficients are rebuilt in place from stack arrays every 32 samples while a 30 ms ramp moves, then a fixed 2 tanh(x/2) stage with unity small-signal gain that reads -0.68 dB and 1.96 % THD on a 0 dBFS sine, without oversampling; no passive, matched or transformer behaviour is modelled.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "analog-eq",
+        "eq",
+        "biquad",
+        "rbj-cookbook",
+        "shelving-filter",
+        "peaking-filter",
+        "bell-filter",
+        "saturation",
+        "tanh",
+        "waveshaper",
+        "coefficient-smoothing",
+        "arraycoefficients",
+        "realtime-safety",
+        "cramping",
+        "matched-z",
+        "passive-eq",
+        "transformer"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-AnalogEQ",
+        "O-Marimba"
       ]
     },
     {
@@ -1983,6 +2063,46 @@
       "status": "current"
     },
     {
+      "path": "research/karplus-strong-simple-physical-models.md",
+      "title": "Karplus-Strong strings and simple exciter-resonator physical models, as built",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Tune a Karplus-Strong loop by subtracting the loop filter's phase delay at the fundamental from fs/f0, let a first-order allpass take the fraction, and keep loop gain under one at every frequency; as built the string loop tunes within 1.5 cents from the lowest note to C7 at 44.1 kHz (gate ±5 cents, C7 measured 1.76), with feedback 0.80-0.999 and a 12 to 1.5 kHz one-pole loop filter.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "karplus-strong",
+        "physical-modeling",
+        "plucked-string",
+        "delay-line",
+        "fractional-delay",
+        "thiran-allpass",
+        "loop-filter",
+        "tuning",
+        "damping",
+        "modal-synthesis",
+        "pick-position-comb",
+        "exciter",
+        "mallet",
+        "sympathetic-strings",
+        "waveguide",
+        "stability"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bowed",
+        "O-simplePhysicalModelSynth"
+      ]
+    },
+    {
       "path": "research/licensing-distribution.md",
       "title": "Licensing & Distribution for Audio Plugins",
       "created": "2026-03-07",
@@ -2012,6 +2132,45 @@
         "research"
       ],
       "status": "current"
+    },
+    {
+      "path": "research/linkwitz-riley-multiband-crossovers.md",
+      "title": "Linkwitz-Riley multiband crossovers: LR4 splits with allpass compensation",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Split bands with 4th-order Linkwitz-Riley pairs (two cascaded Butterworth biquads at Q = 1/sqrt(2)) and pass each lower band through one 2nd-order allpass per higher corner it skips, so a serial 4-band split sums to AP(f1)·AP(f2)·AP(f3); as built the band sum is flat to 0.014 dB worst case (48 kHz, four corner settings), against 0.63 dB ripple uncompensated.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "linkwitz-riley",
+        "lr4",
+        "crossover",
+        "multiband",
+        "band-split",
+        "allpass",
+        "phase-compensation",
+        "butterworth",
+        "biquad",
+        "summing-flatness",
+        "phase-match",
+        "band-solo",
+        "coefficient-update",
+        "linear-phase-fir"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-MultiBandCompressor",
+        "O-Bass",
+        "O-FreqPulse"
+      ]
     },
     {
       "path": "research/logic-pro-multichannel-octaphonic-dbap.md",
@@ -2075,6 +2234,52 @@
         "research"
       ],
       "status": "current"
+    },
+    {
+      "path": "research/metering-ballistics-true-peak.md",
+      "title": "Metering: level detection, display ballistics, VU timing and true-peak",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Measure level in the processor as a max-hold the editor takes and resets, then smooth it for display on elapsed time, not per frame; the suite's meters send block sample peaks, the one processor-side VU sets a JUCE ballistics filter to 300 ms, which is a 47.7 ms power time constant reaching 99 % of a step in about 187 ms, and per-frame lerps of 0.5 / 0.08 give 24 / 200 ms time constants at 60 Hz but half that at 120 Hz.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "metering",
+        "meter-ballistics",
+        "peak-meter",
+        "sample-peak",
+        "true-peak",
+        "vu-meter",
+        "peak-hold",
+        "max-hold",
+        "frame-rate",
+        "requestanimationframe",
+        "gain-reduction-meter",
+        "loudness",
+        "k-weighting",
+        "bs-1770",
+        "ebu-mode",
+        "webview",
+        "display-smoothing"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-AnalogEQ",
+        "O-AnalogSaturation",
+        "O-Comp",
+        "O-Gain",
+        "O-Marimba",
+        "O-MultiBandCompressor",
+        "O-ParametricEQ"
+      ]
     },
     {
       "path": "research/microtonal-dorico-integration.md",
@@ -2234,6 +2439,54 @@
         "research"
       ],
       "status": "current"
+    },
+    {
+      "path": "research/mid-side-processing.md",
+      "title": "Mid/side processing: encode and decode gain laws, round-trip level, band modes and width",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Pair every mid/side decode with its own encode so the two scale factors multiply to 1/2; the suite ships two matched laws, 0.5 then 1 and 1/sqrt2 then 1/sqrt2, both unity on the round trip, and they put a centred mono source 3.01 dB apart in the mid channel (0 dB under 0.5, +3.01 dB under 1/sqrt2), which matters only where a level-dependent stage or another processor sits between encode and decode.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "mid-side",
+        "stereo",
+        "encode",
+        "decode",
+        "gain-law",
+        "sqrt2",
+        "round-trip",
+        "width",
+        "side-gain",
+        "mono-compatibility",
+        "fold-down",
+        "multiband",
+        "band-modes",
+        "unlinked-detector",
+        "phase-match",
+        "allpass",
+        "decorrelator",
+        "smoothing"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bowed",
+        "O-Contrabass",
+        "O-Detune",
+        "O-Gain",
+        "O-MultiBandCompressor",
+        "O-Prism",
+        "O-Strata",
+        "O-Wind"
+      ]
     },
     {
       "path": "research/ml-ai-audio-plugins-2024-2026.md",
@@ -2783,6 +3036,50 @@
       ]
     },
     {
+      "path": "research/sampler-beatmaker-design.md",
+      "title": "Sample playback instruments and the step beatmaker, as built",
+      "created": "2026-11-21",
+      "last_verified": "2026-11-21",
+      "juce_version": "8.0.15",
+      "summary": "Decode every sample whole into RAM, bucket velocity by (v - 1) / floor(128 / layers) so an edge value picks the lower layer, keep the playhead double through the interpolator and clamp the loop crossfade to half the loop; as built a float read position keeps 1/8 sample of resolution from 21.8 s and none at 174.8 s (2^23 samples, 48 kHz), and the step clock places every 16th on its rounded sample (0 samples error over 47 hits, 44.1 kHz).",
+      "domain": "dsp",
+      "type": "reference",
+      "keywords": [
+        "sampler",
+        "multi-sample",
+        "velocity-layers",
+        "round-robin",
+        "dynamic-crossfade",
+        "keyswitch",
+        "loop-crossfade",
+        "interpolation",
+        "lagrange",
+        "hermite",
+        "playhead-precision",
+        "sample-loading",
+        "disk-streaming",
+        "beatmaker",
+        "step-sequencer",
+        "humanize",
+        "swing",
+        "drum-synthesis",
+        "hat-choke"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-MicrotonalSampler",
+        "O-simpleBeatmaker",
+        "O-simpleSampler"
+      ]
+    },
+    {
       "path": "research/serum-2-feature-breakdown-competitive-analysis.md",
       "title": "Xfer Records Serum 2 - Comprehensive Feature Breakdown",
       "created": "2026-03-08",
@@ -2804,6 +3101,47 @@
       ],
       "status": "snapshot",
       "stale_reason": "market data as of 2026-03; prices and product lists are not refreshed."
+    },
+    {
+      "path": "research/sidechain-routing-and-detector-filtering.md",
+      "title": "Sidechain routing and detector filtering: key bus, key choice, key filters and stereo link",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Filter the detector's key, never the audio: a second-order Butterworth high-pass and low-pass per key channel with every corner clamped to 0.45 fs, rectify each channel before linking on the max, and switch to an external key only once it carries signal; as built the clamp holds a requested 18 kHz key low-pass at 14.4 kHz at a 32 kHz rate, where the unclamped corner put both poles at |z| = 1.32.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "sidechain",
+        "key-input",
+        "detector",
+        "key-filter",
+        "sidechain-hpf",
+        "sidechain-lpf",
+        "nyquist-clamp",
+        "key-listen",
+        "stereo-link",
+        "rectify",
+        "bus-layout",
+        "external-key",
+        "auto-fallback",
+        "multiband",
+        "envelope-follower",
+        "time-constant",
+        "arraycoefficients"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Comp",
+        "O-MultiBandCompressor"
+      ]
     },
     {
       "path": "research/sound-spatialization-algorithms.md",
@@ -3197,6 +3535,47 @@
       "status": "current"
     },
     {
+      "path": "research/subtractive-filters-zdf-svf.md",
+      "title": "Subtractive filters: the resonant zero-delay-feedback state-variable filter, as built",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Build the synth voice's filter as a trapezoidal (TPT) state-variable filter that gives low-, band-, high-pass and notch from one state, cascade two stages for 24 dB with resonance on the first only, and bound self-oscillation with a soft knee at 0.7 on the band-pass state; as built the free-running whistle settles near 0.9 of full scale under 10 kHz, about 20-40 cents flat.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "state-variable-filter",
+        "svf",
+        "zdf",
+        "tpt",
+        "trapezoidal-integration",
+        "resonance",
+        "self-oscillation",
+        "soft-knee",
+        "subtractive-synthesis",
+        "cutoff-modulation",
+        "filter-cascade",
+        "notch",
+        "magnitude-response",
+        "ladder-filter",
+        "nyquist-clamp"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Prism",
+        "O-Strata",
+        "O-simpleSampler",
+        "O-simpleSubtractive"
+      ]
+    },
+    {
       "path": "research/tremolo-amplitude-modulation.md",
       "title": "Tremolo & Amplitude Modulation",
       "created": "2026-03-07",
@@ -3261,6 +3640,47 @@
       ]
     },
     {
+      "path": "research/virtual-analog-oscillators-polyblep.md",
+      "title": "Virtual-analog oscillators: PolyBLEP and polyBLAMP residuals, as built",
+      "created": "2026-11-20",
+      "last_verified": "2026-11-20",
+      "juce_version": "8.0.15",
+      "summary": "Band-limit saw and pulse oscillators by adding a two-sample PolyBLEP residual at every step, and a triangle by a polyBLAMP residual at each corner or by integrating a corrected square; as built, a C7 saw's strongest alias sits 29 dB under its fundamental at 44.1 kHz (naive 21 dB), with a wrapped 32-bit float phase, no oversampling and no Nyquist clamp.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "virtual-analog",
+        "oscillator",
+        "polyblep",
+        "polyblamp",
+        "blep",
+        "blamp",
+        "anti-aliasing",
+        "aliasing",
+        "sawtooth",
+        "pulse-width",
+        "square-wave",
+        "triangle-wave",
+        "phase-accumulator",
+        "sub-oscillator",
+        "leaky-integrator",
+        "subtractive-synthesis"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Prism",
+        "O-Strata",
+        "O-simpleSubtractive"
+      ]
+    },
+    {
       "path": "research/vocal-formant-synthesis.md",
       "title": "Vocal & Formant Synthesis",
       "created": "2026-03-07",
@@ -3291,6 +3711,63 @@
       "status": "current",
       "plugins": [
         "O-Formant"
+      ]
+    },
+    {
+      "path": "research/voice-allocation-rt-safe-stealing.md",
+      "title": "Voice allocation, real-time-safe stealing and per-note control, as built",
+      "created": "2026-11-21",
+      "last_verified": "2026-11-21",
+      "juce_version": "8.0.15",
+      "summary": "Steal the oldest voice on the target pitch, then the oldest released, then the oldest without a key down, protecting the lowest and highest held notes; run that search over a fixed stack array (the port holds 64 voice pointers, nothing on the heap) and fade the stolen note from its last output sample (2 ms raised cosine), so a steal into a full 16-voice pool measures a step of 1.076x steady state and a 20-note steal stimulus 0 audio-thread allocations.",
+      "domain": "dsp",
+      "type": "reference",
+      "keywords": [
+        "voice-allocation",
+        "voice-stealing",
+        "polyphony",
+        "steal-order",
+        "release-tail",
+        "steal-fade",
+        "real-time-safety",
+        "allocation-free",
+        "synthesiser",
+        "mpe",
+        "note-expression",
+        "per-note-control",
+        "voice-cap",
+        "cpu-per-voice"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bassoon",
+        "O-Bells",
+        "O-Bowed",
+        "O-Contrabass",
+        "O-Formant",
+        "O-GranulatorInstrument",
+        "O-IntonationPad",
+        "O-Lyrica",
+        "O-Marimba",
+        "O-MicrotonalSampler",
+        "O-Prism",
+        "O-Reed",
+        "O-simpleAdditive",
+        "O-simpleFM",
+        "O-simpleGrain",
+        "O-simplePhysicalModelSynth",
+        "O-simpleSampler",
+        "O-simpleSubtractive",
+        "O-simpleWavetable",
+        "O-Strata",
+        "O-Wind"
       ]
     },
     {
