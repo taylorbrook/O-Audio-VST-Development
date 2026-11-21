@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Phase 32 (Infrastructure Docs) test script (32 D-27, D-28, D-29, D-30).
-# SKELETON (32-01): flags, constants, helpers, A1, A9, the CR-01 isolation case and the A1 / A9 controls.
-# Plan 32-02 adds A2-A8, the full synthetic docs and the mutation sweep.
+# 32-01 wrote the skeleton (flags, constants, helpers, A1, A9, CR-01); 32-02 completed A2-A8, the six full synthetic
+# docs and their controls. Mutation sweep: test-phase32-infra-docs-mutations.sh (every predicate killed by a control).
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase32-infra-docs.sh                        # all six docs + phase invariants + controls
@@ -18,22 +18,38 @@
 #      summary present; INFRA-03 and INFRA-05 carry juce_version == .github/juce-version.txt (absent allowed only
 #      with --allow-unstamped), the other four carry no juce_version (D-03); last_verified present (unless
 #      --allow-unstamped); every plugins entry is a PLUGINS.md name.
-#   A2 shape (32-02): line bounds, Sources first and its PD-2 table, the PD-4 tails, the PD-12 As Built table,
-#      no line-number citation, no decision id.
-#   A3 doc content (32-02): INFRA-01 no workflow step in a fence; as-of stamps (PD-13); INFRA-02 gate map against
-#      the manifest census (PD-9); INFRA-05 Verdict and migration-cost table; INFRA-06 stub callout, census and
-#      probe section.
-#   A4 secrets (32-02): no team-ID shape, signing-identity string or email shape (PD-14).
-#   A5 externals (32-02): external-row counts, URL fetch dates inside the pin..today window, body URLs in Sources.
-#   A6 required citations (32-02): the PD-11 tokens.
-#   A7 memory (32-02): every cited slug resolves; no 8-word run shared with a cited memory file (PD-10).
-#   A8 links (32-02): link targets exist, hub anchors are registered, sibling links carry no fragment (PD-8).
+#   A2 shape: lines within <gate_lo>-600 (INFO above the 450 / 250 target); the first ## is Sources, holding the
+#      PD-2 `| Path | Role |` table (Role vocabulary; a repo row = one backticked path resolving at PIN; memory row
+#      exactly (memory: `<slug>`); external row with a fetch date or [UNVERIFIED]; JUCE row = a backticked
+#      modules/juce_ path present under ~/JUCE, INFO when ~/JUCE is absent) and the `All repo paths read at` line;
+#      4-8 preamble rule bullets; the PD-4 tails; As Built only in INFRA-03/04, in the PD-12 form (Verified line,
+#      header, 6 cells, Status vocabulary, Subject = PLUGINS.md name or a backticked path at PIN); no line-number
+#      citation and no decision id on a non-fence body line.
+#   A3 doc content: INFRA-01 no workflow step in a fence; INFRA-01/05/06 a PD-13 as-of stamp at PIN; INFRA-02 the
+#      gate map (GATE_HEADER tables, 4 cells, Memory = one backticked slug, non-empty Rule, Enforced by = manual /
+#      plan-level or a backticked path at PIN, every slug in the manifest census, one row per slug, every census
+#      `row` slug mapped (INFO under --partial-map), >= 4 ### groups); INFRA-05 the Verdict phrases and a cost table
+#      of >= 5 integer-count rows; INFRA-06 the PD-5 stub line under the H1, the census table (five attributes,
+#      integer cells) and a Next step section naming VoiceOver and Narrator.
+#   A4 secrets, whole file: no team-ID shape, signing-identity string or email shape (PD-14).
+#   A5 externals: 0..0 (lane A) or 1..4 (lane B) external Sources rows; lane A has no URL on any line, fences
+#      included; lane B URL lines carry `fetched <date>` with the date in PIN_DATE..today, and every body URL is a
+#      Sources external-row URL (PD-3).
+#   A6 required citations: every PD-11 token of the doc appears in it.
+#   A7 memory (SKIP when the memory dir is absent): every (memory: `<slug>`) and INFRA-02 Memory-cell slug resolves
+#      (D-12); no 8-token run (NFKC, lowercase, \w+; memory frontmatter stripped; doc fences, backtick spans and
+#      link targets removed) shared with a cited memory file, nor between an INFRA-02 Rule cell and its own slug
+#      file (PD-10, D-13). The memory dir location is never printed; a problem quotes at most the 8 shared words.
+#   A8 links: relative *.md link targets exist under research/ (a sibling among the six only in full mode); an
+#      rt-/lic-/host- fragment into a hub is one of the hub's <a id> anchors; no sibling link fragment and no
+#      backticked research/<sibling>.md path (PD-8).
 #   A9 commit scope: no `<type>(32[-NN]):` commit in PIN..HEAD (files listed with git show --name-only
 #      --no-renames) touches plugins/, modules/, .github/, agent memory, the compaction snapshot, state.json,
 #      frontmatter-issues.txt, the paper or a gate-report.json, or any research/*.md other than the six; full mode
 #      also needs, for each doc on disk, one such commit whose file list is exactly that doc. Both modes:
 #      `git log PIN..HEAD` must exit 0, and 0 phase commits while any of the six docs exists on disk is a FAIL.
-#   Controls: POSCTL proves one synthetic stamped doc per requirement passes every class (32-01: A1 only). Each
+#   Controls: POSCTL proves one synthetic stamped doc per requirement passes every class (A1-A8), plus the A9
+#   non-phase commit, --partial-map, A4 false-positive, A7 seven-word and A8 non-full-mode sibling cases. Each
 #   NEGCTL mutates a synthetic doc (never a real one) and passes only when the mutation adds a problem new to it
 #   (doc line numbers normalised) that contains the control's expected substring; a mutation that leaves the text
 #   unchanged is itself a FAIL. The A9 extraction is exercised on a real rename commit in a temp repo, under an
@@ -55,7 +71,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 cd "$ROOT" || exit 1
 exec python3 -I - "$ROOT" "$@" <<'PY'
-import atexit, contextlib, hashlib, os, re, shutil, subprocess, sys, tempfile, time
+import atexit, contextlib, hashlib, os, re, shutil, subprocess, sys, tempfile, time, unicodedata
 import yaml
 
 root = sys.argv[1]
@@ -723,6 +739,110 @@ def a6(text, req):
     return ["required citation missing: " + tok for tok in BY_REQ[req][10] if tok not in text]
 
 
+def words(s):
+    """PD-10 tokens: NFKC-normalised, lowercased Python \\w+ runs."""
+    s = unicodedata.normalize("NFKC", s)
+    s = s.lower()
+    return re.findall(r"\w+", s)
+
+
+def ngrams(toks):
+    return {tuple(toks[i:i + NGRAM]) for i in range(len(toks) - NGRAM + 1)}
+
+
+_mem_body, _mem_grams = {}, {}
+
+
+def mem_body(slug):
+    """The memory file's text after its closing frontmatter ---, or None when no file exists (path never printed)."""
+    if slug not in _mem_body:
+        path = os.path.join(MEMDIR, slug + ".md")
+        if not os.path.isfile(path):
+            _mem_body[slug] = None
+        else:
+            t = read(path)
+            m = re.match(r"---\n.*?\n---\n", t, re.S)
+            _mem_body[slug] = t[m.end():] if m else t
+    return _mem_body[slug]
+
+
+def mem_grams(slug):
+    if slug not in _mem_grams:
+        _mem_grams[slug] = ngrams(words(mem_body(slug) or ""))
+    return _mem_grams[slug]
+
+
+def doc_side(text):
+    """PD-10 (b) doc side: non-fence text with backtick spans and Markdown link targets removed."""
+    out = []
+    for _, line in nonfence_lines(text):
+        line = re.sub(r"\x60[^\x60]*\x60", " ", line)
+        out.append(re.sub(r"\]\([^)]*\)", "] ", line))
+    return "\n".join(out)
+
+
+def first_shared(toks, grams):
+    """The first NGRAM-token run of toks found in grams, as words, else None."""
+    for i in range(len(toks) - NGRAM + 1):
+        g = tuple(toks[i:i + NGRAM])
+        if g in grams:
+            return " ".join(g)
+    return None
+
+
+def a7(text, req):
+    """D-12 every cited slug resolves; PD-10 no NGRAM-token run shared with a cited memory file (b), and INFRA-02 no
+    Rule cell sharing one with its own slug file (a, D-13)."""
+    p = []
+    cited = sorted(set(MEM_CITE_RE.findall(text) + (map_slugs(text) if req == "INFRA-02" else [])))
+    for s in cited:
+        if mem_body(s) is None:
+            p.append("memory slug does not resolve: " + s)
+    dtoks = words(doc_side(text))
+    dgrams = ngrams(dtoks)
+    for s in cited:
+        if mem_body(s) is not None and dgrams & mem_grams(s):
+            p.append("shares %d words with memory %s: %s" % (NGRAM, s, first_shared(dtoks, mem_grams(s))))
+    if req == "INFRA-02":
+        _, rows = tables(split_fm(text)[1], GATE_HEADER)
+        for r in rows:
+            m = MEM_SLUG_CELL_RE.match(r[2]) if len(r) == 4 else None
+            w = first_shared(words(r[1]), mem_grams(m.group(1))) if m and mem_body(m.group(1)) is not None else None
+            if w:
+                p.append("Rule for %s shares %d words with its memory file: %s" % (m.group(1), NGRAM, w))
+    return p
+
+
+SIX_NAMES = {os.path.basename(f) for f in SIX}
+BT_SIB_RE = re.compile(r"\x60(research/[^\x60\s]+\.md)\x60")
+
+
+def a8(text, full, exists=os.path.isfile):
+    """Links: relative *.md targets exist under research/ (siblings among the six only when full), hub rt-/lic-/host-
+    fragments are registered anchors, sibling links carry no fragment, no backticked sibling path (PD-8)."""
+    p = []
+    for _, line in nonfence_lines(text):
+        for tgt in MDLINK_RE.findall(line):
+            if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", tgt) or tgt.startswith("#"):
+                continue
+            path, _, frag = tgt.partition("#")
+            if not path.endswith(".md"):
+                continue
+            rp = os.path.normpath(os.path.join("research", path))
+            sib = rp in SIX
+            if sib and frag:
+                p.append("sibling link carries a fragment: " + tgt)
+            if (full or not sib) and not exists(rp):
+                p.append("link target missing: " + tgt)
+            hub = os.path.basename(rp) if os.path.dirname(rp) == "research" else ""
+            if hub in HUBS and frag.startswith(("rt-", "lic-", "host-")) and frag not in HUB_ANCHORS[hub]:
+                p.append("unregistered hub anchor: " + tgt)
+        for m in BT_SIB_RE.finditer(line):
+            if m.group(1) in SIX:
+                p.append("backticked sibling path: " + m.group(1))
+    return p
+
+
 def commit_files(repo, sha):
     """Files a commit touches; --no-renames lists both sides of a rename."""
     out = subprocess.run(["git", "-C", repo, "show", "--name-only", "--no-renames", "--format=", sha],
@@ -787,6 +907,11 @@ else:
         case("A4 secrets " + file, a4(t))
         case("A5 externals " + file, a5(t, req, TODAY))
         case("A6 required citations " + file, a6(t, req))
+        if os.path.isdir(MEMDIR):
+            case("A7 memory " + file, a7(t, req))
+        else:
+            skip("A7 memory " + file, "memory dir absent on this machine")
+        case("A8 links " + file, a8(t, full))
 
 # ---------------------------------------------------------------- phase invariants
 if not controls_only:
@@ -919,7 +1044,11 @@ SYN = {r: synthetic(r) for r in BY_REQ}
 def all_classes(text, req):
     """Every assertion class on one doc, as the positive controls run them."""
     return (a1(text, req, False) + a2(text, req, False)[0] + a3(text, req, False) + a4(text) + a5(text, req, TODAY)
-            + a6(text, req))
+            + a6(text, req) + (a7(text, req) if os.path.isdir(MEMDIR) else []) + a8(text, False))
+
+
+if not os.path.isdir(MEMDIR):
+    skip("POSCTL A7 on the synthetic docs", "memory dir absent on this machine")
 
 
 for req in BY_REQ:
@@ -1321,6 +1450,76 @@ neg_a5 = [
 ]
 for name, req, mut, expect in neg_a5:
     run_neg(name + " (" + req + ")", SYN[req], mut, _a5(req), expect)
+
+# ---- A7 memory (SKIP when the memory dir is absent; the sweep then fails by design)
+def mem_window(slug, n):
+    """n consecutive all-ASCII-lowercase tokens of the slug's memory body, else None."""
+    toks = words(mem_body(slug) or "")
+    for i in range(len(toks) - n + 1):
+        w = toks[i:i + n]
+        if all(re.fullmatch(r"[a-z]+", x) for x in w):
+            return w
+    return None
+
+
+def _fullwidth(w):
+    """The first letter of the first word replaced by its fullwidth form (only NFKC folds it back)."""
+    return [chr(ord(w[0][0]) - ord("a") + 0xFF41) + w[0][1:]] + w[1:]
+
+
+def _paste(ws):
+    """The words between two sentinel tokens that no memory file holds, so no run spills into neighbouring text."""
+    return "Qzxv " + " ".join(ws) + " vxzq."
+
+
+A7_PROSE_SLUG = next(t[len("(memory: \x60"):-2] for t in BY_REQ["INFRA-01"][10] if t.startswith("(memory: "))
+if not os.path.isdir(MEMDIR):
+    for nm in ("A7 invented slug in prose", "A7 invented slug in a Memory cell", "A7 8-word paste", "A7 uppercased paste",
+               "A7 fullwidth paste", "A7 Rule paste from its own slug", "POSCTL A7 seven-word run passes"):
+        skip(nm, "memory dir absent on this machine")
+else:
+    _a7 = lambda req: (lambda t: a7(t, req))
+    run_neg("A7 invented slug in prose (INFRA-01)", SYN["INFRA-01"],
+            lambda t: into_section(t, "Body", "As recorded (memory: \x60pattern_invented_for_negctl\x60)."), _a7("INFRA-01"),
+            "memory slug does not resolve: pattern_invented_for_negctl")
+    run_neg("A7 invented slug in a Memory cell (INFRA-02)", SYN["INFRA-02"],
+            lambda t: mutate_row(t, GATE_HEADER, _is_gate_row, _set_cell(2, "\x60pattern_invented_for_negctl\x60")),
+            _a7("INFRA-02"), "memory slug does not resolve")
+    W8 = mem_window(A7_PROSE_SLUG, NGRAM)
+    RW = mem_window(CENSUS_ROWS[0], NGRAM)
+    if not W8 or not RW:
+        fails += 1
+        print("FAIL NEGCTL A7 paste controls  precondition: no run of %d lowercase words in a cited memory body" % NGRAM)
+    else:
+        for nm, ws in (("A7 8-word paste", W8), ("A7 uppercased paste", [x.upper() for x in W8]),
+                       ("A7 fullwidth paste", _fullwidth(W8))):
+            run_neg(nm + " (INFRA-01)", SYN["INFRA-01"], lambda t, ws=ws: into_section(t, "Body", _paste(ws)), _a7("INFRA-01"),
+                    "shares 8 words with memory")
+        run_neg("A7 Rule paste from its own slug (INFRA-02)", SYN["INFRA-02"],
+                lambda t: mutate_row(t, GATE_HEADER, lambda c: _is_gate_row(c) and c[2] == "\x60" + CENSUS_ROWS[0] + "\x60",
+                                     _set_cell(1, " ".join(RW) + ".")),
+                _a7("INFRA-02"), "shares 8 words with its memory file")
+        _s7 = into_section(SYN["INFRA-01"], "Body", _paste(W8[:7]))
+        posctl("A7 seven-word run passes", a7(_s7, "INFRA-01") if _s7 != SYN["INFRA-01"] else ["mutation not applied"])
+
+# ---- A8 links
+_a8 = lambda t: a8(t, False)
+neg_a8 = [
+    ("A8 link to a missing doc", lambda t: into_section(t, "Body", "See [x](no-such-doc.md)."), "link target missing: no-such-doc.md"),
+    ("A8 unregistered hub anchor", lambda t: into_section(t, "Body", "See [x](agpl-licensing-dependencies.md#lic-not-registered)."),
+     "unregistered hub anchor"),
+    ("A8 sibling link with a fragment", lambda t: into_section(t, "Body", "See [x](test-gate-map.md#section)."),
+     "sibling link carries a fragment"),
+    ("A8 backticked sibling path", lambda t: into_section(t, "Body", "See \x60research/test-gate-map.md\x60."),
+     "backticked sibling path"),
+]
+for name, mut, expect in neg_a8:
+    run_neg(name + " (INFRA-01)", SYN["INFRA-01"], mut, _a8, expect)
+_no_sib = lambda f: f not in SIX and os.path.isfile(f)
+_sl = into_section(SYN["INFRA-02"], "Body", "See [x](ci-signing-notarization.md).")
+negctl("A8 full mode: a sibling target missing on disk (INFRA-02)", a8(SYN["INFRA-02"], True, _no_sib), a8(_sl, True, _no_sib),
+       "link target missing: ci-signing-notarization.md")
+posctl("A8 sibling target not checked outside full mode (INFRA-02)", a8(_sl, False, _no_sib))
 
 # ---- A6 required citations: each requirement's first PD-11 token removed.
 for req in BY_REQ:
