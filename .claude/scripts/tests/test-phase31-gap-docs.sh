@@ -47,14 +47,16 @@
 #     the lint-trapped API spellings (research-lint.py and the D11(c) scan own those).
 #   * A Sources path is checked to exist at PIN, not that the doc read it there.
 #
-# Read-only on the tree: temp files live only under tempfile.mkdtemp() and are removed at exit.
+# Temp files live only under tempfile.mkdtemp() and are removed at exit.
+# Read-only on the tree, also under an inherited GIT_DIR / GIT_INDEX_FILE / GIT_WORK_TREE: every git call runs
+# with GIT_* removed, and the temp repo's isolation is asserted against a decoy (CR-01).
 # stdlib + PyYAML; no network. Exit 0 = no FAIL, 1 = a FAIL, 2 = usage error.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 cd "$ROOT" || exit 1
 exec python3 -I - "$ROOT" "$@" <<'PY'
-import atexit, os, re, shutil, subprocess, sys, tempfile
+import atexit, contextlib, hashlib, os, re, shutil, subprocess, sys, tempfile
 import yaml
 
 root = sys.argv[1]
@@ -109,8 +111,13 @@ def read(p):
         return f.read()
 
 
+def clean_git_env():
+    """The environment minus every GIT_* variable, read afresh on each call (CR-01)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def git(*a):
-    return subprocess.run(["git"] + list(a), capture_output=True, text=True)
+    return subprocess.run(["git"] + list(a), capture_output=True, text=True, env=clean_git_env())
 
 
 def footer():
@@ -230,7 +237,8 @@ _resolve_cache = {}
 def resolves(path):
     if path not in _resolve_cache:
         _resolve_cache[path] = subprocess.run(["git", "cat-file", "-e", PIN + ":" + path],
-                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                              env=clean_git_env()).returncode == 0
     return _resolve_cache[path]
 
 
@@ -567,7 +575,7 @@ def a6(text, req):
 def commit_files(repo, sha):
     """Files a commit touches; --no-renames lists both sides of a rename (Phase 30 review WR-01)."""
     out = subprocess.run(["git", "-C", repo, "show", "--name-only", "--no-renames", "--format=", sha],
-                         capture_output=True, text=True).stdout
+                         capture_output=True, text=True, env=clean_git_env()).stdout
     return [f for f in out.splitlines() if f]
 
 
@@ -1040,31 +1048,105 @@ negctl("A7 full mode: a doc on disk without its one-file commit", a7([], [], Tru
 
 # A7 real extraction (WR-06): a rename commit in a temp repo under mkdtemp must list its source path.
 def git_tmp(repo, *a):
-    env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    env = clean_git_env()
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
     return subprocess.run(["git", "-C", repo, "-c", "user.name=phase31-test", "-c", "user.email=phase31-test@example.invalid",
                            "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull] + list(a),
                           capture_output=True, text=True, env=env)
 
 
+def index_snapshot(path):
+    """sha256 hex of the file bytes, or "absent"."""
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except FileNotFoundError:
+        return "absent"
+
+
+@contextlib.contextmanager
+def injected_env(values):
+    """Set os.environ keys for the block; restore previous values (or delete keys that were absent) after it."""
+    prev = {k: os.environ.get(k) for k in values}
+    try:
+        os.environ.update(values)
+        yield
+    finally:
+        for k, v in prev.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def isolation_problems(index_now, index_before, head_now, head_before, gitdir, expected_gitdir):
+    """CR-01: the decoy index and HEAD are unchanged and the temp repo's git dir is its own, under tmpd."""
+    p = []
+    if index_now != index_before:
+        p.append("decoy index changed: %s vs %s" % (index_now, index_before))
+    if head_now != head_before:
+        p.append("decoy HEAD changed")
+    if not gitdir or gitdir != expected_gitdir or not gitdir.startswith(os.path.realpath(tmpd) + os.sep):
+        p.append("temp repo git dir not under the temp dir: " + gitdir)
+    return p
+
+
+# Decoy repo: the temp-repo block runs with GIT_DIR / GIT_INDEX_FILE / GIT_WORK_TREE pointed at it (CR-01).
+decoy = os.path.join(tmpd, "env-decoy")
+os.makedirs(decoy)
+with open(os.path.join(decoy, "seed.txt"), "w", encoding="utf-8") as f:
+    f.write("seed\n")
+dsteps = [git_tmp(decoy, "init", "-q"), git_tmp(decoy, "add", "seed.txt"), git_tmp(decoy, "commit", "-q", "-m", "seed")]
+decoy_index = os.path.join(decoy, ".git", "index")
+dindex_before = index_snapshot(decoy_index)
+dhead_before = git_tmp(decoy, "rev-parse", "HEAD").stdout.strip()
+
 trepo = os.path.join(tmpd, "rename-repo")
 os.makedirs(os.path.join(trepo, "plugins", "X"))
 with open(os.path.join(trepo, "plugins", "X", "a.md"), "w", encoding="utf-8") as f:
     f.write("# A\n\nA plugin-local research file that a phase commit moves into research/.\n" * 3)
-steps = [git_tmp(trepo, "init", "-q"),
-         git_tmp(trepo, "add", "plugins/X/a.md"),
-         git_tmp(trepo, "commit", "-q", "-m", "docs(31-01): seed")]
-os.makedirs(os.path.join(trepo, "research"))
-steps += [git_tmp(trepo, "mv", "plugins/X/a.md", "research/a.md"),
-          git_tmp(trepo, "commit", "-q", "-m", "docs(31-02): x")]
-rsha = git_tmp(trepo, "rev-parse", "HEAD").stdout.strip()
-if any(s.returncode for s in steps) or not rsha:
+rfiles, gd_out = [], ""
+with injected_env({"GIT_DIR": os.path.join(decoy, ".git"), "GIT_INDEX_FILE": decoy_index, "GIT_WORK_TREE": decoy}):
+    steps = [git_tmp(trepo, "init", "-q"),
+             git_tmp(trepo, "add", "plugins/X/a.md"),
+             git_tmp(trepo, "commit", "-q", "-m", "docs(31-01): seed")]
+    os.makedirs(os.path.join(trepo, "research"))
+    steps += [git_tmp(trepo, "mv", "plugins/X/a.md", "research/a.md"),
+              git_tmp(trepo, "commit", "-q", "-m", "docs(31-02): x")]
+    rsha = git_tmp(trepo, "rev-parse", "HEAD").stdout.strip()
+    gd = git_tmp(trepo, "rev-parse", "--git-dir")
+    gd_out = gd.stdout.strip() if gd.returncode == 0 else ""
+    if rsha:
+        rfiles = commit_files(trepo, rsha)
+tgitdir = os.path.realpath(os.path.join(trepo, gd_out)) if gd_out else ""
+case("A7 temp repo isolated from inherited GIT_DIR, GIT_INDEX_FILE and GIT_WORK_TREE (CR-01)",
+     isolation_problems(index_snapshot(decoy_index), dindex_before,
+                        git_tmp(decoy, "rev-parse", "HEAD").stdout.strip(), dhead_before,
+                        tgitdir, os.path.realpath(os.path.join(trepo, ".git"))))
+if any(s.returncode for s in dsteps + steps) or not rsha or not dhead_before:
     fails += 1
     print("FAIL NEGCTL A7 real extraction on a temp-repo rename  temp repo setup failed: "
-          + "; ".join(s.stderr.strip() for s in steps if s.returncode)[:300])
+          + "; ".join(s.stderr.strip() for s in dsteps + steps if s.returncode)[:300])
 else:
-    rfiles = commit_files(trepo, rsha)
     negctl("A7 real extraction on a temp-repo rename lists plugins/X/a.md (WR-01, WR-06)", [],
            [q for q in a7([(rsha, "docs(31-02): x", rfiles)], [], False) if q.endswith("touches plugins/X/a.md")])
+
+# CR-01 detectors: the isolation case can fail on each of its three problems.
+ISO_OK = isolation_problems("absent", "absent", "a" * 40, "a" * 40, tgitdir, tgitdir)
+neg_index = os.path.join(tmpd, "neg-index")
+with open(os.path.join(trepo, "research", "b.md"), "w", encoding="utf-8") as f:
+    f.write("# B\n")
+nidx_before = index_snapshot(neg_index)
+nenv = clean_git_env()
+nenv["GIT_INDEX_FILE"] = neg_index
+subprocess.run(["git", "-C", trepo, "add", "research/b.md"], capture_output=True, text=True, env=nenv)
+negctl("CR-01 detector: a kept GIT_INDEX_FILE writes the decoy index", ISO_OK,
+       isolation_problems(index_snapshot(neg_index), nidx_before, "a" * 40, "a" * 40, tgitdir, tgitdir))
+negctl("CR-01 detector: decoy HEAD moved", ISO_OK,
+       isolation_problems("absent", "absent", "b" * 40, "a" * 40, tgitdir, tgitdir))
+negctl("CR-01 detector: temp repo git dir outside the temp dir", ISO_OK,
+       isolation_problems("absent", "absent", "a" * 40, "a" * 40, os.path.realpath(root) + "/.git", tgitdir))
 
 footer()
 PY
