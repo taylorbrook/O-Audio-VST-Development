@@ -1,0 +1,73 @@
+boot-all-uis — headless render of every plugin WebView page
+  plugins: 50
+
+  BOOT  O-AnalogEQ                     920x220    stub=generic  text=  33 aria=  9 title=  0 i18n= 11
+  BOOT  O-AnalogSaturation             600x450    stub=generic  text=  18 aria=  5 title=  0 i18n=  8
+  BOOT  O-Bass                         420x320    stub=generic  text=  16 aria=  9 title=  0 i18n= 10
+  BOOT  O-Bassoon                      900x600    stub=generic  text=  37 aria=  7 title=  0 i18n= 28
+  BOOT  O-Bells                        800x600    stub=generic  text= 157 aria= 20 title=  0 i18n=123  late-tips=2
+  BOOT  O-Bitrot                       900x740    stub=plugin   text= 130 aria=  8 title=  0 i18n= 71
+  BOOT  O-Bowed                        900x600    stub=generic  text=  58 aria=  7 title=  0 i18n= 47
+  BOOT  O-Chorus                       700x125    stub=generic  text=  22 aria=  8 title=  0 i18n= 14
+  BOOT  O-Comp                         620x420    stub=generic  text=  37 aria=  9 title=  0 i18n= 25
+  BOOT  O-Contrabass                   1000x650   stub=generic  text=  68 aria=  6 title=  0 i18n= 49
+  BOOT  O-Detune                       600x480    stub=generic  text=  41 aria=  9 title=  0 i18n= 24
+  BOOT  O-DigiDelay                    700x196    stub=generic  text=  21 aria=  9 title=  0 i18n= 14
+  BOOT  O-Emulator                     620x430    stub=generic  text=  22 aria=  7 title=  0 i18n= 11
+  BOOT  O-Formant                      800x600    stub=generic  text=  96 aria=  7 title=  0 i18n= 86
+  BOOT  O-Freeze                       550x530    stub=generic  text=  31 aria=  4 title=  0 i18n= 19
+  BOOT  O-FreqPulse                    850x550    stub=generic  text=  46 aria= 34 title=  0 i18n= 30
+  BOOT  O-Gain                         380x500    stub=generic  text=  67 aria=  4 title=  0 i18n= 31
+  BOOT  O-GrainScatter                 900x800    stub=generic  text= 128 aria= 14 title=  0 i18n= 65
+  BOOT  O-Granulator                   1200x800   stub=generic  text=2425 aria=153 title=  0 i18n=2349
+  BOOT  O-GranulatorInstrument         1200x800   stub=generic  text=3315 aria=202 title=  0 i18n=3204
+  BOOT  O-IntonationPad                800x500    stub=generic  text= 181 aria= 46 title=  0 i18n=109
+  BOOT  O-Lyrica                       700x450    stub=generic  text= 214 aria= 30 title=  0 i18n=112
+  BOOT  O-Marimba                      600x400    stub=generic  text=  78 aria= 11 title=  0 i18n= 43
+  BOOT  O-MicrotonalSampler            900x640    stub=generic  text= 155 aria= 40 title=  0 i18n=119
+  BOOT  O-MultiBandCompressor          900x640    stub=generic  text= 127 aria= 45 title=  0 i18n= 77
+  BOOT  O-Octagon                      1100x720   stub=plugin   text= 126 aria= 90 title=  0 i18n= 89
+  BOOT  O-Orbit                        800x600    stub=generic  text=  68 aria=  8 title=  0 i18n= 56
+  BOOT  O-ParametricEQ                 960x600    stub=generic  text=  21 aria= 34 title=  0 i18n= 37
+  BOOT  O-Polystutter                  1000x690   stub=generic  text= 106 aria=  8 title=  0 i18n= 95
+  BOOT  O-Prism                        1200x800   stub=generic  text= 959 aria=  8 title=  0 i18n=191
+  BOOT  O-Reed                         900x600    stub=generic  text=  73 aria=  4 title=  0 i18n= 54
+  BOOT  O-ReverseDelay                 940x693    stub=plugin   text=  82 aria= 21 title=  0 i18n= 58
+  BOOT  O-SpectralShaper               700x500    stub=plugin   text=  65 aria=  5 title=  0 i18n= 21
+  BOOT  O-Strata                       1200x800   stub=generic  text=1268 aria= 12 title=  0 i18n=203
+  BOOT  O-Tapestop                     860x580    stub=plugin   text=  67 aria= 15 title=  0 i18n= 46
+  BOOT  O-Texture                      800x600    stub=generic  text=  22 aria= 10 title=  0 i18n= 10
+  BOOT  O-TextureForge                 900x600    stub=generic  text=  31 aria=  4 title=  0 i18n= 24
+  BOOT  O-Tremolo                      600x400    stub=generic  text=  24 aria=  9 title=  0 i18n= 11
+  BOOT  O-Wind                         900x600    stub=generic  text=  95 aria= 23 title=  0 i18n= 67
+  BOOT  O-simpleAdditive               860x930    stub=generic  text=  52 aria= 38 title=  0 i18n= 40
+  BOOT  O-simpleAmbisonics             1180x780   stub=generic  text= 120 aria= 23 title=  0 i18n=109
+  BOOT  O-simpleBeatmaker              1060x900   stub=generic  text= 110 aria= 93 title=  0 i18n= 86
+  BOOT  O-simpleDrumMachine            1060x640   stub=generic  text= 109 aria= 18 title=  0 i18n= 82
+  BOOT  O-simpleFM                     760x980    stub=generic  text=  57 aria= 30 title=  0 i18n= 40
+  BOOT  O-simpleGrain                  900x760    stub=generic  text=  85 aria= 45 title=  0 i18n= 73
+  BOOT  O-simplePhysicalModelSynth     1040x860   stub=generic  text=  50 aria= 29 title=  0 i18n= 39
+  BOOT  O-simpleReverb                 1180x780   stub=generic  text= 112 aria= 19 title=  0 i18n= 91
+  BOOT  O-simpleSampler                980x720    stub=generic  text=  58 aria= 25 title=  0 i18n= 47
+  BOOT  O-simpleSubtractive            1180x1000  stub=generic  text=  96 aria= 38 title=  0 i18n= 75
+  BOOT  O-simpleWavetable              1120x780   stub=generic  text=  97 aria= 37 title=  0 i18n= 85
+
+-- boot verdict
+  clean:  50 / 50
+  warn:   0  (rendered, but console errors or failed subresources)
+  failed: 0  (uncaught throw, or could not be assembled)
+
+-- tip-binding census   (separate from the boot verdict above)
+  DEAD bindings:  0  across 0 plugin(s)   — TIP_BINDINGS rows whose selector resolves to nothing, at settle
+  late bindings:  2  across 1 plugin(s)   — missed the first sweep, resolve later; need a re-sweep to carry a tip
+
+  late (informational):
+    O-Bells                        #ref-pitch-knob, #octave-stretch
+
+  rendered text-bearing elements: 11476   aria-label: 1349   title: 0
+
+  native fns the stub INVENTED a value for (45 distinct) —
+  this stub reports rather than rejects, so these are NOT a bridge-parity claim:
+    uiMidi(7), sendMidiNote(2), uiReady(2), promptPresetName(1), setLyrics(1), setLyricsText(1), resetLyrics(1), setLyricsLooping(1), toggleLearn(1), setPitchMask(1), setCustomPitches(1), reportCellLayout(1), addSpeaker(1), removeSpeaker(1), moveSpeaker(1), exportLayout(1), importLayout(1), saveLayoutNamed(1), loadLayoutNamed(1), deleteLayoutNamed(1), setUiState(1), setListenBand(1), resizeEditor(1), getUiState(1), requestEqSections(1)
+
+This is a REPORT, not a gate. Exit 0 means the run completed — it does NOT mean the tip-binding census above is empty.

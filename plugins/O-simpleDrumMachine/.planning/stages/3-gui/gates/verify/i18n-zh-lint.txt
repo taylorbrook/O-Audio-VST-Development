@@ -1,0 +1,213 @@
+i18n-zh-lint — Simplified Chinese typography and terminology
+  plugins: 50   (GATE: exit 2 on any finding; entries at reviewed:'mt' are counted, not failed)
+
+  plugin                       rows   zh   Z1  Z2  Z3  Z4  Z5  Z6  Z7  F1  R1  Z8   total
+  O-AnalogEQ                     49   35    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-AnalogSaturation             27   20    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Bass                         35   29    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Bassoon                      99   86    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Bells                       268  198    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Bitrot                      172  117    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Bowed                       164  132    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Chorus                       44   33    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Comp                         67   53    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Contrabass                  179  135    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Detune                       71   52    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-DigiDelay                    50   40    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Emulator                     35   27    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Formant                     251  193    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Freeze                       72   48    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-FreqPulse                    96   67    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Gain                         94   67    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-GrainScatter                179  129    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Granulator                  390  300    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-GranulatorInstrument        604  467    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-IntonationPad               276  199    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Lyrica                      213  167    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Marimba                      94   76    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-MicrotonalSampler           296  275    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-MultiBandCompressor          99   71    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Octagon                     274  212    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Orbit                       125   91    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-ParametricEQ                 87   60    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Polystutter                 133   91    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Prism                       375  267    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Reed                        168  132    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-ReverseDelay                141  101    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-SpectralShaper               72   48    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Strata                      416  294    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Tapestop                    114   79    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Texture                      46   33    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-TextureForge                 77   56    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Tremolo                      43   34    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-Wind                        214  161    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleAdditive              131   88    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleAmbisonics            208  169    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleBeatmaker             119   92    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleDrumMachine           116   95    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleFM                    112   84    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleGrain                 222  166    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simplePhysicalModelSynth    101   77    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleReverb                220  181    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleSampler               145  109    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleSubtractive           188  136    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  O-simpleWavetable             212  168    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  ───────────────────────────────────────────────────────────────────────────────────────
+  TOTAL                             6040    0   0   0   0   0   0   0   0   0   0       0
+
+-- O-Bass
+  EXEMPT (termNote) label alt.botanical: "植物插画" — the glossary root for `botanical` is 植物律, and 律 is temperament or law. This is the alt text of a DECORATIVE PLANT ILLUSTRATION, and the root FAILED THE REVERSE READ TWICE, from two different models in independent sessions: round 1 returned 'Phytometric' and round 2 'Plant Law [or: Plant Rhythm]'. Neither is the English. A row whose back-translation is not its source has not met the 'bt' bar, so this is an evidenced defect rather than a terminology preference, which is what termNote is for. 植物插画 matches the rendering this same wave gave O-AnalogSaturation's decorative plate (蛇形插画). The root itself is reported to the glossary owners rather than edited here, because changing it would put other plugins out of Z5 conformance
+
+-- O-Bassoon
+  EXEMPT (termNote) label label.about.company: "Ouaricon" — the brand word — a brand is never translated. sameAsEn says this was looked at and translates to itself, where silence would say nothing
+  EXEMPT (termNote) label label.genDivisions: "等分数" — the glossary root for `divisions` is the GENERIC 分割 (cutting a thing apart), and this field is not that. It is the COUNT of equal divisions of the period, and it sits two cells from label.catEdo, whose English "Equal Divisions" takes the glossary root 等分. Shipping 分割 here would put two renderings of one concept in one generator panel. 等分数 is 等分 plus the count morpheme, so the two cells read as one vocabulary
+
+-- O-Bitrot
+  EXEMPT (termNote) label label.mains: "市电" — the electrical MAINS. This control names the 50/60 Hz hum frequency of the line-noise bed. The glossary root 主输出 is a mixer’s main OUTPUT bus — the other sense of the same English word — and would name a thing that does not exist on this page. 市电 is the power supply.
+  EXEMPT (termNote) label label.jitter: "时基抖动" — the 抖动 collision with Dither, resolved by qualifying BOTH sides: 时基抖动 for the timing error on the decimation grid, 抖动噪声 for the noise added before quantisation. The blind reverse pass returned “Timebase jitter” for this one and “Jitter” for the unqualified 抖动, which is the measurement that settled it. See label.dither.
+  EXEMPT (termNote) label label.dither: "抖动噪声" — Dither and Jitter share ONE glossary root, 抖动, and both controls sit in the SAME Crush panel two cells apart — an identical caption on two different knobs. BOTH sides are therefore qualified: Jitter takes 时基抖动 (time-base jitter) and Dither takes 抖动噪声 (dither noise), which is what it is — noise added before quantisation. The unqualified root was tried FIRST and the blind reverse pass returned JITTER for it, twice, and turned CRUSH_ENABLE’s body into “decimation with timebase jitter, and jitter”. That measurement is why the root is not used here.
+  EXEMPT (termNote) title CODEC_MAINS: "市电" — the electrical MAINS, not a mixer’s main outputs. Same reasoning as label.mains: the glossary root 主输出 renders the OTHER sense of this English word and would be flatly wrong on a hum-frequency control.
+  EXEMPT (termNote) title CRUSH_JITTER: "时基抖动" — the 抖动 collision with Dither, resolved by qualifying BOTH sides: 时基抖动 for the timing error on the decimation grid, 抖动噪声 for the noise added before quantisation. The blind reverse pass returned “Timebase jitter” for this one and “Jitter” for the unqualified 抖动, which is the measurement that settled it. See label.dither.
+  EXEMPT (termNote) title CRUSH_DITHER: "抖动噪声" — Dither and Jitter share ONE glossary root, 抖动, and both controls sit in the SAME Crush panel two cells apart — an identical caption on two different knobs. BOTH sides are therefore qualified: Jitter takes 时基抖动 (time-base jitter) and Dither takes 抖动噪声 (dither noise), which is what it is — noise added before quantisation. The unqualified root was tried FIRST and the blind reverse pass returned JITTER for it, twice, and turned CRUSH_ENABLE’s body into “decimation with timebase jitter, and jitter”. That measurement is why the root is not used here.
+
+-- O-Bowed
+  EXEMPT (termNote) label label.genDivisions: "等分数" — the glossary root for `divisions` is the GENERIC 分割 (cutting a thing apart), and this field is not that. It is the COUNT of equal divisions of the period, and it sits two cells from label.catEdo, whose English "Equal Divisions" takes the glossary root 等分. Shipping 分割 here would put two renderings of one concept in one generator panel. 等分数 is 等分 plus the count morpheme, so the two cells read as one vocabulary
+  EXEMPT (termNote) label label.count: "弦数" — the glossary root for `count` is 数量, and it is LEFT here for a reason that is a property of this section rather than of the word. The knob directly beside this one is label.amount "Amount", whose glossary root is 量 — and 量 is a substring of 数量, which in isolation also just reads as "quantity". The blind reverse read returned "Amount" for BOTH captions, and returned the tip.count body as "this is the knob labeled as amount ... its amount and decay knobs are hidden", which names the wrong control twice in one sentence. 弦数 is the count of strings, which is exactly what the knob sets, and it cannot be read as a level. The other side is left at its root because 量 is not the ambiguous one: it is the vaguer word but it is the one whose sense the section header 共鸣弦 already fixes
+
+-- O-Contrabass
+  EXEMPT (termNote) label label.genDivisions: "等分数" — the glossary root for `divisions` is the GENERIC 分割 (cutting a thing apart), and this field is not that. It is the COUNT of equal divisions of the period, and it sits two cells from label.catEdo, whose English "Equal Divisions" takes the glossary root 等分. Shipping 分割 here would put two renderings of one concept in one generator panel. 等分数 is 等分 plus the count morpheme, so the two cells read as one vocabulary
+
+-- O-Detune
+  EXEMPT (termNote) label label.productName: "Detune" — the PRODUCT word of the .logo name "Ouaricon Detune", not the unison knob — a product name is not translated. The control keyed label.detune below DOES carry the glossary root
+
+-- O-Formant
+  EXEMPT (termNote) label label.shimmer: "振幅微扰" — the GLOTTAL shimmer — cycle-to-cycle amplitude perturbation. 微光 is the reverb sense and is already spent on the effects tab. RE-AUTHORED after the blind reverse read: the first rendering came back as "Amplitude Jitter", colliding with the Jitter knob beside it
+  EXEMPT (termNote) label label.voicing: "清浊度" — the CONSONANT voicing, voiceless against voiced; 和声排列 is chord voicing and does not occur on this page
+  EXEMPT (termNote) label label.transition: "过渡时间" — the Transition Time knob in the Character section; the consonant envelope on the same tab carries its own Transition, so both are qualified
+  EXEMPT (termNote) title tip.shimmer: "振幅微扰" — the GLOTTAL shimmer — cycle-to-cycle amplitude perturbation of the voice source. The glossary root 微光 is the REVERB sense and is already spent on tip.reverbShimmer on this same plugin's effects tab
+  EXEMPT (termNote) title tip.consonantVoicing: "清浊度" — the CONSONANT voicing, voiceless against voiced. The glossary root 和声排列 is chord voicing, a different sense that does not occur on this page
+  EXEMPT (termNote) title tip.consonantTransition: "辅音过渡" — the CONSONANT transition. This page also carries a Transition Time knob in the Character section, so both sides are qualified rather than one
+
+-- O-Gain
+  EXEMPT (termNote) label label.measure: "测量" — the glossary settles measure -> the musical BAR. This control selects the measurement ALGORITHM used by Learn (LUFS or RMS), so the settled root would print a bar line on a loudness meter. Its own tooltip title takes the same rendering
+  EXEMPT (termNote) title measure-mode: "测量" — the glossary settles measure -> the musical BAR; this is the measurement ALGORITHM selector. Entry-scoped, so label.measure carries its own copy
+
+-- O-GrainScatter
+  EXEMPT (termNote) label label.distLpf: "距离低通" — Dist is DISTANCE here, not distortion. The glossary root 失真低通 renders the other sense of the abbreviation; this caption scales the low-pass that Distance drives, so 距离低通 is the reading and 失真低通 would name a control this plugin does not have. Same reasoning as tip.distLpf, and a termNote is ENTRY-scoped so both rows carry it.
+  EXEMPT (termNote) title tip.distLpf: "距离低通" — Dist is DISTANCE here, not distortion. The glossary root 失真低通 renders the other sense of the abbreviation and would be flatly wrong on a control whose own body reads "Distance LPF sets how much Distance darkens the cloud" — and it would also stop colliding with label.distance 距离, which is the control it scales. Same reasoning as label.distLpf. Reported so the glossary row can be corrected: O-GrainScatter is the only site in the corpus and the root was derived without one.
+
+-- O-GranulatorInstrument
+  EXEMPT (termNote) label list.srcVoice: "人声" — the sung voice (the vowel and choir sources), not a synth voice (声部)
+  EXEMPT (termNote) label opt.voice.mono: "单音" — voice mode: monophonic playing, not mono audio (单声道)
+
+-- O-IntonationPad
+  EXEMPT (termNote) label label.timing: "时序" — the glossary root for `timing` is 时值, which in Chinese music theory is the DURATION of a note — its value in beats. This control is a random timing OFFSET per chord voice (a strum feel), which is a different idea, and two independent blind reverse reads in two sessions from two different models both returned 时值 as 'Duration' rather than 'Timing'. Same evidence shape as alt.botanical on O-Bass: a row whose back-translation is not its source has not met the 'bt' bar, and agreement across two models makes it an evidenced defect rather than one reader's preference. 时序 is the ordinary term for timing in the sense of when things happen. The root itself is reported to the glossary owners rather than edited here: changing a settled root puts other plugins out of Z5 conformance.
+  EXEMPT (termNote) label label.stretch: "拉伸" — the glossary root for `stretch` is 延展, and the blind reverse read returned it as "Sustain" on the caption and "Spread" on the tooltip title — BOTH of which name a different control on this same page: label.sustain is the envelope sustain (延音, and 延展 shares its first character) and label.spread is the stereo spread (展宽, which shares its second). A rendering a reader can confuse with two other controls on the page it lives on has not met the 'bt' bar; the discriminator for this rollout is collision on the page, not drift distance, and this row collided twice. 拉伸 is the ordinary Chinese verb for stretching a thing and shares no character with either neighbour. The root itself is reported to the glossary owners rather than edited here: changing a settled root puts other plugins out of Z5 conformance.
+  EXEMPT (termNote) label alt.botanical: "植物插画" — the glossary root for `botanical` is 植物律, and 律 is temperament or law — which on a MICROTONAL plugin is worse than merely wrong, because 律 is the exact character this page uses for a tuning system (历史音律, 世界音律, 二阶音律). This is the alt text of a DECORATIVE PLANT ILLUSTRATION. The root was carried to the reverse read twice on O-Bass, by two models in independent sessions, and came back as "Phytometric" and "Plant Law" — neither is the English. 植物插画 is the rendering wave 4a settled on the identical string; this row copies it rather than re-deriving one. The root itself is reported to the glossary owners rather than edited here: changing a settled root puts other plugins out of Z5 conformance.
+  EXEMPT (termNote) title timing-random: "时序" — mirrors label.timing, whose termNote records the evidence: two blind reverse reads from two models both returned the glossary root 时值 as 'Duration' rather than 'Timing'.
+  EXEMPT (termNote) title tp-stretch: "拉伸" — the glossary root for `stretch` is 延展; this title mirrors label.stretch, whose termNote records the evidence — the blind reverse read returned 延展 as both 'Sustain' and 'Spread', naming two OTHER controls on this page (延音 and 展宽, one shared character each). A tip title is lint-checked separately from its caption, so the exemption has to be stated twice or the pair goes out of sync the day one of them is edited.
+
+-- O-Lyrica
+  EXEMPT (termNote) label label.genGenerator: "生成元（¢）" — the rank-2 generator, and the rendering is qualified away from the obvious one. 生成音程 was authored first and the blind reverse pass returned "Generate Interval (¢)" — a VERB PHRASE, because this caption sits directly above the 生成 (Generate) button in the same collapsed panel and a reader meets the two together as an action and its target. 生成元 is the settled term for a generator in tuning theory and reads only as a noun. Nothing mechanical could see this: neither string is a TERMS key, Z5 is silent on both, and the downstream check looks for two keys mapping to ONE string while these map to two.
+
+-- O-MicrotonalSampler
+  EXEMPT (termNote) label label.genDivisions: "等分数" — the glossary root for `divisions` is the GENERIC 分割 (cutting a thing apart), and this field is not that. It is the COUNT of equal divisions of the period, and it sits two cells from label.catEdo, whose English "Equal Divisions" takes the glossary root 等分. Shipping 分割 here would put two renderings of one concept in one generator panel — the collision Task 2 hit on Dither/Jitter, arriving through a root that renders the OTHER sense. 等分数 is 等分 plus the count morpheme, so the two cells now read as one vocabulary
+
+-- O-MultiBandCompressor
+  EXEMPT (termNote) label label.in: "入" — the METER cap, the abbreviated face of the pair the glossary settles as 输入/入. The knob caption label.input two rows down takes the full 输入, and both render on this page at once — the R3 screen reported the collision before a string was written, and it is resolved by qualifying BOTH sides from the glossary's own alternatives rather than by exempting one
+  EXEMPT (termNote) label label.out: "出" — the METER cap, paired with 入 above and distinguished from the 输出 of label.output by exactly the abbreviation the English IN / Output pair uses
+  EXEMPT (termNote) label label.msOff: "无" — this Off names an M/S routing mode that is NOT ENGAGED, not a switch turned off — the same distinction French draws with « Aucun » against « Arrêt ». The settled 关 is spent on ui.off, the hover-help switch face, which renders on the same settings popover
+  EXEMPT (termNote) label label.msMid: "Mid" — this Mid is the M/S ENCODING, not the frequency band — the glossary's 中频 is the band term and this page already spends it on band.lomid / band.himid. M/S encoding names are used untranslated in Chinese audio work, as they are in French
+  EXEMPT (termNote) title band.low: "低频" — the four band headers name FREQUENCY BANDS of a multiband compressor, not the low half of a low/high pair. The settled root 低 alone reads as an adjective beside 高 and gives no clue that these four captions partition the spectrum; 低频 is what a Chinese compressor names its bottom band, and it is what the three crossover bodies on this same page name it. Its sibling 高频 carries the same note
+  EXEMPT (termNote) title band.high: "高频" — the band-header sibling of 低频 above — a FREQUENCY BAND, not the high half of a high/low pair. 高中 is unusable for High-Mid (it is the word for a secondary school), so the four headers take the 中低频 / 中高频 pattern and low and high follow it
+
+-- O-Polystutter
+  EXEMPT (termNote) label label.ping: "乒乓" — PING here abbreviates the PING-PONG toggle on the same control (TIP_BINDINGS binds #laneN_pingpong to the title Ping-Pong), so the rendering is the Ping-Pong root. The glossary root for the bare key Ping is an EXCITATION impulse and its only corpus site is O-Octagon label.group.ping, a loudspeaker measurement ping — a different thing from a stereo bounce
+
+-- O-Prism
+  EXEMPT (termNote) label label.division: "节拍分割" — the LFO and delay tempo-sync note value. The glossary root 分割 is the generic "cutting apart" and is ALSO what `divisions` takes, where this page means the COUNT of equal divisions of the period (label.genDivisions, two tabs away, beside label.catEqual 等分 and label.genEdo 等分八度). Two different English controls on one page landing on one root is the Dither/Jitter class; BOTH sides are qualified rather than one, because the moment one member of a homograph pair is qualified the unqualified one reads as the general case. 节拍分割 is 分割 with the beat morpheme that says which kind of division this is
+  EXEMPT (termNote) label label.genDivisions: "等分数" — the COUNT of equal divisions of the period in the scale generator. Same collision as label.division, resolved the same way and with the same rendering Stage 3 settled on O-MicrotonalSampler: 等分 is the glossary root for `equal divisions` (label.catEqual) and 等分八度 for `EDO (Equal Division)` (label.genEdo), both of which sit in this same panel, so 等分数 is 等分 plus the count morpheme and the three cells now read as one vocabulary
+
+-- O-Reed
+  EXEMPT (termNote) label label.knob.flutter: "花舌" — on THIS page `Flutter` is FLUTTER-TONGUE, not tape flutter: the caption sits on .knob-control[data-param="flutterTongue"] and its own tooltip title is `Flutter Tongue`. The glossary root 快抖 renders the OTHER sense — the fast half of tape wow-and-flutter — and would name a control this plugin does not have. 花舌 is the glossary root for `flutter tongue`, it is the term a wind player knows, and it is what O-Wind ships for the same technique, so the caption and the tooltip title of one knob read as one control across two plugins
+  EXEMPT (termNote) label label.genDivisions: "等分数" — the glossary root for `divisions` is the GENERIC 分割 (cutting a thing apart), and this field is not that. It is the COUNT of equal divisions of the period, and it sits two cells from label.catEdo, whose English "Equal Divisions" takes the glossary root 等分. Shipping 分割 here would put two renderings of one concept in one generator panel. 等分数 is 等分 plus the count morpheme, so the two cells read as one vocabulary
+
+-- O-ReverseDelay
+  EXEMPT (termNote) title knob-delayScatter: "延迟散布" — QUALIFIED after the blind reverse read. The glossary root 散布 came back as "Spread" — and so did 扩散度, the settled root for the Diffusion knob two groups away on the same page. Neither is the wrong word and the two do not share a rendering, so no mechanical check could see it; only the reverse read did. This side is qualified because it is the one that is ambiguous about WHAT it scatters — it scatters the delay reach — while Diffusion is not ambiguous about anything and keeps its root.
+
+-- O-Strata
+  EXEMPT (termNote) label label.division: "节拍分割" — the LFO and delay tempo-sync note value. The glossary root 分割 is the generic "cutting apart" and is ALSO what `divisions` takes, where this page means the COUNT of equal divisions of the period (label.genDivisions, two tabs away, beside label.catEqual 等分 and label.genEdo 等分八度). Two different English controls on one page landing on one root is the Dither/Jitter class; BOTH sides are qualified rather than one, because the moment one member of a homograph pair is qualified the unqualified one reads as the general case. 节拍分割 is 分割 with the beat morpheme that says which kind of division this is
+  EXEMPT (termNote) label label.genDivisions: "等分数" — the COUNT of equal divisions of the period in the scale generator. Same collision as label.division, resolved the same way and with the same rendering Stage 3 settled on O-MicrotonalSampler: 等分 is the glossary root for `equal divisions` (label.catEqual) and 等分八度 for `EDO (Equal Division)` (label.genEdo), both of which sit in this same panel, so 等分数 is 等分 plus the count morpheme and the three cells now read as one vocabulary
+
+-- O-Tapestop
+  EXEMPT (termNote) label label.modeStop: "停转" — this page renders the performance latch "Engage" as 启动, and 启动/停止 is the strongest verb pair in the language — a reader meets a large 启动 button beside a 停止 segment and reads a start/stop transport pair, when 停止 is a MODE name and not a button. The blind reverse pass returned "Start" for 启动 in all seven bodies that quote it, which is the collision stated as evidence. Two DIFFERENT glossary roots collide here, so only ONE side is qualified (M13): 停转 names what the reel actually does and matches this plugin's own 磁带停转 preset group, while 启动 is left because it is not ambiguous about what it does — it starts the gesture, and the reader recovered that meaning every time.
+  EXEMPT (termNote) label label.timing: "计时" — this caption heads the SYNC/FREE switch and names a time BASE, not a duration. The glossary root 时值 is the note-VALUE sense and goes false on the FREE arm, where every duration is set in milliseconds; it also sits one character from label.time 时间 on the same page, which is the collision the reader would actually make.
+
+-- O-Tremolo
+  EXEMPT (termNote) label alt.botanical: "植物插画" — the glossary root for `botanical` is 植物律, and 律 is temperament or law. This is the alt text of a DECORATIVE PLANT ILLUSTRATION. The root was carried to the reverse read TWICE on O-Bass, by two different models in independent sessions, and came back as “Phytometric” and “Plant Law” — neither is the English, so it is an evidenced defect rather than a terminology preference. 植物插画 is the rendering wave 4a settled on the identical string in O-Bass, and this row copies it rather than re-deriving one. The root itself is reported to the glossary owners rather than edited here: changing a settled root puts other plugins out of Z5 conformance.
+
+-- O-Wind
+  EXEMPT (termNote) label label.flutter: "花舌" — on THIS page `Flutter` is FLUTTER-TONGUE, not tape flutter: the caption sits on .knob-control[data-param="flutterTongue"] and its own tooltip title is `Flutter Tongue`. The glossary root 快抖 is the correct rendering of the OTHER sense — the fast half of tape wow-and-flutter, shipped that way on O-Bitrot — and would name a control this plugin does not have. 花舌 is the glossary root for `flutter tongue` and is the term a flutist knows, so the caption and the tooltip title of one knob read as one control
+  EXEMPT (termNote) label label.flutRate: "花舌速率" — `Flut Rate` is the rate of the FLUTTER-TONGUE modulation (.knob-control[data-param="flutterRate"]), so it takes the same root as label.flutter above and for the same reason: 快抖 renders tape flutter, which is not what this knob does
+  EXEMPT (termNote) label label.genDivisions: "等分数" — the glossary root for `divisions` is the GENERIC 分割 (cutting a thing apart), and this field is not that. It is the COUNT of equal divisions of the period, and it sits two cells from label.catEdo, whose English "Equal Divisions" takes the glossary root 等分. Shipping 分割 here would put two renderings of one concept in one generator panel. 等分数 is 等分 plus the count morpheme, so the two cells read as one vocabulary
+  EXEMPT (termNote) title tip.instrumentPreset: "乐器预设" — the glossary root for `instrument preset` is 音色预设, and 音色 is this page's rendering of `Tone Color` — a keyed knob caption two sections below in the Resonator group. Shipping 音色预设 here would put a reader's recovery of this selector ('tone-colour preset') on the wrong control. 乐器预设 takes the root this page already gives the selector's own section caption label.instrument (乐器), so the caption and the tooltip title agree
+
+-- O-simpleAdditive
+  EXEMPT (termNote) label label.lessonOrgan: "电风琴" — the glossary root for the English "Organ" is 管风琴, which is specifically a PIPE organ. This preset's own body names a Hammond-style drawbar registration, and a Hammond is an ELECTRIC organ with drawbars — a pipe organ has neither. The blind reverse read returned "Pipe organ" for the tooltip title while the body it sits on said Hammond: a collision between a title and its own body, on one control. 电风琴 is the electric organ. The site count was checked before this note was written (N4): "Organ" is a caption on exactly ONE plugin in the corpus — this one, in three entries — and 管风琴 is shipped nowhere, so the root was derived from this caption alone and has never had a second site to check it against. O-Bells is the independent confirmation of what the root means: its bells body uses 管风琴 to name the PIPES of one. The second of the three entries, and it carries its own note because a termNote is ENTRY-scoped (N4).
+  EXEMPT (termNote) label label.lessonMorph: "变形音垫" — same divergence as the lessonMorph tooltip title, and it needs its own note because a termNote is ENTRY-scoped (N4): the glossary root 变形面板 for 'Morph Pad' reads as a morph PANEL, and this is a synth PAD (音垫). One corpus site, this plugin.
+  EXEMPT (termNote) label label.captionOrgan: "电风琴 — Hammond 风格的拉杆音栓配置：少数低次谐音，瞬时起音，完全延音。" — the glossary root for the English "Organ" is 管风琴, which is specifically a PIPE organ. This preset's own body names a Hammond-style drawbar registration, and a Hammond is an ELECTRIC organ with drawbars — a pipe organ has neither. The blind reverse read returned "Pipe organ" for the tooltip title while the body it sits on said Hammond: a collision between a title and its own body, on one control. 电风琴 is the electric organ. The site count was checked before this note was written (N4): "Organ" is a caption on exactly ONE plugin in the corpus — this one, in three entries — and 管风琴 is shipped nowhere, so the root was derived from this caption alone and has never had a second site to check it against. O-Bells is the independent confirmation of what the root means: its bells body uses 管风琴 to name the PIPES of one. The third and last entry carrying this term on this page, and the third note, for the same entry-scoping reason (N4).
+  EXEMPT (termNote) label label.captionMorph: "变形音垫 — 扫描 LFO 缓慢地把您的拉杆变形为方波；长包络让它呼吸。" — the third and last entry carrying 'Morph Pad' on this page, and the third note, because a termNote is ENTRY-scoped (N4). Same reason: the glossary root 变形面板 reads as a morph PANEL, the English names a synth PAD (音垫), and the root has exactly one corpus site — this plugin.
+  EXEMPT (termNote) title lessonOrgan: "电风琴" — the glossary root for the English "Organ" is 管风琴, which is specifically a PIPE organ. This preset's own body names a Hammond-style drawbar registration, and a Hammond is an ELECTRIC organ with drawbars — a pipe organ has neither. The blind reverse read returned "Pipe organ" for the tooltip title while the body it sits on said Hammond: a collision between a title and its own body, on one control. 电风琴 is the electric organ. The site count was checked before this note was written (N4): "Organ" is a caption on exactly ONE plugin in the corpus — this one, in three entries — and 管风琴 is shipped nowhere, so the root was derived from this caption alone and has never had a second site to check it against. O-Bells is the independent confirmation of what the root means: its bells body uses 管风琴 to name the PIPES of one. Corrected at the one place it exists, and the root is flagged for the glossary rather than forked silently.
+  EXEMPT (termNote) title lessonMorph: "变形音垫" — glossary root for 'Morph Pad' is 变形面板, which reads as a morph PANEL — a user-interface surface. The English names a synth PAD, a sustained ambient patch, and the Chinese audio term for that is 音垫. The root has exactly ONE corpus site (this plugin's lessonMorph / label.lessonMorph / label.captionMorph) and 变形面板 is shipped nowhere, so it was derived from this caption alone and has never had a second site to check it against (N4). Corrected here at the one place it exists; the root itself is flagged for the glossary rather than forked silently.
+
+-- O-simpleAmbisonics
+  EXEMPT (termNote) label label.wellPitch: "俯仰" — rotation pitch (俯仰), not musical pitch
+  EXEMPT (termNote) label label.el.level: "水平" — ear-level elevation (水平), not a gain level
+  EXEMPT (termNote) title pitch: "俯仰" — rotation pitch (俯仰), not musical pitch
+
+-- O-simpleBeatmaker
+  EXEMPT (termNote) label label.gridHintKbd: "Del" — a KEYCAP, not the Delete action. This string is decided by the hardware, and the key that clears a cell is printed Del on a Chinese keyboard exactly as it is on an English one — which is why the French row reads Suppr rather than the French for delete. The glossary root 删除 names the ACTION and would be wrong on a key face.
+
+-- O-simpleGrain
+  EXEMPT (termNote) label label.tourGranularFire: "颗粒之火" — the glossary root reads Fire as the verb (to trigger); on this page it is the flame in the crackling-fire recording the preset is built on
+  EXEMPT (termNote) label label.readoutGrains: "颗粒数" — a COUNT readout, and the bare glossary root is already the Grain group heading on this same page. The corpus ships the four-character form on O-ReverseDelay; this strip trims it to three, because the four-character form measures 42.84 px against the English key's 41.38 px and pushed the Overlap and CPU items 1.5 px right
+  EXEMPT (termNote) label label.knobScatter: "时间散布" — this control randomises grain TIMING; the three Spray knobs beside it already carry the bare glossary root as their tail morpheme, and the bare root is the group heading directly above
+  EXEMPT (termNote) label label.captionGranularFire: "颗粒之火 — 以噼啪作响的火焰录音做的示范。一组灵动的颗粒与散布设置，把一段实地录音变成流动的颗粒声床。" — the glossary root reads Fire as the verb (to trigger); on this page it is the flame in the crackling-fire recording
+  EXEMPT (termNote) title loadSource: "载入自己的素材" — the glossary root for this English is a dangling modifier with no head noun; the head noun the page needs is the loaded material
+  EXEMPT (termNote) title scatter: "时间散布" — this control randomises grain TIMING; the page's three Spray knobs already carry the bare glossary root as their tail morpheme, so the unqualified root would read as a fourth spray and would also be identical to the group heading above it
+  EXEMPT (termNote) title lessonGranularFire: "颗粒之火" — the glossary root reads Fire as the verb (to trigger); on this page it is the flame in the crackling-fire recording the preset is built on
+
+-- O-simpleReverb
+  EXEMPT (termNote) label label.stCutIn: "低切开" — the filter is engaged (v2 开), not a signal input
+  EXEMPT (termNote) label label.stCutOut: "低切关" — the filter is bypassed (v2 关), not a signal output
+  EXEMPT (termNote) label label.pillIn: "开" — the pill engages the filter (v2 开), not a signal input
+  EXEMPT (termNote) label label.pillOut: "关" — the pill bypasses the filter (v2 关), not a signal output
+  EXEMPT (termNote) title lpon: "低切开 / 关" — the pill engages or bypasses the filter (v2 开/关), not a signal input / output
+
+-- O-simpleSampler
+  EXEMPT (termNote) label label.presetTuned: "已调音" — the bare root 调音 is the Tune KNOB's caption on this same page (label.tune); this button face is the past participle naming the lesson's state, so it takes the perfective marker to stay distinct from the control
+  EXEMPT (termNote) label label.presetReversed: "已反向" — the bare root 反向 is the Reverse TOGGLE's caption on this same page (label.reverse); this button face names the lesson's state, so it takes the perfective marker to stay distinct from the control
+  EXEMPT (termNote) label label.presetRepitchStretch: "Repitch/Stretch" — the two pitchMode AudioParameterChoice strings, the host automation contract — English under D-01, exactly as the French keeps them
+  EXEMPT (termNote) label label.presetSp1200: "SP-1200" — a machine model name, not copy — never translated, exactly as the French keeps it
+  EXEMPT (termNote) label label.presetFiltered: "已滤波" — the bare root 滤波器 is the Filter GROUP heading on this same page (label.groupFilter); this button face names the lesson's state, so it takes the perfective marker to stay distinct from the group
+  EXEMPT (termNote) label label.loopXf: "循环渐变" — the caption abbreviates Loop Crossfade exactly as the English XF and the French Fondu de boucle do; the tooltip title carries the full 循环交叉渐变
+  EXEMPT (termNote) title loadSource: "载入自己的素材" — the glossary root for this English is a dangling modifier with no head noun; the head noun the page needs is the loaded material. Same rendering and same reason as O-simpleGrain, which carries the identical English
+
+-- O-simpleSubtractive
+  EXEMPT (termNote) label label.sub: "副振荡" — the SUB-OSCILLATOR mix level, not a bass band. The glossary root for this caption is the low-frequency BAND word, and both of its other corpus sites are band controls: O-Bells pairs it with an octave-up blend and O-FreqPulse uses it as a crossover band name. Here the control mixes in a square wave one octave below the note, and this entry carries a tooltip title that already names the sub-oscillator. A blind reverse pass returned the root as Bass, which is a caption and its own body naming two different things about one control. Shortened from the three-character title to match the English caption register, which is likewise the abbreviation of its own tooltip title.
+
+-- O-simpleWavetable
+  EXEMPT (termNote) label label.mono: "单音" — Voice-mode Mono is monophonic playing (one note at a time), not a mono audio channel; the glossary form 单声道 names the channel and would mislead here.
+
+-- summary
+  zh-Hans entries checked: 6040   plugins with findings: 0 / 50
+  straight copies zh === en (info): 87   termNote exemptions (info): 84
+  BELOW SHIP BAR — entries at reviewed:'mt' (machine draft, unchecked): 1759
+  Z6 coverage: 3 of 600 glossary terms carry a measured budget; 597 are UNBUDGETED and Z6 is inert on them — Stages 2-4 fill these from the check-ui-labels zh arm
+  codes: Z1 ASCII punctuation  Z2 U+00A0 before punctuation  Z3 Traditional-only  Z4 Latin/CJK spacing  Z5 glossary  Z6 budget  Z7 full-width Latin  F1 forbidden  R1 reviewed enum  Z8 intra-Han space
+
+GATE PASSED — exit 0. 0 findings across 50 plugin(s).  (1759 entries are at reviewed:'mt' — counted, not failed.)
+(node:49967) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/taylorbrook/Dev/VST-development/plugins/O-TextureForge/Source/ui/public/js/i18n.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/taylorbrook/Dev/VST-development/plugins/O-TextureForge/Source/ui/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)

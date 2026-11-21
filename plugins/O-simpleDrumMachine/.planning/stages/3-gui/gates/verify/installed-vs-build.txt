@@ -1,0 +1,3 @@
+diff exit 0
+O-simpleDrumMachine-dev.component
+O-simpleDrumMachine-dev.vst3

@@ -43,10 +43,10 @@ lastUpdated: 2026-11-19
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
 | UI-01 | 4×4 pad grid showing sample name + MIDI note; flashes on note-on | must | pending | stage-3 |
-| UI-02 | Selected-pad waveform with draggable Start marker bound to the Start param | must | pending | stage-3 |
+| UI-02 | Selected-pad waveform with draggable Start marker bound to the Start param | must | partial | stage-3 |
 | UI-03 | AD envelope overlay drawn on the waveform | should | pending | stage-3 |
 | UI-04 | Plain-language tooltip on every control (simple-family standard) | should | pending | stage-3 |
-| UI-05 | Simple-family visual aesthetic | nice | pending | stage-3 |
+| UI-05 | Simple-family visual aesthetic | nice | complete | stage-3 |
 
 ### Performance (PERF)
 
@@ -119,7 +119,7 @@ lastUpdated: 2026-11-19
 - [ ] Each pad shows its sample name and note number; incoming MIDI flashes the matching pad
 
 ### UI-02: Start marker
-- [ ] Dragging the marker moves the Start param and vice versa (host automation updates the marker)
+- [ ] Dragging the marker moves the Start param and vice versa (host automation updates the marker) — parameter half done at 3.1 verify 2026-11-21 (Start knob ↔ `padN_start` relay, binding probe pad 1/16); waveform marker lands in 3.2
 
 ### COMPAT-01 / COMPAT-02
 - [x] pluginval strictness 10 SUCCESS (VST3 + AU) — stage-1 verify 2026-11-19

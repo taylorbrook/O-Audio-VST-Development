@@ -1,0 +1,16 @@
+Stage 3.1 verify re-run 2026-11-21 @ 6e442aa4 (plugin tree = execute commit)
+screen unlocked (CGSSessionScreenIsLocked count 0)
+build: ninja VST3/AU no work to do; Standalone relinked; 0 warnings; exit 0
+render-harness: TALLY 35/0/0, rows identical to execute after masking H22/H23 timing fields + wall
+state-check: 14/14 (P12 ui-persist PASS); P0-P11 identical to execute (P9 timing masked)
+pluginval L10 VST3 (GUI tests on): SUCCESS
+pluginval L10 AU (GUI tests on): SUCCESS
+auval -v aumu OsDm OuDv: AU VALIDATION SUCCEEDED
+installed == build: diff -rq clean (VST3 + AU); only -dev variants installed
+binding-probe: TALLY PASS, 0 failures (pad 1 + pad 16, (a)-(e))
+native-name-diff: PASS, page-only empty, 12/12, exit 0
+check-i18n: ALL CHECKS PASS (50 plugins)
+fr / zh lint: exit 0
+check-ui-labels --plugin: ALL CHECKS PASSED
+boot-all-uis --strict-tips --plugin: clean 1/1, 0 dead bindings, no i18n diagnostics (all-50 run also clean 50/50)
+open-time: not re-measured (execute: 10 runs 198-211 ms, median 205 ms)

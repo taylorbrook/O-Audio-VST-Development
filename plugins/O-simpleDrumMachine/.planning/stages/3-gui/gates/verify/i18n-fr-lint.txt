@@ -1,0 +1,199 @@
+i18n-fr-lint — French typography and terminology
+  plugins: 50   (any finding exits 2)
+
+  plugin                       rows   T1  T2  T3  T4  T5  T6  T7  G1  C1  F1   total
+  O-AnalogEQ                     49    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-AnalogSaturation             27    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Bass                         35    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Bassoon                      99    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Bells                       268    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Bitrot                      172    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Bowed                       164    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Chorus                       44    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Comp                         67    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Contrabass                  179    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Detune                       71    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-DigiDelay                    50    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Emulator                     35    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Formant                     251    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Freeze                       72    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-FreqPulse                    96    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Gain                         94    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-GrainScatter                179    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Granulator                  390    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-GranulatorInstrument        604    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-IntonationPad               276    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Lyrica                      213    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Marimba                      94    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-MicrotonalSampler           296    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-MultiBandCompressor          99    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Octagon                     274    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Orbit                       125    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-ParametricEQ                 87    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Polystutter                 133    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Prism                       375    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Reed                        168    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-ReverseDelay                141    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-SpectralShaper               72    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Strata                      416    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Tapestop                    114    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Texture                      46    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-TextureForge                 77    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Tremolo                      43    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-Wind                        214    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleAdditive              131    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleAmbisonics            208    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleBeatmaker             119    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleDrumMachine           116    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleFM                    112    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleGrain                 222    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simplePhysicalModelSynth    101    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleReverb                220    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleSampler               145    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleSubtractive           188    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  O-simpleWavetable             212    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0  ✓
+  ──────────────────────────────────────────────────────────────────────────────────
+  TOTAL                                0   0   0   0   0   0   0   0   0   0       0
+
+-- O-Bass
+  EXEMPT (termNote) label label.save: "Enr" — the 46 px .preset-save-btn pin is a 28 px content box and the glossary lists no form that fits it: Enregistrer measures 73.28 px and Enreg. 38.84 px, both past it, and widening the pin is a CSS change on a preset row with 0.00 px of slack. Enr (21.50) is the shipped stem, and it is also the only one that keeps WCAG 2.5.3 label-in-name against aria.savePreset — enr is a substring of Enregistrer les réglages actuels, enreg. is not. Reported to Stage N so the glossary can grow a 3-glyph abbreviation.
+
+-- O-Bitrot
+  EXEMPT (termNote) label label.rate: "Fréq." — the control IS a frequency in Hz — CRUSH_RATE is the decimation grid, 500 Hz to 20 kHz, and its own tip title is « Fréquence d’échantillonnage ». Vitesse would rename a sample rate after a speed. Not width: Vitesse measures 46.41 px in the 64 px .ctl and would fit.
+
+-- O-Bowed
+  EXEMPT (termNote) label label.rate: "Fréq." — the control IS a frequency in Hz — HumanizeEngine.h:83 maps it to a 0.15-8 Hz smoothing corner — and it sits directly under a column captioned Vitesse (Speed). Two adjacent knobs both reading VITESSE would drop information the English carries. Vitesse fits (34.94 px in a 64 px cap); it is meaning, not width.
+  EXEMPT (termNote) label label.infSustain: "Tenue inf." — the caption half of tip.infSustain’s exemption — sustain here is a note that keeps ringing, not the ADSR segment
+  EXEMPT (termNote) title tip.infSustain: "Tenue infinie" — not the ADSR sustain segment — this page carries no envelope at all. The control removes the string’s damping so the note keeps ringing, and "une tenue" is the French musical term for a held note. Maintien is the glossary’s answer for the envelope stage, which does not exist here; it is not kept out on width (Maintien inf. measures 63.52 px inside the 64 px .knob-label cap, and Maint. inf. 50.58).
+
+-- O-Contrabass
+  EXEMPT (termNote) label label.infSustain: "Tenue inf." — the caption half of INFINITE_SUSTAIN’s exemption — sustain here is a note that keeps sounding, not the ADSR segment; this page has no envelope
+  EXEMPT (termNote) title INFINITE_SUSTAIN: "Tenue infinie" — not the ADSR sustain segment — this page carries no envelope at all, only a Release. The control stops the string losing energy so the note keeps sounding, and "une tenue" is the French musical term for a held note. MEANING, not width: a tip title is unconstrained, and the caption half fits too (Maint. inf. 50.58 px in a 62 px cell). Converges with O-Bowed v1.6.1, which reasoned the same exemption on the same control.
+
+-- O-Detune
+  EXEMPT (termNote) label label.productName: "Detune" — the PRODUCT word of the .logo name "Ouaricon Detune", not the unison knob — a product name is not translated, and OUARICON DÉSACCORD measures 312.95 px against OUARICON DETUNE 261.81 in a 262 px header slot. The control keyed label.detune below DOES carry Désaccord
+  EXEMPT (termNote) label label.blend: "Fondu" — blend → Mix would collide with the dry/wet Mix control on this same page; this control crossfades the Wobble and Unison engines, so it takes the crossfade term
+  EXEMPT (termNote) title tip.blend: "Fondu" — blend → Mix would collide with the dry/wet Mix control on this same page; this control crossfades the Wobble and Unison engines, so it takes the crossfade term
+
+-- O-Formant
+  EXEMPT (termNote) label label.hold: "Tenue" — the consonant envelope's HOLD stage; Maintien is already label.sustain on this same tab, and two controls sharing one French name is a defect
+  EXEMPT (termNote) title tip.consonantHold: "Tenue de consonne" — the consonant envelope's HOLD stage, named for its caption label.hold; Maintien is this page's Sustain
+
+-- O-Freeze
+  EXEMPT (termNote) title tip.threshold: "Threshold" — the knob’s own .knob-label is static English in index.html and I18N_EXEMPT covers it — "Threshold" is a MODE AudioParameterChoice option string byte for byte, so a French user reads THRESHOLD on the control. A tip headed Seuil over a knob captioned THRESHOLD names one control twice
+
+-- O-Gain
+  EXEMPT (termNote) label ui.confLow: "FAIBLE" — the Learn confidence verdict is a measurement-QUALITY level, not a frequency band — the glossary's Grave/Aigu name EQ registers, and "Confiance : Grave" would read as a filter setting
+  EXEMPT (termNote) label ui.confHigh: "ÉLEVÉ" — the Learn confidence verdict is a measurement-QUALITY level, not a frequency band — see ui.confLow
+
+-- O-GrainScatter
+  EXEMPT (termNote) label label.grainSize: "Taille" — width, measured on this page at the shipping 900x800 frame: the glossary roots taille de grain (76.94 px nowrap) and taille grain (62.28 px) BOTH wrap to two 8.80 px lines inside .knob-name’s 18.00 px content box — 17.80 px used, 0.20 px of clearance against check-ui-labels assertion 4, on a page whose Windows metrics are unmeasured. Taille is 31.33 px on one line and the tip body names the control in full.
+  EXEMPT (termNote) label label.tilt: "Inclin." — width, measured on this page at the shipping 900x800 frame: v3.5.0 put Adapt in Core Engine row 1, so its cells are 58 px. The glossary root inclinaison measures 65.0 px (it already overran the 62 px v3.4.0 cell by 3 px); Inclin. fits and the tip body names the control in full (L’inclinaison de forme).
+  EXEMPT (termNote) title tip.grainSize: "Taille" — width, measured on this page at the shipping 900x800 frame: the glossary roots taille de grain (76.94 px nowrap) and taille grain (62.28 px) BOTH wrap to two 8.80 px lines inside .knob-name’s 18.00 px content box — 17.80 px used, 0.20 px of clearance against check-ui-labels assertion 4, on a page whose Windows metrics are unmeasured. Taille is 31.33 px on one line and the tip body names the control in full.
+  EXEMPT (termNote) title tip.tilt: "Inclin." — width, measured on this page at the shipping 900x800 frame: v3.5.0 put Adapt in Core Engine row 1, so its cells are 58 px. The glossary root inclinaison measures 65.0 px (it already overran the 62 px v3.4.0 cell by 3 px); Inclin. fits and the tip body names the control in full (L’inclinaison de forme).
+
+-- O-GranulatorInstrument
+  EXEMPT (termNote) label vstate.held: "tenue" — voice state (note tenue), not the Sustain stage; « enfoncée » overlaps the voice number in the 67 px cell
+
+-- O-IntonationPad
+  EXEMPT (termNote) label label.voicing: "Disposition" — chord voicing — how the chord’s notes are laid out across octaves — not O-Formant’s phonetic voicing (Voisement). Disposition is the French harmony term for exactly this
+
+-- O-Marimba
+  EXEMPT (termNote) label label.malletL1: "DURETÉ" — line 1 of the two-line caption DURETÉ / MAILLET. French inverts head and modifier, so line 1 carries the head noun (hardness) and line 2 the modifier (mallet) — the caption is the pair, not the row
+  EXEMPT (termNote) label label.malletL2: "MAILLET" — line 2 of DURETÉ / MAILLET — the inverted pair, as above. Also NOT the glossary's mailloche: a mailloche is a bass-drum beater; keyboard-percussion mallets are maillets, and MAILLOCHE measures 67.89 px in the 61.00 px .knob-label besides
+  EXEMPT (termNote) label label.materialL1: "DURETÉ" — line 1 of the two-line caption DURETÉ / MATÉRIAU — the same head-and-modifier inversion as the mallet pair
+  EXEMPT (termNote) label label.materialL2: "MATÉRIAU" — line 2 of DURETÉ / MATÉRIAU — the inverted pair. MATÉRIAU is the glossary root for material and measures 59.67 px inside the 61.00 px .knob-label, so the column does not widen
+  EXEMPT (termNote) label label.strikeL1: "POINT" — line 1 of the two-line caption POINT / FRAPPE — the pair reads "point de frappe" and carries the glossary root frappe on line 2
+  EXEMPT (termNote) label label.strikeL2: "FRAPPE" — line 2 of POINT / FRAPPE — the inverted pair. POSITION on this line would read "point de position"
+  EXEMPT (termNote) label label.dampingL2: "HARMON." — line 2 of AMORT. / HARMON. — the glossary root amortissement is on line 1; this line carries the modifier. HARMONIQUES measures 84.91 px against the 62.00 px .knob-label
+  EXEMPT (termNote) label label.loadScl: "CHARG. .SCL" — width, measured on this page: the glossary lists charger .scl | ouvrir .scl and no abbreviation, although it does list enreg. .scl for the SAME row of .btn-small buttons. CHARGER .SCL grows #scala-buttons from 200.00 px to 215.91 px inside a 200.00 px .tuning-status-section; OUVRIR .SCL grows it 1.06 px and moves five non-label elements. CHARG. is the form the glossary accepts for bare load and the one the preset bar uses
+  EXEMPT (termNote) label label.loadKbm: "CHARG. .KBM" — width — same measurement and same row as label.loadScl
+
+-- O-MicrotonalSampler
+  EXEMPT (termNote) label label.ksLow: "min" — the two BOUNDS of a MIDI note-number range, read off the pair of number fields beside them — Grave/Aigu name a timbral register, not a range end. Width says the same: Grave is 30.00 px in a 26.00 px box whose only clearance is the 4.00 px gap to its own input
+  EXEMPT (termNote) label label.ksHigh: "max" — the two BOUNDS of a MIDI note-number range, read off the pair of number fields beside them — Grave/Aigu name a timbral register, not a range end. Width says the same: Grave is 30.00 px in a 26.00 px box whose only clearance is the 4.00 px gap to its own input
+  EXEMPT (termNote) label label.thLow: "min" — in the CC-trigger table, low/high are controller VALUES 0-127, not pitches; Grave/Aigu would name a register this column never holds (it fits at 33.13 px in a 104.66 px th, so this is meaning, not width)
+  EXEMPT (termNote) label label.thHigh: "max" — in the CC-trigger table, low/high are controller VALUES 0-127, not pitches; Grave/Aigu would name a register this column never holds (it fits at 33.13 px in a 104.66 px th, so this is meaning, not width)
+  EXEMPT (termNote) label aria.dynamicsMode: "Mode de dynamique — comment le CC MIDI 11 façonne la dynamique. Velocity : la vélocité de la note choisit la couche, le CC 11 sert d’ajustement de volume après mixage (comportement v1.20). CC Crossfade : le CC 11 fond toutes les couches de vélocité au cours de la note (timbre + niveau, comme les patches professionnels de notes tenues)." — « après mixage » is the mixing PROCESS the layers are summed by — the post-mix trim of the English — not the Mix control the forbidden entry targets. There is no Mix control on this page
+
+-- O-MultiBandCompressor
+  EXEMPT (termNote) label label.msMid: "Mid" — this Mid is the M/S ENCODING, not the frequency band — the glossary's Médium is the band term and is already used for band.lomid / band.himid on this same page
+
+-- O-Octagon
+  EXEMPT (termNote) label label.rolloff: "Décroissance" — DBAP distance rolloff — a dB-per-doubling attenuation law, not a filter slope; this page has a real filter (Air) and Pente would name that instead
+  EXEMPT (termNote) label label.vcol.delay: "Retard" — loudspeaker alignment delay, not the effect — the glossary names this plugin as the case
+  EXEMPT (termNote) label label.delay: "Retard" — loudspeaker alignment delay, not the effect — the glossary names this plugin as the case
+  EXEMPT (termNote) title rolloff: "Décroissance" — DBAP distance rolloff — a dB-per-doubling attenuation law, not a filter slope; this page has a real filter (Air) and Pente would name that instead
+
+-- O-Orbit
+  EXEMPT (termNote) label ui.on: "Oui" — MARCHE measures 53.06px and ACTIVÉ 46.33px in the elevation pill's 46.00px content box, and MARCHE 45.80px in the settings toggle's 44.00px box — no glossary form fits either site, so the pair stays as drafted
+  EXEMPT (termNote) label ui.off: "Non" — ARRÊT does fit (41.06px of 46.00, 35.28px of 44.00) but its partner does not, and ARRÊT opposite OUI is a mismatched pair on one toggle — held with ui.on; the pill is 11px by decision since v1.2.2 (dead 9px rule removed)
+  EXEMPT (termNote) title downmix-badge: "Mixage réducteur" — a downmix is a CHANNEL fold-down, not the dry/wet Mix control four cells away; "mixage réducteur" is the term French DAWs print for it, and the glossary forbids "mixage" precisely because it means the mixing process — which is what this badge names
+
+-- O-Polystutter
+  EXEMPT (termNote) label label.rolloff: "COUPURE" — the control is a LOWPASS CUTOFF, not a slope: TapeDegrader.cpp:347 sweeps the corner 20 kHz → 2 kHz at a FIXED 12 dB/oct Butterworth, so the glossary root Pente (a dB/octave slope) would describe something this knob cannot move
+  EXEMPT (termNote) title rolloff: "Coupure" — the control is a LOWPASS CUTOFF, not a slope: TapeDegrader.cpp:347 sweeps the corner 20 kHz → 2 kHz at a FIXED 12 dB/oct Butterworth, so the glossary root Pente (a dB/octave slope) would describe something this knob cannot move
+
+-- O-Prism
+  EXEMPT (termNote) label label.span: "Écart" — the cents span of the held notes, printed beside label.totalSpan "Écart total" — the glossary's own carve-out. This page spends Désacc. on detune and Larg. on spread, so écart names neither of the two terms the word was banned for
+
+-- O-Reed
+  EXEMPT (termNote) label label.knob.doubleReed: "Anche dble" — width, re-measured in v1.3.1: the glossary root Anche double is 67.20 px against the 68.00 px .knob-label max-width — 0.80 px, inside the same Windows/WebView2 font-metric band that made v1.3.0 reject Dureté anche at 1.02 px, and .knob-label carries text-overflow: ellipsis so the failure is a silent truncation. The full term already ships twice on this page: the XY pad Y-axis caption (label.xy.axisY) and this control tip title
+  EXEMPT (termNote) label label.knob.vibDepth: "Vib Prof." — GEOMETRY, measured in v1.3.1, and the gate proved it: CLIFF 4 below. This caption is centred at x 57.00 in a 23..91 cell, and the collapsed Expression section keeps its rectangle over the next section-header, whose chevron ends at x 33.00 — so any caption wider than 48.00 px intersects it. The glossary root Prof. vibrato is 64.80 px and the listed abbreviation Prof. vibr is 47.63 px (0.19 px of clearance). Prof. vibr. was SHIPPED into check-ui-labels and [8b] FAILED on exactly this pair of rectangles at 50.08 px. Kept with label.knob.vibRate as one matched pair
+  EXEMPT (termNote) label label.knob.vibRate: "Vib Vit." — the other half of the pair. Vit. vibr. (41.94 px) and even the root Vit. vibrato (56.66 px) both FIT here — this knob is second in the row with 17 px of clearance to its left neighbour, not first against a chevron. It is held to Vib Prof. because the two are one matched pair on one row (English Vib Depth / Vib Rate), and applying the glossary to only the half that fits would put the head noun on opposite sides of two adjacent captions. N6 correction 40: the pair is the unit, one termNote per half
+  EXEMPT (termNote) label label.knob.flutter: "Flatt." — MEANING, then width. The parameter is flutterTongue — the wind technique — not tape wow-and-flutter, so the glossary row that applies is `flutter tongue -> Flatterzunge`, not `flutter -> Scintillement` (which is also 69.47 px and clips the 68.00 px cap outright). Flatterzunge itself measures 67.36 px, 0.64 px of the cap, tighter than the Anche double case above. Flatt. is the abbreviation French scores print for it and is the form a French wind player reads; the tip title spells Flatterzunge out in full
+  EXEMPT (termNote) label label.knob.infSustain: "Tenue inf." — meaning: this page has no ADSR — there is no sustain-level parameter anywhere in O-Reed, and infiniteSustain removes the bore losses so the TUBE holds on. Maintien is the ADSR sustain level and would name a control that does not exist here. Same exemption O-Bowed took in N4 for the same shape
+  EXEMPT (termNote) title tip.infSustain: "Tenue infinie" — meaning: no ADSR on this page (no sustain-level parameter exists in O-Reed) — this is the bore ringing on without losses, not an envelope stage. Maintien infini would name an envelope O-Reed does not have. Matches label.knob.infSustain
+
+-- O-ReverseDelay
+  EXEMPT (termNote) label label.time: "Temps" — panel heading for the time-domain group (sync mode, delay, division), not a duration parameter — Durée names only one of the three controls under it
+
+-- O-SpectralShaper
+  EXEMPT (termNote) label label.reset: "Init." — width: the glossary’s Réinit. renders the button at 58.69px and Réinit at 56.30px against .curve-reset-btn’s 53.52px pin, pushing the NON-label #attack-undo-btn / #attack-redo-btn 5.17px and 2.78px left — a check-ui-labels assertion-7 geometry regression. Réinitialiser is 96.39px. Init. holds the pin at 53.52px.
+
+-- O-Strata
+  EXEMPT (termNote) label label.terrainFreq: "Fréq." — spatial frequency multiplier (×) of the terrain, not a rate
+  EXEMPT (termNote) label label.span: "Écart" — the cents span of the held notes, printed beside label.totalSpan "Écart total" — the glossary's own carve-out. This page spends Désacc. on detune and Larg. on spread, so écart names neither of the two terms the word was banned for
+  EXEMPT (termNote) title tip.terFreq: "Fréq." — spatial frequency multiplier (×) of the terrain, not a rate
+
+-- O-Tapestop
+  EXEMPT (termNote) label label.timing: "Cadence" — the caption heads the SYNC/FREE pair — it names the time BASE, not the rhythmic offset the glossary term "décalage" means; this page carries no nudge control
+
+-- O-Tremolo
+  EXEMPT (termNote) label label.save: "Enr" — Enregistrer 73.28 px and Enreg 35.84 px both overrun #savePreset’s 27.00 px content box, measured at the shipping 600 x 400 frame with the gate’s own Range.selectNodeContents; Enr is 21.50 px and fits. The period stays dropped so label-in-name (WCAG 2.5.3) still matches aria.savePreset — “enr” is a substring of “enregistrer”, “enr.” is not.
+  EXEMPT (termNote) label label.tempoSync: "Sync Tempo" — Synchro Tempo, the glossary root, wraps to a widest line of 51.30 px inside this button’s 42.00 px content box (width: 70px, overflow: hidden), measured at the shipping 600 x 400 frame. Synchro Pan is the same 51.30 px. No abbreviation is listed for tempo sync; Sync Tempo is 36.41 px and holds the two-line box the English caption already occupies.
+  EXEMPT (termNote) title tip.tempoSync: "Sync Tempo" — Synchro Tempo (glossary root) wraps to a widest line of 51.30 px inside #tempoButton’s 42.00 px content box, which is overflow: hidden — measured at the shipping 600 x 400 frame. The tip title mirrors the button caption on purpose, so it carries the same abbreviation.
+
+-- O-Wind
+  EXEMPT (termNote) label label.flutter: "Flatt." — MEANING, then width. flutterTongue is the wind technique, so the row is `flutter tongue -> Flatterzunge`, not `flutter -> Scintillement` (tape wow-and-flutter — wrong on a flute). Flatterzunge measures 77.73 px against the 72.00 px .knob-label cap and truncates to an ellipsis; Flatt. is the abbreviation French orchestral scores print, and tip.flutterTongue spells Flatterzunge out in full
+  EXEMPT (termNote) label label.flutRate: "Vit. flatt." — the matched half of label.flutter — same meaning exemption (flutterTongue, not tape flutter), same abbreviation. "Vit. frul." would leave one technique named two ways on two adjacent captions. 55.59 px against the 72.00 px .knob-label cap
+
+-- O-simpleAmbisonics
+  EXEMPT (termNote) label label.wellPitch: "tangage" — rotation pitch (tangage), not musical pitch
+  EXEMPT (termNote) label label.el.level: "horizon" — ear-level elevation (the horizon), not a gain level — À L’HORIZONTALE (56.9 px) crossed the distance readout beside it at 12 m
+  EXEMPT (termNote) title pitch: "Tangage" — rotation pitch (tangage), not musical pitch
+
+-- O-simpleFM
+  EXEMPT (termNote) label label.knobFixedHz: "Fréq. fixe" — this control IS an absolute frequency in Hz (FMVoice.h:210 uses it as fm when Fixed Mode is on), which is the one case the glossary's own gloss on "fréq." allows — it forbids Fréq. only where the English is a rate
+
+-- O-simpleReverb
+  EXEMPT (termNote) label label.stCutIn: "coupe-bas act." — the filter is engaged (v2 Act.), not a signal input
+  EXEMPT (termNote) label label.stCutOut: "coupe-bas dés." — the filter is bypassed (v2 Dés.), not a signal output
+  EXEMPT (termNote) label label.pillIn: "Act." — the pill engages the filter (v2 ACT.), not a signal input
+  EXEMPT (termNote) label label.pillOut: "Dés." — the pill bypasses the filter (v2 DÉS.), not a signal output
+  EXEMPT (termNote) title lpon: "Coupe-bas act. / dés." — the pill engages or bypasses the filter (v2 Act./Dés.), not a signal input / output
+
+-- O-simpleSampler
+  EXEMPT (termNote) label label.fine: "Affinage" — glossary "fine" -> Fin, not applied: label.end is already Fin on this page, and two knob captions reading FIN would name two different controls the same thing
+  EXEMPT (termNote) title fine: "Affinage" — glossary "fine" -> Fin, not applied: this page already names the End knob Fin (label.end, tip title Fin) two groups away, so Fin here would give two controls on one page the same French name
+
+-- summary
+  plugins with findings: 0 / 50
+  straight copies fr === en (info): 581, of which 581 are covered (sameAsEn: true, or a title over a translated body)   termNote exemptions (info): 74
+  codes: T1 apostrophe  T2 decimal point  T3 % spacing  T4 colon  T5 ;!?  T6 minus  T7 unit  G1 glossary  C1 casing  F1 forbidden word
+
+CLEAN — exit 0
+(node:49965) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/taylorbrook/Dev/VST-development/plugins/O-TextureForge/Source/ui/public/js/i18n.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/taylorbrook/Dev/VST-development/plugins/O-TextureForge/Source/ui/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)

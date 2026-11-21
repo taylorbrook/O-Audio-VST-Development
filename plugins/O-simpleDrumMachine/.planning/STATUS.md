@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 3
-status: stage_3_1_execute_complete
-gsd_phase: execute_complete
+status: stage_3_1_verify_complete
+gsd_phase: verify_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_verify_stage_3_1
+next_action: plugin_discuss_stage_3_2
 next_stage: 3
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — 3.1 execute complete; next 3.1 verify (Stage 3 = 2 phases, A9)
+Stage: 3 of 4 (GUI) — 3.1 verified; next 3.2 discuss (Stage 3 = 2 phases, A9)
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [##########..........] 50%
 
@@ -254,3 +254,11 @@ Progress: [##########..........] 50%
 - Open-to-interactive ≈ 205 ms median (< 500 ms; no A11)
 - User decision: pinned `.pad-pill` 135 px + `.ed-hint` 131 px so `#ed-name` holds 166 px in en/fr/zh (check-ui-labels 8 FAIL → 0); index.html no longer byte-matches the mockup
 - Human (non-blocking): DAW automation pad 1/16, editor open feel, WAV drop on pad 5, editor-head look in 3 languages
+
+## Stage 3.1 (GUI — relays, binding, selected pad) — verify complete 2026-11-21
+
+- VERIFICATION: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/VERIFICATION-3.1.md` — ✅ VERIFIED
+- Independent re-run (`stages/3-gui/gates/verify/`, @ 6e442aa4): render-harness 35/35 + state-check 14/14 identical to execute, pluginval L10 VST3 + AU (GUI tests on), auval, binding probe 0 failures, native-name diff 12/12, check-i18n, fr/zh lint, check-ui-labels, boot-all-uis clean, installed == build
+- Requirements: UI-05 complete; UI-02 partial (Start knob ↔ param done; waveform marker in 3.2)
+- Human (non-blocking): DAW automation pad 1/16, editor open feel, WAV drop on pad 5, editor head in en/fr/zh; Stage-2 carries
+- Next: Phase 3.2 (uiTick, pad info/flash/badges, waveform + Start marker + envelope, audition, chooser + drop, A10 reset link, tooltips)
