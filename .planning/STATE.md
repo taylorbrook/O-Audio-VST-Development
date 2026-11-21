@@ -22,10 +22,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-19)
+See: .planning/PROJECT.md (updated 2026-11-21)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** Phase 31 — DSP Technique Gap Docs
+**Current focus:** Phase 32 — Infrastructure Docs
 
 ## Current Position
 
@@ -424,6 +424,7 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: 31-17: doc corrections re-derived at PIN a938612e01d3, frontmatter left byte-identical (no re-stamp)
 - [Phase 31]: 31-18: every gate git call runs on clean_git_env() (GIT_* stripped); isolation asserted against a decoy repo each run
 - [Phase 31]: 31-18: negctl requires a targeted expect substring; tracked mutation sweep (79 mutants) proves every gate predicate is controlled
+- [Phase 31]: post-gap review: WR-01 (sampler/voice-allocation cap boundary stated as rule, is worst case), WR-02 (commit_files ignores git show exit), IN-01..05 open in 31-REVIEW-DISPOSITION.md — candidates for Phase 33 drift-guard pass
 
 ### Pending Todos
 

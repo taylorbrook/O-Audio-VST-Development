@@ -277,4 +277,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-19 after Phase 29 (Correction Pass by Cluster: FIX-01..06 and STAT-01..03 complete; 32 plans across 6 ownership clusters plus three gap rounds; every research doc carries valid frontmatter and no doc is `needs-fix`; `test-phase29-corrections.sh` asserts the gap fixes and a 49-finding review ledger with open 0; 34 review findings deferred to Phase 33 in `29-REVIEW-DISPOSITION.md`; verification passed 7/7, UAT 2/2)*
+*Last updated: 2026-11-21 after Phase 31 (DSP Technique Gap Docs: DSP-01..09 complete; 11 grounded technique docs distilled from shipped code at PIN a938612e01d3; 19 plans incl. gap closure 31-17/31-18; `test-phase31-gap-docs.sh` gate PASS (0 skipped) with a 79-mutant sweep; verification passed 11/11; 7 incremental review findings (WR-01 cap-boundary wording, WR-02 commit_files exit status, IN-01..05) left open in `31-REVIEW-DISPOSITION.md` for Phase 33)*
