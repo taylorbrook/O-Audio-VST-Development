@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 3
-status: stage_3_2_discuss_complete
-gsd_phase: discuss_complete
+status: stage_3_2_research_complete
+gsd_phase: research_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_research_stage_3_2
+next_action: plugin_plan_stage_3_2
 next_stage: 3
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — 3.2 discuss complete; next 3.2 research (Stage 3 = 2 phases, A9)
+Stage: 3 of 4 (GUI) — 3.2 research complete; next 3.2 plan (Stage 3 = 2 phases, A9)
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [##########..........] 50%
 
@@ -269,3 +269,13 @@ Progress: [##########..........] 50%
 - Page front end already complete; 3.2 = uiTick emitter (30 Hz, level-triggered), per-pad velocity + lastNote/lastSeq, real chooser, `resetPadToFactory` native (A10 link + i18n), tooltip gates
 - User: audition stamps the MIDI-in readout via the same path; chooser opens in the last-used folder (per machine, fallback ~/Music); playhead follows the newest voice; tooltip gate = census + edge clamp in en/fr/zh
 - OPEN for research: getPadPlayhead newest-voice, stamp location, computeInfoRevision cost at 30 Hz, well-drop → selected-pad mapping, last-folder storage
+
+## Stage 3.2 (GUI — live activity, pad grid, waveform, loading, tooltips) — research complete 2026-11-21
+
+- RESEARCH: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/RESEARCH-3.2.md`
+- Playhead already follows the newest voice (leadSlot); editor flips it for Reverse with the CURRENT param (storage → displayed coords)
+- Activity stamps: processor `noteActivity()` at the 3 trigger sites, packed uint64 seq|note|vel + per-pad velocity; DrumEngine/SamplePool untouched
+- infoRevision at 30 Hz costs µs (no cache; a pool counter would miss mutation sites). Well drop already maps in the page
+- Chooser: family prefs file `Ouaricon/O-simpleDrumMachine.settings` key `lastSampleFolder` (fallback Music); complete() up front, SafePointer callback
+- Tooltips: census 100 % (37 rows) + 1 for the A10 link; renderer lacks a bottom clamp; wave canvas lacks the fonts.load repaint; A10 link needs pointer-events:auto
+- OPEN for plan (user OK): O1 trim AUDIO_EXT_RE (mp3/ogg), O2 tooltip bottom clamp, O3 English chooser title
