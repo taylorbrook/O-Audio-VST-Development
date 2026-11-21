@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 32
 current_phase_name: Infrastructure Docs
 status: executing
-stopped_at: Completed 32-01-PLAN.md
-last_updated: "2026-11-21T21:58:40.527Z"
+stopped_at: Completed 32-02-PLAN.md
+last_updated: "2026-11-21T22:13:18.478Z"
 last_activity: 2026-11-21
 last_activity_desc: Phase 32 execution started
-state_head: 90ef256c9110f880ceb19a4a2890b1b1b58d2e09
+state_head: 1585e54a09ee1298bc1b1b1a239e7a77d9053844
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 94
-  completed_plans: 86
+  completed_plans: 87
   percent: 75
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 32 (Infrastructure Docs) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Last activity: 2026-11-21 — Phase 32 execution started
 
@@ -186,6 +186,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 31 P17 | 2min | 3 tasks | 5 files |
 | Phase 31 P18 | 11min | 3 tasks | 3 files |
 | Phase 32 P01 | 8min | 2 tasks | 3 files |
+| Phase 32 P02 | 10min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -428,6 +429,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 31]: post-gap review: WR-01 (sampler/voice-allocation cap boundary stated as rule, is worst case), WR-02 (commit_files ignores git show exit), IN-01..05 open in 31-REVIEW-DISPOSITION.md — candidates for Phase 33 drift-guard pass
 - [Phase 32]: 32-01: Phase 32 PIN is f72c54ab11ad (Pinned 2026-11-21); every doc plan reads repo sources only at it
 - [Phase 32]: 32-01: INFRA-02 census 141 linked, 105 row, 36 out, 0 missing; 32-04 writes one gate-map row per row slug
+- [Phase 32]: 32-02: A5 fetch-date window has a control on each side (2020-01-01 and 2999-01-01) so both Set B window mutants are killed
+- [Phase 32]: 32-02: A7 resolution is one predicate over (memory:) citations plus INFRA-02 Memory-cell slugs; PD-10 (b) cited set includes map slugs
+- [Phase 32]: 32-02: --partial-map = a3(partial=True) drops the census-coverage problem; the per-doc loop prints INFO per unmapped census row slug
 
 ### Pending Todos
 
@@ -540,8 +544,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-21T21:58:40.205Z
-Stopped at: Completed 32-01-PLAN.md
+Last session: 2026-11-21T22:13:18.161Z
+Stopped at: Completed 32-02-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
