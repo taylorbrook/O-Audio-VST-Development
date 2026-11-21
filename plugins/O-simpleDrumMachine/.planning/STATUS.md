@@ -1,9 +1,9 @@
 ---
 plugin: O-simpleDrumMachine
-stage: 2
-status: stage_2_complete_verified
-gsd_phase: verify_complete
-last_updated: 2026-11-20
+stage: 3
+status: stage_3_1_plan_complete
+gsd_phase: plan_complete
+last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
 finalized_version: 1
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_discuss_stage_3_1
+next_action: plugin_execute_stage_3_1
 next_stage: 3
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,7 +32,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — COMPLETE (2.1–2.3 verified); next Stage 3.1 discuss
+Stage: 3 of 4 (GUI) — 3.1 plan complete; next 3.1 execute (Stage 3 = 2 phases, A9)
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
 Progress: [##########..........] 50%
 
@@ -218,3 +218,30 @@ Progress: [##########..........] 50%
 - H21 0 audio-thread allocs (200 swaps × 2 arms); H22 0 overruns, max 91.7 µs / 2666.7 µs; H23 0 poisoned, idle-host live ≤ 18
 - P9 worst-case set 422 ms (4 workers), get 4.6 ms; worst-case state 48.8 MB, overhead 11 KB
 - Human (non-blocking): 2.2 audition + P14 carried; reopen a factory-kit session in a DAW, no audible change
+
+## Stage 3.1 (GUI — relays, parameter binding, selected pad) — discuss complete 2026-11-21
+
+- CONTEXT: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/CONTEXT-3.1.md`
+- A9 (user): Stage 3 = **2 phases**. 3.1 relays/attachments/selectPad/language/defaults; 3.2 uiTick, pad info/peaks/playhead, audition, chooser + drop, waveform/Start/envelope, tooltips
+- A10 (user): "Restore factory sample" link inside the waveform Missing panel → `resetPadToFactory` (3.2; new i18n keys)
+- Open-time > 500 ms fallback pre-approved (measure first); hands-on check non-blocking
+- Audition uses the existing `enqueueUiTrigger` FIFO (checklist's MidiMessageCollector line is stale)
+- OPEN for research: PadInfo contract gap (revision/generation/kind/errorSeq), open-time measurement method, 193-relay cost
+
+## Stage 3.1 (GUI — relays, binding, selected pad) — research complete 2026-11-21
+
+- RESEARCH: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/RESEARCH-3.1.md`
+- CMake WebView merge, resource map and WebView2 block are ALREADY DONE (Stage 1). 3.1 = editor only, plus additive SamplePool fields
+- Template API names don't exist: getPadInfo/getPadPeaks are built in the editor; auditionPad → enqueueUiTrigger; drop → p.onCommitFile
+- 12 page natives: 7 full, loadPadFromChooser stub (3.2), 4 dropSession* live via the module SessionManager
+- PadInfo gap: add `generation` + `errorName` to SamplePool::PadInfo, plus a peaks+gen snapshot; revision = editor-derived hash; lastError → notAudio/unreadable
+- Open time: stamp at ctor → first getPadInfo call (last line of page init()), env `OSDM_EDITOR_TIMING=1`, Release Standalone, screen unlocked
+- Page gap: selectPad doesn't end an in-flight knob drag (wrong-pad visual) → one-line gestureEnders.push(onUp)
+- No lastNote/lastSeq anywhere yet → 3.2 adds them
+- OPEN for plan (user OK): knob-drag ender, additive SamplePool fields, live dropSession*
+
+## Stage 3.1 (GUI — relays, binding, selected pad) — plan complete 2026-11-21
+
+- PLAN: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/PLAN-3.1.md` — 13 tasks, 4 waves
+- User OK (D1–D3): knob-drag ender in index.html (mockup now frozen record), additive SamplePool fields (generation, errorName, peaks+gen snapshot), dropSession* live
+- New gates: state-check P12 ui-persist (→ 14/14), tests/ui-probes/binding-probe.mjs (+ negative control), native-name-diff.sh, ui-stub overrides, i18n-states.json
