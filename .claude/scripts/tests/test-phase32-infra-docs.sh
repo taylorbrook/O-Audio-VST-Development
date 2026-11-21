@@ -254,6 +254,8 @@ HUBS = {"juce8-realtime-safety-traps.md", "agpl-licensing-dependencies.md", "hos
 HUB_ANCHORS = {h: (set(re.findall(r'<a id="([^"]+)"', read("research/" + h))) if os.path.isfile("research/" + h)
                    else set()) for h in HUBS}
 TODAY = time.strftime("%Y-%m-%d")
+JUCE_DIR = os.path.expanduser("~/JUCE")
+MAN_CENSUS_HEADER = "| Slug | Listed in | Resolves | Verdict | Reason |"
 
 # ---------------------------------------------------------------- CLI
 mode_doc = None
@@ -405,6 +407,33 @@ def src_rows(text):
     return table(src, SRC_HEADER) if src is not None else None
 
 
+def parse_census(man_text):
+    """slug -> verdict (row / out / missing) from the manifest's ## INFRA-02 slug census table (PD-9)."""
+    parts = man_text.split("\n## INFRA-02 slug census", 1)
+    if len(parts) < 2:
+        return {}
+    rows = table(parts[1].split("\n## ", 1)[0], MAN_CENSUS_HEADER) or []
+    return {r[0].strip("\x60"): r[3] for r in rows if len(r) >= 4}
+
+
+CENSUS = parse_census(man)
+CENSUS_ROWS = sorted(s for s, v in CENSUS.items() if v == "row")
+print("INFO INFRA-02 census: %d slugs, %d row" % (len(CENSUS), len(CENSUS_ROWS)))
+case("INFRA-02 census parsed from 32-MANIFEST.md", [] if CENSUS_ROWS else ["no row-verdict slug in the census table"])
+
+
+def preamble_bullets(pre):
+    return sum(1 for l in pre.split("\n") if l.startswith("- "))
+
+
+def subject_ok(s):
+    """PD-12: a PLUGINS.md name, or a backticked repo path resolving at PIN, starts the Subject cell."""
+    if any(re.match(re.escape(n) + r"(?![\w-])", s) for n in PLUGIN_NAMES):
+        return True
+    m = re.match(r"^\x60([^\x60]+)\x60", s)
+    return bool(m) and resolves(m.group(1).rstrip("/"))
+
+
 # ---------------------------------------------------------------- assertion classes
 def a1(text, req, unstamped):
     _, _, domain, dtype, juce, _, _, _, _, _, _ = BY_REQ[req]
@@ -431,6 +460,92 @@ def a1(text, req, unstamped):
         if n not in PLUGIN_NAMES:
             p.append("not a PLUGINS.md name: " + str(n))
     return p
+
+
+def a2(text, req, skip_len):
+    """Shape: line bounds, Sources first + PD-2 table, preamble bullets, PD-4 tails, PD-12 As Built, no line or
+    decision citations. Returns (problems, info)."""
+    _, _, _, _, _, lo, target_hi, _, _, tail, _ = BY_REQ[req]
+    p, info = [], []
+    n = len(text.splitlines())
+    if not skip_len and not (lo <= n <= GATE_HI):
+        p.append("outside %d-%d lines: %d" % (lo, GATE_HI, n))
+    if n > target_hi:
+        info.append("length %d above the %d-line target: record the reason in the SUMMARY" % (n, target_hi))
+    _, body = split_fm(text)
+    pre, secs = sections(body)
+    heads = [h for h, _ in secs]
+    if heads and heads[0] != "Sources":
+        p.append("first ## is not Sources: " + heads[0])
+    src = section(secs, "Sources")
+    if src is None:
+        p.append("no Sources section")
+    else:
+        rows = table(src, SRC_HEADER)
+        if rows is None:
+            p.append("Sources has no " + SRC_HEADER + " table")
+        for r in rows or []:
+            if len(r) < 2:
+                p.append("Sources row has %d cell(s): %r" % (len(r), r))
+                continue
+            path, role = r[0], strip_paren(r[1])
+            if role in REPO_ROLES:
+                ticks = re.findall(r"\x60([^\x60]+)\x60", path)
+                if len(ticks) != 1:
+                    p.append("repo row needs exactly one backticked path: " + path)
+                elif not resolves(ticks[0].rstrip("/")):
+                    p.append("does not resolve at PIN: " + ticks[0])
+            elif role == "memory slug":
+                if not MEM_CELL_RE.match(path):
+                    p.append("memory row is not exactly (memory: \x60<slug>\x60): " + path)
+            elif role == "external":
+                if not (FETCH_RE.search(path) or "[UNVERIFIED]" in path):
+                    p.append("external row has neither a fetch date nor [UNVERIFIED]: " + path)
+            elif role == "JUCE 8.0.15 source":
+                jm = re.search(r"\x60(modules/juce_[^\x60]+)\x60", path)
+                if not jm:
+                    p.append("JUCE row has no backticked modules/juce_ path: " + path)
+                elif not os.path.isdir(JUCE_DIR):
+                    info.append("~/JUCE absent: JUCE row not checked: " + jm.group(1))
+                elif not os.path.exists(os.path.join(JUCE_DIR, jm.group(1))):
+                    p.append("JUCE path not under ~/JUCE: " + jm.group(1))
+            else:
+                p.append("Role not in the vocabulary: " + role)
+        if ("All repo paths read at \x60%s\x60." % PIN) not in src.split("\n"):
+            p.append("lacks the line: All repo paths read at \x60" + PIN + "\x60.")
+    nb = preamble_bullets(pre)
+    if not (4 <= nb <= 8):
+        p.append("preamble has %d rule bullets, needs 4-8" % nb)
+    if tail and heads[-len(tail):] != tail:
+        p.append("trailing ## headings are not %s: %s" % (tail, heads[-len(tail):]))
+    if "As Built" in heads and "As Built" not in tail:
+        p.append("As Built on a doc without one (D-02)")
+    ab = section(secs, "As Built") if "As Built" in tail else None
+    if ab is not None:
+        first = next((l for l in ab.split("\n") if l.strip()), "")
+        if not re.match(r"^Verified \d{4}-\d{2}-\d{2} at \x60" + PIN + r"\x60\.$", first):
+            p.append("As Built first line is not: Verified <yyyy-mm-dd> at \x60" + PIN + "\x60.")
+        rows = table(ab, AB_HEADER)
+        if rows is None:
+            p.append("As Built lacks the Phase 29 table header")
+        for r in rows or []:
+            if len(r) != 6:
+                p.append("As Built row has %d cell(s): %r" % (len(r), r))
+                continue
+            if r[1] not in AB_STATUS:
+                p.append("Status cell invalid: " + r[1])
+            if not subject_ok(r[0]):
+                p.append("Subject starts with neither a PLUGINS.md name nor a backticked path resolving at PIN: " + r[0])
+    for _, line in nonfence_lines(body):
+        for m in LINECITE_RE.finditer(line):
+            p.append("line-number citation: " + m.group(0))
+        for m in DECISION_RE.finditer(line):
+            p.append("decision id: " + m.group(0))
+    return p, info
+
+
+def a6(text, req):
+    return ["required citation missing: " + tok for tok in BY_REQ[req][10] if tok not in text]
 
 
 def commit_files(repo, sha):
@@ -486,6 +601,11 @@ else:
         t = read(file)
         texts[req] = t
         case("A1 " + file, a1(t, req, allow_unstamped))
+        p2, info2 = a2(t, req, skip_length)
+        for line in info2:
+            print("INFO " + file + " " + line)
+        case("A2 shape " + file, p2)
+        case("A6 required citations " + file, a6(t, req))
 
 # ---------------------------------------------------------------- phase invariants
 if not controls_only:
@@ -508,9 +628,41 @@ if not controls_only:
 
 
 # ---------------------------------------------------------------- positive controls
+SYN_MEM = CENSUS_ROWS[0] if CENSUS_ROWS else "pattern_new_lint_zero_must_agree_with_independent_scan"
+SYN_URL = "https://example.org/spec"
+STUB_LINE = "> **Stub** — current state and open questions only; no assistive-technology testing has been run."
+CENSUS_ATTRS = ("aria-", "role=", "tabindex", "<label", "alt=")
+
+
+def _cite_line(tok):
+    """One body bullet that carries a PD-11 token in the form a real doc would write it."""
+    if tok.startswith("(memory: "):
+        return "- Cited for the control: " + tok + "."
+    if tok.startswith("]("):
+        return "- The shared system lives in [the counterpart doc" + tok + ")."
+    if ".md#" in tok:
+        return "- One sentence, then [the hub entry](" + (tok + "juce-security-releases" if tok.endswith("#lic-") else tok) + ")."
+    return "- Cited for the control: \x60" + tok + "\x60."
+
+
+def _gate_map():
+    """INFRA-02: one GATE_HEADER table per ### group, four groups, one row per census `row` slug (PD-9)."""
+    L = ["## Gate map", ""]
+    k = 0
+    for g in range(4):
+        L += ["### Synthetic group %d" % (g + 1), "", GATE_HEADER, "|---|---|---|---|"]
+        for s in CENSUS_ROWS[g::4]:
+            k += 1
+            enf = ("\x60.claude/scripts/check-research-corpus.sh\x60 (grep \x60research-lint\x60)" if k == 1 else MANUAL)
+            L.append("| Synthetic group %d | Synthetic control rule %d for the gate map. | \x60%s\x60 | %s |"
+                     % (g + 1, k, s, enf))
+        L.append("")
+    return L
+
+
 def synthetic(req):
-    """A stamped doc of req that must pass every assertion class (32-01: frontmatter and H1 only; 32-02 completes it)."""
-    _, _, domain, dtype, juce, _, _, _, _, _, _ = BY_REQ[req]
+    """A stamped doc of req that must pass every assertion class (A1-A8)."""
+    _, _, domain, dtype, juce, lo, _, ext_min, _, tail, toks = BY_REQ[req]
     L = ["---",
          'title: "Synthetic positive control ' + req + '"',
          "created: " + PIN_DATE,
@@ -524,12 +676,72 @@ def synthetic(req):
           "plugins: [O-Comp]",
           "---", "",
           "# Synthetic positive control " + req, ""]
-    return "\n".join(L) + "\n"
+    if req == "INFRA-06":
+        L += [STUB_LINE, ""]
+    L += ["A synthetic doc used only to prove that every assertion of the Phase 32 gate can pass.", "",
+          "- First synthetic rule for the positive control.",
+          "- Second synthetic rule for the positive control.",
+          "- Third synthetic rule for the positive control.",
+          "- Fourth synthetic rule for the positive control.",
+          "- Fifth synthetic rule for the positive control.", "",
+          "## Sources", "",
+          SRC_HEADER, "|---|---|",
+          "| \x60.github/juce-version.txt\x60 | enforcing file |",
+          "| (memory: \x60" + SYN_MEM + "\x60) | memory slug |"]
+    if ext_min:
+        L.append("| Example Org, Example spec (" + SYN_URL + ", fetched " + PIN_DATE + ") | external |")
+    L += ["| \x60modules/juce_core/juce_core.h\x60 | JUCE 8.0.15 source |", "",
+          "All repo paths read at \x60" + PIN + "\x60.", "",
+          "## Body", "",
+          "The synthetic body states one fact and nothing else.", ""]
+    if req in ("INFRA-01", "INFRA-05", "INFRA-06"):
+        L += ["The pinned values hold as of \x60" + PIN + "\x60 (" + PIN_DATE + ").", ""]
+    if ext_min:
+        L += ["The example spec is the one external source (" + SYN_URL + ", fetched " + PIN_DATE + ").", ""]
+    if req == "INFRA-02":
+        L += _gate_map()
+    if req == "INFRA-05":
+        L += ["## Migration cost", "", COST_HEADER, "|---|---|---|---|"]
+        L += ["| Synthetic surface %d | %d | \x60synthetic_token_%d\x60 | Synthetic note. |" % (k, k, k) for k in range(1, 6)]
+        L.append("")
+    if req == "INFRA-06":
+        L += ["## Census", "", CENSUS_HEADER, "|---|---|---|---|---|---|"]
+        L += ["| %s | \x60%s\x60 | 10 | 2 | 0 | 6 |" % (a, a) for a in CENSUS_ATTRS]
+        L.append("")
+    have = "\n".join(L)
+    cites = [_cite_line(t) for t in toks if t not in have]
+    if cites:
+        L += ["## Citations", ""] + cites + [""]
+    T = []
+    if "As Built" in tail:
+        T += ["## As Built", "",
+              "Verified " + PIN_DATE + " at \x60" + PIN + "\x60.", "",
+              AB_HEADER, "|---|---|---|---|---|---|",
+              "| O-Comp | shipped | 1.0.0 | none | \x60plugins/O-Comp/CMakeLists.txt\x60 (grep \x60VERSION\x60) | none |",
+              "| \x60.github/juce-version.txt\x60 | shipped as written | " + JUCE_PIN + " | none "
+              "| \x60.github/juce-version.txt\x60 (grep \x608.0\x60) | none |", ""]
+    if "Verdict" in tail:
+        T += ["## Verdict", "",
+              "Verdict: no migration this milestone. Owner: maintainer. Revisit when: a synthetic trigger fires.", ""]
+    if "Open questions" in tail:
+        T += ["## Open questions", "", "- A synthetic open question.", "",
+              "## Next step: VoiceOver / Narrator probe", "",
+              "Run VoiceOver on macOS and Narrator on Windows, then record what each reader announces.", ""]
+    n_fill = max(1, lo + 5 - len(L) - 2 - len(T))
+    L += ["## Notes", ""] + ["Filler line %d of the synthetic positive control." % k for k in range(1, n_fill + 1)]
+    return "\n".join(L + T) + "\n"
 
 
 SYN = {r: synthetic(r) for r in BY_REQ}
+
+
+def all_classes(text, req):
+    """Every assertion class on one doc, as the positive controls run them."""
+    return a1(text, req, False) + a2(text, req, False)[0] + a6(text, req)
+
+
 for req in BY_REQ:
-    posctl("synthetic %s doc (stamped) passes A1" % req, a1(SYN[req], req, False))
+    posctl("synthetic %s doc (stamped) passes every class" % req, all_classes(SYN[req], req))
 posctl("A9 non-phase commit ignored", a9([("a" * 40, "docs(31-18): x", ["plugins/X"])], [], False))
 
 
@@ -650,6 +862,153 @@ neg_a1 = [
 ]
 for name, req, mut, expect in neg_a1:
     run_neg(name + " (" + req + ")", SYN[req], mut, _a1(req), expect)
+
+
+# ---- A2 shape
+def _a2(req):
+    return lambda t: a2(t, req, False)[0]
+
+
+def _set_cell(i, v):
+    def f(c):
+        c = list(c)
+        c[i] = v
+        return c
+    return f
+
+
+def drop_filler(text):
+    return "\n".join(l for l in text.split("\n") if not l.startswith("Filler line "))
+
+
+def pad_to(text, n):
+    """Filler lines after the Notes heading until the doc has n lines."""
+    k = n - len(text.splitlines())
+    m = re.search(r"(?m)^## Notes[ \t]*$", text)
+    if not m or k <= 0:
+        return text
+    return text[:m.end()] + "\n" + "\n".join(["Filler line for the length control."] * k) + text[m.end():]
+
+
+def set_bullets(text, n):
+    """The preamble (text before ## Sources) holds exactly n `- ` bullets."""
+    i = text.find("\n## Sources")
+    if i < 0:
+        return text
+    lines = text[:i].split("\n")
+    idx = [k for k, l in enumerate(lines) if l.startswith("- ")]
+    if not idx or n == len(idx):
+        return text
+    if n < len(idx):
+        drop = set(idx[n:])
+        lines = [l for k, l in enumerate(lines) if k not in drop]
+    else:
+        lines[idx[-1] + 1:idx[-1] + 1] = ["- Extra synthetic rule %d." % k for k in range(n - len(idx))]
+    return "\n".join(lines) + text[i:]
+
+
+def swap_06_tail(text):
+    m1 = re.search(r"(?m)^## Open questions[ \t]*$", text)
+    m2 = re.search(r"(?m)^## Next step: VoiceOver / Narrator probe[ \t]*$", text)
+    if not m1 or not m2 or m2.start() < m1.start():
+        return text
+    oq, ns = text[m1.start():m2.start()], text[m2.start():]
+    return text[:m1.start()] + ns.rstrip("\n") + "\n\n" + oq.rstrip("\n") + "\n"
+
+
+def overview_first(text):
+    return re.sub(r"(?m)^## Sources[ \t]*$", "## Overview\n\nAn overview placed before Sources.\n\n## Sources", text, count=1)
+
+
+HEAD_NOT_PIN = ".claude/scripts/tests/test-phase32-infra-docs.sh"
+JUCE_ABSENT = "modules/juce_core/juce_absent_for_negctl.h"
+neg_a2 = [
+    ("A2 shrunk below 150 with Sources kept", "INFRA-01", drop_filler, "outside 150-600"),
+    ("A2 padded above 600", "INFRA-01", lambda t: pad_to(t, 610), "outside 150-600"),
+    ("A2 shrunk below 80", "INFRA-06", drop_filler, "outside 80-600"),
+    ("A2 ## Overview inserted before Sources", "INFRA-01", overview_first, "first ## is not Sources"),
+    ("A2 ## Sources renamed ## Source list", "INFRA-01",
+     lambda t: re.sub(r"(?m)^## Sources[ \t]*$", "## Source list", t, count=1), "no Sources section"),
+    ("A2 Sources header | File | Role |", "INFRA-01", lambda t: t.replace(SRC_HEADER, "| File | Role |", 1), "Sources has no"),
+    ("A2 Sources row with one cell", "INFRA-01", lambda t: insert_row(t, SRC_HEADER, "| only |"), "Sources row has 1 cell(s)"),
+    ("A2 Sources Role notes", "INFRA-01", lambda t: insert_row(t, SRC_HEADER, "| \x60PLUGINS.md\x60 | notes |"),
+     "Role not in the vocabulary: notes"),
+    ("A2 repo row with two backticked paths", "INFRA-01",
+     lambda t: insert_row(t, SRC_HEADER, "| \x60PLUGINS.md\x60 and \x60CLAUDE.md\x60 | planning doc |"),
+     "repo row needs exactly one backticked path"),
+    ("A2 memory row without backticks", "INFRA-01",
+     lambda t: insert_row(t, SRC_HEADER, "| (memory: " + SYN_MEM + ") | memory slug |"), "memory row is not exactly"),
+    ("A2 external row without a fetch date", "INFRA-05",
+     lambda t: insert_row(t, SRC_HEADER, "| Example Org, Undated spec (https://example.org/undated) | external |"),
+     "external row has neither a fetch date nor [UNVERIFIED]"),
+    ("A2 JUCE row without a path", "INFRA-06",
+     lambda t: insert_row(t, SRC_HEADER, "| juce_core.h without a path | JUCE 8.0.15 source |"),
+     "JUCE row has no backticked modules/juce_ path"),
+    ("A2 All repo paths line removed", "INFRA-01", lambda t: t.replace("All repo paths read at \x60%s\x60.\n" % PIN, "", 1),
+     "lacks the line: All repo paths read at"),
+    ("A2 preamble bullets cut to 3", "INFRA-02", lambda t: set_bullets(t, 3), "preamble has 3 rule bullets"),
+    ("A2 preamble bullets raised to 9", "INFRA-02", lambda t: set_bullets(t, 9), "preamble has 9 rule bullets"),
+    ("A2 ## Extra after Verdict", "INFRA-05", lambda t: t.rstrip("\n") + "\n\n## Extra\n\nMore.\n",
+     "trailing ## headings are not"),
+    ("A2 As Built renamed ## As Shipped", "INFRA-03",
+     lambda t: re.sub(r"(?m)^## As Built[ \t]*$", "## As Shipped", t, count=1), "trailing ## headings are not"),
+    ("A2 Open questions and Next step swapped", "INFRA-06", swap_06_tail, "trailing ## headings are not"),
+    ("A2 ## As Built appended to a doc without one", "INFRA-01",
+     lambda t: t.rstrip("\n") + "\n\n## As Built\n\nVerified " + PIN_DATE + " at \x60" + PIN + "\x60.\n",
+     "As Built on a doc without one"),
+    ("A2 wrong sha in the Verified line", "INFRA-03",
+     lambda t: re.sub(r"(?m)^(Verified \d{4}-\d{2}-\d{2} at \x60)[0-9a-f]{12}(\x60\.)$", r"\g<1>0000000000ff\g<2>", t, count=1),
+     "As Built first line is not"),
+    ("A2 As Built header | Open items | -> | Notes |", "INFRA-03",
+     lambda t: t.replace(AB_HEADER, AB_HEADER.replace("| Open items |", "| Notes |"), 1),
+     "As Built lacks the Phase 29 table header"),
+    ("A2 As Built row with two cells", "INFRA-04", lambda t: insert_row(t, AB_HEADER, "| X | shipped |"),
+     "As Built row has 2 cell(s)"),
+    ("A2 As Built Status done", "INFRA-03", lambda t: mutate_row(t, AB_HEADER, lambda c: len(c) == 6, _set_cell(1, "done")),
+     "Status cell invalid: done"),
+    ("A2 As Built Subject Example subject", "INFRA-04",
+     lambda t: mutate_row(t, AB_HEADER, lambda c: len(c) == 6, _set_cell(0, "Example subject")),
+     "Subject starts with neither"),
+    ("A2 Foo.h:120 inserted", "INFRA-01", lambda t: into_section(t, "Body", "See Foo.h:120 for the loop."),
+     "line-number citation: Foo.h:120"),
+    ("A2 Foo.h#L120 inserted", "INFRA-01", lambda t: into_section(t, "Body", "See Foo.h#L120 for the loop."),
+     "line-number citation: Foo.h#L120"),
+    ("A2 Foo.h line 120 inserted", "INFRA-01", lambda t: into_section(t, "Body", "See Foo.h line 120 for the loop."),
+     "line-number citation: Foo.h line 120"),
+    ("A2 Foo.h, line 120 inserted", "INFRA-01", lambda t: into_section(t, "Body", "See Foo.h, line 120 for the loop."),
+     "line-number citation: Foo.h, line 120"),
+    ("A2 (l. 120) inserted", "INFRA-01", lambda t: into_section(t, "Body", "See the loop (l. 120) for the ramp."),
+     "line-number citation: (l. 120"),
+    ("A2 D-12 inserted into a body section", "INFRA-02", lambda t: into_section(t, "Body", "Per D-12 this holds."),
+     "decision id: D-12"),
+]
+for name, req, mut, expect in neg_a2:
+    run_neg(name + " (" + req + ")", SYN[req], mut, _a2(req), expect)
+
+# A2 Sources resolution at PIN, not at HEAD or on disk: the precondition is asserted first.
+if not (os.path.exists(HEAD_NOT_PIN) and git("cat-file", "-e", "HEAD:" + HEAD_NOT_PIN).returncode == 0
+        and not resolves(HEAD_NOT_PIN)):
+    fails += 1
+    print("FAIL NEGCTL A2 Sources row on disk and at HEAD but absent at PIN  precondition: " + HEAD_NOT_PIN
+          + " must exist on disk and at HEAD and not at PIN")
+else:
+    run_neg("A2 Sources row on disk and at HEAD but absent at PIN (INFRA-01)", SYN["INFRA-01"],
+            lambda t: insert_row(t, SRC_HEADER, "| \x60" + HEAD_NOT_PIN + "\x60 | script |"), _a2("INFRA-01"),
+            "does not resolve at PIN: " + HEAD_NOT_PIN)
+# A2 JUCE path existence under ~/JUCE: the precondition is asserted first.
+if not os.path.isdir(JUCE_DIR) or os.path.exists(os.path.join(JUCE_DIR, JUCE_ABSENT)):
+    fails += 1
+    print("FAIL NEGCTL A2 JUCE path not under ~/JUCE  precondition: ~/JUCE must exist and lack " + JUCE_ABSENT)
+else:
+    run_neg("A2 JUCE row path absent under ~/JUCE (INFRA-03)", SYN["INFRA-03"],
+            lambda t: insert_row(t, SRC_HEADER, "| \x60" + JUCE_ABSENT + "\x60 | JUCE 8.0.15 source |"), _a2("INFRA-03"),
+            "JUCE path not under ~/JUCE: " + JUCE_ABSENT)
+
+# ---- A6 required citations: each requirement's first PD-11 token removed.
+for req in BY_REQ:
+    tok = BY_REQ[req][10][0]
+    run_neg("A6 first required citation removed (%s): %s" % (req, tok), SYN[req], lambda t, tok=tok: t.replace(tok, ""),
+            lambda t, req=req: a6(t, req), "required citation missing: " + tok)
 
 # A9: synthetic commit lists (subject docs(32-03): x unless named).
 A9_TOUCH = [
