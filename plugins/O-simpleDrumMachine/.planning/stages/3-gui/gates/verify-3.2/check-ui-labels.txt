@@ -1,0 +1,273 @@
+== check-ui-labels — O-simpleDrumMachine ==
+   viewport pinned to the SHIPPING frame 1060 x 640, parsed from PluginEditor.cpp
+
+   ui root Source/ui/public (cmake), stub=generic, seed=overrides
+   WARNING unmapped embed: Source/samples/factory-kit.json (symbol factorykit_json), Source/samples/factory/kick.flac (symbol kick_flac), Source/samples/factory/sidestick.flac (symbol sidestick_flac), Source/samples/factory/snare.flac (symbol snare_flac), Source/samples/factory/clap.flac (symbol clap_flac), Source/samples/factory/snare2.flac (symbol snare2_flac), Source/samples/factory/lowfloortom.flac (symbol lowfloortom_flac), Source/samples/factory/closedhat.flac (symbol closedhat_flac), Source/samples/factory/highfloortom.flac (symbol highfloortom_flac), Source/samples/factory/pedalhat.flac (symbol pedalhat_flac), Source/samples/factory/lowtom.flac (symbol lowtom_flac), Source/samples/factory/openhat.flac (symbol openhat_flac), Source/samples/factory/lowmidtom.flac (symbol lowmidtom_flac), Source/samples/factory/himidtom.flac (symbol himidtom_flac), Source/samples/factory/crash.flac (symbol crash_flac), Source/samples/factory/hightom.flac (symbol hightom_flac), Source/samples/factory/ride.flac (symbol ride_flac)
+   languages en, fr, zh-Hans (from plugins/O-simpleDrumMachine/Source/ui/public/js/i18n.js)
+   states: default + 4 from tests/i18n-states.json
+  PASS: window.__setLanguage is exposed — the canon block is present and ran
+   83 [data-i18n] element(s) to measure
+
+-- state: default
+  PASS: [1][en] every visible [data-i18n] renders non-empty text
+  PASS: [1][en] no {token} placeholder survives into rendered text
+  PASS: [1][fr] every visible [data-i18n] renders non-empty text
+  PASS: [1][fr] no {token} placeholder survives into rendered text
+  PASS: [1][zh-Hans] every visible [data-i18n] renders non-empty text
+  PASS: [1][zh-Hans] no {token} placeholder survives into rendered text
+  PASS: [2][vacuity][fr] the fr pass actually rendered — 64/83 labels (77%) differ from English, need >= 25%
+  PASS: [2][vacuity][fr] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [2][vacuity][zh-Hans] the zh-Hans pass actually rendered — 83/83 labels (100%) differ from English, need >= 25%
+  PASS: [2][vacuity][zh-Hans] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [4][en] no leaf label is clipped by its own overflow
+   NOTE: [4] 3 label(s) are non-replaced INLINE boxes, which have no content box of their own (clientWidth is 0 by definition). The text-spill check cannot express itself about them and skips them; assertions 5, 6 and 7 still measure their rects: label.pads, label.padsHint, label.reverse
+  PASS: [4][en] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+   NOTE: [4] 3 single-line label(s) have a line box taller than their content box. That is a tight line-height, not a wrap, so it is not a failure: ui.midiWaiting 15.0>14.0, ui.badgeMissing 10.0>9.0, ui.badgeCap 10.0>9.0
+  PASS: [4][en] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][fr] no leaf label is clipped by its own overflow
+  PASS: [4][fr] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][fr] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][zh-Hans] no leaf label is clipped by its own overflow
+  PASS: [4][zh-Hans] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][zh-Hans] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [5][fr] no label spills its offsetParent's padding box MORE in fr than in English
+  PASS: [6][fr] no label crosses the 1060 x 640 frame MORE in fr than in English
+  PASS: [5][zh-Hans] no label spills its offsetParent's padding box MORE in zh-Hans than in English
+  PASS: [6][zh-Hans] no label crosses the 1060 x 640 frame MORE in zh-Hans than in English
+  PASS: [6][en] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][zh-Hans] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] fr does not enlarge the document's scroll extent — en 1060 x 640, fr 1060 x 640
+  PASS: [6][zh-Hans] zh-Hans does not enlarge the document's scroll extent — en 1060 x 640, zh-Hans 1060 x 640
+  PASS: [7][GEOMETRY DIFF][fr] no non-label element moved between English and fr at a fixed frame
+  PASS: [7][GEOMETRY DIFF][fr] the visible element SET is identical in English and fr
+  PASS: [8][fr] two labels disjoint in English do not intersect in fr
+   NOTE: [8b] 11 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #vel-thumb, #knob-start>div.knob-stem:nth-child(1)
+  PASS: [8b][fr] no label intersects a NON-label element it cleared in English
+  PASS: [7][GEOMETRY DIFF][zh-Hans] no non-label element moved between English and zh-Hans at a fixed frame
+  PASS: [7][GEOMETRY DIFF][zh-Hans] the visible element SET is identical in English and zh-Hans
+  PASS: [8][zh-Hans] two labels disjoint in English do not intersect in zh-Hans
+   NOTE: [8b] 11 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #vel-thumb, #knob-start>div.knob-stem:nth-child(1)
+  PASS: [8b][zh-Hans] no label intersects a NON-label element it cleared in English
+   state-update pass driven via: stub slider states
+-- state: settings-popover-open
+  PASS: [1][en] every visible [data-i18n] renders non-empty text
+  PASS: [1][en] no {token} placeholder survives into rendered text
+  PASS: [1][fr] every visible [data-i18n] renders non-empty text
+  PASS: [1][fr] no {token} placeholder survives into rendered text
+  PASS: [1][zh-Hans] every visible [data-i18n] renders non-empty text
+  PASS: [1][zh-Hans] no {token} placeholder survives into rendered text
+  PASS: [2][vacuity][fr] the fr pass actually rendered — 63/82 labels (77%) differ from English, need >= 25%
+  PASS: [2][vacuity][fr] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [2][vacuity][zh-Hans] the zh-Hans pass actually rendered — 82/82 labels (100%) differ from English, need >= 25%
+  PASS: [2][vacuity][zh-Hans] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [4][en] no leaf label is clipped by its own overflow
+   NOTE: [4] 3 label(s) are non-replaced INLINE boxes, which have no content box of their own (clientWidth is 0 by definition). The text-spill check cannot express itself about them and skips them; assertions 5, 6 and 7 still measure their rects: label.pads, label.padsHint, label.reverse
+  PASS: [4][en] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+   NOTE: [4] 3 single-line label(s) have a line box taller than their content box. That is a tight line-height, not a wrap, so it is not a failure: ui.midiWaiting 15.0>14.0, ui.badgeMissing 10.0>9.0, ui.badgeCap 10.0>9.0
+  PASS: [4][en] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][fr] no leaf label is clipped by its own overflow
+  PASS: [4][fr] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][fr] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][zh-Hans] no leaf label is clipped by its own overflow
+  PASS: [4][zh-Hans] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][zh-Hans] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [5][fr] no label spills its offsetParent's padding box MORE in fr than in English
+  PASS: [6][fr] no label crosses the 1060 x 640 frame MORE in fr than in English
+  PASS: [5][zh-Hans] no label spills its offsetParent's padding box MORE in zh-Hans than in English
+  PASS: [6][zh-Hans] no label crosses the 1060 x 640 frame MORE in zh-Hans than in English
+  PASS: [6][en] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][zh-Hans] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] fr does not enlarge the document's scroll extent — en 1060 x 640, fr 1060 x 640
+  PASS: [6][zh-Hans] zh-Hans does not enlarge the document's scroll extent — en 1060 x 640, zh-Hans 1060 x 640
+  PASS: [7][GEOMETRY DIFF][fr] no non-label element moved between English and fr at a fixed frame
+  PASS: [7][GEOMETRY DIFF][fr] the visible element SET is identical in English and fr
+  PASS: [8][fr] two labels disjoint in English do not intersect in fr
+   NOTE: [8b] 11 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #vel-thumb, #knob-start>div.knob-stem:nth-child(1)
+  PASS: [8b][fr] no label intersects a NON-label element it cleared in English
+  PASS: [7][GEOMETRY DIFF][zh-Hans] no non-label element moved between English and zh-Hans at a fixed frame
+  PASS: [7][GEOMETRY DIFF][zh-Hans] the visible element SET is identical in English and zh-Hans
+  PASS: [8][zh-Hans] two labels disjoint in English do not intersect in zh-Hans
+   NOTE: [8b] 11 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #vel-thumb, #knob-start>div.knob-stem:nth-child(1)
+  PASS: [8b][zh-Hans] no label intersects a NON-label element it cleared in English
+   state-update pass driven via: stub slider states
+-- state: pad-drop-over
+  PASS: [1][en] every visible [data-i18n] renders non-empty text
+  PASS: [1][en] no {token} placeholder survives into rendered text
+  PASS: [1][fr] every visible [data-i18n] renders non-empty text
+  PASS: [1][fr] no {token} placeholder survives into rendered text
+  PASS: [1][zh-Hans] every visible [data-i18n] renders non-empty text
+  PASS: [1][zh-Hans] no {token} placeholder survives into rendered text
+  PASS: [2][vacuity][fr] the fr pass actually rendered — 63/82 labels (77%) differ from English, need >= 25%
+  PASS: [2][vacuity][fr] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [2][vacuity][zh-Hans] the zh-Hans pass actually rendered — 82/82 labels (100%) differ from English, need >= 25%
+  PASS: [2][vacuity][zh-Hans] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [4][en] no leaf label is clipped by its own overflow
+   NOTE: [4] 3 label(s) are non-replaced INLINE boxes, which have no content box of their own (clientWidth is 0 by definition). The text-spill check cannot express itself about them and skips them; assertions 5, 6 and 7 still measure their rects: label.pads, label.padsHint, label.reverse
+  PASS: [4][en] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+   NOTE: [4] 3 single-line label(s) have a line box taller than their content box. That is a tight line-height, not a wrap, so it is not a failure: ui.midiWaiting 15.0>14.0, ui.badgeMissing 10.0>9.0, ui.badgeCap 10.0>9.0
+  PASS: [4][en] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][fr] no leaf label is clipped by its own overflow
+  PASS: [4][fr] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][fr] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][zh-Hans] no leaf label is clipped by its own overflow
+  PASS: [4][zh-Hans] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][zh-Hans] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [5][fr] no label spills its offsetParent's padding box MORE in fr than in English
+  PASS: [6][fr] no label crosses the 1060 x 640 frame MORE in fr than in English
+  PASS: [5][zh-Hans] no label spills its offsetParent's padding box MORE in zh-Hans than in English
+  PASS: [6][zh-Hans] no label crosses the 1060 x 640 frame MORE in zh-Hans than in English
+  PASS: [6][en] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][zh-Hans] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] fr does not enlarge the document's scroll extent — en 1060 x 640, fr 1060 x 640
+  PASS: [6][zh-Hans] zh-Hans does not enlarge the document's scroll extent — en 1060 x 640, zh-Hans 1060 x 640
+  PASS: [7][GEOMETRY DIFF][fr] no non-label element moved between English and fr at a fixed frame
+  PASS: [7][GEOMETRY DIFF][fr] the visible element SET is identical in English and fr
+  PASS: [8][fr] two labels disjoint in English do not intersect in fr
+   NOTE: [8b] 12 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #pad-5>div.pad-drop:nth-child(5), #vel-thumb
+  PASS: [8b][fr] no label intersects a NON-label element it cleared in English
+  PASS: [7][GEOMETRY DIFF][zh-Hans] no non-label element moved between English and zh-Hans at a fixed frame
+  PASS: [7][GEOMETRY DIFF][zh-Hans] the visible element SET is identical in English and zh-Hans
+  PASS: [8][zh-Hans] two labels disjoint in English do not intersect in zh-Hans
+   NOTE: [8b] 12 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #pad-5>div.pad-drop:nth-child(5), #vel-thumb
+  PASS: [8b][zh-Hans] no label intersects a NON-label element it cleared in English
+   state-update pass driven via: stub slider states
+-- state: well-drop-over
+  PASS: [1][en] every visible [data-i18n] renders non-empty text
+  PASS: [1][en] no {token} placeholder survives into rendered text
+  PASS: [1][fr] every visible [data-i18n] renders non-empty text
+  PASS: [1][fr] no {token} placeholder survives into rendered text
+  PASS: [1][zh-Hans] every visible [data-i18n] renders non-empty text
+  PASS: [1][zh-Hans] no {token} placeholder survives into rendered text
+  PASS: [2][vacuity][fr] the fr pass actually rendered — 63/82 labels (77%) differ from English, need >= 25%
+  PASS: [2][vacuity][fr] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [2][vacuity][zh-Hans] the zh-Hans pass actually rendered — 82/82 labels (100%) differ from English, need >= 25%
+  PASS: [2][vacuity][zh-Hans] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [4][en] no leaf label is clipped by its own overflow
+   NOTE: [4] 3 label(s) are non-replaced INLINE boxes, which have no content box of their own (clientWidth is 0 by definition). The text-spill check cannot express itself about them and skips them; assertions 5, 6 and 7 still measure their rects: label.pads, label.padsHint, label.reverse
+  PASS: [4][en] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+   NOTE: [4] 3 single-line label(s) have a line box taller than their content box. That is a tight line-height, not a wrap, so it is not a failure: ui.midiWaiting 15.0>14.0, ui.badgeMissing 10.0>9.0, ui.badgeCap 10.0>9.0
+  PASS: [4][en] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][fr] no leaf label is clipped by its own overflow
+  PASS: [4][fr] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][fr] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][zh-Hans] no leaf label is clipped by its own overflow
+  PASS: [4][zh-Hans] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][zh-Hans] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [5][fr] no label spills its offsetParent's padding box MORE in fr than in English
+  PASS: [6][fr] no label crosses the 1060 x 640 frame MORE in fr than in English
+  PASS: [5][zh-Hans] no label spills its offsetParent's padding box MORE in zh-Hans than in English
+  PASS: [6][zh-Hans] no label crosses the 1060 x 640 frame MORE in zh-Hans than in English
+  PASS: [6][en] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][zh-Hans] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] fr does not enlarge the document's scroll extent — en 1060 x 640, fr 1060 x 640
+  PASS: [6][zh-Hans] zh-Hans does not enlarge the document's scroll extent — en 1060 x 640, zh-Hans 1060 x 640
+  PASS: [7][GEOMETRY DIFF][fr] no non-label element moved between English and fr at a fixed frame
+  PASS: [7][GEOMETRY DIFF][fr] the visible element SET is identical in English and fr
+  PASS: [8][fr] two labels disjoint in English do not intersect in fr
+   NOTE: [8b] 11 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #vel-thumb, #knob-start>div.knob-stem:nth-child(1)
+  PASS: [8b][fr] no label intersects a NON-label element it cleared in English
+  PASS: [7][GEOMETRY DIFF][zh-Hans] no non-label element moved between English and zh-Hans at a fixed frame
+  PASS: [7][GEOMETRY DIFF][zh-Hans] the visible element SET is identical in English and zh-Hans
+  PASS: [8][zh-Hans] two labels disjoint in English do not intersect in zh-Hans
+   NOTE: [8b] 11 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #vel-thumb, #knob-start>div.knob-stem:nth-child(1)
+  PASS: [8b][zh-Hans] no label intersects a NON-label element it cleared in English
+   state-update pass driven via: stub slider states
+-- state: missing-pad-reset-link
+  PASS: [1][en] every visible [data-i18n] renders non-empty text
+  PASS: [1][en] no {token} placeholder survives into rendered text
+  PASS: [1][fr] every visible [data-i18n] renders non-empty text
+  PASS: [1][fr] no {token} placeholder survives into rendered text
+  PASS: [1][zh-Hans] every visible [data-i18n] renders non-empty text
+  PASS: [1][zh-Hans] no {token} placeholder survives into rendered text
+  PASS: [2][vacuity][fr] the fr pass actually rendered — 65/84 labels (77%) differ from English, need >= 25%
+  PASS: [2][vacuity][fr] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [2][vacuity][zh-Hans] the zh-Hans pass actually rendered — 84/84 labels (100%) differ from English, need >= 25%
+  PASS: [2][vacuity][zh-Hans] keyed ATTRIBUTES actually changed language — 18/18
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][en] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][fr] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after switch (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [3][zh-Hans] dataset.label === textContent for every [data-i18n] after a state pass (the systemic form of pattern_js_state_updater_overwrites_html_labels)
+  PASS: [4][en] no leaf label is clipped by its own overflow
+   NOTE: [4] 3 label(s) are non-replaced INLINE boxes, which have no content box of their own (clientWidth is 0 by definition). The text-spill check cannot express itself about them and skips them; assertions 5, 6 and 7 still measure their rects: label.pads, label.padsHint, label.reverse
+  PASS: [4][en] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+   NOTE: [4] 3 single-line label(s) have a line box taller than their content box. That is a tight line-height, not a wrap, so it is not a failure: ui.midiWaiting 15.0>14.0, ui.badgeMissing 10.0>9.0, ui.badgeCap 10.0>9.0
+  PASS: [4][en] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][fr] no leaf label is clipped by its own overflow
+  PASS: [4][fr] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][fr] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [4][zh-Hans] no leaf label is clipped by its own overflow
+  PASS: [4][zh-Hans] no leaf label's TEXT is wider than its own content box (the case overflow:visible hides from scrollWidth)
+  PASS: [4][zh-Hans] no leaf label's TEXT is taller than its own content box (the caption that WRAPS out of a fixed-height control)
+  PASS: [5][fr] no label spills its offsetParent's padding box MORE in fr than in English
+  PASS: [6][fr] no label crosses the 1060 x 640 frame MORE in fr than in English
+  PASS: [5][zh-Hans] no label spills its offsetParent's padding box MORE in zh-Hans than in English
+  PASS: [6][zh-Hans] no label crosses the 1060 x 640 frame MORE in zh-Hans than in English
+  PASS: [6][en] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][zh-Hans] the document's own scroll extent stays inside the frame — 1060 x 640 vs 1060 x 640
+  PASS: [6][fr] fr does not enlarge the document's scroll extent — en 1060 x 640, fr 1060 x 640
+  PASS: [6][zh-Hans] zh-Hans does not enlarge the document's scroll extent — en 1060 x 640, zh-Hans 1060 x 640
+  PASS: [7][GEOMETRY DIFF][fr] no non-label element moved between English and fr at a fixed frame
+  PASS: [7][GEOMETRY DIFF][fr] the visible element SET is identical in English and fr
+  PASS: [8][fr] two labels disjoint in English do not intersect in fr
+   NOTE: [8b] 12 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #vel-thumb, #wave-msg
+  PASS: [8b][fr] no label intersects a NON-label element it cleared in English
+  PASS: [7][GEOMETRY DIFF][zh-Hans] no non-label element moved between English and zh-Hans at a fixed frame
+  PASS: [7][GEOMETRY DIFF][zh-Hans] the visible element SET is identical in English and zh-Hans
+  PASS: [8][zh-Hans] two labels disjoint in English do not intersect in zh-Hans
+   NOTE: [8b] 12 non-label element(s) skipped as DECORATION (pointer-events: none), which a caption cannot collide with: #knob-master_level>div.knob-stem:nth-child(1), #vel-thumb, #wave-msg
+  PASS: [8b][zh-Hans] no label intersects a NON-label element it cleared in English
+   state-update pass driven via: stub slider states
+
+-- coverage
+  56 of 84 [data-i18n] elements were VISIBLE in at least one state
+  30 never became visible and were therefore NEVER MEASURED:
+      #pad-13>div.pad-drop:nth-child(5)>span.big:nth-child(1)
+      #pad-13>div.pad-drop:nth-child(5)>span.small:nth-child(2)
+      #pad-14>div.pad-drop:nth-child(5)>span.big:nth-child(1)
+      #pad-14>div.pad-drop:nth-child(5)>span.small:nth-child(2)
+      #pad-15>div.pad-drop:nth-child(5)>span.big:nth-child(1)
+      #pad-15>div.pad-drop:nth-child(5)>span.small:nth-child(2)
+      #pad-16>div.pad-drop:nth-child(5)>span.big:nth-child(1)
+      #pad-16>div.pad-drop:nth-child(5)>span.small:nth-child(2)
+      #pad-9>div.pad-drop:nth-child(5)>span.big:nth-child(1)
+      #pad-9>div.pad-drop:nth-child(5)>span.small:nth-child(2)
+      #pad-10>div.pad-drop:nth-child(5)>span.big:nth-child(1)
+      #pad-10>div.pad-drop:nth-child(5)>span.small:nth-child(2)
+  Add plugins/O-simpleDrumMachine/tests/i18n-states.json to drive the states that reveal them.
+  Reported rather than asserted: an unmeasured label is a coverage hole, not a
+  geometry failure, and conflating the two would make the gate lie in both directions.
+  PASS: no uncaught page error during the sweep
+  PASS: every requested resource was served
+
+== ALL CHECKS PASSED ==

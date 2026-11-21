@@ -1,0 +1,23 @@
+Stage 3.2 verify re-run 2026-11-21 @ 9b267065 (plugin tree clean = execute commit 0db1fb05 + summary)
+screen unlocked (CGSSessionScreenIsLocked count 0)
+build: ninja VST3/AU/render-harness/state-check no work to do; Standalone relinked; 0 warnings; exit 0
+render-harness: TALLY 35/0/0; masked diff vs execute AND vs baseline-3.2 = only the EXIT footer line; H21 alloc 0 (arms A + B)
+state-check: 16/16; masked diff vs execute = only the EXIT footer; vs baseline-3.2 = P13 + P14 rows added, P0-P12 identical
+  P14 identity V1-V4 == HEAD (1338866775 / 1371130901 / 259402072 / 811395682); restore 331369109 -> 1550820612
+uitick-key-diff: PASS 8 = 8
+native-name-diff: PASS 13/13, page-only empty
+live-probe: TALLY PASS 0 failures, (a)-(i) incl. marker pad 1 + 16, envelope Tune 0/+12/-12/Full, A10 link, drops
+live-probe --nc: exit 3, (g) hit lands on wave-canvas + (i) vacuity flag (control bites)
+tooltip-probe: TALLY PASS 0 failures; census 35/35 + clamp 37/37 x en/fr/zh-Hans at 1060 x 640
+tooltip-probe --nc: exit 33 (control bites)
+binding-probe: TALLY PASS 0 failures (125 ok rows)
+chooser-prefs: 11 PASS, 0 JUCE assertions, exit 0
+pluginval L10 VST3: SUCCESS
+pluginval L10 AU: SUCCESS
+auval -v aumu OsDm OuDv: AU VALIDATION SUCCEEDED
+installed == build: diff -rq clean (VST3 + AU); only -dev variants installed
+check-i18n: ALL CHECKS PASS (50 plugins)
+fr lint: CLEAN exit 0; zh lint: GATE PASSED exit 0 (97 at reviewed:'mt')
+check-ui-labels --plugin: ALL CHECKS PASSED
+boot-all-uis --strict-tips --plugin: clean 1/1, 0 console errors, 0 dead / 0 late bindings
+contract checksums: parameter-spec ecd25c43, ARCHITECTURE 07f920d8, ROADMAP 214ca1b0 (unchanged)

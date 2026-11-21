@@ -1,0 +1,16 @@
+extracted 31 lines from Source/PluginEditor.cpp (sha256 f92998eda9293dd8)
+INFO settings file /var/folders/z3/8kxfht9j7cg1ymgv69stdvwc0000gn/T/tmp.NSVSvFzXia/home/Library/Application Support/Ouaricon/O-simpleDrumMachine.settings
+INFO music dir     /var/folders/z3/8kxfht9j7cg1ymgv69stdvwc0000gn/T/tmp.NSVSvFzXia/home/Music
+PASS prefs file = ~/Library/Application Support/Ouaricon/O-simpleDrumMachine.settings
+PASS no prefs yet -> userMusicDirectory
+PASS storeLastFolder wrote the prefs file
+PASS write -> read back: startFolder() == /var/folders/z3/8kxfht9j7cg1ymgv69stdvwc0000gn/T/tmp.NSVSvFzXia/home/Samples/Kits
+PASS key lastSampleFolder holds the folder path
+PASS a second choice replaces the first
+PASS stored folder deleted -> userMusicDirectory
+PASS stored 'relative/dir' -> userMusicDirectory
+PASS stored '' -> userMusicDirectory
+PASS stored path is a file, not a folder -> userMusicDirectory
+TALLY PASS 0 failure(s)
+PASS 0 JUCE assertions (JUCE_DEBUG console)
+EXIT 0

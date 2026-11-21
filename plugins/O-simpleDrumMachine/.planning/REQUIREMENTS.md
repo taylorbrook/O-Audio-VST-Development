@@ -20,7 +20,7 @@ lastUpdated: 2026-11-19
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
 | FUNC-01 | 16 pads triggered by MIDI notes 36–51 in MPC 4×4 order | must | complete | stage-2 |
-| FUNC-02 | User sample loading per pad (drag-and-drop + file chooser) | must | pending | stage-3 |
+| FUNC-02 | User sample loading per pad (drag-and-drop + file chooser) | must | complete | stage-3 |
 | FUNC-03 | Synthesized factory kit loaded on instantiation (embedded binary data) | must | complete | stage-2 |
 | FUNC-04 | One-shot playback; note-off ignored | must | complete | stage-2 |
 | FUNC-05 | Pad samples + settings persist in plugin state and restore on reopen | must | complete | stage-2 |
@@ -42,10 +42,10 @@ lastUpdated: 2026-11-19
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| UI-01 | 4×4 pad grid showing sample name + MIDI note; flashes on note-on | must | pending | stage-3 |
-| UI-02 | Selected-pad waveform with draggable Start marker bound to the Start param | must | partial | stage-3 |
-| UI-03 | AD envelope overlay drawn on the waveform | should | pending | stage-3 |
-| UI-04 | Plain-language tooltip on every control (simple-family standard) | should | pending | stage-3 |
+| UI-01 | 4×4 pad grid showing sample name + MIDI note; flashes on note-on | must | complete | stage-3 |
+| UI-02 | Selected-pad waveform with draggable Start marker bound to the Start param | must | complete | stage-3 |
+| UI-03 | AD envelope overlay drawn on the waveform | should | complete | stage-3 |
+| UI-04 | Plain-language tooltip on every control (simple-family standard) | should | complete | stage-3 |
 | UI-05 | Simple-family visual aesthetic | nice | complete | stage-3 |
 
 ### Performance (PERF)
@@ -77,9 +77,9 @@ lastUpdated: 2026-11-19
 - [x] Velocity reaches the pad's level stage
 
 ### FUNC-02: User sample loading
-- [ ] Dropping a WAV/AIFF/FLAC on a pad replaces that pad's sample
-- [ ] File chooser load works on the selected pad
-- [ ] A sample at a different rate from the host plays at the correct pitch
+- [x] Dropping a WAV/AIFF/FLAC on a pad replaces that pad's sample — live-probe (h) pad 5 + well (3.2 verify 2026-11-21)
+- [x] File chooser load works on the selected pad — async chooser → loadPadFromFile(selected), prefs round trip (3.2 verify 2026-11-21; native dialog = human check)
+- [x] A sample at a different rate from the host plays at the correct pitch — H8 rate-conversion
 
 ### FUNC-03: Factory kit
 - [x] A fresh instance makes sound on all 16 pads with no files on disk
@@ -116,10 +116,10 @@ lastUpdated: 2026-11-19
 - [x] Loading a large file during playback causes no dropouts
 
 ### UI-01: Pad grid
-- [ ] Each pad shows its sample name and note number; incoming MIDI flashes the matching pad
+- [x] Each pad shows its sample name and note number; incoming MIDI flashes the matching pad — state-check P13 + live-probe (a)(b) (3.2 verify 2026-11-21)
 
 ### UI-02: Start marker
-- [ ] Dragging the marker moves the Start param and vice versa (host automation updates the marker) — parameter half done at 3.1 verify 2026-11-21 (Start knob ↔ `padN_start` relay, binding probe pad 1/16); waveform marker lands in 3.2
+- [x] Dragging the marker moves the Start param and vice versa (host automation updates the marker) — parameter half done at 3.1 verify 2026-11-21 (Start knob ↔ `padN_start` relay, binding probe pad 1/16); waveform marker drag + host-driven marker verified 3.2 (live-probe d, pad 1/16, 2026-11-21)
 
 ### COMPAT-01 / COMPAT-02
 - [x] pluginval strictness 10 SUCCESS (VST3 + AU) — stage-1 verify 2026-11-19

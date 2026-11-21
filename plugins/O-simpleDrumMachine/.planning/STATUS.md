@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 3
-status: stage_3_2_execute_complete
-gsd_phase: execute_complete
+status: stage_3_complete_verified
+gsd_phase: verify_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,8 +13,8 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_verify_stage_3_2
-next_stage: 3
+next_action: plugin_discuss_stage_4
+next_stage: 4
 ready_for_implementation: true
 parameter_spec_final: true
 ui_scaffolding_phase_complete: true
@@ -32,9 +32,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — 3.2 execute complete; next 3.2 verify (last Stage 3 phase, A9; then Stage 4)
+Stage: 3 of 4 (GUI) — ✅ Stage 3 verified 2026-11-21 (3.1 + 3.2); next Stage 4 (Validation / Polish) discuss
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
-Progress: [##########..........] 50%
+Progress: [###############.....] 75%
 
 ## Completed So Far
 
@@ -285,3 +285,11 @@ Progress: [##########..........] 50%
 - PLAN: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/PLAN-3.2.md` (16 tasks, 4 waves)
 - Approved: O1 trim AUDIO_EXT_RE to wav/aif/flac; O2 tooltip bottom clamp; O3 chooser title English "Load sample"
 - Planner: P1 computeInfoRevision → pure `Source/InfoRevision.h`; P2 activity-stamp test = state-check P13 (+ P14 restore-revision) → 16/16
+
+## Stage 3.2 (GUI — live activity, pad grid, waveform, loading, tooltips) — verify complete 2026-11-21 → STAGE 3 COMPLETE
+
+- VERIFICATION: `plugins/O-simpleDrumMachine/.planning/stages/3-gui/VERIFICATION-3.2.md` — ✅ VERIFIED
+- Independent re-run (`stages/3-gui/gates/verify-3.2/`, @ 9b267065): render-harness 35/35 + state-check P0–P12 identical to baseline-3.2 (P13/P14 PASS, 16/16), H21 alloc 0, uiTick key diff 8=8, native diff 13/13, live-probe + tooltip-probe 0 failures (both NCs bite), binding probe 0 failures, chooser prefs 11 PASS, pluginval L10 VST3 + AU, auval, check-i18n, fr/zh lint, check-ui-labels, boot-all-uis clean, installed == build, checksums unchanged
+- Requirements: FUNC-02, UI-01, UI-02, UI-03, UI-04 complete → all Stage 3 requirements complete
+- Human (non-blocking): flashes on 36/51 + click audition, Finder drop pad 5 / well, Load… folder memory, Reverse cursor, Missing → Restore factory, DAW restore refresh, reset link in en/fr/zh; 3.1 / Stage 2 carries
+- Next: Stage 4 (Validation / Polish) — `/plugin-discuss O-simpleDrumMachine 4-polish`
