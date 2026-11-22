@@ -95,7 +95,7 @@ See [milestones/v1.5-ROADMAP.md](milestones/v1.5-ROADMAP.md) for full details.
 - [x] **Phase 29: Correction Pass by Cluster** - Every existing doc corrected in one pass per file across 6 disjoint ownership clusters (code, facts, banners, frontmatter) (completed 2026-11-19)
 - [x] **Phase 30: Promoted Plugin Research** - Seven plugin-proven techniques distilled into plugin-agnostic docs with `promoted_from` provenance (completed 2026-11-19)
 - [x] **Phase 31: DSP Technique Gap Docs** - Eleven DSP technique docs covering the plugins and families with no research (completed 2026-11-21)
-- [ ] **Phase 32: Infrastructure Docs** - CI/signing, test-gate map, preset migration, French i18n, JUCE 9/CLAP evaluation, accessibility stub
+- [x] **Phase 32: Infrastructure Docs** - CI/signing, test-gate map, preset migration, French i18n, JUCE 9/CLAP evaluation, accessibility stub (completed 2026-11-21)
 - [ ] **Phase 33: Close-Out & Drift-Guard Enforcement** - Generated 49/49 coverage audit, `status` required, strict lint, final index, out-of-research fixes (registry.yaml last)
 
 **Execution order:** 26 → 27 → 28 → {29 ∥ 30 ∥ 31 ∥ 32} → 33. Phases 29–32 may run concurrently: 29 edits existing docs within disjoint clusters, and 30–32 only create new files.
@@ -400,7 +400,7 @@ Plans:
   3. The test/gate methodology doc is a map in which every row is gate type → one-line rule → memory slug. Every slug resolves, and no memory paragraph is copied.
   4. The preset/state doc covers preset-manager hooks, per-param version gates, ValueTree type loss and skew, with module/file citations. The French i18n doc covers lint, glossary and width budgets and links its zh-Hans counterpart.
   5. The JUCE 9/CLAP doc is an evaluation only: what shipped, what is missing, migration cost and unknowns, each external fact with URL + fetch date. It recommends no migration this milestone. The accessibility doc is a bannered stub with the current state of WebView plugin editors and open questions, naming the VoiceOver/Narrator probe as the next step.
-**Plans:** 9/9 plans executed. D-28 wave 1 = execution waves 1-2 (32-01, then 32-02; split for the context budget). D-28 wave 2 = execution waves 3-6 in two lanes, at most two doc plans at once: lane A (no web) 32-03 → 32-04 → 32-05 → 32-06; lane B (web) 32-07 → 32-08. D-28 wave 3 = execution wave 7 (32-09).
+**Plans:** 9/9 plans complete. D-28 wave 1 = execution waves 1-2 (32-01, then 32-02; split for the context budget). D-28 wave 2 = execution waves 3-6 in two lanes, at most two doc plans at once: lane A (no web) 32-03 → 32-04 → 32-05 → 32-06; lane B (web) 32-07 → 32-08. D-28 wave 3 = execution wave 7 (32-09).
 
 Plans:
 **Execution wave 1 — D-28 wave 1**
@@ -461,7 +461,7 @@ Plans:
 | 29. Correction Pass by Cluster | v1.6 | 32/32 | Complete    | 2026-11-19 |
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
 | 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
-| 32. Infrastructure Docs | v1.6 | 9/9 | In Progress | - |
+| 32. Infrastructure Docs | v1.6 | 9/9 | Complete    | 2026-11-21 |
 | 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/TBD | Not started | - |
 
 **Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.
