@@ -400,7 +400,7 @@ Plans:
   3. The test/gate methodology doc is a map in which every row is gate type → one-line rule → memory slug. Every slug resolves, and no memory paragraph is copied.
   4. The preset/state doc covers preset-manager hooks, per-param version gates, ValueTree type loss and skew, with module/file citations. The French i18n doc covers lint, glossary and width budgets and links its zh-Hans counterpart.
   5. The JUCE 9/CLAP doc is an evaluation only: what shipped, what is missing, migration cost and unknowns, each external fact with URL + fetch date. It recommends no migration this milestone. The accessibility doc is a bannered stub with the current state of WebView plugin editors and open questions, naming the VoiceOver/Narrator probe as the next step.
-**Plans:** 5/9 plans executed. D-28 wave 1 = execution waves 1-2 (32-01, then 32-02; split for the context budget). D-28 wave 2 = execution waves 3-6 in two lanes, at most two doc plans at once: lane A (no web) 32-03 → 32-04 → 32-05 → 32-06; lane B (web) 32-07 → 32-08. D-28 wave 3 = execution wave 7 (32-09).
+**Plans:** 6/9 plans executed. D-28 wave 1 = execution waves 1-2 (32-01, then 32-02; split for the context budget). D-28 wave 2 = execution waves 3-6 in two lanes, at most two doc plans at once: lane A (no web) 32-03 → 32-04 → 32-05 → 32-06; lane B (web) 32-07 → 32-08. D-28 wave 3 = execution wave 7 (32-09).
 
 Plans:
 **Execution wave 1 — D-28 wave 1**
@@ -415,7 +415,7 @@ Plans:
 
 **Execution wave 4** *(lane edges on 32-03 and 32-07)*
 - [x] 32-04-PLAN.md — INFRA-02 test-gate map, one row per census slug (lane A)
-- [ ] 32-08-PLAN.md — INFRA-06 accessibility stub: census, JUCE WebView path, probe protocol (lane B, web)
+- [x] 32-08-PLAN.md — INFRA-06 accessibility stub: census, JUCE WebView path, probe protocol (lane B, web)
 
 **Execution wave 5** *(lane edge on 32-04)*
 - [ ] 32-05-PLAN.md — INFRA-03 preset / state / migration with As Built (lane A)
@@ -461,7 +461,7 @@ Plans:
 | 29. Correction Pass by Cluster | v1.6 | 32/32 | Complete    | 2026-11-19 |
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
 | 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
-| 32. Infrastructure Docs | v1.6 | 5/9 | In Progress | - |
+| 32. Infrastructure Docs | v1.6 | 6/9 | In Progress | - |
 | 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/TBD | Not started | - |
 
 **Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.

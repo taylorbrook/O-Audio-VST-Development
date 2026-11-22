@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 32
 current_phase_name: Infrastructure Docs
 status: executing
-stopped_at: Completed 32-04-PLAN.md
-last_updated: "2026-11-22T05:54:23.353Z"
+stopped_at: Completed 32-08-PLAN.md
+last_updated: "2026-11-22T06:06:56.143Z"
 last_activity: 2026-11-21
 last_activity_desc: Phase 32 execution started
-state_head: 1b2ba43250c6c4b684449c98482d1ef2e3272ca8
+state_head: ebf942e6db331a58ef7a19da837474ec56a46a72
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 94
-  completed_plans: 90
+  completed_plans: 91
   percent: 75
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 32 (Infrastructure Docs) — EXECUTING
-Plan: 6 of 9
+Plan: 7 of 9
 Status: Ready to execute
 Last activity: 2026-11-21 — Phase 32 execution started
 
@@ -190,6 +190,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 32 P03 | 8min | 3 tasks | 1 files |
 | Phase 32 P07 | 25min | 3 tasks | 1 files |
 | Phase 32 P04 | 9min | 3 tasks | 1 files |
+| Phase 32 P08 | 35min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -442,6 +443,11 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 32]: 32-07: verdict no migration this milestone, owner maintainer, six revisit triggers
 - [Phase 32]: 32-04: 12 gate-type groups (render split into null-test and measurement; host-shape folded into block-size); 105 rows, 31 with a script enforcer at PIN, 74 manual / plan-level
 - [Phase 32]: 32-04: no census out slug promoted; trust rule enforced by the corpus gate cite-bad.md fixture
+- [Phase 32]: INFRA-06 stub shipped in the PD-5 primary blockquote form (lint raised no finding); status current
+- [Phase 32]: INFRA-06 census covers all 50 WebView editors: D-25 table over 40 Source/ui/public editors plus a second table for the 10 Resources/ui editors
+- [Phase 32]: JUCE 8.0.15 exposes a WebView editor as one group whose children are the native web view tree (macOS NSView native child; Windows WebView2 HWND as UIA host provider)
+- [Phase 32]: Gate fix 3d6442a7: CENSUS_ATTRS moved above the per-doc loop in test-phase32-infra-docs.sh (INFRA-06 --doc crashed with NameError)
+- [Phase 32]: Open for user: D-03 vs D-25 - INFRA-06 cites JUCE 8.0.15 source but carries no juce_version
 
 ### Pending Todos
 
@@ -554,8 +560,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-22T05:54:23.027Z
-Stopped at: Completed 32-04-PLAN.md
+Last session: 2026-11-22T06:06:55.812Z
+Stopped at: Completed 32-08-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
