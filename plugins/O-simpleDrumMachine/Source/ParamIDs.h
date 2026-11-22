@@ -46,6 +46,18 @@ namespace ParamIDs
 
     static_assert (1 + kNumPads * kParamsPerPad == kNumParams, "193 = 1 master + 16 pads x 12");
 
+    // Host note names (Stage 4, VST3 IUnitInfo pitch names): the static GM slot
+    // names for notes kFirstNote .. kFirstNote + 15, in factory-kit.json order.
+    // English only - the host owns the label. State-check P15 compares these
+    // against the names parsed from factory-kit.json, not against this table.
+    inline constexpr std::array<const char*, kNumPads> kPadNoteNames {
+        "Kick", "Side Stick", "Snare", "Clap",
+        "Snare 2", "Low Floor Tom", "Closed Hat", "High Floor Tom",
+        "Pedal Hat", "Low Tom", "Open Hat", "Low-Mid Tom",
+        "Hi-Mid Tom", "Crash", "High Tom", "Ride"
+    };
+    static_assert (kPadNoteNames.size() == static_cast<size_t> (kNumPads), "one note name per pad");
+
     inline constexpr const char* masterLevel = "master_level";
     inline constexpr const char* masterLevelName = "Master Level";
 

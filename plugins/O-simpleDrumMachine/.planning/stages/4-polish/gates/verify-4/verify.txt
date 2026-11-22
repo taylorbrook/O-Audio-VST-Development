@@ -1,0 +1,22 @@
+Stage 4 execute regression 2026-11-21 (1.0.0 working tree: note-name override + P15 + version/CHANGELOG)
+screen unlocked (IOConsoleLocked false via ioreg; Quartz unavailable under python3.14)
+build: build-and-install.sh exit 0 (VST3 + AU, -dev, dual-variant sweep, AU cache cleared); ninja Standalone/render-harness/state-check exit 0; build-asan render-harness exit 0
+  warnings: 0 in plugin Source/. 53 = SDK availability.h platform notice (toolchain); 1 = pre-existing unused paramAt in tests/state-check (untouched code)
+render-harness: TALLY 35/0/0; masked diff vs verify-3.2 = EXIT footer only; H21 alloc 0 (arms A + B); H22 overruns 0
+H23a ASan: PASS (no report, exit 0); H23a-nc: heap-use-after-free reported, exit 134 (detector live)
+state-check: 17/17; masked diff vs verify-3.2 = P15 INFO + PASS row + TALLY + EXIT only; P0-P14 identical
+state-check OSDM_P15_NC=1: P15 FAIL (rotated list), TALLY 16/17, exit 1 (control bites)
+pluginval L10 VST3: SUCCESS (Editor tests run); pluginval L10 AU: SUCCESS
+auval -v aumu OsDm OuDv: AU VALIDATION SUCCEEDED -> COMPAT-02 closed on the 1.0.0 build
+binding-probe: TALLY PASS 0 failures (125 ok rows)
+live-probe: PASS 0 failures; --nc exit 3
+tooltip-probe: PASS (census 35/35, clamp 37/37 x en/fr/zh-Hans); --nc exit 33
+native-name-diff: PASS 13/13, page-only empty
+uitick-key-diff: PASS 8 = 8
+chooser-prefs: PASS, 0 JUCE assertions, exit 0
+check-i18n: ALL CHECKS PASS (50 plugins); fr lint CLEAN; zh lint GATE PASSED (97 at reviewed:'mt')
+check-ui-labels --plugin: ALL CHECKS PASSED
+boot-all-uis --strict-tips --plugin: clean 1/1
+installed == build: diff -rq clean VST3 + AU; only -dev variants installed
+contract checksums: parameter-spec ecd25c43, ARCHITECTURE 07f920d8, ROADMAP 214ca1b0 (unchanged)
+windows-audit: all RESEARCH §4 anchors present (windows-audit.txt)

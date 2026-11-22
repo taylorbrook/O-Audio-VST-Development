@@ -14,7 +14,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 
 # Single source of truth for the version (D2). The VERSION keyword is the one
 # JUCE reads (never PLUGIN_VERSION).
-set(OSIMPLEDRUMMACHINE_VERSION 0.1.0)
+set(OSIMPLEDRUMMACHINE_VERSION 1.0.0)
 
 # Offline factory-kit render tool (Stage 2.1 D8). Dev only, OFF by default, so
 # neither CI nor the plugin build ever sees O-simpleBeatmaker sources. Build it

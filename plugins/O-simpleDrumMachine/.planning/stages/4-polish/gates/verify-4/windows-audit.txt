@@ -1,0 +1,19 @@
+Windows code audit (PLAN T7 / RESEARCH §4) 2026-11-21 14:52 — no local Windows build; first real build = /publish CI
+
+== withBackend
+Source/PluginEditor.cpp:451:        .withBackend (juce::WebBrowserComponent::Options::Backend::webview2)
+== withUserDataFolder
+Source/PluginEditor.cpp:454:                .withUserDataFolder (webView2DataFolder)
+== NEEDS_WEBVIEW2
+CMakeLists.txt:44:    NEEDS_WEBVIEW2 TRUE
+== JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+CMakeLists.txt:175:        JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+== isAbsolutePath
+Source/PluginEditor.cpp:161:        // isAbsolutePath first: File (String) asserts on a relative path.
+Source/PluginEditor.cpp:162:        if (path.isNotEmpty() && juce::File::isAbsolutePath (path))
+Source/dsp/SamplePool.cpp:1525:                if (j.path.isEmpty() || ! juce::File::isAbsolutePath (j.path))
+== WebView2-missing fallback
+458:    // When the WebView2 environment cannot be created (runtime missing, data
+  WebView2-missing fallback: PluginEditor.cpp:462 areOptionsSupported probe -> webView null; :519-521 'Download the WebView2 Runtime' HyperlinkButton (developer.microsoft.com/microsoft-edge/webview2/)
+
+RESULT: all 6 RESEARCH §4 anchors present (line drift: fallback link :521 per RESEARCH, unchanged). Windows WAV drop / Load... UNTESTED until a Windows hands-on run.

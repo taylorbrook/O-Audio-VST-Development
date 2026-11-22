@@ -1,0 +1,49 @@
+== O-simpleDrumMachine tooltip-probe (NEGATIVE CONTROL: horizontal clamp removed) ==
+   stub=generic seed=overrides
+   viewport 1060 x 640 (Playwright viewport option)
+   window.inner 1060 x 640
+   TIP_BINDINGS 37 rows; TOOLTIP_DELAY_MS 350; wait 450 ms per target
+-- en
+  ok   (census en) 35/35 controls resolve a non-empty tip
+  FAIL (clamp en) #gear-btn: visible true, rect [891.5, 57.0, 1153.5, 122.4] outside [0, 0, 1060, 640] — "SettingsChoose the language of the page "
+  FAIL (clamp en) #lang-select: visible true, rect [839.0, 98.0, 1101.0, 179.6] outside [0, 0, 1060, 640] — "LanguageThe language of the labels on th"
+  FAIL (clamp en) #tips-toggle: visible true, rect [839.0, 23.6, 1101.0, 89.0] outside [0, 0, 1060, 640] — "Hover HelpTurns this hover help on and o"
+  FAIL (clamp en) #knob-master_level: visible true, rect [843.0, 66.5, 1105.0, 148.1] outside [0, 0, 1060, 640] — "Master LevelThe volume of everything the"
+  FAIL (clamp en) #pad-1: visible true, rect [-50.0, 327.1, 212.0, 441.0] outside [0, 0, 1060, 640] — "Pad 1 · Note 36 · C1MIDI note 36 (C1) pl"
+  FAIL (clamp en) #pad-5: visible true, rect [-50.0, 211.1, 212.0, 325.0] outside [0, 0, 1060, 640] — "Pad 5 · Note 40 · E1MIDI note 40 (E1) pl"
+  FAIL (clamp en) #pad-9: visible true, rect [-50.0, 95.1, 212.0, 209.0] outside [0, 0, 1060, 640] — "Pad 9 · Note 44 · G#1MIDI note 44 (G#1) "
+  FAIL (clamp en) #pad-13: visible true, rect [-50.0, 217.0, 212.0, 330.9] outside [0, 0, 1060, 640] — "Pad 13 · Note 48 · C2MIDI note 48 (C2) p"
+  FAIL (clamp en) #btn-load: visible true, rect [870.0, 115.0, 1132.0, 196.6] outside [0, 0, 1060, 640] — "Load…Choose an audio file (WAV, AIFF or "
+  FAIL (clamp en) #knob-reso: visible true, rect [854.0, 291.4, 1116.0, 373.0] outside [0, 0, 1060, 640] — "ResonanceBoosts the frequencies right at"
+  FAIL (clamp en) #seg-choke: visible true, rect [812.0, 409.3, 1074.0, 507.0] outside [0, 0, 1060, 640] — "Choke GroupPads in the same group cut ea"
+  ..   (clamp en) 26/37 inside
+-- fr
+  ok   (census fr) 35/35 controls resolve a non-empty tip
+  FAIL (clamp fr) #gear-btn: visible true, rect [891.5, 57.0, 1153.5, 122.4] outside [0, 0, 1060, 640] — "RéglagesChoisissez la langue de la page "
+  FAIL (clamp fr) #lang-select: visible true, rect [839.0, 98.0, 1101.0, 179.6] outside [0, 0, 1060, 640] — "LangueLa langue des libellés de la page "
+  FAIL (clamp fr) #tips-toggle: visible true, rect [839.0, 129.0, 1101.0, 210.6] outside [0, 0, 1060, 640] — "InfobullesActive ou désactive ces infobu"
+  FAIL (clamp fr) #knob-master_level: visible true, rect [843.0, 66.5, 1105.0, 148.1] outside [0, 0, 1060, 640] — "Niveau généralLe volume de tout ce que j"
+  FAIL (clamp fr) #pad-1: visible true, rect [-50.0, 310.9, 212.0, 441.0] outside [0, 0, 1060, 640] — "Pad 1 · Note 36 · C1La note MIDI 36 (C1)"
+  FAIL (clamp fr) #pad-5: visible true, rect [-50.0, 194.9, 212.0, 325.0] outside [0, 0, 1060, 640] — "Pad 5 · Note 40 · E1La note MIDI 40 (E1)"
+  FAIL (clamp fr) #pad-9: visible true, rect [-50.0, 78.9, 212.0, 209.0] outside [0, 0, 1060, 640] — "Pad 9 · Note 44 · G#1La note MIDI 44 (G#"
+  FAIL (clamp fr) #pad-13: visible true, rect [-50.0, 217.0, 212.0, 347.1] outside [0, 0, 1060, 640] — "Pad 13 · Note 48 · C2La note MIDI 48 (C2"
+  FAIL (clamp fr) #btn-load: visible true, rect [870.0, 115.0, 1132.0, 212.8] outside [0, 0, 1060, 640] — "Charger…Choisissez un fichier audio (WAV"
+  FAIL (clamp fr) #knob-reso: visible true, rect [854.0, 291.4, 1116.0, 373.0] outside [0, 0, 1060, 640] — "RésonanceAccentue les fréquences juste à"
+  FAIL (clamp fr) #seg-choke: visible true, rect [812.0, 393.1, 1074.0, 507.0] outside [0, 0, 1060, 640] — "Groupe d’étouffementLes pads d’un même g"
+  ..   (clamp fr) 26/37 inside
+-- zh-Hans
+  ok   (census zh-Hans) 35/35 controls resolve a non-empty tip
+  FAIL (clamp zh-Hans) #gear-btn: visible true, rect [891.5, 57.0, 1153.5, 126.4] outside [0, 0, 1060, 640] — "设置选择页面和悬停帮助的语言，以及是否显示悬停帮助。"
+  FAIL (clamp zh-Hans) #lang-select: visible true, rect [839.0, 98.0, 1101.0, 167.4] outside [0, 0, 1060, 640] — "语言页面标签和悬停帮助所用的语言。数值读数和采样名称保持不变。"
+  FAIL (clamp zh-Hans) #tips-toggle: visible true, rect [839.0, 19.6, 1101.0, 89.0] outside [0, 0, 1060, 640] — "悬停帮助打开或关闭悬停帮助。关闭后，只有齿轮按钮和这个开关仍会显示说明。"
+  FAIL (clamp zh-Hans) #knob-master_level: visible true, rect [843.0, 66.5, 1105.0, 135.9] outside [0, 0, 1060, 640] — "总控电平16个打击垫混合之后，整台鼓机的音量。调到最低即为静音。"
+  FAIL (clamp zh-Hans) #pad-1: visible true, rect [-50.0, 339.3, 212.0, 441.0] outside [0, 0, 1060, 640] — "打击垫1 · 音符36 · C1MIDI音符36（C1）触发这个打击垫。单击可选"
+  FAIL (clamp zh-Hans) #pad-5: visible true, rect [-50.0, 223.3, 212.0, 325.0] outside [0, 0, 1060, 640] — "打击垫5 · 音符40 · E1MIDI音符40（E1）触发这个打击垫。单击可选"
+  FAIL (clamp zh-Hans) #pad-9: visible true, rect [-50.0, 107.3, 212.0, 209.0] outside [0, 0, 1060, 640] — "打击垫9 · 音符44 · G#1MIDI音符44（G#1）触发这个打击垫。单击"
+  FAIL (clamp zh-Hans) #pad-13: visible true, rect [-50.0, 217.0, 212.0, 318.8] outside [0, 0, 1060, 640] — "打击垫13 · 音符48 · C2MIDI音符48（C2）触发这个打击垫。单击可"
+  FAIL (clamp zh-Hans) #btn-load: visible true, rect [870.0, 115.0, 1132.0, 200.6] outside [0, 0, 1060, 640] — "载入…为选中的打击垫选择一个音频文件（WAV、AIFF或FLAC）。也可以把文件"
+  FAIL (clamp zh-Hans) #knob-reso: visible true, rect [854.0, 287.4, 1116.0, 373.0] outside [0, 0, 1060, 640] — "共振提升截止频率附近的频率，带来鸣响或哨声。少量增加个性；大量会让滤波器“歌唱”"
+  FAIL (clamp zh-Hans) #seg-choke: visible true, rect [812.0, 405.3, 1074.0, 507.0] outside [0, 0, 1060, 640] — "切断组同一组里的打击垫会互相切断。闭镲、踩镲和开镲共用第1组，所以闭镲会止住开镲"
+  ..   (clamp zh-Hans) 26/37 inside
+TALLY FAIL — 33 failure(s); census rows 105, clamp rows 111 [negative control]
+EXIT 33

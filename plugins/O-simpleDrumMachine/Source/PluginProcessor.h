@@ -61,6 +61,7 @@
 
 #include <array>
 #include <atomic>
+#include <optional>
 
 class OSimpleDrumMachineAudioProcessor : public juce::AudioProcessor
 {
@@ -92,6 +93,10 @@ public:
     void setCurrentProgram (int) override {}
     const juce::String getProgramName (int) override { return {}; }
     void changeProgramName (int, const juce::String&) override {}
+
+    // Host note names (VST3 getProgramPitchName): static GM slot names for
+    // notes 36..51, nullopt elsewhere; the channel is ignored. Message thread.
+    std::optional<juce::String> getNameForMidiNoteNumber (int note, int midiChannel) override;
 
     //==========================================================================
     void getStateInformation (juce::MemoryBlock& destData) override;

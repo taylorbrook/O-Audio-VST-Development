@@ -1,0 +1,1 @@
+IOConsoleLocked false (ioreg; py3.14 has no Quartz module, so the CGSSessionScreenIsLocked probe was unavailable)

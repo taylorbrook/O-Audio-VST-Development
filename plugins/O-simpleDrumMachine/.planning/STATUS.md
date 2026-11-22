@@ -1,8 +1,8 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 4
-status: stage_4_plan_complete
-gsd_phase: plan_complete
+status: stage_4_execute_complete
+gsd_phase: execute_complete
 last_updated: 2026-11-21
 latest_mockup_version: 1
 mockup_finalized: true
@@ -13,13 +13,13 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_execute_stage_4
+next_action: plugin_verify_stage_4
 next_stage: 4
 ready_for_implementation: true
 parameter_spec_final: true
 ui_scaffolding_phase_complete: true
 stage_0_status: ui_design_complete
-version: 0.1.0
+version: 1.0.0
 au_code: OsDm
 contract_checksums:
   brief: sha256:7d4bd653beed7810c4c7e8a7e112a57114d9ab0b76a036d1b261c38c8379fbca
@@ -32,9 +32,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — ✅ Stage 3 verified 2026-11-21 (3.1 + 3.2); next Stage 4 (Validation / Polish) discuss
+Stage: 4 of 4 (Validation / Polish) — ✅ execute complete 2026-11-21 (1.0.0 installed, hands-on checklist passed); next /plugin-verify stage 4
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
-Progress: [###############.....] 75%
+Progress: [###################.] 95%
 
 ## Completed So Far
 
@@ -314,3 +314,10 @@ Progress: [###############.....] 75%
 - PLAN: `plugins/O-simpleDrumMachine/.planning/stages/4-polish/PLAN.md` (9 tasks, 5 waves)
 - D1 approved: static `getNameForMidiNoteNumber` (36–51 GM names, English) + state-check P15 (appended last, NC)
 - T8 = blocking hands-on checklist (Logic / Ableton / Reaper); execute pauses there
+
+## Stage 4 (Validation / Polish) — execute complete 2026-11-21
+
+- 1.0.0: VST3 note names (`getNameForMidiNoteNumber`, 36–51) + state-check P15 (NC bites); CHANGELOG `## [1.0.0]`
+- Regression `stages/4-polish/gates/verify-4/`: render-harness 35/35, state-check 17/17 (P0–P14 identical), ASan clean, pluginval L10 VST3+AU, auval SUCCEEDED (COMPAT-02 closed), UI probes + NCs, i18n gates, installed == build, checksums unchanged
+- Hands-on checklist (Logic / Ableton / Reaper) passed — `HANDS-ON.md`; Windows = code audit only
+- SUMMARY: `stages/4-polish/SUMMARY.md`. No tag.

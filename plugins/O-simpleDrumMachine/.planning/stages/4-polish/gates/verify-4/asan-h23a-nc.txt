@@ -1,0 +1,112 @@
+O-simpleDrumMachine render-harness (Stage 2.3)
+=================================================================
+==41009==ERROR: AddressSanitizer: heap-use-after-free on address 0x00011179cc20 at pc 0x000104a58900 bp 0x00016b64a5b0 sp 0x00016b64a5a8
+READ of size 4 at 0x00011179cc20 thread T7
+    #0 0x000104a588fc in bool osdm::DrumEngine::renderVoice<false>(osdm::DrumEngine::Voice&, float*, float*, int, int&) DrumEngine.cpp:660
+    #1 0x000104a55f9c in osdm::DrumEngine::renderChunk(float*, float*, int) DrumEngine.cpp:924
+    #2 0x000104a58b44 in osdm::DrumEngine::render(float*, float*, int) DrumEngine.cpp:1002
+    #3 0x000104a34f40 in OSimpleDrumMachineAudioProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) PluginProcessor.cpp:633
+    #4 0x000104a1b408 in (anonymous namespace)::RtBench::runLoop() main.cpp:3688
+    #5 0x000104a1b408 in (anonymous namespace)::RtBench::start()::'lambda'()::operator()() const main.cpp:3598
+    #6 0x000104a1b408 in std::__1::__invoke_result_impl<void, (anonymous namespace)::RtBench::start()::'lambda'()>::type std::__1::__invoke[abi:nqe220106]<(anonymous namespace)::RtBench::start()::'lambda'()>((anonymous namespace)::RtBench::start()::'lambda'()&&) invoke.h:90
+    #7 0x000104a1b408 in void std::__1::__thread_execute[abi:nqe220106]<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, (anonymous namespace)::RtBench::start()::'lambda'(), 0ul>(std::__1::tuple<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, (anonymous namespace)::RtBench::start()::'lambda'()>&, std::__1::__integer_sequence<unsigned long, 0ul>) thread.h:161
+    #8 0x000104a1b408 in void* std::__1::__thread_proxy[abi:nqe220106]<std::__1::tuple<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, (anonymous namespace)::RtBench::start()::'lambda'()>>(void*) thread.h:169
+    #9 0x000107289e64 in asan_thread_start(void*)+0x4c (libclang_rt.asan_osx_dynamic.dylib:arm64e+0x3de64)
+    #10 0x00018de03c54 in _pthread_start+0x84 (libsystem_pthread.dylib:arm64e+0x6c54)
+    #11 0x00018ddfec18 in thread_start+0x4 (libsystem_pthread.dylib:arm64e+0x1c18)
+
+0x00011179cc20 is located 1056 bytes inside of 384064-byte region [0x00011179c800,0x0001117fa440)
+freed by thread T0 here:
+    #0 0x00010729c558 in _ZdlPv+0x74 (libclang_rt.asan_osx_dynamic.dylib:arm64e+0x50558)
+    #1 0x000104a24344 in std::__1::vector<float, std::__1::allocator<float>>::~vector[abi:nqe220106]() vector.h:262
+    #2 0x000104a24344 in std::__1::vector<float, std::__1::allocator<float>>::~vector[abi:nqe220106]() vector.h:262
+    #3 0x000104a24344 in std::__1::array<std::__1::vector<float, std::__1::allocator<float>>, 3ul>::~array() array:176
+    #4 0x000104a24344 in std::__1::array<std::__1::vector<float, std::__1::allocator<float>>, 3ul>::~array() array:176
+    #5 0x000104a24344 in std::__1::array<std::__1::array<std::__1::vector<float, std::__1::allocator<float>>, 3ul>, 2ul>::~array() array:176
+    #6 0x000104a24344 in std::__1::array<std::__1::array<std::__1::vector<float, std::__1::allocator<float>>, 3ul>, 2ul>::~array() array:176
+    #7 0x000104a24344 in osdm::SampleData::~SampleData() SampleData.h:87
+    #8 0x000104a5a8a4 in osdm::SampleData::~SampleData() SampleData.h:87
+    #9 0x000104a5a8a4 in osdm::RetireQueue::destroy(std::__1::function<void (osdm::SampleData*)> const&, osdm::SampleData*) SamplePool.cpp:74
+    #10 0x000104a5a8a4 in osdm::RetireQueue::retire(osdm::SampleData*) SamplePool.cpp:92
+    #11 0x000104a719d4 in osdm::SamplePool::adopt(std::__1::unique_ptr<osdm::SampleData, std::__1::default_delete<osdm::SampleData>>)::$_0::operator()(osdm::SampleData*) const SamplePool.cpp:272
+    #12 0x000104a719d4 in std::__1::__shared_ptr_pointer<osdm::SampleData*, osdm::SamplePool::adopt(std::__1::unique_ptr<osdm::SampleData, std::__1::default_delete<osdm::SampleData>>)::$_0, std::__1::allocator<osdm::SampleData>>::__on_zero_shared() shared_ptr.h:122
+    #13 0x000104a5f818 in std::__1::__shared_count::__release_shared[abi:nqe220106]() shared_count.h:65
+    #14 0x000104a5f818 in std::__1::__shared_weak_count::__release_shared[abi:nqe220106]() shared_count.h:100
+    #15 0x000104a5f818 in std::__1::shared_ptr<osdm::SampleData>::~shared_ptr[abi:nqe220106]() shared_ptr.h:503
+    #16 0x000104a5f818 in std::__1::shared_ptr<osdm::SampleData>::~shared_ptr[abi:nqe220106]() shared_ptr.h:501
+    #17 0x000104a5f818 in std::__1::shared_ptr<osdm::SampleData>::reset[abi:nqe220106]() shared_ptr.h:553
+    #18 0x000104a5f818 in osdm::SamplePool::publishLocked(int, std::__1::shared_ptr<osdm::SampleData>, std::__1::shared_ptr<osdm::EmbedBlob const>, juce::String const&, juce::String const&, juce::String const&) SamplePool.cpp:424
+    #19 0x000104a66540 in osdm::SamplePool::applyResultLocked(osdm::SamplePool::LoadResult&) SamplePool.cpp:899
+    #20 0x000104a66f68 in osdm::SamplePool::loadSync(int, void const*, unsigned long, juce::String const&, juce::String const&) SamplePool.cpp:951
+    #21 0x000104a15dbc in OSimpleDrumMachineAudioProcessor::loadPadFromMemory(int, void const*, unsigned long, juce::String const&, juce::String const&) PluginProcessor.h:187
+    #22 0x000104a15dbc in (anonymous namespace)::loadBytesSync(OSimpleDrumMachineAudioProcessor&, int, juce::MemoryBlock const&) main.cpp:3486
+    #23 0x000104a22f68 in (anonymous namespace)::runH23Threaded(double, bool, bool, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>>&)::$_1::operator()(int) const main.cpp:4230
+    #24 0x000104a21868 in (anonymous namespace)::runH23Threaded(double, bool, bool, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>>&) main.cpp:4256
+    #25 0x0001049e1f7c in (anonymous namespace)::probeH23a(bool) main.cpp:4419
+    #26 0x00010496f82c in main main.cpp:5398
+    #27 0x00018da384e0 in start+0x1b4c (dyld:arm64e+0x204e0)
+
+previously allocated by thread T0 here:
+    #0 0x00010729c150 in _Znwm+0x74 (libclang_rt.asan_osx_dynamic.dylib:arm64e+0x50150)
+    #1 0x000104a3f61c in float* std::__1::__libcpp_allocate[abi:nqe220106]<float>(std::__1::__element_count, unsigned long) allocate.h:60
+    #2 0x000104a3f61c in std::__1::allocator<float>::allocate[abi:nqe220106](unsigned long) allocator.h:92
+    #3 0x000104a3f61c in std::__1::__allocation_result<std::__1::allocator_traits<std::__1::allocator<float>>::pointer, std::__1::allocator_traits<std::__1::allocator<float>>::size_type> std::__1::__allocate_at_least[abi:nqe220106]<std::__1::allocator<float>, std::__1::allocator_traits<std::__1::allocator<float>>>(std::__1::allocator<float>&, unsigned long) allocate_at_least.h:46
+    #4 0x000104a3f61c in std::__1::vector<float, std::__1::allocator<float>>::__vallocate[abi:nqe220106](unsigned long) vector.h:597
+    #5 0x000104a3f61c in std::__1::vector<float, std::__1::allocator<float>>::assign(unsigned long, float const&) vector.h:1069
+    #6 0x000104a449a4 in osdm::buildSample(osdm::DecodedAudio const&, double) SampleData.cpp:577
+    #7 0x000104a41aa0 in osdm::loadSampleFromMemory(void const*, unsigned long, double, juce::AudioFormatManager&) SampleData.cpp:363
+    #8 0x000104a5e218 in osdm::SamplePool::buildFromEmbed(std::__1::shared_ptr<osdm::EmbedBlob const> const&, double, juce::String const&, juce::AudioFormatManager&) SamplePool.cpp:303
+    #9 0x000104a641e0 in osdm::SamplePool::runLoadJob(osdm::SamplePool::LoadRequest const&, bool) SamplePool.cpp:761
+    #10 0x000104a66f54 in osdm::SamplePool::loadSync(int, void const*, unsigned long, juce::String const&, juce::String const&) SamplePool.cpp:946
+    #11 0x000104a15dbc in OSimpleDrumMachineAudioProcessor::loadPadFromMemory(int, void const*, unsigned long, juce::String const&, juce::String const&) PluginProcessor.h:187
+    #12 0x000104a15dbc in (anonymous namespace)::loadBytesSync(OSimpleDrumMachineAudioProcessor&, int, juce::MemoryBlock const&) main.cpp:3486
+    #13 0x000104a20ccc in (anonymous namespace)::runH23Threaded(double, bool, bool, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>>&) main.cpp:4201
+    #14 0x0001049e1f7c in (anonymous namespace)::probeH23a(bool) main.cpp:4419
+    #15 0x00010496f82c in main main.cpp:5398
+    #16 0x00018da384e0 in start+0x1b4c (dyld:arm64e+0x204e0)
+
+Thread T7 created by T0 here:
+    #0 0x00010728526c in pthread_create+0x60 (libclang_rt.asan_osx_dynamic.dylib:arm64e+0x3926c)
+    #1 0x000104a15a98 in std::__1::__libcpp_thread_create[abi:nqe220106](_opaque_pthread_t**, void* (*)(void*), void*) pthread.h:182
+    #2 0x000104a15a98 in std::__1::thread::thread[abi:nqe220106]<(anonymous namespace)::RtBench::start()::'lambda'(), 0>((anonymous namespace)::RtBench::start()::'lambda'()&&) thread.h:221
+    #3 0x000104a15a98 in std::__1::thread::thread[abi:nqe220106]<(anonymous namespace)::RtBench::start()::'lambda'(), 0>((anonymous namespace)::RtBench::start()::'lambda'()&&) thread.h:212
+    #4 0x000104a15a98 in (anonymous namespace)::RtBench::start() main.cpp:3598
+    #5 0x000104a2142c in (anonymous namespace)::runH23Threaded(double, bool, bool, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>>&) main.cpp:4216
+    #6 0x0001049e1f7c in (anonymous namespace)::probeH23a(bool) main.cpp:4419
+    #7 0x00010496f82c in main main.cpp:5398
+    #8 0x00018da384e0 in start+0x1b4c (dyld:arm64e+0x204e0)
+
+SUMMARY: AddressSanitizer: heap-use-after-free DrumEngine.cpp:660 in bool osdm::DrumEngine::renderVoice<false>(osdm::DrumEngine::Voice&, float*, float*, int, int&)
+Shadow bytes around the buggy address:
+  0x00011179c980: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179ca00: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179ca80: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179cb00: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179cb80: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+=>0x00011179cc00: fd fd fd fd[fd]fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179cc80: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179cd00: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179cd80: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179ce00: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+  0x00011179ce80: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==41009==ABORTING
+EXIT 134

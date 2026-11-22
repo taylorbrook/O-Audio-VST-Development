@@ -456,6 +456,14 @@ bool OSimpleDrumMachineAudioProcessor::isBusesLayoutSupported (const BusesLayout
     return layouts.getMainInputChannelSet().isDisabled();
 }
 
+std::optional<juce::String> OSimpleDrumMachineAudioProcessor::getNameForMidiNoteNumber (int note, int /*midiChannel*/)
+{
+    const int idx = note - ParamIDs::kFirstNote;
+    if (idx < 0 || idx >= ParamIDs::kNumPads)
+        return std::nullopt;
+    return juce::String::fromUTF8 (ParamIDs::kPadNoteNames[(size_t) idx]);
+}
+
 void OSimpleDrumMachineAudioProcessor::readEngineParams (osdm::DrumEngine::Params& params) const noexcept
 {
     params.master = masterRaw->load (std::memory_order_relaxed);

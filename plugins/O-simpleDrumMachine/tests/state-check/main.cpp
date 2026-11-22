@@ -108,6 +108,14 @@
                             fixed tables of gates/baseline-3.2/info-revision.txt
                             hash to the HEAD (2bbf209f) editor values.
 
+    Stage 4 (PLAN T3):
+      P15 note-names        getNameForMidiNoteNumber: notes 36..51 == the pad
+                            names parsed from factory-kit.json (BinaryData, not
+                            the C++ table) in order; 0 / 35 / 52 / 127 ->
+                            nullopt; channels 1 / 10 / 16 agree with channel 1
+                            on all 128 notes. Negative control: OSDM_P15_NC=1
+                            rotates the expected list by one -> the row FAILs.
+
     One line per probe: "PASS Pn <name>" or "FAIL Pn <name>: <detail>",
     then a tally. Exit 0 only if every probe passes. Explicit checks only;
     jassert is never the test mechanism.
@@ -121,6 +129,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_core/juce_core.h>
 
+#include "BinaryData.h"
 #include "InfoRevision.h"
 #include "PluginProcessor.h"
 #include "StateCodec.h"
@@ -130,6 +139,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <iostream>
@@ -2308,6 +2318,75 @@ namespace
     }
 
     //==========================================================================
+    // P15 note-names (Stage 4 PLAN T3)
+    bool probeP15 (juce::String& detail)
+    {
+        juce::StringArray problems;
+
+        // Expected names come from the shipped factory-kit.json, never from
+        // ParamIDs::kPadNoteNames (a gate against the same table is tautological).
+        juce::StringArray want;
+        juce::Array<int> wantNotes;
+        {
+            const auto json = juce::JSON::parse (juce::String::fromUTF8 (BinaryData::factorykit_json,
+                                                                         BinaryData::factorykit_jsonSize));
+            if (const auto* pads = json.getProperty ("pads", {}).getArray())
+                for (const auto& pad : *pads)
+                {
+                    want.add (pad.getProperty ("name", {}).toString());
+                    wantNotes.add ((int) pad.getProperty ("note", -1));
+                }
+        }
+
+        // Non-vacuity: the parse must yield 16 names on notes 36..51 in order.
+        if (want.size() != kNumPads)
+            problems.add ("factory-kit.json parsed " + juce::String (want.size()) + " names (want 16)");
+        for (int k = 0; k < wantNotes.size(); ++k)
+            if (wantNotes[k] != ParamIDs::kFirstNote + k)
+                problems.add ("factory-kit.json pad " + juce::String (k) + " note " + juce::String (wantNotes[k]));
+
+        if (const char* nc = std::getenv ("OSDM_P15_NC"); nc != nullptr && juce::String (nc) == "1")
+        {
+            std::cout << "INFO P15 negative control: expected list rotated by one\n";
+            if (! want.isEmpty())
+                want.move (0, want.size() - 1);
+        }
+
+        Proc proc;
+
+        for (int k = 0; k < want.size(); ++k)
+        {
+            const int note = ParamIDs::kFirstNote + k;
+            const auto got = proc.getNameForMidiNoteNumber (note, 1);
+            if (! got.has_value())
+                problems.add ("note " + juce::String (note) + " nullopt (want '" + want[k] + "')");
+            else if (*got != want[k])
+                problems.add ("note " + juce::String (note) + " '" + *got + "' (want '" + want[k] + "')");
+        }
+
+        for (int note : { 0, 35, 52, 127 })
+            if (const auto got = proc.getNameForMidiNoteNumber (note, 1); got.has_value())
+                problems.add ("note " + juce::String (note) + " named '" + *got + "' (want nullopt)");
+
+        int named = 0;
+        for (int note = 0; note < 128; ++note)
+        {
+            const auto ref = proc.getNameForMidiNoteNumber (note, 1);
+            named += ref.has_value() ? 1 : 0;
+            for (int ch : { 10, 16 })
+                if (proc.getNameForMidiNoteNumber (note, ch) != ref)
+                    problems.add ("note " + juce::String (note) + " channel " + juce::String (ch)
+                                  + " differs from channel 1");
+        }
+        std::cout << "INFO P15 named notes " << named << "/128\n";
+        if (named != kNumPads)
+            problems.add (juce::String (named) + " named notes (want 16)");
+
+        detail = problems.joinIntoString ("; ");
+        return problems.isEmpty();
+    }
+
+    //==========================================================================
     bool report (const char* tag, const char* name, bool (*probe) (juce::String&))
     {
         juce::String detail;
@@ -2345,6 +2424,7 @@ int main()
         { "P12", "ui-persist",       probeP12 },
         { "P13", "activity-stamp",   probeP13 },
         { "P14", "restore-revision", probeP14 },
+        { "P15", "note-names",       probeP15 },
     };
 
     int passed = 0;

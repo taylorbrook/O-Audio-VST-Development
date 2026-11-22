@@ -1,0 +1,17 @@
+i18n-zh-lint — Simplified Chinese typography and terminology
+  plugins: 1   (GATE: exit 2 on any finding; entries at reviewed:'mt' are counted, not failed)
+
+  plugin                       rows   zh   Z1  Z2  Z3  Z4  Z5  Z6  Z7  F1  R1  Z8   total
+  O-simpleDrumMachine           119   97    ·   ·   ·   ·   ·   ·   ·   ·   ·   ·       0
+  ───────────────────────────────────────────────────────────────────────────────────────
+  TOTAL                               97    0   0   0   0   0   0   0   0   0   0       0
+
+-- summary
+  zh-Hans entries checked: 97   plugins with findings: 0 / 1
+  straight copies zh === en (info): 0   termNote exemptions (info): 0
+  BELOW SHIP BAR — entries at reviewed:'mt' (machine draft, unchecked): 97
+  Z6 coverage: 3 of 600 glossary terms carry a measured budget; 597 are UNBUDGETED and Z6 is inert on them — Stages 2-4 fill these from the check-ui-labels zh arm
+  codes: Z1 ASCII punctuation  Z2 U+00A0 before punctuation  Z3 Traditional-only  Z4 Latin/CJK spacing  Z5 glossary  Z6 budget  Z7 full-width Latin  F1 forbidden  R1 reviewed enum  Z8 intra-Han space
+
+GATE PASSED — exit 0. 0 findings across 1 plugin(s).  (97 entries are at reviewed:'mt' — counted, not failed.)
+EXIT 0
