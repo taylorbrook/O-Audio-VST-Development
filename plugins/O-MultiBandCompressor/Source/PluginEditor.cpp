@@ -768,23 +768,23 @@ void OMultiBandCompressorAudioProcessorEditor::sendSpectrumData()
     if (!webView || !hasNavigated)
         return;
 
-    // Only send if new FFT data is available
-    if (!processorRef.hasNewSpectrumData())
+    // v1.15.0: calibrated dBFS per point (0 dBFS sine = 0), 256 points log-spaced
+    // 20 Hz - 20 kHz at exactly the UI's freqToX positions. See DSP/SpectrumAnalyzer.h.
+    SpectrumAnalyzer::Frame spectrum {};
+    if (!processorRef.readSpectrumFrame(spectrum))
         return;
 
-    // Get spectrum data from processor
-    std::array<float, SPECTRUM_BINS> spectrum {};
-    processorRef.getSpectrumData(spectrum);
-    processorRef.clearSpectrumDataFlag();
-
-    // Build JSON array
-    juce::String json = "[";
-    for (int i = 0; i < SPECTRUM_BINS; ++i)
+    // Build JSON array. One decimal is below a pixel on the scope; the floor is
+    // finite, so no "inf"/"nan" token can reach the JS parser.
+    juce::String json;
+    json.preallocateBytes(SpectrumAnalyzer::numPoints * 7 + 2);
+    json << "[";
+    for (int i = 0; i < SpectrumAnalyzer::numPoints; ++i)
     {
-        if (i > 0) json += ",";
-        json += juce::String(spectrum[static_cast<size_t>(i)], 3);
+        if (i > 0) json << ",";
+        json << juce::String(spectrum[static_cast<size_t>(i)], 1);
     }
-    json += "]";
+    json << "]";
 
     // Call JavaScript function
     juce::String script = "if (typeof updateSpectrumData === 'function') { "

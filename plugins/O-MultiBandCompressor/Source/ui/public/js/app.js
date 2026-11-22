@@ -40,6 +40,19 @@ console.log('O-MultiBandCompressor UI initializing...');
 // Parameter binding state
 const parameterStates = {};
 
+// ========== v1.15.0: SPECTRUM SCOPE CONSTANTS ==========
+// Declared ABOVE initializeUI() for the same TDZ reason as the knob block below:
+// the placeholder paint reaches drawScopeGrid() during init.
+const SCOPE_DB_TOP = 0;          // dBFS at the top edge
+const SCOPE_DB_BOTTOM = -72;     // dBFS at the bottom edge
+const SCOPE_DB_STEP = 12;        // horizontal grid spacing
+const SCOPE_FREQ_LINES = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const SCOPE_FREQ_DECADES = new Set([100, 1000, 10000]);
+// Ballistics: rise fast, fall at a fixed rate in dB/s (frame-rate independent).
+const SCOPE_ATTACK = 0.6;        // fraction of a rise taken per frame
+const SCOPE_RELEASE_DB_PER_S = 30;
+
+
 // ========== v1.8.0: SEED-DIAL KNOB INFRASTRUCTURE ==========
 //
 // Everything in this block is declared ABOVE the initializeUI() call below on
@@ -865,27 +878,8 @@ function initializeSpectrumPlaceholder() {
     const width = canvas.offsetWidth;
     const height = canvas.offsetHeight;
 
-    // Draw grid
-    ctx.strokeStyle = 'rgba(139, 115, 85, 0.2)';
-    ctx.lineWidth = 1;
-
-    // Horizontal lines (dB grid)
-    for (let i = 0; i <= 4; i++) {
-        const y = (height / 4) * i;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-    }
-
-    // Vertical lines (frequency grid)
-    for (let i = 0; i <= 10; i++) {
-        const x = (width / 10) * i;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-    }
+    // v1.15.0: same log-frequency / dB grid the live scope draws.
+    drawScopeGrid(ctx, width, height);
 
     // Draw placeholder spectrum curve
     ctx.strokeStyle = 'rgba(107, 142, 35, 0.5)';
@@ -948,96 +942,155 @@ function initializeSpectrumPlaceholder() {
     ctx.fillText(tr('canvas.spectrumPlaceholder', canvasLang).t, width / 2, height / 2);
 }
 
-// ========== v1.2.0: REAL-TIME SPECTRUM ANALYZER ==========
+// ========== v1.15.0: REAL-TIME SPECTRUM ANALYZER ==========
+//
+// C++ sends 256 calibrated dBFS values (a 0 dBFS sine reads 0 at its
+// frequency). Point i sits at f = 20 * 1000^(i/255) Hz, i.e. at exactly
+// freqToX(f) — the axis the crossover lines and gain-reduction regions use —
+// so x = i/255 of the width with no further mapping. See DSP/SpectrumAnalyzer.h
+// for the v1.2.0 faults this replaces (uncalibrated +60 dB, 64 coarse bins
+// plotted half a bin off the overlay axis, an 8-line linear grid that marked
+// no frequency at all).
+
+// SCOPE_* constants live near the top of the file: initializeUI() runs at
+// module top level and paints the placeholder grid, so they must not be in TDZ.
+
+function scopeDbToY(db, height) {
+    const t = (SCOPE_DB_TOP - db) / (SCOPE_DB_TOP - SCOPE_DB_BOTTOM);
+    return height * Math.max(0, Math.min(1, t));
+}
+
+function formatScopeFreq(hz) {
+    return hz >= 1000 ? (hz / 1000) + 'k' : String(hz);
+}
+
+// Grid shared by the placeholder and the live scope. Frequency lines sit at
+// freqToX() so they agree with the crossover overlay; labels are numerals and
+// units only, so they need no translation.
+function drawScopeGrid(ctx, width, height) {
+    ctx.save();
+    ctx.lineWidth = 1;
+
+    for (let db = SCOPE_DB_TOP - SCOPE_DB_STEP; db > SCOPE_DB_BOTTOM; db -= SCOPE_DB_STEP) {
+        const y = Math.round(scopeDbToY(db, height)) + 0.5;
+        ctx.strokeStyle = 'rgba(139, 115, 85, 0.15)';
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+    }
+
+    for (const hz of SCOPE_FREQ_LINES) {
+        const x = Math.round(freqToX(hz) / 100 * width) + 0.5;
+        ctx.strokeStyle = SCOPE_FREQ_DECADES.has(hz)
+            ? 'rgba(139, 115, 85, 0.30)'
+            : 'rgba(139, 115, 85, 0.15)';
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+    }
+
+    // Labels: --text-muted ink, 9px floor, the --font-serif stack mirrored by hand.
+    ctx.fillStyle = '#6A5641';
+    ctx.font = "9px 'EB Garamond', Georgia, 'Times New Roman', serif";
+    ctx.textBaseline = 'alphabetic';
+    // Frequency labels ride the TOP edge: the crossover chips sit along the
+    // bottom and would half-cover any label they pass over.
+    ctx.textAlign = 'left';
+    for (const hz of SCOPE_FREQ_LINES) {
+        const x = freqToX(hz) / 100 * width;
+        ctx.fillText(formatScopeFreq(hz), x + 2, 10);
+    }
+    ctx.textAlign = 'right';
+    for (let db = SCOPE_DB_TOP - 2 * SCOPE_DB_STEP; db > SCOPE_DB_BOTTOM; db -= 2 * SCOPE_DB_STEP) {
+        ctx.fillText('−' + Math.abs(db), width - 3, scopeDbToY(db, height) - 2);
+    }
+    ctx.restore();
+}
 
 // Spectrum state (initialized lazily when first data arrives)
 let spectrumCtx = null;
 let spectrumWidth = 0;
 let spectrumHeight = 0;
+let spectrumDpr = 0;
 let smoothedSpectrum = null;
-const SMOOTHING = 0.7;
+let spectrumLastTime = 0;
 
-// Called by C++ with FFT magnitude data (64 bins, normalized 0-1)
-window.updateSpectrumData = function(magnitudes) {
+function ensureSpectrumCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.offsetWidth;
+    const h = canvas.offsetHeight;
+    if (!spectrumCtx) spectrumCtx = canvas.getContext('2d');
+    if (w !== spectrumWidth || h !== spectrumHeight || dpr !== spectrumDpr) {
+        spectrumWidth = w;
+        spectrumHeight = h;
+        spectrumDpr = dpr;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        spectrumCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+}
+
+// Called by C++ with calibrated dBFS values (256 points, log-spaced 20 Hz – 20 kHz)
+window.updateSpectrumData = function(dbValues) {
     try {
-        if (!Array.isArray(magnitudes) || magnitudes.length === 0) return;
+        if (!Array.isArray(dbValues) || dbValues.length < 2) return;
 
         const canvas = document.getElementById('spectrum-canvas');
         if (!canvas) return;
+        ensureSpectrumCanvas(canvas);
+        if (spectrumWidth === 0 || spectrumHeight === 0) return;
 
-        // Lazy initialization
-        if (!spectrumCtx) {
-            spectrumCtx = canvas.getContext('2d');
-            const dpr = window.devicePixelRatio || 1;
-            spectrumWidth = canvas.offsetWidth;
-            spectrumHeight = canvas.offsetHeight;
-            canvas.width = spectrumWidth * dpr;
-            canvas.height = spectrumHeight * dpr;
-            spectrumCtx.scale(dpr, dpr);
-            smoothedSpectrum = new Array(magnitudes.length).fill(0);
+        const now = performance.now();
+        const dt = spectrumLastTime ? Math.min(0.25, (now - spectrumLastTime) / 1000) : 0;
+        spectrumLastTime = now;
+
+        const n = dbValues.length;
+        if (!smoothedSpectrum || smoothedSpectrum.length !== n) {
+            smoothedSpectrum = dbValues.slice();
+        } else {
+            const maxFall = SCOPE_RELEASE_DB_PER_S * dt;
+            for (let i = 0; i < n; i++) {
+                const prev = smoothedSpectrum[i];
+                const next = dbValues[i];
+                smoothedSpectrum[i] = next >= prev
+                    ? prev + (next - prev) * SCOPE_ATTACK
+                    : Math.max(next, prev - maxFall);
+            }
         }
 
-        // Apply smoothing
-        for (let i = 0; i < magnitudes.length; i++) {
-            smoothedSpectrum[i] = smoothedSpectrum[i] * SMOOTHING + magnitudes[i] * (1 - SMOOTHING);
+        const ctx = spectrumCtx;
+        const w = spectrumWidth;
+        const h = spectrumHeight;
+        ctx.clearRect(0, 0, w, h);
+        drawScopeGrid(ctx, w, h);
+
+        // Trace path (shared by fill and line).
+        const trace = new Path2D();
+        for (let i = 0; i < n; i++) {
+            const x = (i / (n - 1)) * w;
+            const y = scopeDbToY(smoothedSpectrum[i], h);
+            if (i === 0) trace.moveTo(x, y);
+            else trace.lineTo(x, y);
         }
 
-        // Clear and draw grid
-        spectrumCtx.clearRect(0, 0, spectrumWidth, spectrumHeight);
-        spectrumCtx.strokeStyle = 'rgba(139, 115, 85, 0.15)';
-        spectrumCtx.lineWidth = 1;
+        const fill = new Path2D(trace);
+        fill.lineTo(w, h);
+        fill.lineTo(0, h);
+        fill.closePath();
 
-        // Horizontal grid lines
-        for (let i = 0; i <= 4; i++) {
-            const y = (spectrumHeight / 4) * i;
-            spectrumCtx.beginPath();
-            spectrumCtx.moveTo(0, y);
-            spectrumCtx.lineTo(spectrumWidth, y);
-            spectrumCtx.stroke();
-        }
+        const gradient = ctx.createLinearGradient(0, h, 0, 0);
+        gradient.addColorStop(0, 'rgba(107, 142, 35, 0.08)');
+        gradient.addColorStop(0.6, 'rgba(107, 142, 35, 0.28)');
+        gradient.addColorStop(1, 'rgba(139, 115, 85, 0.45)');
+        ctx.fillStyle = gradient;
+        ctx.fill(fill);
 
-        // Vertical grid lines
-        for (let i = 0; i <= 8; i++) {
-            const x = (spectrumWidth / 8) * i;
-            spectrumCtx.beginPath();
-            spectrumCtx.moveTo(x, 0);
-            spectrumCtx.lineTo(x, spectrumHeight);
-            spectrumCtx.stroke();
-        }
-
-        // Draw spectrum fill
-        const gradient = spectrumCtx.createLinearGradient(0, spectrumHeight, 0, 0);
-        gradient.addColorStop(0, 'rgba(107, 142, 35, 0.1)');
-        gradient.addColorStop(0.5, 'rgba(107, 142, 35, 0.3)');
-        gradient.addColorStop(1, 'rgba(139, 115, 85, 0.5)');
-
-        spectrumCtx.beginPath();
-        spectrumCtx.moveTo(0, spectrumHeight);
-
-        const numBins = smoothedSpectrum.length;
-        for (let i = 0; i < numBins; i++) {
-            const x = (i / (numBins - 1)) * spectrumWidth;
-            const y = spectrumHeight * (1 - smoothedSpectrum[i]);
-            spectrumCtx.lineTo(x, y);
-        }
-
-        spectrumCtx.lineTo(spectrumWidth, spectrumHeight);
-        spectrumCtx.closePath();
-        spectrumCtx.fillStyle = gradient;
-        spectrumCtx.fill();
-
-        // Draw spectrum line
-        spectrumCtx.beginPath();
-        spectrumCtx.strokeStyle = 'rgba(107, 142, 35, 0.8)';
-        spectrumCtx.lineWidth = 1.5;
-
-        for (let i = 0; i < numBins; i++) {
-            const x = (i / (numBins - 1)) * spectrumWidth;
-            const y = spectrumHeight * (1 - smoothedSpectrum[i]);
-            if (i === 0) spectrumCtx.moveTo(x, y);
-            else spectrumCtx.lineTo(x, y);
-        }
-        spectrumCtx.stroke();
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(85, 107, 47, 0.9)';
+        ctx.lineWidth = 1.25;
+        ctx.stroke(trace);
 
     } catch (e) {
         console.error('Spectrum update error:', e);

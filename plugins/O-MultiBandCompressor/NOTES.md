@@ -2,12 +2,13 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.14.0
+- **Version:** 1.15.0
 - **Type:** Audio Effect (Dynamics Processor - Multiband Compressor)
 - **Complexity:** 5.0 (Maximum complexity - 56 parameters, 10 DSP components)
 
 ## Lifecycle Timeline
 
+- **2026-11-22 (v1.15.0):** Scope accuracy. The v1.2.0 FFT never scaled its magnitudes and `WindowingFunction` normalises by default, so a 0 dBFS sine drew at +60 dB and all music pinned to the 0 dB ceiling. New `DSP/SpectrumAnalyzer.h`: 8192-pt Hann scaled by 2/Σw (0 dBFS sine = 0 dB), L/R power-averaged, ~45 Hz hop at any SR, 256 points evaluated at exactly the UI's `freqToX` positions (sub-bin points interpolated, so no LF staircase), fresh-bit triple buffer. JS: real log grid (50…10k, decades stronger) with labels on the TOP edge (crossover chips cover the bottom), 0 to −72 dBFS, fast-rise/30 dB/s fall. Gate: `preset-test --spectrum` 16/16, negative control 9 FAIL at +66 dB. Preset harness 47/0.
 - **2026-09-26 (v1.14.0):** UI pass (review R4/R5): 202 hex literals became 32 `:root` tokens; AA inks; 9px floor; bundled EB Garamond. Contrast below-AA went 7/133 → 0/133 and under-9px 40 → 0 in all three languages. **Two measurement traps are worth remembering.**
   - **Gradient-only ground.** `.plugin-container` painted its paper as a gradient *image* with no background-color, so `measure-ui --contrast` read the nearest opaque colour, body `#2A2A2A`, and reported 82% below AA against grey. A background-color at the gradient's dark stop fixes the census and moves no pixel.
   - **Table-form `getResource()`.** This plugin's IN-05 `resourceMap` table was invisible to `serve-ui.js`, which only paired `url == "…"` ladders. The module font therefore 404'd in the gate's served tree, the page measured Georgia, and `check-ui-labels` reported 183 false French "moves". `serve-ui.js` now reads both forms.

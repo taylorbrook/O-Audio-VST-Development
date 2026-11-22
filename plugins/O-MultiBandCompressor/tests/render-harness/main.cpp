@@ -51,6 +51,9 @@
 #include <random>
 #include <map>
 #include <cmath>
+#include <cstring>
+#include <memory>
+#include <vector>
 
 namespace
 {
@@ -144,8 +147,134 @@ namespace
     }
 }
 
-int main()
+// ============================================================================
+// v1.15.0 spectrum-scope calibration gate:  O-MultiBandCompressor-preset-test --spectrum
+//
+// Drives DSP/SpectrumAnalyzer directly with known signals and checks what the
+// UI would be sent. v1.2.0 failed every level check here: the un-normalised
+// transform put a 0 dBFS sine at +60 dB and pinned all music to the ceiling.
+// ============================================================================
+#include "DSP/SpectrumAnalyzer.h"
+
+namespace spectrumgate
 {
+    struct Result { float peakDb; int peakIdx; SpectrumAnalyzer::Frame frame; };
+
+    double pointFreq(int i)
+    {
+        return 20.0 * std::pow(1000.0, static_cast<double>(i) / (SpectrumAnalyzer::numPoints - 1));
+    }
+
+    int nearestPoint(double hz)
+    {
+        const double t = std::log(hz / 20.0) / std::log(1000.0);
+        return static_cast<int>(std::lround(t * (SpectrumAnalyzer::numPoints - 1)));
+    }
+
+    // gL/gR: per-channel amplitude (negative = inverted).
+    Result run(double sr, double hz, float gL, float gR)
+    {
+        auto an = std::make_unique<SpectrumAnalyzer>();
+        an->prepare(sr);
+        std::vector<float> L(512), R(512);
+        double ph = 0.0;
+        const double inc = 2.0 * juce::MathConstants<double>::pi * hz / sr;
+        const int total = static_cast<int>(sr * 0.5);
+        for (int done = 0; done < total; done += 512)
+        {
+            for (int n = 0; n < 512; ++n)
+            {
+                const float v = static_cast<float>(std::sin(ph));
+                ph += inc;
+                L[static_cast<size_t>(n)] = v * gL;
+                R[static_cast<size_t>(n)] = v * gR;
+            }
+            an->push(L.data(), R.data(), 512);
+        }
+        Result r {};
+        if (! an->readFrame(r.frame)) { r.peakDb = -999.0f; r.peakIdx = -1; return r; }
+        r.peakDb = -1000.0f;
+        for (int i = 0; i < SpectrumAnalyzer::numPoints; ++i)
+            if (r.frame[static_cast<size_t>(i)] > r.peakDb) { r.peakDb = r.frame[static_cast<size_t>(i)]; r.peakIdx = i; }
+        return r;
+    }
+
+    int failures = 0;
+    void check(bool ok, const char* what, double got)
+    {
+        std::printf("  %s  %-58s %8.2f\n", ok ? "PASS" : "FAIL", what, got);
+        if (! ok) ++failures;
+    }
+
+    int runAll()
+    {
+        std::printf("Spectrum scope calibration gate\n");
+        // Hann scalloping is at most -1.42 dB, so a tone lands in [-1.5, +0.1].
+        for (double sr : { 44100.0, 48000.0, 96000.0 })
+        {
+            char label[96];
+            auto r = run(sr, 1000.0, 1.0f, 1.0f);
+            std::snprintf(label, sizeof label, "%.0f Hz SR: 0 dBFS 1 kHz sine reads 0 dB", sr);
+            check(r.peakDb > -1.5f && r.peakDb < 0.1f, label, r.peakDb);
+            std::snprintf(label, sizeof label, "%.0f Hz SR: peak at the 1 kHz point (+/-1)", sr);
+            check(std::abs(r.peakIdx - nearestPoint(1000.0)) <= 1, label, pointFreq(r.peakIdx));
+        }
+
+        auto r100 = run(48000.0, 100.0, 0.1f, 0.1f);
+        check(r100.peakDb > -21.5f && r100.peakDb < -19.9f, "-20 dBFS 100 Hz sine reads -20 dB", r100.peakDb);
+        check(std::abs(r100.peakIdx - nearestPoint(100.0)) <= 1, "100 Hz peak lands on the 100 Hz point", pointFreq(r100.peakIdx));
+
+        auto r40 = run(48000.0, 40.0, 0.5f, 0.5f);
+        check(r40.peakDb > -7.5f && r40.peakDb < -5.9f, "-6 dBFS 40 Hz sine reads -6 dB (LF resolution)", r40.peakDb);
+        check(std::abs(r40.peakIdx - nearestPoint(40.0)) <= 2, "40 Hz peak lands on the 40 Hz point", pointFreq(r40.peakIdx));
+
+        auto r12k = run(48000.0, 12000.0, 0.25f, 0.25f);
+        check(r12k.peakDb > -13.5f && r12k.peakDb < -11.9f, "-12 dBFS 12 kHz sine reads -12 dB", r12k.peakDb);
+
+        // Low end has no staircase: the 6 points either side of a 60 Hz tone
+        // fall strictly away from the peak (v1.2.0 drew flat shared-bin steps).
+        {
+            auto r = run(48000.0, 60.0, 0.5f, 0.5f);
+            int flat = 0;
+            for (int d = 0; d < 6; ++d)
+            {
+                const int a = r.peakIdx + d, b = r.peakIdx - d;
+                if (r.frame[static_cast<size_t>(a + 1)] >= r.frame[static_cast<size_t>(a)]) ++flat;
+                if (r.frame[static_cast<size_t>(b - 1)] >= r.frame[static_cast<size_t>(b)]) ++flat;
+            }
+            check(flat == 0, "60 Hz tone skirt is strictly monotonic (no LF plateaus)", flat);
+        }
+
+        auto one = run(48000.0, 1000.0, 0.5f, 0.0f);
+        check(one.peakDb > -10.5f && one.peakDb < -8.9f, "-6 dBFS L only, R silent reads -9 dB (power avg)", one.peakDb);
+
+        auto anti = run(48000.0, 1000.0, 1.0f, -1.0f);
+        check(anti.peakDb > -1.5f && anti.peakDb < 0.1f, "anti-phase L/R does not cancel", anti.peakDb);
+
+        // Leakage: one octave either side of a 1 kHz tone is far below the trace floor.
+        {
+            auto r = run(48000.0, 1000.0, 1.0f, 1.0f);
+            const float lo = r.frame[static_cast<size_t>(nearestPoint(500.0))];
+            const float hi = r.frame[static_cast<size_t>(nearestPoint(2000.0))];
+            check(std::max(lo, hi) < -72.0f, "1 kHz tone: +/-1 octave below the -72 dB scope floor", std::max(lo, hi));
+        }
+
+        auto quiet = run(48000.0, 1000.0, 0.0f, 0.0f);
+        check(quiet.peakDb <= SpectrumAnalyzer::floorDb + 0.01f, "silence sits at the floor", quiet.peakDb);
+
+        std::printf("%s (%d failure%s)\n", failures == 0 ? "SPECTRUM GATE PASS" : "SPECTRUM GATE FAIL",
+                    failures, failures == 1 ? "" : "s");
+        return failures == 0 ? 0 : 1;
+    }
+}
+
+int main(int argc, char* argv[])
+{
+    if (argc > 1 && std::strcmp(argv[1], "--spectrum") == 0)
+    {
+        juce::ScopedJuceInitialiser_GUI juceInit;
+        return spectrumgate::runAll();
+    }
     juce::ScopedJuceInitialiser_GUI juceInit;
 
     OMultiBandCompressorAudioProcessor processor;

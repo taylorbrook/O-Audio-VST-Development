@@ -36,12 +36,8 @@
 #include <vector>
 #include "DSP/MultiBandProcessor.h"
 #include "DSP/PhaseMatchChain.h"
+#include "DSP/SpectrumAnalyzer.h"
 #include "OuariconPresetManager.h"
-
-// FFT Configuration
-static constexpr int FFT_ORDER = 11;                     // 2^11 = 2048 samples
-static constexpr int FFT_SIZE = 1 << FFT_ORDER;          // 2048
-static constexpr int SPECTRUM_BINS = 64;                 // Bins sent to UI (downsampled)
 
 class OMultiBandCompressorAudioProcessor : public juce::AudioProcessor
 {
@@ -124,10 +120,9 @@ public:
     float getOutputLevelL() const { return outputLevelL.load(std::memory_order_relaxed); }
     float getOutputLevelR() const { return outputLevelR.load(std::memory_order_relaxed); }
 
-    // FFT Spectrum data access (v1.2.0)
-    void getSpectrumData(std::array<float, SPECTRUM_BINS>& dest) const;
-    bool hasNewSpectrumData() const { return spectrumDataReady.load(std::memory_order_acquire); }
-    void clearSpectrumDataFlag() { spectrumDataReady.store(false, std::memory_order_release); }
+    // Output spectrum for the UI scope (v1.15.0: calibrated dBFS, see DSP/SpectrumAnalyzer.h).
+    // UI thread only. Returns false when no new frame has been published.
+    bool readSpectrumFrame(SpectrumAnalyzer::Frame& dest) { return spectrumAnalyzer.readFrame(dest); }
 
 private:
     // DSP Components (BEFORE parameters for initialization order)
@@ -155,28 +150,8 @@ private:
     std::atomic<float> outputLevelL { 0.0f };
     std::atomic<float> outputLevelR { 0.0f };
 
-    // FFT Spectrum analyzer (v1.2.0)
-    juce::dsp::FFT fft { FFT_ORDER };
-    juce::dsp::WindowingFunction<float> fftWindow { FFT_SIZE, juce::dsp::WindowingFunction<float>::hann };
-    std::array<float, FFT_SIZE * 2> fftWorkBuffer {};    // FFT work buffer
-    std::array<float, FFT_SIZE> fftInputFifo {};         // Sample accumulation
-    int fftFifoWriteIndex = 0;
-    std::atomic<bool> spectrumDataReady { false };
-
-    // WR-01: lock-free triple-buffer hand-off for the spectrum snapshot. The audio thread
-    // never blocks — it fills its private write slot and atomically swaps it into the
-    // "ready" slot; the UI thread atomically claims the ready slot to read. Each of the
-    // three slots is owned by exactly one role at a time, so writer and reader never touch
-    // the same buffer.
-    std::array<std::array<float, SPECTRUM_BINS>, 3> spectrumBuffers {};
-    int spectrumWriteSlot = 0;                            // audio-thread private
-    mutable int spectrumReadSlot = 1;                     // UI-thread private
-    mutable std::atomic<int> spectrumReadySlot { 2 };     // published-slot hand-off
-
-    // IN-06: log-spaced FFT bin edges for the UI spectrum (20 Hz – 20 kHz, matching the
-    // crossover overlay's log axis). Edge k is the first FFT bin of output bin k.
-    // Sample-rate dependent, so precomputed in prepareToPlay — never on the audio thread.
-    std::array<int, SPECTRUM_BINS + 1> spectrumBinEdges {};
+    // Output spectrum analyzer (v1.15.0 — replaces the v1.2.0 inline FFT).
+    SpectrumAnalyzer spectrumAnalyzer;
 
     // M/S scratch buffer, preallocated in prepareToPlay (CR-03) — avoids per-block AudioBuffer
     // allocation in Mid/Side modes.

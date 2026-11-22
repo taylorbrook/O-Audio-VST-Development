@@ -1,5 +1,25 @@
 # O-MultiBandCompressor Changelog
 
+## [1.15.0] - 2026-11-22
+
+**The analyzer now reads true dBFS on a real frequency axis.** MINOR: scope accuracy and display. No parameter, range, preset, state format, i18n key or audio-path change — the analyzer only observes the output.
+
+### Fixed
+
+- **The trace was ~60 dB too hot and pinned to the ceiling.** `juce::dsp::WindowingFunction` normalises by default, and the FFT magnitudes were never scaled, so a 0 dBFS sine came out at +60 to +66 dB against a 0 dB top; anything above roughly −60 dBFS drew as a flat line along the top edge. Magnitudes are now scaled by 2 / Σw on an un-normalised Hann window: a 0 dBFS sine reads 0 dB, a −20 dBFS sine reads −20 dB.
+- **Staircase low end.** A 2048-point FFT (23 Hz bins at 48 kHz) fed 64 log-spaced output bins, so everything below ~300 Hz drew as flat shared-bin steps. Now 8192 points (5.9 Hz) and 256 output points, with points narrower than one FFT bin interpolated at their exact frequency.
+- **Trace offset from the crossover lines.** Output bin k covered [edge k, edge k+1] but was drawn at k/63 of the width — up to half a bin off the overlay's log axis. Each point is now evaluated at exactly the frequency the UI draws it at (`freqToX`).
+- **The grid marked no frequency.** Eight evenly spaced vertical lines on a log axis. Lines now sit at 50/100/200/500/1k/2k/5k/10k (decades stronger), labelled along the top edge so the crossover chips never cover them, and horizontal lines every 12 dB (−24 and −48 labelled), range 0 to −72 dBFS.
+- **(L+R)/2 mono sum.** Anti-phase content cancelled and a one-sided signal read 6 dB low. L and R are now analysed separately and power-averaged.
+- **Choppy, laggy motion.** Non-overlapping 2048-sample frames and a symmetric 0.7 smoothing. Frames now hop at ~45 Hz at any sample rate; the display rises fast and falls at 30 dB/s, time-based.
+- The spectrum hand-off could, in a narrow race, re-deliver an already-read frame (separate ready flag beside the slot exchange). The fresh flag now travels inside the exchanged slot index.
+- The live canvas re-sizes its backing store if the element size or device pixel ratio changes, instead of keeping its first-frame size.
+
+### Verification
+
+- New gate `O-MultiBandCompressor-preset-test --spectrum` (render harness, `DSP/SpectrumAnalyzer.h` driven directly): 16/16 PASS — 0 dBFS 1 kHz at 44.1/48/96 kHz reads −0.3 to −0.6 dB at the 1 kHz point; −20 dBFS 100 Hz → −20.0; −6 dBFS 40 Hz → −6.2; −12 dBFS 12 kHz → −12.0; L-only −6 dBFS → −9.7 (power avg); anti-phase does not cancel; 60 Hz skirt strictly monotonic; ±1 octave leakage below the −72 dB floor; silence at floor. Negative control: restoring the unscaled magnitude fails 9/16 (reads +66 dB).
+- Preset harness unchanged: 47 presets, 0 failures.
+
 ## [1.14.2] - 2026-10-26
 
 Windows WebView2 hardening (ui-hardening-phase0). No DSP, parameter, preset or state change; macOS behaviour and look unchanged.

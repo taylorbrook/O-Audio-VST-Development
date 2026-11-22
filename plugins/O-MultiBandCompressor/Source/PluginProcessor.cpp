@@ -1018,21 +1018,8 @@ void OMultiBandCompressorAudioProcessor::prepareToPlay(double sampleRate, int sa
     // CR-02: resolve all parameter pointers once (no per-block string building / map lookups).
     cacheParameterPointers();
 
-    // IN-06: precompute log-spaced FFT bin edges (20 Hz – 20 kHz) so the spectrum's 64 UI
-    // bins line up with the log frequency axis of the crossover overlay.
-    {
-        constexpr float minFreq = 20.0f;
-        constexpr float maxFreq = 20000.0f;
-
-        for (int k = 0; k <= SPECTRUM_BINS; ++k)
-        {
-            const float freq = minFreq * std::pow(maxFreq / minFreq,
-                                                  static_cast<float>(k) / static_cast<float>(SPECTRUM_BINS));
-            const int bin = static_cast<int>(std::lround(freq * static_cast<float>(FFT_SIZE)
-                                                         / static_cast<float>(sampleRate)));
-            spectrumBinEdges[static_cast<size_t>(k)] = juce::jlimit(1, FFT_SIZE / 2, bin);
-        }
-    }
+    // v1.15.0: analyzer point→bin map and hop are sample-rate dependent.
+    spectrumAnalyzer.prepare(sampleRate);
 
     // Reset components to initial state
     multibandProcessor.reset();
@@ -1356,74 +1343,12 @@ void OMultiBandCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
         outputLevelR.store(outputMaxR, std::memory_order_relaxed);
     }
 
-    // ===== v1.2.0: FFT Spectrum Analysis =====
-    // Accumulate samples for FFT (mono sum of output)
-    const float* leftOut = buffer.getReadPointer(0);
-    const float* rightOut = numChannels >= 2 ? buffer.getReadPointer(1) : leftOut;
-
-    for (int i = 0; i < numSamples; ++i)
+    // ===== v1.15.0: output spectrum (L and R analysed separately, power-averaged) =====
     {
-        // Mono sum
-        float sample = (leftOut[i] + rightOut[i]) * 0.5f;
-        fftInputFifo[static_cast<size_t>(fftFifoWriteIndex)] = sample;
-        ++fftFifoWriteIndex;
-
-        // When FIFO is full, compute FFT
-        if (fftFifoWriteIndex >= FFT_SIZE)
-        {
-            fftFifoWriteIndex = 0;
-
-            // Copy to work buffer and apply window
-            std::copy(fftInputFifo.begin(), fftInputFifo.end(), fftWorkBuffer.begin());
-            fftWindow.multiplyWithWindowingTable(fftWorkBuffer.data(), FFT_SIZE);
-
-            // Perform FFT
-            fft.performFrequencyOnlyForwardTransform(fftWorkBuffer.data());
-
-            // Downsample to SPECTRUM_BINS and convert to normalized dB.
-            // IN-06: bin groups are log-spaced (edges precomputed in prepareToPlay) so the
-            // UI's linear bin→X draw lands on the log frequency axis of the grid/overlay.
-            // Peak (not average) within each group so narrowband energy isn't smeared.
-            constexpr float minDb = -80.0f;
-            constexpr float maxDb = 0.0f;
-
-            std::array<float, SPECTRUM_BINS> tempSpectrum {};
-
-            for (int bin = 0; bin < SPECTRUM_BINS; ++bin)
-            {
-                const int startIdx = spectrumBinEdges[static_cast<size_t>(bin)];
-                const int endIdx = std::max(spectrumBinEdges[static_cast<size_t>(bin + 1)],
-                                            startIdx + 1);
-
-                float peakMag = 0.0f;
-                for (int j = startIdx; j < endIdx; ++j)
-                    peakMag = std::max(peakMag, fftWorkBuffer[static_cast<size_t>(j)]);
-
-                float db = peakMag > 0.0f
-                    ? juce::jlimit(minDb, maxDb, juce::Decibels::gainToDecibels(peakMag))
-                    : minDb;
-
-                // Normalize to 0-1
-                tempSpectrum[static_cast<size_t>(bin)] = (db - minDb) / (maxDb - minDb);
-            }
-
-            // WR-01: publish lock-free. Fill the writer-private slot, then atomically hand it
-            // off to the "ready" slot (receiving a free slot to write next time). No lock, no
-            // wait — the audio thread cannot be blocked by the UI thread.
-            spectrumBuffers[static_cast<size_t>(spectrumWriteSlot)] = tempSpectrum;
-            spectrumWriteSlot = spectrumReadySlot.exchange(spectrumWriteSlot, std::memory_order_acq_rel);
-            spectrumDataReady.store(true, std::memory_order_release);
-        }
+        const float* leftOut  = buffer.getReadPointer(0);
+        const float* rightOut = numChannels >= 2 ? buffer.getReadPointer(1) : leftOut;
+        spectrumAnalyzer.push(leftOut, rightOut, numSamples);
     }
-}
-
-void OMultiBandCompressorAudioProcessor::getSpectrumData(std::array<float, SPECTRUM_BINS>& dest) const
-{
-    // WR-01: atomically claim the most-recently published slot (handing back the slot we
-    // previously held). Gated by hasNewSpectrumData()/clearSpectrumDataFlag() in the editor,
-    // so it reads at most once per published frame.
-    spectrumReadSlot = spectrumReadySlot.exchange(spectrumReadSlot, std::memory_order_acq_rel);
-    dest = spectrumBuffers[static_cast<size_t>(spectrumReadSlot)];
 }
 
 juce::AudioProcessorEditor* OMultiBandCompressorAudioProcessor::createEditor()
