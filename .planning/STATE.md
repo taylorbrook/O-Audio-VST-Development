@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 32
 current_phase_name: Infrastructure Docs
 status: executing
-stopped_at: Completed 32-05-PLAN.md
-last_updated: "2026-11-22T06:21:13.922Z"
+stopped_at: Completed 32-06-PLAN.md
+last_updated: "2026-11-22T06:30:13.296Z"
 last_activity: 2026-11-21
 last_activity_desc: Phase 32 execution started
-state_head: 9005ee56cac2df4368647caf45f92d74def3341c
+state_head: 19a91871193bfbe0cf8331070bd80d171f0d9714
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 94
-  completed_plans: 92
+  completed_plans: 93
   percent: 75
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 32 (Infrastructure Docs) — EXECUTING
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
 Last activity: 2026-11-21 — Phase 32 execution started
 
@@ -192,6 +192,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 32 P04 | 9min | 3 tasks | 1 files |
 | Phase 32 P08 | 35min | 3 tasks | 2 files |
 | Phase 32 P05 | 12min | 3 tasks | 1 files |
+| Phase 32 P06 | 14min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -451,6 +452,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 32]: Open for user: D-03 vs D-25 - INFRA-06 cites JUCE 8.0.15 source but carries no juce_version
 - [Phase 32]: 32-05: preset-manager C++ consumers are counted in two CMake forms (include folder and ouaricon_add_module), never from registry used_by
 - [Phase 32]: 32-05: stale CustomState exposure re-derived at PIN f72c54ab11ad: 4 open (O-Bells, O-Contrabass, O-SpectralShaper, O-Wind), 2 fixed (O-Bowed, O-Lyrica)
+- [Phase 32]: 32-06: As Built language count covers both UI roots (Source/ui/public/js 40 + Resources/ui/js 10 = 50 plugins, all en/fr/zh-Hans); the plan's single pathspec undercounted
+- [Phase 32]: 32-06: FR lint runs in CI (ui-static-gates.yml) and strict is hard-wired; memory's no-CI and --strict claims refuted, filed to table G
 
 ### Pending Todos
 
@@ -563,8 +566,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-22T06:21:13.586Z
-Stopped at: Completed 32-05-PLAN.md
+Last session: 2026-11-22T06:30:12.961Z
+Stopped at: Completed 32-06-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
