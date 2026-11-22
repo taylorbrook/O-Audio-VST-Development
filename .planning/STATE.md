@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 32
 current_phase_name: Infrastructure Docs
 status: executing
-stopped_at: Completed 32-07-PLAN.md
-last_updated: "2026-11-22T05:41:33.544Z"
+stopped_at: Completed 32-04-PLAN.md
+last_updated: "2026-11-22T05:54:23.353Z"
 last_activity: 2026-11-21
 last_activity_desc: Phase 32 execution started
-state_head: 534dad74fd5a82214ea74b526f8d869a9ac8c650
+state_head: 1b2ba43250c6c4b684449c98482d1ef2e3272ca8
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 94
-  completed_plans: 89
+  completed_plans: 90
   percent: 75
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 32 (Infrastructure Docs) — EXECUTING
-Plan: 5 of 9
+Plan: 6 of 9
 Status: Ready to execute
 Last activity: 2026-11-21 — Phase 32 execution started
 
@@ -189,6 +189,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 32 P02 | 10min | 3 tasks | 2 files |
 | Phase 32 P03 | 8min | 3 tasks | 1 files |
 | Phase 32 P07 | 25min | 3 tasks | 1 files |
+| Phase 32 P04 | 9min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -439,6 +440,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 32]: 32-07: no JUCE 9.x tag up to 9.0.6 ships a CLAP format; native-CLAP plans [UNVERIFIED]
 - [Phase 32]: 32-07: JUCE 9.0.6 still lacks the VST3 raw-event hook, so the vendored NE patch is the gating cost of any 9.x move
 - [Phase 32]: 32-07: verdict no migration this milestone, owner maintainer, six revisit triggers
+- [Phase 32]: 32-04: 12 gate-type groups (render split into null-test and measurement; host-shape folded into block-size); 105 rows, 31 with a script enforcer at PIN, 74 manual / plan-level
+- [Phase 32]: 32-04: no census out slug promoted; trust rule enforced by the corpus gate cite-bad.md fixture
 
 ### Pending Todos
 
@@ -551,8 +554,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-22T05:41:33.221Z
-Stopped at: Completed 32-07-PLAN.md
+Last session: 2026-11-22T05:54:23.027Z
+Stopped at: Completed 32-04-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
