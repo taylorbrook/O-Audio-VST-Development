@@ -1,7 +1,7 @@
 {
   "$schema": "./resource-index.schema.json",
   "version": "1.1.0",
-  "generated": "2026-11-21T14:05:15Z",
+  "generated": "2026-11-22T06:31:12Z",
   "documents": [
     {
       "path": "research/2d-scatter-plot-concatenative-synthesis.md",
@@ -523,6 +523,32 @@
       ]
     },
     {
+      "path": "research/accessibility-webview-editors.md",
+      "title": "Accessibility of the WebView plugin editors",
+      "created": "2026-11-21",
+      "last_verified": "2026-11-21",
+      "summary": "Stub: what the suite's WebView editors expose to screen readers today, counted at the pin and read from the JUCE 8.0.15 source, plus the open questions and a written VoiceOver / Narrator probe; nothing here is a test result.",
+      "domain": "accessibility",
+      "type": "research",
+      "keywords": [
+        "accessibility",
+        "webview",
+        "screen-reader",
+        "voiceover",
+        "narrator",
+        "aria",
+        "keyboard"
+      ],
+      "stages": [
+        3
+      ],
+      "agents": [
+        "ui",
+        "research"
+      ],
+      "status": "current"
+    },
+    {
       "path": "research/adaptive-grain-length-extrema-sampling.md",
       "title": "Adaptive grain length via extrema sampling",
       "created": "2026-11-19",
@@ -898,6 +924,37 @@
       "status": "current",
       "plugins": [
         "O-Chorus"
+      ]
+    },
+    {
+      "path": "research/ci-signing-notarization.md",
+      "title": "CI, signing and notarization failure map",
+      "created": "2026-11-21",
+      "last_verified": "2026-11-21",
+      "summary": "Link map from each release-CI, code-signing and notarization failure family to the workflow or doc that enforces the rule and the memory slug that records it; the workflow file always wins over this map, so read the cited step instead of a copy of it.",
+      "domain": "ci",
+      "type": "reference",
+      "keywords": [
+        "ci",
+        "github-actions",
+        "release",
+        "codesign",
+        "notarization",
+        "release-tags",
+        "pluginval",
+        "changelog"
+      ],
+      "stages": [
+        4
+      ],
+      "agents": [
+        "build"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Octagon",
+        "O-Strata",
+        "O-ParametricEQ"
       ]
     },
     {
@@ -1944,6 +2001,47 @@
       "status": "current"
     },
     {
+      "path": "research/i18n-fr-localization.md",
+      "title": "French (fr) localisation reference",
+      "created": "2026-11-21",
+      "last_verified": "2026-11-21",
+      "summary": "French copy across the suite is gated by scripts/i18n-fr-lint.js against the settled terms in scripts/i18n-fr-glossary.js on every push to main; this reference ties each lint rule, width budget, composed-readout form and runtime hook to the script or plugin code that enforces it.",
+      "domain": "i18n",
+      "type": "reference",
+      "keywords": [
+        "i18n",
+        "localization",
+        "french",
+        "webview",
+        "glossary",
+        "lint",
+        "width-budget",
+        "check-i18n",
+        "check-ui-labels"
+      ],
+      "stages": [
+        3,
+        4
+      ],
+      "agents": [
+        "ui",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-GranulatorInstrument",
+        "O-simpleSubtractive",
+        "O-Prism",
+        "O-SpectralShaper",
+        "O-Marimba",
+        "O-Gain",
+        "O-AnalogEQ",
+        "O-Granulator",
+        "O-Strata",
+        "O-Octagon"
+      ]
+    },
+    {
       "path": "research/i18n-zh-hans-localization.md",
       "title": "Chinese (zh-Hans) Localization Across the Ouaricon Plugin Suite",
       "created": "2026-09-01",
@@ -2059,6 +2157,35 @@
       "agents": [
         "dsp",
         "research"
+      ],
+      "status": "current"
+    },
+    {
+      "path": "research/juce9-clap-evaluation.md",
+      "title": "JUCE 9 and CLAP evaluation",
+      "created": "2026-11-21",
+      "last_verified": "2026-11-21",
+      "juce_version": "8.0.15",
+      "summary": "Evaluation only: what JUCE 9 shipped up to its latest tag, what is unknown, and what moving the suite off the JUCE 8.0.15 pin would cost; the verdict is no migration this milestone, with named revisit triggers owned by the maintainer.",
+      "domain": "architecture",
+      "type": "research",
+      "keywords": [
+        "juce",
+        "juce-9",
+        "clap",
+        "migration",
+        "note-expression",
+        "microtonal",
+        "webview",
+        "licensing"
+      ],
+      "stages": [
+        0,
+        1
+      ],
+      "agents": [
+        "research",
+        "build"
       ],
       "status": "current"
     },
@@ -2914,6 +3041,56 @@
       "promoted_from": "plugins/O-Granulator/.planning/research/ARCHITECTURE.md@0c90353905f2"
     },
     {
+      "path": "research/preset-state-migration.md",
+      "title": "Preset, state and migration reference",
+      "created": "2026-11-21",
+      "last_verified": "2026-11-21",
+      "juce_version": "8.0.15",
+      "summary": "Preset files store normalised 0..1 parameter values and DAW sessions store denormalised ones, so a parameter-range change migrates preset files and never rescales a session; this reference ties each preset-manager hook, ValueTree or APVTS value trap and apply-order rule to the module or plugin code that ships it.",
+      "domain": "architecture",
+      "type": "reference",
+      "keywords": [
+        "presets",
+        "preset-manager",
+        "plugin-state",
+        "migration",
+        "valuetree",
+        "apvts",
+        "normalisable-range",
+        "factory-presets"
+      ],
+      "stages": [
+        1,
+        3,
+        4
+      ],
+      "agents": [
+        "dsp",
+        "ui",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bells",
+        "O-Bowed",
+        "O-Contrabass",
+        "O-Lyrica",
+        "O-SpectralShaper",
+        "O-Wind",
+        "O-Strata",
+        "O-Tapestop",
+        "O-ReverseDelay",
+        "O-DigiDelay",
+        "O-ParametricEQ",
+        "O-AnalogEQ",
+        "O-Polystutter",
+        "O-Formant",
+        "O-MultiBandCompressor",
+        "O-simpleAmbisonics",
+        "O-simplePhysicalModelSynth"
+      ]
+    },
+    {
       "path": "research/reed-physical-modeling-dsp.md",
       "title": "O-Reed: Reed Instrument Physical Modeling DSP Research",
       "created": "2026-04-04",
@@ -3574,6 +3751,38 @@
         "O-simpleSampler",
         "O-simpleSubtractive"
       ]
+    },
+    {
+      "path": "research/test-gate-map.md",
+      "title": "Test and gate methodology map",
+      "created": "2026-11-21",
+      "last_verified": "2026-11-21",
+      "summary": "Map from each gate, harness, probe and lint lesson to a one-line rule, the memory slug that records it and the repo file that enforces it; a gate's clean result is trusted only after it has been seen to fail, so check the enforcer and its negative control before believing a zero.",
+      "domain": "testing",
+      "type": "reference",
+      "keywords": [
+        "testing",
+        "gates",
+        "render-harness",
+        "null-test",
+        "click-detection",
+        "negative-control",
+        "ui-probes",
+        "i18n-lint",
+        "pluginval",
+        "determinism"
+      ],
+      "stages": [
+        2,
+        3,
+        4
+      ],
+      "agents": [
+        "dsp",
+        "ui",
+        "build"
+      ],
+      "status": "current"
     },
     {
       "path": "research/tremolo-amplitude-modulation.md",
