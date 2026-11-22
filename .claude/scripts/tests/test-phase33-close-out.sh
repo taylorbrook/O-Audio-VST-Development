@@ -1,0 +1,424 @@
+#!/usr/bin/env bash
+# Phase 33 (Close-out & Drift-Guard Enforcement) test script (33 D-20, D-21, D-22; planner decisions PD-1..PD-20
+# in 33-MANIFEST.md). 33-01 wrote the skeleton (flags, PIN, helpers, class K with its temp-repo controls).
+# Mutation sweep: test-phase33-close-out-mutations.sh (every listed predicate killed by a control).
+#
+# Usage:
+#   bash .claude/scripts/tests/test-phase33-close-out.sh                    # full run: real repo + controls
+#   bash .claude/scripts/tests/test-phase33-close-out.sh --controls-only    # synthetic and temp-root cases only
+#   bash .claude/scripts/tests/test-phase33-close-out.sh --final            # full run, plus (class B) no census
+#                                                                           # Outcome `pending`
+#
+# WHAT IT CLAIMS (PIN read from the `PIN: <12 hex>` line of 33-MANIFEST.md; FAIL K when absent or malformed):
+#   K commit scope: every `<type>(33-NN[x]):` commit in PIN..HEAD (files listed with git show --name-only
+#     --no-renames, so both sides of a rename count) touches none of: plugins/, .github/, .claude/agent-memory/,
+#     .claude/compaction-snapshot.md, .planning/state.json, .claude/frontmatter-issues.txt, CLAUDE.md, the paper
+#     (*nielsen-dafx26.txt) or a gate-report.json. modules/registry.yaml and .claude/resource-index.json are
+#     allowed only as the sole file of their commit, and modules/registry.yaml only under scope 33-25 (PD-16,
+#     EDGE-04). `git log PIN..HEAD` must exit 0 and PIN must be an ancestor of HEAD. History scan: the paper is in
+#     no commit reachable from any ref (`git log --all`), and .claude/frontmatter-issues.txt is in no commit
+#     reachable from any ref but not from PIN (it was tracked before Phase 29 and deleted by 29-24).
+#     Controls (always run): synthetic commit lists for every ban, the lettered scope (33-12b), the sole-file and
+#     registry-scope rules and a non-phase commit; a temp repo, built under an injected decoy GIT_DIR /
+#     GIT_INDEX_FILE / GIT_WORK_TREE (the CR-01 pattern), whose real commits (a) docs(33-90) touching
+#     plugins/O-X/a.txt, (b) the resource index plus research/a.md, (c) the index alone, (d) fix(33-25) with only
+#     modules/registry.yaml, (e) the registry under 33-24, (f) a rename out of plugins/, are extracted with the
+#     same code as the real run and judged flagged / flagged / passes / passes / flagged / flagged; the history
+#     scan on a paper commit kept only on a side branch, a frontmatter-issues commit before the temp PIN (passes)
+#     and one after it (flagged); and isolation: the decoy index and HEAD and the real repo's HEAD are unchanged.
+#   Classes added by later plans (PD-12): B census coverage (33-01 Task 2), R status required (33-16), S strict
+#     lint (33-17, 33-18), H hook (33-18), C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
+#
+# WHAT IT DOES NOT CLAIM
+#   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
+#   * Content correctness of any research doc; that is the claim-check's and the lint's job.
+#   * That a file was staged by the plan that names it; only what each commit's file list contains.
+#
+# Output: `ok <CLASS> <label>`, `FAIL <CLASS> <message>`, `SKIP <CLASS> <reason>`, `INFO ...`; every class prints at
+# least one ok line when it passes. Footer `PASS (<k> skipped)` or `FAILED: <n> assertion(s) (<k> skipped)`.
+# Temp files live only under tempfile.mkdtemp() and are removed at exit.
+# Read-only on the tree, also under an inherited GIT_DIR / GIT_INDEX_FILE / GIT_WORK_TREE: every git call runs
+# with GIT_* removed. stdlib only; no network. Exit 0 = no FAIL, 1 = a FAIL, 2 = usage error.
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../../.." && pwd)"
+cd "$ROOT" || exit 1
+exec python3 -I - "$ROOT" "$@" <<'PY'
+import atexit, contextlib, hashlib, os, re, shutil, subprocess, sys, tempfile
+
+root = sys.argv[1]
+os.chdir(root)
+args = sys.argv[2:]
+PD = ".planning/phases/33-close-out-drift-guard-enforcement"
+MANIFEST = PD + "/33-MANIFEST.md"
+
+fails = 0
+skips = 0
+
+
+def fail(cls, msg):
+    global fails
+    fails += 1
+    print("FAIL " + cls + " " + msg[:700])
+
+
+def skip(cls, reason):
+    global skips
+    skips += 1
+    print("SKIP " + cls + " " + reason)
+
+
+def ok(cls, label):
+    print("ok " + cls + " " + label)
+
+
+def check(cls, label, probs):
+    """A real-tree assertion: no problems -> ok, else one FAIL carrying the problems."""
+    if probs:
+        fail(cls, label + "  " + "; ".join(probs))
+    else:
+        ok(cls, label)
+
+
+def expect(cls, label, probs, substr):
+    """A control: substr None -> the case must pass; else some problem must contain substr."""
+    if substr is None:
+        if probs:
+            fail(cls, "control " + label + ": expected no problem, got " + "; ".join(probs))
+        else:
+            ok(cls, "control " + label + " (passes)")
+    elif any(substr in q for q in probs):
+        ok(cls, "control " + label + " (flagged)")
+    else:
+        fail(cls, "control " + label + ": expected a problem containing " + repr(substr) + ", got " + repr(probs)[:300])
+
+
+def usage(msg):
+    print("usage: test-phase33-close-out.sh [--controls-only | --final]  (" + msg + ")", file=sys.stderr)
+    sys.exit(2)
+
+
+def read(p):
+    with open(p, encoding="utf-8") as f:
+        return f.read()
+
+
+def clean_git_env():
+    """The environment minus every GIT_* variable, read afresh on each call (CR-01)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(*a):
+    return subprocess.run(["git"] + list(a), capture_output=True, text=True, env=clean_git_env())
+
+
+def git_in(repo, *a):
+    return subprocess.run(["git", "-C", repo] + list(a), capture_output=True, text=True, env=clean_git_env())
+
+
+def footer():
+    print(("PASS (%d skipped)" % skips) if fails == 0 else ("FAILED: %d assertion(s) (%d skipped)" % (fails, skips)))
+    sys.exit(1 if fails else 0)
+
+
+# ---------------------------------------------------------------- flags
+controls_only = False
+final = False
+for a in args:
+    if a == "--controls-only":
+        controls_only = True
+    elif a == "--final":
+        final = True
+    else:
+        usage("unknown argument " + repr(a))
+if controls_only and final:
+    usage("--controls-only and --final are exclusive")
+
+tmpd = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, tmpd, True)
+REAL_HEAD_BEFORE = git("rev-parse", "HEAD").stdout.strip()
+
+# ---------------------------------------------------------------- PIN
+PIN_RE = re.compile(r"^PIN: `([0-9a-f]{12})`$", re.M)
+
+
+def read_pin(text):
+    m = PIN_RE.search(text or "")
+    return m.group(1) if m else None
+
+
+try:
+    MAN = read(MANIFEST)
+except OSError:
+    MAN = ""
+PIN = read_pin(MAN)
+if PIN is None:
+    fail("K", MANIFEST + " has no `PIN: <12 hex>` line")
+else:
+    ok("K", "PIN " + PIN + " read from the manifest")
+expect("K", "PIN line with 11 hex rejected", ["no pin"] if read_pin("PIN: `762c74d4037`") is None else [], "no pin")
+expect("K", "PIN line with upper-case hex rejected", ["no pin"] if read_pin("PIN: `762C74D40376`") is None else [],
+       "no pin")
+
+
+# ---------------------------------------------------------------- class K: commit scope
+PHASE_SUBJ_RE = re.compile(r"^[a-z]+\((33-[0-9]+[a-z]?)\):")
+BAN_PREFIXES = ("plugins/", ".github/", ".claude/agent-memory/")
+BAN_EXACT = {".claude/compaction-snapshot.md", ".planning/state.json", ".claude/frontmatter-issues.txt", "CLAUDE.md"}
+BAN_SUFFIXES = ("nielsen-dafx26.txt", "gate-report.json")
+SOLO = {".claude/resource-index.json": None, "modules/registry.yaml": "33-25"}
+PAPER_SCAN = ["log", "--all", "--format=%H", "--", "*nielsen-dafx26.txt"]
+
+
+def commit_files(repo, sha):
+    """Files a commit touches; --no-renames lists both sides of a rename."""
+    out = git_in(repo, "show", "--name-only", "--no-renames", "--format=", sha).stdout
+    return [f for f in out.splitlines() if f]
+
+
+def phase_commits(repo, pin):
+    """(git log returncode, stderr, [(sha, subject, [files])]) for every phase-scoped commit in pin..HEAD."""
+    r = git_in(repo, "log", "--format=%H%x09%s", pin + "..HEAD")
+    out = []
+    if r.returncode == 0:
+        for line in r.stdout.splitlines():
+            sha, _, subj = line.partition("\t")
+            if PHASE_SUBJ_RE.match(subj):
+                out.append((sha, subj, commit_files(repo, sha)))
+    return r.returncode, r.stderr.strip(), out
+
+
+def k_scope(commits):
+    """commits: [(sha, subject, [files])]; only subjects matching PHASE_SUBJ_RE are judged."""
+    p = []
+    for sha, subj, files in commits:
+        m = PHASE_SUBJ_RE.match(subj)
+        if not m:
+            continue
+        scope = m.group(1)
+        tag = sha[:10] + " " + subj
+        for f in files:
+            if f.startswith(BAN_PREFIXES):
+                p.append(tag + ": touches " + f)
+            elif f in BAN_EXACT:
+                p.append(tag + ": touches " + f)
+            elif f.endswith(BAN_SUFFIXES):
+                p.append(tag + ": touches " + f)
+        for solo, need_scope in SOLO.items():
+            if solo in files:
+                if len(files) != 1:
+                    p.append(tag + ": " + solo + " must be the sole file of its commit")
+                if need_scope and scope != need_scope:
+                    p.append(tag + ": " + solo + " only under scope " + need_scope)
+    return p
+
+
+def history_scan(repo, pin):
+    """The paper in any commit of any ref; frontmatter-issues.txt in any commit not reachable from pin."""
+    p = []
+    r1 = git_in(repo, *PAPER_SCAN)
+    if r1.returncode != 0:
+        p.append("paper history scan failed: " + r1.stderr.strip())
+    elif r1.stdout.strip():
+        p.append("paper committed in " + " ".join(s[:10] for s in r1.stdout.split()))
+    r2 = git_in(repo, "log", "--all", "--format=%H", "^" + pin, "--", ".claude/frontmatter-issues.txt")
+    if r2.returncode != 0:
+        p.append("frontmatter-issues history scan failed: " + r2.stderr.strip())
+    elif r2.stdout.strip():
+        p.append("frontmatter-issues.txt committed since PIN in " + " ".join(s[:10] for s in r2.stdout.split()))
+    return p
+
+
+def k_log(rc, err, pin_is_ancestor):
+    p = []
+    if rc != 0:
+        p.append("git log PIN..HEAD failed: " + err)
+    if not pin_is_ancestor:
+        p.append("PIN is not an ancestor of HEAD")
+    return p
+
+
+if not controls_only and PIN:
+    anc = git("merge-base", "--is-ancestor", PIN, "HEAD").returncode == 0
+    rc, err, commits = phase_commits(".", PIN)
+    print("INFO K %d phase commit(s) in %s..HEAD" % (len(commits), PIN))
+    check("K", "git log PIN..HEAD and PIN ancestry", k_log(rc, err, anc))
+    check("K", "commit scope of every (33-NN) commit", k_scope(commits))
+    check("K", "history scan (paper never committed; frontmatter-issues.txt not since PIN)", history_scan(".", PIN))
+elif controls_only:
+    print("INFO --controls-only: no real git log scan")
+
+# K synthetic controls: every ban entry, the lettered scope, the sole-file and registry-scope rules.
+SHA = "c" * 40
+# Spelled out, not derived from the ban tuples, so dropping a ban entry leaves its control live.
+K_BANNED_PATHS = ["plugins/O-X/x.txt", ".github/workflows/x.yml", ".claude/agent-memory/x.md",
+                  ".claude/compaction-snapshot.md", ".planning/state.json", ".claude/frontmatter-issues.txt",
+                  "CLAUDE.md", "notes/nielsen-dafx26.txt", "notes/gate-report.json"]
+for bp in K_BANNED_PATHS:
+    expect("K", "docs(33-05) touching " + bp, k_scope([(SHA, "docs(33-05): x", [bp])]), "touches " + bp)
+expect("K", "nested CLAUDE.md is not the root file", k_scope([(SHA, "docs(33-05): x", ["research/CLAUDE.md"])]), None)
+expect("K", "lettered scope docs(33-12b) touching plugins/", k_scope([(SHA, "docs(33-12b): x", ["plugins/O-X/a"])]),
+       "touches plugins/")
+expect("K", "non-phase commit docs(32-01) touching plugins/", k_scope([(SHA, "docs(32-01): x", ["plugins/O-X/a"])]),
+       None)
+expect("K", "research doc alone", k_scope([(SHA, "docs(33-06): x", ["research/a.md"])]), None)
+expect("K", "resource index alone", k_scope([(SHA, "chore(33-13): x", [".claude/resource-index.json"])]), None)
+expect("K", "resource index plus a doc", k_scope([(SHA, "chore(33-13): x", [".claude/resource-index.json",
+                                                                             "research/a.md"])]), "sole file")
+expect("K", "registry alone under 33-25", k_scope([(SHA, "fix(33-25): x", ["modules/registry.yaml"])]), None)
+expect("K", "registry alone under 33-24", k_scope([(SHA, "fix(33-24): x", ["modules/registry.yaml"])]),
+       "only under scope 33-25")
+expect("K", "registry plus a doc under 33-25", k_scope([(SHA, "fix(33-25): x", ["modules/registry.yaml",
+                                                                                 "research/a.md"])]), "sole file")
+expect("K", "git log failure reported", k_log(128, "fatal: bad revision", True), "git log PIN..HEAD failed")
+expect("K", "PIN off the HEAD line reported", k_log(0, "", False), "not an ancestor")
+
+
+# ---------------------------------------------------------------- temp repos (CR-01 isolation)
+def git_tmp(repo, *a):
+    env = clean_git_env()
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    return subprocess.run(["git", "-C", repo, "-c", "user.name=phase33-test", "-c",
+                           "user.email=phase33-test@example.invalid", "-c", "commit.gpgsign=false", "-c",
+                           "core.hooksPath=" + os.devnull, "-c", "init.defaultBranch=main"] + list(a),
+                          capture_output=True, text=True, env=env)
+
+
+def index_snapshot(path):
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except FileNotFoundError:
+        return "absent"
+
+
+@contextlib.contextmanager
+def injected_env(values):
+    prev = {k: os.environ.get(k) for k in values}
+    try:
+        os.environ.update(values)
+        yield
+    finally:
+        for k, v in prev.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def write_file(repo, rel, text):
+    path = os.path.join(repo, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+steps = []
+
+
+def tcommit(repo, subject, files):
+    for rel in files:
+        write_file(repo, rel, subject + " " + rel + "\n")
+    steps.append(git_tmp(repo, "add", "--", *files))
+    steps.append(git_tmp(repo, "commit", "-q", "-m", subject))
+    return git_tmp(repo, "rev-parse", "HEAD").stdout.strip()
+
+
+decoy = os.path.join(tmpd, "env-decoy")
+os.makedirs(decoy)
+write_file(decoy, "seed.txt", "seed\n")
+dsteps = [git_tmp(decoy, "init", "-q"), git_tmp(decoy, "add", "seed.txt"), git_tmp(decoy, "commit", "-q", "-m", "seed")]
+decoy_index = os.path.join(decoy, ".git", "index")
+dindex_before = index_snapshot(decoy_index)
+dhead_before = git_tmp(decoy, "rev-parse", "HEAD").stdout.strip()
+
+trepo = os.path.join(tmpd, "k-repo")
+os.makedirs(trepo)
+TEMP_CASES = [  # (label, subject, files, expected substring or None)
+    ("(a) docs(33-90) touching plugins/O-X/a.txt", "docs(33-90): x", ["plugins/O-X/a.txt"], "touches plugins/O-X/a.txt"),
+    ("(b) resource index plus research/a.md", "docs(33-90): y", [".claude/resource-index.json", "research/a.md"],
+     "sole file"),
+    ("(c) resource index alone", "chore(33-90): idx", [".claude/resource-index.json"], None),
+    ("(d) fix(33-25) with only modules/registry.yaml", "fix(33-25): z", ["modules/registry.yaml"], None),
+    ("(e) modules/registry.yaml under 33-24", "fix(33-24): z", ["modules/registry.yaml"], "only under scope 33-25"),
+]
+case_shas = {}
+tpin = ""
+hist_paper, hist_fm = [], []
+with injected_env({"GIT_DIR": os.path.join(decoy, ".git"), "GIT_INDEX_FILE": decoy_index, "GIT_WORK_TREE": decoy}):
+    steps.append(git_tmp(trepo, "init", "-q"))
+    tcommit(trepo, "chore: seed", ["README.md", "plugins/O-X/r.txt", ".claude/frontmatter-issues.txt"])
+    steps.append(git_tmp(trepo, "rm", "-q", "--", ".claude/frontmatter-issues.txt"))
+    steps.append(git_tmp(trepo, "commit", "-q", "-m", "chore: drop frontmatter issues before the pin"))
+    tpin = git_tmp(trepo, "rev-parse", "HEAD").stdout.strip()
+    hist_fm_before = history_scan(trepo, tpin)
+    for label, subj, files, _ in TEMP_CASES:
+        case_shas[label] = tcommit(trepo, subj, files)
+    os.makedirs(os.path.join(trepo, "research"), exist_ok=True)
+    steps.append(git_tmp(trepo, "mv", "plugins/O-X/r.txt", "research/r.md"))
+    steps.append(git_tmp(trepo, "commit", "-q", "-m", "docs(33-91): move"))
+    case_shas["(f) rename out of plugins/"] = git_tmp(trepo, "rev-parse", "HEAD").stdout.strip()
+    rc_t, err_t, t_commits = phase_commits(trepo, tpin)
+    hist_clean = history_scan(trepo, tpin)
+    # side branches, scanned from main: HEAD never reaches either commit, so only `--all` finds them
+    steps.append(git_tmp(trepo, "checkout", "-q", "-b", "side"))
+    tcommit(trepo, "chore: paper", ["plugins/O-X/deep/nielsen-dafx26.txt"])
+    steps.append(git_tmp(trepo, "checkout", "-q", "main"))
+    hist_paper = history_scan(trepo, tpin)
+    steps.append(git_tmp(trepo, "branch", "-q", "-D", "side"))
+    steps.append(git_tmp(trepo, "checkout", "-q", "-b", "fm"))
+    tcommit(trepo, "chore: fm", [".claude/frontmatter-issues.txt"])
+    steps.append(git_tmp(trepo, "checkout", "-q", "main"))
+    hist_fm = history_scan(trepo, tpin)
+    gd = git_tmp(trepo, "rev-parse", "--git-dir")
+    gd_out = gd.stdout.strip() if gd.returncode == 0 else ""
+
+bad_steps = [s for s in dsteps + steps if s.returncode]
+if bad_steps or not tpin or not dhead_before:
+    fail("K", "temp repo setup failed: " + "; ".join(s.stderr.strip() for s in bad_steps)[:300])
+else:
+    by_sha = {c[0]: c for c in t_commits}
+    check("K", "temp repo git log PIN..HEAD", k_log(rc_t, err_t, True))
+    for label, subj, files, want in TEMP_CASES + [("(f) rename out of plugins/", "docs(33-91): move", [],
+                                                   "touches plugins/O-X/r.txt")]:
+        c = by_sha.get(case_shas.get(label, ""))
+        if c is None:
+            fail("K", "control " + label + ": commit not extracted from the temp repo")
+            continue
+        expect("K", "temp repo " + label, k_scope([c]), want)
+    expect("K", "temp repo history scan before the side branch", hist_clean, None)
+    expect("K", "temp repo frontmatter-issues committed only before the PIN", hist_fm_before, None)
+    expect("K", "temp repo paper kept only on a side branch", hist_paper, "paper committed")
+    expect("K", "temp repo frontmatter-issues committed after the PIN", hist_fm, "frontmatter-issues.txt committed")
+
+
+def isolation_problems(index_now, index_before, head_now, head_before, real_now, real_before, gitdir, expected):
+    p = []
+    if index_now != index_before:
+        p.append("decoy index changed")
+    if head_now != head_before:
+        p.append("decoy HEAD changed")
+    if real_now != real_before:
+        p.append("real repo HEAD changed")
+    if not gitdir or gitdir != expected or not gitdir.startswith(os.path.realpath(tmpd) + os.sep):
+        p.append("temp repo git dir not under the temp dir: " + gitdir)
+    return p
+
+
+tgitdir = os.path.realpath(os.path.join(trepo, gd_out)) if gd_out else ""
+check("K", "temp repo isolated from inherited GIT_DIR, GIT_INDEX_FILE and GIT_WORK_TREE (CR-01)",
+      isolation_problems(index_snapshot(decoy_index), dindex_before, git_tmp(decoy, "rev-parse", "HEAD").stdout.strip(),
+                         dhead_before, git("rev-parse", "HEAD").stdout.strip(), REAL_HEAD_BEFORE, tgitdir,
+                         os.path.realpath(os.path.join(trepo, ".git"))))
+ISO = ("absent", "absent", "a" * 40, "a" * 40, "r" * 40, "r" * 40, tgitdir, tgitdir)
+expect("K", "isolation detector: decoy index changed", isolation_problems("x", *ISO[1:]), "decoy index changed")
+expect("K", "isolation detector: decoy HEAD moved", isolation_problems(ISO[0], ISO[1], "b" * 40, *ISO[3:]),
+       "decoy HEAD changed")
+expect("K", "isolation detector: real HEAD moved", isolation_problems(*ISO[:4], "s" * 40, *ISO[5:]),
+       "real repo HEAD changed")
+expect("K", "isolation detector: git dir outside the temp dir",
+       isolation_problems(*ISO[:6], os.path.realpath(root) + "/.git", tgitdir), "not under the temp dir")
+
+footer()
+PY
