@@ -438,7 +438,54 @@ Plans:
   3. `troubleshooting/patterns/juce8-critical-patterns.md` has one pointer line to the RT-safety hub, with no traps copied in. The spike skill reference `.claude/skills/spike-findings-VST-development/references/vst3-note-expression-dorico.md` no longer presents the cross-block noteId map as built, and its JUCE 8.0.4 references are corrected or marked historical.
   4. Memory files `critical_anira_dylib_distribution` (2.0.3 → 2.1.0) and `pattern_bulk_edit_crlf_universal_newline` (actual CRLF file count) are corrected in place outside git, and nothing from memory is committed.
   5. The `modules/registry.yaml:387` patch citation (8.0.9 → the current note-expression patch) is corrected in the milestone's final commit, which contains only that file and follows a fresh `git status` / `git diff modules/registry.yaml` re-check. If another session still has the file dirty, the fix is recorded as skipped.
-**Plans**: TBD
+**Plans:** 26 plans, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
+
+Plans:
+**D-18 wave 1 — pin and manifest**
+- [ ] 33-01-PLAN.md — Pin, Planner decisions PD-1..PD-20, scope additions SA-1..SA-3, phase test harness (classes K, B), census of every queued link request
+- [ ] 33-02-PLAN.md — Census of the review / memory / drift backlog (PD-17 classification; SA-1 rows tagged), User actions UA-1..UA-6
+
+**D-18 wave 2 — content**
+- [ ] 33-03-PLAN.md — Lo-fi digest of O-Bitrot and O-Emulator at the pin
+- [ ] 33-04-PLAN.md — `research/lofi-degradation-console-emulation.md` (D-03), claim-checked and stamped
+- [ ] 33-05-PLAN.md — D-04 verdict for O-simpleDrumMachine; `research/sample-pad-drum-machine.md` on fail
+- [ ] 33-06-PLAN.md — Link requests: core granular docs (title fix included)
+- [ ] 33-07-PLAN.md — Link requests: concatenative, ML, freeze and Phase 30/31 granular docs
+- [ ] 33-08-PLAN.md — Link requests: instrument physical-modelling and voice docs
+- [ ] 33-09-PLAN.md — Link requests: synthesis, percussion, envelope, microtonal docs (PolyBLEP correction)
+- [ ] 33-10-PLAN.md — O-simpleReverb mapping (D-04); dynamics / EQ / mixing links and corrections
+- [ ] 33-11-PLAN.md — Hub and infrastructure links; RT hub matrix corrections; STACK.md
+- [ ] 33-12-PLAN.md — D-06 oversampler triage ledger (17 hits)
+- [ ] 33-12b-PLAN.md — 25 home paths removed from research/ (29 IN-01 content half; scope addition SA-2)
+- [ ] 33-13-PLAN.md — Review-finding doc fixes; content-wave close and index commit
+
+**D-18 wave 3 — lint fixes that block strict**
+- [ ] 33-14-PLAN.md — 27 IN-02 banner scope, 27 WR-07 alias, caveat-window residual; deltas triaged
+- [ ] 33-15-PLAN.md — home-path-absolute rule (SA-3), caveat / ok tightening, fixture-commit proof fails closed
+
+**D-18 wave 4 — status required**
+- [ ] 33-16-PLAN.md — `status` required in schema and validator (D-09), CHECK 2 / S35, class R
+
+**D-18 wave 5 — strict on**
+- [ ] 33-17-PLAN.md — `research-lint.py --strict` from rule data (D-05), strict-fail fixture, class S
+- [ ] 33-18-PLAN.md — CHECK 15 over docs touched since 8f348be1, S36 / S37, strict PostToolUse hook, class H
+
+**D-18 wave 6 — coverage audit**
+- [ ] 33-19-PLAN.md — `generate-coverage-audit.py` and the regenerated `research/coverage-audit.md` (LINT-05, STAT-04), class C
+- [ ] 33-20-PLAN.md — CHECK 16, S38 / S39, S7 fixture, README pointer
+
+**D-18 wave 7 — final index and corpus check**
+- [ ] 33-21-PLAN.md — Final index regeneration and commit; full gate suite; SC1 / SC2 evidence
+
+**D-18 wave 8 — EDGE-01 and EDGE-03**
+- [ ] 33-22-PLAN.md — RT-hub pointer line; spike reference and SKILL.md corrected; classes E1 / E3; full harness
+
+**D-18 wave 9 — EDGE-02 and memory (no commit of memory)**
+- [ ] 33-23-PLAN.md — EDGE-02 memories and the six D-16 memories corrected in place
+- [ ] 33-24-PLAN.md — 32 Part 4 memory rows 1-16; census closed (`--final`)
+
+**D-18 wave 10 — EDGE-04, alone and last**
+- [ ] 33-25-PLAN.md — registry.yaml patch citation committed alone, or skipped per D-19; closing ledgers
 **Parallelism**: Serial, single owner. It touches shared files: schema, validator, lint config, `coverage-audit.md`, the README hub table and cross-cluster see-also edits. This phase also applies the queued link requests from Phases 29–32.
 **Commit notes**: Name the spike-skill file and `juce8-critical-patterns.md` individually; never stage `.claude/` wholesale. Memory edits need no commit. EDGE-04 is last and alone: `git commit -- modules/registry.yaml`, only after confirming the diff contains no foreign hunks.
 
@@ -462,7 +509,7 @@ Plans:
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
 | 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
 | 32. Infrastructure Docs | v1.6 | 9/9 | Complete    | 2026-11-21 |
-| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/TBD | Not started | - |
+| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/25 | Planned | - |
 
 **Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.
 
