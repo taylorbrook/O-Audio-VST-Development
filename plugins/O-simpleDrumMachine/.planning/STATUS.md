@@ -1,9 +1,9 @@
 ---
 plugin: O-simpleDrumMachine
 stage: 4
-status: stage_4_execute_complete
-gsd_phase: execute_complete
-last_updated: 2026-11-21
+status: stage_4_complete_verified
+gsd_phase: verify_complete
+last_updated: 2026-11-22
 latest_mockup_version: 1
 mockup_finalized: true
 finalized_version: 1
@@ -13,7 +13,7 @@ brief_update_timestamp: "2026-11-19T15:11:43Z"
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_verify_stage_4
+next_action: install_plugin
 next_stage: 4
 ready_for_implementation: true
 parameter_spec_final: true
@@ -32,9 +32,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 4 of 4 (Validation / Polish) — ✅ execute complete 2026-11-21 (1.0.0 installed, hands-on checklist passed); next /plugin-verify stage 4
+Stage: 4 of 4 (Validation / Polish) — ✅ VERIFIED 2026-11-22 (1.0.0, 24/24 requirements, full gate re-run in `stages/4-polish/gates/verify/`); plugin complete
 Status: Research & Planning complete. UI mockup v1 is finalized and the Phase-B scaffolding is generated. `parameter-spec.md` is LOCKED (193 params; checksum above). Ready for Stage 1 (Foundation).
-Progress: [###################.] 95%
+Progress: [####################] 100%
 
 ## Completed So Far
 
@@ -321,3 +321,9 @@ Progress: [###################.] 95%
 - Regression `stages/4-polish/gates/verify-4/`: render-harness 35/35, state-check 17/17 (P0–P14 identical), ASan clean, pluginval L10 VST3+AU, auval SUCCEEDED (COMPAT-02 closed), UI probes + NCs, i18n gates, installed == build, checksums unchanged
 - Hands-on checklist (Logic / Ableton / Reaper) passed — `HANDS-ON.md`; Windows = code audit only
 - SUMMARY: `stages/4-polish/SUMMARY.md`. No tag.
+
+## Stage 4 (Validation / Polish) — verified 2026-11-22
+
+- VERIFICATION: `plugins/O-simpleDrumMachine/.planning/stages/4-polish/VERIFICATION.md` — ✅ VERIFIED, plugin complete at local 1.0.0
+- Independent re-run in `gates/verify/`: render-harness 35/35, state-check 17/17 (P15 NC bites), pluginval L10 VST3 + AU, auval, all UI / i18n gates, installed == build
+- COMPAT-02 complete → 24/24. No tag. Open: Windows untested beyond the code audit (first build = `/publish` CI)

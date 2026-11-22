@@ -1,0 +1,30 @@
+PASS P0 param-contract
+PASS P1 roundtrip-exact
+PASS P2a ui-and-pads
+PASS P2b codec-types
+PASS P3 two-reopen
+PASS P4 hostile-blobs
+PASS P5 shell-identity
+PASS P6 render-sanity
+PASS P7 restore-exact
+INFO P8 (a) 8 pads one file: 1 Sample child, overhead 9921 bytes
+INFO P8 (b) factory-only state 9870 bytes
+INFO P8 (c) worst case 16 x 12 s 48 k 24-bit stereo dense: 48.79 MB, overhead 11074 bytes
+PASS P8 state-size
+INFO P9 get median 4.18 ms; set (96 k) runs 428.0, 424.4, 423.9 ms, median 424.4 ms, workers 4; typical kit set median 10.0 ms; 44.1 -> 96 k prepare 412.0 ms; worst-case pool RAM at 96 k 246.1 MB
+PASS P9 state-timing
+PASS P10 missing
+PASS P11 missing-roundtrip
+PASS P12 ui-persist
+PASS P13 activity-stamp
+INFO P14 identity V1-stub31 revision 1338866775 (== HEAD)
+INFO P14 identity V2-zero revision 1371130901 (== HEAD)
+INFO P14 identity V3-pattern revision 259402072 (== HEAD)
+INFO P14 identity V4-extreme revision 811395682 (== HEAD)
+INFO P14 restore H0 331369109 H1 1550820612 (pads only 1303170837); pad 3 gen 1 -> 2
+PASS P14 restore-revision
+INFO P15 negative control: expected list rotated by one
+INFO P15 named notes 16/128
+FAIL P15 note-names: note 36 'Kick' (want 'Side Stick'); note 37 'Side Stick' (want 'Snare'); note 38 'Snare' (want 'Clap'); note 39 'Clap' (want 'Snare 2'); note 40 'Snare 2' (want 'Low Floor Tom'); note 41 'Low Floor Tom' (want 'Closed Hat'); note 42 'Closed Hat' (want 'High Floor Tom'); note 43 'High Floor Tom' (want 'Pedal Hat'); note 44 'Pedal Hat' (want 'Low Tom'); note 45 'Low Tom' (want 'Open Hat'); note 46 'Open Hat' (want 'Low-Mid Tom'); note 47 'Low-Mid Tom' (want 'Hi-Mid Tom'); note 48 'Hi-Mid Tom' (want 'Crash'); note 49 'Crash' (want 'High Tom'); note 50 'High Tom' (want 'Ride'); note 51 'Ride' (want 'Kick')
+TALLY 16/17 probes passed
+EXIT 1

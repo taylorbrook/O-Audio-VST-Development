@@ -1,0 +1,56 @@
+== O-simpleDrumMachine live-probe ==
+   stub=generic seed=overrides
+   viewport 1060 x 640, reducedMotion=reduce
+-- (a) activity
+  ok   (a) pad 1 flash 0.6500 (v127), pad 16 flash 0.2386 (v32), ordered by velocity
+  ok   (a) the 14 un-bumped pads did not flash
+  ok   (a) unchanged counters -> no new flash
+  ok   (a) lastSeq 7 -> #midi-value "36 · C1 · vel 90"
+  ok   (a) same lastSeq -> no repaint
+  ok   (a) lastSeq 8 -> repaint "51 · D#2 · vel 127"
+-- (b) audition
+  ok   (b) pad 1 click -> auditionPad(0, 100)
+  ok   (b) pad 16 click -> auditionPad(15, 100)
+-- (c) infoRevision
+  ok   (c) unchanged infoRevision -> no getPadInfo pull
+  ok   (c) bumped infoRevision -> 1 pull, pad 2 "Rim Probe" + pad 3 MISSING badge in 4 ms
+-- (d) marker
+  ok   (d) well drag pad 1: 1 pair, 9 write(s) on pad1_start
+  ok   (d) host pad1_start = 40 % -> marker x 209.5 (want 209.5)
+  ok   (d) host pad1_start change echoed no relay write
+  ok   (d) well drag pad 16: 1 pair, 9 write(s) on pad16_start
+  ok   (d) host pad16_start = 40 % -> marker x 209.5 (want 209.5)
+  ok   (d) host pad16_start change echoed no relay write
+-- (e) playhead
+  ok   (e) playheadPad = selected (16), pos 0.25 -> cursor x 131.5 (want 131.5)
+  ok   (e) pos 0.75 -> cursor x 392.5 (want 392.5)
+  ok   (e) playheadPad = 4 (not selected) -> no cursor (frame redrawn)
+  ok   (e) playheadPad = -1 -> no cursor (frame redrawn)
+-- (f) envelope (pad 1, Kick 1.2 s; Start 10 %, A 20 ms, D 300 ms)
+  ok   (f) Tune +0: A node 60.900 (want 60.900), D node 191.400 (want 191.400)
+  ok   (f) Tune +12: A node 69.600 (want 69.600), D node 330.600 (want 330.600)
+  ok   (f) Tune -12: A node 56.550 (want 56.550), D node 121.800 (want 121.800)
+  ok   (f) Decay Full -> ui.envDFull label, A node only
+-- (g) A10 reset link
+  ok   (g) Missing pad 10 -> #wave-reset visible "Restore factory sample" (104.1 x 15.0)
+  ok   (g) elementFromPoint (link centre) hits #wave-reset
+  ok   (g) click -> resetPadToFactory(9)
+  ok   (g) ok pad 1 -> #wave-reset hidden
+  ok   (g) empty pad 13 -> #wave-reset hidden
+-- (h) drops
+  ok   (h) beat.mp3 on pad 5 -> not-audio toast at once, 0 dropSession calls
+  ok   (h) loop.ogg on pad 5 -> not-audio toast at once, 0 dropSession calls
+  ok   (h) hit.wav on pad 5 -> session committed with midi 40
+  ok   (h) tail.wav on the well (pad 16 selected) -> committed with midi 51
+-- (i) non-vacuity
+  ok   (i) a-flash: 2 event(s) observed
+  ok   (i) a-midi: 2 event(s) observed
+  ok   (i) b-audition: 2 event(s) observed
+  ok   (i) c-pull: 1 event(s) observed
+  ok   (i) d-marker: 24 event(s) observed
+  ok   (i) e-playhead: 2 event(s) observed
+  ok   (i) f-envelope: 7 event(s) observed
+  ok   (i) g-reset: 1 event(s) observed
+  ok   (i) h-drop: 8 event(s) observed
+   natives unknown to the stub (benign defaults, info): selectPad, auditionPad, dropSessionStart, dropSessionAddFile, dropSessionCommitFile
+TALLY PASS — 0 failure(s)

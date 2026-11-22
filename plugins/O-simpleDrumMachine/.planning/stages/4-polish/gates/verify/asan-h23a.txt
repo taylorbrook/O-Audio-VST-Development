@@ -1,0 +1,4 @@
+O-simpleDrumMachine render-harness (Stage 2.3)
+PASS H23a asan-lifetime: no ASan report over 3750 blk, 369 publishes, idle 4-6 s
+TALLY 1 pass, 0 fail, 0 warn (1 rows)
+EXIT 0

@@ -1,0 +1,4 @@
+page names (13): auditionPad dropSessionAddFile dropSessionCommitFile dropSessionCommitFolder dropSessionStart getPadInfo getPadPeaks getParameterDefaults getUiLanguage loadPadFromChooser resetPadToFactory selectPad setUiLanguage 
+C++  names (13): auditionPad dropSessionAddFile dropSessionCommitFile dropSessionCommitFolder dropSessionStart getPadInfo getPadPeaks getParameterDefaults getUiLanguage loadPadFromChooser resetPadToFactory selectPad setUiLanguage 
+C++-only (info): 
+PASS page-only set empty (13 page names all registered)

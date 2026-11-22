@@ -60,7 +60,7 @@ lastUpdated: 2026-11-19
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
 | COMPAT-01 | Passes pluginval strictness 10 (VST3 and AU) | must | complete | stage-1 |
-| COMPAT-02 | auval passes as aumu instrument | must | pending | stage-4 |
+| COMPAT-02 | auval passes as aumu instrument | must | complete | stage-4 |
 
 ### Quality (QUAL)
 
@@ -123,7 +123,7 @@ lastUpdated: 2026-11-19
 
 ### COMPAT-01 / COMPAT-02
 - [x] pluginval strictness 10 SUCCESS (VST3 + AU) — stage-1 verify 2026-11-19
-- [ ] `auval -v aumu <subtype> <mfr>` SUCCEEDED
+- [x] `auval -v aumu <subtype> <mfr>` SUCCEEDED — `auval -v aumu OsDm OuDv` on the 1.0.0 build, stage-4 verify 2026-11-22
 
 ### QUAL-01: No artifacts
 - [x] Full-range sweeps of all per-pad params produce no NaN/inf, clicks, or denormal spikes — H20 (3 rates, FTZ off, NaN/inf injection) + H19 click gate (2.2 verify 2026-11-20)

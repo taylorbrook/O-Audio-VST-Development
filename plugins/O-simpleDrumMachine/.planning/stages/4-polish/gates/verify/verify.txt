@@ -1,0 +1,19 @@
+Stage 4 verify re-run 2026-11-22 (HEAD d41f53c2; plugin tree == execute commit 0a92e817)
+screen unlocked (ioreg IOConsoleLocked false)
+build: ninja VST3/AU/Standalone/render-harness/state-check = no work to do; build-asan render-harness = no work to do
+render-harness: TALLY 35/0/0; row verdicts identical to verify-3.2; H21 alloc 0 (A + B); H22 overruns 0/3750 (A + B)
+H23a ASan: PASS, no report, exit 0
+state-check: 17/17 exit 0; P0-P14 identical to verify-3.2 except the P9 timing INFO line (ms jitter only)
+state-check OSDM_P15_NC=1: P15 FAIL (rotated list), 16/17, exit 1
+pluginval L10 VST3 / AU: SUCCESS / SUCCESS (Editor + Editor Automation run)
+auval -v aumu OsDm OuDv: AU VALIDATION SUCCEEDED -> COMPAT-02 complete
+binding-probe: 0 failures, 125 ok rows
+live-probe / --nc: PASS / exit 3
+tooltip-probe / --nc: PASS (census 105 rows = 35 x 3, clamp 111 = 37 x 3) / exit 33
+native-name-diff 13/13; uitick-key-diff 8 = 8
+chooser-prefs: 11 PASS, 0 JUCE assertions, exit 0
+check-i18n ALL PASS (50); fr lint exit 0; zh lint GATE PASSED (97 at mt)
+check-ui-labels --plugin: ALL CHECKS PASSED; boot-all-uis --strict-tips: clean 1/1, 0 dead, 0 late
+installed == build: diff -rq exit 0 VST3 + AU; only -dev variants installed
+checksums: ecd25c43 / 07f920d8 / 214ca1b0 unchanged
+static: version 1.0.0 at CMakeLists.txt:17 only; CHANGELOG single "## [1.0.0] — 2026-11-21"; WebView2 withBackend :451 + withUserDataFolder :454, NEEDS_WEBVIEW2, static-link define present

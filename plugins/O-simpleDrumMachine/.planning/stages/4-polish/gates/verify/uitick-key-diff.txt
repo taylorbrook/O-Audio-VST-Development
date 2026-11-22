@@ -1,0 +1,5 @@
+page onUiTick reads (8): infoRevision lastNote lastSeq lastVelocity playheadPad playheadPos triggers velocities 
+C++ uiTick keys     (8): infoRevision lastNote lastSeq lastVelocity playheadPad playheadPos triggers velocities 
+page-only: 
+C++-only:  
+PASS uiTick keys identical (8)

@@ -1,0 +1,18 @@
+boot-all-uis — headless render of every plugin WebView page
+  plugins: 1
+
+  BOOT  O-simpleDrumMachine            1060x640   stub=generic  text= 109 aria= 18 title=  0 i18n= 83
+
+-- boot verdict
+  clean:  1 / 1
+  warn:   0  (rendered, but console errors or failed subresources)
+  failed: 0  (uncaught throw, or could not be assembled)
+
+-- tip-binding census   (separate from the boot verdict above)
+  DEAD bindings:  0  across 0 plugin(s)   — TIP_BINDINGS rows whose selector resolves to nothing, at settle
+  late bindings:  0  across 0 plugin(s)   — missed the first sweep, resolve later; need a re-sweep to carry a tip
+  no i18n runtime diagnostics on any page.
+
+  rendered text-bearing elements: 109   aria-label: 18   title: 0
+
+This is a REPORT, not a gate. Exit 0 means the run completed — it does NOT mean the tip-binding census above is empty.
