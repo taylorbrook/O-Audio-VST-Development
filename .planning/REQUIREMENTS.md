@@ -77,7 +77,7 @@ Each promoted doc is distilled (plugin-agnostic), carries `promoted_from: <path>
 
 - [ ] **INFRA-01**: CI/CD, code signing and notarization (runner images, tag glob, signing ladder, notary failures).
 - [x] **INFRA-02**: Test and gate methodology as a map (gate type → one-line rule → memory slug), not a copy of memory.
-- [ ] **INFRA-03**: Preset/state management and migration (preset-manager hooks, per-param version gates, ValueTree type loss, skew).
+- [x] **INFRA-03**: Preset/state management and migration (preset-manager hooks, per-param version gates, ValueTree type loss, skew).
 - [ ] **INFRA-04**: French i18n (lint, glossary, width budgets) as the counterpart to the zh-Hans doc.
 - [x] **INFRA-05**: JUCE 9 / CLAP evaluation (what shipped, what's missing, migration cost/unknowns) — evaluation only, no migration.
 - [x] **INFRA-06**: Accessibility stub — current state of WebView plugin UIs and open questions (VoiceOver/Narrator probe needed).
@@ -163,7 +163,7 @@ Deferred — tracked, not in this roadmap.
 | DSP-09 | Phase 31 | Complete |
 | INFRA-01 | Phase 32 | Pending |
 | INFRA-02 | Phase 32 | Complete |
-| INFRA-03 | Phase 32 | Pending |
+| INFRA-03 | Phase 32 | Complete |
 | INFRA-04 | Phase 32 | Pending |
 | INFRA-05 | Phase 32 | Complete |
 | INFRA-06 | Phase 32 | Complete |
