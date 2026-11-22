@@ -242,6 +242,7 @@ GATE_HEADER = "| Gate type | Rule | Memory | Enforced by |"
 MANUAL = "manual / plan-level"
 COST_HEADER = "| Risk surface | Count at PIN | Token (git grep) | Migration note |"
 CENSUS_HEADER = "| Attribute | Token (git grep) | Suite total | Plugins with any | Min per plugin | Max per plugin |"
+CENSUS_ATTRS = ("aria-", "role=", "tabindex", "<label", "alt=")   # D-25; defined before the per-doc loop uses it
 # PD-5: the primary blockquote form and the D-24 fallback, nothing else.
 STUB_RE = re.compile(r"^(?:> \*\*Stub\*\* — current state and open questions only; no assistive-technology testing "
                      r"has been run\.|\*\*Stub: current state and open questions only; no assistive-technology testing "
@@ -937,7 +938,6 @@ if not controls_only:
 SYN_MEM = CENSUS_ROWS[0] if CENSUS_ROWS else "pattern_new_lint_zero_must_agree_with_independent_scan"
 SYN_URL = "https://example.org/spec"
 STUB_LINE = "> **Stub** — current state and open questions only; no assistive-technology testing has been run."
-CENSUS_ATTRS = ("aria-", "role=", "tabindex", "<label", "alt=")
 
 
 def _cite_line(tok):
