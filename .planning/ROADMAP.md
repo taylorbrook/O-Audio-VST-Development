@@ -400,7 +400,7 @@ Plans:
   3. The test/gate methodology doc is a map in which every row is gate type → one-line rule → memory slug. Every slug resolves, and no memory paragraph is copied.
   4. The preset/state doc covers preset-manager hooks, per-param version gates, ValueTree type loss and skew, with module/file citations. The French i18n doc covers lint, glossary and width budgets and links its zh-Hans counterpart.
   5. The JUCE 9/CLAP doc is an evaluation only: what shipped, what is missing, migration cost and unknowns, each external fact with URL + fetch date. It recommends no migration this milestone. The accessibility doc is a bannered stub with the current state of WebView plugin editors and open questions, naming the VoiceOver/Narrator probe as the next step.
-**Plans:** 8/9 plans executed. D-28 wave 1 = execution waves 1-2 (32-01, then 32-02; split for the context budget). D-28 wave 2 = execution waves 3-6 in two lanes, at most two doc plans at once: lane A (no web) 32-03 → 32-04 → 32-05 → 32-06; lane B (web) 32-07 → 32-08. D-28 wave 3 = execution wave 7 (32-09).
+**Plans:** 9/9 plans executed. D-28 wave 1 = execution waves 1-2 (32-01, then 32-02; split for the context budget). D-28 wave 2 = execution waves 3-6 in two lanes, at most two doc plans at once: lane A (no web) 32-03 → 32-04 → 32-05 → 32-06; lane B (web) 32-07 → 32-08. D-28 wave 3 = execution wave 7 (32-09).
 
 Plans:
 **Execution wave 1 — D-28 wave 1**
@@ -424,7 +424,7 @@ Plans:
 - [x] 32-06-PLAN.md — INFRA-04 French i18n with As Built, zh-Hans counterpart (lane A)
 
 **Execution wave 7 — D-28 wave 3** *(blocked on every plan)*
-- [ ] 32-09-PLAN.md — Orchestrator: full gate, one index commit, 32-LINK-REQUESTS.md, sweep and corpus self-test, SC1-SC5 evidence, closed ledgers
+- [x] 32-09-PLAN.md — Orchestrator: full gate, one index commit, 32-LINK-REQUESTS.md, sweep and corpus self-test, SC1-SC5 evidence, closed ledgers
 **Parallelism**: 2 agents. One writes internally sourced docs (INFRA-01..04). The other writes external-research docs (INFRA-05, INFRA-06), where web research is allowed and the output is an evaluation or stub. Create-only.
 **Commit notes**: `git add` each new doc explicitly. Do not edit existing docs. The orchestrator commits the index/issues files once per wave.
 
@@ -461,7 +461,7 @@ Plans:
 | 29. Correction Pass by Cluster | v1.6 | 32/32 | Complete    | 2026-11-19 |
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
 | 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
-| 32. Infrastructure Docs | v1.6 | 8/9 | In Progress | - |
+| 32. Infrastructure Docs | v1.6 | 9/9 | In Progress | - |
 | 33. Close-Out & Drift-Guard Enforcement | v1.6 | 0/TBD | Not started | - |
 
 **Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.

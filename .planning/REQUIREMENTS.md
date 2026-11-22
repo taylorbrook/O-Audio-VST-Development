@@ -75,7 +75,7 @@ Each promoted doc is distilled (plugin-agnostic), carries `promoted_from: <path>
 
 ### Infrastructure Docs (INFRA)
 
-- [ ] **INFRA-01**: CI/CD, code signing and notarization (runner images, tag glob, signing ladder, notary failures).
+- [x] **INFRA-01**: CI/CD, code signing and notarization (runner images, tag glob, signing ladder, notary failures).
 - [x] **INFRA-02**: Test and gate methodology as a map (gate type → one-line rule → memory slug), not a copy of memory.
 - [x] **INFRA-03**: Preset/state management and migration (preset-manager hooks, per-param version gates, ValueTree type loss, skew).
 - [x] **INFRA-04**: French i18n (lint, glossary, width budgets) as the counterpart to the zh-Hans doc.
@@ -161,7 +161,7 @@ Deferred — tracked, not in this roadmap.
 | DSP-07 | Phase 31 | Complete |
 | DSP-08 | Phase 31 | Complete |
 | DSP-09 | Phase 31 | Complete |
-| INFRA-01 | Phase 32 | Pending |
+| INFRA-01 | Phase 32 | Complete |
 | INFRA-02 | Phase 32 | Complete |
 | INFRA-03 | Phase 32 | Complete |
 | INFRA-04 | Phase 32 | Complete |
