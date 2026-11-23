@@ -1239,13 +1239,14 @@ class TapeDelay {
     float saturationAmount = 0.3f;
     float feedback = 0.5f;
     float baseDelayMs = 375.0f;  // Dotted eighth at 120 BPM
-    double sampleRate;
+    double sampleRate = 44100.0;   // defined before prepare(); advanceModulation() divides by it
     int preparedChannels = 0;   // channels prepare() sized the delay line and filters for (at most two)
 
 public:
     void prepare(const juce::dsp::ProcessSpec& spec) {
         sampleRate = spec.sampleRate;
         preparedChannels = juce::jmin ((int) spec.numChannels, (int) lowpassFilters.size());
+        wowPhase = 0.0f; flutterPhase = 0.0f;   // a re-prepare starts the LFOs from 0
 
         delayLine.setMaximumDelayInSamples(spec.sampleRate * 2);
         delayLine.prepare(spec);
@@ -1299,16 +1300,20 @@ public:
     // Call once per sample frame, after every channel's processSample(),
     // so the LFOs run at the set rate and both channels read the same phase
     void advanceModulation() {
-        wowPhase += (wowRate * 2.0f * M_PI) / sampleRate;
-        if (wowPhase >= 2.0f * M_PI) wowPhase -= 2.0f * M_PI;
+        wowPhase += (wowRate * juce::MathConstants<float>::twoPi) / sampleRate;
+        if (wowPhase >= juce::MathConstants<float>::twoPi) wowPhase -= juce::MathConstants<float>::twoPi;
 
-        flutterPhase += (flutterRate * 2.0f * M_PI) / sampleRate;
-        if (flutterPhase >= 2.0f * M_PI) flutterPhase -= 2.0f * M_PI;
+        flutterPhase += (flutterRate * juce::MathConstants<float>::twoPi) / sampleRate;
+        if (flutterPhase >= juce::MathConstants<float>::twoPi) flutterPhase -= juce::MathConstants<float>::twoPi;
     }
 
     // Samples in the outer loop, channels in the inner loop, then one LFO step per frame.
     // Channels beyond the prepared count (at most two) pass through unprocessed.
+    // Returns the wet signal only (mixer is not used here): the caller mixes dry and wet
+    // and sets juce::ScopedNoDenormals, as StereoDelay and PingPongDelay do.
     void process (juce::AudioBuffer<float>& buffer) {
+        if (preparedChannels == 0)
+            return;   // never prepared
         const int numCh = juce::jmin (buffer.getNumChannels(), preparedChannels);
         for (int i = 0; i < buffer.getNumSamples(); ++i) {
             for (int ch = 0; ch < numCh; ++ch)
@@ -1322,7 +1327,9 @@ public:
 
 Corrected 2026-11-19: `processSample()` indexed the two-element filter arrays with an unchecked channel, and it advanced the wow and flutter LFOs on every per-channel call, so in stereo they ran at twice the set rate and L and R read different phases. The channel is now bounded, the LFOs advance once per sample frame in `advanceModulation()`, and `process()` shows the calling order. The class was compiled against JUCE 8.0.15 and run: after 12000 stereo frames at 48 kHz, wow sits at 1.5707 rad (pi/2 expected; the old per-channel calls gave 3.1414) and flutter at 3.1412 rad (pi expected); identical noise on L and R gives identical output over 48000 frames; and with three channels prepared, channel 2 returns untouched where the old class read past the filter arrays.
 
-Corrected 2026-11-19: the channel bound used the two-element filter arrays, while the delay line is prepared for `spec.numChannels`, so a mono `prepare()` followed by a stereo `process()` (a mono-in / stereo-out bus) indexed channel 1 of a one-channel delay line on the audio thread. `prepare()` now records the channel count it prepared (at most two), and both `processSample()` and `process()` bound the channel by it. The class was compiled against JUCE 8.0.15 and run: prepared mono and fed ten 512-frame blocks of stereo noise, channel 1 returns bit-identical to its input, where the old class stopped on the standard library's bounds check; prepared stereo, the output on the same noise matches the previous class exactly; and with three channels prepared, channel 2 still returns untouched.
+Corrected 2026-11-19: the channel bound used the two-element filter arrays, while the delay line is prepared for `spec.numChannels`, so a mono `prepare()` followed by a stereo `process()` (a mono-in / stereo-out bus) indexed channel 1 of a one-channel delay line on the audio thread. `prepare()` now records the channel count it prepared (at most two), and both `processSample()` and `process()` bound the channel by it. The class was compiled against JUCE 8.0.15 and run: prepared mono and fed ten 512-frame blocks of stereo noise, channel 1 returns bit-identical to its input, where the old class stopped on the standard library's bounds check (that channel passes through dry, so on a mono-in / stereo-out bus the echo is on the left only: prepare with the output bus width so both channels are processed); prepared stereo, the output on the same noise matches the previous class exactly; and with three channels prepared, channel 2 still returns untouched.
+
+Corrected 2026-11-22: `sampleRate` had no initial value, so a `process()` before `prepare()` divided by an undefined value, and `prepare()` kept the LFO phases. `sampleRate` now starts at 44100, `prepare()` zeroes both phases, `process()` returns at once when nothing was prepared, and the LFOs use `juce::MathConstants<float>::twoPi` (MSVC does not define `M_PI` by default). `process()` is documented as wet-only. Type-checked against the JUCE 8.0.15 headers (`clang++ -fsyntax-only`), not re-run.
 
 ---
 
