@@ -47,11 +47,11 @@ After examining the full source code, the current O-IntonationPad architecture i
 - **Gain smoothing** at ~250ms time constant for complexity, voice-count, spacing, inversion crossfades
 
 **Key source files:**
-- `/Users/taylorbrook/Dev/VST-development/plugins/O-IntonationPad/Source/DSP/WavetableVoice.cpp`
-- `/Users/taylorbrook/Dev/VST-development/plugins/O-IntonationPad/Source/DSP/WavetableOscillator.h`
-- `/Users/taylorbrook/Dev/VST-development/plugins/O-IntonationPad/Source/DSP/WavetableData.h`
-- `/Users/taylorbrook/Dev/VST-development/plugins/O-IntonationPad/Source/DSP/ChordGenerator.cpp`
-- `/Users/taylorbrook/Dev/VST-development/plugins/O-IntonationPad/Source/PluginProcessor.cpp`
+- `plugins/O-IntonationPad/Source/DSP/WavetableVoice.cpp`
+- `plugins/O-IntonationPad/Source/DSP/WavetableOscillator.h`
+- `plugins/O-IntonationPad/Source/DSP/WavetableData.h`
+- `plugins/O-IntonationPad/Source/DSP/ChordGenerator.cpp`
+- `plugins/O-IntonationPad/Source/PluginProcessor.cpp`
 
 ---
 
