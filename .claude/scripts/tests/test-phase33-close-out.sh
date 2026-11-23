@@ -105,7 +105,14 @@
 #     which must exit 0 and print 'CHECK 16: coverage audit current; plugins N/N mapped.' with N = the same
 #     deduplicated registry count. Controls: a synthetic gate output at 3/3 (passes), at 2/3 and with no CHECK 16
 #     summary line (each flagged).
-#   Classes added by later plans (PD-12): E1 EDGE-01 and E3 EDGE-03 (33-22).
+#   E1 RT-hub pointer (33-22, EDGE-01): troubleshooting/patterns/juce8-critical-patterns.md against its PIN copy
+#     (git show, diffed with git diff --no-index on temp copies): the hub filename juce8-realtime-safety-traps.md
+#     is on exactly one line, whose previous non-blank line is the single **When to read:** line; 0 deletions
+#     and at most 2 additions; no added line carries setLatencySamples(, getLatencySamples() const override,
+#     processSamplesUp, IIR::Filter<, DryWetMixer< or findVoiceToSteal; the markdown link target exists relative to
+#     the file. Full mode only for the real file. Controls (always run, synthetic head + temp root): a good insert
+#     (passes); the pointer carrying each trap token, a second pointer line, a pointer under ## 1., a deleted base
+#     line, three added lines and a root without the hub (each flagged).
 #
 # WHAT IT DOES NOT CLAIM
 #   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
@@ -1640,6 +1647,111 @@ expect("C", "temp generator matching plugin names by prefix on the base root", c
 _c_sx = c_root("stamp-x")
 c_gen(_c_sx)
 expect("C", "the base root's stamp expected at 2/3", c_stamp(_c_sx, "· plugins 2/3 mapped · docs 4"), "stamp ")
+
+# ---------------------------------------------------------------- class E1: RT-hub pointer (33-22, EDGE-01)
+E1_FILE = "troubleshooting/patterns/juce8-critical-patterns.md"
+E1_HUB = "juce8-realtime-safety-traps.md"
+E1_WHEN = "**When to read:**"
+E1_TRAPS = ("setLatencySamples(", "getLatencySamples() const override", "processSamplesUp", "IIR::Filter<",
+            "DryWetMixer<", "findVoiceToSteal")
+E1_LINK_RE = re.compile(r"\]\(([^)#\s]*" + re.escape(E1_HUB) + r")[)#]")
+
+
+def e1_diff(base, new, tag):
+    """(additions, deletions, added lines) of new against base: git diff --no-index on two temp copies."""
+    d = os.path.join(tmpd, "e1-diff-" + tag)
+    os.makedirs(d, exist_ok=True)
+    pa, pb = os.path.join(d, "a.md"), os.path.join(d, "b.md")
+    for p, t in ((pa, base), (pb, new)):
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            f.write(t)
+    ns = git("diff", "--no-index", "--numstat", pa, pb)
+    u = git("diff", "--no-index", "-U0", pa, pb)
+    if ns.returncode not in (0, 1) or u.returncode not in (0, 1):
+        return None
+    adds = dels = 0
+    for l in ns.stdout.splitlines():
+        cells = l.split("\t")
+        adds += int(cells[0])
+        dels += int(cells[1])
+    added, in_hunk = [], False
+    for l in u.stdout.split("\n"):
+        if l.startswith("@@"):
+            in_hunk = True
+        elif in_hunk and l.startswith("+"):
+            added.append(l[1:])
+    return adds, dels, added
+
+
+def e1_probs(base, new, fdir, tag):
+    """EDGE-01: one hub link, inserted after the **When to read:** line, additions only (<= 2), no trap token on
+    an added line, link target exists relative to the file's directory fdir."""
+    probs = []
+    lines = new.split("\n")
+    n = sum(1 for l in lines if E1_HUB in l)
+    if n != 1:
+        probs.append("hub link count %d lines, expected 1" % n)
+    w = sum(1 for l in lines if l.startswith(E1_WHEN))
+    if w != 1:
+        probs.append("**When to read:** line count %d, expected 1" % w)
+    d = e1_diff(base, new, tag)
+    if d is None:
+        probs.append("git diff --no-index failed")
+    else:
+        adds, dels, added = d
+        if dels != 0 or adds > 2:
+            probs.append("numstat %d %d, expected at most 2 additions and 0 deletions" % (adds, dels))
+        for line in added:
+            for tok in E1_TRAPS:
+                if tok in line:
+                    probs.append("trap token %r on an added line" % tok)
+    hits = [k for k, l in enumerate(lines) if E1_HUB in l]
+    if hits:
+        prev = next((lines[k] for k in range(hits[0] - 1, -1, -1) if lines[k].strip()), "")
+        if not prev.startswith(E1_WHEN):
+            probs.append("pointer not after the **When to read:** line")
+        m = E1_LINK_RE.search(lines[hits[0]])
+        if not m or not os.path.isfile(os.path.normpath(os.path.join(fdir, m.group(1)))):
+            probs.append("link target missing: " + (m.group(1) if m else "no markdown link to the hub"))
+    return probs
+
+
+if not controls_only:
+    _e1_base = git("show", PIN + ":" + E1_FILE) if PIN else None
+    if _e1_base is None or _e1_base.returncode != 0:
+        fail("E1", "cannot read " + E1_FILE + " at the PIN")
+    else:
+        check("E1", "real tree: one hub pointer after **When to read:**, additions only (<= 2) against the PIN, no "
+              "trap token, link resolves", e1_probs(_e1_base.stdout, read(E1_FILE),
+                                                    os.path.dirname(os.path.join(root, E1_FILE)), "real"))
+else:
+    print("INFO E1 --controls-only: no real-tree pointer check")
+
+# Controls on a scratch copy: a synthetic required-reading head and a temp root holding the hub.
+_e1_root = os.path.join(tmpd, "e1-root")
+write_file(_e1_root, "research/" + E1_HUB, "# hub\n")
+_e1_dir = os.path.join(_e1_root, "troubleshooting/patterns")
+os.makedirs(_e1_dir, exist_ok=True)
+E1_BASE = "# T\n\n**Purpose:** p.\n\n**When to read:** Before code.\n\n---\n\n## 1. X\n\nbody\n"
+E1_PTR = ("**Real-time safety:** audio-thread traps live in [research/" + E1_HUB + "](../../research/" + E1_HUB
+          + "); they are not repeated here.")
+E1_GOOD = E1_BASE.replace("Before code.\n", "Before code.\n\n" + E1_PTR + "\n")
+expect("E1", "scratch copy with one pointer after **When to read:**", e1_probs(E1_BASE, E1_GOOD, _e1_dir, "good"), None)
+for _k, _t in enumerate(E1_TRAPS):
+    expect("E1", "pointer line carrying the trap token " + repr(_t),
+           e1_probs(E1_BASE, E1_GOOD.replace(" they are not", " " + _t + " they are not"), _e1_dir, "trap%d" % _k),
+           "trap token")
+expect("E1", "a second pointer line", e1_probs(E1_BASE, E1_GOOD.replace("body\n", "body\n" + E1_PTR + "\n"), _e1_dir,
+                                               "second"), "hub link count 2")
+expect("E1", "pointer placed under ## 1. instead of after **When to read:**",
+       e1_probs(E1_BASE, E1_BASE.replace("body\n", E1_PTR + "\nbody\n"), _e1_dir, "moved"), "not after")
+expect("E1", "a base line deleted along with the insert",
+       e1_probs(E1_BASE, E1_GOOD.replace("**Purpose:** p.\n\n", ""), _e1_dir, "del"), "numstat")
+expect("E1", "three added lines", e1_probs(E1_BASE, E1_GOOD.replace(E1_PTR + "\n", E1_PTR + "\nmore\n"), _e1_dir,
+                                           "three"), "numstat 3 0")
+expect("E1", "link target absent from the scratch root",
+       e1_probs(E1_BASE, E1_GOOD, os.path.join(tmpd, "e1-nohub", "troubleshooting/patterns"), "nohub"),
+       "link target missing")
 
 footer()
 PY
