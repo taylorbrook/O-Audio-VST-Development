@@ -17,12 +17,12 @@ keywords:
 stages: [3]
 agents: [ui, research]
 status: as-built-noted
-stale_reason: "The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; all 49 plugins now ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01."
+stale_reason: "The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; as of 2026-11-22 all 50 plugins in PLUGINS.md ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01."
 ---
 
 # Chinese (zh-Hans) Localization Across the Ouaricon Plugin Suite
 
-> **Status: As-built-noted** — The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; all 49 plugins now ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01. See [As built](#as-built).
+> **Status: As-built-noted** — The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; as of 2026-11-22 all 50 plugins in PLUGINS.md ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01. See [As built](#as-built).
 
 **Domain:** WebView i18n, CJK typography and font fallback, JUCE APVTS string persistence, repo-wide gate design
 
@@ -262,6 +262,11 @@ For contrast, Chinese is *dramatically* narrower on long labels: `Interface lang
    characters in a cell pinned to its English width. There are **271 unique EN label strings of <=5
    characters** out of 1,313 (185 occurrences at 1-3 chars, 446 at 4-5). [VERIFIED]
 
+The French budgets that sit alongside this law (pin a content-sized box at the widest of en, fr and
+zh-Hans, size the `<select>` rather than its caption, and use `nowrap` so a too-long caption
+overflows instead of wrapping) are in
+[i18n-fr-localization](i18n-fr-localization.md#width-budgets).
+
 ---
 
 ## 5. Schema and runtime changes
@@ -334,6 +339,9 @@ not a sed.
 The French rollout produced 267 divergent renderings *before* a glossary existed. The measured
 shared-string set here (543 terms / 64% coverage) is the direct analogue and is available *now*,
 before a single translator is dispatched.
+
+See also: the French counterpart as built (the French lint, the glossary that the lint reads and
+the width budgets) is [i18n-fr-localization](i18n-fr-localization.md).
 
 ### 6.2 Review model
 
@@ -452,6 +460,11 @@ adding `'zh-Hans'` to the six `['en','fr']` loops, the zh pass will *work* — b
 messages will still say "French," which is exactly the "mysterious regression in a file that never
 mentions French" the file's own header warns about (`check-ui-labels.js:28-30`). Relabel while
 extending.
+
+The label gate's rules as they stand now, including appending a new language state last (the gate
+flips toggles after each state and never restores them) and its blind spot for width-pinned
+labels, are mapped with their enforcing files in [test-gate-map](test-gate-map.md), group
+"i18n lint / render".
 
 ### P-6 · O-MultiBandCompressor is the C++ outlier
 
