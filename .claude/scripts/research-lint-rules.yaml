@@ -600,7 +600,10 @@ rules:
       # the fix, not the trap. Legacy juce::IIRCoefficients::make*() returns a
       # value type holding float[5] (juce_IIRFilter.h:156), so it does not
       # allocate either. Both are exempt per occurrence (27-REVIEW CR-01).
-      - '(?<!Array)(?<!IIR)Coefficients(<[^>]*>)?::make\w+'
+      # Only the qualified legacy spelling is exempt: an unqualified
+      # IIRCoefficients may be a local alias of dsp::IIR::Coefficients<T>
+      # (27-REVIEW WR-07, 31 P3 #1), so docs write juce::IIRCoefficients.
+      - '(?<!Array)(?<!juce::IIR)Coefficients(<[^>]*>)?::make\w+'
     # Only evidence that the call is off the audio thread downgrades a hit
     # (27-REVIEW WR-05; 29 D-35). "audio thread" names where the defect lives
     # and "allocat" matches the rule's own diagnosis, so neither counts; do not
@@ -630,6 +633,17 @@ rules:
               *filter.coefficients = *juce::dsp::IIR::Coefficients<float>::makePeakFilter (fs, f, q, g);
           }
           ```
+        # 27-REVIEW WR-07 / 31 P3 #1: a local alias of the dsp class spelled
+        # like the legacy value type is still the allocating make*()
+        - |
+          ```cpp
+          using IIRCoefficients = juce::dsp::IIR::Coefficients<float>;
+
+          void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+          {
+              *filter.coefficients = *IIRCoefficients::makePeakFilter (fs, freq, q, gain);
+          }
+          ```
       good:
         - |
           ```cpp
@@ -638,6 +652,14 @@ rules:
         - |
           ```cpp
           lowFilter.setCoefficients (juce::IIRCoefficients::makeLowPass (sampleRate, 800.0));
+          ```
+        # the qualified legacy value type stays exempt wherever it is called
+        - |
+          ```cpp
+          void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+          {
+              legacyFilter.setCoefficients (juce::IIRCoefficients::makeBandPass (sr, freq, q));
+          }
           ```
       caveat:
         - |
