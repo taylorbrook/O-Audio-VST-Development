@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 33
 current_phase_name: Close-Out & Drift-Guard Enforcement
 status: executing
-stopped_at: Completed 33-14-PLAN.md
-last_updated: "2026-11-23T03:48:33.222Z"
+stopped_at: Completed 33-15-PLAN.md
+last_updated: "2026-11-23T17:01:02.864Z"
 last_activity: 2026-11-22
 last_activity_desc: Phase 33 execution started
-state_head: 94b4ff4a7a20ec0cd09afbcd12cc889d235c0267
+state_head: 05ffd1cd8bf6bbd64e1ae8dcb741c21daf2e97f8
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 120
-  completed_plans: 109
+  completed_plans: 110
   percent: 88
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 33 (Close-Out & Drift-Guard Enforcement) — EXECUTING
-Plan: 16 of 26
+Plan: 17 of 26
 Status: Ready to execute
 Last activity: 2026-11-22 — Phase 33 execution started
 
@@ -209,6 +209,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 33 P12b | 3 min | 2 tasks | 8 files |
 | Phase 33 P13 | 9 min | 3 tasks | 11 files |
 | Phase 33 P14 | 10 min | 3 tasks | 5 files |
+| Phase 33 P15 | 30 min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -503,6 +504,10 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 33]: 33-14: banner exemption covers only the banner candidate line; _banner_candidate shared by check_banner and classify_forms (27 IN-02)
 - [Phase 33]: 33-14: coeffs-make-rt lookbehind (?<!juce::IIR); docs write juce::IIRCoefficients::make* for the legacy value type (27 WR-07, LR31.P3.1)
 - [Phase 33]: 33-14: a fenced hit's caveat reaches only its own fence plus the adjacent prose run, within the window; prose hits keep the window (27 WR-07 residual)
+- [Phase 33]: 33-15: home-path-absolute is a pattern error rule (/Users/<name>/, /Users/Shared/ exempt); 0 corpus hits, 25 at the PIN
+- [Phase 33]: 33-15: iir caveat accepts only an end-anchored callout or a // code comment with no negation before prepare(; prose seeding advice no longer downgrades (29 WR-01, IN-07)
+- [Phase 33]: 33-15: setlatency ok requires AudioProcessor as a whole word in the base list; the engine half of 27 WR-01 is carried (design change)
+- [Phase 33]: 33-15: fixture-commit proof fails closed on severity (only error/warn pass); age-stale reports a future last_verified via params.future_message
 
 ### Pending Todos
 
@@ -615,8 +620,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-23T03:48:32.664Z
-Stopped at: Completed 33-14-PLAN.md
+Last session: 2026-11-23T17:01:02.301Z
+Stopped at: Completed 33-15-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
