@@ -20,14 +20,18 @@
 #   (g) recall and severity: every confirmed / changed row of
 #       fixtures/research-lint-known-positives.txt has its token on its stated
 #       SHA line and is reported by the lint at that path:line under its rule
-#       at error or warn, never info (a caveat must not clear an
-#       audit-confirmed defect); reported >= the rule's audit rows.
+#       with a severity in {error, warn}: info (a caveat must not clear an
+#       audit-confirmed defect), an empty or an unknown severity fails, and so
+#       does a severity extraction that exits non-zero or reads nothing;
+#       reported >= the rule's audit rows. Its PASS line prints only when no
+#       row of the rule failed.
 #   (g2) precision floor: every negative row of the fixture has its token on
 #       its stated SHA line, and no negative row and no refuted row with a
 #       numeric line is reported by the lint at that path:line under its
 #       rule. Guards before the loop fail when the fixture holds no negative
-#       row, or a negative row names a rule the proof does not run, so the
-#       floor can never be vacuous.
+#       row, or a negative or numeric-line refuted row names a rule the proof
+#       does not run. The floor is non-empty overall, not per rule: a rule
+#       with negative=0 has no precision check, and a NOTE line names it.
 #   (h) liveness: the rule's first bad sample planted into the extracted tree
 #       raises its matched count by at least 1.
 #
@@ -128,7 +132,8 @@ for f in d["findings"]:
     if f["rule"] != sys.argv[2]:
         continue
     k = f"{f['path']}:{f['line']}"
-    if k not in sev or rank.get(f["severity"], 3) > rank.get(sev[k], 3):
+    # an unknown severity ranks below info, so it never shadows a known level
+    if k not in sev or rank.get(f["severity"], -1) > rank.get(sev[k], -1):
         sev[k] = f["severity"]
 for k in sorted(sev):
     print(f"{k}\t{sev[k]}")
@@ -142,17 +147,19 @@ count_of() {  # count_of <json> <rule> <field>
 # known-positive rows: status<TAB>rule<TAB>path<TAB>line<TAB>token-or-reason
 grep -v '^#' "$KNOWN" | grep -v '^[[:space:]]*$' > "$T/known" 2>/dev/null || : > "$T/known"
 
-# precision-floor guards: an empty negative set, or a negative row for a rule
-# the proof does not run, would let (g2) pass without checking anything
+# precision-floor guards: an empty negative set, or a negative or numeric-line
+# refuted row for a rule the proof does not run (or a misspelled one), would
+# let (g2) pass without checking anything
 awk -F'\t' '$1 == "negative"' "$T/known" > "$T/neg.all"
 if [ ! -s "$T/neg.all" ]; then
   fail "known-positives fixture has no negative row (the precision floor would be vacuous)"
 fi
+awk -F'\t' '$1 == "negative" || ($1 == "refuted" && $4 ~ /^[0-9]+$/)' "$T/known" > "$T/prec.all"
 while IFS="$(printf '\t')" read -r status krule path line token; do
   if ! grep -qx -- "$krule" "$T/meta/ids"; then
-    fail "negative row $krule $path:$line names a rule the proof does not run"
+    fail "$status row $krule $path:$line names a rule the proof does not run"
   fi
-done < "$T/neg.all"
+done < "$T/prec.all"
 
 while read -r rule; do
   [ -n "$rule" ] || continue
@@ -174,7 +181,11 @@ while read -r rule; do
   matched=$(count_of "$T/lint.json" "$rule" matched)
   reported=$(count_of "$T/lint.json" "$rule" reported)
   lint_lines "$rule" | sort -u > "$T/lint.$rule"
-  lint_sev "$rule" > "$T/sev.$rule"
+  if ! lint_sev "$rule" > "$T/sev.$rule"; then
+    fail "rule $rule: cannot read finding severities from the lint JSON"
+  elif [ ! -s "$T/sev.$rule" ]; then
+    fail "rule $rule: the severity extraction read no finding"
+  fi
   if [ "$matched" -eq "$indep" ] && diff -q "$T/lint.$rule" "$T/indep.$rule" > /dev/null
   then pass "rule $rule: lint matched $matched == git grep -P with the same patterns $indep (same path:line set)"
   else fail "rule $rule: lint matched $matched != git grep -P with the same patterns $indep" \
@@ -184,7 +195,7 @@ while read -r rule; do
   else fail "rule $rule: reported $reported != matched $matched on a tree with no suppression"; fi
 
   # (g) known positives for this rule: reported, and never at info
-  audit=0; g_info=0
+  audit=0; gfail=$FAILED
   awk -F'\t' -v r="$rule" '$2 == r && ($1 == "confirmed" || $1 == "changed")' "$T/known" > "$T/kp.$rule"
   while IFS="$(printf '\t')" read -r status krule path line token; do
     audit=$((audit+1))
@@ -195,13 +206,14 @@ while read -r rule; do
     esac
     if grep -qx "$path:$line" "$T/lint.$rule"; then
       sev=$(awk -F'\t' -v k="$path:$line" '$1 == k { print $2; exit }' "$T/sev.$rule")
-      if [ "$sev" = "info" ]; then
-        g_info=$((g_info+1))
-        fail "known positive $status $rule $path:$line reported at info (a caveat cleared an audit-confirmed defect)"
-      fi
+      case "$sev" in
+        error|warn) ;;
+        info) fail "known positive $status $rule $path:$line reported at info (a caveat cleared an audit-confirmed defect)";;
+        *)    fail "known positive $status $rule $path:$line has severity '$sev' (expected error / warn)";;
+      esac
     else fail "known positive $status $rule $path:$line not reported by the lint"; fi
   done < "$T/kp.$rule"
-  if [ "$audit" -ge 1 ] && [ "$g_info" -eq 0 ]; then
+  if [ "$audit" -ge 1 ] && [ "$FAILED" -eq "$gfail" ]; then
     pass "rule $rule: all $audit audit rows reported at error / warn"
   fi
 
@@ -223,6 +235,7 @@ while read -r rule; do
     fi
   done < "$T/neg.$rule"
   echo "rule $rule: lint=$reported grep=$indep audit=$audit negative=$negative"
+  if [ "$negative" -eq 0 ]; then echo "NOTE rule $rule: no precision rows (negative=0), precision unchecked"; fi
   if [ "$negative" -ge 1 ] && [ "$FAILED" -eq "$g2fail" ]; then
     pass "rule $rule: $negative negative / refuted rows not reported"
   fi
