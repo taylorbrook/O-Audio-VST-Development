@@ -4,7 +4,8 @@ Validate YAML frontmatter in research documents.
 
 The contract is `.claude/resource-index.schema.json` ($defs.DocumentEntry),
 read through `.claude/scripts/research_frontmatter.py`. This file holds no
-field, enum or limit list of its own.
+field, enum or limit list of its own. The schema requires `status` (Phase 33,
+D-09): a doc without it fails like one missing any other required field.
 
 Modes:
   Hook mode (PostToolUse, stdin JSON `tool_input.file_path`, no argv):

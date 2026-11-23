@@ -988,7 +988,7 @@ RR="$WORK/hookroot-ref"
 if ! build_hook_root "$RR" \
     || ! cp "$REPO_ROOT/$FIXTURES/valid-reference.md" "$RR/research/valid-reference.md" \
     || ! rm -f "$RR/research/invalid-date.md" \
-    || ! printf -- '---\ntitle: "No stages"\ncreated: 2026-01-01\ndomain: dsp\ntype: reference\nkeywords: [ref-probe, no-stages, cr-four]\n---\n\n# No stages\n' \
+    || ! printf -- '---\ntitle: "No stages"\ncreated: 2026-01-01\ndomain: dsp\ntype: reference\nstatus: current\nkeywords: [ref-probe, no-stages, cr-four]\n---\n\n# No stages\n' \
         > "$RR/research/no-stages.md"; then
     fail_check "CHECK 4 (skip-and-report): could not build the CR-04 hook root $RR."
 else

@@ -23,7 +23,7 @@ Every research doc opens with a YAML frontmatter block. Schema 1.1.0 (`.claude/r
 | `keywords` | yes | list of strings | 3–20 items, each `^[a-z0-9-]+$` (lowercase, hyphenated) |
 | `stages` | no | list of integers | at least 1 item, each 0–4 |
 | `agents` | no | list of enum | at least 1 item, each `dsp`, `ui`, `build` or `research` |
-| `status` | no (until Phase 33) | enum | one of the 8 [status values](#status-values); absent reads as `current` |
+| `status` | yes | enum | one of the 8 [status values](#status-values) |
 | `superseded_by` | no | list of strings | at least 1 unique item, each a repo-relative `research/<name>.md` path with no whitespace |
 | `stale_reason` | no | string | 10–300 characters; one sentence on why the doc is stale, historical, superseded or needs a fix |
 | `plugins` | no | list of strings | at least 1 unique item, each `O-<Name>` as in `PLUGINS.md` (`^O-[A-Za-z][A-Za-z0-9]*$`) |
@@ -36,7 +36,7 @@ Every research doc opens with a YAML frontmatter block. Schema 1.1.0 (`.claude/r
 
 ## Status values
 
-`status` is optional until Phase 33. An absent `status` reads as `current`.
+`status` is required (since Phase 33). A doc without it fails validation and is not indexed.
 
 | Value | Meaning | Banner Word | Discovery effect |
 |-------|---------|-------------|------------------|
@@ -67,7 +67,7 @@ A doc whose `status` is anything other than `current` carries one banner line. I
 - **Separator.** The em dash U+2014 (`—`), with one space on each side. An en dash or a hyphen does not match.
 - **Pointer.** A markdown link, either to a `superseded_by` target or to the doc's `## As Built` section.
 - **No GitHub alert syntax.** A `> [!WARNING]` block is not a banner.
-- A doc whose `status` is absent or `current` carries no banner.
+- A doc whose `status` is `current` carries no banner.
 
 Example of record:
 
@@ -155,7 +155,7 @@ The default constructor is first-order (memory: `critical_iir_filter_default_cto
 - **Age (backstop).** A `last_verified` date more than **180 days** before today is reported by `age-stale`. Age is whole calendar days.
 - **Unstamped.** A doc missing `last_verified` or `juce_version` (or both) is reported once by `never-verified`, at line 1. A doc with no frontmatter, invalid YAML frontmatter or an unparseable `last_verified` (including a date with a time) is reported the same way.
 - **Where.** `juce-version-stale` is reported at the frontmatter `juce_version:` line and `age-stale` at the `last_verified:` line. The version comparison is an exact string, so a newer version is reported too. With a missing or malformed pin file the version check is skipped and the lint's summary says `JUCE pin: unresolved`.
-- **Exempt.** `historical`, `snapshot` and `superseded` docs are not checked for staleness. An absent `status` reads as `current` and is checked.
+- **Exempt.** `historical`, `snapshot` and `superseded` docs are not checked for staleness. Every other status is checked.
 - **Stamping.** After actually re-checking a doc against the current code and pins, stamp it with:
 
   ```bash
@@ -279,5 +279,5 @@ python3 .claude/scripts/research-lint.py --list-anchors           # reserved hub
 - The lint never writes to `research/`.
 - `bash .claude/scripts/check-research-corpus.sh` is the corpus acceptance check. Alongside the validator baseline and the index checks, CHECK 11 checks this file (present, unindexed, its anchor and rule tables equal to the registry) and CHECK 12 runs the lint: its self-test, the corpus in report mode (shown, never failed on findings) and the lint fixtures with their exact expected findings. CHECK 13 checks the hub files themselves: every reserved anchor appears exactly once, in its own hub file, directly above a heading, and no hub-form anchor line is unregistered.
 - The warn-only baseline for Phase 33 is `.planning/research-lint-baseline.json` (the `--json` report) and `.planning/research-lint-baseline.txt` (dated header, summary and every finding line).
-- Phase 33 makes the lint strict for touched docs and makes `status` required.
+- Phase 33 made `status` required (33-16) and makes the lint strict for touched docs.
 - New or changed rules are edits to `.claude/scripts/research-lint-rules.yaml`, each with a bad and a good sample, then `--self-test`. Add a row to the table above in the same change.

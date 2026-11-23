@@ -18,7 +18,7 @@
   "$defs": {
     "DocumentEntry": {
       "type": "object",
-      "required": ["path", "title", "created", "domain", "type", "keywords"],
+      "required": ["path", "title", "created", "domain", "type", "keywords", "status"],
       "additionalProperties": false,
       "properties": {
         "path": { "type": "string", "pattern": "^research/.+\\.md$" },
@@ -66,7 +66,7 @@
         "status": {
           "type": "string",
           "enum": ["current", "needs-fix", "as-built-noted", "plan-unbuilt", "stale", "historical", "snapshot", "superseded"],
-          "description": "Content status; optional, absent means current (discovery excludes needs-fix and superseded)"
+          "description": "Content status; required (discovery excludes needs-fix and superseded)"
         },
         "superseded_by": {
           "type": "array",

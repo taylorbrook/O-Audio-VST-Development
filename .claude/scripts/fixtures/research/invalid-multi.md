@@ -3,6 +3,7 @@ title: "Validator negative fixture: three defects"
 created: 2026-11-17
 domain: not-a-domain
 type: reference
+status: current
 keywords:
   - validator-fixture
   - zh-Hans
