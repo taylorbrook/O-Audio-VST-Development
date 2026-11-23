@@ -783,7 +783,7 @@ Audio Thread (real-time safe)
 - You don't want to build your own thread pool architecture
 - Good complement to RAVE/BRAVE/DDSP model deployment
 
-**In this repo:** O-Texture fetches anira v2.1.0 (`plugins/O-Texture/CMakeLists.txt`, `GIT_TAG`, As of `1e8b3c2f` (2026-11-18)) only to download ONNX Runtime; it does not link anira and runs ONNX Runtime on its own thread (grep `Ort::Session` in `plugins/O-Texture/Source/PluginProcessor.cpp`).
+**In this repo:** O-Texture fetches anira v2.1.0 (`plugins/O-Texture/CMakeLists.txt`, `GIT_TAG`, As of `1e8b3c2f` (2026-11-18)) only to download ONNX Runtime; it does not link anira and runs ONNX Runtime on its own thread (grep `Ort::Session` in `plugins/O-Texture/Source/PluginProcessor.cpp`). The shipped FetchContent and macOS embedding excerpt is in [anira integration in this repo](ml-integration-juce-plugins.md) §4.3.
 
 ---
 
