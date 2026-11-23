@@ -41,12 +41,11 @@ key-decisions:
   - "LR31.P2.19-29 use Kind contradiction with Outcome noted: the plan's Kind `noted` is not in the PD-18 Kind vocabulary"
   - "LR30.P1 rows 1, 4, 8, 10, 11, 13 are dropped as duplicates of their LR29 ids (same from-section and target; the 30 file says write once)"
 
-requirements-completed: [LINT-04, LINT-05, STAT-04, EDGE-02]
+requirements-completed: []  # LINT-04, LINT-05, STAT-04, EDGE-02 are advanced, not met: their owner plans (33-16..33-24) complete them
 
 coverage:
   - id: D1
     description: "33-MANIFEST.md with PIN, Skipped, PD-1..PD-20 and Scope additions SA-1..SA-3, no home path"
-    requirement: "LINT-04"
     verification:
       - kind: other
         ref: "Task 1 verify greps (PIN 12 hex, PD-1..20, SA-1..3, no /Users/<name>/)"
@@ -62,7 +61,6 @@ coverage:
     human_judgment: false
   - id: D3
     description: "Backlog census of every queued link request with class B coverage gate"
-    requirement: "EDGE-02"
     verification:
       - kind: unit
         ref: "bash .claude/scripts/tests/test-phase33-close-out.sh (B: 183 expected ids = 183 census rows)"
@@ -149,7 +147,11 @@ status: complete
 
 ---
 
-**Total deviations:** 3 auto-fixed. None widens scope: each one keeps the gate correct or applies a rule already written in a queue file.
+**4. [Rule 1 - Correctness] Requirements not marked complete**
+- **Issue:** The plan lists LINT-04, LINT-05, STAT-04 and EDGE-02, but this plan only adds their harness and ledger; strict lint, the coverage generator, the plugin mapping and the memory corrections land in 33-16..33-24.
+- **Fix:** `requirements.mark-complete` was run and its REQUIREMENTS.md edit reverted, so the four rows stay Pending; `requirements-completed: []`.
+
+**Total deviations:** 4 auto-fixed. None widens scope: each one keeps the gate correct or applies a rule already written in a queue file.
 
 ## Issues Encountered
 
