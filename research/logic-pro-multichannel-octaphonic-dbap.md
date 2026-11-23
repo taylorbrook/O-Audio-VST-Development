@@ -25,7 +25,7 @@ plugins: [O-Octagon]
 > **Status: As-built-noted** — Written 2026-08-10, before the 2026-08-11 and 2026-08-14 Logic measurements; O-Octagon 1.17.1 shipped this plan's 7.1-container DBAP with 7.1 SDDS and 5.1.2 accepted, the measured Emagic 7.1 output order, and a per-speaker output assignment. See [As built](#as-built).
 
 **Researched:** 2026-08-10
-**JUCE version:** 8.0.14 (local `/Users/taylorbrook/JUCE`)
+**JUCE version:** 8.0.14 (the local JUCE checkout, `JUCE_DIR`)
 **Driving use case:** octaphonic / irregular concert speaker array driven from Logic Pro, Roy Barnett Recital Hall (UBC)
 **Confidence:** HIGH on the Logic container constraint, the effect/instrument multi-out split, and the JUCE channel-order trap (verified against local JUCE source). MEDIUM on Logic's per-channel custom I/O assignment (see §6).
 
