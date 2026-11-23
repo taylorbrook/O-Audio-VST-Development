@@ -807,7 +807,7 @@ class StochasticGranulator {
 - Use `AudioBuffer` for grain source material
 - Implement grain pool with fixed-size array
 - Process in `processBlock()` with sample-accurate scheduling
-- Consider `juce::dsp::Oversampling` for pitch-shifted grains. It is prepared for a maximum block size, so process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk)). In this repo pitched-up grains read through the grain-engine band-limited reader instead (`modules/synthesis/grain-engine/cpp/BandlimitedReader.h`)
+- Consider `juce::dsp::Oversampling` for pitch-shifted grains. It is prepared for a maximum block size, so process oversized host blocks in chunks of the prepared size (see [rt-oversampler-no-chunk](juce8-realtime-safety-traps.md#rt-oversampler-no-chunk)). In this repo pitched-up grains read through the grain-engine band-limited reader instead (`modules/synthesis/grain-engine/cpp/BandlimitedReader.h`); see [band-limited grain reader as built](band-limited-grain-reader-mipmap-polyphase.md)
 
 **Existing Examples:**
 - [Ross Bencina's implementation paper](https://docslib.org/doc/4055665/implementing-real-time-granular-synthesis-ross-bencina-draft-of-31st-august-2001)
