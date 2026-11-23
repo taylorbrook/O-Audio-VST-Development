@@ -387,7 +387,7 @@ Decision deferred to planning phase. If extracted, both O-Bowed and O-Contrabass
 
 Verified 2026-11-18 at `54e2a4ad`.
 
-O-Contrabass is version 1.12.3 in `plugins/O-Contrabass/CMakeLists.txt`, installed; the newest release tag is `O-Contrabass-v1.7.2`. It consumes the shared `bow-friction` 1.0.0 and `note-expression` 1.1.2 modules through `ouaricon_add_module`. The acoustics, friction and drone reasoning above is not re-derived; per-section detail for the waveguide and body lives in the As Built sections of `O-Contrabass-bass-waveguide-stability.md` and `O-Contrabass-body-acoustics.md`.
+O-Contrabass is version 1.12.3 in `plugins/O-Contrabass/CMakeLists.txt`, installed; the newest release tag is `O-Contrabass-v1.7.2`. It consumes the shared `bow-friction` 1.0.0 and `note-expression` 1.1.2 modules through `ouaricon_add_module`. The acoustics, friction and drone reasoning above is not re-derived; per-section detail for the waveguide and body lives in the [waveguide-stability As Built](O-Contrabass-bass-waveguide-stability.md#as-built) and the [body-acoustics As Built](O-Contrabass-body-acoustics.md#as-built).
 
 | Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
 |---|---|---|---|---|---|
