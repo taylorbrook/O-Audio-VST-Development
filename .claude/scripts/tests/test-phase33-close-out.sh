@@ -78,8 +78,15 @@
 #     exits 0 with identical output twice. Controls: temp helpers without the README exclusion and comparing paths
 #     instead of blobs, a wrong expected set, an unknown baseline expected to succeed, the CHECK 15 block with its
 #     empty-set guard removed and feeding the lint in reverse order (each flagged).
-#   Classes added by later plans (PD-12): H hook (33-18), C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03
-#     (33-22).
+#   H strict hook (33-18, D-08(b), PD-10): .claude/hooks/research-lint-strict.py, copied with the parser, the lint,
+#     its rules and the JUCE pin to a temp root and fed PostToolUse stdin JSON: an in-root strict-fail copy exits 2
+#     with latency-override on stderr; an in-root copy without its override line exits 0 silently; an out-of-root
+#     .md (a strict-fail copy) and research/../notes.md (resolving outside research/) each exit 0 with empty stderr
+#     (26 SC4); a rules file missing one strict: line exits 2 with 'lint could not run'. Full mode only: the real
+#     hook on the fixture path (outside research/) exits 0 silently and on a corpus doc exits 0. Controls: temp
+#     hooks without the root guard (notes.md and the `..` path, each exit 2) and writing to stderr out of root, a
+#     clean doc expected to fail, and a strict failure expected to say 'lint could not run' (each flagged).
+#   Classes added by later plans (PD-12): C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
 #
 # WHAT IT DOES NOT CLAIM
 #   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
@@ -1269,6 +1276,86 @@ if not controls_only:
           "identical twice" % len(_s_tl), _s_p)
 else:
     print("INFO S --controls-only: no real-tree touched set")
+
+# ---------------------------------------------------------------- class H: strict hook (33-18, D-08(b), PD-10)
+H_HOOK = ".claude/hooks/research-lint-strict.py"
+H_GUARD = "if not research_frontmatter.is_research_doc_path(file_path, project_root):"
+H_FILES = (H_HOOK, ".claude/scripts/research_frontmatter.py", S_LINT, S_RULES, ".github/juce-version.txt")
+
+
+def h_root(tag, hook_edit=None, rules_text=None):
+    """A temp hook root: the hook (optionally with one literal edit), the parser, the lint, its rules (or
+    rules_text) and the JUCE pin; research/fail.md (strict-fail copy) and research/clean.md (that copy without
+    its override line); notes.md (strict-fail copy) at the root, outside research/. None when the edit misses."""
+    d = os.path.join(tmpd, "h-" + tag)
+    for rel in H_FILES:
+        os.makedirs(os.path.join(d, os.path.dirname(rel)), exist_ok=True)
+        shutil.copyfile(rel, os.path.join(d, rel))
+    if hook_edit:
+        src = read(os.path.join(d, H_HOOK))
+        if src.count(hook_edit[0]) != 1:
+            return None
+        write_file(d, H_HOOK, src.replace(hook_edit[0], hook_edit[1], 1))
+    if rules_text is not None:
+        write_file(d, S_RULES, rules_text)
+    fx = read(S_FX)
+    write_file(d, "research/fail.md", fx)
+    write_file(d, "research/clean.md", fx.replace(S_OVERRIDE, "", 1))
+    write_file(d, "notes.md", fx)
+    return d
+
+
+def h_run(hroot, file_path, want_rc, want_err=None, silent=False):
+    """Feed the hook under hroot a PostToolUse payload for file_path; exit, stderr text and silence must match."""
+    if hroot is None:
+        return ["hook edit not applied (token not found once in " + H_HOOK + ")"]
+    env = clean_git_env()
+    env.pop("FILE_PATH", None)
+    hk = subprocess.run([sys.executable, os.path.join(hroot, H_HOOK)], capture_output=True, text=True, env=env,
+                        input=json.dumps({"tool_input": {"file_path": file_path}}), cwd=root)
+    p = []
+    if hk.returncode != want_rc:
+        p.append("hook exited %d on %s, expected %d" % (hk.returncode, os.path.basename(file_path), want_rc))
+    if want_err and want_err not in hk.stderr:
+        p.append("hook stderr lacks %r: %r" % (want_err, hk.stderr[:160]))
+    if silent and hk.stderr:
+        p.append("hook stderr not empty: %r" % hk.stderr[:160])
+    return p
+
+
+_h = h_root("real")
+check("H", "in-root strict-fail doc exits 2 with latency-override on stderr",
+      h_run(_h, os.path.join(_h, "research/fail.md"), 2, "latency-override"))
+check("H", "in-root clean doc exits 0 silently", h_run(_h, os.path.join(_h, "research/clean.md"), 0, silent=True))
+check("H", "out-of-root .md (a strict-fail copy) exits 0 with empty stderr",
+      h_run(_h, os.path.join(_h, "notes.md"), 0, silent=True))
+check("H", "research/../notes.md (resolves outside research/) exits 0 with empty stderr",
+      h_run(_h, os.path.join(_h, "research", "..", "notes.md"), 0, silent=True))
+_h_broken, _h_rid = s_drop_first_strict(_s_rules)
+check("H", "a broken rules file exits 2 with 'lint could not run'",
+      h_run(h_root("broken", rules_text=_h_broken), os.path.join(tmpd, "h-broken", "research/fail.md"), 2,
+            "lint could not run") if _h_rid else ["no `    strict: true` line in " + S_RULES])
+if not controls_only:
+    check("H", "real hook: the fixture path (outside research/) exits 0 silently; a corpus doc exits 0",
+          h_run(root, os.path.join(root, S_FX), 0, silent=True) +
+          h_run(root, os.path.join(root, "research/coverage-audit.md"), 0))
+else:
+    print("INFO H --controls-only: no real-hook run")
+
+# Controls: without the root guard the out-of-root strict-fail copies are linted and fail; a hook that speaks
+# out of root breaks silence; wrong exit and wrong text expectations are reported.
+_h_ng = h_root("noguard", (H_GUARD, "if False:"))
+expect("H", "temp hook without the root guard on notes.md", h_run(_h_ng, os.path.join(tmpd, "h-noguard", "notes.md"),
+       0, silent=True), "hook exited 2")
+expect("H", "temp hook without the root guard on research/../notes.md",
+       h_run(_h_ng, os.path.join(tmpd, "h-noguard", "research", "..", "notes.md"), 0, silent=True), "hook exited 2")
+_h_nz = h_root("noisy", (H_GUARD, H_GUARD + "\n            sys.stderr.write('out of root\\n')"))
+expect("H", "temp hook that writes to stderr out of root", h_run(_h_nz, os.path.join(tmpd, "h-noisy", "notes.md"),
+       0, silent=True), "stderr not empty")
+expect("H", "in-root clean doc expected to fail", h_run(_h, os.path.join(_h, "research/clean.md"), 2),
+       "hook exited 0 on clean.md, expected 2")
+expect("H", "in-root strict-fail doc expected to say 'lint could not run'",
+       h_run(_h, os.path.join(_h, "research/fail.md"), 2, "lint could not run"), "stderr lacks")
 
 footer()
 PY

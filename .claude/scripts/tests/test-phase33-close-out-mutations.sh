@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls by 33-18; D-22 "a negative control per assertion class, with a mutations companion").
+# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls and class H by 33-18; D-22 "a negative control per assertion class, with a mutations companion").
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase33-close-out-mutations.sh
@@ -146,6 +146,10 @@ MUTANTS = [
     ("S touched-set helper exit not checked", r'    if hr.returncode != want_rc:', r'    if False:'),
     ("S empty-set lint call not detected", r'    if not want and docs:', r'    if False:'),
     ("S lint call set / order not checked", r'    if want and docs != [want]:', r'    if False:'),
+    # class H (33-18): strict hook
+    ("H hook exit not checked", r'    if hk.returncode != want_rc:', r'    if False:'),
+    ("H hook stderr text not checked", r'    if want_err and want_err not in hk.stderr:', r'    if False:'),
+    ("H out-of-root silence not checked", r'    if silent and hk.stderr:', r'    if False:'),
 ]
 
 failures = 0
