@@ -576,9 +576,9 @@ After implementing the bank:
 
 ### Existing project research (cross-references)
 
-- `/Users/taylorbrook/Dev/VST-development/research/O-Bowed-research-synthesis.md`
+- `research/O-Bowed-research-synthesis.md`
   §5 "Body Resonance" — the morphable analog of this resonator.
-- `/Users/taylorbrook/Dev/VST-development/research/modal-synthesis-bells-academic-research.md`
+- `research/modal-synthesis-bells-academic-research.md`
   — biquad parallel bank techniques, click-free interpolation patterns.
 
 ## As Built
