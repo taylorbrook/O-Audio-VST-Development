@@ -406,6 +406,8 @@ Subglottal resonances affect:
 
 ## 12. Commercial and Open-Source Analysis
 
+This section compares singing-synthesis engines with O-Formant's approach. The plugin market O-Formant sells into (vocoders, vocal effects, AI voice tools and formant filters, with prices as of 2026-04) is in the [O-Formant market snapshot](O-Formant-market-research.md).
+
 ### 12.1 Vocaloid (Yamaha)
 
 **Technique**: Frequency-domain concatenative synthesis. Breaks words into diphone sequences, selects samples from a singer library, concatenates in spectral domain.
