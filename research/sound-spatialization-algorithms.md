@@ -114,9 +114,11 @@ R_out = M - (S * width_factor)
 Where `width_factor`:
 - 0.0 = mono
 - 1.0 = original stereo width
-- >1.0 = widened (caution: mono compatibility degrades)
+- >1.0 = widened; the mono fold-down (L_out + R_out)/2 is M at every width, so what grows is the stereo-vs-mono level gap: more of the stereo playback's energy sits in S and is missing from the fold-down ([mid-side-processing](mid-side-processing.md))
 
 **Complexity:** Simple | **CPU Cost:** Negligible (addition/subtraction per sample)
+
+The suite's built width stages, the two matched gain laws (0.5 then 1, as above, and 1/√2 both ways) with their round-trip levels, and the allpass decorrelator that mono instrument voices are widened through, whose fold-down notches at 800 Hz, are recorded in [mid-side-processing](mid-side-processing.md).
 
 #### Haas Effect (Precedence Effect)
 
