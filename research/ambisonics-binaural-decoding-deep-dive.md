@@ -770,7 +770,7 @@ The 16-to-2 channel topology of ambisonics-to-binaural decoding does not map cle
 
 ```cpp
 // JUCE FFT usage for manual UPOLS
-const int fftSize = juce::nextPowerOfTwo (2 * juce::jmax (1, blockSize));  // 512 for B = 256, 1024 for B = 300 or 480; 2 for a 0 block
+const int fftSize = juce::nextPowerOfTwo (2 * juce::jmax (1, blockSize));  // 512 for B = 256, 1024 for B = 300 or 480; assumes blockSize >= 1 (§6.3 treats a non-positive block as unprepared)
 juce::dsp::FFT fft(/* order = */ juce::findHighestSetBit ((juce::uint32) fftSize));  // exact for a power of two
 
 // fftBuffer holds 2 * fft.getSize() floats; the 2B input samples are zero-padded up to getSize()
@@ -789,7 +789,7 @@ Corrected 2026-11-18: the comments said the real input goes in interleaved with 
 
 Corrected 2026-11-19: the order was rounded from log2 of 2 * blockSize, which for a 300-sample block gives order 9, a 512-point FFT for 600 samples. The size is now the next power of two at or above 2 * blockSize and the order its exact log2. Compiled against JUCE 8.0.15 and run for block sizes 64, 128, 256, 300, 480, 512 and 1024: `getSize()` is 128, 256, 512, 1024, 1024, 1024 and 2048, never below 2 * blockSize.
 
-Corrected 2026-11-19: the block size is clamped to at least 1, so a 0 block gives a 2-point FFT instead of size 0 and an undefined order. Compiled against JUCE 8.0.15 and run: `getSize()` is 2 at block size 0, and the sizes above are unchanged.
+Corrected 2026-11-19: the block size is clamped to at least 1, so a 0 block gives a 2-point FFT instead of size 0 and an undefined order. Compiled against JUCE 8.0.15 and run: `getSize()` is 2 at block size 0, and the sizes above are unchanged. Corrected 2026-11-22: the `jmax` clamps only the FFT-size expression, not `blockSize` itself, and a 2-point FFT is not the handling for a 0 block: the sketch assumes `blockSize >= 1`, and §6.3 leaves the decoder unprepared for a block size of 0 or below.
 
 ---
 
