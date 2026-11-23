@@ -5,7 +5,7 @@ Research Document Freshness Verification Utility
 Checks and optionally updates last_verified and juce_version fields in research
 document frontmatter. Supports two modes:
 
-  --check          List stale documents (last_verified > 90 days)
+  --check          List stale documents (last_verified > 180 days)
   file [file ...]  Stamp specific files you actually verified
 
 The JUCE version stamped into juce_version is the repo pin in
@@ -41,7 +41,7 @@ sys.path.insert(0, str(SCRIPT_DIR.resolve()))
 import research_frontmatter  # noqa: E402
 
 # Freshness thresholds
-STALENESS_THRESHOLD_DAYS = 90
+STALENESS_THRESHOLD_DAYS = 180  # the lint's age-stale threshold and the README (D-10; 27 IN-05)
 
 # JUCE pin source (repo-relative; also used in messages)
 JUCE_PIN_REL = ".github/juce-version.txt"
@@ -309,7 +309,7 @@ def main():
 
     parser.add_argument(
         "--check", action="store_true",
-        help="List stale documents (last_verified > 90 days)"
+        help="List stale documents (last_verified > 180 days)"
     )
     # Kept so old callers get a clear refusal. Outside any mutually exclusive
     # group, so no flag combination turns it into an argparse usage error.

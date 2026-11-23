@@ -43,8 +43,10 @@ in the rule's `skip_status` (an absent status reads as current):
                   is unresolved
     age           last_verified (a YAML date or a YYYY-MM-DD string) is more
                   than the rule's params.max_age_days whole calendar days
-                  before the run date; skipped when last_verified is absent or
-                  unparseable (never-verified owns those)
+                  before the run date, or after it (a future date is reported
+                  with params.future_message, 27 IN-04); skipped when
+                  last_verified is absent or unparseable (never-verified owns
+                  those)
     never-verified  one finding (never two) when the frontmatter is absent or
                   invalid, last_verified is absent or unparseable, or
                   juce_version is absent
@@ -366,6 +368,8 @@ def _validate_rule(raw, index):
                 if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
                     raise ConfigError(f"{where}: check age needs params.max_age_days, "
                                       f"a non-negative integer (got {limit!r})")
+                if not isinstance(params.get("future_message"), str) or not params["future_message"]:
+                    raise ConfigError(f"{where}: check age needs params.future_message, a non-empty string")
             rule["params"] = dict(params)
     for field in ("skip_status", "params"):
         if kind != "staleness" and raw.get(field) is not None:
@@ -636,8 +640,6 @@ def load_pins(registry, root):
 def read_juce_pin(root):
     """The JUCE pin in <root>/.github/juce-version.txt (stripped, MAJOR.MINOR.PATCH),
     else None: a missing, unreadable or malformed pin file skips juce-version-stale."""
-    if root is None:
-        return None
     try:
         pin = (Path(root) / JUCE_PIN_REL).read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError):
@@ -873,7 +875,7 @@ def _caveated(doc, lineno, rule):
     return False
 
 
-def run_pattern(doc, rule, ctx=None):
+def run_pattern(doc, rule):
     """Findings of one pattern rule. A caveated hit is downgraded, never dropped."""
     found = []
     for lineno, text in doc.body():
@@ -1135,9 +1137,13 @@ def check_age(doc, rule, ctx, registry):
         return []
     days = (ctx.today - verified).days
     limit = rule["params"]["max_age_days"]
+    line = _frontmatter_line(doc, "last_verified")
+    if days < 0:  # 27 IN-04: a future stamp would otherwise read fresh forever
+        future = dict(rule, message=rule["params"]["future_message"])
+        return [_citation_finding(doc, line, future, date=verified.isoformat(), days=-days)]
     if days <= limit:
         return []
-    return [_citation_finding(doc, _frontmatter_line(doc, "last_verified"), rule,
+    return [_citation_finding(doc, line, rule,
                               date=verified.isoformat(), days=days, max_age_days=limit)]
 
 
@@ -1251,9 +1257,8 @@ CITATION_RUNNERS = {
 }
 
 
-def lint_doc(doc, registry, active, ctx=None):
+def lint_doc(doc, registry, active, ctx):
     """Return (findings, suppressed) for one doc over the active rules."""
-    ctx = ctx or LintContext()
     classify_suppressions(doc, registry)
     classify_forms(doc, registry)
     raw = []
@@ -1532,7 +1537,7 @@ def main(argv=None):
         if args.list_anchors:
             return list_anchors(registry)
         active = registry["rules"]
-        if args.only:
+        if args.only is not None:  # 27 IN-03: --only "" is a usage error, not every rule
             wanted = [i.strip() for i in args.only.split(",") if i.strip()]
             known = {r["id"] for r in active}
             unknown = [i for i in wanted if i not in known]

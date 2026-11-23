@@ -1148,7 +1148,11 @@ rules:
     check: age
     severity: warn
     skip_status: [historical, snapshot, superseded]
-    params: {max_age_days: 180}
+    # future_message: a last_verified after the run date (a typo such as
+    # 2062-11-17) is reported, not read as fresh forever (27 IN-04, 33-15)
+    params:
+      max_age_days: 180
+      future_message: "last_verified {date} is {days} days after the run date; fix the stamp and restamp with verify-freshness.py"
     message: "last_verified {date} is {days} days old (threshold {max_age_days}); re-verify and restamp with verify-freshness.py"
     samples:
       bad:
@@ -1172,6 +1176,16 @@ rules:
 
             # Quoted old stamp
           context: {today: 2026-11-17, juce_pin: 8.0.15}
+        # 27 IN-04: a future stamp (typo) is reported, never fresh
+        - text: |
+            ---
+            title: "Future stamp"
+            last_verified: 2062-11-17
+            juce_version: "8.0.15"
+            ---
+
+            # Future stamp
+          context: {today: 2026-11-17, juce_pin: 8.0.15}
       good:
         # exactly 180 days: at the threshold, not past it
         - text: |
@@ -1183,6 +1197,16 @@ rules:
 
             # Stamp at the threshold
           context: {today: 2026-06-30, juce_pin: 8.0.15}
+        # stamped on the run date: 0 days, fresh
+        - text: |
+            ---
+            title: "Stamped today"
+            last_verified: 2026-11-17
+            juce_version: "8.0.15"
+            ---
+
+            # Stamped today
+          context: {today: 2026-11-17, juce_pin: 8.0.15}
         # a snapshot records a moment; its age is not drift
         - text: |
             ---
