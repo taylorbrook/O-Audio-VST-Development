@@ -907,6 +907,8 @@ For tongued articulation (new note attack):
 
 As of 2026-11-18 this is the pre-build recommendation, not a description of what shipped: O-Wind 1.22.2 keeps the Verge jet-drive with `tanh` saturation, but its bore uses Thiran-interpolated delay lines with no tone-hole junctions (the `toneHoleToggle` parameter is a no-op), every voice runs at 2x oversampling, and it has 8 voices and eight instrument models (`plugins/O-Wind/Source/DSP/InstrumentPresets.h`, grep `allPresets`).
 
+What O-Wind shipped, component by component, is recorded in the [O-Wind As Built](flute-waveguide-juce8-implementation.md#as-built).
+
 Based on this research, the recommended architecture for the O-Wind plugin:
 
 **Excitation**: Jet-drive model (Verge/de la Cuadra formulation) with:
