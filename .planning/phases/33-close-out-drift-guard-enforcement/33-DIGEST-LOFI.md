@@ -11,6 +11,9 @@ Every fact below was read with `git show 762c74d40376:<path>`. No working-tree f
 | O-Bitrot version (CMake at PIN) | 1.17.3 | `plugins/O-Bitrot/CMakeLists.txt` (grep `VERSION 1.17.3`) | measured as built |
 | O-Bitrot CHANGELOG head | `## [1.17.3] — 2026-10-19` (agrees with CMake) | `plugins/O-Bitrot/CHANGELOG.md` (grep `## [1.17.3]`) | measured as built |
 | O-Bitrot newest `O-Bitrot-v*` tag | `O-Bitrot-v1.17.1` (ancestor of the PIN). Published 1.17.1; 1.17.2 and 1.17.3 are installed, not published | `git tag -l 'O-Bitrot-v*'` (tags: v1.13.0, v1.16.0, v1.17.1) | measured as built |
+| O-Emulator version (CMake at PIN) | 1.5.1 | `plugins/O-Emulator/CMakeLists.txt` (grep `VERSION 1.5.1`) | measured as built |
+| O-Emulator CHANGELOG head | `## [1.5.1] - 2026-10-19` (agrees with CMake) | `plugins/O-Emulator/CHANGELOG.md` (grep `## [1.5.1] - 2026-10-19`) | measured as built |
+| O-Emulator newest `O-Emulator-v*` tag | None. Only the legacy version-first tag `v1.0.1-O-Emulator` exists, which the release CI glob never built. O-Emulator 1.5.1 is installed, not published | `git tag -l 'O-Emulator-v*'` (empty); `git tag -l '*Emulator*'` | measured as built |
 
 ## Bit-depth and sample-rate reduction
 
@@ -101,7 +104,62 @@ Chain order at the PIN (wet path, per sample): transport render, artifact bus an
 
 ## Retro console emulation
 
-O-Emulator rows are added by 33-03 Task 2.
+Shipped skeleton (one engine, five pipeline configurations), run inside fixed 32-sample host chunks: AA lowpass (crush-openable), Lagrange decimation to the console rate (age-drifted), drive and int16-rail clip, codec round trip, reverb send, upsample (Gaussian or zero-order hold), reverb return, output stage (LP with age dulling, clip), DC blocker, then the 30 ms console crossfader, then the age bed (noise and hum) at engine level, then the dry/wet mixer.
+
+| Fact | Value | Where | Kind |
+|---|---|---|---|
+| Pipeline order | AA, downsample, drive/clip, codec, reverb send, upsample, return, output stage, DC blocker, micro-fade; crossfader and age bed after | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `AA (crush-openable) -> downsample (age-drifted) -> drive/clip`) | measured as built |
+| Console table | SNES 32000 Hz, LP 10 kHz, BRR, soft clip, Gaussian; PS1 22050 Hz, 12 kHz, SPU-ADPCM, hard, Gaussian; NES 33144 Hz, 14 kHz, DPCM, hard, ZOH; Game Boy 16384 Hz, 8 kHz, 4-bit wave, crunchy, ZOH; Genesis 26320 Hz, 12 kHz, 8-bit DAC, hard, ZOH | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `static constexpr ConsoleSpec kConsoleSpecs[5] = {`) | measured as built |
+| SNES row | 32000 Hz, LP 10 kHz, block delay 16, soft clip, Gaussian | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `{ 32000.0, 10000.0f, BrrCodec::kBlockLen,`) | measured as built |
+| Game Boy row | 16384 Hz, LP 8 kHz, no codec block, crunchy clip, ZOH | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `{ 16384.0,  8000.0f, 0,`) | measured as built |
+| ADPCM skeleton | One closed-loop brute-force block encoder templated on block length and filter count: SNES BRR `<16, 4>`, PS1 SPU-ADPCM `<28, 5>`; coefficients in /64 fixed point | `plugins/O-Emulator/Source/dsp/AdpcmEncoder.h` (grep `template <int BlockLen, int NumFilters>`) | measured as built |
+| ADPCM search | Every (shift x filter) candidate decoded against the DECODED predictor history (closed loop); minimum summed squared error wins; shifts floor..12 | `plugins/O-Emulator/Source/dsp/AdpcmEncoder.h` (grep `int cp1 = p1, cp2 = p2;        // candidate starts from DECODED history`) | measured as built |
+| ADPCM quantizer | Residual quantized at 2^shift, round half away from zero, clamped to the signed 4-bit nibble [-8, 7]; decoded sample saturated to int16 | `plugins/O-Emulator/Source/dsp/AdpcmEncoder.h` (grep `return juce::jlimit (-8, 7, q);`) | measured as built |
+| ADPCM predictor | `pred = floor((p1*f0 + p2*f1) / 64)` (arithmetic right shift written portably) | `plugins/O-Emulator/Source/dsp/AdpcmEncoder.h` (grep `return v >= 0 ? (v >> 6) : -((-v + 63) >> 6);`) | measured as built |
+| ADPCM sample format | float [-1, 1] to int16 via `lrint(x * 32768)`, clamped; decoded int16 / 32768 back to float | `plugins/O-Emulator/Source/dsp/AdpcmEncoder.h` (grep `(int) std::lrint (x * 32768.0f));`) | measured as built |
+| ADPCM latency | Constant BlockLen console samples: the decoded block plays while the next accumulates | `plugins/O-Emulator/Source/dsp/AdpcmEncoder.h` (grep `out[n] = roundtrip(in[n - BlockLen]) always`) | measured as built |
+| BRR block | 16 samples per block, 4 filters, shifts 0-12 | `plugins/O-Emulator/Source/dsp/BrrCodec.h` (grep `static constexpr int kBlockLen = 16;`) | measured as built |
+| BRR filters | F0 (0, 0); F1 (60, 0) = 15/16; F2 (122, -60) = 61/32, -15/16; F3 (115, -52) = 115/64, -13/16, all /64 | `plugins/O-Emulator/Source/dsp/BrrCodec.cpp` (grep `F2: s = n + p1·61/32 − p2·15/16    -> (122, −60)`) | measured as built |
+| BRR block delay | 16 / 32000 Hz = 0.5 ms console-domain | `plugins/O-Emulator/Source/dsp/BrrCodec.h` (grep `Presents a constant 16-console-sample delay.`) | derived |
+| SPU-ADPCM block | 28 samples per block, 5 filters, shifts 0-12 | `plugins/O-Emulator/Source/dsp/SpuAdpcmCodec.h` (grep `static constexpr int kBlockLen = 28;`) | measured as built |
+| SPU-ADPCM filters | (0, 0), (60, 0), (115, -52), (98, -55), (122, -60), /64 (psx-spx) | `plugins/O-Emulator/Source/dsp/SpuAdpcmCodec.cpp` (grep `{  98, -55 },`) | measured as built |
+| SPU-ADPCM block delay | 28 / 22050 Hz = 1.27 ms; this is the worst-case codec term in the latency formula | `plugins/O-Emulator/Source/dsp/SpuAdpcmCodec.h` (grep `28-console-sample delay, exactly the figure the worst-case latency`) | derived |
+| NES DPCM | 1-bit delta stream into a 7-bit counter: `bit = target > counter`, counter +/-2, clamp 0-126; encoder and decoder are the same state machine; output `counter/64 - 1` | `plugins/O-Emulator/Source/dsp/DpcmCodec.h` (grep `counter += (target > counter) ? 2 : -2;`) | measured as built |
+| DPCM rate table | 16 NTSC timer rates, 4181.7 to 33143.9 Hz (NESdev); stepped by a fractional accumulator inside the fixed 33144 Hz domain, counter held between ticks | `plugins/O-Emulator/Source/dsp/DpcmCodec.h` (grep `static constexpr double kNtscRatesHz[16] = {`) | measured as built |
+| DPCM start | Counter starts at midpoint 64 (hardware resets to 0; documented deviation to avoid a thump on every engine reset); residual DC removed by the 10 Hz blocker | `plugins/O-Emulator/Source/dsp/DpcmCodec.h` (grep `counter = 64;   // midpoint start`) | measured as built |
+| Game Boy wave quantizer | 4-bit mid-tread over +/-1 (`q = lrint(x * (half - 0.5))`), plus a fixed per-level DAC error table within +/-0.5 LSB; stateless; ZOH lives in the resampler | `plugins/O-Emulator/Source/dsp/WaveQuantizer.h` (grep `static constexpr float kDacErrorLsb[16] = {`) | measured as built |
+| GB level count | 16 levels below crush 70 %, 8 below 90 %, 4 at 90 % and above | `plugins/O-Emulator/Source/dsp/CrushCurve.h` (grep `return c < 70.0f ? 16 : (c < 90.0f ? 8 : 4);`) | measured as built |
+| Genesis 8-bit DAC | `q = clamp(lrint(x * 127.5), -128, 127)`, out `q / 127.5`, zero-order hold between updates | `plugins/O-Emulator/Source/dsp/GenesisDac.h` (grep `int q = juce::jlimit (-128, 127, (int) std::lrint (x * 127.5f));`) | measured as built |
+| Genesis ladder effect | Built: `q >= 0 ? q + 1 : q` doubles the -1 to 0 gap (from the published Nuked-OPN2 description, no code ported); output may reach 128/127.5 = 1.004 and the output stage clips | `plugins/O-Emulator/Source/dsp/GenesisDac.h` (grep `q = q >= 0 ? q + 1 : q;   // ladder`) | measured as built |
+| Genesis update rate | Crush lowers the DAC update rate linearly: `26320 - crush * 183.20` Hz, 8000 Hz at 100 % | `plugins/O-Emulator/Source/dsp/CrushCurve.h` (grep `return 26320.0 - c * 183.20;   // 100 % -> 8000 Hz`) | measured as built |
+| Downsample AA | 8th-order Butterworth (4 cascaded biquads, Q 0.50980 / 0.60134 / 0.89998 / 2.56292) at 0.45 x console rate, capped below 0.45 x host rate | `plugins/O-Emulator/Source/dsp/ConsoleResampler.h` (grep `kButterworthQ8[4] { 0.50980f, 0.60134f, 0.89998f, 2.56292f };`) | measured as built |
+| Downsample interpolator | `juce::Interpolators::Lagrange` per channel; FIFO advanced by the interpolator's returned consumed count, with one cleared guard sample | `plugins/O-Emulator/Source/dsp/ConsoleResampler.h` (grep `juce::Interpolators::Lagrange lagrange[2];`) | measured as built |
+| Upsample modes | Gaussian (SNES, PS1) or zero-order hold (NES, GB, Genesis); running-double phase, never reset per block | `plugins/O-Emulator/Source/dsp/ConsoleResampler.h` (grep `enum class UpsampleMode { gaussian, zoh };`) | measured as built |
+| Gaussian kernel | 4 taps: `g[255-i]*s[n-3] + g[511-i]*s[n-2] + g[256+i]*s[n-1] + g[i]*s[n]`, `i` = top 8 bits of the fractional phase; effective delay ~2 console samples | `plugins/O-Emulator/Source/dsp/GaussianInterpolator.h` (grep `g[(size_t) (511 - i)] * h2`) | measured as built |
+| Gaussian table | 512 entries GENERATED from a closed-form fit: `g[k] = round(1305 * exp(-1.268 * d^2)) / 2048`, `d = 2 - k/256`; calibrated to the ROM maximum 1305 and a four-tap DC sum of 2048 | `plugins/O-Emulator/Source/dsp/GaussianInterpolator.h` (grep `const double rom = std::round (1305.0 * std::exp (-1.268 * d * d));`) | measured as built |
+| Gaussian peak tap | 1305 / 2048 = 0.637 | `plugins/O-Emulator/Source/dsp/GaussianInterpolator.h` (grep `g[511] = 1305 (0x519, the ROM maximum)`) | derived |
+| Fixed-chunk feeder | Console engine sees only fixed 32-host-sample chunks keyed to an absolute uint64 counter reset only in prepare; write-then-consume; feeder latency exactly 32 samples | `plugins/O-Emulator/Source/dsp/FixedChunkFeeder.h` (grep `static constexpr int kChunk = 32;`) | measured as built |
+| SPU reverb structure | psx-spx register topology at a fixed 22050 Hz tick: input x vLIN/vRIN, same-side and cross reflections with vWALL feedback through a vIIR one-pole, 4 comb taps summed, 2 series all-passes, one circular work buffer | `plugins/O-Emulator/Source/dsp/SpuReverb.h` (grep `static constexpr double kRate = 22050.0;`) | measured as built |
+| SPU reverb preset | Self-derived "Hall" values, not a verbatim PsyQ table: reflections 16-54 ms, wall loops 65-77 ms, vIIR = vWALL = 0.55, APF gains 0.60 / 0.50; RT60 ~0.9 s | `plugins/O-Emulator/Source/dsp/SpuReverb.cpp` (grep `constexpr float kVWALL  = 0.55f;`) | measured as built |
+| SPU reverb stability | Recursion `y = vIIR*in + vIIR*vWALL*y[n-D] + (1-vIIR)*y[n-1]`, and 0.45 + 0.3025 < 1; isfinite guard clears the buffer only, keeps coefficients | `plugins/O-Emulator/Source/dsp/SpuReverb.h` (grep `= 0.45 + 0.3025 < 1`) | measured as built |
+| SPU reverb buffer | 32768 floats, ~1.49 s at 22.05 kHz | `plugins/O-Emulator/Source/dsp/SpuReverb.h` (grep `static constexpr int kBufSize = 32768;`) | measured as built |
+| Reverb send and return | Console domain to 22050 Hz by a linear decimator; 22050 Hz to host by a linear upsampler with a primed alignment ring; reverb persists across console switches | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `step = consoleRate / SpuReverb::kRate;`) | measured as built |
+| Output stage | Host rate, post-upsample: one-pole TPT LP at the console corner, then clip (soft = tanh, hard = clamp to +/-1, crunchy = `1.5y - 0.5y^3` clamped), then a 10 Hz one-pole high-pass DC blocker last | `plugins/O-Emulator/Source/dsp/OutputStage.h` (grep `return juce::jlimit (-1.0f, 1.0f, 1.5f * y - 0.5f * y * y * y);`) | measured as built |
+| DC blocker | 10 Hz first-order TPT high-pass, last before the mixer | `plugins/O-Emulator/Source/dsp/OutputStage.h` (grep `dc.setCutoffFrequency (10.0f);`) | measured as built |
+| Age noise bed | White into a one-pole LP at 6 kHz, -78 dB just past age 5 % to -48 dB at 100 %, off at or below 5 %; white input scaled so the level matches the 48 kHz reference at any rate | `plugins/O-Emulator/Source/dsp/AgeModel.h` (grep `const float db = -78.0f + (agePct - 5.0f) * (30.0f / 95.0f);`) | measured as built |
+| Age hum | 60/120/180 Hz partials at 1 / 0.5 / 0.25, common to both channels, -80 dB to -54 dB across age | `plugins/O-Emulator/Source/dsp/AgeModel.h` (grep `const float humDb = -80.0f + juce::jlimit (0.0f, 100.0f, agePct) * 0.26f;`) | measured as built |
+| Age program dependence | Bed gains multiplied by chunk-rate envelope scales `min(1, max(0, 4*env - 0.004))` (5 ms attack, 150 ms hiss / 400 ms hum release), so digital silence stays silent | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `min(1, max(0, 4·env − 0.004))`) | measured as built |
+| Age dulling | Output LP corner x 2^(-2*age/100): x1.0 at age 0 to x0.25 at 100 (two octaves), per chunk | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `output LP corner × 2^(−2·age/100)`) | measured as built |
+| Age drift | Offset-domain random walk (~1.2 Hz decorrelation, own RNG), tanh-bounded into a target up to 0.85 x the active rail x age, tracked by a 2.5 Hz servo; per-chunk offset change capped at +/-15 cents (0.0087); ~4-12 cents audible at age 100; exactly 1.0 at age 0 | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `static constexpr double kMaxDriftFrac = 0.0087;`) | measured as built |
+| Drift cap check | 2^(15/1200) - 1 = 0.00870 | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `±15-cent cap on the per-chunk read-rate deviation`) | derived |
+| Crush drive | All consoles: linear 0 to +12 dB into the codec domain (`0.12 * crush`), then clamp to +/-1 (int16 rails) | `plugins/O-Emulator/Source/dsp/CrushCurve.h` (grep `return 0.12f * juce::jlimit (0.0f, 100.0f, crushPct);`) | measured as built |
+| Crush SNES/PS1 | Shift floor 0 up to crush 50 %, then `round((crush - 50) * 0.16)`, 8 at 100 %; PS1 delegates to the SNES row; the codec round trip runs even at crush 0 | `plugins/O-Emulator/Source/dsp/CrushCurve.h` (grep `return (int) std::lround ((double) (c - 50.0f) * 0.16);`) | measured as built |
+| Crush NES | Timer index `15 - round(crush * 0.15)`: 33.1 kHz at 0 % to 4.2 kHz at 100 % | `plugins/O-Emulator/Source/dsp/CrushCurve.h` (grep `return 15 - (int) std::lround ((double) c * 0.15);`) | measured as built |
+| Crush AA-open | From crush 80 %: 5 precomputed AA sets, cutoff x 1.0 / 1.6 / 2.5 / 4.0 / 6.0 at 80/85/90/95 % steps, each capped at 0.47 x host rate | `plugins/O-Emulator/Source/dsp/ConsoleResampler.h` (grep `kAaOpenMult[kNumAaSets] { 1.0, 1.6, 2.5, 4.0, 6.0 };`) | measured as built |
+| Integer-step micro-fade | Shift floor, NES index, GB levels and AA set change only at the trough of a 5 ms linear V-dip; requests mid-fade are latched | `plugins/O-Emulator/Source/dsp/ConsoleEngine.cpp` (grep `fadeChunks = (int) std::lround (0.005 * hostRate / (double) FixedChunkFeeder::kChunk);`) | measured as built |
+| Micro-fade at 48 kHz | round(0.005 * 48000 / 32) = round(7.5) = 8 chunks = 256 samples | `plugins/O-Emulator/Source/dsp/ConsoleEngine.cpp` (grep `0.005 * hostRate`) | derived |
+| Console-switch crossfade | 30 ms equal-power (sin/cos, g^2 sum 1), per-sample gains; only two pipelines render during a fade; first chunk switches instantly | `plugins/O-Emulator/Source/dsp/ConsoleCrossfader.h` (grep `fadeTotal = juce::jmax (1, (int) std::lround (0.030 * hostRate));`) | measured as built |
+| Crossfade at 48 kHz | 0.030 * 48000 = 1440 samples | `plugins/O-Emulator/Source/dsp/ConsoleCrossfader.h` (grep `30 ms EQUAL-POWER crossfade`) | derived |
 
 ## Determinism and RT notes
 
@@ -115,6 +173,17 @@ O-Emulator rows are added by 33-03 Task 2.
 | Latency in samples | 44.1 kHz: ceil(882.0) = 882; 48 kHz: 960; 96 kHz: 1920 | `plugins/O-Bitrot/Source/PluginProcessor.cpp` (grep `setLatencySamples(compLatencySamples);`) | derived |
 | Latency owner | CodecStage owns all of it: disabled = plain stereo delay ring; mu-law = its own mono ring; GSM = the 160-slot frame chain replaces the delay (+/- one grid period, ~0.125 ms) | `plugins/O-Bitrot/Source/dsp/CodecStage.h` (grep `CodecStage owns ALL of the plugin's`) | measured as built |
 | Allocation | Ring, packet history (2 x 20 ms per channel), delay rings and `gsm_create` allocate in prepare only; `ouaricon_gsm_reset` gives an alloc-free codec reset | `plugins/O-Bitrot/Source/dsp/CodecStage.h` (grep `extern "C" void ouaricon_gsm_reset (gsm);`) | measured as built |
+| O-Bitrot dry/wet mixer | Constructed with its maximum wet latency (8192) so `setWetLatency` takes effect; hub anchor `rt-drywet-default-ctor` | `plugins/O-Bitrot/Source/PluginProcessor.h` (grep `juce::dsp::DryWetMixer<float> dryWetMixer { kMaxWetLatencySamples };`) | measured as built |
+| O-Bitrot codec filters | ArrayCoefficients computed in prepare (fixed cutoffs), never `Coefficients::make*` on the audio thread; hub anchor `rt-coeffs-make-rt` | `plugins/O-Bitrot/Source/dsp/CodecStage.h` (grep `using AC = juce::dsp::IIR::ArrayCoefficients<float>;`) | measured as built |
+| O-Emulator reported latency | Constant worst case across all five consoles: `16 (AA budget) + 32 (chunk) + ceil(28*fs/22050) + ceil(3*fs/22050) + ceil(24*fs/48000)`; the processor calls `setLatencySamples` with it in prepareToPlay; hub anchor `rt-latency-override` | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `const int codecWorst = (int) std::ceil (28.0 * hostRate / 22050.0);`) | measured as built |
+| O-Emulator latency in samples | 44.1 kHz: 16 + 32 + 56 + 6 + 23 = 133; 48 kHz: 16 + 32 + 61 + 7 + 24 = 140; 96 kHz: 16 + 32 + 122 + 14 + 48 = 232 | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `return aaGroupDelayBudget + FixedChunkFeeder::getLatencySamples()`) | derived |
+| Helper latency figures | `FixedChunkFeeder::getLatencySamples()` and `ConsoleEngine::computeLatencySamples()` are static helpers that RETURN a figure; only the processor reports it (`setLatencySamples` then `setWetLatency`). This is the 28 IN-01 case: a non-processor class declares its own `getLatencySamples()` helper. Hub anchors `rt-latency-override`, `rt-setlatency-outside-processor` | `plugins/O-Emulator/Source/dsp/FixedChunkFeeder.h` (grep `static constexpr int getLatencySamples() noexcept { return kChunk; }`) | measured as built |
+| O-Emulator latency call site | `totalLatencySamples = computeLatencySamples(sampleRate)`, jassert against the mixer max (1024), `setLatencySamples`, then `setWetLatency` after the mixer prepare | `plugins/O-Emulator/Source/PluginProcessor.cpp` (grep `totalLatencySamples = oemu::ConsoleEngine::computeLatencySamples(sampleRate);`) | measured as built |
+| O-Emulator dry/wet mixer | Constructed with max wet latency 1024; hub anchor `rt-drywet-default-ctor` | `plugins/O-Emulator/Source/PluginProcessor.h` (grep `juce::dsp::DryWetMixer<float> dryWetMixer { kMaxWetLatencySamples };`) | measured as built |
+| O-Emulator AA coefficients | ArrayCoefficients built in prepare into 5 permanently owned Ptr sets; the audio thread only swaps Ptrs (no allocation, no free); hub anchor `rt-coeffs-make-rt` | `plugins/O-Emulator/Source/dsp/ConsoleResampler.cpp` (grep `aaSets[k][s] = new juce::dsp::IIR::Coefficients<float> (c[0], c[1], c[2],`) | measured as built |
+| O-Emulator Gaussian table init | Magic-static table touched in prepare so its first build never runs on the audio thread | `plugins/O-Emulator/Source/dsp/ConsoleResampler.cpp` (grep `GaussianInterpolator::warmTable();`) | measured as built |
+| O-Emulator RNG | One xorshift32 stream per purpose (noise L, noise R, drift), fixed seeds, consumed unconditionally every sample or chunk; no user seed parameter | `plugins/O-Emulator/Source/dsp/AgeModel.h` (grep `noiseStateL = 0x9E3779B9u;`) | measured as built |
+| O-Emulator control grid | All control updates happen once per fixed 32-sample chunk, so renders are identical at any host block size | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `Control updates happen ONCE PER FIXED CHUNK`) | measured as built |
 
 ## Design vs shipped
 
@@ -135,6 +204,22 @@ O-Bitrot: ARCHITECTURE.md claims the shipped source contradicts or never built.
 | Tracking anti-alias pre/post filters around the crusher as a v1.1 extension | Never built: CrushStage at 1.17.3 has no filter | `plugins/O-Bitrot/Source/dsp/CrushStage.h` (grep `class CrushStage`) | design-only |
 | Tape family = bends and stops only; one stochastic stream set of 8 | Adds wow/flutter bed, tape dropout, media-noise beds, codec AGC, codec frame loss, Rot family; 14 streams | `plugins/O-Bitrot/Source/dsp/RngBank.h` (grep `Fourteen named juce::Random streams`) | design-only |
 
+O-Emulator: ARCHITECTURE.md claims the shipped source contradicts or never built.
+
+| ARCHITECTURE claim | Shipped at PIN | Where | Kind |
+|---|---|---|---|
+| Gaussian upsampler uses the published 512-entry S-DSP ROM table, entered from spec | Table generated from a closed-form Gaussian fit calibrated to two ROM anchors; flagged as a deliberate approximation, replaceable data-only | `plugins/O-Emulator/Source/dsp/GaussianInterpolator.h` (grep `Deliberate approximation`) | design-only |
+| SPU reverb ships the PsyQ "Hall" register table from psx-spx | Topology verbatim, register values self-derived ("spec-shaped"), not a PsyQ transcription | `plugins/O-Emulator/Source/dsp/SpuReverb.h` (grep `self-derived, named, spec-shaped set`) | design-only |
+| BRR 9-byte blocks (header + nibbles); SPU-ADPCM 16-byte blocks | No byte packing or header byte: the round trip stays in the integer domain (nibble, shift, filter chosen per block) | `plugins/O-Emulator/Source/dsp/AdpcmEncoder.h` (grep `void encodeBlock() noexcept`) | design-only |
+| SNES/PS1 crush biases the encoder toward well-tracking filter modes at low crush | Not built: crush only raises the shift floor (0 up to 50 %, 8 at 100 %); every filter is always searched | `plugins/O-Emulator/Source/dsp/CrushCurve.h` (grep `static int snesShiftFloor (float crushPct) noexcept`) | design-only |
+| Age dulling scales the LP corner 1.0 to 0.45 | x 2^(-2*age/100), 1.0 to 0.25 (v1.0.1: the linear map was near-inaudible below age 60) | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `The v1.0.0 map (×(1 − 0.55·age/100))`) | design-only |
+| Drift: ~0.3 Hz random-walk LFO of +/-15 cents on the resample ratio | Offset-domain walk with a 2.5 Hz servo; the v1.0.0 rate-domain walk railed within ~100 ms and was inaudible | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `The v1.0.0 rate-domain walk needed`) | design-only |
+| Age bed added before the DC blocker, per pipeline | Injected once at engine level after the crossfader (documented deviation) | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `DEVIATION from ARCHITECTURE's`) | design-only |
+| Age bed is a fixed level per age | Program-dependent since v1.0.1 (envelope scales; silence stays silent) | `plugins/O-Emulator/Source/dsp/AgeModel.h` (grep `the bed is PROGRAM-DEPENDENT`) | design-only |
+| Latency total ~100-130 samples at 48 kHz | 140 at 48 kHz: the v1.0.1 drift-headroom term adds 24 | `plugins/O-Emulator/Source/dsp/ConsoleEngine.h` (grep `const int driftHeadroom = (int) std::ceil (24.0 * hostRate / 48000.0);`) | design-only |
+| AA-open interpolates cutoffs | 5 stepped precomputed sets switched at a 5 ms micro-fade trough | `plugins/O-Emulator/Source/dsp/ConsoleResampler.h` (grep `static constexpr int kNumAaSets = 5;`) | design-only |
+| NES DPCM counter (hardware) resets to 0 | Starts at 64 (documented deviation; not an ARCHITECTURE claim, recorded for the doc's hardware notes) | `plugins/O-Emulator/Source/dsp/DpcmCodec.h` (grep `documented deviation: hardware $4011`) | design-only |
+
 ## Theory already in the corpus
 
 The PD-2 doc links these headings of `research/glitch-effects/degradation-dsp-deep-dive.md` (read at the PIN) instead of restating them (31 D-14):
@@ -145,6 +230,12 @@ The PD-2 doc links these headings of `research/glitch-effects/degradation-dsp-de
 - `## 4. Vinyl/CD Skip and Broken Media`: `### 4.1 Why they sound different`, `### 4.2 RSBrokenMedia architecture (the portable pattern)`
 - `## 5. Reference implementations`
 
+The corpus has no console-emulation theory: `git grep -i` for BRR and DPCM under `research/` at the PIN finds no doc. The console sections of the PD-2 doc therefore rest on the shipped source plus the external primaries below.
+
 ## Candidate sources
 
-Filled by 33-03 Task 2 (URLs only; 33-04 fetches them).
+External primaries for the console formats, URL only. 33-04 fetches each and records `fetched <date>`, or marks it `[UNVERIFIED]` (31 D-11).
+
+- https://problemkaputt.de/fullsnes.htm (fullsnes: SNES APU DSP BRR samples and the Gaussian interpolation table)
+- https://www.nesdev.org/wiki/APU_DMC (NESdev wiki: 2A03 DMC / DPCM counter and NTSC rate table)
+- https://psx-spx.consoledev.net/soundprocessingunitspu/ (psx-spx: PS1 SPU ADPCM filters and the reverb register model)
