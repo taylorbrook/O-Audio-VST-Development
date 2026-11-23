@@ -945,7 +945,7 @@ For grain cloud binaural (efficient, scalable):
 2. **Spherical Shell Sector** (Ambitools): Azimuth/elevation/radius ranges
 3. **Boids Flocking** (Kim-Boyle): Emergent organic movement via separation/alignment/cohesion
 4. **Uniform Random** (Riedel et al.): Maximum envelopment sensation
-5. **Trajectory-based:** Pre-defined or LFO-driven spatial paths per grain stream
+5. **Trajectory-based:** Pre-defined or LFO-driven spatial paths per grain stream. See [generative spatial trajectories (as built)](generative-spatial-trajectories.md): per-block LFO paths break block-size invariance, so the shipped design evaluates paths on an absolute-sample grid and locks them to the host PPQ.
 
 #### E. Per-Grain Signal Chain (from EC2 + IEM + literature)
 
