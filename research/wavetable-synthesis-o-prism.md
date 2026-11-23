@@ -65,7 +65,7 @@ Serum organizes its factory content into four top-level folders: Analog, Digital
 
 ## 2. Procedural Wavetable Generation Algorithms
 
-The existing `WavetableGenerator` in `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/dsp/WavetableGenerator.cpp` generates Saw, Square, Triangle, and Sine via additive synthesis. The following algorithms extend this to produce the full 100+ library.
+The existing `WavetableGenerator` in `plugins/O-Prism/Source/dsp/WavetableGenerator.cpp` generates Saw, Square, Triangle, and Sine via additive synthesis. The following algorithms extend this to produce the full 100+ library.
 
 ### 2.1 PWM (Pulse Width Modulation) Tables
 
@@ -1091,7 +1091,7 @@ The editor must support real-time audio preview while the user edits. The archit
 3. **Audio thread**: Reads from current `WavetableData*` via atomic pointer swap
 4. **Preview oscillator**: Standalone `WavetableOscillator` instance playing a sustained note
 
-The atomic pointer swap pattern already used in the codebase (see `updateWavetableAssignments()` in `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/PluginProcessor.cpp` line 611) extends naturally to editor preview.
+The atomic pointer swap pattern already used in the codebase (see `updateWavetableAssignments()` in `plugins/O-Prism/Source/PluginProcessor.cpp` line 611) extends naturally to editor preview.
 
 ### 5.4 Modifier Pipeline (Post-Source Processing)
 
@@ -1229,7 +1229,7 @@ The modulation LFOs should support:
 
 ### 7.1 Mipmap Level Selection for Non-Octave Scales
 
-The current mipmap implementation in `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/dsp/WavetableOscillator.cpp` (line 94-98) calculates the mipmap level using:
+The current mipmap implementation in `plugins/O-Prism/Source/dsp/WavetableOscillator.cpp` (line 94-98) calculates the mipmap level using:
 
 ```cpp
 int WavetableOscillator::calculateMipmapLevel() const {
@@ -1386,14 +1386,14 @@ All required modules are already linked in the current O-Prism build. No additio
 
 ## Key File References
 
-- Current wavetable data structure: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/dsp/WavetableData.h`
-- Current wavetable generator: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/dsp/WavetableGenerator.h` and `.cpp`
-- Current wavetable oscillator: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/dsp/WavetableOscillator.h` and `.cpp`
-- Voice architecture: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/PrismVoice.h` and `.cpp`
-- Processor (table assignment): `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/PluginProcessor.cpp`
-- Tuning engine: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/Source/TuningEngine.h`
-- Creative brief: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/.planning/BRIEF.md`
-- Development roadmap: `/Users/taylorbrook/Dev/VST-development/plugins/O-Prism/.planning/ROADMAP.md`
+- Current wavetable data structure: `plugins/O-Prism/Source/dsp/WavetableData.h`
+- Current wavetable generator: `plugins/O-Prism/Source/dsp/WavetableGenerator.h` and `.cpp`
+- Current wavetable oscillator: `plugins/O-Prism/Source/dsp/WavetableOscillator.h` and `.cpp`
+- Voice architecture: `plugins/O-Prism/Source/PrismVoice.h` and `.cpp`
+- Processor (table assignment): `plugins/O-Prism/Source/PluginProcessor.cpp`
+- Tuning engine: `plugins/O-Prism/Source/TuningEngine.h`
+- Creative brief: `plugins/O-Prism/.planning/BRIEF.md`
+- Development roadmap: `plugins/O-Prism/.planning/ROADMAP.md`
 
 ## As Built
 
