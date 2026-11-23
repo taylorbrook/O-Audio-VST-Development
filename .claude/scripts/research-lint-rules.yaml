@@ -12,6 +12,11 @@
 #   id         D-03 slug, unique, ^[a-z0-9]+(-[a-z0-9]+)*$
 #   kind       pattern
 #   severity   error | warn | info
+#   strict     required boolean, every kind (D-05 / PD-7). true: an error or
+#              warn finding of this rule fails --strict (exit 2). false only
+#              on the freshness rules never-verified, juce-version-stale and
+#              age-stale. Missing, non-boolean, or false on an error rule is a
+#              config error (exit 1).
 #   message    finding text printed after the rule id
 #   memory     optional memory slug appended as "(memory: <slug>)"; omit when none
 #   hub        optional hub id; the rule's reserved anchor is <hub prefix><id>
@@ -364,6 +369,7 @@ rules:
   - id: latency-override
     kind: pattern
     severity: error
+    strict: true
     audit: category-1
     hub: rt
     message: "getLatencySamples() is non-virtual in JUCE 8.0.15 (juce_AudioProcessor.h:846); report latency with setLatencySamples() in prepareToPlay()"
@@ -429,6 +435,7 @@ rules:
   - id: setlatency-outside-processor
     kind: pattern
     severity: warn
+    strict: true
     audit: category-1
     hub: rt
     message: "setLatencySamples() is an AudioProcessor member (juce_AudioProcessor.h:853); a helper class cannot report latency, so return its latency to the processor and call setLatencySamples() there in prepareToPlay()"
@@ -495,6 +502,7 @@ rules:
   - id: latency-int-cast
     kind: pattern
     severity: warn
+    strict: true
     audit: category-1
     hub: rt
     memory: critical_juce_oversampling_4x_fir_latency_is_fractional
@@ -522,6 +530,7 @@ rules:
   - id: drywet-default-ctor
     kind: pattern
     severity: error
+    strict: true
     audit: category-1
     hub: rt
     memory: critical_default_drywetmixer_ignores_setwetlatency
@@ -548,6 +557,7 @@ rules:
   - id: iir-default-ctor
     kind: pattern
     severity: warn
+    strict: true
     audit: category-1
     hub: rt
     memory: critical_iir_filter_default_ctor_is_first_order
@@ -687,6 +697,7 @@ rules:
   - id: coeffs-make-rt
     kind: pattern
     severity: warn
+    strict: true
     audit: category-1
     hub: rt
     memory: pattern_arraycoefficients_rt_safe_iir
@@ -779,6 +790,7 @@ rules:
   - id: stock-synthesiser
     kind: pattern
     severity: warn
+    strict: true
     audit: category-1
     hub: rt
     memory: critical_juce_synthesiser_voice_steal_allocates
@@ -807,6 +819,7 @@ rules:
   - id: oversampler-no-chunk
     kind: pattern
     severity: warn
+    strict: true
     audit: category-1
     hub: rt
     memory: pattern_oversampler_overruns_on_oversized_host_block
@@ -850,6 +863,7 @@ rules:
   - id: home-path-absolute
     kind: pattern
     severity: error
+    strict: true
     message: "absolute home-directory path in a public doc; write a repo-relative path"
     patterns:
       - '(?<!\w)/Users/(?!Shared/)[\w.-]+/'
@@ -871,6 +885,7 @@ rules:
     kind: suppression
     check: missing-reason
     severity: error
+    strict: true
     message: 'suppression of {rule} has no reason and hides nothing; write <!-- research-lint: allow <rule-id> reason="<text>" --> (D-01)'
     samples:
       bad:
@@ -892,6 +907,7 @@ rules:
     kind: suppression
     check: malformed
     severity: error
+    strict: true
     message: 'malformed suppression hides nothing; the only spelling is <!-- research-lint: allow <rule-id> reason="<text>" --> (D-01)'
     samples:
       bad:
@@ -910,6 +926,7 @@ rules:
     kind: suppression
     check: unknown-rule
     severity: error
+    strict: true
     message: 'suppression names unregistered rule id {rule} and hides nothing; use an id from research-lint-rules.yaml (D-01)'
     samples:
       bad:
@@ -925,6 +942,7 @@ rules:
     kind: suppression
     check: unused
     severity: warn
+    strict: true
     message: 'suppression of {rule} covers no {rule} finding; remove it (D-02 scope: next line, or the whole fenced block it precedes)'
     samples:
       bad:
@@ -943,6 +961,7 @@ rules:
     kind: citation
     check: memory-slug
     severity: error
+    strict: true
     message: "memory slug not found; cite memory by an existing slug (D-08)"
     samples:
       bad:
@@ -973,6 +992,7 @@ rules:
     kind: citation
     check: memory-path
     severity: error
+    strict: true
     message: "memory cited by path; cite by slug only (D-09)"
     patterns:
       # any path into the per-project auto-memory area, whatever its prefix
@@ -1000,6 +1020,7 @@ rules:
     kind: citation
     check: repo-path
     severity: error
+    strict: true
     message: "cited repo path {path} does not resolve under the repo root (exact case); cite an existing path (D-09)"
     samples:
       bad:
@@ -1031,6 +1052,7 @@ rules:
     kind: citation
     check: dep-version
     severity: warn
+    strict: true
     message: "{dep} {found} differs from the pin {pin} ({file})"
     samples:
       bad:
@@ -1084,6 +1106,7 @@ rules:
     kind: staleness
     check: juce-version
     severity: warn
+    strict: false
     skip_status: [historical, snapshot, superseded]
     message: "juce_version {found} differs from the JUCE pin {pin} (.github/juce-version.txt)"
     samples:
@@ -1147,6 +1170,7 @@ rules:
     kind: staleness
     check: age
     severity: warn
+    strict: false
     skip_status: [historical, snapshot, superseded]
     # future_message: a last_verified after the run date (a typo such as
     # 2062-11-17) is reported, not read as fresh forever (27 IN-04, 33-15)
@@ -1233,6 +1257,7 @@ rules:
     kind: staleness
     check: never-verified
     severity: warn
+    strict: false
     skip_status: [historical, snapshot, superseded]
     message: "never verified ({missing}); verify against the JUCE pin and stamp with verify-freshness.py (D-11)"
     samples:
@@ -1309,6 +1334,7 @@ rules:
     kind: file
     check: banner
     severity: error
+    strict: true
     message: "{problem} (D-05 / D-06: one line '> **Status: <Word>** — <reason>. <pointer>' directly under the H1)"
     samples:
       bad:
@@ -1408,6 +1434,7 @@ rules:
     kind: file
     check: superseded-target
     severity: error
+    strict: true
     message: "superseded_by names {targets}, which does not exist under the repo root or is this doc; name an existing replacement"
     samples:
       bad:

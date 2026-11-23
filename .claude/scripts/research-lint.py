@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-research-lint: report-only drift-guard lint for the research corpus.
+research-lint: drift-guard lint for the research corpus (report or strict).
 
-Rules are data. Every rule (id, kind, severity, message, memory, hub,
+Rules are data. Every rule (id, kind, severity, strict, message, memory, hub,
 patterns, samples), every contract form (suppression, banner, callout,
 anchor, memory citation) and every reserved hub anchor lives in
 research-lint-rules.yaml beside this script (D-03); this script holds no rule
@@ -68,14 +68,27 @@ replaced by '-'>/memory, derived at run time. Only its file names are read
 (os.listdir); no memory file is opened, and its path is never printed or
 written (the summary says present or absent).
 
+Strict mode (--strict, LINT-04 / D-05 / PD-7) lints exactly as report mode
+and prints the same finding lines; it only decides the exit. Every rule
+carries a required boolean `strict:` in the registry (no default: a missing
+or non-boolean flag is a config error, and so is `severity: error` with
+`strict: false`); the engine holds no strict rule list of its own. A strict
+failure is a reported finding (never a suppressed one) whose rule is strict
+and whose reported severity is error or warn, so a caveat-downgraded hit
+(info, " (caveat nearby)") never fails. A doc that cannot be read in strict
+mode is a usage error (exit 1): an unlintable doc must not pass silently.
+
 The lint never writes, rewrites or auto-fixes a research doc. Its only write
 is the file named by --json.
 
 Exit codes:
-    0  report mode: the run completed, whatever it found (strict mode is
-       Phase 33's, not this script's)
+    0  report mode: the run completed, whatever it found; strict mode: no
+       strict failure
     1  configuration or usage error: missing/invalid rules file, empty rules
-       list, unknown --only id, --root without research/, bad arguments
+       list, a rule without a boolean strict (or an error rule with strict
+       false), unknown --only id, --root without research/, bad arguments,
+       an unreadable doc in strict mode
+    2  strict mode (EXIT_STRICT): at least one strict failure
 
 Output contract (stdout):
     <path>:<line>: <severity> <rule-id> <message>[ (memory: <slug>)]
@@ -89,15 +102,26 @@ Output contract (stdout):
       JUCE pin: <x.y.z>|unresolved
       rule <id>: <reported>        (one per active rule, registry order)
 
+In strict mode the mode line is
+    research-lint: strict mode (<k> strict failure(s), exit <rc>)
+every other summary line is unchanged, and two lines follow "JUCE pin":
+      Strict failures: <k>
+      Caveat-downgraded: <d>       (reported info findings a caveat or
+                                    enclosing check downgraded)
+
 Findings sort by (path as UTF-8 bytes, line, rule id); two findings of one
 rule on one line are one finding. --json FILE writes
 {version, documents, findings, suppressed, counts, summary} with
-repo-relative paths.
+repo-relative paths; in strict mode the summary also holds strict_failures
+and caveat_downgraded.
+
+--list-rules prints one line per rule: id kind severity anchor|- memory|-
+strict|report (the 6th column is the rule's strict flag).
 
 Usage:
     python3 .claude/scripts/research-lint.py [paths...] [--root DIR]
         [--rules FILE] [--only IDS] [--json FILE] [--memory-dir DIR]
-        [--today YYYY-MM-DD]
+        [--today YYYY-MM-DD] [--strict]
         [--self-test] [--list-rules] [--list-anchors]
 """
 
@@ -118,6 +142,8 @@ DEFAULT_RULES = SCRIPT_DIR / "research-lint-rules.yaml"
 
 EXIT_OK = 0
 EXIT_CONFIG = 1
+EXIT_STRICT = 2
+STRICT_SEVERITIES = ("error", "warn")
 
 RULE_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEVERITIES = ("error", "warn", "info")
@@ -311,6 +337,13 @@ def _validate_rule(raw, index):
     severity = raw.get("severity")
     if severity not in SEVERITIES:
         raise ConfigError(f"{where}: unknown severity {severity!r} (known: {', '.join(SEVERITIES)})")
+    # D-05 / PD-7: strict is required data, never defaulted, so a forgotten
+    # flag fails the load instead of silently not failing strict mode.
+    strict = raw.get("strict")
+    if not isinstance(strict, bool):
+        raise ConfigError(f"{where}: strict must be true or false (got {strict!r})")
+    if severity == "error" and strict is False:
+        raise ConfigError(f"{where}: severity error must be strict (strict: false is for warn or info rules)")
     message = raw.get("message")
     if not isinstance(message, str) or not message.strip():
         raise ConfigError(f"{where}: message must be a non-empty string")
@@ -324,6 +357,7 @@ def _validate_rule(raw, index):
         "id": rule_id,
         "kind": kind,
         "severity": severity,
+        "strict": strict,
         "message": message,
         "memory": memory,
         "hub": hub,
@@ -658,10 +692,12 @@ class LintContext:
                      set of repo-relative file paths (self-test samples)
     today            the run date (staleness), or None to skip date checks
     juce_pin         the JUCE pin (x.y.z), or None when unresolved
+    strict           --strict: decides the exit and summary only, never what
+                     a rule finds
     """
 
     def __init__(self, root=None, memory_slugs=None, pins=None, pins_unresolved=None, files=None,
-                 today=None, juce_pin=None):
+                 today=None, juce_pin=None, strict=False):
         self.root = Path(root) if root is not None else None
         self.memory_slugs = memory_slugs
         self.pins = pins or {}
@@ -669,6 +705,7 @@ class LintContext:
         self.files = None if files is None else set(files)
         self.today = today
         self.juce_pin = juce_pin
+        self.strict = strict
         self._listing = {}
 
     def for_sample(self, context):
@@ -1308,6 +1345,18 @@ def sort_key(finding):
     return (finding["path"].encode("utf-8"), finding["line"], finding["rule"])
 
 
+def is_downgraded(finding):
+    """A reported finding a caveat or enclosing check downgraded to info."""
+    return finding["severity"] == "info" and finding["message"].endswith(CAVEAT_SUFFIX)
+
+
+def is_strict_failure(finding, rules_by_id):
+    """D-05: a reported finding fails strict mode when its rule is strict and
+    its reported severity is error or warn. Suppressed findings never reach
+    here; a caveat-downgraded finding is info and never fails."""
+    return rules_by_id[finding["rule"]]["strict"] and finding["severity"] in STRICT_SEVERITIES
+
+
 # --------------------------------------------------------------------------
 # Output
 # --------------------------------------------------------------------------
@@ -1328,9 +1377,18 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
         hidden = sum(1 for s in suppressed if s["rule"] == rule["id"])
         counts[rule["id"]] = {"matched": reported + hidden, "suppressed": hidden, "reported": reported}
     by_sev = {sev: sum(1 for f in findings if f["severity"] == sev) for sev in SEVERITIES}
+    rules_by_id = {r["id"]: r for r in registry["rules"]}
+    strict_failures = sum(1 for f in findings if is_strict_failure(f, rules_by_id))
+    downgraded = sum(1 for f in findings if is_downgraded(f))
+    rc = EXIT_OK
+    if ctx.strict:
+        rc = EXIT_STRICT if strict_failures else (EXIT_CONFIG if unreadable else EXIT_OK)
 
     out = [format_finding(f) for f in findings]
-    out.append("research-lint: report mode (warn-only, exit 0)")
+    if ctx.strict:
+        out.append(f"research-lint: strict mode ({strict_failures} strict failure(s), exit {rc})")
+    else:
+        out.append("research-lint: report mode (warn-only, exit 0)")
     out.append(f"  Documents linted: {documents}")
     if unreadable:
         out.append(f"  Documents unreadable: {unreadable}")
@@ -1341,6 +1399,9 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
     out.append(f"  Memory dir: {memory_state}")
     out.append(f"  Pins unresolved: {len(ctx.pins_unresolved)}")
     out.append(f"  JUCE pin: {ctx.juce_pin or 'unresolved'}")
+    if ctx.strict:
+        out.append(f"  Strict failures: {strict_failures}")
+        out.append(f"  Caveat-downgraded: {downgraded}")
     for rule in active:
         out.append(f"  rule {rule['id']}: {counts[rule['id']]['reported']}")
     print("\n".join(out))
@@ -1362,12 +1423,16 @@ def report(registry, active, documents, unreadable, findings, suppressed, json_p
                 "juce_pin": ctx.juce_pin,
             },
         }
+        if ctx.strict:
+            payload["summary"]["strict_failures"] = strict_failures
+            payload["summary"]["caveat_downgraded"] = downgraded
         try:
             with open(json_path, "w", encoding="utf-8") as f:
                 json.dump(payload, f, indent=2, sort_keys=True, ensure_ascii=False)
                 f.write("\n")
         except OSError as err:
             fail(f"cannot write --json file {json_path}: {first_line(err)}")
+    return rc
 
 
 # --------------------------------------------------------------------------
@@ -1494,8 +1559,7 @@ def lint_run(registry, active, root, paths, json_path, ctx):
         doc_findings, doc_suppressed = lint_doc(DocModel(shown, text), registry, active, ctx)
         findings.extend(doc_findings)
         suppressed.extend(doc_suppressed)
-    report(registry, active, documents, unreadable, findings, suppressed, json_path, ctx)
-    return EXIT_OK
+    return report(registry, active, documents, unreadable, findings, suppressed, json_path, ctx)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -1505,7 +1569,7 @@ class _Parser(argparse.ArgumentParser):
 
 
 def main(argv=None):
-    parser = _Parser(description="Report-only lint for research/ docs (rules in research-lint-rules.yaml).")
+    parser = _Parser(description="Drift-guard lint for research/ docs (rules in research-lint-rules.yaml).")
     parser.add_argument("paths", nargs="*", help="docs to lint (default: every non-README .md under ROOT/research)")
     parser.add_argument("--root", default=str(research_frontmatter.PROJECT_ROOT),
                         help="repo root holding research/ (default: this repo)")
@@ -1517,6 +1581,8 @@ def main(argv=None):
                              "else this repo's auto-memory dir; absent = check skipped)")
     parser.add_argument("--today", metavar="YYYY-MM-DD",
                         help="run date for the staleness rules (default: the system date)")
+    parser.add_argument("--strict", action="store_true",
+                        help="exit 2 when a reported finding of a strict rule is error or warn (D-05)")
     parser.add_argument("--self-test", action="store_true", help="run every rule's bad/good samples")
     parser.add_argument("--list-rules", action="store_true", help="print the registered rules")
     parser.add_argument("--list-anchors", action="store_true",
@@ -1547,7 +1613,7 @@ def main(argv=None):
         root = Path(args.root)
         pins, unresolved = load_pins(registry, root)
         ctx = LintContext(root, memory_slugs(resolve_memory_dir(args.memory_dir)), pins, unresolved,
-                          today=today, juce_pin=read_juce_pin(root))
+                          today=today, juce_pin=read_juce_pin(root), strict=args.strict)
         return lint_run(registry, active, root, args.paths, args.json_path, ctx)
     except ConfigError as err:
         fail(str(err))
