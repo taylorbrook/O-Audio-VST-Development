@@ -167,6 +167,8 @@ Jean-Claude Risset's bell uses additive synthesis with 11 inharmonic partials:
 | 10      | 3.74            | 1.33      | 0.1            |
 | 11      | 4.07            | 0.75      | 0.075          |
 
+The suite's bell voice renders a bell this way, as a summed sine bank rather than a resonator bank: [additive-synthesis-partial-bank](additive-synthesis-partial-bank.md) covers its 8 partials per layer set at note-on, the 0.45 fs note-on guard on its body models and its cost per note.
+
 ### 3.2 Envelope Structure
 
 Each partial uses a quartic (fourth power) amplitude envelope:
