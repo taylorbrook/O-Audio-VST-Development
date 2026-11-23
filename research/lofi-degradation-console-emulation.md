@@ -1,6 +1,8 @@
 ---
 title: "Lo-fi degradation and console emulation as built: bit-depth and sample-rate reduction, broken media, console codecs and resampling"
 created: 2026-11-22
+last_verified: 2026-11-22
+juce_version: "8.0.15"
 summary: "Put the crusher last, let a fade rail (not the neutral setting) make bypass transparent, and report one constant latency for every state; the shipped quantizer is mid-tread with fractional bits and TPDF dither, the rate reducer a jittered fractional hold with no anti-alias stage, and the two shipped engines report 960 samples (one 20 ms codec frame) and 140 samples (the worst-case console path) at 48 kHz."
 domain: dsp
 type: algorithm
@@ -361,7 +363,7 @@ The degradation engine keeps 14 named random streams, one per stochastic subsyst
 
 Gates are described, not re-run here.
 
-- **Degradation engine render harness.** An offline harness renders the processor and asserts per-family probes; it was the correctness gate from the first DSP phase (44 probes at the end of the DSP stage, 113 at the release before the pin). Stimulus and thresholds, as recorded at stage verification:
+- **Degradation engine render harness.** An offline harness renders the processor and asserts per-family probes; it was the correctness gate from the first DSP phase (44 probes at the end of the DSP stage, 113 at the last release that changed the DSP). Stimulus and thresholds, as recorded at stage verification:
   - Reported latency reads ceil(0.020 · fs) (960 at 48 kHz) with the codec off, in mu-law and in GSM.
   - With every family off, the output is a bit-exact null of the input delayed by the reported latency.
   - Two fresh instances with the same seed differ by exactly 0.0, and different seeds differ.
@@ -370,7 +372,7 @@ Gates are described, not re-run here.
   - Packet loss measures a lost fraction of 0.122 against an expected 0.128, and the four concealments are pairwise distinct.
   - The GSM round trip correlates at 0.995 with its input before integration.
   - A NaN injected mid-stream recovers to finite output.
-- **Negative control for a blend fix.** When the disc-concealment filter changed from a switch to a blend, four probes moved; reverting only that change restored each previous digest exactly, which attributes every moved probe to one fix.
+- **Negative control for a blend fix.** When the disc-concealment filter changed from a switch to a blend, in the same release as a read-head fix, four probes moved. Reverting one fix at a time restored each previous digest or result exactly: three probes to the blend, one to the head fix, and no other fix moved a probe.
 - **Console engine render harness.** 52 checks at the end of the DSP stage, per-phase digest anchors, and a retire-and-assert-moved discipline for changed anchors:
   - The reported latency equals the computed one in every console. It was 116 samples at 48 kHz then; a later drift-headroom term raised it to 140.
   - Cross-correlation places dry and wet within plus or minus 15 samples.
@@ -388,7 +390,7 @@ Gates are described, not re-run here.
 - **Tracking anti-alias filters around the rate reducer.** Planned as an extension; never built. The bare latch is the shipped sound (deep-dive section "2.2 Anti-aliasing as a feature" covers the trade).
 - **A continuous mu-law curve plus an 8-bit quantizer.** Planned; replaced by the segmented G.711 encoder and decode table, which is what telephone hardware does.
 - **Fixed Gilbert-Elliott probabilities (about 1 % in Good, 50 % in Bad).** Planned; replaced by loss-scaled probabilities, so zero loss is exactly zero and the top quartile reaches near-total loss.
-- **Byte-packed codec blocks.** The hardware stores BRR as 9-byte blocks (one header byte, eight bytes of nibbles; fullsnes, https://problemkaputt.de/fullsnes.htm, fetched 2026-11-22) and SPU-ADPCM as 16-byte blocks (psx-spx, https://psx-spx.consoledev.net/soundprocessingunitspu/, fetched 2026-11-22). The shipped round trip keeps nibble, shift and filter per block in the integer domain and packs no bytes; the audible result is the same.
+- **Byte-packed codec blocks.** The hardware stores BRR as 9-byte blocks (one header byte, eight bytes of nibbles; fullsnes, https://problemkaputt.de/fullsnes.htm, fetched 2026-11-22) and SPU-ADPCM as 16-byte blocks (psx-spx, https://psx-spx.consoledev.net/soundprocessingunitspu/, fetched 2026-11-22). The shipped round trip keeps nibble, shift and filter per block in the integer domain and packs no bytes. Packing carries no information beyond those three values, so it would not change the decoded samples.
 - **The verbatim hardware Gaussian table.** Planned from the published 512-entry table, which fullsnes prints in full (https://problemkaputt.de/fullsnes.htm, fetched 2026-11-22). The shipped table is a closed-form fit calibrated to two anchors of the real one, a deliberate approximation that can be replaced with data only.
 - **A transcribed reverb preset.** Planned from a published register table; shipped with the documented topology and self-derived register values.
 - **Crush biasing the encoder's filter choice.** Planned; not built. Crush only raises the shift floor, and every filter is always searched.
