@@ -438,7 +438,7 @@ Plans:
   3. `troubleshooting/patterns/juce8-critical-patterns.md` has one pointer line to the RT-safety hub, with no traps copied in. The spike skill reference `.claude/skills/spike-findings-VST-development/references/vst3-note-expression-dorico.md` no longer presents the cross-block noteId map as built, and its JUCE 8.0.4 references are corrected or marked historical.
   4. Memory files `critical_anira_dylib_distribution` (2.0.3 → 2.1.0) and `pattern_bulk_edit_crlf_universal_newline` (actual CRLF file count) are corrected in place outside git, and nothing from memory is committed.
   5. The `modules/registry.yaml:387` patch citation (8.0.9 → the current note-expression patch) is corrected in the milestone's final commit, which contains only that file and follows a fresh `git status` / `git diff modules/registry.yaml` re-check. If another session still has the file dirty, the fix is recorded as skipped.
-**Plans:** 6/26 plans executed, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
+**Plans:** 7/26 plans executed, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
 
 Plans:
 **D-18 wave 1 — pin and manifest**
@@ -450,7 +450,7 @@ Plans:
 - [x] 33-04-PLAN.md — `research/lofi-degradation-console-emulation.md` (D-03), claim-checked and stamped
 - [x] 33-05-PLAN.md — D-04 verdict for O-simpleDrumMachine; `research/sample-pad-drum-machine.md` on fail
 - [x] 33-06-PLAN.md — Link requests: core granular docs (title fix included)
-- [ ] 33-07-PLAN.md — Link requests: concatenative, ML, freeze and Phase 30/31 granular docs
+- [x] 33-07-PLAN.md — Link requests: concatenative, ML, freeze and Phase 30/31 granular docs
 - [ ] 33-08-PLAN.md — Link requests: instrument physical-modelling and voice docs
 - [ ] 33-09-PLAN.md — Link requests: synthesis, percussion, envelope, microtonal docs (PolyBLEP correction)
 - [ ] 33-10-PLAN.md — O-simpleReverb mapping (D-04); dynamics / EQ / mixing links and corrections
@@ -509,7 +509,7 @@ Plans:
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
 | 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
 | 32. Infrastructure Docs | v1.6 | 9/9 | Complete    | 2026-11-21 |
-| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 6/26 | In Progress | - |
+| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 7/26 | In Progress | - |
 
 **Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.
 
