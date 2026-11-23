@@ -872,7 +872,7 @@ private:
 };
 ```
 
-Corrected 2026-11-18: the bank used `IIRCoefficients::makePeakFilter`, a peaking EQ that passes the whole input at unity gain away from its centre, so five of them summed in parallel returned the source about five times over with dips at F2-F5 (measured gain 5.0 at 100 Hz for vowel /a/). Each formant is now a band-pass scaled by its gain: measured 1.0 at F1, 0.53 at F2, 0.02 at 100 Hz (compiled against JUCE 8.0.15). Section 13 had the same bank and is corrected the same way.
+Corrected 2026-11-18: the bank used `juce::IIRCoefficients::makePeakFilter`, a peaking EQ that passes the whole input at unity gain away from its centre, so five of them summed in parallel returned the source about five times over with dips at F2-F5 (measured gain 5.0 at 100 Hz for vowel /a/). Each formant is now a band-pass scaled by its gain: measured 1.0 at F1, 0.53 at F2, 0.02 at 100 Hz (compiled against JUCE 8.0.15). Section 13 had the same bank and is corrected the same way.
 
 ---
 
