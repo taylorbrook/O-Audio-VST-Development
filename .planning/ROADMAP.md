@@ -438,12 +438,12 @@ Plans:
   3. `troubleshooting/patterns/juce8-critical-patterns.md` has one pointer line to the RT-safety hub, with no traps copied in. The spike skill reference `.claude/skills/spike-findings-VST-development/references/vst3-note-expression-dorico.md` no longer presents the cross-block noteId map as built, and its JUCE 8.0.4 references are corrected or marked historical.
   4. Memory files `critical_anira_dylib_distribution` (2.0.3 → 2.1.0) and `pattern_bulk_edit_crlf_universal_newline` (actual CRLF file count) are corrected in place outside git, and nothing from memory is committed.
   5. The `modules/registry.yaml:387` patch citation (8.0.9 → the current note-expression patch) is corrected in the milestone's final commit, which contains only that file and follows a fresh `git status` / `git diff modules/registry.yaml` re-check. If another session still has the file dirty, the fix is recorded as skipped.
-**Plans:** 1/26 plans executed, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
+**Plans:** 2/26 plans executed, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
 
 Plans:
 **D-18 wave 1 — pin and manifest**
 - [x] 33-01-PLAN.md — Pin, Planner decisions PD-1..PD-20, scope additions SA-1..SA-3, phase test harness (classes K, B), census of every queued link request
-- [ ] 33-02-PLAN.md — Census of the review / memory / drift backlog (PD-17 classification; SA-1 rows tagged), User actions UA-1..UA-6
+- [x] 33-02-PLAN.md — Census of the review / memory / drift backlog (PD-17 classification; SA-1 rows tagged), User actions UA-1..UA-6
 
 **D-18 wave 2 — content**
 - [ ] 33-03-PLAN.md — Lo-fi digest of O-Bitrot and O-Emulator at the pin
@@ -509,7 +509,7 @@ Plans:
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
 | 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
 | 32. Infrastructure Docs | v1.6 | 9/9 | Complete    | 2026-11-21 |
-| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 1/26 | In Progress | - |
+| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 2/26 | In Progress | - |
 
 **Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.
 

@@ -5,17 +5,17 @@ milestone_name: Research Corpus Refresh
 current_phase: 33
 current_phase_name: Close-Out & Drift-Guard Enforcement
 status: executing
-stopped_at: Completed 33-01-PLAN.md
-last_updated: "2026-11-23T01:17:50.855Z"
+stopped_at: Completed 33-02-PLAN.md
+last_updated: "2026-11-23T01:35:47.900Z"
 last_activity: 2026-11-22
 last_activity_desc: Phase 33 execution started
-state_head: b209890169c7f390a3fd7d68f7ebb490e7631eba
+state_head: b2a2ca2e04ef13eaff36c5d3c4cb09978e7fcc12
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 120
-  completed_plans: 95
-  percent: 79
+  completed_plans: 96
+  percent: 80
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 33 (Close-Out & Drift-Guard Enforcement) — EXECUTING
-Plan: 2 of 26
+Plan: 3 of 26
 Status: Ready to execute
 Last activity: 2026-11-22 — Phase 33 execution started
 
-Progress: [████████░░] 79% (v1.6: 4/8 phases)
+Progress: [████████░░] 80% (v1.6: 4/8 phases)
 
 ## Carry-Forward
 
@@ -195,6 +195,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 32 P06 | 14min | 3 tasks | 1 files |
 | Phase 32 P09 | 12 min | 3 tasks | 2 files |
 | Phase 33 P01 | 151min | 2 tasks | 3 files |
+| Phase 33 P02 | 12min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -461,6 +462,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 33]: Phase 33 PIN 762c74d40376; sources read with git show <PIN>:<path> (PD-1)
 - [Phase 33]: frontmatter-issues.txt history scan limited to --all ^PIN (tracked before 29-24 deleted it); paper scan stays --all
 - [Phase 33]: Backlog census: 183 LR rows; LR30.P1 rows duplicating LR29 requests dropped; LR31.P2.19-29 Kind contradiction, Outcome noted
+- [Phase 33]: 33-02: a review-disposition row is Phase 33's only when its Source/Note cell begins 'Phase 33' (excludes 27 WR-03, 27 IN-01)
+- [Phase 33]: 33-02: census holds 95 RV/SUM28/EDGE02 rows; carried rows owned by next-milestone with a named reason; RV30.IN-04 carried (test-phase30 file, not CHECK 14)
+- [Phase 33]: 33-02: user-owned drifts (CLAUDE.md, root .gitignore, config.json) live in 33-MANIFEST ## User actions UA-1..UA-6; no plan edits them
 
 ### Pending Todos
 
@@ -573,8 +577,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-23T01:17:50.530Z
-Stopped at: Completed 33-01-PLAN.md
+Last session: 2026-11-23T01:35:47.542Z
+Stopped at: Completed 33-02-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
