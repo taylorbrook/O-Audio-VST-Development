@@ -526,9 +526,13 @@ Vari-mu compressors typically include output transformers that add:
 
 ## 8. Sidechain Filtering
 
+The suite's built key path (a second input bus active by default, the external key chosen only once it has carried signal, Butterworth key filters clamped to 0.45 fs, and a stereo link on the maximum of the rectified channels) and the gates that check it are recorded in [sidechain-routing-and-detector-filtering](sidechain-routing-and-detector-filtering.md).
+
 ### 8.1 External Sidechain
 
 External sidechain routing allows the compressor to be triggered by a different signal:
+
+> **Corrected 2026-11-22** — the example below decides it has a key from the whole buffer (`getTotalNumInputChannels() > 2`) and reads channels 2-3; that is wrong for a mono main, whose key starts at channel 1, and it passes for an unrouted AU key that is enabled and carries only zeros, so External keying reads silence and applies no gain reduction; count channels from the main bus and choose the external key on signal, as [sidechain-routing-and-detector-filtering](sidechain-routing-and-detector-filtering.md) does. See [host-au-unrouted-sidechain-silence](host-format-quirks.md#host-au-unrouted-sidechain-silence).
 
 ```cpp
 void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -564,6 +568,8 @@ void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 }
 ```
 
+The example links the two key channels on the average of their rectified levels. Against a link on the maximum, which the shipped detector uses, a hard-panned key reads 6 dB low (half its level) and compresses less; centred and mono material detect the same either way. See [sidechain-routing-and-detector-filtering](sidechain-routing-and-detector-filtering.md).
+
 ### 8.2 Internal Sidechain Filters
 
 A high-pass filter on the sidechain prevents low-frequency energy from triggering unnecessary compression:
@@ -596,6 +602,8 @@ private:
     float sidechainHPFreq = 100.0f; // Typical bus compressor sidechain HPF
 };
 ```
+
+Neither `prepare()` nor `setFrequency()` limits the corner. The designer asserts a corner at or below fs/2, and the assertion is compiled out of a release build; past fs/2 the bilinear design puts its poles outside the unit circle and the detector state grows without bound. Clamp every key-filter corner to 0.45 fs before designing it and cache the clamped corner, as the shipped key path does in [sidechain-routing-and-detector-filtering](sidechain-routing-and-detector-filtering.md).
 
 This is critical for bus compression -- without the HPF, kick drum energy causes the entire mix to "pump."
 
@@ -711,9 +719,11 @@ Multiband compressors split the audio into frequency bands, process each indepen
 | Type | Slope | Phase at crossover | Sum behavior |
 |------|-------|-------------------|--------------|
 | Butterworth | 12/18/24 dB/oct | 90/135/180 deg | +3 dB bump at crossover |
-| Linkwitz-Riley 2nd | 12 dB/oct | 180 deg | Flat sum (allpass) |
+| Linkwitz-Riley 2nd | 12 dB/oct | 180 deg | Flat sum (first-order allpass) only with one output inverted: the two outputs are 180° apart at every frequency, so the plain sum nulls at the crossover ([linkwitz-riley-multiband-crossovers](linkwitz-riley-multiband-crossovers.md)) |
 | Linkwitz-Riley 4th | 24 dB/oct | 360 deg | Flat sum (allpass) |
 | Linkwitz-Riley 8th | 48 dB/oct | 720 deg | Flat sum (allpass) |
+
+The suite's built LR4 networks (a serial four-band split with allpass compensation, 15 biquads per channel, a binary-tree split and a two-band split), the phase-match chain for dry and passthrough paths, the shared corner clamp and their numbers are recorded in [linkwitz-riley-multiband-crossovers](linkwitz-riley-multiband-crossovers.md).
 
 ### 10.2 JUCE Linkwitz-Riley Implementation
 
@@ -772,6 +782,8 @@ private:
     float highFreq = 4000.0f;
 };
 ```
+
+One allpass is enough for three bands, because the low band skips only one higher corner. A serial split with more corners needs one allpass per higher corner each lower band skips: in a four-band split the low band passes through the allpasses at corners 2 and 3 and the low-mid band through the one at corner 3. Without them the sum ripples near every corner; the uncompensated chain measured up to 0.63 dB at rest ([linkwitz-riley-multiband-crossovers](linkwitz-riley-multiband-crossovers.md)).
 
 ### 10.3 Per-Band Compression
 
@@ -1167,6 +1179,8 @@ class CompressorProcessor : public juce::AudioProcessor
     }
 };
 ```
+
+The plain store keeps only the last block's value. A 30 Hz editor timer reads one block in many (at 64 samples and 48 kHz, one in 25), so a deep, short gain reduction in any other block never reaches the meter. Publish a max-hold instead: the audio thread raises the atomic with compare-exchange only when the new reduction is deeper, and the editor takes it with an exchange that resets it. That pattern, and why a gain-reduction meter shows the detector's own attack and release, are recorded in [metering-ballistics-true-peak](metering-ballistics-true-peak.md).
 
 ---
 
