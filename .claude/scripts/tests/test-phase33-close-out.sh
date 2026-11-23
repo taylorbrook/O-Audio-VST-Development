@@ -36,12 +36,17 @@
 #     is `pending`. Controls (always run): the id parser on synthetic queues in all five id forms, a matching
 #     synthetic census (passes), and one row deleted, one duplicated, an unexpected id, a bad Outcome, Kind or owner,
 #     an empty dropped Evidence, a pending row under a simulated --final and a malformed row (each flagged).
-#     33-02 adds review rows: the REVIEW-DISPOSITION tables in DISPOSITIONS (read at PIN) give RV<ph>.<Finding> for
-#     each row whose Disposition is `open`, or `deferred` with a Source / Note cell beginning `Phase 33`; those ids
-#     join the expected set. A census id in FAMILIES must be expected (a row of another family is not an id-set
-#     problem). Controls: the selection rule on a synthetic disposition (a `deferred | Phase 29 ... Phase 33` row and
-#     a `Before ...; otherwise Phase 33` row are not selected, an escaped `\|` cell is), a matching census (passes),
-#     an extra `deferred | Phase 33` row absent from the census and a not-selected row present in it (each flagged).
+#     33-02 adds review rows: the 27-32 REVIEW-DISPOSITION tables in DISPOSITIONS (read at PIN; `| Source |` or
+#     `| Note |` header) give RV<ph>.<Finding> for each row whose Disposition is `open`, or `deferred` with a Source /
+#     Note cell beginning `Phase 33`; and the fixed memory / drift ids in FIXED_SOURCES (SUM28.* from the 28-01..03
+#     SUMMARY disagreement lists, EDGE02.anira / EDGE02.crlf from REQUIREMENTS.md EDGE-02), each of whose source
+#     tokens must sit in its named section at PIN. All join the expected set. A census id in FAMILIES (LR, RV,
+#     SUM28., EDGE02.) must be expected; a row of another family is not an id-set problem. Controls: the selection
+#     rule on synthetic dispositions (a `deferred | Phase 29 ... Phase 33` row and a `Before ...; otherwise Phase 33`
+#     row are not selected, an escaped `\|` cell and an empty open Note are), a matching census (passes), an extra
+#     `deferred | Phase 33` row and an open RV30 row absent from the census, a not-selected row present in it, a
+#     SUM28 and an EDGE02 row absent, an unexpected SUM28 id, a fixed-id token outside its section and an unreadable
+#     source (each flagged).
 #   Classes added by later plans (PD-12): R status required (33-16), S strict lint (33-17, 33-18), H hook (33-18),
 #     C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
 #
@@ -448,9 +453,31 @@ OUTCOMES = {"pending", "applied", "already-present", "dropped", "fixed", "carrie
 OWNERS = {"33-%02d" % n for n in range(5, 26)} | {"33-12b", "/improve", "next-milestone", "user", "none"}
 CENSUS_COLS = ["Row", "Source", "Kind", "Target file", "Detail", "Owner plan", "Outcome", "Evidence"]
 # Review dispositions (33-02, D-15 / PD-17): RV<ph>.<Finding> per selected row, read at PIN.
-DISPOSITIONS = {"27": ".planning/phases/27-corpus-contract-lint-baseline/27-REVIEW-DISPOSITION.md"}
+DISPOSITIONS = {"27": ".planning/phases/27-corpus-contract-lint-baseline/27-REVIEW-DISPOSITION.md",
+                "28": ".planning/phases/28-hub-docs/28-REVIEW-DISPOSITION.md",
+                "29": ".planning/phases/29-correction-pass-by-cluster/29-REVIEW-DISPOSITION.md",
+                "30": ".planning/phases/30-promoted-plugin-research/30-REVIEW-DISPOSITION.md",
+                "31": ".planning/phases/31-dsp-technique-gap-docs/31-REVIEW-DISPOSITION.md",
+                "32": ".planning/phases/32-infrastructure-docs/32-REVIEW-DISPOSITION.md"}
+# Memory and drift rows (33-02, D-16 / EDGE-02): a fixed id list; each id's source file must hold its token, at PIN,
+# inside the named section (None = anywhere in the file).
+S28 = ".planning/phases/28-hub-docs/28-0%d-SUMMARY.md"
+MEM1, MEM3 = "## Source vs memory disagreements", "## Memory vs source disagreements"
+FIXED_SOURCES = {
+    "SUM28.01#1": (S28 % 1, MEM1, "1. **`critical_smoothedvalue_reset_does_not_clear_a_nan`"),
+    "SUM28.02#agpl": (S28 % 2, "## Leads overturned by source", "memory `project_juce_agplv3_election_pwyw`"),
+    "SUM28.03#1": (S28 % 3, MEM3, "1. **Variant shadowing triple.** Memory `critical_dev_release_variant_shadowing`"),
+    "SUM28.03#2": (S28 % 3, MEM3, "2. **Keyswitch Layer 2 default.** Memory `critical_dorico_keyswitch_routing`"),
+    "SUM28.03#3": (S28 % 3, MEM3, "3. **Deferral examples.** Memory "
+                                  "`critical_vst3_nested_param_write_in_listener_never_reaches_host`"),
+    "SUM28.03#4": (S28 % 3, MEM3, "4. **Install sequence.**"),
+    "SUM28.03#5": (S28 % 3, MEM3, "5. **O-Comp Logic I/O cache fix version.**"),
+    "EDGE02.anira": (".planning/REQUIREMENTS.md", None, "**EDGE-02**: Memory files corrected: `critical_anira_dylib_distribution`"),
+    "EDGE02.crlf": (".planning/REQUIREMENTS.md", None, "`pattern_bulk_edit_crlf_universal_newline` (CRLF file count)"),
+}
+FIXED_IDS = tuple(FIXED_SOURCES)
 # Id families whose census rows must each be expected; a row of another family is not an id-set problem.
-FAMILIES = ("LR", "RV27.")
+FAMILIES = ("LR", "RV", "SUM28.", "EDGE02.")
 
 
 def queue_ids(phase, text):
@@ -507,6 +534,29 @@ def disposition_ids(phase, text):
         if disp == "open" or (disp == "deferred" and re.match(r"Phase 33\b", note)):
             ids.append("RV%s.%s" % (phase, c[0]))
     return ids
+
+
+def with_fixed(ids):
+    """The expected id list plus the fixed memory / drift ids."""
+    return list(ids) + list(FIXED_IDS)
+
+
+def fixed_source_problems(texts):
+    """texts: path -> file text at PIN (None when unreadable). Each fixed id's token must sit in its section."""
+    p = []
+    for rid, (path, heading, token) in FIXED_SOURCES.items():
+        t = texts.get(path)
+        if t is None:
+            p.append(rid + ": source " + path + " unreadable at PIN")
+            continue
+        if heading is not None:
+            if "\n" + heading not in t:
+                p.append(rid + ": source section absent " + heading)
+                continue
+            t = re.split(r"\n## ", t.split("\n" + heading, 1)[1], maxsplit=1)[0]
+        if token not in t:
+            p.append(rid + ": source token absent in " + path)
+    return p
 
 
 def census_rows(manifest_text):
@@ -589,6 +639,13 @@ if not controls_only and PIN:
         print("INFO B %s: %d selected row(s)" % (os.path.basename(path), len(ids)))
         expected_ids += ids
     check("B", "the review dispositions parse at PIN", dprobs)
+    ftexts = {}
+    for path in sorted({v[0] for v in FIXED_SOURCES.values()}):
+        r = git("show", PIN + ":" + path)
+        ftexts[path] = r.stdout if r.returncode == 0 else None
+    check("B", "the %d memory / drift ids have their source token at PIN" % len(FIXED_IDS),
+          fixed_source_problems(ftexts))
+    expected_ids = with_fixed(expected_ids)
     rows, cprobs = census_rows(MAN)
     print("INFO B census: %d row(s), %d expected LR id(s), %d expected other id(s)"
           % (len(rows), n_lr, len(set(expected_ids)) - n_lr))
@@ -678,6 +735,43 @@ expect("B", "an extra deferred Phase 33 row absent from the census",
 expect("B", "a deferred Phase 29 row is not expected",
        syn_census_d(SYN_D, SYN_D_ROWS + [syn_row("RV27.IN-01", kind="review-fix", owner="33-15")]),
        "id present but not expected RV27.IN-01")
+# The 30 file's `| Note |` header and an open row with an empty note (28-32 kinds).
+SYN_D30 = ("| Finding | Severity | Disposition | Note |\n|---|---|---|---|\n| CR-01 | critical | open | paper |\n"
+           "| WR-01 | warning | open |  |\n| WR-02 | warning | fixed | 30-09 |\n")
+expect("B", "disposition with a Note column and empty open notes",
+       [] if disposition_ids("30", SYN_D30) == ["RV30.CR-01", "RV30.WR-01"]
+       else ["parsed " + repr(disposition_ids("30", SYN_D30))], None)
+expect("B", "an open RV30 row absent from the census",
+       b_census(disposition_ids("30", SYN_D30), census_rows(SYN_HEAD + syn_row("RV30.WR-01", kind="review-fix",
+                owner="next-milestone", outcome="carried") + "\n")[0], False), "id expected but absent RV30.CR-01")
+
+# Memory / drift ids (SUM28, EDGE02): expected through with_fixed, sources checked by token.
+SYN_FIX = [syn_row(i, kind="memory", owner="33-23") for i in FIXED_IDS]
+
+
+def syn_census_f(rows):
+    rs, cp = census_rows(SYN_HEAD + "\n".join(SYN_ROWS + rows) + "\n")
+    return cp + b_census(with_fixed(SYN_IDS), rs, False)
+
+
+expect("B", "synthetic census with every memory / drift id", syn_census_f(SYN_FIX), None)
+expect("B", "a SUM28 row absent from the census", syn_census_f([r for r in SYN_FIX if "SUM28.03#5 " not in r]),
+       "id expected but absent SUM28.03#5")
+expect("B", "an EDGE02 row absent from the census", syn_census_f([r for r in SYN_FIX if "EDGE02.crlf " not in r]),
+       "id expected but absent EDGE02.crlf")
+expect("B", "an unexpected SUM28 id", syn_census_f(SYN_FIX + [syn_row("SUM28.03#9", kind="memory", owner="33-23")]),
+       "id present but not expected SUM28.03#9")
+_secs = {}
+for _rid, (_path, _heading, _token) in FIXED_SOURCES.items():
+    _secs.setdefault(_path, {}).setdefault(_heading, []).append(_token)
+SYN_FT = {_p: "# S\n" + "".join(("\n" + (_h or "Body") + "\n") + "\n".join(_t) + "\n" for _h, _t in _s.items())
+          for _p, _s in _secs.items()}
+expect("B", "fixed-id sources holding every token", fixed_source_problems(SYN_FT), None)
+expect("B", "a fixed-id token outside its section",
+       fixed_source_problems(dict(SYN_FT, **{S28 % 3: SYN_FT[S28 % 3].replace("5. **O-Comp", "## Other\n5. **O-Comp")})),
+       "SUM28.03#5: source token absent")
+expect("B", "a fixed-id source unreadable at PIN", fixed_source_problems(dict(SYN_FT, **{S28 % 1: None})),
+       "SUM28.01#1: source " + S28 % 1 + " unreadable at PIN")
 
 footer()
 PY

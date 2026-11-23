@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 33 gate mutation sweep (33-01; D-22 "a negative control per assertion class, with a mutations companion").
+# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02; D-22 "a negative control per assertion class, with a mutations companion").
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase33-close-out-mutations.sh
@@ -113,7 +113,8 @@ MUTANTS = [
     ("B duplicate check skipped", r'        if rid in seen:', r'        if False:'),
     ("B unknown Outcome accepted", r'        if outcome not in OUTCOMES:', r'        if False:'),
     ("B missing-id check skipped", r'for rid in sorted(exp - seen):', r'for rid in []:'),
-    ("B unexpected-id check skipped", r'for rid in sorted(x for x in seen - exp if x.startswith("LR")):', r'for rid in []:'),
+    ("B unexpected-id check skipped", r'for rid in sorted(x for x in seen - exp if x.startswith(FAMILIES)):',
+     r'for rid in []:'),
     ("B unknown Kind accepted", r'        if kind not in KINDS:', r'        if False:'),
     ("B owner vocabulary bypassed", r'        if owner not in OWNERS:', r'        if False:'),
     ("B owner range widened to 33-01", r'{"33-%02d" % n for n in range(5, 26)}', r'{"33-%02d" % n for n in range(1, 26)}'),
@@ -122,6 +123,15 @@ MUTANTS = [
     ("B malformed row dropped silently", r'p.append("malformed census row (%d cells): %s" % (len(c), line[:80]))', r'pass'),
     ("B corpus-gap ids not parsed", r'line.startswith("Corpus gaps noted")', r'line.startswith("No such line")'),
     ("B 29-item table rows not parsed", r'm = re.match(r"(29-\d+) #(\d+)\b", first)', r'm = None'),
+    # class B (33-02): review dispositions, memory / drift ids
+    ("B open disposition rows ignored", r'if disp == "open" or (disp == "deferred"', r'if (disp == "deferred"'),
+    ("B deferral not required to begin Phase 33", r're.match(r"Phase 33\b", note)', r're.search(r"Phase 33\b", note)'),
+    ("B SUM28 / EDGE02 ids ignored", r'return list(ids) + list(FIXED_IDS)', r'return list(ids)'),
+    ("B RV / SUM28 / EDGE02 families not id-checked", r'FAMILIES = ("LR", "RV", "SUM28.", "EDGE02.")',
+     r'FAMILIES = ("LR",)'),
+    ("B fixed-id token check skipped", r'        if token not in t:', r'        if False:'),
+    ("B fixed-id section scoping dropped", r't = re.split(r"\n## ", t.split("\n" + heading, 1)[1], maxsplit=1)[0]',
+     r'pass'),
 ]
 
 failures = 0
