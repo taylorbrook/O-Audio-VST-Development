@@ -589,6 +589,8 @@ If you want to minimize:
 
 **Recommendation**: Both require Eigen. umappp is more modular; at the repo pin (see [lic-permitted-dependencies](agpl-licensing-dependencies.md#lic-permitted-dependencies) for the pinned versions) its dependencies are all header-only, and five of them float on upstream `master`. If you're already pulling in FluCoMa for descriptors, use its UMAP. If rolling your own descriptors, umappp with nanoflann is a clean alternative stack.
 
+The full treatment of umappp at the repo pin, including its unpinned dependencies, is [UMAP dimensionality reduction](umap-dimensionality-reduction-audio-plugins.md).
+
 ### Roll Your Own MFCC/Spectral Descriptors?
 
 **Feasibility**: MFCC is well-documented (Mel filterbank + DCT). Spectral shape descriptors (centroid, spread, etc.) are textbook formulas. You could implement these in ~500 lines of C++ with no external dependencies beyond an FFT library.
