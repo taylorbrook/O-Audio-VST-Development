@@ -123,7 +123,7 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S35 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S37 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
@@ -147,7 +147,11 @@
 #   CHECKs 14 and 15 are the only git calls, read-only (rev-parse, cat-file
 #   -e, ls-tree, hash-object without -w) against the real repository's git
 #   dir; the self-test exports RESEARCH_CORPUS_GIT_DIR so both also run inside
-#   a plain temp copy.
+#   a plain temp copy. It also exports RESEARCH_CORPUS_LINT_ROOT (the real
+#   repository root), which CHECK 15 passes as the lint's --root: the copy
+#   holds only the gate's inputs, so the repo paths the docs cite (plugins/,
+#   modules/, ...) resolve against the real tree. The docs linted, the lint
+#   engine and its rules are still the copy's.
 #   Docs are counted from disk with find.
 #   Scratch output lives under a mktemp -d directory removed on exit.
 #   By design, CHECKs 3 and 5 run the generator on the real tree, which
@@ -260,7 +264,7 @@ build_tree() {
     local dest="$1" f
     st_guard "$dest"
     mkdir -p "$dest/.claude/scripts" "$dest/.claude/hooks/validators" "$dest/troubleshooting/patterns" "$dest/.github" || return 1
-    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh verify-freshness.py research-lint.py research-lint-rules.yaml; do
+    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh verify-freshness.py research-lint.py research-lint-rules.yaml research-touched-docs.py; do
         cp "$REPO_ROOT/.claude/scripts/$f" "$dest/.claude/scripts/$f" || return 1
     done
     # The lint reads each dependency pin (registry pins[].file) from the tree;
@@ -438,6 +442,12 @@ PY
         S35) # status dropped from the schema's required list (33-16, D-09)
             MUT_OLD='"required": ["path", "title", "created", "domain", "type", "keywords", "status"],' MUT_NEW='"required": ["path", "title", "created", "domain", "type", "keywords"],' \
                 mutate "$t/.claude/resource-index.schema.json" ;;
+        S36) # strict mode that cannot fail (33-18, D-08(a)): the fixture control must catch it
+            MUT_OLD='EXIT_STRICT = 2' MUT_NEW='EXIT_STRICT = 0' \
+                mutate "$t/$LINT" ;;
+        S37) # a strict failure in a touched doc: the strict-fail fixture planted in research/
+            st_guard "$t/research/strict-fail.md"
+            cp "$t/$FIXTURES/strict-fail.md" "$t/research/strict-fail.md" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -499,6 +509,12 @@ self_test() {
             || die "self-test: cannot resolve the git dir of $REPO_ROOT for CHECK 14"
         export RESEARCH_CORPUS_GIT_DIR
     fi
+    # CHECK 15's strict run resolves cited repo paths against the real tree,
+    # because the copy holds only this gate's inputs (see NOTES).
+    if [ -z "${RESEARCH_CORPUS_LINT_ROOT:-}" ]; then
+        RESEARCH_CORPUS_LINT_ROOT="$REPO_ROOT"
+        export RESEARCH_CORPUS_LINT_ROOT
+    fi
 
     run_case S0 "positive control" || return 1
     run_case S1 "CHECK 1 (validator baseline)"
@@ -536,6 +552,8 @@ self_test() {
     run_case S33 "CHECK 14 (promoted_from resolves)"
     run_case S34 "CHECK 14 (promoted_from resolves)"
     run_case S35 "CHECK 2 (validator fixtures)"
+    run_case S36 "CHECK 15 (strict lint)"
+    run_case S37 "CHECK 15 (strict lint)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
     if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then
@@ -1907,7 +1925,10 @@ echo -e "${YELLOW}${TAG} CHECK 14: ${C14_COUNT:-0} research doc(s) carry promote
 # none), so it also works in the self-test's plain copies and counts
 # uncommitted edits. An empty set is reported and the lint is NOT called: with
 # zero paths it would lint the whole corpus. The strict-fail fixture must exit
-# 2 on every run, so a strict mode that cannot fail turns this check red.
+# 2 on every run, so a strict mode that cannot fail turns this check red. The
+# lint's --root is $RESEARCH_CORPUS_LINT_ROOT when set (the self-test's real
+# tree, for cited repo paths), else this repository.
+C15_ROOT="${RESEARCH_CORPUS_LINT_ROOT:-$REPO_ROOT}"
 C15_N=0
 C15_SET=none
 C15_LINT_RC=0
@@ -1927,7 +1948,7 @@ $(sed 's/^/    /' "$WORK/c15.helper.err")"
             while IFS= read -r p; do
                 [ -n "$p" ] && C15_ARGS+=("$p")
             done < "$WORK/c15.touched"
-            (cd "$REPO_ROOT" && python3 "$LINT" --root "$REPO_ROOT" --strict "${C15_ARGS[@]}" < /dev/null > "$WORK/c15.out" 2> "$WORK/c15.err") || C15_LINT_RC=$?
+            (cd "$REPO_ROOT" && python3 "$LINT" --root "$C15_ROOT" --strict "${C15_ARGS[@]}" < /dev/null > "$WORK/c15.out" 2> "$WORK/c15.err") || C15_LINT_RC=$?
             if [ "$C15_LINT_RC" -ne 0 ]; then
                 # The strict failures: error / warn finding lines of rules --list-rules marks strict.
                 (cd "$REPO_ROOT" && python3 "$LINT" --list-rules < /dev/null 2>/dev/null) | awk '$6 == "report" {print $1}' > "$WORK/c15.report-rules" || true
@@ -1940,7 +1961,7 @@ $(sed 's/^/    /' "$WORK/c15.err")"
     fi
 fi
 C15_FX_RC=0
-(cd "$REPO_ROOT" && python3 "$LINT" --root "$REPO_ROOT" --strict "$FIXTURES/strict-fail.md" < /dev/null > "$WORK/c15.fx.out" 2> "$WORK/c15.fx.err") || C15_FX_RC=$?
+(cd "$REPO_ROOT" && python3 "$LINT" --root "$C15_ROOT" --strict "$FIXTURES/strict-fail.md" < /dev/null > "$WORK/c15.fx.out" 2> "$WORK/c15.fx.err") || C15_FX_RC=$?
 if [ "$C15_FX_RC" -ne 2 ]; then
     fail_check "CHECK 15 (strict lint): the strict-fail fixture exited $C15_FX_RC, expected 2, so the check is vacuous. It said:
 $(cat "$WORK/c15.fx.out" "$WORK/c15.fx.err" | head -12 | sed 's/^/    /')"
