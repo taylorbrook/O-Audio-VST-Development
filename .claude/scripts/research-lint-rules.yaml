@@ -386,6 +386,16 @@ rules:
           - **Report to host**: Override `getLatencySamples()` to return `fftSize`
         - |
           **Latency:** Minimum latency = FFT size samples. Report to host via `getLatencySamples()`.
+        # 27-REVIEW IN-02: a banner-shaped line after a '## ' heading is not
+        # the banner candidate, so pattern rules still read it
+        - |
+          # Spectral delay
+
+          Intro paragraph.
+
+          ## Latency
+
+          > **Status: Stale** — Override `getLatencySamples()` to return `fftSize`.
       good:
         - |
           In JUCE 8, `getLatencySamples()` is non-virtual. Use `setLatencySamples()` in `prepareToPlay()`.
@@ -401,6 +411,16 @@ rules:
           ```cpp
           void prepareToPlay (double, int) override { setLatencySamples (64); }
           ```
+        # 27-REVIEW IN-02: the same line as the banner candidate (first
+        # non-blank line under the H1) stays exempt (D-07)
+        - |
+          # Spectral delay
+
+          > **Status: Stale** — Override `getLatencySamples()` to return `fftSize`.
+
+          ## Latency
+
+          Intro paragraph.
 
   - id: setlatency-outside-processor
     kind: pattern

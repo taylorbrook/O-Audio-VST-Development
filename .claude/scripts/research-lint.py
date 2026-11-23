@@ -9,10 +9,12 @@ research-lint-rules.yaml beside this script (D-03); this script holds no rule
 of its own. It loads the registry with yaml.safe_load, validates it, and runs
 each rule over the body lines of every non-README .md file under research/
 (frontmatter is never linted). Suppressions follow D-01/D-02; banner and
-callout lines are never matched by pattern rules (D-07). A pattern rule may
-carry a `caveat` ({pattern, window}) or `enclosing` ({pattern, ok}) check; a
-hit it clears is downgraded to info with " (caveat nearby)" appended, never
-dropped, and still counts in matched and reported.
+callout lines are never matched by pattern rules (D-07), but the banner
+exemption covers only the banner candidate line, never a banner-shaped line
+elsewhere (27 IN-02). A pattern rule may carry a `caveat` ({pattern, window})
+or `enclosing` ({pattern, ok}) check; a hit it clears is downgraded to info
+with " (caveat nearby)" appended, never dropped, and still counts in matched
+and reported.
 
 Citation rules (kind citation, D-08 / D-09) run a built-in check named by the
 rule's `check:` field against a LintContext built once per run:
@@ -140,7 +142,8 @@ BLOCK_START = re.compile(r"^\s{0,3}(#{1,6}\s|[-*+]\s|\d+[.)]\s|\|)")
 VERSION_LITERAL = re.compile(r"(?<![\w.])v?(\d+\.\d+\.\d+)(?!\w|\.\d)")
 MEMORY_DIR_ENV = "RESEARCH_LINT_MEMORY_DIR"
 SUPPRESSION_REGEXES = ("valid", "bare", "like")
-# Forms whose lines (outside fences) no pattern rule may match (D-07).
+# Forms whose lines (outside fences) no pattern rule may match (D-07); a
+# banner-shaped line is exempt only as the banner candidate (27 IN-02).
 EXCLUDED_FORMS = ("banner", "callout")
 HUB_FILE = re.compile(r"^research/[^\s]+\.md$")
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -874,13 +877,26 @@ def classify_suppressions(doc, registry):
 
 
 def classify_forms(doc, registry):
-    """D-07: banner and callout lines outside fences are excluded from pattern rules."""
-    patterns = [registry["forms"][name]["pattern"] for name in EXCLUDED_FORMS
-                if name in registry["forms"]]
-    if not patterns:
+    """D-07: callout lines outside fences, and the banner candidate when it is
+    banner-shaped, are excluded from pattern rules.
+
+    The banner exemption covers only the banner candidate (the first non-blank
+    body line after the H1, before any '## ', as check_banner reads it); a
+    banner-shaped line anywhere else is linted like prose (27-REVIEW IN-02).
+    """
+    forms = registry["forms"]
+    banner = forms["banner"]["pattern"] if "banner" in EXCLUDED_FORMS and "banner" in forms else None
+    others = [forms[name]["pattern"] for name in EXCLUDED_FORMS
+              if name != "banner" and name in forms]
+    if banner is not None:
+        candidate = _banner_candidate(doc)
+        if (candidate is not None and candidate not in doc.in_fence
+                and banner.search(doc.lines[candidate - 1])):
+            doc.excluded.add(candidate)
+    if not others:
         return
     for lineno, text in doc.body():
-        if lineno not in doc.in_fence and any(p.search(text) for p in patterns):
+        if lineno not in doc.in_fence and any(p.search(text) for p in others):
             doc.excluded.add(lineno)
 
 
@@ -1106,20 +1122,28 @@ def _banner_word(status):
     return status[:1].upper() + status[1:]
 
 
+def _banner_candidate(doc):
+    """Line number of the banner candidate: the first non-blank body line after
+    the H1 when it is not a '## ' line; None when there is no H1 or no such
+    line. check_banner and classify_forms share this one definition."""
+    h1 = _h1_line(doc)
+    if h1 is None:
+        return None
+    for lineno in range(h1 + 1, len(doc.lines) + 1):
+        text = doc.lines[lineno - 1]
+        if text.strip():
+            return None if H2_LINE.match(text) else lineno
+    return None
+
+
 def check_banner(doc, rule, ctx, registry):
     """D-05 / D-06: a non-current status needs its banner as the first non-blank
     line under the H1 (before any '##'); an absent or current status has none."""
     status = _status(doc)
     needs = status is not None and status != "current"
     h1 = _h1_line(doc)
-    candidate = None
-    if h1 is not None:
-        for lineno in range(h1 + 1, len(doc.lines) + 1):
-            text = doc.lines[lineno - 1]
-            if text.strip():
-                if not H2_LINE.match(text):
-                    candidate = text
-                break
+    line = _banner_candidate(doc)
+    candidate = doc.lines[line - 1] if line is not None else None
     match = registry["forms"]["banner"]["pattern"].search(candidate) if candidate else None
     problem = None
     if needs:
