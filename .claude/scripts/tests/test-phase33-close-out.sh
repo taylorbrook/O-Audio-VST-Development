@@ -26,8 +26,18 @@
 #     same code as the real run and judged flagged / flagged / passes / passes / flagged / flagged; the history
 #     scan on a paper commit kept only on a side branch, a frontmatter-issues commit before the temp PIN (passes)
 #     and one after it (flagged); and isolation: the decoy index and HEAD and the real repo's HEAD are unchanged.
-#   Classes added by later plans (PD-12): B census coverage (33-01 Task 2), R status required (33-16), S strict
-#     lint (33-17, 33-18), H hook (33-18), C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
+#   B census coverage (D-14, PD-18): the four link-request queues (29, 30, 31, 32 -LINK-REQUESTS.md, read at PIN;
+#     the per-cluster link-requests-*.md inputs are not read) are parsed by this script's own id rules
+#     (LR29.<plan>#<n> per bullet, one id for a repeated listing; LR<ph>.P<k>.<n> or LR<ph>.P<k>.<29 item> per
+#     table row under `## Part <k>`; LR31.P4.gap-<Plugin> per clause of the corpus-gaps line). The set of LR ids in
+#     the 33-MANIFEST.md `## Backlog census` table equals that set, each id once; every row (LR or not) has 8 cells
+#     and Kind, Outcome and Owner plan from the PD-18 vocabularies (owners compared as strings: 33-05..33-25,
+#     33-12b, /improve, next-milestone, user, none); a `dropped` row has a non-empty Evidence; with --final, no row
+#     is `pending`. Controls (always run): the id parser on synthetic queues in all five id forms, a matching
+#     synthetic census (passes), and one row deleted, one duplicated, an unexpected id, a bad Outcome, Kind or owner,
+#     an empty dropped Evidence, a pending row under a simulated --final and a malformed row (each flagged).
+#   Classes added by later plans (PD-12): R status required (33-16), S strict lint (33-17, 33-18), H hook (33-18),
+#     C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22). 33-02 extends the census rows.
 #
 # WHAT IT DOES NOT CLAIM
 #   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
@@ -419,6 +429,183 @@ expect("K", "isolation detector: real HEAD moved", isolation_problems(*ISO[:4], 
        "real repo HEAD changed")
 expect("K", "isolation detector: git dir outside the temp dir",
        isolation_problems(*ISO[:6], os.path.realpath(root) + "/.git", tgitdir), "not under the temp dir")
+
+
+# ---------------------------------------------------------------- class B: census coverage (D-14, PD-18)
+QUEUES = {"29": ".planning/phases/29-correction-pass-by-cluster/29-LINK-REQUESTS.md",
+          "30": ".planning/phases/30-promoted-plugin-research/30-LINK-REQUESTS.md",
+          "31": ".planning/phases/31-dsp-technique-gap-docs/31-LINK-REQUESTS.md",
+          "32": ".planning/phases/32-infrastructure-docs/32-LINK-REQUESTS.md"}
+KINDS = {"link", "contradiction", "title-fix", "readme-row", "review-fix", "lint", "tooling", "memory", "claude-md",
+         "drift", "defect"}
+OUTCOMES = {"pending", "applied", "already-present", "dropped", "fixed", "carried", "noted", "user"}
+OWNERS = {"33-%02d" % n for n in range(5, 26)} | {"33-12b", "/improve", "next-milestone", "user", "none"}
+CENSUS_COLS = ["Row", "Source", "Kind", "Target file", "Detail", "Owner plan", "Outcome", "Evidence"]
+
+
+def queue_ids(phase, text):
+    """Row ids a queue file defines. 29: one id per `- **29-NN #n**` bullet (a repeat listing is the same id).
+    30-32: one id per table row under `## Part <k>` whose first cell is a number or a 29 item; 31 adds one
+    `gap-<Plugin>` id per `;` clause of the `Corpus gaps noted` line."""
+    ids = []
+    if phase == "29":
+        for m in re.finditer(r"^- \*\*(29-\d+) #(\d+)\*\*", text, re.M):
+            ids.append("LR29.%s#%s" % (m.group(1), m.group(2)))
+        return ids
+    part = None
+    for line in text.splitlines():
+        h = re.match(r"^## Part (\d+)\b", line)
+        if h:
+            part = h.group(1)
+            continue
+        if line.startswith("## "):
+            part = None
+            continue
+        if part and line.startswith("|"):
+            first = line.strip().strip("|").split("|")[0].strip()
+            if re.fullmatch(r"\d+", first):
+                ids.append("LR%s.P%s.%s" % (phase, part, first))
+            else:
+                m = re.match(r"(29-\d+) #(\d+)\b", first)
+                if m:
+                    ids.append("LR%s.P%s.%s#%s" % (phase, part, m.group(1), m.group(2)))
+        if phase == "31" and part == "4" and line.startswith("Corpus gaps noted"):
+            for clause in line.split(":", 1)[1].split(";"):
+                m = re.search(r"\b(O-[A-Za-z]+)", clause)
+                if m:
+                    ids.append("LR31.P4.gap-" + m.group(1))
+    return ids
+
+
+def census_rows(manifest_text):
+    """(rows, problems): the 8-cell rows of the `## Backlog census` table, header and separator excluded."""
+    p, rows = [], []
+    if "\n## Backlog census" not in manifest_text:
+        return rows, ["no `## Backlog census` section"]
+    sec = manifest_text.split("\n## Backlog census", 1)[1]
+    sec = re.split(r"\n## ", sec, maxsplit=1)[0]
+    header_seen = False
+    for line in sec.splitlines():
+        if not line.startswith("|"):
+            continue
+        c = [x.strip() for x in line.strip().strip("|").split("|")]
+        if c == CENSUS_COLS:
+            header_seen = True
+            continue
+        if all(re.fullmatch(r":?-+:?", x) for x in c):
+            continue
+        if len(c) != len(CENSUS_COLS):
+            p.append("malformed census row (%d cells): %s" % (len(c), line[:80]))
+            continue
+        rows.append(c)
+    if not header_seen:
+        p.append("census header is not | " + " | ".join(CENSUS_COLS) + " |")
+    return rows, p
+
+
+def b_census(expected, rows, final_mode):
+    p = []
+    exp = set(expected)
+    got = [r[0] for r in rows]
+    seen = set()
+    for rid in got:
+        if rid in seen:
+            p.append("duplicate id " + rid)
+        seen.add(rid)
+    for rid in sorted(exp - seen):
+        p.append("id expected but absent " + rid)
+    for rid in sorted(x for x in seen - exp if x.startswith("LR")):
+        p.append("id present but not expected " + rid)
+    for r in rows:
+        rid, kind, owner, outcome, evidence = r[0], r[2], r[5], r[6], r[7]
+        if kind not in KINDS:
+            p.append(rid + ": Kind not in PD-18: " + kind)
+        if outcome not in OUTCOMES:
+            p.append(rid + ": Outcome not in PD-18: " + outcome)
+        if owner not in OWNERS:
+            p.append(rid + ": Owner plan not in PD-18: " + owner)
+        if outcome == "dropped" and evidence in ("", "-"):
+            p.append(rid + ": dropped with an empty Evidence")
+        if final_mode and outcome == "pending":
+            p.append(rid + ": Outcome pending under --final")
+    return p
+
+
+if not controls_only and PIN:
+    expected_ids, qprobs = [], []
+    for ph, path in QUEUES.items():
+        r = git("show", PIN + ":" + path)
+        if r.returncode != 0:
+            qprobs.append("queue " + path + " unreadable at PIN")
+            continue
+        ids = queue_ids(ph, r.stdout)
+        if not ids:
+            qprobs.append("queue " + path + " parsed to 0 ids")
+        print("INFO B %s: %d row id(s) (%d unique)" % (os.path.basename(path), len(ids), len(set(ids))))
+        expected_ids += ids
+    check("B", "the four queues parse at PIN", qprobs)
+    rows, cprobs = census_rows(MAN)
+    print("INFO B census: %d row(s), %d expected LR id(s)" % (len(rows), len(set(expected_ids))))
+    check("B", "census table shape", cprobs)
+    check("B", "census coverage and vocabularies" + (" (--final: no pending)" if final else ""),
+          b_census(expected_ids, rows, final))
+
+# B controls: synthetic queues in each id form, and a census built to match them.
+SYN_Q = {
+    "29": "- **29-11 #1** (cluster 2d): a\n- **29-12 #3** (cluster 2e): b\n\n### other\n\n- **29-11 #1** (cluster 2d): a\n",
+    "30": "## Part 1: x\n\n| # | From |\n|---|---|\n| 1 | a |\n| 2 | b |\n\n## Part 2: y\n\n| Phase 29 item | From |\n"
+          "|---|---|\n| 29-22 #6 | c |\n",
+    "31": "## Part 4: Earlier requests\n\n| Item | From |\n|---|---|\n| 29-12 #3 (double-reed) | a |\n\n"
+          "Corpus gaps noted by the doc plans (none): O-Lyrica's waveguide has no doc; O-simpleDrumMachine is future.\n",
+    "32": "## Part 5: Open defects\n\n| # | Plugin |\n|---|---|\n| 1 | O-Bells |\n\n## Notes\n\n| 9 | not a row |\n",
+}
+SYN_IDS = []
+for ph in ("29", "30", "31", "32"):
+    SYN_IDS += queue_ids(ph, SYN_Q[ph])
+WANT_IDS = ["LR29.29-11#1", "LR29.29-12#3", "LR29.29-11#1", "LR30.P1.1", "LR30.P1.2", "LR30.P2.29-22#6",
+            "LR31.P4.29-12#3", "LR31.P4.gap-O-Lyrica", "LR31.P4.gap-O-simpleDrumMachine", "LR32.P5.1"]
+expect("B", "queue id parser on all five id forms", [] if SYN_IDS == WANT_IDS else ["parsed " + repr(SYN_IDS)], None)
+
+
+def syn_row(rid, kind="link", owner="33-06", outcome="pending", evidence="target ok · present 0"):
+    return "| %s | `research/a.md` | %s | `research/b.md` | d | %s | %s | %s |" % (rid, kind, owner, outcome, evidence)
+
+
+SYN_HEAD = "# M\n\n## Backlog census\n\n| " + " | ".join(CENSUS_COLS) + " |\n|" + "---|" * 8 + "\n"
+SYN_ROWS = [syn_row(i) for i in dict.fromkeys(SYN_IDS)]
+SYN_ROWS[1] = syn_row("LR29.29-12#3", owner="none", outcome="dropped", evidence="target never created")
+SYN_ROWS[2] = syn_row("LR30.P1.1", owner="33-12b", outcome="already-present")
+
+
+def syn_census(rows, final_mode=False, extra=""):
+    rs, cp = census_rows(SYN_HEAD + "\n".join(rows) + "\n" + extra)
+    return cp + b_census(SYN_IDS, rs, final_mode)
+
+
+expect("B", "synthetic census matching the queues", syn_census(SYN_ROWS), None)
+expect("B", "census with a later section after the table", syn_census(SYN_ROWS, extra="\n## Next\n\n| x | y |\n"), None)
+expect("B", "one row deleted", syn_census(SYN_ROWS[:3] + SYN_ROWS[4:]), "id expected but absent LR30.P1.2")
+expect("B", "one row duplicated", syn_census(SYN_ROWS + [SYN_ROWS[0]]), "duplicate id LR29.29-11#1")
+expect("B", "an unexpected LR id", syn_census(SYN_ROWS + [syn_row("LR32.P5.2")]), "id present but not expected LR32.P5.2")
+expect("B", "a non-LR row is not an id-set problem", syn_census(SYN_ROWS + [syn_row("RV29.IN-01", kind="review-fix")]),
+       None)
+expect("B", "a bad Outcome", syn_census(SYN_ROWS[:4] + [syn_row("LR30.P2.29-22#6", outcome="done")] + SYN_ROWS[5:]),
+       "Outcome not in PD-18: done")
+expect("B", "a bad Kind", syn_census(SYN_ROWS[:4] + [syn_row("LR30.P2.29-22#6", kind="fix")] + SYN_ROWS[5:]),
+       "Kind not in PD-18: fix")
+expect("B", "an owner outside the plan range", syn_census(SYN_ROWS[:4] + [syn_row("LR30.P2.29-22#6", owner="33-04")]
+                                                          + SYN_ROWS[5:]), "Owner plan not in PD-18: 33-04")
+expect("B", "an owner as an integer string", syn_census(SYN_ROWS[:4] + [syn_row("LR30.P2.29-22#6", owner="33-6")]
+                                                        + SYN_ROWS[5:]), "Owner plan not in PD-18: 33-6")
+expect("B", "a dropped row with an empty Evidence",
+       syn_census(SYN_ROWS[:1] + [syn_row("LR29.29-12#3", owner="none", outcome="dropped", evidence="")] + SYN_ROWS[2:]),
+       "dropped with an empty Evidence")
+expect("B", "pending rows pass without --final", syn_census(SYN_ROWS), None)
+expect("B", "a pending row under a simulated --final", syn_census(SYN_ROWS, final_mode=True),
+       "Outcome pending under --final")
+expect("B", "a malformed (7-cell) row", syn_census(SYN_ROWS + ["| LR99.x | a | link | b | d | none | noted |"]),
+       "malformed census row")
+expect("B", "a missing census section", census_rows("# M\n\nno census\n")[1], "no `## Backlog census` section")
 
 footer()
 PY

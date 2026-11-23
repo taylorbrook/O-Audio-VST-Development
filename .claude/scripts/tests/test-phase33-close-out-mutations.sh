@@ -109,6 +109,19 @@ MUTANTS = [
      r'PIN_RE = re.compile(r"^PIN: `([0-9a-fA-F]+)`$", re.M)'),
     # CR-01 isolation
     ("CR-01 GIT_* filter disabled", r'not k.startswith("GIT_")', r'True'),
+    # class B: census coverage
+    ("B duplicate check skipped", r'        if rid in seen:', r'        if False:'),
+    ("B unknown Outcome accepted", r'        if outcome not in OUTCOMES:', r'        if False:'),
+    ("B missing-id check skipped", r'for rid in sorted(exp - seen):', r'for rid in []:'),
+    ("B unexpected-id check skipped", r'for rid in sorted(x for x in seen - exp if x.startswith("LR")):', r'for rid in []:'),
+    ("B unknown Kind accepted", r'        if kind not in KINDS:', r'        if False:'),
+    ("B owner vocabulary bypassed", r'        if owner not in OWNERS:', r'        if False:'),
+    ("B owner range widened to 33-01", r'{"33-%02d" % n for n in range(5, 26)}', r'{"33-%02d" % n for n in range(1, 26)}'),
+    ("B empty dropped Evidence accepted", r'if outcome == "dropped" and evidence in ("", "-"):', r'if False:'),
+    ("B --final pending check skipped", r'if final_mode and outcome == "pending":', r'if False:'),
+    ("B malformed row dropped silently", r'p.append("malformed census row (%d cells): %s" % (len(c), line[:80]))', r'pass'),
+    ("B corpus-gap ids not parsed", r'line.startswith("Corpus gaps noted")', r'line.startswith("No such line")'),
+    ("B 29-item table rows not parsed", r'm = re.match(r"(29-\d+) #(\d+)\b", first)', r'm = None'),
 ]
 
 failures = 0
