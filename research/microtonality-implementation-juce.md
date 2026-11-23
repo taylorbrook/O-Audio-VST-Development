@@ -24,6 +24,8 @@ stale_reason: "The suite ships its own tuning modules (scala-tuning-engine 3.3.0
 
 > **Status: As-built-noted** — the suite ships its own tuning modules (scala-tuning-engine 3.3.0, note-expression 1.1.2, pitch-collections 1.0.0), not the MTS-ESP client and Surge tuning library this guide recommends. See [As built](#as-built).
 
+**See also:** [Sample playback instruments and the step beatmaker (as built)](sampler-beatmaker-design.md) for O-MicrotonalSampler's opt-in keyswitches (off on a fresh instance, range MIDI 0..7, one semitone per technique) and its controller-11 layer crossfade.
+
 ## Complete Implementation Guide
 
 **Research Date:** 2026-01-09
