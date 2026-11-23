@@ -173,7 +173,7 @@ code. Watch preset round-trips during the JUCE verification pass.
 ## Recommended Upgrade Order
 
 1. **JUCE 8.0.9 → 8.0.14 first** — it underpins all 37 plugins. Do it on a **dedicated branch**;
-   bump the **local `/Users/taylorbrook/JUCE` pin and CI `JUCE_VERSION` together** (they must match).
+   bump the **local JUCE checkout (`JUCE_DIR`) pin and CI `JUCE_VERSION` together** (they must match).
    Land the note-expression patch re-base (incl. the new headless-module path) before touching any
    plugin. Gate with the full battery below.
 2. **ANIRA/ORT for O-Texture only** — staged after JUCE is green. Prefer **v2.1.0** for a
