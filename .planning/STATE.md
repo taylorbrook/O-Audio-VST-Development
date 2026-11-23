@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 33
 current_phase_name: Close-Out & Drift-Guard Enforcement
 status: executing
-stopped_at: Completed 33-21-PLAN.md
-last_updated: "2026-11-23T18:32:12.486Z"
+stopped_at: Completed 33-22-PLAN.md
+last_updated: "2026-11-23T18:41:44.117Z"
 last_activity: 2026-11-22
 last_activity_desc: Phase 33 execution started
-state_head: 26c35ef76aa6b13c0d624fd89e92b67c673083b3
+state_head: c66292820c6d78d13fc8f66f88106be9a654fa1b
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 120
-  completed_plans: 116
+  completed_plans: 117
   percent: 88
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 33 (Close-Out & Drift-Guard Enforcement) — EXECUTING
-Plan: 23 of 26
+Plan: 24 of 26
 Status: Ready to execute
 Last activity: 2026-11-22 — Phase 33 execution started
 
@@ -216,6 +216,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 33 P19 | 10 min | 3 tasks | 5 files |
 | Phase 33 P20 | 16 min | 3 tasks | 6 files |
 | Phase 33 P21 | 10 min | 2 tasks | 0 files |
+| Phase 33 P22 | 10 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -530,6 +531,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 33]: 33-20: no README doc table; research/README.md links the generated coverage audit once
 - [Phase 33]: 33-21: final index regeneration byte-identical to 84ad4d96 (33-19), recorded as no change with no index commit; full gate suite green (self-test 41/41, strict 0 on 130 touched docs, coverage 50/50)
 - [Phase 33]: 33-21: LINT-05 and STAT-04 completed here; no later Phase 33 plan declares them
+- [Phase 33]: 33-22: E1 counts lines holding the RT hub filename (the pointer names it twice), matching grep -c
+- [Phase 33]: 33-22: spike reference keeps spike-time statements; 8.0.4 marked historical on the same line, persistent noteId map marked not built
 
 ### Pending Todos
 
@@ -642,8 +645,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-23T18:32:11.919Z
-Stopped at: Completed 33-21-PLAN.md
+Last session: 2026-11-23T18:41:43.538Z
+Stopped at: Completed 33-22-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).

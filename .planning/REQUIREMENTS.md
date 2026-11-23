@@ -84,9 +84,9 @@ Each promoted doc is distilled (plugin-agnostic), carries `promoted_from: <path>
 
 ### Out-of-research Fixes (EDGE)
 
-- [ ] **EDGE-01**: Pointer line in `troubleshooting/patterns/juce8-critical-patterns.md` to the RT-safety hub.
+- [x] **EDGE-01**: Pointer line in `troubleshooting/patterns/juce8-critical-patterns.md` to the RT-safety hub.
 - [ ] **EDGE-02**: Memory files corrected: `critical_anira_dylib_distribution` (2.0.3 → 2.1.0), `pattern_bulk_edit_crlf_universal_newline` (CRLF file count).
-- [ ] **EDGE-03**: Spike skill `vst3-note-expression-dorico.md` corrected (cross-block noteId map never built; JUCE 8.0.4 references).
+- [x] **EDGE-03**: Spike skill `vst3-note-expression-dorico.md` corrected (cross-block noteId map never built; JUCE 8.0.4 references).
 - [ ] **EDGE-04**: `modules/registry.yaml:387` patch citation corrected in its own final path-scoped commit after a `git status` re-check (skip if another session is still editing it).
 
 ## Future Requirements
@@ -167,9 +167,9 @@ Deferred — tracked, not in this roadmap.
 | INFRA-04 | Phase 32 | Complete |
 | INFRA-05 | Phase 32 | Complete |
 | INFRA-06 | Phase 32 | Complete |
-| EDGE-01 | Phase 33 | Pending |
+| EDGE-01 | Phase 33 | Complete |
 | EDGE-02 | Phase 33 | Pending |
-| EDGE-03 | Phase 33 | Pending |
+| EDGE-03 | Phase 33 | Complete |
 | EDGE-04 | Phase 33 | Pending |
 
 **Coverage:**

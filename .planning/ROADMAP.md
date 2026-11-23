@@ -438,7 +438,7 @@ Plans:
   3. `troubleshooting/patterns/juce8-critical-patterns.md` has one pointer line to the RT-safety hub, with no traps copied in. The spike skill reference `.claude/skills/spike-findings-VST-development/references/vst3-note-expression-dorico.md` no longer presents the cross-block noteId map as built, and its JUCE 8.0.4 references are corrected or marked historical.
   4. Memory files `critical_anira_dylib_distribution` (2.0.3 → 2.1.0) and `pattern_bulk_edit_crlf_universal_newline` (actual CRLF file count) are corrected in place outside git, and nothing from memory is committed.
   5. The `modules/registry.yaml:387` patch citation (8.0.9 → the current note-expression patch) is corrected in the milestone's final commit, which contains only that file and follows a fresh `git status` / `git diff modules/registry.yaml` re-check. If another session still has the file dirty, the fix is recorded as skipped.
-**Plans:** 22/26 plans executed, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
+**Plans:** 23/26 plans executed, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
 
 Plans:
 **D-18 wave 1 — pin and manifest**
@@ -478,7 +478,7 @@ Plans:
 - [x] 33-21-PLAN.md — Final index regeneration and commit; full gate suite; SC1 / SC2 evidence
 
 **D-18 wave 8 — EDGE-01 and EDGE-03**
-- [ ] 33-22-PLAN.md — RT-hub pointer line; spike reference and SKILL.md corrected; classes E1 / E3; full harness
+- [x] 33-22-PLAN.md — RT-hub pointer line; spike reference and SKILL.md corrected; classes E1 / E3; full harness
 
 **D-18 wave 9 — EDGE-02 and memory (no commit of memory)**
 - [ ] 33-23-PLAN.md — EDGE-02 memories and the six D-16 memories corrected in place
@@ -509,7 +509,7 @@ Plans:
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
 | 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
 | 32. Infrastructure Docs | v1.6 | 9/9 | Complete    | 2026-11-21 |
-| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 22/26 | In Progress | - |
+| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 23/26 | In Progress | - |
 
 **Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.
 
