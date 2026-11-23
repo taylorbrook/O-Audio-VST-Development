@@ -26,6 +26,7 @@ status: current
 **Purpose:** Inform the gui-agent about cross-platform WebView best practices for Windows + macOS compatibility
 **JUCE Version:** 8.0.15, the pin in `.github/juce-version.txt` (re-verified As of `fbb67255` (2026-11-18); first written against 8.0.4)
 **Research Level:** Deep (Level 3 - JUCE source code analysis + Context7 docs + forum research)
+**Not covered:** accessibility. What a WebView editor exposes to screen readers (the browser engine's own tree under one JUCE group element, with no plugin adding JUCE accessibility code) and the open questions are in [accessibility-webview-editors](accessibility-webview-editors.md).
 
 ---
 
