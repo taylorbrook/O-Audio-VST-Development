@@ -207,7 +207,7 @@ SAF's own `LICENSE.md` (in the submodule) says the framework is ISC by default a
 | 8.0.16-security | 2026-10-13 | Protection against malformed String input (https://github.com/juce-framework/JUCE/releases/tag/8.0.16-security) |
 | 8.0.17-security | 2026-11-02 | WAV and AIFF: a crash on malformed channel counts, and metadata parsing. XmlDocument: external entities only through a caller-supplied InputSource; entity expansion and element nesting depth limited. Nesting depth limited for JSON, for ValueTrees read from a stream and for OSC bundles. ZipFile symbolic links confined and oversized entries rejected. GIF LZW code size and PNG dimensions validated before decoding (https://github.com/juce-framework/JUCE/releases/tag/8.0.17-security) |
 
-**Current pin.** 8.0.15, read from `.github/juce-version.txt`; `vendored/JUCE-overrides/MANIFEST.txt` records the same `juce_version`.
+**Current pin.** 8.0.15, read from `.github/juce-version.txt`; `vendored/JUCE-overrides/MANIFEST.txt` records the same `juce_version`. Both build workflows read that file, so a bump moves release CI too; the workflow steps that read it are mapped in [ci-signing-notarization](ci-signing-notarization.md).
 
 **Suite surfaces that parse input a user can supply.** As of `97e45514` (2026-11-18), `git grep` over `plugins/*/Source/` and `modules/`. The 8.0.16 String-input row: as of `c571f363` (2026-11-18), `git grep -l` over the `*.cpp` and `*.h` files under `plugins/` and `modules/`:
 
@@ -220,7 +220,7 @@ SAF's own `LICENSE.md` (in the submodule) says the framework is ISC by default a
 | ValueTree from a stream, ZipFile | 8.0.17 depth limit, symlinks | none found (`ValueTree::readFromStream`, `ZipFile`) | none |
 | Strings decoded from host, file or WebView bytes (`String::fromUTF8`, `CharPointer_UTF8`, `loadFileAsString`, `readEntireStreamAsString`, `MemoryBlock::toString`) | 8.0.16 String input | 24 owners (22 plugins plus 2 shared modules) | `modules/persistence/preset-manager/cpp/OuariconPresetManager.h`, `plugins/O-Bells/Source/PluginProcessor.cpp` |
 
-The owner counts are a token census, not a reachability analysis; the lint does not check this table.
+The owner counts are a token census, not a reachability analysis; the lint does not check this table. The load path behind the "Preset files and WebView messages" row (the JSON keys a preset file holds and the one pipeline every load, import and A/B recall runs) is described in [preset-state-migration](preset-state-migration.md).
 
 **Decision record.**
 
@@ -228,7 +228,7 @@ The owner counts are a token census, not a reachability analysis; the lint does 
 - **Decision owner:** the maintainer.
 - **Revisit when** any of these holds:
   - a plugin starts loading presets, samples or other files from a source other than the user's own machine (for example a shared preset library or a download);
-  - the Phase 32 JUCE 9 / CLAP evaluation is written, since it weighs the same pin;
+  - the Phase 32 JUCE 9 / CLAP evaluation is written, since it weighs the same pin; written 2026-11-21 as [juce9-clap-evaluation](juce9-clap-evaluation.md), whose verdict (no migration this milestone) keeps these security releases a separate deferred decision;
   - an advisory is published for a JUCE parser in the table above;
   - a pin bump is planned for any other reason. A bump must first move the corpus check's CHECK 12 fixture runs off the live JUCE pin (27-REVIEW-DISPOSITION.md, finding WR-03), and must regenerate `vendored/JUCE-overrides/MANIFEST.txt` with `scripts/check-juce-overrides.sh`.
 
