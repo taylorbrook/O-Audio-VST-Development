@@ -101,8 +101,11 @@
 #     only: --check on the real tree exits 0 and its stamp reads N/N with N = this script's own deduplicated
 #     registry count. Controls: temp generators that count body mentions, match names by prefix, skip the zero-docs
 #     check, drop the README exclusion or count the audit itself (each flagged), an in-fence edit expected to pass
-#     and a wrong expected stamp (flagged). 33-20 adds the CHECK 16 part.
-#   Classes added by later plans (PD-12): C CHECK 16 part (33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
+#     and a wrong expected stamp (flagged). CHECK 16 part (33-20, D-13): full mode runs check-research-corpus.sh,
+#     which must exit 0 and print 'CHECK 16: coverage audit current; plugins N/N mapped.' with N = the same
+#     deduplicated registry count. Controls: a synthetic gate output at 3/3 (passes), at 2/3 and with no CHECK 16
+#     summary line (each flagged).
+#   Classes added by later plans (PD-12): E1 EDGE-01 and E3 EDGE-03 (33-22).
 #
 # WHAT IT DOES NOT CLAIM
 #   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
@@ -1107,7 +1110,7 @@ expect("S", "temp engine printing one strict failure too many on strict-fail.md"
 S_TOUCHED = ".claude/scripts/research-touched-docs.py"
 S_CHECK = ".claude/scripts/check-research-corpus.sh"
 S15_START = "# CHECK 15 (strict lint)\n"
-S15_END = "# Final report\n"
+S15_END = "# CHECK 16 (coverage audit)\n"
 S_README_KEEP = 'if n.endswith(".md") and n != "README.md":'
 S_BLOB_CMP = 'touched = [rel for rel in docs if rel in links or blobs.get(rel) != current.get(rel)]'
 
@@ -1569,6 +1572,24 @@ write_file(_c_ord, C_AUDIT, C_SEED.replace("stamp", "x-tmp").replace("doc-plugin
                                                                                                     "doc-plugins"))
 check("C", "a duplicated and an out-of-order fence: --check exits 2",
       c_rc(_c_dup, 2, "--check")[0] + c_rc(_c_ord, 2, "--check")[0])
+C16_LINE = re.compile(r"CHECK 16: coverage audit current; plugins (\d+)/(\d+) mapped\.")
+
+
+def c16_line(out, n):
+    """The corpus-gate output must carry the CHECK 16 summary line with plugins n/n mapped (33-20, D-13)."""
+    m = C16_LINE.search(out)
+    if not m:
+        return ["no 'CHECK 16: coverage audit current; plugins N/N mapped.' line in the corpus-gate output"]
+    if not (int(m.group(1)) == int(m.group(2)) == n):
+        return ["CHECK 16 line %r, expected plugins %d/%d" % (m.group(0), n, n)]
+    return []
+
+
+C16_OK = "[check-research-corpus] CHECK 16: coverage audit current; plugins 3/3 mapped.\n"
+expect("C", "a synthetic corpus-gate output with the CHECK 16 line at 3/3", c16_line(C16_OK, 3), None)
+expect("C", "a synthetic CHECK 16 line at 2/3", c16_line(C16_OK.replace("3/3", "2/3"), 3), "expected plugins 3/3")
+expect("C", "a synthetic corpus-gate output without the CHECK 16 summary",
+       c16_line("[check-research-corpus] CHECK 16 (coverage audit): --check exited 1\n", 3), "no 'CHECK 16:")
 if not controls_only:
     _c_reg, _c_in = [], False
     for _l in read("PLUGINS.md").split("\n"):
@@ -1583,6 +1604,12 @@ if not controls_only:
                                                             len(_c_reg)))
     check("C", "real tree: --check exits 0; stamp plugins %d/%d mapped (deduplicated registry)"
           % (len(_c_reg), len(_c_reg)), _c_rp)
+    _c16 = subprocess.run(["bash", S_CHECK], cwd=root, env=clean_git_env(), capture_output=True, text=True)
+    _c16_p = c16_line(_c16.stdout + _c16.stderr, len(_c_reg))
+    if _c16.returncode != 0:
+        _c16_p.append("check-research-corpus.sh exited %d" % _c16.returncode)
+    check("C", "corpus gate: exits 0 and prints 'CHECK 16: coverage audit current; plugins %d/%d mapped.'"
+          % (len(_c_reg), len(_c_reg)), _c16_p)
 else:
     print("INFO C --controls-only: no real-tree --check")
 

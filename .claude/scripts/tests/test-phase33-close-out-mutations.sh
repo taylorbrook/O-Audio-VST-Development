@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls and class H by 33-18, class C by 33-19; D-22 "a negative control per assertion class, with a mutations companion").
+# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls and class H by 33-18, class C by 33-19, its CHECK 16 part by 33-20; D-22 "a negative control per assertion class, with a mutations companion").
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase33-close-out-mutations.sh
@@ -157,6 +157,9 @@ MUTANTS = [
     ("C plugin-matrix cells not compared", r'    if got != want:', r'    if False:'),
     ("C stamp not compared", r'    return [] if got == want else ["stamp', r'    return [] if True else ["stamp'),
     ("C doc-plugins none row not checked", r'    if "| [c](c.md) | current | none |" not in', r'    if False and "" in'),
+    # class C (33-20): the corpus gate's CHECK 16 summary line
+    ("C CHECK 16 line counts not compared", r'    if not (int(m.group(1)) == int(m.group(2)) == n):', r'    if False:'),
+    ("C CHECK 16 line read from a fixed string", r'    m = C16_LINE.search(out)', r'    m = C16_LINE.search(C16_OK)'),
 ]
 
 failures = 0
