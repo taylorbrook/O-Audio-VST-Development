@@ -287,6 +287,8 @@ struct EQCookbook
 };
 ```
 
+The suite's analog-style EQ runs four of these cookbook sections (low shelf, two bells, high shelf); its real-time coefficient path, rebuilt in place from stack arrays every 32 samples while a 30 ms ramp moves and left alone when nothing moves, is recorded in [analog-eq-modelling](analog-eq-modelling.md).
+
 ---
 
 ## 3. Filter Topologies
@@ -353,12 +355,14 @@ private:
 };
 ```
 
+The example's `Q` is a damping term, not a quality factor: it enters the loop as `2.0f * Q`, so a larger value gives less resonance. In the usual notation the damping is k = 1/Q and Butterworth is k = √2; the 0.707 default gives k = 1.414, Butterworth only because 2 × 0.707 ≈ √2. To set a true Q, store 1/(2Q) in that member. The suite's resonant, self-oscillating voice SVF (per-sample g and damping, a 24 dB cascade with a Butterworth second stage, bounded self-oscillation and the 0.45 fs cutoff clamp) is recorded with its numbers in [subtractive-filters-zdf-svf](subtractive-filters-zdf-svf.md).
+
 ### 3.3 Topology-Preserving Transform (TPT)
 
 The TPT (Vadim Zavalishin's approach) maps analog circuit topology directly to digital, preserving the integrator structure:
 
-- No frequency warping artifacts (uses `tan()` pre-warping naturally)
-- Excellent behavior under modulation (no transients when changing cutoff)
+- Bilinear mapping with `tan()` pre-warping: exact at the cutoff only; every other frequency gets the analog prototype's response at the warped frequency tan(π f / fs) / g, so the response still cramps toward Nyquist like any bilinear design (§8.2, §9.1)
+- Good behavior under modulation, not transient-free changes: the states keep their meaning as the cutoff moves, so a per-sample sweep stays clean, but a stepped cutoff still settles into the new response, and switching the output tap or the slope mid-note raises the largest second difference 8 to 35 times (derived; [subtractive-filters-zdf-svf](subtractive-filters-zdf-svf.md))
 - Correct zero-delay feedback behavior
 - This is what JUCE's `dsp::StateVariableTPTFilter` implements
 
@@ -512,6 +516,8 @@ BiquadFilter::Coefficients proportionalQPeak(
             (float)(a1/a0), (float)(a2/a0)};
 }
 ```
+
+The suite's built analog-style EQ models none of the circuit behaviours above: four cookbook biquads with a stepped Q, no proportional Q, no band interaction, no transformer stage and no channel spread, followed by a memoryless 2 tanh(x/2) soft clip that supplies its only colour. Its numbers, and the full list of what it does not model, are in [analog-eq-modelling](analog-eq-modelling.md).
 
 ---
 
