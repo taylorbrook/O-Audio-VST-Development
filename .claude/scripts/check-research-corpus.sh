@@ -399,10 +399,11 @@ PY
         # S31/S32 (29 D-35): re-widening a caveat to its pre-fix form must turn
         # CHECK 12 red, because the 27-REVIEW WR-06 / WR-05 reproducers are bad
         # samples and --self-test fails a bad sample whose findings are all
-        # caveat-downgraded. MUT_OLD is the exact narrowed caveat pattern line.
-        S31) MUT_OLD="      pattern: '^> \*\*Corrected \d{4}-\d{2}-\d{2}\*\* — .*\(\S*#rt-iir-default-ctor\)|(?i:seed\w*\s+(real\s+)?second-order\s+coefficients[^.]*before\s+\`?prepare\s*\()'" MUT_NEW="      pattern: '(?i)before\s+prepare\s*\(|rt-iir-default-ctor'" \
+        # caveat-downgraded. MUT_OLD is the exact narrowed caveat pattern line
+        # (as tightened again by 33-15: end-anchored callout, negation guards).
+        S31) MUT_OLD="      pattern: '^> \*\*Corrected \d{4}-\d{2}-\d{2}\*\* — .*\(\S*#rt-iir-default-ctor\)\.\s*\$|(?i:^\s*//(?:(?!\b(?:not|never|no)\b|n''t\b)[^.])*?\bseed\w*\s+(?:real\s+)?second-order\s+coefficients(?:(?!\b(?:not|never|no)\b|n''t\b)[^.])*?before\s+\`?prepare\s*\()'" MUT_NEW="      pattern: '(?i)before\s+prepare\s*\(|rt-iir-default-ctor'" \
                 mutate "$t/$LINT_RULES" ;;
-        S32) MUT_OLD="      pattern: '(?i)(on|from|to)\s+the\s+message\s+thread|off\s+the\s+audio\s+thread'" MUT_NEW="      pattern: '(?i)audio thread|allocat|message thread'" \
+        S32) MUT_OLD="      pattern: '(?i)^(?:(?!\b(?:not|never|no)\b|n''t\b).)*?\b(?:(?:on|from|to)\s+the\s+message\s+thread|off\s+the\s+audio\s+thread)'" MUT_NEW="      pattern: '(?i)audio thread|allocat|message thread'" \
                 mutate "$t/$LINT_RULES" ;;
         S33) # a corpus doc whose promoted_from does not resolve (30 D-06)
             st_guard "$t/research/selftest-promoted-missing.md"
