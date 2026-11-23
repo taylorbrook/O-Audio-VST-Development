@@ -16,13 +16,13 @@ Spike sessions wrapped: 2026-04-22 → 2026-04-23 (Dorico microtonal playback re
 
 | Area | Reference | Key Finding |
 |------|-----------|-------------|
-| VST3 Note Expression for Dorico microtonal playback | [references/vst3-note-expression-dorico.md](references/vst3-note-expression-dorico.md) | Dorico's tonality system drives per-note tuning via `kTuningTypeID` NE events. JUCE 8.0.4 drops them — a local JUCE patch (2 files, Approach 2: side-channel queue on `VST3ClientExtensions`) + plugin-side NEC wiring + voice-side `exchange` consume in `startNote` produces sample-accurate microtones end-to-end. **Non-obvious UX trap:** Dorico's "Auto" microtonality picks pitch bend / VST2 detune for non-Steinberg VST3s — users must create a custom expression map with Microtonality = "VST3 Note Expression". |
+| VST3 Note Expression for Dorico microtonal playback | [references/vst3-note-expression-dorico.md](references/vst3-note-expression-dorico.md) | Dorico's tonality system drives per-note tuning via `kTuningTypeID` NE events. Upstream JUCE drops them (JUCE 8.0.4 at spike time, historical; still true at the 8.0.15 pin) — a JUCE patch (2 files, Approach 2: side-channel queue on `VST3ClientExtensions`), shipped as the vendored override under `vendored/JUCE-overrides/modules/` and checked by `scripts/check-juce-overrides.sh`, + plugin-side NEC wiring + voice-side `exchange` consume in `startNote` produces sample-accurate microtones end-to-end. **Non-obvious UX trap:** Dorico's "Auto" microtonality picks pitch bend / VST2 detune for non-Steinberg VST3s — users must create a custom expression map with Microtonality = "VST3 Note Expression". |
 
 ## Source Files
 
 Original spike READMEs and extracted source snippets are preserved in `sources/` for complete reference. Key entry points:
 
-- `sources/shared-code/juce-patch.md` — exact hunks to reapply to local JUCE after upgrades
+- `sources/shared-code/juce-patch.md` — the spike-time hunks, kept as the historical record; the patch is no longer reapplied by hand: `.github/juce-version.txt` drives `scripts/apply-juce-patches.sh` (`scripts/juce-patches/note-expression-juce-<version>.patch`)
 - `sources/shared-code/NoteExpressionSupport.spike.h` — NEC + extensions class (strip diagnostic trace before production merge)
 - `sources/shared-code/processor-drain.cpp` — drain + NE→pitch correlation for processBlock
 - `sources/shared-code/voice-startNote.cpp` — voice-side tuning application before DSP trigger
@@ -31,8 +31,8 @@ Original spike READMEs and extracted source snippets are preserved in `sources/`
 
 <usage_guidance>
 Consult this skill when:
-- Adding microtonal support to any Ouaricon pitched plugin (the pattern generalizes — extraction into a shared module is the likely next step).
-- Reapplying the JUCE patch after a JUCE upgrade (`grep -rn "JUCE-NE-PATCH" /Users/taylorbrook/JUCE/modules/` should return 4 hits).
+- Adding microtonal support to any Ouaricon pitched plugin (the pattern generalizes — extraction is done: use the shared module `modules/tuning/note-expression`).
+- Moving the JUCE patch to a new JUCE version: the patched files are the vendored override copies (`grep -rn "JUCE-NE-PATCH" vendored/JUCE-overrides/modules/` returns 2 hits, one per file; the extensions header is under `juce_audio_processors_headless/utilities/`), and `scripts/check-juce-overrides.sh` proves they derive from the upstream version pinned in `.github/juce-version.txt` (`vendored/JUCE-overrides/MANIFEST.txt`).
 - Debugging "Dorico sends microtones but plugin plays 12-TET" — 90% chance the user's expression map Microtonality isn't set to "VST3 Note Expression".
 - Adding new VST3-only host features that require the `VST3ClientExtensions::queryIEditController` pattern.
 
