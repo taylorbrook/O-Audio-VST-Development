@@ -150,6 +150,8 @@ umap.transformPoint(inputVector, outputVector);
 
 **Verdict:** Excellent reference implementation and proof that UMAP works well for audio descriptors. However, extracting it from FluCoMa's ecosystem requires pulling in its data structures, KDTree, and Eigen unsupported modules. Better to use umappp directly unless you are already integrating FluCoMa.
 
+Building and licensing flucoma-core inside a JUCE plugin is covered in [FluCoMa core integration](flucoma-core-integration-research.md).
+
 ### 1.3 78Spinoza/UMAP (C++ with C# wrapper)
 
 **Repository:** https://github.com/78Spinoza/UMAP
@@ -375,6 +377,8 @@ Message Thread (UI)
   v
   [Scatter Plot Component] --> renders 2D points
 ```
+
+The scatter-plot UI that consumes this 2D projection is designed in [2D scatter plot for concatenative synthesis](2d-scatter-plot-concatenative-synthesis.md).
 
 ### 5.2 Key JUCE Classes to Use
 
