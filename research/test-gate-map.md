@@ -170,6 +170,8 @@ Groups run from the audio side (render, measurement, clicks, allocation, block s
 | Block-size / host-shape | A bug seen in Logic but not in the render harness or Standalone points at a stale cached host instance first ([host-au-cache](host-format-quirks.md#host-au-cache)). | `pattern_stale_host_instance_vs_offline_repro` | manual / plan-level |
 | Block-size / host-shape | Check the installed VST3 from a second, independent host by running pedalboard in a throwaway uv environment, so nothing is installed into the repo or system Python. | `pattern_verify_installed_binary_with_pedalboard_via_uv` | `plugins/O-Freeze/tests/blocksize-null/gate.py` (grep `pedalboard`) |
 
+The state round-trip row above gives the gate; the mechanisms behind preset and session state, with their own gates, are in [preset-state-migration](preset-state-migration.md): ValueTree XML type loss, unsigned 64-bit seeds above 2^63 that do not round-trip through `getLargeIntValue`, the stale `<CustomState>` child that only a two-reopen test catches (`plugins/O-Lyrica/tests/state-roundtrip/two_reopen.py`), and the factory bank sentinel. This map has no rows of its own for those three state traps.
+
 ### Determinism / goldens
 
 | Gate type | Rule | Memory | Enforced by |
@@ -210,6 +212,8 @@ Groups run from the audio side (render, measurement, clicks, allocation, block s
 | i18n lint / render | Re-measure by hand any width-pinned control that carries its own translated text whenever that text changes, since the label gate's geometry diff skips label elements. | `pattern_ui_labels_gate_blind_to_width_pinned_data_i18n` | manual / plan-level |
 | i18n lint / render | Prove the face that actually rendered through the DevTools platform-fonts query, because the computed font family is only the declared stack. | `pattern_declared_font_stack_is_not_the_resolved_face` | `plugins/O-Strata/tests/tools/cdp-font-probe.js` (grep `getPlatformFontsForNode`) |
 | i18n lint / render | Build UI gate fixtures only from status combinations the C++ side can really produce, or a layout bug in a reachable state ships green. | `pattern_ui_fixture_state_must_be_producible_by_cpp` | manual / plan-level |
+
+The i18n gates here and under [UI static gates](#ui-static-gates) name the check; what each French lint rule catches (T1 to T7, G1, C1, F1), how the glossary feeds it, the French width budgets and the label gate's blind spots are in [i18n-fr-localization](i18n-fr-localization.md).
 
 ### UI probes / headless capture
 
