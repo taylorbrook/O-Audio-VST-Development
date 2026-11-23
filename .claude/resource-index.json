@@ -1,7 +1,7 @@
 {
   "$schema": "./resource-index.schema.json",
   "version": "1.1.0",
-  "generated": "2026-11-23T03:10:25Z",
+  "generated": "2026-11-23T17:49:47Z",
   "documents": [
     {
       "path": "research/2d-scatter-plot-concatenative-synthesis.md",
@@ -1102,7 +1102,7 @@
       "path": "research/coverage-audit.md",
       "title": "Research Coverage Audit",
       "created": "2026-03-07",
-      "summary": "Snapshot of the 2026-03-07 research coverage audit: domain coverage matrix, plugin-to-doc mapping for 23 plugins, the ten gap-fill docs of Plan 20-03 and a deprecated-API staleness scan. Not refreshed; Phase 33 regenerates it.",
+      "summary": "Generated audit of research coverage: the research docs that list each registry plugin in their plugins field, the docs promoted from planning trees, doc counts by domain and status, and each doc's plugins. Regenerate or check it with generate-coverage-audit.py.",
       "domain": "tooling",
       "type": "research",
       "keywords": [
@@ -1119,8 +1119,7 @@
       "agents": [
         "research"
       ],
-      "status": "snapshot",
-      "stale_reason": "Corpus audit as of 2026-03-07: it covers 23 plugins and 63 docs; 49 plugins exist today, and Phase 33 regenerates this file with a script."
+      "status": "current"
     },
     {
       "path": "research/cross-platform-webview-best-practices.md",
