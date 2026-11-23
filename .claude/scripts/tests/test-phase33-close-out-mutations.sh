@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls and class H by 33-18, class C by 33-19, its CHECK 16 part by 33-20; D-22 "a negative control per assertion class, with a mutations companion").
+# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls and class H by 33-18, class C by 33-19, its CHECK 16 part by 33-20, classes E1 and E3 by 33-22; D-22 "a negative control per assertion class, with a mutations companion").
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase33-close-out-mutations.sh
@@ -160,6 +160,9 @@ MUTANTS = [
     # class C (33-20): the corpus gate's CHECK 16 summary line
     ("C CHECK 16 line counts not compared", r'    if not (int(m.group(1)) == int(m.group(2)) == n):', r'    if False:'),
     ("C CHECK 16 line read from a fixed string", r'    m = C16_LINE.search(out)', r'    m = C16_LINE.search(C16_OK)'),
+    # class E1 / E3 (33-22): EDGE-01 pointer, EDGE-03 spike skill
+    ("E1 trap-token scan skipped", r'                if tok in line:', r'                if False:'),
+    ("E3 unmarked 8.0.4 accepted", r'            if "8.0.4" in line and "historical" not in low:', r'            if False:'),
 ]
 
 failures = 0
