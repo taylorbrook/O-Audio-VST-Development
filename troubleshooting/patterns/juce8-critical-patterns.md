@@ -4,6 +4,8 @@
 
 **When to read:** Before ANY code generation in Stages 2-5.
 
+**Real-time safety:** audio-thread traps (latency reporting, oversampler block size, DryWetMixer latency, IIR filter order, coefficient factories, Synthesiser voice stealing) live in [research/juce8-realtime-safety-traps.md](../../research/juce8-realtime-safety-traps.md); they are not repeated here.
+
 ---
 
 ## 1. CMakeLists.txt - Header Generation (ALWAYS REQUIRED)
