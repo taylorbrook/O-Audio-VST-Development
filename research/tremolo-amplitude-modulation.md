@@ -464,7 +464,7 @@ private:
 };
 ```
 
-Measured in the harness (JUCE 8.0.15, 2026-11-18) at depth 0: a pair of `IIRCoefficients::makeLowPass` and `makeHighPass` filters at 800 Hz, added together, took an 800 Hz sine 114 dB down; the Linkwitz-Riley split stays within 0.02 dB from 50 Hz to 20 kHz.
+Measured in the harness (JUCE 8.0.15, 2026-11-18) at depth 0: a pair of `juce::IIRCoefficients::makeLowPass` and `makeHighPass` filters at 800 Hz, added together, took an 800 Hz sine 114 dB down; the Linkwitz-Riley split stays within 0.02 dB from 50 Hz to 20 kHz.
 
 ### 6.4 Why It Sounds Like a Phaser
 
