@@ -28,6 +28,7 @@ plugins: [O-simpleGrain, O-TextureForge, O-GrainScatter, O-Freeze, O-Polystutter
 **Companion to:** `granular-synthesis-state-of-the-art.md` (2026-03-06). Nothing here repeats that file. It covers what has appeared since then, the topics the March report skims, and how our own engines measure up.
 **Date:** 2026-10-26 · **Method:** `/research` Level 3, three parallel investigations (new work since March 2026 · topic deep-dive · code audit of our granular plugins), then a synthesis pass.
 **Confidence:** HIGH on the audit findings marked *(spot-checked)*. MEDIUM on the field survey: dates are marked [V] verified or [S] from search summaries only. CPU figures are estimates and need measuring.
+**See also:** [Polyphonic granular design (as built)](polyphonic-granular-instrument-design.md) for a shipped live-input engine and a sample-based polyphonic instrument, with measured CPU and level numbers.
 
 ---
 
@@ -48,7 +49,7 @@ plugins: [O-simpleGrain, O-TextureForge, O-GrainScatter, O-Freeze, O-Polystutter
 | Pichard & Lattner, *Descriptor-Aware Latent Granular Mosaicing* | AIMC 2026 [V] — https://zenodo.org/records/22277800 | Grains are picked in an autoencoder latent space by latent distance plus 4 steerable descriptors (loudness, transientness, brightness, flatness) | The descriptor steering works **without** the neural part. See §3.5 |
 | Karystinaios, *Neural Morphing* | DAFx26 demo [V] — https://dafx26.mit.edu/assets/papers/DAFx26_demo_63.pdf | Grains made of codec tokens (DAC, G=7 frames, H=2). Codebooks split coarse/mid/fine. Beam search keeps the grain sequence continuous. Shipped as VST3/AU | Picking each grain as part of a sequence beats picking it greedily |
 | Eriksen, Segovia, Blackett | ISMIR 2026 LBD [V] — https://github.com/Grashopr-888/ISMIR_LBD_2026_submission | 103k-param MLP distilled from the music2latent encoder. Grains mixed every 64 samples. Corpus search on a worker thread every 93 ms. **No decoder**: stored grains + 10 ms crossfades. 8-bit latent table = 2.6–3.1× faster search | **Built on JUCE 8 + RTNeural.** The most plugin-ready neural design so far |
-| Nielsen, *Keyframe Time Stretching via Extrema Sampling* | DAFx26 [V] — https://dafx26.mit.edu/assets/papers/DAFx26_paper_21.pdf | How tightly the local peaks and troughs are packed sets the OLA crossfade length, with no FFT | Grain length that adapts to the material, at O(1) per sample. Open firmware: Capicola |
+| Nielsen, *Keyframe Audio via Extrema Sampling* | DAFx26 [V] — https://dafx26.mit.edu/assets/papers/DAFx26_paper_21.pdf | How tightly the local peaks and troughs are packed sets the OLA crossfade length, with no FFT | Grain length that adapts to the material, at O(1) per sample. Open firmware: Capicola. As built: [adaptive grain length via extrema sampling](adaptive-grain-length-extrema-sampling.md) |
 | Abate & Hansen, *Concatenation-Driven Convolution* | DAFx26 [V] | Interpolate FFT kernels inside **one** partitioned engine instead of crossfading two | Only matters for a granular IR/reverb stage |
 | Tokui & Baker, *Latent Granular Resynthesis using Neural Audio Codecs* | arXiv 2507.19202 (Jul 2025) [V] | The base paper for the latent line above | Missed in the March report |
 
@@ -125,6 +126,7 @@ for n in block:
 - Persist the seed in plugin state, and offer a "Fixed / Random seed" option (Clouds has `use_deterministic_seed`).
 - **Why fractional onsets matter:** with integer onsets the timing error e has RMS 0.29 samples. At 5 kHz that gives ≈0.19 rad of phase error, so spurs sit only about −14 dB down. Fractional onsets are mandatory for audio-rate, pulsar and FM grain modes.
 - **Gate:** render the same input at block sizes 32, 512 and a variable size, on fresh instances, and null them. The residual must be ≤ −120 dBFS.
+- See [grain-engine module as built](grain-engine-module-as-built.md) for the shipped fractional scheduler and counter RNG. See [Audio-rate pulsar grains (as built)](audio-rate-pulsar-grains.md) for the exact rate integral and sub-sample crossing solve the onset loop needs when the rate is modulated inside a sample.
 
 ### 3.2 Loudness vs. density: closed form
 Mean overlap N = D·T. Window moments over normalised time: μ₁ = ∫w, μ₂ = ∫w².
@@ -156,6 +158,7 @@ Mean overlap N = D·T. Window moments over normalised time: μ₁ = ∫w, μ₂ 
 - **Compensate the half-band group delay D_ℓ** (p_ℓ = p₀/2^ℓ − D_ℓ), or grains jump in time when the level changes.
 - Normalise every polyphase phase to unity DC gain (JUCE WindowedSinc is 0.990: `critical_juce_windowedsinc_dc_gain_is_0990`).
 - Tier the quality: 16 taps for "HQ" voices and 8 taps beyond a budget. That is about 5% of a core at 64 voices *[estimate]*.
+- See [band-limited grain reader as built](band-limited-grain-reader-mipmap-polyphase.md) for the shipped latch, residual sinc sets and unity-DC kernels.
 
 ### 3.4 Freeze, time domain and spectral
 - **Granular freeze:** position jitter must be **≥ about one grain length**. Smaller jitter rereads nearly the same samples at a fixed hop, which makes a comb at 1/hop; GrainScatter's jitter is zero. Add ±3–10 ct detune per grain and Poisson onsets. At N ≥ 4 the texture turns smooth.
@@ -166,6 +169,7 @@ Mean overlap N = D·T. Window moments over normalised time: μ₁ = ∫w, μ₂ 
   4. Use windows ≥4096 (8–32k for pads) at 4× overlap, normalised by 1/1.5 for Hann×Hann.
 - Keep the DC and Nyquist bins real. Use phase locking (Laroche & Dolson 1999) when β is near 0.
 - The FFT cost is trivial, about 10 MFLOP/s. The latency is the window length W, so use large windows only in freeze and stretch modes.
+- See [spectral diffusion freeze as built](spectral-diffusion-freeze.md) for the shipped Diffusion freeze and its level compensation.
 
 ### 3.5 Corpus and descriptor navigation (most of this is already in TextureForge)
 - **Descriptors:** loudness (weight it low, or use it only as a filter), confidence-gated pitch, log₂ spectral centroid, flatness in dB, MFCC 1–4 without c0, and spectral flux.
@@ -180,6 +184,7 @@ Mean overlap N = D·T. Window moments over normalised time: μ₁ = ∫w, μ₂ 
 - Variants (Roads, *Microsound*): glisson (pitch glide inside the grain), grainlet (length = c/f, constant-Q clouds), trainlet (BLIT content). Masking pulses on and off gives subharmonics.
 - Analytic grains cost about 20 flops per sample per grain with no source reads, so 256 grains is easily affordable.
 - This is the same idea behind 2026's Grainferno and Phonon audio-rate engines.
+- See [audio-rate pulsar grains as built](audio-rate-pulsar-grains.md): the duty clamp above does not meet a −60 dB alias target, and the shipped design clamps the pulsaret's top content rate instead.
 
 ### 3.7 Neural / latent granular: keep it a spike
 - Running the grain logic in latent space at control rate and feeding **one** streaming decoder per instance through ANIRA is feasible. The latent frame rate (23–86 Hz) puts a floor on grain length, latency is ≥ 10–45 ms, and the licences of pretrained weights need checking against AGPL.
@@ -208,6 +213,7 @@ template <int N> class GrainPool {
 ```
 Each plugin keeps its own policy: MIDI, sync and corpus scheduling, and spatial placement. GrainScatter's HOA path takes the mono output of each grain.
 **Risk:** loudness and timbre will change. Migrate one plugin per `/improve` release, behind a null or A/B test against the old binary.
+See [grain-engine as built](grain-engine-module-as-built.md) for what the module shipped, including a splitmix64 counter RNG in place of the xorshift streams proposed above.
 
 ---
 
@@ -219,7 +225,7 @@ Each plugin keeps its own policy: MIDI, sync and corpus scheduling, and spatial 
 | 2 | Fade-on-steal and fade-on-note-off | S | High (clicks) | simpleGrain, TextureForge, GrainScatter, Freeze |
 | 3 | Fractional-onset scheduler + counter RNG + block-size null gate | S–M | Very high (needed by every other item) | module seed → TextureForge, Polystutter first |
 | 4 | Closed-form live-N density compensation | S | High | all; simpleGrain cap bug |
-| 5 | Mipmap + polyphase band-limited reader | M | High for pitch-up | module; GrainScatter (+36 st) first |
+| 5 | Mipmap + polyphase band-limited reader | M | High for pitch-up | module; GrainScatter (+36 st) first; as built: [Band-limited grain reader (as built)](band-limited-grain-reader-mipmap-polyphase.md) |
 | 6 | Grain skip probability + shape tilt (Tempera) | XS | Medium–high, cheap | any engine on the module |
 | 7 | Spectral "Diffusion" freeze (β control) | M | High (sound design) | O-Freeze v3 candidate |
 | 8 | Audio-rate / pulsar grain mode | S–M after #3 | Medium–high, distinctive | O-simpleGrain v2 candidate |
@@ -256,4 +262,4 @@ Verified 2026-11-18 at `07a7c75a`.
 | §2.2 item 8, tests and seeding | fixed | O-GrainScatter 3.1.0, O-TextureForge 1.6.0, O-simpleGrain 1.6.0, O-Freeze 2.8.0, O-Polystutter 1.17.0 | all five engines draw from a seeded counter RNG saved with the session and have a block-size null gate | `tests/blocksize-null` (GrainScatter, simpleGrain, Freeze); `tests/scheduler-harness` (TextureForge, Polystutter) | none recorded |
 | §5 roadmap items 6-11 | shipped | #6 O-GrainScatter 3.4.0 and O-simpleGrain 1.8.0; #7 O-Freeze 2.9.0 (Spectral engine with Diffusion); #8 O-simpleGrain 2.0.0 (Pulsar); #9 O-TextureForge 1.8.0; #10 O-simpleGrain 1.9.0 (sample library); #11 O-GrainScatter 3.5.0 (Grain Adapt) | items 1-5 are the rows above | each plugin's `CHANGELOG.md` | #12, latent granular: never built as of 2026-11-18 |
 
-Every plugin version above is installed, not published, except the O-simpleGrain 1.5.4 and 1.5.5 fixes, which are in the `O-simpleGrain-v1.5.6` tag. The full as-built record of the grain-engine module is Phase 30 work; a link to it has been requested.
+Every plugin version above is installed, not published, except the O-simpleGrain 1.5.4 and 1.5.5 fixes, which are in the `O-simpleGrain-v1.5.6` tag. The full as-built record of the grain-engine module (§4 row above) is [grain-engine as built](grain-engine-module-as-built.md).
