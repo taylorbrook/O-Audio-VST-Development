@@ -611,6 +611,8 @@ class BasicString {
 };
 ```
 
+The fence above, like the Karplus-Strong rows in §1.3 and §2.1, leaves the pitch unset. The as-built loop in [karplus-strong-simple-physical-models](karplus-strong-simple-physical-models.md) sets the delay to fs/f0 minus the loop filter's phase delay at f0, lets a first-order Thiran allpass take the fraction, and derives its tuning error (within ±1.5 cents up to C7 at 44.1 kHz).
+
 **Milestone Checklist:**
 - [ ] Working delay line with interpolation
 - [ ] Basic lowpass damping
