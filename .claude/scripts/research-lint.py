@@ -1445,8 +1445,13 @@ def self_test(registry):
     Hermetic: the base context has no memory directory, no run date and no
     JUCE pin; a sample's context supplies what it needs, so the run never
     reads the developer's memory dir, the clock or the repo's pin file.
+
+    Strict (D-05 / PD-7): a strict rule's first bad sample must yield at least
+    one strict failure of that rule; no sample of a non-strict rule may yield
+    a strict failure of that rule.
     """
     rules = registry["rules"]
+    rules_by_id = {r["id"]: r for r in rules}
     base = LintContext(files=())
     failures = []
     bad_caught = 0
@@ -1459,6 +1464,12 @@ def self_test(registry):
                 doc = DocModel(f"selftest/{rule['id']}/{name}.md", sample["text"])
                 findings, _ = lint_doc(doc, registry, rules, base.for_sample(sample["context"]))
                 hits = [f for f in findings if f["rule"] == rule["id"]]
+                failing = [f for f in hits if is_strict_failure(f, rules_by_id)]
+                if rule["strict"] and side == "bad" and n == 1 and not failing:
+                    failures.append(f"FAIL {rule['id']} {name}: strict rule, no strict failure")
+                elif not rule["strict"] and failing:
+                    lines = ", ".join(str(f["line"]) for f in failing)
+                    failures.append(f"FAIL {rule['id']} {name}: non-strict rule, strict failure at line {lines}")
                 # 29 D-35: a bad sample must stay loud. When every finding of
                 # its rule is caveat-downgraded, a too-wide caveat is clearing
                 # the defect the sample exists to prove (27-REVIEW WR-05/WR-06).
@@ -1480,6 +1491,8 @@ def self_test(registry):
             doc = DocModel(f"selftest/{rule['id']}/caveat-{n}.md", sample["text"])
             findings, _ = lint_doc(doc, registry, rules, base.for_sample(sample["context"]))
             hits = [f for f in findings if f["rule"] == rule["id"]]
+            if not rule["strict"] and any(is_strict_failure(f, rules_by_id) for f in hits):
+                failures.append(f"FAIL {rule['id']} caveat-{n}: non-strict rule, strict failure")
             loud = [f for f in hits if f["severity"] != "info" or not f["message"].endswith(CAVEAT_SUFFIX)]
             if not hits:
                 failures.append(f"FAIL {rule['id']} caveat-{n}: no {rule['id']} finding (a caveat downgrades, never drops)")
@@ -1513,7 +1526,8 @@ def self_test(registry):
 def list_rules(registry):
     for rule in registry["rules"]:
         print(f"{rule['id']} {rule['kind']} {rule['severity']} "
-              f"{rule['anchor'] or '-'} {rule['memory'] or '-'}")
+              f"{rule['anchor'] or '-'} {rule['memory'] or '-'} "
+              f"{'strict' if rule['strict'] else 'report'}")
     return EXIT_OK
 
 
