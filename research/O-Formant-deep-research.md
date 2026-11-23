@@ -659,7 +659,7 @@ This synthesis draws from 5 detailed research documents:
 | `vocal-formant-synthesis.md` | Foundation: source-filter model, formant filter banks, KLATT, FOF, vowel presets, JUCE implementation examples |
 | `2d-vowel-morph-xy-pad.md` | XY pad geometry, Shepard/IDW/barycentric comparison, log-frequency interpolation, smoothing, implementation code |
 | `consonant-noise-synthesis.md` | Fricative filter specs, plosive burst timing, nasal anti-formants, sibilance modeling, musical control mapping, CPU analysis |
-| `O-Formant-market-research.md` | Competitive landscape (vocoders, effects, AI, formant filters), gap validation, pricing, target audience, risk analysis |
+| [O-Formant-market-research.md](O-Formant-market-research.md) | Competitive landscape (vocoders, effects, AI, formant filters), gap validation, pricing, target audience, risk analysis |
 | `glottal-pulse-modeling-deep-dive.md` | LF model time-domain equations, Rd-to-R-parameter Fant 1995 regression, Newton-Raphson solvers, pre-computed wavetable (GOLF: 128 Rd x 2048 samples), PolyBLEP/PolyBLAMP anti-aliasing, mipmapped wavetables, subharmonic/growl, formant-pitch alignment |
 
 ---
