@@ -35,6 +35,8 @@ website (FUT-06). The canonical Path B story (Library Manager Import → per-cha
 plus the v2 schema-defect lesson are documented here once, where future implementers can find
 them.
 
+**See also:** [Sample playback instruments and the step beatmaker (as built)](sampler-beatmaker-design.md) for O-MicrotonalSampler's opt-in keyswitches (off on a fresh instance, range MIDI 0..7, one semitone per technique) and its controller-11 layer crossfade.
+
 ## Table of Contents
 
 1. [Module Architecture](#module-architecture)            — DOCS-01
