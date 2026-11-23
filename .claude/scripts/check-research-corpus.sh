@@ -95,17 +95,20 @@
 #   CHECK 13 (hub anchors): every anchor research-lint.py --list-anchors
 #     prints appears exactly once across the non-README research docs, only
 #     in its own hub file, as a line matching the registry forms.anchor
-#     pattern outside a code fence (the lint's fence rule), with a heading
+#     pattern outside a code fence (the lint's fence rule, scanned from the
+#     line after the frontmatter as the lint does), with a heading
 #     (## to ######) as the very next line; and no anchor-form line in
 #     research/ is unregistered (D-40). The registry loader already rejects a
 #     rule whose hub anchor is not reserved, so this proves every lint rule
 #     points at an existing hub anchor (SC1).
 #   CHECK 14 (promoted_from resolves): every non-README research/**/*.md whose
-#     frontmatter carries promoted_from holds a '<path>@<sha>' value, and
-#     'git cat-file -e <sha>:<path>' succeeds for it against the repository's
-#     git dir (30 D-06). Two fixtures keep the check from being vacuous while
-#     no corpus doc carries the field: promoted-resolves.md must resolve and
-#     promoted-missing.md must be reported. No git dir resolvable = fail.
+#     frontmatter (yaml.safe_load) carries promoted_from holds a '<path>@<sha>'
+#     value, and 'git cat-file -e <sha>:<path>' succeeds for it against the
+#     repository's git dir (30 D-06). Three fixtures keep the check from being
+#     vacuous: promoted-resolves.md must resolve; promoted-missing.md (path
+#     absent at the sha) and promoted-sha-absent.md (path on disk and at HEAD,
+#     absent at the named sha, so a resolve that ignores the sha is caught)
+#     must be reported. No git dir resolvable = fail.
 #   CHECK 15 (strict lint): research-touched-docs.py lists every non-README
 #     research/**/*.md whose 'git hash-object --no-filters' blob differs from,
 #     or is absent in, 'git ls-tree -r $LINT_BASELINE -- research/' (8f348be1,
@@ -131,7 +134,7 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S37 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S41 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
@@ -224,6 +227,7 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -f "$REPO_ROOT/$FIXTURES/valid-reference.md" ] || die "fixture not found: $FIXTURES/valid-reference.md"
 [ -f "$REPO_ROOT/$FIXTURES/promoted-resolves.md" ] || die "fixture not found: $FIXTURES/promoted-resolves.md"
 [ -f "$REPO_ROOT/$FIXTURES/promoted-missing.md" ] || die "fixture not found: $FIXTURES/promoted-missing.md"
+[ -f "$REPO_ROOT/$FIXTURES/promoted-sha-absent.md" ] || die "fixture not found: $FIXTURES/promoted-sha-absent.md"
 [ -f "$BASELINE" ] || die "baseline not found: .claude/scripts/fixtures/research-validator-baseline.txt"
 [ -f "$REPO_ROOT/$LINT" ] || die "research-lint not found: $LINT"
 [ -f "$REPO_ROOT/$LINT_RULES" ] || die "lint registry not found: $LINT_RULES"
@@ -259,7 +263,7 @@ indent_list() {
 }
 
 # ------------------------------------------------------------------------------
-# --self-test: negative controls for CHECKs 1-15
+# --self-test: negative controls for CHECKs 1-16
 # ------------------------------------------------------------------------------
 # Abort unless the write target $1 resolves (physically) under $ST_ROOT.
 st_guard() {
@@ -386,9 +390,28 @@ PY
                 mutate "$t/$GENERATOR" ;;
         S6) MUT_OLD='if index_unchanged(' MUT_NEW='if False and index_unchanged(' \
                 mutate "$t/$GENERATOR" ;;
-        S7) # optional field read without a default. The stimulus is corpus data:
-            # it needs an indexed doc without 'plugins' (39 of 104 at 29-24).
-            # The earlier 'stages' token went vacuous once Phase 29 gave every doc stages.
+        S7) # optional field read without a default. The case plants its own
+            # stimulus, a valid indexed doc without 'plugins', so it never depends
+            # on how many corpus docs leave plugins: unset (29-REVIEW IN-05).
+            st_guard "$t/research/selftest-no-plugins.md"
+            cat > "$t/research/selftest-no-plugins.md" <<'MD'
+---
+title: "Self-test S7 stimulus: an indexed doc without plugins"
+created: 2026-11-23
+domain: tooling
+type: reference
+keywords:
+  - corpus-check-fixture
+  - self-test
+  - no-plugins
+summary: "Planted by check-research-corpus.sh --self-test case S7 in its temp copy only. Valid frontmatter, status current, no plugins field."
+status: current
+---
+
+# Self-test S7 stimulus: an indexed doc without plugins
+
+Planted only in the self-test copy.
+MD
             MUT_OLD='for p in doc.get("plugins", [])}' MUT_NEW='for p in doc["plugins"]}' \
                 mutate "$t/.claude/scripts/discover-resources.py" ;;
         S8) MUT_OLD='STATUS_EXCLUDE = frozenset({"needs-fix", "superseded"})' MUT_NEW='STATUS_EXCLUDE = frozenset()' \
@@ -463,6 +486,21 @@ PY
         S37) # a strict failure in a touched doc: the strict-fail fixture planted in research/
             st_guard "$t/research/strict-fail.md"
             cp "$t/$FIXTURES/strict-fail.md" "$t/research/strict-fail.md" ;;
+        S38) # a token inside a generated fence (plugin-matrix header) of the audit
+            MUT_OLD='| Plugin | Docs (status) |' MUT_NEW='| Plugin | Docs |' \
+                mutate "$t/research/coverage-audit.md" ;;
+        S39) # a new PLUGINS.md registry row, first under the header separator: no doc covers it
+            MUT_OLD=$'|-------------|--------|---------|------|--------------|\n' MUT_NEW=$'|-------------|--------|---------|------|--------------|\n| O-Zzz | \xf0\x9f\x93\xa6 Installed | 0.0.1 | Test | 2026-01-01 |\n' \
+                mutate "$t/PLUGINS.md" ;;
+        S40) # 28-REVIEW IN-06: a registered anchor once, above a heading, in the wrong hub file
+            MUT_OLD=$'<a id="lic-pwyw"></a>\n### Pay-what-you-want context' MUT_NEW='### Pay-what-you-want context' \
+                mutate "$t/research/agpl-licensing-dependencies.md" || return 1
+            MUT_OLD='<a id="host-au-cache"></a>' MUT_NEW=$'<a id="lic-pwyw"></a>\n### Moved licensing anchor\n\n<a id="host-au-cache"></a>' \
+                mutate "$t/research/host-format-quirks.md" ;;
+        S41) # 28-REVIEW IN-06: an anchor and its heading inside a code fence (found 0 times)
+            MUT_OLD=$'<a id="host-au-cache"></a>\n### The macOS AU cache and registrar keep serving the old plugin\n' \
+                MUT_NEW=$'```text\n<a id="host-au-cache"></a>\n### The macOS AU cache and registrar keep serving the old plugin\n```\n' \
+                mutate "$t/research/host-format-quirks.md" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -569,6 +607,10 @@ self_test() {
     run_case S35 "CHECK 2 (validator fixtures)"
     run_case S36 "CHECK 15 (strict lint)"
     run_case S37 "CHECK 15 (strict lint)"
+    run_case S38 "CHECK 16 (coverage audit)"
+    run_case S39 "CHECK 16 (coverage audit)"
+    run_case S40 "CHECK 13 (hub anchors)"
+    run_case S41 "CHECK 13 (hub anchors)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
     if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then
@@ -1765,7 +1807,9 @@ echo -e "${YELLOW}${TAG} CHECK 12: lint report mode — ${LINT_FINDINGS:-no find
 # registry loader already rejects a rule whose hub anchor is not reserved, so
 # this also proves every lint rule points at an existing hub anchor (SC1).
 # Fences follow the lint's opener (up to 3 spaces, then 3+ backticks or
-# tildes; closed by the same character at least as long). Ids compare as exact
+# tildes; closed by the same character at least as long) and, like the lint's
+# DocModel, are scanned from the line after the frontmatter (28-REVIEW IN-07:
+# a frontmatter value opening a fence must not hide anchors). Ids compare as exact
 # ASCII strings, so a case variant or an <a name=...> line is never an anchor.
 C13_LA_RC=0
 (cd "$REPO_ROOT" && python3 "$LINT" --list-anchors < /dev/null > "$WORK/c13-anchors.out" 2> "$WORK/c13-anchors.err") || C13_LA_RC=$?
@@ -1798,9 +1842,14 @@ for d, dirs, files in os.walk(os.path.join(root, "research")):
             docs.append(os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/"))
 for rel in sorted(docs):
     with open(os.path.join(root, rel), encoding="utf-8", newline="") as f:
-        lines = f.read().replace("\r\n", "\n").split("\n")
+        body = f.read().replace("\r\n", "\n")
+    lines = body.split("\n")
+    fm = re.match(r"^---\n(.*?)\n---", body, re.DOTALL)
+    start = fm.group(0).count("\n") + 1 if fm else 0
     closer = None
     for i, text in enumerate(lines):
+        if i < start:
+            continue
         if closer is not None:
             if closer.match(text):
                 closer = None
@@ -1848,8 +1897,14 @@ echo -e "${YELLOW}${TAG} CHECK 13: ${C13_COUNT:-0} reserved anchors, each once i
 # ------------------------------------------------------------------------------
 # Every non-README research doc whose frontmatter carries promoted_from names a
 # '<path>@<sha>' that git cat-file -e resolves (30 D-06). The fixtures are the
-# controls: promoted-resolves.md must resolve and promoted-missing.md must not,
-# so the check is not vacuous while no corpus doc carries the field. The git
+# controls: promoted-resolves.md must resolve; promoted-missing.md and
+# promoted-sha-absent.md (a path on disk and at HEAD but not at its sha,
+# 30-REVIEW WR-02) must not. The frontmatter is read with yaml.safe_load, as
+# the phase test scripts read it (30-REVIEW IN-02). History dependency
+# (30-REVIEW IN-03): the shas (0c90353905f2 for the corpus) name commits of
+# the history rewritten on 2026-10-29; another rewrite turns this check red for
+# every promoted doc and the positive fixture until each sha is re-pointed
+# (commit-map). 33-20 re-checked 0c90353905f2 resolves after that rewrite. The git
 # dir is $RESEARCH_CORPUS_GIT_DIR (the self-test sets it, because its tree is a
 # plain copy) or the repository's own; neither = fail closed. Read-only git.
 C14_GITDIR="${RESEARCH_CORPUS_GIT_DIR:-}"
@@ -1863,23 +1918,26 @@ if [ -z "$C14_GITDIR" ] || [ ! -d "$C14_GITDIR" ]; then
 else
     python3 - "$REPO_ROOT" "$C14_GITDIR" "$FIXTURES" > "$WORK/c14.out" 2>&1 <<'PY' || C14_RC=$?
 import os, re, subprocess, sys
+import yaml
 
 root, gitdir, fixtures = sys.argv[1], sys.argv[2], sys.argv[3]
 value_re = re.compile(r"^([^@\s]+)@([0-9a-f]{7,40})$")
 
 
 def promoted_from(path):
-    """The frontmatter promoted_from value (quotes stripped), or None."""
+    """The frontmatter promoted_from value via yaml.safe_load, or None (unparseable
+    frontmatter that mentions the key comes back as a value resolve() rejects)."""
     with open(path, encoding="utf-8", newline="") as f:
-        lines = f.read().replace("\r\n", "\n").split("\n")
-    if not lines or lines[0].strip() != "---":
+        fm = re.match(r"^---\n(.*?)\n---", f.read().replace("\r\n", "\n"), re.DOTALL)
+    if not fm:
         return None
-    for text in lines[1:]:
-        if text.strip() == "---":
-            break
-        if text.startswith("promoted_from:"):
-            return text[len("promoted_from:"):].strip().strip("'\"")
-    return None
+    try:
+        data = yaml.safe_load(fm.group(1))
+    except Exception:
+        return "unparseable frontmatter" if "promoted_from" in fm.group(1) else None
+    if not isinstance(data, dict) or "promoted_from" not in data:
+        return None
+    return str(data["promoted_from"])
 
 
 def resolve(value):
@@ -1917,6 +1975,9 @@ if pos is None or resolve(pos):
 neg = promoted_from(os.path.join(root, fixtures, "promoted-missing.md"))
 if neg is None or not resolve(neg):
     problems.append(f"negative fixture resolved: the check is vacuous ({fixtures}/promoted-missing.md, {neg!r})")
+sha_neg = promoted_from(os.path.join(root, fixtures, "promoted-sha-absent.md"))
+if sha_neg is None or not os.path.isfile(os.path.join(root, sha_neg.split("@")[0])) or not resolve(sha_neg):
+    problems.append(f"sha fixture resolved or its path is not on disk: the sha is not honoured ({fixtures}/promoted-sha-absent.md, {sha_neg!r})")
 
 for p in problems:
     print(p)
@@ -1929,7 +1990,11 @@ if [ "$C14_RC" -ne 0 ]; then
 $(grep -v '^checked ' "$WORK/c14.out" | sed 's/^/    /')"
 fi
 C14_COUNT="$(sed -n 's/^checked //p' "$WORK/c14.out" 2>/dev/null || true)"
-echo -e "${YELLOW}${TAG} CHECK 14: ${C14_COUNT:-0} research doc(s) carry promoted_from, each resolving; positive fixture resolves, negative fixture reported.${NC}"
+if [ "$C14_RC" -eq 0 ]; then
+    echo -e "${YELLOW}${TAG} CHECK 14: ${C14_COUNT:-0} research doc(s) carry promoted_from, each resolving; positive fixture resolves, both negative fixtures reported.${NC}"
+else
+    echo -e "${YELLOW}${TAG} CHECK 14: ${C14_COUNT:-0} research doc(s) carry promoted_from; failed (see above).${NC}"
+fi
 
 # ------------------------------------------------------------------------------
 # CHECK 15 (strict lint)
