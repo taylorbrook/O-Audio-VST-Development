@@ -3,7 +3,7 @@
 # check-research-corpus.sh — research corpus gate (D-13, TOOL-09)
 #
 # Usage:
-#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-15 (~7 s)
+#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-16 (~7 s)
 #   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~5 min)
 #
 # WHAT THIS GATE CLAIMS
@@ -116,6 +116,14 @@
 #     and the lint is not called (zero paths would lint the whole corpus). In
 #     every case research-lint.py --strict on fixtures/research/strict-fail.md
 #     must exit 2, or the check is vacuous.
+#   CHECK 16 (coverage audit): generate-coverage-audit.py --root <repo>
+#     --check exits 0 (33 D-13, PD-8, LINT-05, STAT-04): every generated fence
+#     of research/coverage-audit.md equals a fresh render (date masked), and
+#     every PLUGINS.md '## Plugin Registry' plugin is named in at least one
+#     research doc's plugins: list. Exit 1 (fenced drift or an unmapped
+#     plugin) and exit 2 (config: no PLUGINS.md, no registry rows, a missing
+#     or misordered fence, an unreadable schema) both fail. --check is
+#     read-only.
 #
 # SELF-TEST (--self-test)
 #   Proves every CHECK above can go red (Pitfall 5: a gate that cannot fail
@@ -180,6 +188,7 @@ LINT=".claude/scripts/research-lint.py"
 LINT_RULES=".claude/scripts/research-lint-rules.yaml"
 LINT_MEMORY=".claude/scripts/fixtures/lint-memory"
 TOUCHED=".claude/scripts/research-touched-docs.py"
+COVERAGE=".claude/scripts/generate-coverage-audit.py"
 LINT_BASELINE=8f348be1
 INDEX="$REPO_ROOT/.claude/resource-index.json"
 ISSUES="$REPO_ROOT/.claude/frontmatter-issues.txt"
@@ -221,6 +230,8 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -d "$REPO_ROOT/$LINT_MEMORY" ] || die "lint memory stub dir not found: $LINT_MEMORY"
 [ -f "$REPO_ROOT/$TOUCHED" ] || die "touched-set helper not found: $TOUCHED"
 [ -f "$REPO_ROOT/$FIXTURES/strict-fail.md" ] || die "fixture not found: $FIXTURES/strict-fail.md"
+[ -f "$REPO_ROOT/$COVERAGE" ] || die "coverage audit generator not found: $COVERAGE"
+[ -f "$REPO_ROOT/PLUGINS.md" ] || die "plugin registry not found: PLUGINS.md"
 
 WORK="$(mktemp -d)"
 ST_ROOT=""
@@ -266,7 +277,7 @@ build_tree() {
     local dest="$1" f
     st_guard "$dest"
     mkdir -p "$dest/.claude/scripts" "$dest/.claude/hooks/validators" "$dest/troubleshooting/patterns" "$dest/.github" || return 1
-    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh verify-freshness.py research-lint.py research-lint-rules.yaml research-touched-docs.py; do
+    for f in research_frontmatter.py generate-resource-index.py discover-resources.py inject-context.py check-research-corpus.sh verify-freshness.py research-lint.py research-lint-rules.yaml research-touched-docs.py generate-coverage-audit.py; do
         cp "$REPO_ROOT/.claude/scripts/$f" "$dest/.claude/scripts/$f" || return 1
     done
     # The lint reads each dependency pin (registry pins[].file) from the tree;
@@ -291,6 +302,7 @@ PY
     done < "$pin_list"
     rm -f "$pin_list"
     cp "$REPO_ROOT/.github/juce-version.txt" "$dest/.github/juce-version.txt" || return 1
+    cp "$REPO_ROOT/PLUGINS.md" "$dest/PLUGINS.md" || return 1
     cp -R "$REPO_ROOT/.claude/scripts/fixtures" "$dest/.claude/scripts/fixtures" || return 1
     cp "$REPO_ROOT/$VALIDATOR" "$dest/$VALIDATOR" || return 1
     cp "$REPO_ROOT/$REGEN_HOOK" "$dest/$REGEN_HOOK" || return 1
@@ -1977,6 +1989,33 @@ elif [ "$C15_LINT_RC" -eq 0 ]; then
     echo -e "${YELLOW}${TAG} CHECK 15: $C15_N touched docs strict-clean; fixture control exit $C15_FX_RC.${NC}"
 else
     echo -e "${YELLOW}${TAG} CHECK 15: $C15_N touched docs, strict lint exit $C15_LINT_RC; fixture control exit $C15_FX_RC.${NC}"
+fi
+
+# ------------------------------------------------------------------------------
+# CHECK 16 (coverage audit)
+# ------------------------------------------------------------------------------
+# generate-coverage-audit.py --check (33 D-13, PD-8, LINT-05, STAT-04). Exit 1
+# is fenced drift in research/coverage-audit.md or a PLUGINS.md plugin no doc
+# lists in plugins:; exit 2 is a config error. The summary's N/N comes from the
+# generator's own stamp line. Read-only: --check never writes.
+C16_RC=0
+python3 "$REPO_ROOT/$COVERAGE" --root "$REPO_ROOT" --check < /dev/null > "$WORK/c16.out" 2> "$WORK/c16.err" || C16_RC=$?
+C16_MAP="$(sed -n 's|^Coverage audit current: As of .* plugins \([0-9][0-9]*/[0-9][0-9]*\) mapped .*|\1|p' "$WORK/c16.out" | head -1)"
+if [ "$C16_RC" -eq 1 ]; then
+    fail_check "CHECK 16 (coverage audit): generate-coverage-audit.py --check exited 1: a generated section of research/coverage-audit.md is out of date, or a PLUGINS.md plugin is in no research doc's plugins: list. Add the plugin to a doc's plugins: if needed, then regenerate with python3 $COVERAGE. It said:
+$(grep '^Unmapped plugin: ' "$WORK/c16.out" | sed 's/^/    /')
+$(grep -v '^Unmapped plugin: ' "$WORK/c16.out" | head -60 | sed 's/^/    /')"
+elif [ "$C16_RC" -ne 0 ]; then
+    fail_check "CHECK 16 (coverage audit): config error, generate-coverage-audit.py --check exited $C16_RC, expected 0. Its stderr:
+$(sed 's/^/    /' "$WORK/c16.err")"
+elif [ -z "$C16_MAP" ]; then
+    fail_check "CHECK 16 (coverage audit): --check exited 0 but printed no 'Coverage audit current: ... plugins N/N mapped' stamp. It said:
+$(cat "$WORK/c16.out" "$WORK/c16.err" | head -12 | sed 's/^/    /')"
+fi
+if [ "$C16_RC" -eq 0 ] && [ -n "$C16_MAP" ]; then
+    echo -e "${YELLOW}${TAG} CHECK 16: coverage audit current; plugins $C16_MAP mapped.${NC}"
+else
+    echo -e "${YELLOW}${TAG} CHECK 16: coverage audit --check exit $C16_RC.${NC}"
 fi
 
 # ------------------------------------------------------------------------------
