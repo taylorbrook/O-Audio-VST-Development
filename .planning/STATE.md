@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 33
 current_phase_name: Close-Out & Drift-Guard Enforcement
 status: executing
-stopped_at: Completed 33-12b-PLAN.md
-last_updated: "2026-11-23T03:25:11.698Z"
+stopped_at: Completed 33-13-PLAN.md
+last_updated: "2026-11-23T03:36:13.444Z"
 last_activity: 2026-11-22
 last_activity_desc: Phase 33 execution started
-state_head: 89063b9362ea1bb3a2f17468f9a9f28cbbf78c6d
+state_head: 1d4a4024478710fdc1cb2729ea452ff7113ffdad
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 120
-  completed_plans: 107
+  completed_plans: 108
   percent: 88
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 33 (Close-Out & Drift-Guard Enforcement) — EXECUTING
-Plan: 14 of 26
+Plan: 15 of 26
 Status: Ready to execute
 Last activity: 2026-11-22 — Phase 33 execution started
 
@@ -207,6 +207,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 33 P11 | 11 min | 3 tasks | 9 files |
 | Phase 33 P12 | 3 min | 2 tasks | 1 files |
 | Phase 33 P12b | 3 min | 2 tasks | 8 files |
+| Phase 33 P13 | 9 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -496,6 +497,8 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 33]: 33-11: STACK.md JUCE rows dated, not rewritten: master 9.0.5 on 2026-11-17; 9.0.6 published 2026-11-19
 - [Phase 33]: 33-12 D-06: all 17 oversampler-no-chunk hits confirmed-corrected (chunk loops or same-line chunk rule + rt link); no doc edits, no suppressions, nothing routed to 33-15
 - [Phase 33]: 33-12b: RV29.IN-01 content half fixed - 25 home paths in seven research docs rewritten (repo paths repo-relative, JUCE checkout as JUCE_DIR); research/ at 0 hits, ready for 33-15's home-path-absolute rule
+- [Phase 33]: 33-13: RV28.IN-01 names both static getLatencySamples helpers at the PIN (FixedChunkFeeder, OverlapAddProcessor), not one; RV31.WR-01 qualifier applied to every unconditional cap claim in voice-allocation, not only the review's lines
+- [Phase 33]: 33-13: D-18 wave 2 closed with one index commit (b882f8cd), no deferral; all 16 rows owned by 33-13 fixed
 
 ### Pending Todos
 
@@ -608,8 +611,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-23T03:25:11.246Z
-Stopped at: Completed 33-12b-PLAN.md
+Last session: 2026-11-23T03:36:12.896Z
+Stopped at: Completed 33-13-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).
