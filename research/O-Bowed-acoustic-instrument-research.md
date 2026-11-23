@@ -450,7 +450,7 @@ Sympathetic resonance adds:
 
 ## 8. Competitive Landscape
 
-Products and prices as of 2026-04 (the research date); not refreshed.
+Products and prices as of 2026-04 (the research date); not refreshed. The dated home for this product list is the [O-Bowed market research (snapshot)](O-Bowed-market-research.md).
 
 ### 8.1 Physical Modeling Bowed String Plugins
 
