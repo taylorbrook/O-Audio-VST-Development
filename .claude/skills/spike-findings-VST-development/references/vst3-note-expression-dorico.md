@@ -1,6 +1,6 @@
 # VST3 Note Expression for Dorico Microtonal Playback
 
-Reference distilled from spikes 001, 002, 003 (2026-04-22 → 2026-04-23). Validates that Dorico's tonality-system microtones can drive per-note tuning in JUCE-based VST3s via `Steinberg::Vst::kTuningTypeID` Note Expression events, despite JUCE 8.0.4 silently dropping those events in its wrapper.
+Reference distilled from spikes 001, 002, 003 (2026-04-22 → 2026-04-23). Validates that Dorico's tonality-system microtones can drive per-note tuning in JUCE-based VST3s via `Steinberg::Vst::kTuningTypeID` Note Expression events, despite JUCE silently dropping those events in its wrapper (JUCE 8.0.4 at spike time, historical; upstream JUCE still drops them, and the repo ships the patch as the JUCE 8.0.15 vendored override, see Pattern 1).
 
 Research origin: `.planning/notes/dorico-microtonal-vst-research.md` (Ouaricon, 2026-04-22).
 
@@ -8,12 +8,12 @@ Research origin: `.planning/notes/dorico-microtonal-vst-research.md` (Ouaricon, 
 
 ### Pattern 1 — JUCE patch uses Approach 2 (side-channel queue), not sysex tunneling
 
-Two files in the local JUCE fork at `/Users/taylorbrook/JUCE/`:
+Two files. At the time the spike patched a local JUCE fork; the repo now ships both as vendored override copies under `vendored/JUCE-overrides/modules/` (`vendored/JUCE-overrides/MANIFEST.txt`: `juce_version 8.0.15`), the extensions header at `vendored/JUCE-overrides/modules/juce_audio_processors_headless/utilities/juce_VST3ClientExtensions.h`:
 
-1. `modules/juce_audio_processors/utilities/juce_VST3ClientExtensions.h` — add `Vst3RawEvent` struct + `virtual void onVst3RawEvent(...)` default no-op.
+1. `modules/juce_audio_processors/utilities/juce_VST3ClientExtensions.h` (spike-time path; at the 8.0.15 pin the header is `modules/juce_audio_processors_headless/utilities/juce_VST3ClientExtensions.h`) — add `Vst3RawEvent` struct + `virtual void onVst3RawEvent(...)` default no-op.
 2. `modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp` — in the wrapper's process path, right before `MidiEventList::toMidiBuffer`, iterate `data.inputEvents` and forward NoteOn/NoteOff/NoteExpressionValue events to `pluginInstance->getVST3ClientExtensions()->onVst3RawEvent(...)`.
 
-Full patch hunks at `sources/shared-code/juce-patch.md`. Both edits are commented `// JUCE-NE-PATCH (Ouaricon local fork, 2026-04-22)` for grep discoverability after JUCE upgrades.
+Spike-time patch hunks at `sources/shared-code/juce-patch.md`; the current patch is `scripts/juce-patches/note-expression-juce-8.0.15.patch`. Both edits are commented `// JUCE-NE-PATCH (Ouaricon local fork, 2026-04-22)` for grep discoverability after JUCE upgrades.
 
 **Why this works:**
 - Upstream JUCE drops Note Expression events in `MidiEventList::toMidiBuffer` because they can't be represented as `MidiMessage`. Same function strips noteIds from NoteOn/NoteOff.
@@ -45,7 +45,7 @@ Full implementation at `sources/shared-code/NoteExpressionSupport.spike.h`. The 
 
 Full code at `sources/shared-code/processor-drain.cpp`. Two-pass over the block's raw events:
 
-1. Build `std::map<noteId, MIDI pitch>` from NoteOns.
+1. Build `std::map<noteId, MIDI pitch>` from NoteOns. (Spike code. The module `modules/tuning/note-expression` correlates noteId to pitch within the NoteOn's block only, so an NE event for a note that started in an earlier block finds no pitch and is dropped.)
 2. For each `kTuningTypeID` NE event, look up `pitch` via `noteId`, compute `semitones = 240.0 * (value - 0.5)`, `store` into `pendingTuningSemis[pitch]`.
 
 Drain happens BEFORE `synthesiser.renderNextBlock` so voices see the pending tuning when their `startNote` fires.
@@ -230,12 +230,12 @@ discourage future cleanup passes.
 
 ## Constraints
 
-- **JUCE version:** validated on JUCE 8.0.4. Every JUCE upgrade requires reapplying the patch — no automated mechanism.
+- **JUCE version:** validated on JUCE 8.0.4 (historical: the spike-time version, when every JUCE upgrade meant reapplying the patch by hand with no automated mechanism). Today `.github/juce-version.txt` (8.0.15) drives `scripts/apply-juce-patches.sh`, which applies `scripts/juce-patches/note-expression-juce-<version>.patch`, and the vendored override copies are fingerprinted in `vendored/JUCE-overrides/MANIFEST.txt` and checked by `scripts/check-juce-overrides.sh`.
 - **Format:** VST3 only. Note Expression does not exist in AU. AU builds should fall back to 12-TET or pitch bend (Dorico sends pitch bend for AU per research).
 - **Platform:** spike validated on macOS (Darwin 25.3.0, Apple Silicon). Windows VST3 should work identically — the patch is in cross-platform wrapper code — but untested as of wrap-up date.
 - **Host tested:** Dorico 6. Cubase / Nuendo / Wavelab untested but theoretically work (they use the NEC handshake, which our plugin exposes).
-- **Block-locality assumption:** spike code assumes NE and NoteOn arrive in the same block. Dorico satisfies this; other hosts may not. Real build should maintain a persistent `noteId → voice` map across blocks for mid-note retuning support.
-- **Cross-plugin reuse:** this pattern should be extracted to a shared Ouaricon module. All pitched plugins (O-Bells, O-Wind, O-Reed, O-Bowed, O-Formant, O-Lyrica) will want it. Pulling it into `modules/dsp/note-expression/` or similar is the obvious next step.
+- **Block-locality assumption:** spike code assumes NE and NoteOn arrive in the same block. Dorico satisfies this; other hosts may not. The spike recommended a persistent `noteId → voice` map across blocks for mid-note retuning; the build never added it (not built): the module `modules/tuning/note-expression` correlates noteId to pitch only within the NoteOn's block, tuning applies at note-on, and a live mid-note NE change is dropped. See [host-format-quirks.md#host-dorico-note-expression](../../../../research/host-format-quirks.md#host-dorico-note-expression) and [voice-allocation-rt-safe-stealing.md](../../../../research/voice-allocation-rt-safe-stealing.md).
+- **Cross-plugin reuse:** done. The spike called for extracting this pattern to a shared Ouaricon module for the pitched plugins (O-Bells, O-Wind, O-Reed, O-Bowed, O-Formant, O-Lyrica) and guessed `modules/dsp/note-expression/`; it shipped as `modules/tuning/note-expression` (version 1.1.2 in its `module.yaml`).
 - **Refcount discipline:** `TuningNoteExpressionController::release()` just decrements without deleting. Safe because the NEC is owned by the extensions object, but a host that aggressively releases could send refCount negative. Not hit in Dorico 6 testing; watch for it on other hosts.
 - **Custom NE type IDs reserved range:** `kCustomStart = 100000, kCustomEnd = 200000`. We use only `kTuningTypeID = 2` (predefined). Future additions (e.g., per-note timbre, per-note vibrato depth) should use custom IDs in that range.
 
