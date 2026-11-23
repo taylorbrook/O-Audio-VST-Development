@@ -2,6 +2,8 @@
 
 `research/` holds the project's research documents: JUCE and DSP technique write-ups, algorithm references, host and licensing notes, and market research. Agents find them through `.claude/resource-index.json` and receive their preambles as injected context.
 
+The generated [coverage audit](coverage-audit.md) lists every research doc with its domain, status and `plugins:`, and every `PLUGINS.md` plugin with the docs that cover it. Regenerate it with `python3 .claude/scripts/generate-coverage-audit.py`; `--check` verifies it, and the corpus check runs that as CHECK 16.
+
 This file is the contract every research doc follows. The lint (`.claude/scripts/research-lint.py`) checks it, and its rules, forms and reserved anchors live as data in `.claude/scripts/research-lint-rules.yaml`. Where this file and the registry disagree, the registry is what runs; fix this file.
 
 README files are never research docs. The index generator, the validator and regeneration hooks, the corpus check and the lint all skip any file named `README.md`, so this file carries no frontmatter and is never injected into agent context.
