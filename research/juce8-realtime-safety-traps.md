@@ -80,7 +80,7 @@ private:
 **Detection gate:** the compiler, for the `override` form (Symptom above). The hidden-member form compiles; the lint rule below catches it in docs, and no repo gate catches it in plugin source [UNVERIFIED].
 
 **Applies to:**
-As of `44edf18a` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: no C++ source declares its own `getLatencySamples()` (the rule's declaration patterns have no hit), so there is no table.
+As of `44edf18a` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: no `AudioProcessor` subclass declares its own `getLatencySamples()` (the rule's declaration patterns have no hit), so there is no table. Two DSP helpers, not processors, declare a `static constexpr int getLatencySamples()` that returns their fixed chunk length; the trap does not cover them. At `762c74d40376`: `plugins/O-Emulator/Source/dsp/FixedChunkFeeder.h` (grep `static constexpr int getLatencySamples() noexcept { return kChunk; }`) and `plugins/O-Texture/Source/DSP/OverlapAddProcessor.h` (grep `static constexpr int getLatencySamples() noexcept { return ACCUM_SIZE; }`).
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
 
@@ -583,7 +583,7 @@ struct OutputGain
 };
 ```
 
-**Verified against:** `modules/juce_audio_basics/utilities/juce_SmoothedValue.h`: `SmoothedValue::reset` with a sample rate forwards to `reset` with a step count, which calls `setCurrentAndTargetValue` with the current target. `SmoothedValueBase::setCurrentAndTargetValue` sets both values; `SmoothedValue::setTargetValue` returns early only when the new value equals the target, which a NaN target never does; `SmoothedValue::getNextValue` sets the current value to the target on the last ramp step.
+**Verified against:** `modules/juce_audio_basics/utilities/juce_SmoothedValue.h`: `SmoothedValue::reset` with a sample rate forwards to `reset` with a step count, which calls `setCurrentAndTargetValue` with the current target. `SmoothedValueBase::setCurrentAndTargetValue` sets both values; `SmoothedValue::setTargetValue` returns early when `approximatelyEqual (newValue, this->target)` holds. For finite values that is a tolerance compare; `approximatelyEqual` in `modules/juce_core/maths/juce_MathsFunctions.h` falls back to `exactlyEqual` when either value is not finite, so a NaN target never matches; `SmoothedValue::getNextValue` sets the current value to the target on the last ramp step.
 
 **Detection gate:** render after a re-prepare and assert on the rendered output, not on the upstream state, as `plugins/O-Prism/tests/fx_mod_nan_check.cpp` does (grep `D2`); CI pluginval at strictness 10 fuzzes parameters and reports NaN in the buffer (memory: `pattern_ci_pluginval10_catches_latent_nan`).
 
