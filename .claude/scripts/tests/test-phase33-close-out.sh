@@ -113,6 +113,17 @@
 #     the file. Full mode only for the real file. Controls (always run, synthetic head + temp root): a good insert
 #     (passes); the pointer carrying each trap token, a second pointer line, a pointer under ## 1., a deleted base
 #     line, three added lines and a root without the hub (each flagged).
+#   E3 spike skill (33-22, EDGE-03): in the spike reference and SKILL.md under
+#     .claude/skills/spike-findings-VST-development/, no line holds /Users/ or /home/<name>; every line with 8.0.4
+#     also says historical; every line naming a persistent noteId map says not built. The reference names
+#     modules/tuning/note-expression (module.yaml exists), the same-block, note-on and dropped-mid-note statements,
+#     the juce_audio_processors_headless/utilities/ override path and scripts/check-juce-overrides.sh, and links
+#     research/host-format-quirks.md#host-dorico-note-expression (anchor present) and
+#     research/voice-allocation-rt-safe-stealing.md, both resolving; SKILL.md names the vendored override, the
+#     provenance script and the module. Full mode only for the real files. Controls: a synthetic good pair on a temp
+#     root (passes); an unmarked 8.0.4 in each file, a home path, an unmarked persistent map, the same-block line
+#     removed, SKILL.md without the script, a dropped link, an empty root, a missing anchor, and the PIN version of
+#     the reference read with git show (each flagged).
 #
 # WHAT IT DOES NOT CLAIM
 #   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
@@ -1752,6 +1763,106 @@ expect("E1", "three added lines", e1_probs(E1_BASE, E1_GOOD.replace(E1_PTR + "\n
 expect("E1", "link target absent from the scratch root",
        e1_probs(E1_BASE, E1_GOOD, os.path.join(tmpd, "e1-nohub", "troubleshooting/patterns"), "nohub"),
        "link target missing")
+
+# ---------------------------------------------------------------- class E3: spike skill vs module and pin (33-22, EDGE-03)
+E3_REF = ".claude/skills/spike-findings-VST-development/references/vst3-note-expression-dorico.md"
+E3_SKILL = ".claude/skills/spike-findings-VST-development/SKILL.md"
+E3_MODULE = "modules/tuning/note-expression"
+E3_QUIRKS = "../../../../research/host-format-quirks.md#host-dorico-note-expression"
+E3_VOICE = "../../../../research/voice-allocation-rt-safe-stealing.md"
+E3_HOME = re.compile(r"/Users/|/home/[A-Za-z]")
+E3_REF_PHRASES = ("within the NoteOn's block", "tuning applies at note-on", "mid-note NE change is dropped",
+                  "juce_audio_processors_headless/utilities/", "scripts/check-juce-overrides.sh")
+E3_SKILL_PHRASES = ("vendored/JUCE-overrides/modules/", "scripts/check-juce-overrides.sh", E3_MODULE)
+
+
+def e3_probs(ref_text, skill_text, troot):
+    """EDGE-03 on the spike reference and SKILL.md, links resolved under the tree root troot."""
+    probs = []
+    for name, text in (("reference", ref_text), ("SKILL.md", skill_text)):
+        for k, line in enumerate(text.split("\n"), 1):
+            low = line.lower()
+            if E3_HOME.search(line):
+                probs.append("%s:%d absolute home path" % (name, k))
+            if "8.0.4" in line and "historical" not in low:
+                probs.append("%s:%d 8.0.4 without historical" % (name, k))
+            if "persistent" in low and "noteid" in low and "not built" not in low:
+                probs.append("%s:%d persistent noteId map not marked not built" % (name, k))
+    for ph in E3_REF_PHRASES:
+        if ph not in ref_text:
+            probs.append("reference lacks " + repr(ph))
+    for ph in E3_SKILL_PHRASES:
+        if ph not in skill_text:
+            probs.append("SKILL.md lacks " + repr(ph))
+    if E3_MODULE not in ref_text:
+        probs.append("module path " + E3_MODULE + " missing from the reference")
+    elif not os.path.isfile(os.path.join(troot, E3_MODULE, "module.yaml")):
+        probs.append("module path " + E3_MODULE + " does not resolve")
+    ref_dir = os.path.join(troot, os.path.dirname(E3_REF))
+    for tgt in (E3_QUIRKS, E3_VOICE):
+        if "](" + tgt + ")" not in ref_text:
+            probs.append("link missing: " + tgt)
+            continue
+        path, _, frag = tgt.partition("#")
+        full = os.path.normpath(os.path.join(ref_dir, path))
+        if not os.path.isfile(full):
+            probs.append("link target missing: " + tgt)
+        elif frag and ('<a id="' + frag + '"></a>') not in read(full):
+            probs.append("anchor missing: " + tgt)
+    return probs
+
+
+if not controls_only:
+    check("E3", "real tree: no home path, 8.0.4 only on historical lines, persistent map marked not built, module "
+          "path and both research links resolve", e3_probs(read(E3_REF), read(E3_SKILL), root))
+else:
+    print("INFO E3 --controls-only: no real-tree spike skill check")
+
+# Controls: a synthetic good pair on a temp root, single-line breaks of it, and the PIN version of the reference.
+_e3_root = os.path.join(tmpd, "e3-root")
+write_file(_e3_root, "research/host-format-quirks.md", '# Q\n\n<a id="host-dorico-note-expression"></a>\n### D\n')
+write_file(_e3_root, "research/voice-allocation-rt-safe-stealing.md", "# V\n")
+write_file(_e3_root, E3_MODULE + "/module.yaml", "version: 1.1.2\n")
+E3_GOOD_REF = ("# R\n\nJUCE 8.0.4 at spike time (historical).\n\nOverride at `vendored/JUCE-overrides/modules/"
+               "juce_audio_processors_headless/utilities/`, checked by `scripts/check-juce-overrides.sh`.\n\n"
+               "The spike recommended a persistent `noteId -> voice` map (not built): the module `" + E3_MODULE
+               + "` correlates noteId to pitch within the NoteOn's block only, tuning applies at note-on, and a live "
+               "mid-note NE change is dropped. See [q](" + E3_QUIRKS + ") and [v](" + E3_VOICE + ").\n")
+E3_GOOD_SKILL = ("# S\n\n| a | JUCE 8.0.4 (historical) | `vendored/JUCE-overrides/modules/` + "
+                 "`scripts/check-juce-overrides.sh`; module `" + E3_MODULE + "` |\n")
+expect("E3", "synthetic reference and SKILL.md on a temp root", e3_probs(E3_GOOD_REF, E3_GOOD_SKILL, _e3_root), None)
+expect("E3", "an unmarked 8.0.4 line in the reference",
+       e3_probs(E3_GOOD_REF + "\nValidated on JUCE 8.0.4.\n", E3_GOOD_SKILL, _e3_root), "8.0.4 without historical")
+expect("E3", "an unmarked 8.0.4 line in SKILL.md",
+       e3_probs(E3_GOOD_REF, E3_GOOD_SKILL + "JUCE 8.0.4 drops them.\n", _e3_root), "SKILL.md:4 8.0.4 without")
+expect("E3", "a home-directory path in SKILL.md",
+       e3_probs(E3_GOOD_REF, E3_GOOD_SKILL + "grep /Users/someone/JUCE/modules/\n", _e3_root), "absolute home path")
+expect("E3", "a persistent noteId map line without not built",
+       e3_probs(E3_GOOD_REF.replace(" (not built)", ""), E3_GOOD_SKILL, _e3_root), "not marked not built")
+expect("E3", "the same-block statement removed",
+       e3_probs(E3_GOOD_REF.replace("within the NoteOn's block", "across blocks"), E3_GOOD_SKILL, _e3_root),
+       "within the NoteOn's block")
+expect("E3", "SKILL.md without the provenance script",
+       e3_probs(E3_GOOD_REF, E3_GOOD_SKILL.replace("scripts/check-juce-overrides.sh", "x.sh"), _e3_root),
+       "SKILL.md lacks 'scripts/check-juce-overrides.sh'")
+expect("E3", "the quirks link dropped", e3_probs(E3_GOOD_REF.replace("[q](" + E3_QUIRKS + ")", "q"), E3_GOOD_SKILL,
+                                                _e3_root), "link missing: " + E3_QUIRKS)
+expect("E3", "links and module checked on a root without research/ or the module",
+       e3_probs(E3_GOOD_REF, E3_GOOD_SKILL, os.path.join(tmpd, "e3-empty")), "link target missing")
+expect("E3", "the module absent from the root", e3_probs(E3_GOOD_REF, E3_GOOD_SKILL, os.path.join(tmpd, "e3-empty")),
+       "does not resolve")
+_e3_q = os.path.join(tmpd, "e3-noanchor")
+shutil.copytree(_e3_root, _e3_q)
+write_file(_e3_q, "research/host-format-quirks.md", "# Q\n")
+expect("E3", "the quirks target without its anchor", e3_probs(E3_GOOD_REF, E3_GOOD_SKILL, _e3_q), "anchor missing")
+_e3_pin = git("show", PIN + ":" + E3_REF) if PIN else None
+if _e3_pin is None or _e3_pin.returncode != 0:
+    fail("E3", "cannot read " + E3_REF + " at the PIN")
+else:
+    _e3_pp = e3_probs(_e3_pin.stdout, E3_GOOD_SKILL, _e3_root)
+    expect("E3", "the PIN version of the reference (unmarked 8.0.4)", _e3_pp, "8.0.4 without historical")
+    expect("E3", "the PIN version of the reference (home path)", _e3_pp, "absolute home path")
+    expect("E3", "the PIN version of the reference (persistent map)", _e3_pp, "not marked not built")
 
 footer()
 PY
