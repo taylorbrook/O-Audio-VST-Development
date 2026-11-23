@@ -447,6 +447,8 @@ struct ThermalFriction
 
 ## 3. Digital Waveguide Integration
 
+This section needs the two-rail waveguide: a memoryless friction junction in a single Karplus-Strong loop settles into sticking instead of self-oscillating. That case, and the passive sympathetic Karplus-Strong bank the suite ships, are covered in [karplus-strong-simple-physical-models](karplus-strong-simple-physical-models.md).
+
 ### 3.1 Waveguide Architecture
 
 The string is modeled as two pairs of **bidirectional delay lines**, split at the bow contact point:
