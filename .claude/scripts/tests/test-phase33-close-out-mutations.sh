@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02; D-22 "a negative control per assertion class, with a mutations companion").
+# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16; D-22 "a negative control per assertion class, with a mutations companion").
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase33-close-out-mutations.sh
@@ -132,6 +132,10 @@ MUTANTS = [
     ("B fixed-id token check skipped", r'        if token not in t:', r'        if False:'),
     ("B fixed-id section scoping dropped", r't = re.split(r"\n## ", t.split("\n" + heading, 1)[1], maxsplit=1)[0]',
      r'pass'),
+    # class R (33-16): status required
+    ("R any error count accepted", r'    if len(errs) != 1:', r'    if False:'),
+    ("R any exit code accepted", r'    if r.returncode != 2:', r'    if False:'),
+    ("R README exemption widened to every doc", r'if not n.endswith(".md") or n == "README.md":', r'if True:'),
 ]
 
 failures = 0

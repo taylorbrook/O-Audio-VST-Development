@@ -47,7 +47,14 @@
 #     `deferred | Phase 33` row and an open RV30 row absent from the census, a not-selected row present in it, a
 #     SUM28 and an EDGE02 row absent, an unexpected SUM28 id, a fixed-id token outside its section and an unreadable
 #     source (each flagged).
-#   Classes added by later plans (PD-12): R status required (33-16), S strict lint (33-17, 33-18), H hook (33-18),
+#   R status required (33-16, D-09): a copy of fixtures/research/valid-reference.md with its `status:` line removed
+#     (temp file), run through validate-research-frontmatter.py, exits 2 with exactly one FRONTMATTER ERROR line, and
+#     that line names status. Full mode only: every research/**/*.md except README.md files has a `status:` line in
+#     its frontmatter. Controls (always run): a temp validator root whose schema drops status from required makes the
+#     copy pass (flagged); the same root with the real schema (passes); a status-less copy with a bad domain gives two
+#     errors (flagged); the sweep on a temp tree (README.md exempt, passes) and on a doc whose only status line is in
+#     its body (flagged).
+#   Classes added by later plans (PD-12): S strict lint (33-17, 33-18), H hook (33-18),
 #     C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
 #
 # WHAT IT DOES NOT CLAIM
@@ -772,6 +779,105 @@ expect("B", "a fixed-id token outside its section",
        "SUM28.03#5: source token absent")
 expect("B", "a fixed-id source unreadable at PIN", fixed_source_problems(dict(SYN_FT, **{S28 % 1: None})),
        "SUM28.01#1: source " + S28 % 1 + " unreadable at PIN")
+
+# ---------------------------------------------------------------- class R: status required (33-16, D-09)
+R_VALIDATOR = ".claude/hooks/validators/validate-research-frontmatter.py"
+R_PARSER = ".claude/scripts/research_frontmatter.py"
+R_SCHEMA = ".claude/resource-index.schema.json"
+R_VALID_FX = ".claude/scripts/fixtures/research/valid-reference.md"
+R_REQUIRED = '"required": ["path", "title", "created", "domain", "type", "keywords", "status"],'
+R_NO_STATUS = '"required": ["path", "title", "created", "domain", "type", "keywords"],'
+_r_n = [0]
+
+
+def r_statusless(vroot, extra=None):
+    """Validate a copy of the valid fixture with its `status:` line removed (plus an optional (old, new) edit),
+    using the validator under vroot. It must exit 2 with exactly one FRONTMATTER ERROR line, naming status."""
+    try:
+        src = read(R_VALID_FX)
+    except OSError as e:
+        return ["cannot read " + R_VALID_FX + ": " + str(e)]
+    doc = "".join(l for l in src.splitlines(True) if not l.startswith("status:"))
+    if doc == src:
+        return [R_VALID_FX + " has no status: line, so the copy proves nothing"]
+    if extra:
+        doc = doc.replace(extra[0], extra[1], 1)
+    _r_n[0] += 1
+    path = os.path.join(tmpd, "r-nostatus-%d.md" % _r_n[0])
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(doc)
+    r = subprocess.run([sys.executable, os.path.join(vroot, R_VALIDATOR), path], capture_output=True, text=True,
+                       env=clean_git_env())
+    errs = [l for l in r.stderr.splitlines() if l.startswith("FRONTMATTER ERROR [")]
+    p = []
+    if r.returncode != 2:
+        p.append("status-less copy: validator exited %d, expected 2" % r.returncode)
+    if len(errs) != 1:
+        p.append("status-less copy: %d FRONTMATTER ERROR line(s), expected exactly 1" % len(errs))
+    if not any(e.split("]: ", 1)[-1].startswith("status:") for e in errs):
+        p.append("status-less copy: no FRONTMATTER ERROR line names status")
+    return p
+
+
+def r_missing(tree):
+    """Docs under tree/research (README.md files excluded) whose frontmatter has no `status:` line."""
+    p = []
+    base = os.path.join(tree, "research")
+    if not os.path.isdir(base):
+        return ["no research directory under " + tree]
+    for d, _, files in sorted(os.walk(base)):
+        for n in sorted(files):
+            if not n.endswith(".md") or n == "README.md":
+                continue
+            full = os.path.join(d, n)
+            lines = read(full).split("\n")
+            end = next((k for k in range(1, len(lines)) if lines[k] == "---"), None) if lines[0] == "---" else None
+            fm = lines[1:end] if end else []
+            if not any(l.startswith("status:") for l in fm):
+                p.append("no status in frontmatter: " + os.path.relpath(full, tree))
+    return p
+
+
+def r_root(dest, schema_text):
+    """A temp validator root: the parser and the validator, with schema_text as its schema."""
+    for rel in (R_VALIDATOR, R_PARSER):
+        os.makedirs(os.path.join(dest, os.path.dirname(rel)), exist_ok=True)
+        shutil.copyfile(rel, os.path.join(dest, rel))
+    with open(os.path.join(dest, R_SCHEMA), "w", encoding="utf-8") as f:
+        f.write(schema_text)
+    return dest
+
+
+check("R", "a status-less copy of valid-reference.md exits 2 with one error naming status", r_statusless(root))
+if not controls_only:
+    check("R", "every research/**/*.md except README.md has status in its frontmatter", r_missing(root))
+else:
+    print("INFO R --controls-only: no corpus status sweep")
+
+# Controls: a schema without status in required makes the copy pass (R must report it); a second defect gives
+# two errors (R must report the count); the sweep flags a status-less doc and ignores README.md.
+_r_schema = read(R_SCHEMA)
+expect("R", "real schema text holds status in required",
+       [] if _r_schema.count(R_REQUIRED) == 1 else ["required list with status not found once"], None)
+expect("R", "temp schema without status in required",
+       r_statusless(r_root(os.path.join(tmpd, "r-nostat"), _r_schema.replace(R_REQUIRED, R_NO_STATUS, 1))),
+       "validator exited 0, expected 2")
+expect("R", "temp schema with status in required", r_statusless(r_root(os.path.join(tmpd, "r-stat"),
+       _r_schema)), None)
+expect("R", "status-less copy with a second defect (bad domain)",
+       r_statusless(root, ("domain: licensing", "domain: not-a-domain")), "2 FRONTMATTER ERROR line(s)")
+_r_tree = os.path.join(tmpd, "r-tree")
+os.makedirs(os.path.join(_r_tree, "research", "sub"))
+for _n, _t in (("research/a.md", "---\ntitle: A\nstatus: current\n---\n# A\n"),
+               ("research/README.md", "# Readme\n"),
+               ("research/sub/README.md", "# Sub readme\n")):
+    with open(os.path.join(_r_tree, _n), "w", encoding="utf-8") as _f:
+        _f.write(_t)
+expect("R", "sweep on a tree whose docs all carry status (README.md exempt)", r_missing(_r_tree), None)
+with open(os.path.join(_r_tree, "research/sub/b.md"), "w", encoding="utf-8") as _f:
+    _f.write("---\ntitle: B\n---\n# B\n\nstatus: current\n")
+expect("R", "sweep on a doc whose only status line is in its body", r_missing(_r_tree),
+       "no status in frontmatter: research/sub/b.md")
 
 footer()
 PY
