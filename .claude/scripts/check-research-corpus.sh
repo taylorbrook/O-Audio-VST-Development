@@ -20,7 +20,10 @@
 #     fixture (created: 2026-02-30) exits 2 with one 'invalid YAML value:
 #     ValueError' error on its own, a CLI call with it first still reports
 #     invalid-multi.md's three errors after it (4 in total), and hook mode on an
-#     in-root copy (temp root) exits 2 with the same named error.
+#     in-root copy (temp root) exits 2 with the same named error. A copy of
+#     the valid fixture with its status: line removed (built under the scratch
+#     directory) exits 2 with exactly one FRONTMATTER ERROR line, naming
+#     status: the schema requires status (33-16, D-09).
 #   CHECK 3 (generator count): the generator runs on the real tree with its
 #     output shown, exits 0, reports 'Documents indexed: N' with N EQUAL to
 #     docs on disk minus baseline entries, and skips exactly the baseline docs.
@@ -109,7 +112,7 @@
 #   script reads into a fresh tree under its own mktemp directory, applies one
 #   single-point mutation there, and runs this script's default mode on the
 #   copy. S0 is the unmutated positive control and must exit 0, or the run is
-#   SELF-TEST INVALID. S1-S34 must each exit non-zero AND print their CHECK
+#   SELF-TEST INVALID. S1-S35 must each exit non-zero AND print their CHECK
 #   label on stderr. A mutation token must match exactly once in its copy, or
 #   the case reports MUTATION NOT APPLIED and the self-test fails. Every write
 #   target must resolve under the self-test root, or the run aborts. The real
@@ -413,6 +416,9 @@ PY
             # itself hold the token (mutate needs exactly one occurrence).
             MUT_OLD='rc = subprocess.run(["git", "--git-dir", gitdir, "cat-file", "-e", sha + ":" + path], '"stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode" MUT_NEW='rc = 0' \
                 mutate "$t/.claude/scripts/check-research-corpus.sh" ;;
+        S35) # status dropped from the schema's required list (33-16, D-09)
+            MUT_OLD='"required": ["path", "title", "created", "domain", "type", "keywords", "status"],' MUT_NEW='"required": ["path", "title", "created", "domain", "type", "keywords"],' \
+                mutate "$t/.claude/resource-index.schema.json" ;;
         *) echo "    unknown self-test case $id" >&2; return 1 ;;
     esac
 }
@@ -510,6 +516,7 @@ self_test() {
     run_case S32 "CHECK 12 (lint report)"
     run_case S33 "CHECK 14 (promoted_from resolves)"
     run_case S34 "CHECK 14 (promoted_from resolves)"
+    run_case S35 "CHECK 2 (validator fixtures)"
 
     echo "${TAG} self-test: $ST_CAUGHT of $ST_TOTAL mutations caught, positive control passed, $((SECONDS - start)) s."
     if [ "$ST_BAD" -ne 0 ] || [ "$ST_CAUGHT" -ne "$ST_TOTAL" ]; then
@@ -644,6 +651,18 @@ if [ "$FX_RC" -ne 0 ] || [ -s "$WORK/fx-valid.err" ]; then
 $(sed 's/^/    /' "$WORK/fx-valid.err")"
 fi
 
+# status is required (33-16, D-09): the valid fixture with its status: line
+# removed must exit 2 with exactly one error, and that error names status.
+FX_RC=0
+grep -v '^status:' "$REPO_ROOT/$FIXTURES/valid-reference.md" > "$WORK/nostatus.md"
+(cd "$REPO_ROOT" && python3 "$VALIDATOR" "$WORK/nostatus.md" < /dev/null > /dev/null 2> "$WORK/fx-nostatus.err") || FX_RC=$?
+FX_ERRORS="$(awk '/^FRONTMATTER ERROR \[/{n++} END{print n+0}' "$WORK/fx-nostatus.err")"
+if [ "$FX_RC" -ne 2 ] || [ "$FX_ERRORS" -ne 1 ] \
+    || ! grep '^FRONTMATTER ERROR \[' "$WORK/fx-nostatus.err" | grep -qF 'status: missing required field'; then
+    fail_check "CHECK 2 (validator fixtures): valid-reference.md without its status line exited $FX_RC with $FX_ERRORS FRONTMATTER ERROR line(s), expected exit 2 and exactly 1 line naming 'status: missing required field' (status is required). Its stderr:
+$(sed 's/^/    /' "$WORK/fx-nostatus.err")"
+fi
+
 # Hook mode (stdin JSON, no argv) must stay silent for a path outside
 # <root>/research/, even though that file is invalid.
 hook_payload() {
@@ -724,7 +743,7 @@ PY
 $(sed 's/^/    /' "$WORK/fx-pred.out")"
 fi
 
-echo -e "${YELLOW}${TAG} CHECK 2: validator fixtures (impossible-date fixture included, CLI and hook mode), hook scope and path predicate checked.${NC}"
+echo -e "${YELLOW}${TAG} CHECK 2: validator fixtures (impossible-date fixture included, CLI and hook mode; status-less copy rejected), hook scope and path predicate checked.${NC}"
 
 # ------------------------------------------------------------------------------
 # CHECK 3 (generator count)
