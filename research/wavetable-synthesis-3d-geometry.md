@@ -234,6 +234,8 @@ Gotchas, with sources in the list below:
 - **Retina**: backing = `clientWidth × devicePixelRatio`, re-checked per draw.
 - **Gates**: no prose in the view JS; the "WebGL unavailable" placeholder is an HTML `data-i18n` node added to O-Prism's `i18n.js` in en/fr/zh-Hans; readouts use declared font stacks only.
 
+For the WebView2 GPU and 30 Hz push bullets, see [WebView known traps](cross-platform-webview-best-practices.md#known-traps): the recommended push goes through `emitEventIfBrowserIsVisible`, which drops events and native-function completions while the web view's own `isVisible()` is false. The same guide also states the two Windows rules every WebView2 editor needs, `withBackend (webview2)` and `withUserDataFolder`.
+
 **Data transport.** O-Prism today pulls JSON text per frame (`getActiveOscFrame` → `toJsonFloatArray`, 2048 samples at stride 8). Recommend: (a) 30 Hz `{frame, phase, cx, cy, r}` as a sub-100-byte JSON event, change-gated; (b) the 64×64 view table on change (≤3 Hz) as base64 Float32 (~21 KB, one copy via `atob → Uint8Array → Float32Array`); (c) the full 256×2048 table never crosses the bridge as text (4.3 MB JSON): serve a decimated 64×256 view, or fetch `.bin` through the resource provider with a generation counter in the path to defeat WKWebView caching, scheme resolved via `Juce.getBackendResourceAddress`.
 
 **Interaction → APVTS.** Drag unprojects to the y = 0 plane → `Juce.getSliderState('orbitX'|'orbitY')` with `sliderDragStarted / setNormalisedValue / sliderDragEnded`; wheel → `orbitRadius`. Relays are created generically from `PrismParamIds::allSliderIds()`, so new params get a `WebSliderRelay` and attachment automatically.
