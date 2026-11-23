@@ -14,7 +14,8 @@ exemption covers only the banner candidate line, never a banner-shaped line
 elsewhere (27 IN-02). A pattern rule may carry a `caveat` ({pattern, window})
 or `enclosing` ({pattern, ok}) check; a hit it clears is downgraded to info
 with " (caveat nearby)" appended, never dropped, and still counts in matched
-and reported.
+and reported. A fenced hit's caveat reach is its own fence plus the prose run
+directly beside it, within the window (27 WR-07 residual).
 
 Citation rules (kind citation, D-08 / D-09) run a built-in check named by the
 rule's `check:` field against a LintContext built once per run:
@@ -147,6 +148,7 @@ SUPPRESSION_REGEXES = ("valid", "bare", "like")
 EXCLUDED_FORMS = ("banner", "callout")
 HUB_FILE = re.compile(r"^research/[^\s]+\.md$")
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+ATX_HEADING = re.compile(r"^ {0,3}#{1,6}(\s|$)")
 
 
 class ConfigError(Exception):
@@ -794,18 +796,73 @@ def _finding(doc, lineno, rule):
 CAVEAT_SUFFIX = " (caveat nearby)"
 
 
+def _fence_of(doc, lineno):
+    """(opening line, closing line) of the fence holding lineno, or None."""
+    if lineno not in doc.in_fence:
+        return None
+    for start, close in doc.fence_close.items():
+        if start <= lineno <= close:
+            return start, close
+    return None
+
+
+def _adjacent_prose(doc, edge, step):
+    """Line numbers of the prose run directly beside a fence edge.
+
+    Walks away from the fence edge (step -1 up, +1 down), skips the blank
+    lines next to the fence, then takes the non-blank run up to the next
+    blank line. It stops before another fence's line or a heading, so a
+    caveat separated from the fence by either never reaches it.
+    """
+    n = edge + step
+    last = len(doc.lines)
+    while doc.body_start <= n <= last and not doc.lines[n - 1].strip():
+        n += step
+    run = []
+    while doc.body_start <= n <= last:
+        text = doc.lines[n - 1]
+        if not text.strip() or n in doc.in_fence or ATX_HEADING.match(text):
+            break
+        run.append(n)
+        n += step
+    return run
+
+
+def _caveat_lines(doc, lineno, window):
+    """Body lines whose caveat match may downgrade the hit at lineno.
+
+    A hit outside any fence reads every body line within +/-window. A hit
+    inside a fence reads only its own fence and the prose run directly
+    adjacent to it (above and below), still within +/-window: one Corrected
+    callout covers the block it sits beside, not every hit in its window
+    (27-REVIEW WR-07 residual).
+    """
+    lo = max(doc.body_start, lineno - window)
+    hi = min(len(doc.lines), lineno + window)
+    fence = _fence_of(doc, lineno)
+    if fence is None:
+        return range(lo, hi + 1)
+    start, close = fence
+    reach = set(range(start, close + 1))
+    reach.update(_adjacent_prose(doc, start, -1))
+    reach.update(_adjacent_prose(doc, close, +1))
+    return sorted(n for n in reach if lo <= n <= hi)
+
+
 def _caveated(doc, lineno, rule):
     """True when the rule's caveat or enclosing check downgrades the hit at lineno.
 
-    caveat     any body line within +/-window of the hit matches the pattern
+    caveat     a body line the hit can reach (_caveat_lines: +/-window for a
+               hit outside fences; its own fence and the prose directly
+               beside it, within the window, for a fenced hit) matches the
+               pattern
     enclosing  the nearest body line at or above the hit matching the pattern
                also matches ok
     """
     caveat = rule.get("caveat")
     if caveat:
-        lo = max(doc.body_start, lineno - caveat["window"])
-        hi = min(len(doc.lines), lineno + caveat["window"])
-        if any(caveat["pattern"].search(html.unescape(doc.lines[n - 1])) for n in range(lo, hi + 1)):
+        if any(caveat["pattern"].search(html.unescape(doc.lines[n - 1]))
+               for n in _caveat_lines(doc, lineno, caveat["window"])):
             return True
     enclosing = rule.get("enclosing")
     if enclosing:

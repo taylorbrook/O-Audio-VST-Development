@@ -29,7 +29,11 @@
 #   caveat     optional {pattern, window}: when any body line within +/-window
 #              lines of a hit matches pattern (a Python regex), the hit is
 #              downgraded: severity info, message + " (caveat nearby)". It is
-#              never dropped and still counts in matched and reported.
+#              never dropped and still counts in matched and reported. A hit
+#              inside a fence reaches only its own fence and the prose run
+#              directly beside it (blank lines next to the fence skipped, up
+#              to the next blank line, never past another fence or a
+#              heading), still within +/-window (27 WR-07 residual).
 #   enclosing  optional {pattern, ok}: the nearest body line at or above the
 #              hit that matches pattern (e.g. a class / struct line) is the
 #              hit's enclosing scope; when that line also matches ok the hit
@@ -536,9 +540,9 @@ rules:
     # case-sensitively), or a note that real second-order coefficients are
     # seeded before prepare(. A bare hub link, the hub's own <a id> line, a
     # mis-cased anchor or a contrary "before prepare()" comment no longer
-    # downgrades. Residual: one callout still covers every hit in its 10-line
-    # window; per-declaration scoping needs an engine change, deferred to
-    # Phase 33 with WR-07.
+    # downgrades. A fenced hit's caveat reach is its own fence plus the prose
+    # run directly beside it (within the window), so one callout no longer
+    # covers every hit in its 10-line window (27 WR-07 residual, 33-14).
     caveat:
       pattern: '^> \*\*Corrected \d{4}-\d{2}-\d{2}\*\* — .*\(\S*#rt-iir-default-ctor\)|(?i:seed\w*\s+(real\s+)?second-order\s+coefficients[^.]*before\s+`?prepare\s*\()'
       window: 10
@@ -569,6 +573,28 @@ rules:
           juce::dsp::IIR::Filter<float> lowpass;
           // BUG: assigning biquad coefficients before prepare() still changes the order
           ```
+        # 27 WR-07 residual: a callout corrects the fence beside it, not a
+        # second fence in its window (the second hit stays warn)
+        - |
+          > **Corrected 2026-11-17** — the filter is seeded with second-order coefficients on the host thread. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
+
+          ```cpp
+          juce::dsp::IIR::Filter<float> lowpass;
+          ```
+
+          ```cpp
+          juce::dsp::IIR::Filter<float> highpass;
+          ```
+        # 27 WR-07 residual: a heading between the callout and the fence ends
+        # the callout's reach
+        - |
+          > **Corrected 2026-11-17** — the filter is seeded with second-order coefficients on the host thread. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
+
+          ### Voice filters
+
+          ```cpp
+          juce::dsp::IIR::Filter<float> highpass;
+          ```
       good:
         - |
           ```cpp
@@ -587,6 +613,14 @@ rules:
           ```cpp
           juce::dsp::IIR::Filter<float> lowpass;
           ```
+        # 27 WR-07 residual: a callout directly under the single fence it
+        # corrects still reaches that fence's hit
+        - |
+          ```cpp
+          juce::dsp::IIR::Filter<float> lowpass;
+          ```
+
+          > **Corrected 2026-11-17** — the filter is seeded with second-order coefficients on the host thread. See [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor).
 
   - id: coeffs-make-rt
     kind: pattern
