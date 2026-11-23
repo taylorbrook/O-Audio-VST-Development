@@ -3,7 +3,7 @@
 # check-research-corpus.sh — research corpus gate (D-13, TOOL-09)
 #
 # Usage:
-#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-14 (~6 s)
+#   bash .claude/scripts/check-research-corpus.sh              # run CHECKs 1-15 (~7 s)
 #   bash .claude/scripts/check-research-corpus.sh --self-test  # prove each CHECK can fail (~5 min)
 #
 # WHAT THIS GATE CLAIMS
@@ -81,7 +81,8 @@
 #     run on the corpus in report mode exits 0, lints exactly the CHECK 1 disk
 #     count, reads the JUCE pin in .github/juce-version.txt and resolves every
 #     dependency pin ('Pins unresolved: 0'). Its summary block is printed.
-#     Finding counts never fail the gate (warn-only until Phase 33, LINT-04).
+#     Finding counts never fail this check: report mode stays warn-only, and
+#     strict enforcement (LINT-04) is CHECK 15's job.
 #     The lint fixtures, all with --today 2026-11-17 and the memory stub dir
 #     .claude/scripts/fixtures/lint-memory: lint-suppression.md equals its
 #     .expected file; cite-bad.md gives exactly one repo-path-missing,
@@ -105,6 +106,16 @@
 #     git dir (30 D-06). Two fixtures keep the check from being vacuous while
 #     no corpus doc carries the field: promoted-resolves.md must resolve and
 #     promoted-missing.md must be reported. No git dir resolvable = fail.
+#   CHECK 15 (strict lint): research-touched-docs.py lists every non-README
+#     research/**/*.md whose 'git hash-object --no-filters' blob differs from,
+#     or is absent in, 'git ls-tree -r $LINT_BASELINE -- research/' (8f348be1,
+#     the v1.6 milestone start; committed and uncommitted edits alike), in
+#     LC_ALL=C order, against the git dir CHECK 14 resolves (none = fail). The
+#     helper must exit 0, and research-lint.py --strict on that set must exit 0
+#     (33 D-07, D-08(a), LINT-04). An empty set is reported as '0 touched docs'
+#     and the lint is not called (zero paths would lint the whole corpus). In
+#     every case research-lint.py --strict on fixtures/research/strict-fail.md
+#     must exit 2, or the check is vacuous.
 #
 # SELF-TEST (--self-test)
 #   Proves every CHECK above can go red (Pitfall 5: a gate that cannot fail
@@ -125,14 +136,18 @@
 # WHAT THIS GATE DOES NOT CLAIM
 #   * It says nothing about whether a doc's CONTENT is correct. Frontmatter
 #     that validates can still describe code that no longer exists.
-#   * Lint findings are reported, never failed on (warn-only until Phase 33,
-#     LINT-04).
+#   * Report-mode lint findings never fail the gate; only CHECK 15's strict
+#     failures do, and only for docs touched since the baseline. Freshness
+#     findings (never-verified, juce-version-stale, age-stale) are non-strict.
+#   * That the PostToolUse strict hook (.claude/hooks/research-lint-strict.py)
+#     ran on a given write; the gate checks the files, not the session.
 #
 # NOTES
 #   Targets bash 3.2 (the macOS system bash) — no bash-4 constructs.
-#   CHECK 14 is the only git call, read-only (rev-parse, cat-file -e) against
-#   the real repository's git dir; the self-test exports
-#   RESEARCH_CORPUS_GIT_DIR so the check also runs inside a plain temp copy.
+#   CHECKs 14 and 15 are the only git calls, read-only (rev-parse, cat-file
+#   -e, ls-tree, hash-object without -w) against the real repository's git
+#   dir; the self-test exports RESEARCH_CORPUS_GIT_DIR so both also run inside
+#   a plain temp copy.
 #   Docs are counted from disk with find.
 #   Scratch output lives under a mktemp -d directory removed on exit.
 #   By design, CHECKs 3 and 5 run the generator on the real tree, which
@@ -159,6 +174,8 @@ FIXTURES=".claude/scripts/fixtures/research"
 LINT=".claude/scripts/research-lint.py"
 LINT_RULES=".claude/scripts/research-lint-rules.yaml"
 LINT_MEMORY=".claude/scripts/fixtures/lint-memory"
+TOUCHED=".claude/scripts/research-touched-docs.py"
+LINT_BASELINE=8f348be1
 INDEX="$REPO_ROOT/.claude/resource-index.json"
 ISSUES="$REPO_ROOT/.claude/frontmatter-issues.txt"
 BASELINE="$REPO_ROOT/.claude/scripts/fixtures/research-validator-baseline.txt"
@@ -196,6 +213,8 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -f "$REPO_ROOT/$LINT" ] || die "research-lint not found: $LINT"
 [ -f "$REPO_ROOT/$LINT_RULES" ] || die "lint registry not found: $LINT_RULES"
 [ -d "$REPO_ROOT/$LINT_MEMORY" ] || die "lint memory stub dir not found: $LINT_MEMORY"
+[ -f "$REPO_ROOT/$TOUCHED" ] || die "touched-set helper not found: $TOUCHED"
+[ -f "$REPO_ROOT/$FIXTURES/strict-fail.md" ] || die "fixture not found: $FIXTURES/strict-fail.md"
 
 WORK="$(mktemp -d)"
 ST_ROOT=""
@@ -223,7 +242,7 @@ indent_list() {
 }
 
 # ------------------------------------------------------------------------------
-# --self-test: negative controls for CHECKs 1-14
+# --self-test: negative controls for CHECKs 1-15
 # ------------------------------------------------------------------------------
 # Abort unless the write target $1 resolves (physically) under $ST_ROOT.
 st_guard() {
@@ -1587,7 +1606,8 @@ echo -e "${YELLOW}${TAG} CHECK 11: README contract present, unindexed, anchors a
 # CHECK 12 (lint report)
 # ------------------------------------------------------------------------------
 # research-lint.py in report mode (SC5). Findings are shown, never failed on:
-# the lint is warn-only until Phase 33 (LINT-04). The check fails only when the
+# report mode is warn-only, and strict mode (LINT-04) is gated by CHECK 15 over
+# the docs touched since $LINT_BASELINE. This check fails only when the
 # lint cannot run cleanly: its own self-test fails, the corpus run exits
 # non-zero, it lints a different doc count than CHECK 1 found on disk, it reads
 # a different JUCE pin, or a dependency pin is unresolved.
@@ -1877,6 +1897,63 @@ $(grep -v '^checked ' "$WORK/c14.out" | sed 's/^/    /')"
 fi
 C14_COUNT="$(sed -n 's/^checked //p' "$WORK/c14.out" 2>/dev/null || true)"
 echo -e "${YELLOW}${TAG} CHECK 14: ${C14_COUNT:-0} research doc(s) carry promoted_from, each resolving; positive fixture resolves, negative fixture reported.${NC}"
+
+# ------------------------------------------------------------------------------
+# CHECK 15 (strict lint)
+# ------------------------------------------------------------------------------
+# research-lint.py --strict over every doc touched since $LINT_BASELINE (33
+# D-07, D-08(a), PD-8, LINT-04). research-touched-docs.py computes the set by
+# blob comparison against the same git dir CHECK 14 resolved (fail closed when
+# none), so it also works in the self-test's plain copies and counts
+# uncommitted edits. An empty set is reported and the lint is NOT called: with
+# zero paths it would lint the whole corpus. The strict-fail fixture must exit
+# 2 on every run, so a strict mode that cannot fail turns this check red.
+C15_N=0
+C15_SET=none
+C15_LINT_RC=0
+if [ -z "$C14_GITDIR" ] || [ ! -d "$C14_GITDIR" ]; then
+    fail_check "CHECK 15 (strict lint): cannot resolve a git dir (RESEARCH_CORPUS_GIT_DIR unset or not a directory, and $REPO_ROOT is not a git work tree), so the touched set cannot be computed."
+else
+    C15_RC=0
+    python3 "$REPO_ROOT/$TOUCHED" "$REPO_ROOT" "$C14_GITDIR" "$LINT_BASELINE" < /dev/null > "$WORK/c15.touched" 2> "$WORK/c15.helper.err" || C15_RC=$?
+    if [ "$C15_RC" -ne 0 ]; then
+        fail_check "CHECK 15 (strict lint): research-touched-docs.py exited $C15_RC, expected 0. Its stderr:
+$(sed 's/^/    /' "$WORK/c15.helper.err")"
+    else
+        C15_N="$(grep -c . "$WORK/c15.touched" || true)"
+        C15_SET=computed
+        if [ "$C15_N" -gt 0 ]; then
+            C15_ARGS=()
+            while IFS= read -r p; do
+                [ -n "$p" ] && C15_ARGS+=("$p")
+            done < "$WORK/c15.touched"
+            (cd "$REPO_ROOT" && python3 "$LINT" --root "$REPO_ROOT" --strict "${C15_ARGS[@]}" < /dev/null > "$WORK/c15.out" 2> "$WORK/c15.err") || C15_LINT_RC=$?
+            if [ "$C15_LINT_RC" -ne 0 ]; then
+                # The strict failures: error / warn finding lines of rules --list-rules marks strict.
+                (cd "$REPO_ROOT" && python3 "$LINT" --list-rules < /dev/null 2>/dev/null) | awk '$6 == "report" {print $1}' > "$WORK/c15.report-rules" || true
+                fail_check "CHECK 15 (strict lint): research-lint.py --strict on the $C15_N doc(s) touched since $LINT_BASELINE exited $C15_LINT_RC, expected 0. Fix each doc (or suppress with a reason); the strict failures:
+$(awk 'NR == FNR {skip[$1] = 1; next} $2 ~ /^(error|warn)$/ && !($3 in skip) {print "    " $0}' "$WORK/c15.report-rules" "$WORK/c15.out")
+$(grep -E '^(research-lint: |  Strict failures: |  Documents unreadable: )' "$WORK/c15.out" | sed 's/^ */    /')
+$(sed 's/^/    /' "$WORK/c15.err")"
+            fi
+        fi
+    fi
+fi
+C15_FX_RC=0
+(cd "$REPO_ROOT" && python3 "$LINT" --root "$REPO_ROOT" --strict "$FIXTURES/strict-fail.md" < /dev/null > "$WORK/c15.fx.out" 2> "$WORK/c15.fx.err") || C15_FX_RC=$?
+if [ "$C15_FX_RC" -ne 2 ]; then
+    fail_check "CHECK 15 (strict lint): the strict-fail fixture exited $C15_FX_RC, expected 2, so the check is vacuous. It said:
+$(cat "$WORK/c15.fx.out" "$WORK/c15.fx.err" | head -12 | sed 's/^/    /')"
+fi
+if [ "$C15_SET" != computed ]; then
+    echo -e "${YELLOW}${TAG} CHECK 15: touched set not computed; fixture control exit $C15_FX_RC.${NC}"
+elif [ "$C15_N" -eq 0 ]; then
+    echo -e "${YELLOW}${TAG} CHECK 15: 0 touched docs since $LINT_BASELINE (of $DISK_COUNT on disk), so the strict lint was not called; fixture control exit $C15_FX_RC.${NC}"
+elif [ "$C15_LINT_RC" -eq 0 ]; then
+    echo -e "${YELLOW}${TAG} CHECK 15: $C15_N touched docs strict-clean; fixture control exit $C15_FX_RC.${NC}"
+else
+    echo -e "${YELLOW}${TAG} CHECK 15: $C15_N touched docs, strict lint exit $C15_LINT_RC; fixture control exit $C15_FX_RC.${NC}"
+fi
 
 # ------------------------------------------------------------------------------
 # Final report
