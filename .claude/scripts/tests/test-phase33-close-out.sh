@@ -66,8 +66,20 @@
 #     (exit 1 naming it, passes), the real rules file expected to fail the load (flagged), and temp engines with
 #     EXIT_STRICT = 0 on the fixture, with freshness warns counted as strict on stale-never.md, and printing one
 #     strict failure too many on the fixture (each flagged).
-#   Classes added by later plans (PD-12): S touched set (33-18), H hook (33-18),
-#     C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
+#   S touched set (33-18, D-07, D-08(a), PD-8): research-touched-docs.py on a temp repo whose baseline commit holds
+#     research/a.md, b.md and README.md: empty at the baseline; one byte changed in b.md (uncommitted, README.md
+#     edited too) gives exactly [b.md]; still [b.md] after committing; adding c.md gives [b.md, c.md]; adding Z.md
+#     and sub/README.md gives [Z.md, b.md, c.md] (LC_ALL=C order, README.md never listed); two runs byte-identical;
+#     b.md restored to its baseline bytes leaves the set; an unknown baseline exits 2; an empty research/ prints
+#     nothing with exit 0. The gate's own CHECK 15 block (extracted from check-research-corpus.sh, run with a stub
+#     lint that logs each call) passes the set to the lint once, exactly and in order, runs the strict-fail fixture
+#     control once, prints its summary, and on an empty research/ reports `0 touched docs` and never calls the lint
+#     with zero paths. Full mode only: the real touched set is sorted and identical on two runs, and --strict on it
+#     exits 0 with identical output twice. Controls: temp helpers without the README exclusion and comparing paths
+#     instead of blobs, a wrong expected set, an unknown baseline expected to succeed, the CHECK 15 block with its
+#     empty-set guard removed and feeding the lint in reverse order (each flagged).
+#   Classes added by later plans (PD-12): H hook (33-18), C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03
+#     (33-22).
 #
 # WHAT IT DOES NOT CLAIM
 #   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
@@ -84,7 +96,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 cd "$ROOT" || exit 1
 exec python3 -I - "$ROOT" "$@" <<'PY'
-import atexit, contextlib, hashlib, os, re, shutil, subprocess, sys, tempfile
+import atexit, contextlib, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile
 
 root = sys.argv[1]
 os.chdir(root)
@@ -1067,6 +1079,196 @@ _s_ek = s_engine("count", 'out.append(f"  Strict failures: {strict_failures}")',
 expect("S", "temp engine printing one strict failure too many on strict-fail.md",
        s_strict(S_FX, 2, "latency-override", 1, lint=_s_ek) if _s_ek else ["Strict failures line not found once"],
        "Strict failures line 2, independent count 1")
+
+# ---------------------------------------------------------------- class S: touched set (33-18, D-07, D-08(a), PD-8)
+S_TOUCHED = ".claude/scripts/research-touched-docs.py"
+S_CHECK = ".claude/scripts/check-research-corpus.sh"
+S15_START = "# CHECK 15 (strict lint)\n"
+S15_END = "# Final report\n"
+S_README_KEEP = 'if n.endswith(".md") and n != "README.md":'
+S_BLOB_CMP = 'touched = [rel for rel in docs if rel in links or blobs.get(rel) != current.get(rel)]'
+
+
+def s_set(tree, gitdir, baseline, want, want_rc=0, helper=S_TOUCHED):
+    """Run the touched-set helper; its exit must be want_rc and (on exit 0) its lines exactly want, in order."""
+    hr = subprocess.run([sys.executable, helper, tree, gitdir, baseline], capture_output=True, text=True,
+                        env=clean_git_env(), cwd=root)
+    got = [l for l in hr.stdout.split("\n") if l]
+    p = []
+    if hr.returncode != want_rc:
+        p.append("touched-set helper exited %d, expected %d" % (hr.returncode, want_rc))
+    if want_rc == 0 and got != want:
+        p.append("touched set %r, expected %r" % (got, want))
+    return p
+
+
+def s_helper(tag, old, new):
+    """A temp copy of the helper with one literal edit; None when the edit does not apply once."""
+    src = read(S_TOUCHED)
+    if src.count(old) != 1:
+        return None
+    path = os.path.join(tmpd, "s-helper-%s.py" % tag)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(src.replace(old, new, 1))
+    return path
+
+
+def s15_block(edit=None):
+    """The CHECK 15 block of the corpus gate (optionally with one literal edit); None when not found / applied."""
+    src = read(S_CHECK)
+    i = src.find(S15_START)
+    j = src.find(S15_END, i)
+    if i < 0 or j < 0:
+        return None
+    block = src[i:j]
+    if edit:
+        if block.count(edit[0]) != 1:
+            return None
+        block = block.replace(edit[0], edit[1], 1)
+    return block
+
+
+def s15_run(tree, gitdir, baseline, want, tag, block):
+    """Run the gate's CHECK 15 block on tree with a stub lint logging each call. The stub fails only the fixture.
+    The touched set must reach the lint once, exactly as want (LC_ALL=C order); an empty set must not call it
+    at all (zero paths would lint the whole corpus); the fixture control runs once; the summary line matches."""
+    if block is None:
+        return ["CHECK 15 block not found (or its edit not applied) in " + S_CHECK]
+    os.makedirs(os.path.join(tree, os.path.dirname(S_TOUCHED)), exist_ok=True)
+    shutil.copyfile(S_TOUCHED, os.path.join(tree, S_TOUCHED))
+    log = os.path.join(tmpd, "s15-%s.log" % tag)
+    stub = os.path.join(tmpd, "s15-%s-stub.py" % tag)
+    work = os.path.join(tmpd, "s15-%s-work" % tag)
+    os.makedirs(work)
+    with open(stub, "w", encoding="utf-8") as f:
+        f.write("import json, sys\nwith open(%r, 'a', encoding='utf-8') as f:\n    f.write(json.dumps(sys.argv[1:]) "
+                "+ '\\n')\nsys.exit(2 if sys.argv[-1].endswith('strict-fail.md') else 0)\n" % log)
+    q = shlex.quote
+    # No -u: bash 3.2 treats an empty "${a[@]}" as unbound, which would hide a zero-path lint call as a crash.
+    pre = ("set -eo pipefail\nREPO_ROOT=%s\nC14_GITDIR=%s\nTOUCHED=%s\nLINT_BASELINE=%s\nLINT=%s\nFIXTURES=fx\n"
+           "WORK=%s\nDISK_COUNT=0\nYELLOW=\nNC=\nTAG=[s15]\nFAILURES=0\nunset RESEARCH_CORPUS_LINT_ROOT\n"
+           'fail_check() { echo "$*" >&2; FAILURES=$((FAILURES + 1)); }\n'
+           % (q(tree), q(gitdir), q(S_TOUCHED), q(baseline), q(stub), q(work)))
+    r = subprocess.run(["bash", "-c", pre + block + '\necho "failures=$FAILURES"\n'], capture_output=True,
+                       text=True, env=clean_git_env(), cwd=tree)
+    calls = []
+    if os.path.exists(log):
+        for line in read(log).splitlines():
+            a = json.loads(line)
+            calls.append(a[a.index("--strict") + 1:] if "--strict" in a else None)
+    p = []
+    if r.returncode != 0 or "failures=0" not in r.stdout.splitlines():
+        p.append("CHECK 15 block failed (rc %d): %s" % (r.returncode, (r.stdout + r.stderr).strip()[-200:]))
+    fx = [c for c in calls if c == ["fx/strict-fail.md"]]
+    docs = [c for c in calls if c != ["fx/strict-fail.md"]]
+    if len(fx) != 1:
+        p.append("fixture control ran %d time(s), expected 1" % len(fx))
+    if not want and docs:
+        p.append("lint called for an empty touched set with %r (zero paths lint the whole corpus)" % docs)
+    if want and docs != [want]:
+        p.append("lint got %r, expected one call with %r" % (docs, want))
+    line = ("CHECK 15: 0 touched docs" if not want else "CHECK 15: %d touched docs strict-clean" % len(want))
+    if not any(l.startswith("[s15] " + line) for l in r.stdout.splitlines()):
+        p.append("no summary line starting %r" % line)
+    return p
+
+
+# A temp repo: the baseline commit holds research/a.md, research/b.md and research/README.md.
+_s_repo = os.path.join(tmpd, "s-repo")
+os.makedirs(_s_repo)
+_s_bsrc = "# B\n\nbaseline bytes\n"
+write_file(_s_repo, "research/a.md", "# A\n")
+write_file(_s_repo, "research/b.md", _s_bsrc)
+write_file(_s_repo, "research/README.md", "# Readme\n")
+_s_steps = [git_tmp(_s_repo, "init", "-q"), git_tmp(_s_repo, "add", "-A"), git_tmp(_s_repo, "commit", "-q", "-m", "base")]
+_s_base = git_tmp(_s_repo, "rev-parse", "HEAD").stdout.strip()
+_s_git = os.path.join(_s_repo, ".git")
+if any(x.returncode != 0 for x in _s_steps) or not re.match(r"^[0-9a-f]{40}$", _s_base):
+    fail("S", "temp repo for the touched-set controls could not be built: " +
+         "; ".join(x.stderr.strip() for x in _s_steps if x.returncode != 0)[:300])
+else:
+    expect("S", "touched set at the baseline (every blob equal) is empty",
+           s_set(_s_repo, _s_git, _s_base, []), None)
+    # One byte changed in b.md, uncommitted; README.md changed too (never in the set).
+    write_file(_s_repo, "research/b.md", _s_bsrc.replace("baseline", "Baseline", 1))
+    write_file(_s_repo, "research/README.md", "# Readme, edited\n")
+    expect("S", "one byte changed in b.md (uncommitted) puts only b.md in the set",
+           s_set(_s_repo, _s_git, _s_base, ["research/b.md"]), None)
+    _s_nr = s_helper("noreadme", S_README_KEEP, 'if n.endswith(".md"):')
+    expect("S", "temp helper without the README exclusion",
+           s_set(_s_repo, _s_git, _s_base, ["research/b.md"], helper=_s_nr) if _s_nr
+           else ["README exclusion not found once in " + S_TOUCHED], "touched set")
+    _s_pc = s_helper("pathcmp", S_BLOB_CMP, 'touched = [rel for rel in docs if rel in links or rel not in blobs]')
+    expect("S", "temp helper comparing paths instead of blobs",
+           s_set(_s_repo, _s_git, _s_base, ["research/b.md"], helper=_s_pc) if _s_pc
+           else ["blob comparison not found once in " + S_TOUCHED], "touched set")
+    expect("S", "touched set expected to differ from the helper's output",
+           s_set(_s_repo, _s_git, _s_base, ["research/a.md"]), "touched set")
+    expect("S", "CHECK 15 block on {b.md} passes exactly that set to the lint",
+           s15_run(_s_repo, _s_git, _s_base, ["research/b.md"], "one", s15_block()), None)
+    _s_c = [git_tmp(_s_repo, "add", "-A"), git_tmp(_s_repo, "commit", "-q", "-m", "b edited")]
+    expect("S", "after committing the edit, still only b.md",
+           s_set(_s_repo, _s_git, _s_base, ["research/b.md"]) +
+           ["commit failed"] * sum(x.returncode != 0 for x in _s_c), None)
+    write_file(_s_repo, "research/c.md", "# C\n")
+    expect("S", "adding c.md (absent at the baseline) gives b.md, c.md in order",
+           s_set(_s_repo, _s_git, _s_base, ["research/b.md", "research/c.md"]), None)
+    write_file(_s_repo, "research/Z.md", "# Z\n")
+    write_file(_s_repo, "research/sub/README.md", "# Sub readme\n")
+    _s_want = ["research/Z.md", "research/b.md", "research/c.md"]
+    expect("S", "adding Z.md sorts it first (LC_ALL=C byte order); a new sub/README.md stays out",
+           s_set(_s_repo, _s_git, _s_base, _s_want), None)
+    _s_r1 = subprocess.run([sys.executable, S_TOUCHED, _s_repo, _s_git, _s_base], capture_output=True,
+                           env=clean_git_env(), cwd=root).stdout
+    _s_r2 = subprocess.run([sys.executable, S_TOUCHED, _s_repo, _s_git, _s_base], capture_output=True,
+                           env=clean_git_env(), cwd=root).stdout
+    expect("S", "two consecutive helper runs print byte-identical output",
+           [] if _s_r1 == _s_r2 and _s_r1 else ["runs differ or are empty: %r / %r" % (_s_r1[:80], _s_r2[:80])], None)
+    expect("S", "CHECK 15 block passes {Z, b, c} to the lint in LC_ALL=C order",
+           s15_run(_s_repo, _s_git, _s_base, _s_want, "three", s15_block()), None)
+    expect("S", "CHECK 15 block feeding the lint in reverse order",
+           s15_run(_s_repo, _s_git, _s_base, _s_want, "reverse",
+                   s15_block(('done < "$WORK/c15.touched"', 'done < <(sort -r "$WORK/c15.touched")'))), "lint got")
+    write_file(_s_repo, "research/b.md", _s_bsrc)
+    expect("S", "b.md restored to its baseline bytes leaves the set",
+           s_set(_s_repo, _s_git, _s_base, ["research/Z.md", "research/c.md"]), None)
+    expect("S", "an unknown baseline exits 2",
+           s_set(_s_repo, _s_git, "0" * 40, [], want_rc=2), None)
+    expect("S", "an unknown baseline expected to succeed",
+           s_set(_s_repo, _s_git, "0" * 40, [], want_rc=0), "exited 2, expected 0")
+    # An empty research/: nothing printed, and CHECK 15 reports 0 touched docs without calling the lint.
+    _s_empty = os.path.join(tmpd, "s-empty")
+    os.makedirs(os.path.join(_s_empty, "research"))
+    os.makedirs(os.path.join(_s_empty, ".claude", "scripts"))
+    expect("S", "an empty research/ prints nothing and exits 0",
+           s_set(_s_empty, _s_git, _s_base, []), None)
+    expect("S", "CHECK 15 block on an empty research/ reports 0 touched docs and never lints with zero paths",
+           s15_run(_s_empty, _s_git, _s_base, [], "empty", s15_block()), None)
+    expect("S", "CHECK 15 block with the empty-set guard removed",
+           s15_run(_s_empty, _s_git, _s_base, [], "noguard",
+                   s15_block(('if [ "$C15_N" -gt 0 ]; then', 'if true; then'))), "lint called for an empty")
+if not controls_only:
+    _s_gd = git("rev-parse", "--absolute-git-dir").stdout.strip()
+    _s_t1 = subprocess.run([sys.executable, S_TOUCHED, root, _s_gd], capture_output=True, text=True,
+                           env=clean_git_env(), cwd=root)
+    _s_t2 = subprocess.run([sys.executable, S_TOUCHED, root, _s_gd], capture_output=True, text=True,
+                           env=clean_git_env(), cwd=root)
+    _s_tl = [l for l in _s_t1.stdout.split("\n") if l]
+    _s_p = []
+    if _s_t1.returncode != 0 or _s_t1.stdout != _s_t2.stdout:
+        _s_p.append("helper exited %d / %d or printed different output" % (_s_t1.returncode, _s_t2.returncode))
+    if _s_tl != sorted(_s_tl, key=lambda x: x.encode("utf-8")):
+        _s_p.append("touched set not in LC_ALL=C order")
+    if _s_tl:
+        _s_l1 = s_run(["--root", root, "--strict"] + _s_tl)
+        _s_l2 = s_run(["--root", root, "--strict"] + _s_tl)
+        if _s_l1.returncode != 0 or _s_l1.stdout != _s_l2.stdout:
+            _s_p.append("--strict on the touched set exited %d / %d or printed different output"
+                        % (_s_l1.returncode, _s_l2.returncode))
+    check("S", "real touched set (%d docs since 8f348be1): sorted, identical twice; --strict on it exits 0, "
+          "identical twice" % len(_s_tl), _s_p)
+else:
+    print("INFO S --controls-only: no real-tree touched set")
 
 footer()
 PY

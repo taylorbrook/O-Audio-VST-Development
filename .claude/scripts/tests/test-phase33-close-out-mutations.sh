@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17; D-22 "a negative control per assertion class, with a mutations companion").
+# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls by 33-18; D-22 "a negative control per assertion class, with a mutations companion").
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase33-close-out-mutations.sh
@@ -141,6 +141,11 @@ MUTANTS = [
     ("S freshness warns treated as strict", r'and flags.get(m.group(2), True):', r'and True:'),
     ("S config guard exit not required", r'    if r.returncode != 1:', r'    if False:'),
     ("S Strict failures line not checked", r'    if not m or int(m.group(1)) != k:', r'    if False:'),
+    # class S (33-18): touched set and the CHECK 15 block
+    ("S touched set not compared", r'    if want_rc == 0 and got != want:', r'    if False:'),
+    ("S touched-set helper exit not checked", r'    if hr.returncode != want_rc:', r'    if False:'),
+    ("S empty-set lint call not detected", r'    if not want and docs:', r'    if False:'),
+    ("S lint call set / order not checked", r'    if want and docs != [want]:', r'    if False:'),
 ]
 
 failures = 0
