@@ -395,7 +395,7 @@ struct SidechainHighPass
 **Detection gate:** an allocation gate that hooks `malloc` itself, not `operator new`: the state block is a `HeapBlock` (memory: `critical_iir_filter_default_ctor_is_first_order`). The lint rule below catches the declaration in docs.
 
 **Applies to:**
-As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners of a default-constructed filter member whose order handling was settled from source. `fixed` sets the final order and re-sizes the state on the host thread; `open` first changes the order on the audio thread. Not yet classified at this sha (same declaration, order handling not traced): O-AnalogSaturation, O-Bitrot, O-Bowed, O-Contrabass, O-MultiBandCompressor, O-Polystutter, O-Reed, O-ReverseDelay, O-Wind, O-simplePhysicalModelSynth.
+As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners of a default-constructed filter member whose order handling was settled from source. `fixed` sets the final order and re-sizes the state on the host thread; `open` first changes the order on the audio thread. Not yet classified at this sha (same declaration, order handling not traced): O-AnalogSaturation, O-Bitrot, O-Bowed, O-Contrabass, O-Polystutter, O-Reed, O-ReverseDelay, O-Wind, O-simplePhysicalModelSynth. O-MultiBandCompressor was classified at `762c74d40376` (2026-11-22): its crossover, phase-match and key filters are prepared first-order, then seeded with second-order taps, and `prepareToPlay` resets every one of them after the seed, so the state is re-sized on the host thread.
 
 | Plugin / module | Status | Fixed in | Evidence |
 |---|---|---|---|
@@ -406,6 +406,7 @@ As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`:
 | O-Emulator | fixed | unrecorded | `plugins/O-Emulator/Source/dsp/ConsoleResampler.cpp` (grep `refcount-only swap`) |
 | O-Gain | fixed | unrecorded | `plugins/O-Gain/Source/PluginProcessor.cpp` (grep `preL.coefficients = pre;`) |
 | O-Lyrica | fixed | unrecorded | `plugins/O-Lyrica/Source/DSP/BodyResonance.cpp` (grep `sizes filter state for order 2`) |
+| O-MultiBandCompressor | fixed | unrecorded | `plugins/O-MultiBandCompressor/Source/DSP/CrossoverNetwork.h` (grep `seedCoefficientStorage();`), `plugins/O-MultiBandCompressor/Source/PluginProcessor.cpp` (grep `multibandProcessor.reset();`, `dryPhaseMatch.reset();`) |
 | O-Orbit | open | unrecorded | `plugins/O-Orbit/Source/DSP/DistanceModel.h` (grep `*lpf.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass`) |
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
@@ -467,8 +468,12 @@ As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`:
 | O-Chorus | fixed | unrecorded | `plugins/O-Chorus/Source/DSP/ChorusEngine.cpp` (grep `auto initCoeffs`) |
 | O-Contrabass | fixed | unrecorded | `plugins/O-Contrabass/Source/DSP/BowNoiseGenerator.h` (grep `*bodyBand.coefficients`) |
 | O-Detune | open | unrecorded | `plugins/O-Detune/Source/PluginProcessor.cpp` (grep `auto highPassCoeffs`) |
+| O-Marimba | open | unrecorded | `plugins/O-Marimba/Source/PluginProcessor.cpp` (grep `eqUnit.process(buffer);`); runs the module row below |
 | O-MultiBandCompressor | fixed | unrecorded | `plugins/O-MultiBandCompressor/Source/DSP/Compressor.h` (grep `on the host thread`) |
 | O-Wind | fixed | unrecorded | `plugins/O-Wind/Source/DSP/StereoWidth.h` (grep `decorrelator.coefficients`) |
+| `modules/effects/analog-eq-unit` | open | unrecorded | `modules/effects/analog-eq-unit/cpp/AnalogEQUnit.h` (grep `using IIRCoefficients`) |
+
+The module and O-Marimba rows were added at `762c74d40376` (2026-11-22). The module's `process()` rebuilds each changed band through the allocating maker under the local alias `IIRCoefficients`, whose spelling the lint rule below does not match; it forked from O-AnalogEQ before that plugin's real-time fixes, as [analog-eq-modelling](analog-eq-modelling.md) records.
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
 
@@ -514,16 +519,19 @@ struct SynthEngine
 **Detection gate:** an allocation gate whose stimulus plays more notes than the voice count, so a steal happens inside the measured blocks (memory: `critical_juce_synthesiser_voice_steal_allocates`). The lint rule below catches the declaration in docs.
 
 **Applies to:**
-As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners that declare the stock class or subclass it and still call its `findVoiceToSteal`. MPE-based synths use a different class and are not rows. No owner disables stealing.
+As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`: rows are the owners that declare the stock class or subclass it and still call its `findVoiceToSteal`. No owner of the stock class disables stealing. The MPE class has the same trap: `juce::MPESynthesiser::findVoiceToSteal` in `modules/juce_audio_basics/mpe/juce_MPESynthesiser.cpp` also starts with `usableVoicesToStealArray.clear()` after `addVoice` pre-sized it (JUCE 8.0.15, code-read, not measured). That class steals nothing by default (`shouldStealVoices { false }` in `juce_MPESynthesiser.h`), so only MPE owners that turn stealing on are rows: O-Contrabass and O-Formant; O-Bowed keeps the default. The MPE rows, the O-Prism row and the O-simpleWavetable "Fixed in" cell were re-read at `762c74d40376` (2026-11-22).
 
 | Plugin / module | Status | Fixed in | Evidence |
 |---|---|---|---|
 | O-Bassoon | open | unrecorded | `plugins/O-Bassoon/Source/BassoonSynthesiser.h` (grep `findVoiceToSteal (sound, channel, noteNumber)`) |
 | O-Bells | open | unrecorded | `plugins/O-Bells/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
+| O-Contrabass | open | unrecorded | MPE class: `plugins/O-Contrabass/Source/OContrabassMPESynthesiser.h` (grep `class OContrabassMPESynthesiser : public juce::MPESynthesiser`), `plugins/O-Contrabass/Source/PluginProcessor.cpp` (grep `synth.setVoiceStealingEnabled (true);`) |
+| O-Formant | open | unrecorded | MPE class: `plugins/O-Formant/Source/PluginProcessor.h` (grep `class FormantSynthesiser : public juce::MPESynthesiser`), `plugins/O-Formant/Source/PluginProcessor.cpp` (grep `synthesiser.setVoiceStealingEnabled (true);`) |
 | O-IntonationPad | open | unrecorded | `plugins/O-IntonationPad/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
 | O-Lyrica | open | unrecorded | `plugins/O-Lyrica/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
 | O-Marimba | open | unrecorded | `plugins/O-Marimba/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
 | O-MicrotonalSampler | open | unrecorded | `plugins/O-MicrotonalSampler/Source/PluginProcessor.h` (grep `findVoiceToSteal (sound.get()`) |
+| O-Prism | open | unrecorded | `plugins/O-Prism/Source/PluginProcessor.h` (grep `struct PrismSynthesiser final`): a subclass that overrides only `renderVoices` and keeps the default stealing |
 | O-Strata | open | unrecorded | `plugins/O-Strata/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
 | O-Wind | open | unrecorded | `plugins/O-Wind/Source/PluginProcessor.h` (grep `Synthesiser synthesiser`) |
 | O-simpleAdditive | open | unrecorded | `plugins/O-simpleAdditive/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
@@ -532,9 +540,11 @@ As of `c3c1ca6b` (`2026-11-18`), from `git grep` over `plugins/` and `modules/`:
 | O-simplePhysicalModelSynth | open | unrecorded | `plugins/O-simplePhysicalModelSynth/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
 | O-simpleSampler | open | unrecorded | `plugins/O-simpleSampler/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
 | O-simpleSubtractive | open | unrecorded | `plugins/O-simpleSubtractive/Source/PluginProcessor.h` (grep `Synthesiser synth`) |
-| O-simpleWavetable | fixed | 1.0.1 | `plugins/O-simpleWavetable/Source/PluginProcessor.h` (grep `WtSynthesiser synth`) |
+| O-simpleWavetable | fixed | 1.0.0 | `plugins/O-simpleWavetable/Source/PluginProcessor.h` (grep `WtSynthesiser synth`); `plugins/O-simpleWavetable/CHANGELOG.md` 1.0.0 (grep `An allocation-free voice-steal port replaces`); 1.0.1 changed only the port's iteration |
 
 The lint does not check this matrix; Phase 33's coverage audit is the next refresh.
+
+Related: the steal order, the port's design and each plugin's steal policy are in [voice-allocation-rt-safe-stealing](voice-allocation-rt-safe-stealing.md); the two sample instruments on the stock class (O-simpleSampler and O-MicrotonalSampler) and their hard-stop steals are in [sampler-beatmaker-design](sampler-beatmaker-design.md); the allocation-gate blind spots that matter when proving a fix (count calls, not addresses; a global operator-new counter misses malloc-backed heap blocks) are in [test-gate-map](test-gate-map.md), group "Allocation / RT".
 
 **Lint rule:** `stock-synthesiser` (warn): the stock class named with its namespace, a bare member declaration of it, and the class name backticked on its own in prose.
 
