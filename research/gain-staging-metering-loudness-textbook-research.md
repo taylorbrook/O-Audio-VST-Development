@@ -93,6 +93,8 @@ On headroom in the digital domain:
 
 ## 2. Metering
 
+The suite's built meters (block sample peaks handed to the editor as a max-hold, display ballistics run on elapsed time, the vu-meter module's contract), their timing numbers and the true-peak alternative are recorded in [metering-ballistics-true-peak](metering-ballistics-true-peak.md).
+
 ### 2.1 VU Meters
 
 **Owsinski** provides the definitive history:
@@ -101,7 +103,7 @@ On headroom in the digital domain:
 Key characteristics:
 > "Rather slow to respond... transients could provide peaks that were as much as 10 dB or higher over what the meter was indicating." (Ch 4)
 
-VU meters measure RMS (average) level, which correlates more closely with perceived loudness than peak level.
+VU meters respond to the average of the rectified signal, not its RMS; that average correlates more closely with perceived loudness than peak level. The standard volume indicator's 300 ms is a rise time to 99 % of the reading, with a small overshoot (IEC 60268-17; the standard text is paywalled, detail unverified), not a filter time constant: a one-pole with a 300 ms time constant reaches 99 % only after 1.38 s, and a JUCE ballistics-filter time of 300 ms is a 47.7 ms time constant that in RMS mode reaches 99 % in about 187 ms with no overshoot. See [metering-ballistics-true-peak](metering-ballistics-true-peak.md).
 
 **Stavrou** notes:
 > "A combination of VU meters and peak meters is required" for proper gain staging -- VU for perceived loudness, peak for headroom safety. (p.81)
