@@ -165,6 +165,8 @@ Replace Classic's `1/(p+1)`. In code each row is scaled so its sum equals Classi
 Bowl reaches 19.6× and Glass 15.7× the played pitch (Classic tops out at 9.5×), and the octave
 layer doubles that. Partials above 0.45 · fs must be culled at note-on for these models.
 
+How these tables are rendered as built (one sine oscillator per partial, and an inharmonicity stretch about the prime applied to every partial above the second) and how the guard treats them (a body-model partial above 0.45 fs is switched off for the whole note with no taper, a margin that covers the ±5-cent shimmer; the default family has no guard) is recorded in [additive-synthesis-partial-bank](additive-synthesis-partial-bank.md).
+
 ---
 
 ## Sources
