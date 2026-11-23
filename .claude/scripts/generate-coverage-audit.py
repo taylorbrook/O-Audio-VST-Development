@@ -30,8 +30,10 @@ Exit codes (PD-6):
     0  written / unchanged; with --check, every section current and every
        plugin mapped
     1  --check only: a fenced section differs, or a plugin has zero docs
-    2  config error: no PLUGINS.md, no registry rows, no audit file, or a
-       missing / duplicated / out-of-order / unknown fence marker
+    2  config error: no PLUGINS.md, no registry rows, no audit file, an
+       unreadable schema (<root>/.claude/resource-index.schema.json, read for
+       the domain and status enum order), or a missing / duplicated /
+       out-of-order / unknown fence marker
 """
 
 import argparse
@@ -168,14 +170,57 @@ def render_plugin_matrix(plugins, mapping):
     return "\n".join(lines)
 
 
-def render_all(today, plugins, docs, skipped):
+def render_promoted_from(docs):
+    rows = sorted((doc.promoted_from, doc.rel, doc) for doc in docs if doc.promoted_from)
+    lines = ["| Source (path@sha) | Promoted doc |", "|-------------------|--------------|"]
+    lines += [f"| {_cell(source)} | {doc.link} |" for source, _, doc in rows]
+    if not rows:
+        lines.append("| none | none |")
+    return "\n".join(lines)
+
+
+def render_domain_status(docs, domains, statuses):
+    """Docs counted by domain (rows) and status (columns), schema enum order, every
+    cell an integer. A value outside the enum gets an `other` row or column, only
+    when one occurs."""
+    rows = list(domains) + (["other"] if any(d.domain not in domains for d in docs) else [])
+    cols = list(statuses) + (["other"] if any(d.status not in statuses for d in docs) else [])
+    counts = {(r, c): 0 for r in rows for c in cols}
+    for doc in docs:
+        r = doc.domain if doc.domain in domains else "other"
+        c = doc.status if doc.status in statuses else "other"
+        counts[(r, c)] += 1
+    lines = ["| Domain | " + " | ".join(cols) + " | Total |",
+             "|--------|" + "|".join("-" * (len(c) + 2) for c in cols) + "|-------|"]
+    for r in rows:
+        cells = [counts[(r, c)] for c in cols]
+        lines.append(f"| {r} | " + " | ".join(str(n) for n in cells) + f" | {sum(cells)} |")
+    totals = [sum(counts[(r, c)] for r in rows) for c in cols]
+    lines.append("| Total | " + " | ".join(str(n) for n in totals) + f" | {sum(totals)} |")
+    return "\n".join(lines)
+
+
+def render_doc_plugins(docs, skipped):
+    lines = ["| Doc | Status | Plugins |", "|-----|--------|---------|"]
+    for doc in docs:
+        names = ", ".join(_cell(name) for name in doc.plugins) or "none"
+        lines.append(f"| {doc.link} | {_cell(doc.status)} | {names} |")
+    if skipped:
+        lines.append("")
+        lines.append("Skipped, frontmatter unreadable, counted nowhere:")
+        lines.append("")
+        lines += [f"- {rel}: {reason}" for rel, reason in skipped]
+    return "\n".join(lines)
+
+
+def render_all(today, plugins, docs, skipped, domains, statuses):
     mapping = coverage(plugins, docs)
     bodies = {
         "stamp": render_stamp(today, plugins, mapping, docs),
         "plugin-matrix": render_plugin_matrix(plugins, mapping),
-        "promoted-from": "",
-        "domain-status": "",
-        "doc-plugins": "",
+        "promoted-from": render_promoted_from(docs),
+        "domain-status": render_domain_status(docs, domains, statuses),
+        "doc-plugins": render_doc_plugins(docs, skipped),
     }
     return bodies, mapping
 
@@ -267,14 +312,28 @@ def read_audit(root):
         raise ConfigError(f"cannot read audit file {path}: {type(err).__name__}: {err}")
 
 
+def read_enums(root):
+    """(domains, statuses) in schema enum order, from <root>/.claude/resource-index.schema.json."""
+    path = root / ".claude" / "resource-index.schema.json"
+    try:
+        properties = research_frontmatter.load_schema(path)["$defs"]["DocumentEntry"]["properties"]
+        domains, statuses = properties["domain"]["enum"], properties["status"]["enum"]
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        raise ConfigError(f"cannot read the domain and status enums from {path}: {type(err).__name__}: {err}")
+    if not (isinstance(domains, list) and isinstance(statuses, list) and domains and statuses):
+        raise ConfigError(f"{path}: domain or status enum is empty or not a list")
+    return [str(d) for d in domains], [str(s) for s in statuses]
+
+
 def run(root, check):
     plugins = read_plugins(root)
+    domains, statuses = read_enums(root)
     audit_path, text = read_audit(root)
     spans = locate_fences(text)
     docs, skipped = scan_docs(root)
 
     today = date.today().isoformat()
-    bodies, mapping = render_all(today, plugins, docs, skipped)
+    bodies, mapping = render_all(today, plugins, docs, skipped, domains, statuses)
     rendered = {fid: wrap(body) for fid, body in bodies.items()}
     current = {fid: text[start:end] for fid, (start, end) in spans.items()}
     unmapped = [name for name in plugins if not mapping[name]]
