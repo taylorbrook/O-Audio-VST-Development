@@ -19,6 +19,7 @@ keywords:
 stages: [0, 1, 2]
 agents: [dsp, research]
 status: as-built-noted
+plugins: [O-simpleReverb]
 stale_reason: "The suite ships the reverb-unit module 1.2.0, an 8-line Householder FDN plate, and plugin-local FDN and Dattorro tanks; §6 presents juce::dsp::Reverb (Freeverb), which only O-IntonationPad uses."
 ---
 
@@ -1186,8 +1187,10 @@ right = mid - side;
 **Width Considerations:**
 - Low width = mono-compatible, centered
 - Normal width = natural stereo spread
-- High width = wide but may have phase issues
+- High width = wide, with a larger stereo-vs-mono level gap: with this matched pair the mono fold-down (L + R)/2 is the mid signal at every width, so widening changes how much of the stereo playback's energy is missing from the fold-down, not what a mono listener hears ([mid-side-processing](mid-side-processing.md))
 - Check mono compatibility when widening
+
+The suite's built width stages, the two matched gain laws (0.5 then 1 as in the fence above, and 1/√2 both ways), the +6.02 dB peak that anti-phase content reaches at width 2, and the allpass decorrelator whose mono fold-down notches at 800 Hz are recorded in [mid-side-processing](mid-side-processing.md).
 
 #### Decorrelation
 
@@ -1622,7 +1625,7 @@ The theory in §1-§5 and §7-§11 is not re-verified here. §6.1 and Appendix C
 | O-Granulator (consumer) | shipped | 1.2.0, installed, not published | uses `reverb-unit` 1.2.0 through the atomic `bind()` | `plugins/O-Granulator/Source/dsp/Engine.h` (grep `#include "ReverbUnit.h"`) | none |
 | O-GranulatorInstrument (consumer) | shipped | 1.3.2, installed, not published | uses `reverb-unit` 1.2.0 through the atomic `bind()` | `plugins/O-GranulatorInstrument/Source/dsp/Engine.h` (grep `#include "ReverbUnit.h"`) | none |
 | Plugin-local Householder FDN | shipped differently | O-Formant 1.34.3, O-Bells 4.9.4, O-Lyrica 2.6.7, O-Wind 1.22.2 | each plugin keeps its own `ReverbProcessor` FDN; O-Formant's is the tank `reverb-unit` was ported from | `plugins/O-Formant/Source/dsp/ReverbProcessor.cpp` (grep `applyHouseholder`) | not migrated to the module |
-| O-simpleReverb | shipped differently | 3.0.1; newest tag `O-simpleReverb-v3.0.0` | 2.0.0 replaced its `juce::dsp::Reverb` core; Booth, Room, Hall and Ambient run a 16-line Hadamard FDN | `plugins/O-simpleReverb/Source/dsp/FdnEngine.h` (grep `kLines = 16`) | none |
+| O-simpleReverb | shipped differently | 3.0.1; newest tag `O-simpleReverb-v3.0.0` | 2.0.0 replaced its `juce::dsp::Reverb` core; Booth, Room, Hall and Ambient run a 16-line Hadamard FDN; Plate runs Dattorro's figure-8 tank and Spring three dispersive springs (re-verified at `762c74d40376`, 2026-11-22) | `plugins/O-simpleReverb/Source/dsp/FdnEngine.h` (grep `kLines = 16`) | none |
 | Dattorro plate (§2.5) | shipped | O-Prism 1.30.5, O-Strata 1.1.4 | plugin-local figure-8 tank | `plugins/O-Prism/Source/dsp/ReverbProcessor.h` (grep `Dattorro plate reverb`) | none |
 | `juce::dsp::Reverb` (§6.1, Appendix C) | shipped as written | O-IntonationPad 2.11.3 | none | `plugins/O-IntonationPad/Source/DSP/ReverbProcessor.h` (grep `juce::dsp::Reverb reverb;`) | none |
 | `DryWetMixer` (§6.3) | corrected | n/a | was default-constructed; now built with its maximum wet latency | this doc, §6.3 | none |
