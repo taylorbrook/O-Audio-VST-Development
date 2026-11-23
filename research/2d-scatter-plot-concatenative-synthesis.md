@@ -280,6 +280,8 @@ Frequency: Event-driven (only on user action)
 - Slightly higher overhead than macOS due to COM marshaling
 - SharedBuffer API available for large binary transfers
 
+Before wiring this on Windows, read [WebView known traps](cross-platform-webview-best-practices.md#known-traps): in 8.0.15 events and native-function completions sent through `emitEventIfBrowserIsVisible` are dropped while the web view itself is not visible. The same guide states the `withBackend (webview2)` rule; the default Windows backend is the legacy IE control.
+
 **Critical warning:** Never call `emitEventIfBrowserIsVisible` or `evaluateJavascript` before the first page has fully loaded -- this freezes the DAW UI thread.
 
 **Performance guideline:** At 30Hz with ~500 bytes of JSON per message, the overhead is negligible (~15KB/s). Even the corpus-load payload of 2-4MB JSON is a one-shot cost of ~50-100ms parsing time, which is acceptable during a "loading" state.
@@ -289,6 +291,8 @@ Frequency: Event-driven (only on user action)
 **Push (recommended):** C++ timerCallback emits events to JS. This is the established JUCE pattern.
 - 3DVerb specifically switched FROM polling TO push after discovering that "frequent polling via fetch calls from frontend were overwhelming DAW UI thread causing program crashes."
 - The push model lets the C++ side control update rate and bundle multiple data streams into a single timer tick.
+
+A JUCE `Timer` callback runs on the message thread, which is where the [emitEventIfBrowserIsVisible thread note](webgl-spectrogram-patterns.md) (§3.2, evaluateJavascript() vs emitEventIfBrowserIsVisible()) says to call it: the 8.0.15 function takes no lock.
 
 **Sources:**
 - [JUCE 8 WebView UIs](https://juce.com/blog/juce-8-feature-overview-webview-uis/)
@@ -378,7 +382,7 @@ status.run(embedding.data(), 100); // run 100 epochs
 status.run(embedding.data());      // run remaining
 ```
 
-This snippet predates the umappp and knncolle API at the repo pin and does not compile there (`knncolle::VpTreeEuclidean` no longer exists). The shipped call is in `plugins/O-TextureForge/Source/dsp/UMAPProjection.cpp` (grep `VptreeBuilder<int, double, double>`).
+This snippet predates the umappp and knncolle API at the repo pin and does not compile there (`knncolle::VpTreeEuclidean` no longer exists). The shipped call is in `plugins/O-TextureForge/Source/dsp/UMAPProjection.cpp` (grep `VptreeBuilder<int, double, double>`). The compiled v3.3.2 form is in [UMAP dimensionality reduction (pinned umappp API)](umap-dimensionality-reduction-audio-plugins.md) §6.1.
 
 **Dependencies:** knncolle (neighbor search, supports VP-trees, Annoy)
 
