@@ -4,17 +4,17 @@ milestone: v1.6
 milestone_name: Research Corpus Refresh
 current_phase: 33
 current_phase_name: Close-Out & Drift-Guard Enforcement
-status: executing
-stopped_at: Completed 33-24-PLAN.md
-last_updated: "2026-11-23T18:58:39.475Z"
+status: verifying
+stopped_at: Completed 33-25-PLAN.md
+last_updated: "2026-11-23T19:04:01.775Z"
 last_activity: 2026-11-22
 last_activity_desc: Phase 33 execution started
-state_head: 5206ece68f34b684b3f9ec65b467843a8897c0bc
+state_head: 45e82d4b20ff3f67e5c37a83dabd9c96f54987f5
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 120
-  completed_plans: 119
+  completed_plans: 120
   percent: 88
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 
 Phase: 33 (Close-Out & Drift-Guard Enforcement) — EXECUTING
 Plan: 26 of 26
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-22 — Phase 33 execution started
 
 Progress: [█████████░] 88% (v1.6: 4/8 phases)
@@ -219,6 +219,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 33 P22 | 10 min | 3 tasks | 6 files |
 | Phase 33 P23 | 12 min | 2 tasks | 1 files |
 | Phase 33 P24 | 8 min | 3 tasks | 1 files |
+| Phase 33 P25 | 4 min | 2 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -538,6 +539,7 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 33]: 33-23: EDGE-02 left Pending — 33-24 also declares it; CRLF count recorded as dated measurement (112 i/crlf on 2026-11-23) with its command
 - [Phase 33]: 33-24: LR32.P4.1-16 all fixed (none dropped); memory corrected outside git, manifest Evidence slug + source tokens only; census closed, --final PASS (0 skipped)
 - [Phase 33]: EDGE-02 marked complete after 33-24: last plan declaring it (33-25 is EDGE-04 only)
+- [Phase 33]: 33-25: EDGE-04 skipped per D-19 — fresh git diff modules/registry.yaml showed five foreign O-Granulator used_by hunks (0.1.0 -> 1.2.0); nothing edited or committed; EDGE-04 left Pending and re-filed for the next milestone
 
 ### Pending Todos
 
@@ -650,8 +652,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-23T18:58:38.966Z
-Stopped at: Completed 33-24-PLAN.md
+Last session: 2026-11-23T19:04:01.272Z
+Stopped at: Completed 33-25-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).

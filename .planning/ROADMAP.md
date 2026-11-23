@@ -438,7 +438,7 @@ Plans:
   3. `troubleshooting/patterns/juce8-critical-patterns.md` has one pointer line to the RT-safety hub, with no traps copied in. The spike skill reference `.claude/skills/spike-findings-VST-development/references/vst3-note-expression-dorico.md` no longer presents the cross-block noteId map as built, and its JUCE 8.0.4 references are corrected or marked historical.
   4. Memory files `critical_anira_dylib_distribution` (2.0.3 → 2.1.0) and `pattern_bulk_edit_crlf_universal_newline` (actual CRLF file count) are corrected in place outside git, and nothing from memory is committed.
   5. The `modules/registry.yaml:387` patch citation (8.0.9 → the current note-expression patch) is corrected in the milestone's final commit, which contains only that file and follows a fresh `git status` / `git diff modules/registry.yaml` re-check. If another session still has the file dirty, the fix is recorded as skipped.
-**Plans:** 25/26 plans executed, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
+**Plans:** 26/26 plans executed, strictly serial (one plan per execution wave, each depending on the one before), grouped by D-18's ten logical waves. 33-12b was split from 33-12 for the context budget and runs as execution wave 13. Work that CONTEXT does not name is listed as scope additions SA-1..SA-3 in 33-MANIFEST `## Scope additions`.
 
 Plans:
 **D-18 wave 1 — pin and manifest**
@@ -485,7 +485,7 @@ Plans:
 - [x] 33-24-PLAN.md — 32 Part 4 memory rows 1-16; census closed (`--final`)
 
 **D-18 wave 10 — EDGE-04, alone and last**
-- [ ] 33-25-PLAN.md — registry.yaml patch citation committed alone, or skipped per D-19; closing ledgers
+- [x] 33-25-PLAN.md — registry.yaml patch citation committed alone, or skipped per D-19; closing ledgers
 **Parallelism**: Serial, single owner. It touches shared files: schema, validator, lint config, `coverage-audit.md`, the README hub table and cross-cluster see-also edits. This phase also applies the queued link requests from Phases 29–32.
 **Commit notes**: Name the spike-skill file and `juce8-critical-patterns.md` individually; never stage `.claude/` wholesale. Memory edits need no commit. EDGE-04 is last and alone: `git commit -- modules/registry.yaml`, only after confirming the diff contains no foreign hunks.
 
@@ -509,7 +509,7 @@ Plans:
 | 30. Promoted Plugin Research | v1.6 | 12/12 | Complete    | 2026-11-19 |
 | 31. DSP Technique Gap Docs | v1.6 | 19/19 | Complete    | 2026-11-21 |
 | 32. Infrastructure Docs | v1.6 | 9/9 | Complete    | 2026-11-21 |
-| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 25/26 | In Progress | - |
+| 33. Close-Out & Drift-Guard Enforcement | v1.6 | 26/26 | In Progress | - |
 
 **Cumulative:** 25 phases complete, 80 plans complete, 6 milestones shipped. v1.6 adds 8 phases (26-33) and 53 requirements.
 
