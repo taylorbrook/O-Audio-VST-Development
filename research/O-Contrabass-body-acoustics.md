@@ -293,9 +293,10 @@ float out = (1.0f - mix) * dry + mix * wet;
 
 Verify with an impulse test: drive both paths with a single-sample impulse
 and inspect the sum at the output. Expected: a single broad transient with
-ring-down, no audible "doubling" or comb teeth between 60–250 Hz. If you
-see comb teeth, suspect a half-sample delay mismatch from the highpass —
-use a JUCE `dsp::IIR::Filter` with linear-phase compensation, or accept the
+ring-down, no audible "doubling" or comb teeth between 60–250 Hz.
+
+<!-- research-lint: allow iir-default-ctor reason="prose names the class and states the seeding rule with the rt-iir-default-ctor link; no default-constructed declaration (33-15 triage of 29 WR-01)" -->
+If you see comb teeth, suspect a half-sample delay mismatch from the highpass — use a JUCE `dsp::IIR::Filter` with linear-phase compensation, or accept the
 mismatch and drop dry HP order to 1. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 
 ---
