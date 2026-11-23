@@ -164,6 +164,7 @@ public:
     float process(float input)
     {
         float absInput = std::abs(input);
+        if (! std::isfinite(absInput)) absInput = 0.0f;   // one bad sample must not latch the envelope
 
         if (absInput > envelope)
             envelope = attackCoeff * envelope + (1.0f - attackCoeff) * absInput;
@@ -199,6 +200,7 @@ public:
     float process(float input)
     {
         float squared = input * input;
+        if (! std::isfinite(squared)) squared = 0.0f;   // one bad sample must not poison the running sum
         sum -= buffer[writeIndex];
         buffer[writeIndex] = squared;
         sum += squared;
@@ -207,13 +209,15 @@ public:
     }
 
 private:
-    std::vector<float> buffer;
+    std::vector<float> buffer = std::vector<float>(1, 0.0f);   // usable before prepare(): a one-sample window
     int writeIndex = 0;
     double sum = 0.0;   // a float running sum drifts by its rounding residue
 };
 ```
 
 Corrected 2026-11-19: `prepare()` resized the window, which keeps the previous run's squared samples, while it reset the running sum to 0, so after a second `prepare()` (a sample-rate change, an offline bounce) the sum subtracted samples it had never added, went negative whenever the new input was quieter, and the square root returned NaN for the rest of the detector's life. A window under one sample left the buffer empty. The float running sum also kept a rounding residue after loud input, which on digital silence left it below 0 (NaN) or above 0 (silence read about -55 dB). `prepare()` now assigns the window, which sizes and clears it to at least one sample, and the sum is a `double` clamped at 0. Compiled against JUCE 8.0.15 and run: prepared at 48 kHz with a 50 ms window, fed 5000 samples of 0.5, prepared again and fed 20000 samples of 0.25, the detector returns no NaN and ends at 0.25 (the old class returned NaN on all 20000); 200 fresh detectors, each fed one second of seeded noise and then 100 ms of zeros, read NaN in none of the runs and at most 1.79e-8 (-155 dB) on the silence (the old class read NaN in 109 of the 200 runs and up to 0.00175, -55.2 dB, in the others); and a 0 ms window holds one sample and returns 0.5 for an input of 0.5 (the old class indexed an empty buffer, which the hardened standard library trapped).
+
+Corrected 2026-11-22: one non-finite input sample poisoned the running sum, so the clamp read exactly 0 for the rest of the detector's life, and a detector never prepared indexed an empty window. A non-finite square now enters the window as 0, `PeakDetector` gives `absInput` the same guard, and the window starts at one sample. Compiled and run with a stub `jmax`: in a steady 0.5 at 48 kHz with a 50 ms window, one NaN or infinite sample reads 0.4999 at the bad sample and 0.5 for the next 10 s, `PeakDetector` reads 0.5, and a detector never prepared returns 0.5 for an input of 0.5.
 
 ### 2.3 True Peak Detection (ITU-R BS.1770)
 
@@ -1051,6 +1055,7 @@ public:
         float lookAheadMs = 0.0f;
     };
 
+    // attackMs, releaseMs and lookAheadMs are read only here, and prepare() clears all state: a full reset, not for live parameter changes
     void prepare(double sampleRate, int blockSize)
     {
         sr = sampleRate;
