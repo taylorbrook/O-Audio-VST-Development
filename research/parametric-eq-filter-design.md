@@ -40,6 +40,7 @@ This document covers digital filter design for parametric equalizers, from funda
 - Biquad (second-order IIR) filters are the standard building block for parametric EQs
 - The bilinear transform introduces frequency warping that compresses the response near Nyquist
 - Cramping compensation and matched analog response techniques restore natural high-frequency behavior
+  <!-- research-lint: allow iir-default-ctor reason="prose names the class and states the seeding rule with the rt-iir-default-ctor link; no default-constructed declaration (33-15 triage of 29 WR-01)" -->
 - JUCE provides `dsp::IIR::Filter` and `dsp::StateVariableTPTFilter` for filter implementations. Seed real second-order coefficients before `prepare()` (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 - Cascading biquad sections requires careful gain staging and coefficient ordering
 - State Variable Topology Preserving Transform (SVT/TPT) filters offer better modulation behavior
@@ -1009,6 +1010,7 @@ void antiDenormal(float& value)
 
 ### Software References
 - Cytomic (Andrew Simper): SVF/TPT filter implementations used in industry-standard plugins
+  <!-- research-lint: allow iir-default-ctor reason="prose names the class and states the seeding rule with the rt-iir-default-ctor link; no default-constructed declaration (33-15 triage of 29 WR-01)" -->
 - JUCE `dsp::IIR::Filter` and `dsp::StateVariableTPTFilter` source code. Seed real second-order coefficients before `prepare()` (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 - Analog Devices: Filter Design Tool (online coefficient calculator)
 
