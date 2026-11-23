@@ -691,6 +691,8 @@ public:
 };
 ```
 
+For an automated click gate rather than a debug print, the suite's rules (score local κ over 5 ms frames, not a whole-window κ, against a reference driven by the same motion, and pair every smoothing sweep with a liveness probe) are mapped with their enforcing files in [test-gate-map](test-gate-map.md), group "Click / κ".
+
 ### Common Symptom-to-Cause Mapping
 
 | Symptom | Likely Cause | Solution |
