@@ -36,6 +36,8 @@ This matches the O-Bowed philosophy: **presets are starting points, not boundari
 
 ## 1. Reed Excitation Models
 
+Measured bore dimensions and reed parameters for each instrument family are in the [reed acoustics reference](O-Reed-acoustic-properties-reed-instruments.md); this section covers the DSP models built on them.
+
 ### 1.1 The Single Reed (Clarinet, Saxophone)
 
 The single reed is a thin piece of cane (or synthetic material) clamped to a mouthpiece. It vibrates against a fixed facing, alternately opening and closing the air channel. The canonical model treats the reed as a **mass-spring-damper** system driven by the pressure difference between the mouth cavity and the bore inlet.
@@ -1038,7 +1040,7 @@ Recommend: **8 voices default, expandable to 16.** Each voice is fully independe
 
 Verified 2026-11-18 at `92f3eb9e`.
 
-O-Reed is version 1.7.1 in `plugins/O-Reed/CMakeLists.txt`, installed; the newest release tag is `O-Reed-v1.0.2`. The reed, bore and tone-hole physics above is not re-derived; the rows record what shipped against each "For O-Reed" recommendation. The O-Reed research synthesis carries the plugin-level As Built.
+O-Reed is version 1.7.1 in `plugins/O-Reed/CMakeLists.txt`, installed; the newest release tag is `O-Reed-v1.0.2`. The reed, bore and tone-hole physics above is not re-derived; the rows record what shipped against each "For O-Reed" recommendation. The plugin-level As Built is in [O-Reed As Built](O-Reed-research-synthesis.md#as-built).
 
 | Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
 |---|---|---|---|---|---|
