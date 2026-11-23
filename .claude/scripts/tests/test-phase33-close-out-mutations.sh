@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16; D-22 "a negative control per assertion class, with a mutations companion").
+# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17; D-22 "a negative control per assertion class, with a mutations companion").
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase33-close-out-mutations.sh
@@ -136,6 +136,11 @@ MUTANTS = [
     ("R any error count accepted", r'    if len(errs) != 1:', r'    if False:'),
     ("R any exit code accepted", r'    if r.returncode != 2:', r'    if False:'),
     ("R README exemption widened to every doc", r'if not n.endswith(".md") or n == "README.md":', r'if True:'),
+    # class S (33-17): strict lint
+    ("S fixture exit 0 accepted", r'    if r.returncode != want_rc:', r'    if r.returncode not in (want_rc, 0):'),
+    ("S freshness warns treated as strict", r'and flags.get(m.group(2), True):', r'and True:'),
+    ("S config guard exit not required", r'    if r.returncode != 1:', r'    if False:'),
+    ("S Strict failures line not checked", r'    if not m or int(m.group(1)) != k:', r'    if False:'),
 ]
 
 failures = 0

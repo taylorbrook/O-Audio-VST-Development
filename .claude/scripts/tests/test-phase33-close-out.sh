@@ -54,7 +54,19 @@
 #     copy pass (flagged); the same root with the real schema (passes); a status-less copy with a bad domain gives two
 #     errors (flagged); the sweep on a temp tree (README.md exempt, passes) and on a doc whose only status line is in
 #     its body (flagged).
-#   Classes added by later plans (PD-12): S strict lint (33-17, 33-18), H hook (33-18),
+#   S strict lint (33-17, D-05, PD-7): research-lint.py --strict on fixtures/research/strict-fail.md exits 2 with a
+#     latency-override line and one strict failure, and on fixtures/research/stale-never.md (freshness only) exits 0
+#     with its never-verified warn; each run's `Strict failures:` equals this script's own count (error / warn
+#     finding lines of rules listed `strict` in --list-rules column 6), its mode line names that count and exit, and
+#     it prints `Caveat-downgraded:`. A temp rules copy missing one `strict:` line exits 1 naming the rule. Full mode
+#     only: every --list-rules row has a strict / report 6th column and exactly never-verified, juce-version-stale
+#     and age-stale are `report`; the README Lint rules Strict column equals that column; the whole corpus exits 0.
+#     Controls (always run): strict-fail.md with its override line removed (passes; and flagged when expected to
+#     fail), that copy with a planted unused suppression (exits 2, passes), an error rule set `strict: false`
+#     (exit 1 naming it, passes), the real rules file expected to fail the load (flagged), and temp engines with
+#     EXIT_STRICT = 0 on the fixture, with freshness warns counted as strict on stale-never.md, and printing one
+#     strict failure too many on the fixture (each flagged).
+#   Classes added by later plans (PD-12): S touched set (33-18), H hook (33-18),
 #     C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
 #
 # WHAT IT DOES NOT CLAIM
@@ -878,6 +890,183 @@ with open(os.path.join(_r_tree, "research/sub/b.md"), "w", encoding="utf-8") as 
     _f.write("---\ntitle: B\n---\n# B\n\nstatus: current\n")
 expect("R", "sweep on a doc whose only status line is in its body", r_missing(_r_tree),
        "no status in frontmatter: research/sub/b.md")
+
+# ---------------------------------------------------------------- class S: strict lint (33-17, D-05, PD-7)
+S_LINT = ".claude/scripts/research-lint.py"
+S_RULES = ".claude/scripts/research-lint-rules.yaml"
+S_FX = ".claude/scripts/fixtures/research/strict-fail.md"
+S_FRESH = ".claude/scripts/fixtures/research/stale-never.md"
+S_FRESHNESS = {"never-verified", "juce-version-stale", "age-stale"}
+S_FINDING = re.compile(r"^.+?:\d+: (error|warn|info) ([a-z0-9-]+) ")
+S_OVERRIDE = "int getLatencySamples() const override { return 64; }\n"
+
+
+def s_run(argv, lint=S_LINT):
+    return subprocess.run([sys.executable, lint] + argv, capture_output=True, text=True, env=clean_git_env(),
+                          cwd=root)
+
+
+def s_flags(lint=S_LINT, rules=S_RULES):
+    """{rule id: strict?} from --list-rules column 6, plus problems (a row without strict / report)."""
+    r = s_run(["--rules", rules, "--list-rules"], lint)
+    flags, p = {}, []
+    if r.returncode != 0:
+        return flags, ["--list-rules exited %d: %s" % (r.returncode, r.stderr.strip()[:200])]
+    for line in r.stdout.splitlines():
+        c = line.split()
+        if len(c) < 6 or c[5] not in ("strict", "report"):
+            p.append("--list-rules row without a strict / report 6th column: " + line[:80])
+            continue
+        flags[c[0]] = c[5] == "strict"
+    return flags, p
+
+
+def s_oracle(out, flags):
+    """This script's own strict-failure count: reported error / warn findings of a rule listed as strict."""
+    k = 0
+    for line in out.splitlines():
+        m = S_FINDING.match(line)
+        if m and m.group(1) in ("error", "warn") and flags.get(m.group(2), True):
+            k += 1
+    return k
+
+
+def s_strict(path, want_rc, want_rule=None, want_k=None, lint=S_LINT, rules=S_RULES):
+    """Run --strict on path. Exit, the mode line, `Strict failures:` (checked against this script's own count from
+    the finding lines and the rules' strict column) and `Caveat-downgraded:` must agree with the expectation."""
+    flags, p = s_flags(S_LINT, rules)
+    r = s_run(["--rules", rules, "--root", root, "--strict", path], lint)
+    out = r.stdout
+    k = s_oracle(out, flags)
+    if r.returncode != want_rc:
+        p.append("strict run on %s exited %d, expected %d" % (os.path.basename(path), r.returncode, want_rc))
+    m = re.search(r"^  Strict failures: (\d+)$", out, re.M)
+    if not m or int(m.group(1)) != k:
+        p.append("Strict failures line %s, independent count %d" % (m.group(1) if m else "absent", k))
+    if ("research-lint: strict mode (%d strict failure(s), exit %d)" % (k, r.returncode)) not in out.splitlines():
+        p.append("no strict mode line for %d failure(s), exit %d" % (k, r.returncode))
+    if not re.search(r"^  Caveat-downgraded: \d+$", out, re.M):
+        p.append("no Caveat-downgraded line")
+    if want_rc in (0, 2) and (want_rc == 2) != (k > 0):
+        p.append("independent count %d disagrees with expected exit %d" % (k, want_rc))
+    if want_k is not None and k != want_k:
+        p.append("independent count %d, expected %d" % (k, want_k))
+    if want_rule and not any((S_FINDING.match(l) or [None, None, None])[2] == want_rule for l in out.splitlines()):
+        p.append("no %s finding line" % want_rule)
+    return p
+
+
+def s_config(rules_text, want_id, tag):
+    """A rules file must fail the load: exit 1 with an Error line naming rule want_id."""
+    path = os.path.join(tmpd, "s-rules-%s.yaml" % tag)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(rules_text)
+    r = s_run(["--rules", path, "--list-rules"])
+    p = []
+    if r.returncode != 1:
+        p.append("rules %s: exited %d, expected 1" % (tag, r.returncode))
+    if ("Error: rule %s: " % want_id) not in r.stderr:
+        p.append("rules %s: no Error line naming rule %s" % (tag, want_id))
+    return p
+
+
+def s_drop_first_strict(text):
+    """(text with the first `    strict: true` line removed, the id of the rule that held it)."""
+    lines, rid = text.split("\n"), None
+    for i, l in enumerate(lines):
+        if l.startswith("  - id: "):
+            rid = l[len("  - id: "):].strip()
+        if l == "    strict: true":
+            return "\n".join(lines[:i] + lines[i + 1:]), rid
+    return text, None
+
+
+def s_engine(tag, old, new):
+    """A temp engine root (engine, parser, rules) with one literal edit to the engine; None when not applied."""
+    d = os.path.join(tmpd, "s-eng-" + tag, ".claude", "scripts")
+    os.makedirs(d)
+    for rel in (S_LINT, S_RULES, ".claude/scripts/research_frontmatter.py"):
+        shutil.copyfile(rel, os.path.join(d, os.path.basename(rel)))
+    eng = os.path.join(d, os.path.basename(S_LINT))
+    src = read(eng)
+    if src.count(old) != 1:
+        return None
+    with open(eng, "w", encoding="utf-8") as f:
+        f.write(src.replace(old, new, 1))
+    return eng
+
+
+def s_write(name, text):
+    path = os.path.join(tmpd, name)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
+
+
+_s_rules = read(S_RULES)
+check("S", "--strict on strict-fail.md exits 2 with one latency-override strict failure",
+      s_strict(S_FX, 2, "latency-override", 1))
+check("S", "--strict on stale-never.md (freshness only) exits 0 with its never-verified warn",
+      s_strict(S_FRESH, 0, "never-verified", 0))
+_s_nostrict, _s_rid = s_drop_first_strict(_s_rules)
+check("S", "a rules copy missing one strict: line exits 1 naming the rule",
+      s_config(_s_nostrict, _s_rid, "missing") if _s_rid else ["no `    strict: true` line in " + S_RULES])
+if not controls_only:
+    _s_flags, _s_p = s_flags()
+    _s_report = sorted(i for i, v in _s_flags.items() if not v)
+    if _s_report != sorted(S_FRESHNESS):
+        _s_p.append("non-strict rules %s, expected exactly %s" % (_s_report, sorted(S_FRESHNESS)))
+    check("S", "every rule lists strict / report; exactly the three freshness rules are non-strict", _s_p)
+    _s_rme = {}
+    for _l in read("research/README.md").splitlines():
+        _m = re.match(r"^\| `([a-z0-9-]+)` \| (?:error|warn|info) \| (yes|no) \|", _l)
+        if _m:
+            _s_rme[_m.group(1)] = _m.group(2) == "yes"
+    check("S", "README Lint rules Strict column equals --list-rules column 6",
+          [] if _s_rme == _s_flags else ["README %s vs registry %s" % (
+              sorted(set(_s_rme.items()) ^ set(_s_flags.items()))[:6], len(_s_flags))])
+    _s_corpus = s_run(["--strict"])
+    check("S", "--strict on the whole corpus exits 0",
+          [] if _s_corpus.returncode == 0 and "  Strict failures: 0" in _s_corpus.stdout.splitlines()
+          else ["corpus strict run exited %d" % _s_corpus.returncode])
+else:
+    print("INFO S --controls-only: no corpus strict run, README Strict column or non-strict set check")
+
+# Controls: the fixture fails on its body, not its frontmatter; a planted unused suppression is strict; an error
+# rule cannot be non-strict; temp engines that exit 0 on a strict failure, or count freshness warns as strict, are
+# caught by the fixture and freshness predicates.
+_s_src = read(S_FX)
+expect("S", "fixture source holds the override line once",
+       [] if _s_src.count(S_OVERRIDE) == 1 else ["override line not found once in " + S_FX], None)
+_s_clean = s_write("s-clean.md", _s_src.replace(S_OVERRIDE, "", 1))
+expect("S", "strict-fail.md copy with the override line removed", s_strict(_s_clean, 0, want_k=0), None)
+expect("S", "the same clean copy expected to fail strict", s_strict(_s_clean, 2), "exited 0, expected 2")
+_s_supp = s_write("s-supp.md", _s_src.replace(
+    S_OVERRIDE, "", 1).replace("## Claims\n", "## Claims\n\n<!-- research-lint: allow latency-override "
+                               "reason=\"planted control\" -->\nThis line has no finding.\n", 1))
+expect("S", "clean copy with a planted unused suppression exits 2",
+       s_strict(_s_supp, 2, "suppression-unused", 1), None)
+_s_i = _s_rules.index("  - id: latency-override\n")
+_s_j = _s_rules.index("    strict: true\n", _s_i)
+expect("S", "rules copy with an error rule set strict: false",
+       s_config(_s_rules[:_s_j] + "    strict: false\n" + _s_rules[_s_j + len("    strict: true\n"):],
+                "latency-override", "errfalse"), None)
+expect("S", "the real rules file expected to fail the load", s_config(_s_rules, "latency-override", "real"),
+       "exited 0, expected 1")
+_s_e0 = s_engine("exit0", "EXIT_STRICT = 2\n", "EXIT_STRICT = 0\n")
+expect("S", "temp engine with EXIT_STRICT = 0 on strict-fail.md",
+       s_strict(S_FX, 2, "latency-override", 1, lint=_s_e0) if _s_e0 else ["EXIT_STRICT = 2 not found once"],
+       "exited 0, expected 2")
+_s_ef = s_engine("fresh", 'return rules_by_id[finding["rule"]]["strict"] and finding["severity"] in STRICT_SEVERITIES',
+                 'return finding["severity"] in STRICT_SEVERITIES')
+expect("S", "temp engine counting freshness warns as strict on stale-never.md",
+       s_strict(S_FRESH, 0, "never-verified", 0, lint=_s_ef) if _s_ef else ["is_strict_failure body not found once"],
+       "exited 2, expected 0")
+_s_ek = s_engine("count", 'out.append(f"  Strict failures: {strict_failures}")',
+                 'out.append(f"  Strict failures: {strict_failures + 1}")')
+expect("S", "temp engine printing one strict failure too many on strict-fail.md",
+       s_strict(S_FX, 2, "latency-override", 1, lint=_s_ek) if _s_ek else ["Strict failures line not found once"],
+       "Strict failures line 2, independent count 1")
 
 footer()
 PY
