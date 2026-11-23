@@ -59,7 +59,7 @@ A grain read at rate r > 1 from a ring sampled at fs resamples it down: everythi
 | 44.1 kHz | −10 dB | −2 dB | −1 dB | 0 dB | 0 dB |
 | 48 kHz | −12 dB | −3 dB | −1 dB | 0 dB | 0 dB |
 
-From one octave up the aliases come out at full level, and the same interpolator's −1 dB passband, averaged over fractions, ends at 12.4 kHz (44.1 kHz) / 13.5 kHz (48 kHz). A direct sinc at rate r needs about 2·N·r taps for N zero crossings (256 taps at r = 8), which is not viable per grain. Decimated octave copies cut the residual rate below 2 (below 4 under Doppler), where a 16-tap kernel is enough. Background on interpolator choices: [granular-synthesis-state-of-the-art](granular-synthesis-state-of-the-art.md); the mipmap proposal this realises: [granular-synthesis-2026-update](granular-synthesis-2026-update.md).
+From one octave up the aliases come out at full level, and the same interpolator's −1 dB passband, averaged over fractions, ends at 12.4 kHz (44.1 kHz) / 13.5 kHz (48 kHz). A direct sinc at rate r needs about 2·N·r taps for N zero crossings (256 taps at r = 8), which is not viable per grain. Decimated octave copies cut the residual rate below 2 (below 4 under Doppler), where a 16-tap kernel is enough. Background on interpolator choices: [granular-synthesis-state-of-the-art](granular-synthesis-state-of-the-art.md); the mipmap proposal this realises: [granular-synthesis-2026-update](granular-synthesis-2026-update.md). The suite's two sample voices still read through unfiltered 4-tap kernels; [sampler-beatmaker-design](sampler-beatmaker-design.md) records those reads and the float-playhead precision contract.
 
 ## Algorithm
 
