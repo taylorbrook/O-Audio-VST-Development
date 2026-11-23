@@ -133,7 +133,7 @@ Scan FetchContent generically (all `plugins/*/CMakeLists.txt` and `modules/**/CM
 5. Cite as `juce_DryWetMixer.h:71 (JUCE 8.0.15)`, then `verify-freshness.py <file>` to stamp the doc.
 6. Unverifiable claims, such as thread-safety of `emitEventIfBrowserIsVisible` (`juce_WebBrowserComponent.cpp:607`, no lock), are written as "unverified in 8.0.15 source", not asserted.
 
-**Do not use Context7, docs.juce.com or GitHub `master` for JUCE.** `juce-framework/JUCE` `master` is **9.0.5** (develop 9.0.6), so all three return JUCE 9 API.
+**Do not use Context7, docs.juce.com or GitHub `master` for JUCE.** `juce-framework/JUCE` `master` was **9.0.5** (develop 9.0.6) on 2026-11-17, and 9.0.6 is a published tag since 2026-11-19 (`research/juce9-clap-evaluation.md`, release page fetched 2026-11-21), so all three return JUCE 9 API.
 
 **Third-party dependencies: the pinned tag is the truth, Context7 shows what's new.**
 - For "what we use", read the source at the pin: `gh api "repos/anira-project/anira/contents/cmake/SetupOnnxRuntime.cmake?ref=v2.1.0"` shows `LIBONNXRUNTIME_VERSION 1.19.2`.
@@ -199,7 +199,7 @@ python3 -c "import jsonschema"    # 4.26.0 (Draft 2020-12, if/then supported)
 
 | Item | Project pin | Upstream latest (2026-11-17) | Notes for doc authors |
 |------|-------------|------------------------------|-----------------------|
-| JUCE | 8.0.15 | **8.0.17-security** (2026-11-02), 8.0.16-security (2026-10-13), **9.0.5** (2026-11-02) | Staying on JUCE 8 is in scope; the security releases are not applied. 8.0.17 hardens XmlDocument, ValueTree-from-stream depth, JSON depth and WAV/AIFF parsing. That matters for the preset/state infra doc and the JUCE 9/CLAP evaluation doc. Record it as a fact; no bump this milestone. |
+| JUCE | 8.0.15 | **8.0.17-security** (2026-11-02), 8.0.16-security (2026-10-13), **9.0.5** (2026-11-02); 9.0.6 published 2026-11-19, after this table's date (`research/juce9-clap-evaluation.md`) | Staying on JUCE 8 is in scope; the security releases are not applied. 8.0.17 hardens XmlDocument, ValueTree-from-stream depth, JSON depth and WAV/AIFF parsing. That matters for the preset/state infra doc and the JUCE 9/CLAP evaluation doc. Record it as a fact; no bump this milestone. |
 | ANIRA | v2.1.0 (only to fetch ORT) | v2.3.0 stable (2026-09-02); v3.0.0-alpha.3 (2026-11-06) | 2.3.0 is **not drop-in**: `SetupOnnxRuntime.cmake` is replaced by an `anira-project/backends` v2.4.0 prebuilt layout. O-Texture depends on `ANIRA_ONNXRUNTIME_SHARED_LIB_PATH`. |
 | ONNX Runtime | 1.19.2 | 1.32.0 (2026-11-13); ANIRA 2.3.0 pulls 1.26.0 | Pinned through ANIRA. Also fix the stale memory `critical_anira_dylib_distribution` (2.0.3 → 2.1.0). |
 | umappp | v3.3.2 | v3.3.2 | Current. Fixes the doc that claims 3.2.0. |
