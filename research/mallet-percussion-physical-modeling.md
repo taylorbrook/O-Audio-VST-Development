@@ -300,6 +300,8 @@ float malletNoise(float malletHardness, float velocity)
 
 ## 5. Resonator: Bar Vibration Modes
 
+The suite's as-built exciter-driven modal bank is in [karplus-strong-simple-physical-models](karplus-strong-simple-physical-models.md): eight two-pole band-pass modes driven by a pluck, strike or bow exciter, placed by the stiff-string stretch f_k = f0 k √(1 + B k²) rather than the bar ratios of §2.1, each mode's T60 turned into a Q, and every mode frequency clamped to 0.45 fs.
+
 ### 5.1 Modal Resonator Bank
 
 Each mode is a damped sinusoidal oscillator:
