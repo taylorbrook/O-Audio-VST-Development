@@ -73,6 +73,7 @@ The input range of [-2, 2] covers the expected signal range with headroom. 128 p
 
 **Alternative: direct computation.** The cubic `x - x*x*x` is only 2 multiplies and 1 subtract -- a lookup table may not actually be faster for something this simple. However, `LookupTableTransform` becomes valuable if we want a more complex jet curve (e.g., asymmetric, or with a tunable "sharpness" parameter). Recommend starting with direct computation and switching to lookup if the jet function grows more complex.
 
+<!-- research-lint: allow iir-default-ctor reason="section heading naming the class; the paragraph under it states the seeding rule with the rt-iir-default-ctor link; no declaration (33-15 triage of 29 WR-01)" -->
 ### 1.4 Loss and Reflection Filters -- `juce::dsp::IIR::Filter`
 
 Multiple IIR filters are needed throughout the model. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)) for every filter that will run a biquad (the tone-hole filters, a shelf); a filter that only ever takes first-order coefficients keeps the default order and is unaffected.
