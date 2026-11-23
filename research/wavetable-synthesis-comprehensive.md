@@ -319,6 +319,8 @@ That is approximately 11 levels. Total memory per frame = 11 * 2048 * 4 bytes = 
 
 **Phase Coherence:** All mipmap levels are derived from the same source via FFT zeroing, so they are inherently phase-coherent. This is important -- if different mipmap levels had different phase relationships, crossfading would produce cancellation artifacts.
 
+For a table of at most 16 harmonics there is a cheaper answer than a mipmap set: the drawbar voice in [additive-synthesis-partial-bank](additive-synthesis-partial-bank.md) fills its 2048-point table per note with only the harmonics that fit under Nyquist at that note, tapering the top one, and rebuilds it only when the spectrum moves.
+
 ### 3.3 Oversampling
 
 Oversampling runs the oscillator at a multiple of the output sample rate, then low-pass filters and decimates to the output rate.
@@ -359,6 +361,8 @@ function oversampledRender(phase, phaseInc, oversampleFactor, table):
 
 **Verdict:** Use mipmaps for wavetable anti-aliasing. Reserve polyBLEP for analytically-defined waveforms only.
 
+The suite's built residual oscillators (saw and pulse by PolyBLEP, triangle by polyBLAMP), their measured alias levels and a polyBLAMP residual shipped at twice its correct scale are recorded in [virtual-analog-oscillators-polyblep](virtual-analog-oscillators-polyblep.md).
+
 ### 3.5 Minimum-Phase vs. Linear-Phase Filtering for Mipmap Generation
 
 **Linear-phase (FIR / FFT zeroing):** The standard approach. Zeroing FFT bins is inherently linear-phase (zero-phase, in fact). All harmonics arrive at the same time. This preserves the waveform shape as closely as possible.
@@ -396,7 +400,7 @@ When frequency changes rapidly (e.g., FM modulation, pitch envelope), the mipmap
 | Mipmaps (Hermite interp) | Very good | Low-Medium | ~2x source | **Recommended default** |
 | Mipmaps + 2x oversample | Excellent | Medium | ~2x source | High-quality mode |
 | Mipmaps + 4x oversample | Pristine | High | ~2x source | Offline / master render |
-| PolyBLEP | Excellent for known shapes | Low | None | Classic waveforms only |
+| PolyBLEP | Good for known shapes at low and middle pitches; the two-point form leaves a C7 saw's strongest alias only 29 dB under the fundamental at 44.1 kHz (naive 21 dB), derived from the shipped residual in [virtual-analog-oscillators-polyblep](virtual-analog-oscillators-polyblep.md) | Low | None | Classic waveforms only |
 | Higher-order integrated WT | Very good | Medium | ~3-4x source | Academic / specialized |
 | Sinc interpolation (no mipmaps) | Variable | Very high | 1x source | Not recommended alone |
 
