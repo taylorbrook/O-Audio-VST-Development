@@ -339,6 +339,8 @@ distance += w_zcr      * sqr(target.zcr - unit.zcr);
 
 Common default weightings prioritize MFCCs and pitch, with lower weights on energy and spectral descriptors.
 
+O-TextureForge 1.8.0's steerable weights and Pick Spread take their design from [granular synthesis 2026 update, corpus and descriptor navigation](granular-synthesis-2026-update.md) §3.5, which applies each weight by pre-scaling its dimension so the search tree stays plain Euclidean.
+
 ---
 
 ## 5. Real-Time vs Offline
@@ -677,3 +679,5 @@ The suite's concatenative engine is O-TextureForge 1.8.1 (installed, not publish
 | KD-tree (§8) | shipped | nanoflann 1.10.1 | a static 19-dim `KDTreeSingleIndexAdaptor`, leaf size 10; queries take caller-owned result arrays. 0 heap allocations inside `processBlock` measured by the 1.8.0 harness | `plugins/O-TextureForge/Source/dsp/KDTreeSearch.h` (grep `DESCRIPTOR_DIM`) | none recorded |
 | Corpus swap (§5 "atomic pointer swaps") | shipped, with reclamation | 1.8.1 | An atomic swap alone frees a corpus an in-flight block may still read. The outgoing corpus (and, since 1.8.0, the outgoing search index) is parked and freed once at least 2 blocks have completed since parking, or when no block is in flight | `plugins/O-TextureForge/Source/PluginProcessor.h` (grep `reapRetiredCorpora`) | (memory: `pattern_generation_reaper_freezes_when_host_idles_audio_thread`) |
 | Audio-guided target (§2a, §5 real-time analysis) | never built | n/a | never built as of 2026-11-18 | n/a | n/a |
+
+O-TextureForge links the shared grain-engine module for its counter RNG and band-limited reader only, and keeps its own grain scheduler and pool; [grain-engine as built](grain-engine-module-as-built.md) records that adoption.
