@@ -500,6 +500,8 @@ private:
 };
 ```
 
+This sketch freezes a single captured frame. [Spectral diffusion freeze (as built)](spectral-diffusion-freeze.md) averages power over the newest N frames instead, which halves the metallic residual at N = 8.
+
 ### 5.3 Phase Advancement Strategies
 
 When frozen, phases must advance to produce continuous output. Three strategies:
@@ -518,6 +520,8 @@ runningPhases[bin] += phaseIncrements[bin]
 
 **3. Phase locked (original phase relationships):**
 Maintain the original phase relationships between bins for a more coherent sound.
+
+The randomized strategy above draws from the system random source on the audio thread, with no level compensation and no locking fade. [Spectral diffusion freeze (as built)](spectral-diffusion-freeze.md) keys its draws on hop counters, fades identity locking out by β = 0.3, and offsets part of the −6 dB incoherent overlap-add loss.
 
 ### 5.4 Overlap-Add Parameters
 
@@ -783,6 +787,8 @@ void processMidSideFreeze(float left, float right, float& outL, float& outR)
     outR = frozenMid - frozenSide;
 }
 ```
+
+This example uses the half law (encode × 0.5, decode × 1). See [mid-side processing](mid-side-processing.md) for the two matched gain laws and why the law matters wherever a level-dependent stage sits between encode and decode.
 
 ### 9.2 Independent Channel Freeze
 
