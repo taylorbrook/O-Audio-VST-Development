@@ -1,7 +1,7 @@
 {
   "$schema": "./resource-index.schema.json",
   "version": "1.1.0",
-  "generated": "2026-11-22T06:31:12Z",
+  "generated": "2026-11-23T03:10:25Z",
   "documents": [
     {
       "path": "research/2d-scatter-plot-concatenative-synthesis.md",
@@ -2067,7 +2067,7 @@
         "research"
       ],
       "status": "as-built-noted",
-      "stale_reason": "The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; all 49 plugins now ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01."
+      "stale_reason": "The zh-Hans rollout this plan describes closed on 2026-09-07 at 44 of 44 plugins; as of 2026-11-22 all 50 plugins in PLUGINS.md ship en / fr / zh-Hans, and the plan's 43-plugin counts and file:line evidence describe 2026-09-01."
     },
     {
       "path": "research/idiophone-partial-models.md",
@@ -2297,6 +2297,50 @@
         "O-MultiBandCompressor",
         "O-Bass",
         "O-FreqPulse"
+      ]
+    },
+    {
+      "path": "research/lofi-degradation-console-emulation.md",
+      "title": "Lo-fi degradation and console emulation as built: bit-depth and sample-rate reduction, broken media, console codecs and resampling",
+      "created": "2026-11-22",
+      "last_verified": "2026-11-22",
+      "juce_version": "8.0.15",
+      "summary": "Put the crusher last, let a fade rail (not the neutral setting) make bypass transparent, and report one constant latency for every state; the shipped quantizer is mid-tread with fractional bits and TPDF dither, the rate reducer a jittered fractional hold with no anti-alias stage, and the two shipped engines report 960 samples (one 20 ms codec frame) and 140 samples (the worst-case console path) at 48 kHz.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "lo-fi",
+        "bitcrusher",
+        "bit-depth-reduction",
+        "sample-rate-reduction",
+        "dither",
+        "tpdf",
+        "fractional-hold",
+        "tape-wow-flutter",
+        "cd-skip",
+        "vinyl",
+        "packet-loss",
+        "gilbert-elliott",
+        "codec",
+        "mu-law",
+        "gsm",
+        "brr",
+        "adpcm",
+        "dpcm",
+        "gaussian-interpolation",
+        "console-emulation"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-Bitrot",
+        "O-Emulator"
       ]
     },
     {
@@ -3179,7 +3223,10 @@
         "research"
       ],
       "status": "as-built-noted",
-      "stale_reason": "The suite ships the reverb-unit module 1.2.0, an 8-line Householder FDN plate, and plugin-local FDN and Dattorro tanks; §6 presents juce::dsp::Reverb (Freeverb), which only O-IntonationPad uses."
+      "stale_reason": "The suite ships the reverb-unit module 1.2.0, an 8-line Householder FDN plate, and plugin-local FDN and Dattorro tanks; §6 presents juce::dsp::Reverb (Freeverb), which only O-IntonationPad uses.",
+      "plugins": [
+        "O-simpleReverb"
+      ]
     },
     {
       "path": "research/saf-juce-integration-guide.md",
@@ -3210,6 +3257,45 @@
       "plugins": [
         "O-Orbit",
         "O-GrainScatter"
+      ]
+    },
+    {
+      "path": "research/sample-pad-drum-machine.md",
+      "title": "Sample-pad drum machine as built: pad routing and choke, faded retrigger, band-limited sample read, pad-bus filter and embedded samples",
+      "created": "2026-11-22",
+      "last_verified": "2026-11-22",
+      "juce_version": "8.0.15",
+      "summary": "Keep the sample immutable and the pad strip live: a voice latches what it plays at the trigger, every cut (retrigger, choke, all-sound-off) is a fixed 3 ms linear fade, and a sample is freed only when no voice holds it and no audio block can still see its pointer; as built a choked pad is exactly zero 144 samples after the event at 48 kHz.",
+      "domain": "dsp",
+      "type": "algorithm",
+      "keywords": [
+        "drum-machine",
+        "sample-pad",
+        "one-shot",
+        "choke-group",
+        "retrigger-fade",
+        "voice-pool",
+        "mipmap",
+        "polyphase",
+        "windowed-sinc",
+        "ad-envelope",
+        "state-variable-filter",
+        "sample-loading",
+        "rt-publish",
+        "reaper",
+        "embedded-samples",
+        "state-persistence"
+      ],
+      "stages": [
+        2
+      ],
+      "agents": [
+        "dsp",
+        "research"
+      ],
+      "status": "current",
+      "plugins": [
+        "O-simpleDrumMachine"
       ]
     },
     {
