@@ -949,6 +949,7 @@ freq = juce::jmin(freq, (float)sampleRate * 0.45f);
 - PianoTeq (Modartt): Physical modeling including vibraphone, marimba, xylophone
 - Chromaphone (AAS): Physical modeling mallet percussion
 - Soniccouture Vibes: Sampled vibraphone with physical modeling resonance
+  <!-- research-lint: allow iir-default-ctor reason="prose names the class and states the seeding rule with the rt-iir-default-ctor link; no default-constructed declaration (33-15 triage of 29 WR-01)" -->
 - JUCE `juce::dsp::IIR::Filter` for modal resonators. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 
 ---
