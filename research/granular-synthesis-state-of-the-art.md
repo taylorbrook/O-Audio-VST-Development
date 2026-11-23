@@ -23,6 +23,8 @@ juce_version: "8.0.15"
 **Target:** JUCE C++ audio plugin development
 **Confidence:** HIGH (academic sources) / MEDIUM (commercial analysis, optimization benchmarks)
 
+**See also:** [Polyphonic granular design (as built)](polyphonic-granular-instrument-design.md) for a shipped live-input engine and a sample-based polyphonic instrument, with measured CPU and level numbers.
+
 ---
 
 ## Table of Contents
@@ -233,7 +235,7 @@ class GrainPool {
 
 **Why round-robin:** O(1) allocation, no searching for free voices, oldest voice is always stolen first. No sorting or priority needed.
 
-In this repo the shipped engines differ from this sketch: the grain-engine pool fades a stolen grain over 5 ms instead of cutting it (`modules/synthesis/grain-engine/cpp/GrainPool.h`, grep `tryObtain`), read positions are `double`, and every random draw comes from the seeded counter RNG (`modules/synthesis/grain-engine/cpp/CounterRng.h`) so renders are reproducible. See [granular-synthesis-2026-update](granular-synthesis-2026-update.md) §2.2 and §3.1.
+In this repo the shipped engines differ from this sketch: the grain-engine pool fades a stolen grain over 5 ms instead of cutting it (`modules/synthesis/grain-engine/cpp/GrainPool.h`, grep `tryObtain`), read positions are `double`, and every random draw comes from the seeded counter RNG (`modules/synthesis/grain-engine/cpp/CounterRng.h`) so renders are reproducible. See [granular-synthesis-2026-update](granular-synthesis-2026-update.md) §2.2 and §3.1, and [grain-engine module as built](grain-engine-module-as-built.md) for the shipped fade-on-steal and refuse-on-full pool.
 
 <!-- research-lint: allow stock-synthesiser reason="the prose argues against the stock JUCE voice class for grains; it does not recommend it" -->
 **Why NOT `juce::Synthesiser`:** JUCE's Synthesiser is designed for note-on/note-off polyphony with voice stealing based on MIDI events. Granular grains have no note-off -- they self-terminate after their duration. The overhead of MIDI parsing and voice stealing logic is unnecessary.
@@ -253,6 +255,8 @@ In this repo the shipped engines differ from this sketch: the grain-engine pool 
 - Base inter-onset from density/frequency
 - Add jitter: `actualOnset = baseOnset + uniform(-spray, spray)`
 - spray parameter controls regularity vs chaos
+
+See [grain-engine module as built](grain-engine-module-as-built.md) for the shipped scheduler, which keeps onset fractions and drops an onset it cannot hold rather than shifting it.
 
 ### 3.4 Memory Management for Real-Time
 
@@ -319,6 +323,8 @@ inline float hermite4(float y0, float y1, float y2, float y3, float frac) {
 3. **Grain size compensation:** Larger grains have more spectral content and are more susceptible to aliasing. For high pitch ratios, reduce grain size to limit frequency content.
 
 4. **Windowing interaction:** The grain envelope window acts as a spectral smoothing function. Gaussian and Hann windows provide better alias suppression than rectangular or triangular windows because they have lower sidelobes in the frequency domain.
+
+See [Band-limited grain reader (as built)](band-limited-grain-reader-mipmap-polyphase.md) for the shipped mipmap and polyphase sinc reader, and for its measurement of a 4-point read of the kind §4.2 recommends, whose aliases come out at full level from one octave up.
 
 ### 4.5 Zero-Crossing Alignment
 
