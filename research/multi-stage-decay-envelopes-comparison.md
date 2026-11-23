@@ -22,6 +22,8 @@ status: current
 
 # Multi-Stage Decay Envelopes for Bell/Metallic Sounds
 
+**See also:** [Sample playback instruments and the step beatmaker (as built)](sampler-beatmaker-design.md) for the beatmaker's one-pole drum decays (no attack or release stage) and a sampler voice whose envelope settings are pushed only when they change and never during release.
+
 ## Research Summary
 
 Professional synthesizers implement multi-stage decay for bells and metallic sounds through various approaches: physical modeling with material-based damping, per-partial decay control, and frequency-dependent decay shaping.
