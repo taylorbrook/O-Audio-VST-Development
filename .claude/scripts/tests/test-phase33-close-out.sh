@@ -86,7 +86,23 @@
 #     hook on the fixture path (outside research/) exits 0 silently and on a corpus doc exits 0. Controls: temp
 #     hooks without the root guard (notes.md and the `..` path, each exit 2) and writing to stderr out of root, a
 #     clean doc expected to fail, and a strict failure expected to say 'lint could not run' (each flagged).
-#   Classes added by later plans (PD-12): C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
+#   C coverage audit (33-19, D-01, D-02, PD-4..PD-6, STAT-04): generate-coverage-audit.py, copied with the parser and
+#     the schema to a temp root whose PLUGINS.md registry lists O-Granulator, O-Alpha, O-GranulatorInstrument and
+#     O-Alpha again (an `| O-` row under another heading never counts), with research/a.md (plugins O-Alpha,
+#     O-Granulator), b.md (O-GranulatorInstrument), c.md (no plugins, both O-GranulatorInstrument and O-Zeta in its
+#     body), Z.md (O-Alpha), sub/README.md (O-GranulatorInstrument) and a seeded audit with the five fences whose own
+#     frontmatter lists O-GranulatorInstrument: write then --check exit 0, stamp `plugins 3/3 mapped · docs 4`,
+#     matrix rows in registry order with one O-Alpha row and docs in byte order (Z.md before a.md), c.md `none` in
+#     doc-plugins, a no-op write byte-identical and a second root identical; a token edited inside a fence makes
+#     --check exit 1; text edited outside the fences leaves it 0; a new registry row O-Zeta exits 1 naming O-Zeta;
+#     b.md removed and regenerated gives stamp 2/3, an empty O-GranulatorInstrument cell and --check exit 1 naming
+#     it (a.md's O-Granulator, c.md's prose, the README and the audit never cover it); no docs gives 0/3 and names
+#     all three; zero registry rows, no PLUGINS.md, a duplicated and an out-of-order fence each exit 2. Full mode
+#     only: --check on the real tree exits 0 and its stamp reads N/N with N = this script's own deduplicated
+#     registry count. Controls: temp generators that count body mentions, match names by prefix, skip the zero-docs
+#     check, drop the README exclusion or count the audit itself (each flagged), an in-fence edit expected to pass
+#     and a wrong expected stamp (flagged). 33-20 adds the CHECK 16 part.
+#   Classes added by later plans (PD-12): C CHECK 16 part (33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
 #
 # WHAT IT DOES NOT CLAIM
 #   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
@@ -1356,6 +1372,247 @@ expect("H", "in-root clean doc expected to fail", h_run(_h, os.path.join(_h, "re
        "hook exited 0 on clean.md, expected 2")
 expect("H", "in-root strict-fail doc expected to say 'lint could not run'",
        h_run(_h, os.path.join(_h, "research/fail.md"), 2, "lint could not run"), "stderr lacks")
+
+# ---------------------------------------------------------------- class C: coverage audit (33-19, D-01, D-02, PD-4..PD-6)
+C_GEN = ".claude/scripts/generate-coverage-audit.py"
+C_FILES = (C_GEN, ".claude/scripts/research_frontmatter.py", ".claude/resource-index.schema.json")
+C_AUDIT = "research/coverage-audit.md"
+C_IDS = ("stamp", "plugin-matrix", "promoted-from", "domain-status", "doc-plugins")
+C_STAMP = re.compile(r"^As of \d{4}-\d{2}-\d{2} · plugins (\d+)/(\d+) mapped · docs (\d+)$", re.M)
+C_ROW = "| %s | 📦 Installed | 1.0.0 | Audio Effect | 2026-01-01 |\n"
+# Registry order is deliberately not sorted; O-Alpha is listed twice.
+C_REGISTRY = ("# Plugins\n\n## Plugin Registry\n\n| Plugin Name | Status | Version | Type | Last Updated |\n"
+              "|---|---|---|---|---|\n" + "".join(C_ROW % n for n in
+              ("O-Granulator", "O-Alpha", "O-GranulatorInstrument", "O-Alpha")) +
+              "\n## Entry Template\n\n| O-NotAPlugin | - | - | - | - |\n")
+
+
+def c_doc(title, plugins, body):
+    fm = ("---\ntitle: \"%s\"\ncreated: 2026-01-01\ndomain: dsp\ntype: reference\nkeywords: [a, b, c]\n"
+          "status: current\n" % title)
+    if plugins is not None:
+        fm += "plugins: [%s]\n" % ", ".join(plugins)
+    return fm + "---\n\n# %s\n\n%s\n" % (title, body)
+
+
+# a.md lists O-Granulator (never O-GranulatorInstrument); c.md lists nothing but names two plugins in its body;
+# sub/README.md and the audit itself list O-GranulatorInstrument in frontmatter and never count; Z.md sorts first.
+C_DOCS = {
+    "research/a.md": c_doc("A", ["O-Alpha", "O-Granulator"], "Alpha and granulator."),
+    "research/b.md": c_doc("B", ["O-GranulatorInstrument"], "The instrument."),
+    "research/c.md": c_doc("C", None, "Mentions O-GranulatorInstrument and O-Zeta in prose only."),
+    "research/Z.md": c_doc("Z", ["O-Alpha"], "Upper-case path, sorts before a.md."),
+    "research/sub/README.md": c_doc("Sub hub", ["O-GranulatorInstrument"], "A hub README."),
+}
+C_SEED = (c_doc("Audit", ["O-GranulatorInstrument"], "Intro, hand-written. O-GranulatorInstrument in prose.")
+          + "".join("\n## %s\n\n<!-- BEGIN GENERATED: %s -->\n<!-- END GENERATED: %s -->\n" % (i, i, i)
+                    for i in C_IDS))
+
+
+def c_root(tag, gen_edit=None, registry=C_REGISTRY, docs=None):
+    """A temp root: the generator (optionally with one literal edit), the parser and the schema; PLUGINS.md
+    (registry, or none when None), the docs (default C_DOCS) and the seeded audit. None when the edit misses."""
+    d = os.path.join(tmpd, "c-" + tag)
+    for rel in C_FILES:
+        os.makedirs(os.path.join(d, os.path.dirname(rel)), exist_ok=True)
+        shutil.copyfile(rel, os.path.join(d, rel))
+    if gen_edit:
+        src = read(os.path.join(d, C_GEN))
+        if src.count(gen_edit[0]) != 1:
+            return None
+        write_file(d, C_GEN, src.replace(gen_edit[0], gen_edit[1], 1))
+    if registry is not None:
+        write_file(d, "PLUGINS.md", registry)
+    for rel, text in (C_DOCS if docs is None else docs).items():
+        write_file(d, rel, text)
+    write_file(d, C_AUDIT, C_SEED)
+    return d
+
+
+def c_gen(croot, *a):
+    return subprocess.run([sys.executable, os.path.join(croot, C_GEN), "--root", croot] + list(a),
+                          capture_output=True, text=True, env=clean_git_env(), cwd=root)
+
+
+def c_rc(croot, want, *a):
+    """Run the generator; problems when its exit differs from want. Returns (problems, result)."""
+    cg = c_gen(croot, *a)
+    if cg.returncode != want:
+        return ["%s exited %d, expected %d: %s" % (" ".join(a) or "write", cg.returncode, want,
+                                                   (cg.stdout + cg.stderr).strip()[:200])], cg
+    return [], cg
+
+
+def c_fence(text, fid):
+    m = re.search(r"<!-- BEGIN GENERATED: %s -->\n(.*?)<!-- END GENERATED: %s -->" % (fid, fid), text, re.S)
+    return m.group(1) if m else ""
+
+
+def c_matrix(text):
+    """[(plugin, [doc link targets])] from the plugin-matrix fence, in file order."""
+    out = []
+    for line in c_fence(text, "plugin-matrix").split("\n"):
+        if line.startswith("| O-"):
+            cells = [c.strip() for c in line.split("|")]
+            out.append((cells[1], re.findall(r"\]\(([^)]+)\)", cells[2])))
+    return out
+
+
+def c_unmapped(cg, name):
+    if cg.returncode == 1 and ("Unmapped plugin: " + name + " ") in cg.stdout:
+        return []
+    return ["%s not reported unmapped (exit %d)" % (name, cg.returncode)]
+
+
+def c_stamp(croot, want):
+    m = C_STAMP.search(read(os.path.join(croot, C_AUDIT)))
+    got = m.group(0)[len("As of 2026-01-01 "):] if m else None
+    return [] if got == want else ["stamp %r, expected %r" % (got, want)]
+
+
+def c_base(tag, gen_edit=None):
+    """Write then --check 0; stamp 3/3 over 4 docs; registry order, one O-Alpha row, docs in byte order; the
+    exact-match cells; c.md `none`; a second write unchanged; a second root byte-identical."""
+    d = c_root(tag, gen_edit)
+    if d is None:
+        return ["generator edit not applied"]
+    p = c_rc(d, 0)[0]
+    p += c_rc(d, 0, "--check")[0]
+    p += c_stamp(d, "· plugins 3/3 mapped · docs 4")
+    text = read(os.path.join(d, C_AUDIT))
+    got = c_matrix(text)
+    want = [("O-Granulator", ["a.md"]), ("O-Alpha", ["Z.md", "a.md"]), ("O-GranulatorInstrument", ["b.md"])]
+    if got != want:
+        p.append("plugin-matrix %r, expected %r" % (got, want))
+    if "| [c](c.md) | current | none |" not in c_fence(text, "doc-plugins"):
+        p.append("c.md not listed as none in doc-plugins")
+    rows = [l.split("|")[1].strip() for l in c_fence(text, "doc-plugins").split("\n") if l.startswith("| [")]
+    if rows != ["[Z](Z.md)", "[a](a.md)", "[b](b.md)", "[c](c.md)"]:
+        p.append("doc-plugins rows %r not the four docs in byte order" % rows)
+    if "| dsp | 4 | 0 |" not in c_fence(text, "domain-status"):
+        p.append("domain-status dsp row is not 4 current docs")
+    again = c_gen(d)
+    if "Coverage audit unchanged" not in again.stdout or read(os.path.join(d, C_AUDIT)) != text:
+        p.append("second write was not a byte-identical no-op")
+    d2 = c_root(tag + "-2", gen_edit)
+    c_gen(d2)
+    if read(os.path.join(d2, C_AUDIT)) != text:
+        p.append("two generations differ")
+    return p
+
+
+def c_edit_audit(tag, old, new, want):
+    """After a write, one literal edit to the audit; --check must exit want."""
+    d = c_root(tag)
+    c_gen(d)
+    text = read(os.path.join(d, C_AUDIT))
+    if text.count(old) < 1:
+        return ["audit edit %r not applied" % old]
+    write_file(d, C_AUDIT, text.replace(old, new, 1))
+    return c_rc(d, want, "--check")[0]
+
+
+def c_new_row(tag, gen_edit=None):
+    d = c_root(tag, gen_edit)
+    if d is None:
+        return ["generator edit not applied"]
+    c_gen(d)
+    write_file(d, "PLUGINS.md", C_REGISTRY.replace("\n## Entry", C_ROW % "O-Zeta" + "\n## Entry", 1))
+    p, cg = c_rc(d, 1, "--check")
+    return p + c_unmapped(cg, "O-Zeta")
+
+
+def c_drop_b(tag, gen_edit=None):
+    """b.md removed and the audit regenerated: O-GranulatorInstrument is unmapped (a.md's O-Granulator, c.md's
+    prose, sub/README.md and the audit's own frontmatter never cover it); --check exits 1 naming it."""
+    d = c_root(tag, gen_edit)
+    if d is None:
+        return ["generator edit not applied"]
+    os.remove(os.path.join(d, "research/b.md"))
+    p = c_rc(d, 0)[0]
+    p += c_stamp(d, "· plugins 2/3 mapped · docs 3")
+    cells = dict(c_matrix(read(os.path.join(d, C_AUDIT))))
+    if cells.get("O-GranulatorInstrument") != []:
+        p.append("O-GranulatorInstrument cell %r, expected none" % cells.get("O-GranulatorInstrument"))
+    q, cg = c_rc(d, 1, "--check")
+    return p + q + c_unmapped(cg, "O-GranulatorInstrument")
+
+
+def c_no_docs(tag):
+    d = c_root(tag, docs={})
+    p = c_rc(d, 0)[0] + c_stamp(d, "· plugins 0/3 mapped · docs 0")
+    q, cg = c_rc(d, 1, "--check")
+    for name in ("O-Granulator", "O-Alpha", "O-GranulatorInstrument"):
+        q += c_unmapped(cg, name)
+    return p + q
+
+
+check("C", "temp root: write then --check 0; stamp 3/3 over 4 docs; registry order, one O-Alpha row; docs in "
+      "byte order; exact-match cells; c.md none; no-op write byte-identical; two generations identical",
+      c_base("base"))
+check("C", "a token edited inside a fence: --check exits 1",
+      c_edit_audit("in-fence", "(current)", "(stale)", 1))
+check("C", "text added outside the fences: --check exits 0",
+      c_edit_audit("out-fence", "Intro, hand-written.", "Intro, hand-written, and edited.", 0))
+check("C", "a new registry row O-Zeta: --check exits 1 naming O-Zeta", c_new_row("zeta"))
+check("C", "b.md removed: O-GranulatorInstrument unmapped (exact match), stamp 2/3, --check exits 1 naming it",
+      c_drop_b("drop-b"))
+check("C", "no docs: every plugin unmapped, stamp 0/3, --check exits 1 naming all three", c_no_docs("no-docs"))
+_c_zero = c_root("zero-rows", registry="# Plugins\n\n## Plugin Registry\n\n| Plugin Name |\n|---|\n")
+_c_none = c_root("no-plugins", registry=None)
+check("C", "a registry with zero rows and a missing PLUGINS.md: --check exits 2",
+      c_rc(_c_zero, 2, "--check")[0] + c_rc(_c_none, 2, "--check")[0])
+_c_dup = c_root("dup-fence")
+write_file(_c_dup, C_AUDIT, C_SEED + "<!-- BEGIN GENERATED: stamp -->\n")
+_c_ord = c_root("order-fence")
+write_file(_c_ord, C_AUDIT, C_SEED.replace("stamp", "x-tmp").replace("doc-plugins", "stamp").replace("x-tmp",
+                                                                                                    "doc-plugins"))
+check("C", "a duplicated and an out-of-order fence: --check exits 2",
+      c_rc(_c_dup, 2, "--check")[0] + c_rc(_c_ord, 2, "--check")[0])
+if not controls_only:
+    _c_reg, _c_in = [], False
+    for _l in read("PLUGINS.md").split("\n"):
+        if _l.startswith("## "):
+            _c_in = _l.rstrip() == "## Plugin Registry"
+        elif _c_in and _l.startswith("| O-") and _l.split("|")[1].strip() not in _c_reg:
+            _c_reg.append(_l.split("|")[1].strip())
+    _c_rp, _c_rc = c_rc(root, 0, "--check")
+    _c_m = C_STAMP.search(read(C_AUDIT))
+    if not _c_m or not (int(_c_m.group(1)) == int(_c_m.group(2)) == len(_c_reg)):
+        _c_rp.append("stamp %r, expected plugins %d/%d" % (_c_m.group(0) if _c_m else None, len(_c_reg),
+                                                            len(_c_reg)))
+    check("C", "real tree: --check exits 0; stamp plugins %d/%d mapped (deduplicated registry)"
+          % (len(_c_reg), len(_c_reg)), _c_rp)
+else:
+    print("INFO C --controls-only: no real-tree --check")
+
+# Controls: temp generators that count body mentions, match by prefix, or skip the zero-docs check; wrong
+# expectations on a good root are reported.
+C_BODY = ("        docs.append(Doc(rel, frontmatter))",
+          "        docs.append(Doc(rel, dict(frontmatter, plugins=list(frontmatter.get('plugins') or [])"
+          " + re.findall(r'O-[A-Za-z0-9]+', content))))")
+C_PREFIX = ("        for name in doc.plugins:\n            if name in mapping:",
+            "        for name in mapping:\n            if any(name.startswith(p) for p in doc.plugins):")
+C_NOZERO = ("        for name in unmapped:\n            rc = EXIT_DRIFT", "        for name in []:\n            rc = EXIT_DRIFT")
+expect("C", "temp generator counting body mentions", c_drop_b("m-body", C_BODY), "not reported unmapped")
+expect("C", "temp generator matching plugin names by prefix", c_drop_b("m-prefix", C_PREFIX),
+       "not reported unmapped")
+expect("C", "temp generator without the zero-docs check", c_drop_b("m-nozero", C_NOZERO), "--check exited 0")
+expect("C", "temp generator without the zero-docs check on a new registry row", c_new_row("m-nozero-z", C_NOZERO),
+       "O-Zeta not reported unmapped")
+expect("C", "temp generator counting body mentions on the base root", c_base("m-body-base", C_BODY),
+       "c.md not listed as none")
+expect("C", "the in-fence edit expected to pass", c_edit_audit("in-fence-x", "(current)", "(stale)", 0),
+       "exited 1, expected 0")
+C_README = ('if f.name != "README.md"] if research.is_dir()', 'if True] if research.is_dir()')
+C_SELF = ("        if rel == AUDIT_REL:\n            continue", "        if False:\n            continue")
+expect("C", "temp generator without the README exclusion", c_drop_b("m-readme", C_README), "not reported unmapped")
+expect("C", "temp generator counting the audit itself", c_drop_b("m-self", C_SELF), "not reported unmapped")
+expect("C", "temp generator matching plugin names by prefix on the base root", c_base("m-prefix-base", C_PREFIX),
+       "plugin-matrix")
+_c_sx = c_root("stamp-x")
+c_gen(_c_sx)
+expect("C", "the base root's stamp expected at 2/3", c_stamp(_c_sx, "· plugins 2/3 mapped · docs 4"), "stamp ")
 
 footer()
 PY

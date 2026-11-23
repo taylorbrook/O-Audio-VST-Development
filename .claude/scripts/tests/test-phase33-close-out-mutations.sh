@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls and class H by 33-18; D-22 "a negative control per assertion class, with a mutations companion").
+# Phase 33 gate mutation sweep (33-01, class B mutants extended by 33-02, class R added by 33-16, class S by 33-17, its touched-set controls and class H by 33-18, class C by 33-19; D-22 "a negative control per assertion class, with a mutations companion").
 #
 # Usage:
 #   bash .claude/scripts/tests/test-phase33-close-out-mutations.sh
@@ -150,6 +150,13 @@ MUTANTS = [
     ("H hook exit not checked", r'    if hk.returncode != want_rc:', r'    if False:'),
     ("H hook stderr text not checked", r'    if want_err and want_err not in hk.stderr:', r'    if False:'),
     ("H out-of-root silence not checked", r'    if silent and hk.stderr:', r'    if False:'),
+    # class C (33-19): coverage audit
+    ("C generator exit not checked", r'    if cg.returncode != want:', r'    if False:'),
+    ("C unmapped plugin naming not checked",
+     r'    if cg.returncode == 1 and ("Unmapped plugin: " + name + " ") in cg.stdout:', r'    if True:'),
+    ("C plugin-matrix cells not compared", r'    if got != want:', r'    if False:'),
+    ("C stamp not compared", r'    return [] if got == want else ["stamp', r'    return [] if True else ["stamp'),
+    ("C doc-plugins none row not checked", r'    if "| [c](c.md) | current | none |" not in', r'    if False and "" in'),
 ]
 
 failures = 0
