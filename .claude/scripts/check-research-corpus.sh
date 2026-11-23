@@ -173,6 +173,7 @@ TAG="[check-research-corpus]"
 VALIDATOR=".claude/hooks/validators/validate-research-frontmatter.py"
 GENERATOR=".claude/scripts/generate-resource-index.py"
 REGEN_HOOK=".claude/hooks/regenerate-manifest.py"
+STRICT_HOOK=".claude/hooks/research-lint-strict.py"
 FRESHNESS=".claude/scripts/verify-freshness.py"
 FIXTURES=".claude/scripts/fixtures/research"
 LINT=".claude/scripts/research-lint.py"
@@ -206,6 +207,7 @@ command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH."
 [ -f "$REPO_ROOT/$VALIDATOR" ] || die "validator not found: $VALIDATOR"
 [ -f "$REPO_ROOT/$GENERATOR" ] || die "generator not found: $GENERATOR"
 [ -f "$REPO_ROOT/$REGEN_HOOK" ] || die "regen hook not found: $REGEN_HOOK"
+[ -f "$REPO_ROOT/$STRICT_HOOK" ] || die "strict lint hook not found: $STRICT_HOOK"
 [ -f "$REPO_ROOT/$FRESHNESS" ] || die "verify-freshness not found: $FRESHNESS"
 [ -f "$REPO_ROOT/.github/juce-version.txt" ] || die "JUCE pin not found: .github/juce-version.txt"
 [ -f "$REPO_ROOT/$FIXTURES/invalid-multi.md" ] || die "fixture not found: $FIXTURES/invalid-multi.md"
@@ -292,6 +294,7 @@ PY
     cp -R "$REPO_ROOT/.claude/scripts/fixtures" "$dest/.claude/scripts/fixtures" || return 1
     cp "$REPO_ROOT/$VALIDATOR" "$dest/$VALIDATOR" || return 1
     cp "$REPO_ROOT/$REGEN_HOOK" "$dest/$REGEN_HOOK" || return 1
+    cp "$REPO_ROOT/$STRICT_HOOK" "$dest/$STRICT_HOOK" || return 1
     for f in resource-index.schema.json resource-index.json frontmatter-issues.txt; do
         if [ -f "$REPO_ROOT/.claude/$f" ]; then
             cp "$REPO_ROOT/.claude/$f" "$dest/.claude/$f" || return 1
