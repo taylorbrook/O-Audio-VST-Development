@@ -5,16 +5,16 @@ milestone_name: Research Corpus Refresh
 current_phase: 33
 current_phase_name: Close-Out & Drift-Guard Enforcement
 status: executing
-stopped_at: Completed 33-17-PLAN.md
-last_updated: "2026-11-23T17:24:28.326Z"
+stopped_at: Completed 33-18-PLAN.md
+last_updated: "2026-11-23T17:46:04.330Z"
 last_activity: 2026-11-22
 last_activity_desc: Phase 33 execution started
-state_head: 750f47ac5df3f7c4af09b2b44ee9f7ac0f49047d
+state_head: "0b03c4f02f7bb97e4f1d46a180ae06a3d96e8ae3"
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 120
-  completed_plans: 112
+  completed_plans: 113
   percent: 88
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-21)
 ## Current Position
 
 Phase: 33 (Close-Out & Drift-Guard Enforcement) — EXECUTING
-Plan: 19 of 26
+Plan: 20 of 26
 Status: Ready to execute
 Last activity: 2026-11-22 — Phase 33 execution started
 
@@ -212,6 +212,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | Phase 33 P15 | 30 min | 3 tasks | 14 files |
 | Phase 33 P16 | 7 min | 2 tasks | 7 files |
 | Phase 33 P17 | 13 min | 3 tasks | 7 files |
+| Phase 33 P18 | 21 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -515,6 +516,9 @@ v1.6 roadmap decisions (2026-11-17):
 - [Phase 33]: 33-17: strict flag rides on LintContext so main()'s lint_run call line (S26 mutation target) stays byte-identical; report-mode stdout and JSON byte-stable
 - [Phase 33]: 33-17: an unreadable doc in strict mode exits 1 (no silent pass)
 - [Phase 33]: 33-17: LINT-04 stays Pending until 33-18 (touched-set CHECK 15 and hook)
+- [Phase 33]: 33-18: CHECK 15 in self-test copies lints with --root = real repo (RESEARCH_CORPUS_LINT_ROOT), because copies hold only gate inputs and cited repo paths would fail strict repo-path-missing
+- [Phase 33]: 33-18: Touched set = blob comparison against 8f348be1 (hash-object --no-filters vs ls-tree), counting uncommitted edits; empty set never calls the lint
+- [Phase 33]: 33-18: Strict PostToolUse hook exits 2 to report to Claude (write already on disk); non-.md paths exit before any import
 
 ### Pending Todos
 
@@ -627,8 +631,8 @@ v1.6 roadmap decisions (2026-11-17):
 
 ## Session Continuity
 
-Last session: 2026-11-23T17:24:27.794Z
-Stopped at: Completed 33-17-PLAN.md
+Last session: 2026-11-23T17:46:03.772Z
+Stopped at: Completed 33-18-PLAN.md
 Resume file: None
 
 Next: `/clear` then `/gsd-discuss-phase 29` (Correction Pass by Cluster).

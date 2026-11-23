@@ -24,7 +24,7 @@
 - [x] **LINT-01**: `research-lint.py` with rules as data (`research-lint-rules.yaml`), each rule carrying bad/good self-test samples; run against fixture commit `8f348be1` it reports ≥ the audit's known-positive counts and agrees with an independent grep; suppressions are per-line with a mandatory reason.
 - [x] **LINT-02**: Citation checker verifies cited repo paths resolve, cited memory slugs exist (when the memory dir is present), and cited dependency versions match their pins.
 - [x] **LINT-03**: Staleness rule flags docs whose `juce_version` differs from the pin or whose `last_verified` exceeds the age threshold.
-- [ ] **LINT-04**: Lint is warn-only with a baseline during the milestone; at close-out it is strict for every doc touched since the baseline and `status` becomes a required field.
+- [x] **LINT-04**: Lint is warn-only with a baseline during the milestone; at close-out it is strict for every doc touched since the baseline and `status` becomes a required field.
 - [ ] **LINT-05**: `generate-coverage-audit.py` regenerates `research/coverage-audit.md` (marker-fenced sections, hand-written parts preserved) covering 49/49 plugins, with a `--check` mode.
 
 ### Hub Docs (HUB)
@@ -130,7 +130,7 @@ Deferred — tracked, not in this roadmap.
 | LINT-01 | Phase 27 | Complete |
 | LINT-02 | Phase 27 | Complete |
 | LINT-03 | Phase 27 | Complete |
-| LINT-04 | Phase 33 | Pending |
+| LINT-04 | Phase 33 | Complete |
 | LINT-05 | Phase 33 | Pending |
 | HUB-01 | Phase 28 | Complete |
 | HUB-02 | Phase 28 | Complete |
