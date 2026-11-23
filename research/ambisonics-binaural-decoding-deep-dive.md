@@ -1511,6 +1511,7 @@ where P = number of parallel sections (typically 6-12 per ear per direction)
 - **Simple interpolation:** Smoothly interpolate biquad coefficients between directions
 - **Tiny memory footprint:** ~60-120 coefficients per direction vs. 256-512 HRIR samples
 - **No FFT required:** Time-domain IIR processing, no block latency
+  <!-- research-lint: allow iir-default-ctor reason="prose names the class and states the seeding rule with the rt-iir-default-ctor link; no default-constructed declaration (33-15 triage of 29 WR-01)" -->
 - **JUCE support:** `juce::dsp::IIR::Filter` provides ready-made biquad implementation. Seed real second-order coefficients before prepare() (see [rt-iir-default-ctor](juce8-realtime-safety-traps.md#rt-iir-default-ctor)).
 
 **Disadvantages:**
