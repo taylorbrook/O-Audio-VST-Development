@@ -43,7 +43,8 @@ def anchor_lines(t, names):
     return bad
 def opening_bullets(t, required):
     b = re.split(r'(?m)^## ', re.split(r'(?m)^# .*\n', t.split('\n---\n', 1)[1], maxsplit=1)[1])[0]
-    ls = [l for l in b.split('\n') if l.strip()]
+    # a research-lint suppression line is an invisible HTML comment, not prose
+    ls = [l for l in b.split('\n') if l.strip() and not l.strip().startswith('<!-- research-lint:')]
     bl = [l for l in ls if l.startswith('- ')]
     p = []
     if not 5 <= len(bl) <= 10: p.append("bullet count %d" % len(bl))
