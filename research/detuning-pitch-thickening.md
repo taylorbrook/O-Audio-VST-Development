@@ -594,6 +594,8 @@ void midSideDetune(float left, float right, float& outL, float& outR)
 }
 ```
 
+Under this law (0.5 to encode, 1 to decode) the mono fold-down (outL + outR)/2 is the mid at every detune and width, so a mono listener hears none of the side-only thickening. The suite's side-gain width stages, the two matched gain laws with their round-trip levels, and the +6.02 dB peak that anti-phase content reaches at a side gain of 2 are recorded in [mid-side-processing](mid-side-processing.md).
+
 ---
 
 ## 10. Multi-Voice Panning
