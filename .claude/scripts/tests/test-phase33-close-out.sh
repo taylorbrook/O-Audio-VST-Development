@@ -36,8 +36,14 @@
 #     is `pending`. Controls (always run): the id parser on synthetic queues in all five id forms, a matching
 #     synthetic census (passes), and one row deleted, one duplicated, an unexpected id, a bad Outcome, Kind or owner,
 #     an empty dropped Evidence, a pending row under a simulated --final and a malformed row (each flagged).
+#     33-02 adds review rows: the REVIEW-DISPOSITION tables in DISPOSITIONS (read at PIN) give RV<ph>.<Finding> for
+#     each row whose Disposition is `open`, or `deferred` with a Source / Note cell beginning `Phase 33`; those ids
+#     join the expected set. A census id in FAMILIES must be expected (a row of another family is not an id-set
+#     problem). Controls: the selection rule on a synthetic disposition (a `deferred | Phase 29 ... Phase 33` row and
+#     a `Before ...; otherwise Phase 33` row are not selected, an escaped `\|` cell is), a matching census (passes),
+#     an extra `deferred | Phase 33` row absent from the census and a not-selected row present in it (each flagged).
 #   Classes added by later plans (PD-12): R status required (33-16), S strict lint (33-17, 33-18), H hook (33-18),
-#     C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22). 33-02 extends the census rows.
+#     C coverage (33-19, 33-20), E1 EDGE-01 and E3 EDGE-03 (33-22).
 #
 # WHAT IT DOES NOT CLAIM
 #   * That a non-phase commit (another session's, or one without a (33-NN) scope) respects the bans.
@@ -441,6 +447,10 @@ KINDS = {"link", "contradiction", "title-fix", "readme-row", "review-fix", "lint
 OUTCOMES = {"pending", "applied", "already-present", "dropped", "fixed", "carried", "noted", "user"}
 OWNERS = {"33-%02d" % n for n in range(5, 26)} | {"33-12b", "/improve", "next-milestone", "user", "none"}
 CENSUS_COLS = ["Row", "Source", "Kind", "Target file", "Detail", "Owner plan", "Outcome", "Evidence"]
+# Review dispositions (33-02, D-15 / PD-17): RV<ph>.<Finding> per selected row, read at PIN.
+DISPOSITIONS = {"27": ".planning/phases/27-corpus-contract-lint-baseline/27-REVIEW-DISPOSITION.md"}
+# Id families whose census rows must each be expected; a row of another family is not an id-set problem.
+FAMILIES = ("LR", "RV27.")
 
 
 def queue_ids(phase, text):
@@ -474,6 +484,28 @@ def queue_ids(phase, text):
                 m = re.search(r"\b(O-[A-Za-z]+)", clause)
                 if m:
                     ids.append("LR31.P4.gap-" + m.group(1))
+    return ids
+
+
+def disposition_ids(phase, text):
+    """RV<ph>.<Finding> for each row of a `| Finding | Severity | Disposition | Source |` (or `| Note |`) table whose
+    Disposition is `open`, or `deferred` with a Source / Note cell that begins `Phase 33` (a deferral that names
+    another phase first, e.g. `Phase 29. ... or at Phase 33`, is not Phase 33's). Cells split on unescaped `|`."""
+    ids = []
+    in_table = False
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            in_table = False
+            continue
+        c = [x.strip() for x in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        if c[:3] == ["Finding", "Severity", "Disposition"]:
+            in_table = True
+            continue
+        if not in_table or len(c) < 4 or all(re.fullmatch(r":?-+:?", x) for x in c):
+            continue
+        disp, note = c[2], c[3]
+        if disp == "open" or (disp == "deferred" and re.match(r"Phase 33\b", note)):
+            ids.append("RV%s.%s" % (phase, c[0]))
     return ids
 
 
@@ -514,7 +546,7 @@ def b_census(expected, rows, final_mode):
         seen.add(rid)
     for rid in sorted(exp - seen):
         p.append("id expected but absent " + rid)
-    for rid in sorted(x for x in seen - exp if x.startswith("LR")):
+    for rid in sorted(x for x in seen - exp if x.startswith(FAMILIES)):
         p.append("id present but not expected " + rid)
     for r in rows:
         rid, kind, owner, outcome, evidence = r[0], r[2], r[5], r[6], r[7]
@@ -544,8 +576,22 @@ if not controls_only and PIN:
         print("INFO B %s: %d row id(s) (%d unique)" % (os.path.basename(path), len(ids), len(set(ids))))
         expected_ids += ids
     check("B", "the four queues parse at PIN", qprobs)
+    n_lr = len(set(expected_ids))
+    dprobs = []
+    for ph, path in DISPOSITIONS.items():
+        r = git("show", PIN + ":" + path)
+        if r.returncode != 0:
+            dprobs.append("disposition " + path + " unreadable at PIN")
+            continue
+        ids = disposition_ids(ph, r.stdout)
+        if not ids:
+            dprobs.append("disposition " + path + " parsed to 0 ids")
+        print("INFO B %s: %d selected row(s)" % (os.path.basename(path), len(ids)))
+        expected_ids += ids
+    check("B", "the review dispositions parse at PIN", dprobs)
     rows, cprobs = census_rows(MAN)
-    print("INFO B census: %d row(s), %d expected LR id(s)" % (len(rows), len(set(expected_ids))))
+    print("INFO B census: %d row(s), %d expected LR id(s), %d expected other id(s)"
+          % (len(rows), n_lr, len(set(expected_ids)) - n_lr))
     check("B", "census table shape", cprobs)
     check("B", "census coverage and vocabularies" + (" (--final: no pending)" if final else ""),
           b_census(expected_ids, rows, final))
@@ -587,8 +633,8 @@ expect("B", "census with a later section after the table", syn_census(SYN_ROWS, 
 expect("B", "one row deleted", syn_census(SYN_ROWS[:3] + SYN_ROWS[4:]), "id expected but absent LR30.P1.2")
 expect("B", "one row duplicated", syn_census(SYN_ROWS + [SYN_ROWS[0]]), "duplicate id LR29.29-11#1")
 expect("B", "an unexpected LR id", syn_census(SYN_ROWS + [syn_row("LR32.P5.2")]), "id present but not expected LR32.P5.2")
-expect("B", "a non-LR row is not an id-set problem", syn_census(SYN_ROWS + [syn_row("RV29.IN-01", kind="review-fix")]),
-       None)
+expect("B", "a row outside the id families is not an id-set problem",
+       syn_census(SYN_ROWS + [syn_row("XX33.a", kind="review-fix")]), None)
 expect("B", "a bad Outcome", syn_census(SYN_ROWS[:4] + [syn_row("LR30.P2.29-22#6", outcome="done")] + SYN_ROWS[5:]),
        "Outcome not in PD-18: done")
 expect("B", "a bad Kind", syn_census(SYN_ROWS[:4] + [syn_row("LR30.P2.29-22#6", kind="fix")] + SYN_ROWS[5:]),
@@ -606,6 +652,32 @@ expect("B", "a pending row under a simulated --final", syn_census(SYN_ROWS, fina
 expect("B", "a malformed (7-cell) row", syn_census(SYN_ROWS + ["| LR99.x | a | link | b | d | none | noted |"]),
        "malformed census row")
 expect("B", "a missing census section", census_rows("# M\n\nno census\n")[1], "no `## Backlog census` section")
+
+# B controls (33-02): disposition selection and disposition-to-census coverage.
+SYN_D = ("# D\n\n| Finding | Severity | Disposition | Source |\n|---------|----------|-------------|--------|\n"
+         "| WR-01 | warning | deferred | Phase 33 close-out (29 D-37) |\n| WR-02 | warning | fixed | 27-08: abc |\n"
+         "| WR-03 | warning | deferred | Before any pin bump; otherwise Phase 33 close-out |\n"
+         "| IN-01 | info | deferred | Phase 29. or narrow it at Phase 33 |\n"
+         "| IN-02 | info | deferred | Phase 33 (before strict) a \\| b |\n| IN-03 | info | open | - |\n\n"
+         "Dispositions: `open`, `fixed`, `skipped`, `deferred`.\n\n| WR-09 | warning | open | not the table |\n")
+SYN_D_IDS = disposition_ids("27", SYN_D)
+expect("B", "disposition selection (open, or deferred beginning Phase 33)",
+       [] if SYN_D_IDS == ["RV27.WR-01", "RV27.IN-02", "RV27.IN-03"] else ["parsed " + repr(SYN_D_IDS)], None)
+SYN_D_ROWS = [syn_row(i, kind="review-fix", owner="33-15") for i in SYN_D_IDS]
+
+
+def syn_census_d(dtext, rows):
+    rs, cp = census_rows(SYN_HEAD + "\n".join(SYN_ROWS + rows) + "\n")
+    return cp + b_census(SYN_IDS + disposition_ids("27", dtext), rs, False)
+
+
+expect("B", "synthetic census matching the queues and the disposition", syn_census_d(SYN_D, SYN_D_ROWS), None)
+expect("B", "an extra deferred Phase 33 row absent from the census",
+       syn_census_d(SYN_D.replace("| IN-03 |", "| WR-10 | warning | deferred | Phase 33 close-out |\n| IN-03 |"),
+                    SYN_D_ROWS), "id expected but absent RV27.WR-10")
+expect("B", "a deferred Phase 29 row is not expected",
+       syn_census_d(SYN_D, SYN_D_ROWS + [syn_row("RV27.IN-01", kind="review-fix", owner="33-15")]),
+       "id present but not expected RV27.IN-01")
 
 footer()
 PY
