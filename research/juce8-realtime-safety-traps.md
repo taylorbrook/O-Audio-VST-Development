@@ -30,6 +30,7 @@ status: current
 - `Oversampling::getLatencyInSamples()` is fractional (59.5 at 4x steep FIR): round it explicitly and compensate the dry path with the exact value. See [rt-latency-int-cast](#rt-latency-int-cast).
 - An oversampler is sized for the prepared block; split a longer host block into pieces no larger than that size. See [rt-oversampler-no-chunk](#rt-oversampler-no-chunk).
 - A default-constructed `DryWetMixer` ignores `setWetLatency()`; construct it with its maximum wet latency. See [rt-drywet-default-ctor](#rt-drywet-default-ctor).
+  <!-- research-lint: allow iir-default-ctor reason="the hub's own summary of this trap, stating the fix and linking its entry; not a declaration (33-15 triage of 29 WR-01)" -->
 - A default-constructed `IIR::Filter` is first-order; seed real second-order coefficients before `prepare()`, or the first biquad allocates on the audio thread. See [rt-iir-default-ctor](#rt-iir-default-ctor).
 - `Coefficients::make*()` heap-allocates; build coefficients on the host thread, or assign `ArrayCoefficients::make*()` in place. See [rt-coeffs-make-rt](#rt-coeffs-make-rt).
 - The stock JUCE synthesiser allocates on every voice steal; use the shipped allocation-free port. See [rt-stock-synthesiser](#rt-stock-synthesiser).
