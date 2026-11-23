@@ -771,6 +771,8 @@ Do not follow: §2.5 and the §6 / §7 DC-blocker rows (the shipped engine has n
 
 O-Contrabass is version 1.12.3 in `plugins/O-Contrabass/CMakeLists.txt`, installed; the newest release tag is `O-Contrabass-v1.7.2`. The ALF physics, stability theory and vibrato research above is not re-derived; the rows record what shipped against each recommendation.
 
+The §2.2 loop-gain and §5.1-5.2 in-loop saturator rows describe the same `WaveguideString` code that the [waveguide-stability As Built](O-Contrabass-bass-waveguide-stability.md#as-built) covers per component.
+
 | Subject | Status | Shipped | Divergence from this doc | Where it lives | Open items |
 |---|---|---|---|---|---|
 | §1.3 Period-doubling sub-harmonic bias | shipped as written | 1.0.0 | same coefficients (`kForceBoost` 0.8 as a ×1.8 uplift, `kV0Reduction` 0.5); the F_bow uplift is halved in cells a generated Schelleng table marks unstable, instead of a lag-2 RMS chaos detector | `plugins/O-Contrabass/Source/DSP/SubHarmonicBias.h` (grep `kForceBoost`) | none |
