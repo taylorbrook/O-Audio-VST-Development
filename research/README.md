@@ -221,7 +221,7 @@ Reserved anchors:
 
 ## Lint rules
 
-`python3 .claude/scripts/research-lint.py --list-rules` is authoritative. This table lists all 21 registered rule ids with their severity; the corpus check (CHECK 11) fails when the table and `--list-rules` disagree on an id or a severity. Rule ids are never renamed: they appear in suppressions, the baseline report and hub anchors.
+`python3 .claude/scripts/research-lint.py --list-rules` is authoritative. This table lists all 22 registered rule ids with their severity; the corpus check (CHECK 11) fails when the table and `--list-rules` disagree on an id or a severity. Rule ids are never renamed: they appear in suppressions, the baseline report and hub anchors.
 
 | Rule id | Severity | What it checks |
 |---------|----------|----------------|
@@ -233,6 +233,7 @@ Reserved anchors:
 | `coeffs-make-rt` | warn | A `Coefficients::make*` call, which allocates. `ArrayCoefficients::make*` (returns a `std::array`) and legacy `juce::IIRCoefficients::make*` (a value type) are exempt; reported at `info` only when a note that the call runs on, from or to the message thread, or off the audio thread, is within 10 lines; an "audio thread" or allocation note does not downgrade it |
 | `stock-synthesiser` | warn | Use of the stock `juce::Synthesiser`, whose voice steal allocates, including backticked bare `Synthesiser` prose |
 | `oversampler-no-chunk` | warn | A `processSamplesUp()` call or backticked `dsp::Oversampling` prose; reported at `info` when chunking of oversized host blocks (`jmin`, chunk, `getMaximumBlockSize`, max block, sub-block) is mentioned within 15 lines |
+| `home-path-absolute` | error | An absolute macOS home-directory path (`/Users/` followed by a user name and a slash), in prose or a fence; the repo is public, so write a repo-relative path. The shared folder `/Users/Shared/` and placeholders such as `/Users/<name>/` are not matched |
 | `suppression-missing-reason` | error | A suppression with no reason, `reason=""` or a whitespace-only reason |
 | `suppression-malformed` | error | A suppression-like comment in any spelling other than the one [suppression form](#suppressing-a-lint-finding) |
 | `suppression-unknown-rule` | error | A suppression naming a rule id that is not registered |

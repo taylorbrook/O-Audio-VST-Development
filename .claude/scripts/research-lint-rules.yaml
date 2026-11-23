@@ -768,6 +768,31 @@ rules:
           }
           ```
 
+  # 29-REVIEW IN-01 (rule half; scope addition SA-3, 33-15): the repo is
+  # public, and an absolute macOS home path discloses a user name and machine
+  # layout. 33-12b rewrote the 25 corpus hits repo-relative; this rule keeps
+  # them out. Prose and fences alike; the shared folder /Users/Shared/ names
+  # no user and is exempt. Placeholders such as /Users/<name>/ do not match.
+  - id: home-path-absolute
+    kind: pattern
+    severity: error
+    message: "absolute home-directory path in a public doc; write a repo-relative path"
+    patterns:
+      - '(?<!\w)/Users/(?!Shared/)[\w.-]+/'
+    samples:
+      bad:
+        - |
+          The engine lives in `/Users/alice/Dev/VST-development/plugins/O-Prism/Source/PluginProcessor.cpp`.
+        - |
+          Built against the local JUCE checkout at /Users/alice/JUCE/modules with the 8.0.15 tag.
+      good:
+        - |
+          The engine lives in `plugins/O-Prism/Source/PluginProcessor.cpp`.
+        - |
+          Install the bundle to `~/Library/Audio/Plug-Ins/Components/` and rescan.
+        - |
+          Shared samples sit in `/Users/Shared/Ouaricon/` for every account.
+
   - id: suppression-missing-reason
     kind: suppression
     check: missing-reason
