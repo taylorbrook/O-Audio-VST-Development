@@ -25,7 +25,7 @@
 - [x] **LINT-02**: Citation checker verifies cited repo paths resolve, cited memory slugs exist (when the memory dir is present), and cited dependency versions match their pins.
 - [x] **LINT-03**: Staleness rule flags docs whose `juce_version` differs from the pin or whose `last_verified` exceeds the age threshold.
 - [x] **LINT-04**: Lint is warn-only with a baseline during the milestone; at close-out it is strict for every doc touched since the baseline and `status` becomes a required field.
-- [ ] **LINT-05**: `generate-coverage-audit.py` regenerates `research/coverage-audit.md` (marker-fenced sections, hand-written parts preserved) covering 49/49 plugins, with a `--check` mode.
+- [x] **LINT-05**: `generate-coverage-audit.py` regenerates `research/coverage-audit.md` (marker-fenced sections, hand-written parts preserved) covering 49/49 plugins, with a `--check` mode.
 
 ### Hub Docs (HUB)
 
@@ -47,7 +47,7 @@
 - [x] **STAT-01**: Every pre-build, superseded or stale doc has a `status` value, a banner directly under the H1, and an "As built" section stating what shipped (or that it was never built).
 - [x] **STAT-02**: Market/competitor docs carry `status: snapshot` and an as-of date; no fresh market research.
 - [x] **STAT-03**: Every research doc has valid frontmatter and the resource index covers 100% of indexable docs.
-- [ ] **STAT-04**: Every plugin in PLUGINS.md maps to at least one research doc via the `plugins:` field.
+- [x] **STAT-04**: Every plugin in PLUGINS.md maps to at least one research doc via the `plugins:` field.
 
 ### Promoted Research (PROM)
 
@@ -131,7 +131,7 @@ Deferred — tracked, not in this roadmap.
 | LINT-02 | Phase 27 | Complete |
 | LINT-03 | Phase 27 | Complete |
 | LINT-04 | Phase 33 | Complete |
-| LINT-05 | Phase 33 | Pending |
+| LINT-05 | Phase 33 | Complete |
 | HUB-01 | Phase 28 | Complete |
 | HUB-02 | Phase 28 | Complete |
 | HUB-03 | Phase 28 | Complete |
@@ -144,7 +144,7 @@ Deferred — tracked, not in this roadmap.
 | STAT-01 | Phase 29 | Complete |
 | STAT-02 | Phase 29 | Complete |
 | STAT-03 | Phase 29 | Complete |
-| STAT-04 | Phase 33 | Pending |
+| STAT-04 | Phase 33 | Complete |
 | PROM-01 | Phase 30 | Complete |
 | PROM-02 | Phase 30 | Complete |
 | PROM-03 | Phase 30 | Complete |
