@@ -1,5 +1,32 @@
 # O-Strata Changelog
 
+## [1.1.5] — 2026-11-25
+
+Real-time defects fixed in the distortion, delay and reverb stages and in the voice allocator. No parameter, range, preset, state or UI change.
+
+### Fixed
+
+- **A host block longer than the prepared block no longer overruns memory in the distortion oversampler.** `Oversampling::processSamplesUp/Down` check the length only with a jassert, so in a Release build an oversized block (an offline bounce, or some hosts' first block) wrote past the stage buffers. Harness: prepare 256 + one 1024 block segfaulted in 1.1.4 (exit 139). `DistortionProcessor::process` now runs its core in chunks no longer than the prepared block.
+- **Delay and Reverb keep their dry signal on an oversized host block.** Their `DryWetMixer` dry FIFO holds exactly the prepared block, and `fifo.write()` clamps silently, so in 1.1.4 everything past that point lost its dry path. At mix 0.5, prepare 256 fed 1024 blocks was off by up to 0.448. Both `process()` functions now chunk to the prepared block, as the distortion stage does.
+- **Distortion Mix no longer combs.** The default-constructed `DryWetMixer` has zero delay capacity, so `setWetLatency (3.14)` did nothing and the dry signal ran about 3 samples ahead of the oversampled wet signal. At 50 % mix this read −6.0 dB at 5 kHz and −4.6 dB at 10 kHz. Sizing the mixer alone is not enough: the 2x polyphase IIR is not linear phase, so a constant dry delay still nulls near Nyquist (measured −2.0 dB at 15 kHz and −34 dB at 19 kHz). Dry and wet are now mixed in the oversampled domain, before downsampling. Both pass through the same filters, so the 50 % mix matches the fully wet response within 0.000 dB from 100 Hz to 19 kHz. The `DryWetMixer` is gone; the mix keeps its linear rule and its 50 ms smoothing.
+- **Voice stealing no longer allocates on the audio thread.** JUCE 8.0.15 `Synthesiser::findVoiceToSteal` frees and reallocates its scratch array on every steal (48 allocations over 24 steals in 1.1.4). `StrataSynthesiser.h` is a verbatim port of O-simpleWavetable's `WtSynthesiser.h`: the same steal policy over a fixed array.
+- **Reported latency is rounded, no longer truncated** (`juce::roundToInt`). The 2x IIR latency is 3.1373 samples, which rounds to 3, so the reported value stays 4 (distortion on) and 1 (bypassed). This only hardens the code against a future oversampler change.
+
+### Testing
+
+- New harness gates, all part of `--gate all`:
+  - `fxblock`: DistortionProcessor, 4 shaper types at mix 0.5, prepare 256 and 100 against prepare 1024, fed 8 × 1024 blocks: bit-identical. DelayProcessor and ReverbProcessor at mix 0.5, prepare 256 and 100 against prepare 1024, 1 s in 1024 blocks: bit-identical. The whole processor with distortion, delay and reverb on, prepare 256 + 24 × 1024 blocks against prepare 1024: bit-identical.
+  - `drywet`: shaper in its linear region, 50 % mix against fully wet at 100 Hz – 19 kHz: ≤ 0.01 dB (measured 0.000 dB).
+  - `steal`: 24 notes over 16 voices with `malloc_logger` armed on the audio thread: 0 allocations, liveness malloc counted 1.
+- Negative controls, run with the same harness on the 1.1.4 sources: `fxblock` segfaults (exit 139); with only the Delay/Reverb chunking removed, their rows read max |d| 0.448 and the processor row 0.244; `steal` counts 48 allocations, `drywet` reads 5.97 dB.
+- `--gate all`: 170 / 173. The 3 failures are all H9 (block-size invariance, max |d| 3.7e-5 against 1e-5). They are **pre-existing**: the 1.1.4 sources fail H9 with identical figures in this harness. See Known issues.
+- pluginval (strictness 5) SUCCESS and `auval -v aumu OuSt OuDv` SUCCEEDED on the installed `-dev` bundles (1.1.5).
+
+### Known issues
+
+- **H9 block-size invariance fails, unchanged from 1.1.4.** The default patch rendered at block sizes 64 / 256 / 1024 differs by up to 3.7e-5 (gate 1e-5), with the note-on at sample 0 or sample 37 and in the Bandlimited row alike. It was 162 / 162 at Stage 4 Round B (2026-09-13). The 1.1.4 release ran only `--gate tuning`, so this regression landed somewhere between Round B and 1.1.4. Not investigated here.
+- Out of scope, noted: `fillRampRows` holds the last ramp sample on an oversized block (safe).
+
 ## [1.1.4] — 2026-11-03
 
 The tuning engine catches up with scala-tuning-engine 3.3.0 wherever the module was ahead (module convergence step 3). O-Strata's `TuningEngine` is a fork of O-Prism's, so it takes O-Prism 1.30.4's engine verbatim (only the licence line differs). It stays a fork, keeping the four places where it is ahead of the module: session persistence of the tuning and .kbm state (WR-17), the 13-degree Bohlen-Pierce preset (IN-07), the atomic pitch-bend range, and the locked `isNoteMapped`. No parameter, range, preset or UI change. Built-in presets, loaded .scl files and well-formed .kbm files sound exactly as in 1.1.3.

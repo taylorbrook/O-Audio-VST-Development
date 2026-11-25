@@ -45,6 +45,7 @@ void DelayProcessor::prepare (const juce::dsp::ProcessSpec& spec)
     delayR.prepare (spec);
     feedbackFilterL.prepare (spec);
     feedbackFilterR.prepare (spec);
+    preparedBlockSize = std::max<size_t> (1, spec.maximumBlockSize);
     dryWetMixer.prepare (spec);
 
     feedbackFilterL.setType (juce::dsp::StateVariableTPTFilterType::lowpass);
@@ -87,6 +88,25 @@ void DelayProcessor::setMix (float mix)
 }
 
 void DelayProcessor::process (juce::dsp::AudioBlock<float>& block)
+{
+    // Oversized host block (offline bounce, some hosts' first block): run in
+    // prepared-size chunks so the DryWetMixer's dry FIFO never overflows.
+    const size_t numSamples = block.getNumSamples();
+
+    if (numSamples <= preparedBlockSize)
+    {
+        processChunk (block);
+        return;
+    }
+
+    for (size_t start = 0; start < numSamples; start += preparedBlockSize)
+    {
+        auto chunk = block.getSubBlock (start, std::min (preparedBlockSize, numSamples - start));
+        processChunk (chunk);
+    }
+}
+
+void DelayProcessor::processChunk (juce::dsp::AudioBlock<float>& block)
 {
     dryWetMixer.pushDrySamples (block);
 

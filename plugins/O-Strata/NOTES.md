@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed (not published)
-- **Version:** 1.1.0
+- **Version:** 1.1.5
 - **Type:** Synth (Microtonal Wave Terrain)
 
 ## Lifecycle Timeline
@@ -19,6 +19,7 @@
 - 2026-09-13 — Stage 4 Round A VERIFIED (`.planning/stages/4-polish/round-a/VERIFICATION.md`): every Round A gate re-measured; FUNC-08 / FUNC-11 / QUAL-03 complete; the S&H LFO's non-reproducible H2 row recorded as a Round B item.
 - 2026-09-13 — Stage 4 Round B (Phase 4.2) executed: the padded Chebyshev evaluator on the audio thread (H7 Bandlimited 11.69 % → 4.5 %, accuracy contracted in `--gate clenshaw`), the S&H LFO under the harness phase seed (all 20 H2 preset rows bit-stable), `ci-tests.yml` with a `plugin` dispatch input and O-Strata's macOS-harness + Windows-VST3 jobs (COMPAT-02), the listening material and `LISTENING.md`, CHANGELOG v1.0.0, local install + validators. Details: `.planning/stages/4-polish/SUMMARY.md`
 - 2026-09-26 — v1.1.0 `/improve`: UI pass per the 260924-nho design review, Phase C (R4/R5/R7). O-Prism v1.30.0's pass applied as a patch (61/66 hunks clean; knob-setup and `.toggle-btn` hand-ported), Strata-only regions tokenised by hand; `--notice-ink` added; EB Garamond direct-embedded. Contrast below-AA 270 → 73 / 683 (remaining = bypassed FX + disabled mod rows), 0 under 9px; shell diff back to 0 px against O-Prism v1.30.0. Backup `backups/O-Strata/v1.0.0/`. Details: CHANGELOG [1.1.0].
+- 2026-11-25 — v1.1.5 `/improve`: RT defects. The distortion oversampler is chunked to the prepared block (an oversized host block segfaulted), and so are Delay and Reverb (their DryWetMixer dry FIFO dropped dry past the prepared length). Dry/wet is mixed in the oversampled domain: the default `DryWetMixer` had ignored `setWetLatency`, and even a sized one combs near Nyquist through the IIR halfband. Voice steal no longer allocates (`StrataSynthesiser.h`, port of `WtSynthesiser.h`). Latency is rounded. New harness gates: `fxblock`, `drywet`, `steal`. Backup `backups/O-Strata/v1.1.4/`. Details: CHANGELOG [1.1.5].
 
 ## Attribution & licence
 
@@ -30,6 +31,7 @@
 
 ## Known Issues
 
+- **H9 block-size invariance is red (3.7e-5 vs 1e-5)**: pre-existing at 1.1.4 and unchanged by 1.1.5; green at Round B (2026-09-13). Regression window: Round B → 1.1.4. See CHANGELOG [1.1.5].
 - **v1.1.0 hands-on DAW check pending:** knob keyboard access (arrows, Enter, wheel bracketing in automation-write, blur-ends-drag) and the Unison one-step floor are verified by probe/code reading only — the stub has `interval: 0` and no-op gesture brackets.
 - `tests/ui_shell_diff_check.js` reads O-Prism's **working tree**; any further O-Prism shell change turns it red until ported (it was red from O-Prism v1.30.0 until this release).
 

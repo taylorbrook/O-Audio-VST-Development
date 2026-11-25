@@ -199,6 +199,12 @@ private:
     // ─── Dry/wet ───
     juce::dsp::DryWetMixer<float> dryWetMixer;
 
+    // Longest block given to prepare(). The mixer's dry FIFO holds exactly that
+    // many samples and fifo.write() silently clamps, so a longer host block would
+    // lose its dry signal past that point; process() chunks anything longer.
+    size_t preparedBlockSize = 0;
+    void processChunk (juce::dsp::AudioBlock<float>& block);
+
     float currentSampleRate = 44100.0f;
 
     // ─── Cross-feedback state (persists across buffers) ───

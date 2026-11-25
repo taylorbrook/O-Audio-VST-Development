@@ -150,6 +150,50 @@ void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept { std::
 #endif
 
 //==============================================================================
+// ── malloc_logger allocation hook (1.1.5 `steal` gate) ────────────────────────
+//
+// The operator-new counter above does not see HeapBlock / juce::Array storage
+// (std::malloc / realloc). JUCE 8.0.15 Synthesiser::findVoiceToSteal mallocs
+// through exactly that path (Array::clear frees, Array::add reallocs), so the
+// steal gate uses libmalloc's stack-logging hook — the O-Bells / O-simpleWavetable
+// dsp-check recipe: process-wide hook, counted only on the arming thread, a
+// liveness malloc (64) that must count, backtrace of the first hit.
+#include <execinfo.h>
+#include <pthread.h>
+extern "C"
+{
+    typedef void (malloc_logger_t) (uint32_t type, uintptr_t arg1, uintptr_t arg2, uintptr_t arg3,
+                                    uintptr_t result, uint32_t numHotFramesToSkip);
+    extern malloc_logger_t* malloc_logger;
+}
+
+namespace mlog
+{
+    volatile bool armed = false;
+    volatile int  count = 0;
+    pthread_t     owner;
+
+    void hook (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
+    {
+        if (armed && (type & 2u) != 0 && pthread_equal (pthread_self(), owner))   // MALLOC_LOG_TYPE_ALLOCATE
+        {
+            const bool first = (count == 0);
+            count = count + 1;
+            if (first)
+            {
+                armed = false;   // backtrace_symbols_fd does not malloc, but keep the hook out of it
+                void* frames[24];
+                backtrace_symbols_fd (frames, backtrace (frames, 24), 2);
+                armed = true;
+            }
+        }
+    }
+
+    void install()   { owner = pthread_self(); malloc_logger = hook; }
+    void uninstall() { armed = false; malloc_logger = nullptr; }
+}
+
+//==============================================================================
 // ── Bookkeeping ───────────────────────────────────────────────────────────────
 
 namespace
@@ -1889,6 +1933,212 @@ namespace
         std::printf ("  note: the timerCallback follow-up uses the same expression (inspected; no message loop in Round A)\n");
     }
 
+    // ── 1.1.5 RT defects: oversized host block, dry/wet alignment, voice steal ──
+
+    /** Deterministic stereo test signal: two detuned sines + LCG noise, peak ~0.9 (drives the shaper). */
+    static std::vector<float> fxTestSignal (int n, int ch)
+    {
+        std::vector<float> x ((size_t) n);
+        uint32_t rng = 0x5EED0000u + (uint32_t) ch;
+        for (int i = 0; i < n; ++i)
+        {
+            rng = rng * 1664525u + 1013904223u;
+            const float noise = ((float) (rng >> 8) / 16777216.0f - 0.5f) * 0.2f;
+            x[(size_t) i] = 0.5f * std::sin (0.0371f * (float) i + (float) ch) + 0.3f * std::sin (0.411f * (float) i) + noise;
+        }
+        return x;
+    }
+
+    /** DistortionProcessor alone: prepare (prepared) then feed `total` samples in `hostBlock`-long blocks. */
+    static std::vector<double> runDistortion (int prepared, int hostBlock, int total, int type, float drive, float mix)
+    {
+        DistortionProcessor d;
+        d.prepare ({ 48000.0, (juce::uint32) prepared, 2 });
+        d.reset();
+        d.setType (type); d.setDrive (drive); d.setMix (mix);
+        const auto xl = fxTestSignal (total, 0), xr = fxTestSignal (total, 1);
+        juce::AudioBuffer<float> buf (2, hostBlock);
+        std::vector<double> out; out.reserve ((size_t) total * 2);
+        for (int start = 0; start < total; start += hostBlock)
+        {
+            const int n = juce::jmin (hostBlock, total - start);
+            for (int i = 0; i < n; ++i) { buf.setSample (0, i, xl[(size_t) (start + i)]); buf.setSample (1, i, xr[(size_t) (start + i)]); }
+            juce::dsp::AudioBlock<float> blk (buf.getArrayOfWritePointers(), 2, (size_t) n);
+            d.process (blk);
+            for (int i = 0; i < n; ++i) { out.push_back (buf.getSample (0, i)); out.push_back (buf.getSample (1, i)); }
+        }
+        return out;
+    }
+
+    void gateFxBlock()
+    {
+        std::printf ("\n== fxblock (host block > prepared block: prepare-256 / feed-1024 must equal prepare-1024 / feed-1024 bit for bit) ==\n");
+        // (a) DistortionProcessor alone, every shaper type, mix 0.5 (dry FIFO + oversampler both exercised)
+        bool allEq = true; double worst = 0;
+        for (int type = 0; type < 4; ++type)
+        {
+            const auto ref = runDistortion (1024, 1024, 8192, type, 0.6f, 0.5f);
+            const auto big = runDistortion (256, 1024, 8192, type, 0.6f, 0.5f);
+            const auto odd = runDistortion (100, 1024, 8192, type, 0.6f, 0.5f);   // non-divisor chunk tail
+            worst = std::max ({ worst, maxAbsDiff (ref, big), maxAbsDiff (ref, odd) });
+            if (! bitIdentical (ref, big) || ! bitIdentical (ref, odd)) allEq = false;
+        }
+        check (allEq, fmt ("[fxblock] DistortionProcessor, 4 types x mix 0.5: prepare 256 and 100 vs 1024, 8 x 1024 blocks bit-identical (max |d| %.3g)", worst));
+
+        // (a2) Delay and Reverb alone: their DryWetMixer dry FIFO holds exactly the prepared block
+        // (fifo.write clamps silently), so an unchunked oversized block loses dry past that point.
+        auto runFx = [] (auto& fx, int prepared, auto&& configure)
+        {
+            const int total = 48000, hostBlock = 1024;
+            fx.prepare ({ 48000.0, (juce::uint32) prepared, 2 });
+            fx.reset();
+            configure (fx);
+            const auto xl = fxTestSignal (total, 0), xr = fxTestSignal (total, 1);
+            juce::AudioBuffer<float> buf (2, hostBlock);
+            std::vector<double> out; out.reserve ((size_t) total * 2);
+            for (int start = 0; start < total; start += hostBlock)
+            {
+                const int n = juce::jmin (hostBlock, total - start);
+                for (int i = 0; i < n; ++i) { buf.setSample (0, i, xl[(size_t) (start + i)]); buf.setSample (1, i, xr[(size_t) (start + i)]); }
+                juce::dsp::AudioBlock<float> blk (buf.getArrayOfWritePointers(), 2, (size_t) n);
+                fx.process (blk);
+                for (int i = 0; i < n; ++i) { out.push_back (buf.getSample (0, i)); out.push_back (buf.getSample (1, i)); }
+            }
+            return out;
+        };
+        auto cfgDelay = [] (DelayProcessor& d) { d.setTime (0.05f); d.setFeedback (0.5f); d.setMode (1); d.setMix (0.5f); };
+        auto cfgReverb = [] (ReverbProcessor& r) { r.setSize (0.7f); r.setDamping (0.4f); r.setPredelay (10.0f); r.setModDepth (0.5f); r.setModRate (0.8f); r.setMix (0.5f); };
+        for (int fxKind = 0; fxKind < 2; ++fxKind)
+        {
+            const char* nm = fxKind == 0 ? "DelayProcessor" : "ReverbProcessor";
+            std::vector<double> ref, big, odd;
+            if (fxKind == 0) { DelayProcessor a, b, c; ref = runFx (a, 1024, cfgDelay); big = runFx (b, 256, cfgDelay); odd = runFx (c, 100, cfgDelay); }
+            else             { ReverbProcessor a, b, c; ref = runFx (a, 1024, cfgReverb); big = runFx (b, 256, cfgReverb); odd = runFx (c, 100, cfgReverb); }
+            const double d = std::max (maxAbsDiff (ref, big), maxAbsDiff (ref, odd));
+            check (maxAbs (ref) > 1.0e-2 && bitIdentical (ref, big) && bitIdentical (ref, odd),
+                   fmt ("[fxblock] %s, mix 0.5: prepare 256 and 100 vs 1024, 1 s in 1024 blocks bit-identical (max |d| %.3g, max %.3f)", nm, d, maxAbs (ref)));
+        }
+
+        // (b) the whole processor: distortion, delay and reverb on (chorus / EQ bypassed)
+        auto renderProc = [&] (int prepared)
+        {
+            Instance in; in.cleanPatch();
+            for (const char* id : { "chorusBypass", "eqBypass" }) in.setReal (id, 1.0f);
+            in.setReal ("distBypass", 0.0f); in.setNorm ("distDrive", 0.6f); in.setNorm ("distMix", 0.5f);
+            in.setReal ("delayBypass", 0.0f); in.setNorm ("delayMix", 0.5f);
+            in.setReal ("reverbBypass", 0.0f); in.setNorm ("reverbMix", 0.5f);
+            in.prepare (48000.0, prepared);
+            juce::AudioBuffer<float> buf (2, 1024); juce::MidiBuffer midi; midi.ensureSize (256);
+            buf.clear(); in.p.processBlock (buf, midi);   // warm-up block at the prepared size's host
+            in.syncScheduler();
+            std::vector<double> out;
+            for (int b = 0; b < 24; ++b)
+            {
+                midi.clear(); buf.clear();
+                if (b == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 48, 1.0f), 37);
+                in.p.processBlock (buf, midi);
+                for (int i = 0; i < 1024; ++i) { out.push_back (buf.getSample (0, i)); out.push_back (buf.getSample (1, i)); }
+            }
+            return out;
+        };
+        const auto ref = renderProc (1024), big = renderProc (256);
+        check (maxAbs (ref) > 1.0e-2, fmt ("[fxblock] processor render non-silent (max %.3f)", maxAbs (ref)));
+        check (allFinite (big) && bitIdentical (ref, big),
+               fmt ("[fxblock] processor, distortion + delay + reverb on: prepare 256 + 24 x 1024 blocks == prepare 1024 (max |d| %.3g)", maxAbsDiff (ref, big)));
+    }
+
+    /** Linear-region gain of DistortionProcessor at f: Hard Clip, drive 0 (gain 1), amp 0.1 -> the
+        shaper is the identity and the output is dry (delayed) + wet (oversampled round trip). */
+    static double distGainDb (double f, float mix)
+    {
+        DistortionProcessor d;
+        d.prepare ({ 48000.0, 512u, 2 });
+        d.reset();
+        d.setType (1); d.setDrive (0.0f); d.setMix (mix);
+        const int total = 48000;
+        juce::AudioBuffer<float> buf (2, 512);
+        double s = 0; int n = 0;
+        for (int start = 0; start < total; start += 512)
+        {
+            for (int i = 0; i < 512; ++i)
+            {
+                const float v = 0.1f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * f * (double) (start + i) / 48000.0);
+                buf.setSample (0, i, v); buf.setSample (1, i, v);
+            }
+            juce::dsp::AudioBlock<float> blk (buf);
+            d.process (blk);
+            if (start >= total / 2)
+                for (int i = 0; i < 512; ++i) { const double y = buf.getSample (0, i); s += y * y; ++n; }
+        }
+        const double rmsOut = std::sqrt (s / n), rmsIn = 0.1 / std::sqrt (2.0);
+        return 20.0 * std::log10 (rmsOut / rmsIn);
+    }
+
+    void gateDryWet()
+    {
+        std::printf ("\n== drywet (distortion mix 0.5 in the shaper's linear region: dry and wet mixed in the oversampled domain, no comb at any frequency) ==\n");
+        std::printf ("  oversampler latency %.4f samples\n",
+                     [] { DistortionProcessor d; d.prepare ({ 48000.0, 512u, 2 }); return (double) d.getLatencyInSamples(); }());
+        const double freqs[] = { 100.0, 1000.0, 5000.0, 10000.0, 15000.0, 19000.0 };
+        double worstLow = 0, worstAll = 0;
+        for (double f : freqs)
+        {
+            const double wet = distGainDb (f, 1.0f), half = distGainDb (f, 0.5f);
+            const double err = std::abs (half - wet);
+            std::printf ("  %6.0f Hz  wet %+7.3f dB   mix 0.5 %+7.3f dB   |mix0.5 - wet| %.3f dB\n", f, wet, half, err);
+            worstAll = std::max (worstAll, err);
+            if (f <= 5000.0) worstLow = std::max (worstLow, err);
+        }
+        check (worstLow <= 0.01, fmt ("[drywet] 100 Hz - 5 kHz: |mix 0.5 - fully wet| %.4f dB <= 0.01 dB", worstLow));
+        check (worstAll <= 0.01, fmt ("[drywet] 100 Hz - 19 kHz: |mix 0.5 - fully wet| %.4f dB <= 0.01 dB (a base-rate dry delay reads 34 dB at 19 kHz: the IIR halfband is not linear phase)", worstAll));
+    }
+
+    void gateSteal()
+    {
+        std::printf ("\n== steal (16 voices, 24 held notes: every steal past the 16th note is allocation-free; malloc_logger on the audio thread) ==\n");
+        Instance in; in.cleanPatch(); in.bypassFx();
+        in.setReal ("ampRelease", 2.0f);   // released voices keep sounding -> the released-voice steal branch runs too
+        in.prepare (48000.0, 256);
+        juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer midi; midi.ensureSize (1024);
+        buf.clear(); in.p.processBlock (buf, midi);   // warm-up (never counted)
+        in.syncScheduler();
+
+        // Fill all 16 voices unarmed: the first steal is what JUCE's stock path mallocs on.
+        for (int k = 0; k < 16; ++k)
+        {
+            midi.clear(); buf.clear();
+            midi.addEvent (juce::MidiMessage::noteOn (1, 36 + k, 0.8f), 0);
+            in.p.processBlock (buf, midi);
+        }
+
+        mlog::install();
+        mlog::count = 0;
+        mlog::armed = true;
+        void* volatile probe = std::malloc (64);   // liveness: the hook must see this
+        mlog::armed = false;
+        std::free (probe);
+        const int live = mlog::count;
+        mlog::count = 0;
+
+        int steals = 0;
+        for (int k = 0; k < 24; ++k)
+        {
+            midi.clear(); buf.clear();
+            const int note = 60 + k;
+            midi.addEvent (juce::MidiMessage::noteOn (1, note, 0.8f), 3);
+            if (k % 3 == 2) midi.addEvent (juce::MidiMessage::noteOff (1, note - 1), 100);   // mix released voices into the pool
+            mlog::armed = true;
+            in.p.processBlock (buf, midi);
+            mlog::armed = false;
+            ++steals;
+        }
+        const int counted = mlog::count;
+        mlog::uninstall();
+
+        check (live == 1, fmt ("[steal] liveness: malloc (64) on the armed thread counted %d (must be 1)", live));
+        check (counted == 0, fmt ("[steal] %d blocks each forcing a voice steal (24 notes over 16 voices): %d allocation(s) on the audio thread", steals, counted));
+    }
+
     // ── export grid ──
     /** 24-bit stereo WAV of a render result. The single `createWriterFor` call in the
         harness — both export gates go through it. Returns false if the file cannot be opened. */
@@ -3040,6 +3290,9 @@ int main (int argc, char** argv)
     if (wants ("H8"))        gateH8Quality();
     if (wants ("crossfade")) gateCrossfade();
     if (wants ("latency"))   gateLatency();
+    if (wants ("fxblock"))   gateFxBlock();
+    if (wants ("drywet"))    gateDryWet();
+    if (wants ("steal"))     gateSteal();
     if (wants ("H7"))        gateH7();
     if (wants ("clenshaw"))  gateClenshaw();
     if (wants ("scheduler")) gateScheduler();

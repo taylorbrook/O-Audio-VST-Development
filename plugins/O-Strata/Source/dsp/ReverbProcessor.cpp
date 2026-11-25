@@ -45,6 +45,7 @@ void ReverbProcessor::prepare (const juce::dsp::ProcessSpec& spec)
     preDelayR.prepare (spec);
 
     // Dry/wet mixer
+    preparedBlockSize = std::max<size_t> (1, spec.maximumBlockSize);
     dryWetMixer.prepare (spec);
 
     // Input diffusion allpasses (scaled from 29761 Hz reference)
@@ -161,6 +162,25 @@ void ReverbProcessor::setModRate (float rateHz)
 }
 
 void ReverbProcessor::process (juce::dsp::AudioBlock<float>& block)
+{
+    // Oversized host block (offline bounce, some hosts' first block): run in
+    // prepared-size chunks so the DryWetMixer's dry FIFO never overflows.
+    const size_t numSamples = block.getNumSamples();
+
+    if (numSamples <= preparedBlockSize)
+    {
+        processChunk (block);
+        return;
+    }
+
+    for (size_t start = 0; start < numSamples; start += preparedBlockSize)
+    {
+        auto chunk = block.getSubBlock (start, std::min (preparedBlockSize, numSamples - start));
+        processChunk (chunk);
+    }
+}
+
+void ReverbProcessor::processChunk (juce::dsp::AudioBlock<float>& block)
 {
     dryWetMixer.pushDrySamples (block);
 

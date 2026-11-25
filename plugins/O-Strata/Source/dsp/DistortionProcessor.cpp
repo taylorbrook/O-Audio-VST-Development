@@ -38,15 +38,19 @@ DistortionProcessor::DistortionProcessor()
 
 void DistortionProcessor::prepare (const juce::dsp::ProcessSpec& spec)
 {
-    oversampling.initProcessing (spec.maximumBlockSize);
-    dryWetMixer.prepare (spec);
-    dryWetMixer.setWetLatency (static_cast<float> (oversampling.getLatencyInSamples()));
+    preparedBlockSize = std::max<size_t> (1, spec.maximumBlockSize);
+    oversampling.initProcessing (preparedBlockSize);
+
+    const auto factor = oversampling.getOversamplingFactor();
+    dryOs.setSize (static_cast<int> (spec.numChannels), static_cast<int> (preparedBlockSize * factor));
+    mixSmoothed.reset (spec.sampleRate * static_cast<double> (factor), 0.05);
+    mixSmoothed.setCurrentAndTargetValue (mixSmoothed.getTargetValue());
 }
 
 void DistortionProcessor::reset()
 {
     oversampling.reset();
-    dryWetMixer.reset();
+    mixSmoothed.setCurrentAndTargetValue (mixSmoothed.getTargetValue());
 }
 
 void DistortionProcessor::setType (int type)
@@ -61,7 +65,7 @@ void DistortionProcessor::setDrive (float drive)
 
 void DistortionProcessor::setMix (float mix)
 {
-    dryWetMixer.setWetMixProportion (mix);
+    mixSmoothed.setTargetValue (juce::jlimit (0.0f, 1.0f, mix));
 }
 
 void DistortionProcessor::applyDistortion (juce::dsp::AudioBlock<float>& block)
@@ -101,11 +105,50 @@ void DistortionProcessor::applyDistortion (juce::dsp::AudioBlock<float>& block)
 
 void DistortionProcessor::process (juce::dsp::AudioBlock<float>& block)
 {
-    dryWetMixer.pushDrySamples (block);
+    // A host may deliver a block longer than prepare() announced (offline bounce,
+    // some hosts' first block). Run the oversampled core in prepared-size chunks:
+    // the stage buffers and the dry FIFO are sized to that, and an over-long block
+    // is a Release heap overrun in processSamplesUp (jassert only).
+    const size_t numSamples = block.getNumSamples();
 
+    if (numSamples <= preparedBlockSize)
+    {
+        processChunk (block);
+        return;
+    }
+
+    for (size_t start = 0; start < numSamples; start += preparedBlockSize)
+    {
+        auto chunk = block.getSubBlock (start, std::min (preparedBlockSize, numSamples - start));
+        processChunk (chunk);
+    }
+}
+
+void DistortionProcessor::processChunk (juce::dsp::AudioBlock<float>& block)
+{
     auto osBlock = oversampling.processSamplesUp (block);
-    applyDistortion (osBlock);
-    oversampling.processSamplesDown (block);
 
-    dryWetMixer.mixWetSamples (block);
+    const size_t numCh = std::min (osBlock.getNumChannels(), static_cast<size_t> (dryOs.getNumChannels()));
+    const size_t numOs = osBlock.getNumSamples();
+    jassert (numOs <= static_cast<size_t> (dryOs.getNumSamples()));
+
+    for (size_t ch = 0; ch < numCh; ++ch)
+        juce::FloatVectorOperations::copy (dryOs.getWritePointer (static_cast<int> (ch)),
+                                           osBlock.getChannelPointer (ch), static_cast<int> (numOs));
+
+    applyDistortion (osBlock);
+
+    // Linear rule (DryWetMixer's default): out = dry + mix * (wet - dry)
+    for (size_t i = 0; i < numOs; ++i)
+    {
+        const float m = mixSmoothed.getNextValue();
+        for (size_t ch = 0; ch < numCh; ++ch)
+        {
+            auto* wet = osBlock.getChannelPointer (ch);
+            const float dry = dryOs.getSample (static_cast<int> (ch), static_cast<int> (i));
+            wet[i] = dry + m * (wet[i] - dry);
+        }
+    }
+
+    oversampling.processSamplesDown (block);
 }

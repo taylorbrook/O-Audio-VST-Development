@@ -767,7 +767,7 @@ void OStrataAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     // at 4×, 0 Bandlimited — ARCH Decision 5, RESEARCH §2.2); constant because
     // Quality is per-oscillator and automatable, so a per-path report is impossible.
     setLatencySamples ((pDistBypass->load() > 0.5f
-        ? 0 : static_cast<int> (distortion.getLatencyInSamples())) + 1);
+        ? 0 : juce::roundToInt (distortion.getLatencyInSamples())) + 1);
 }
 
 void OStrataAudioProcessor::releaseResources() {}
@@ -1093,7 +1093,7 @@ void OStrataAudioProcessor::timerCallback()
     // thread — setLatencySamples notifies the host). +1 for the terrain
     // oscillators' halfband decimators, constant across Quality (see prepareToPlay).
     const int wantedLatency = (pDistBypass->load() > 0.5f
-        ? 0 : static_cast<int> (distortion.getLatencyInSamples())) + 1;
+        ? 0 : juce::roundToInt (distortion.getLatencyInSamples())) + 1;
     if (wantedLatency != getLatencySamples())
         setLatencySamples (wantedLatency);
 

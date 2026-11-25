@@ -37,6 +37,7 @@
 #include "TuningExporter.h"
 #include "StrataSound.h"
 #include "StrataVoice.h"
+#include "StrataSynthesiser.h"
 #include "dsp/TerrainOscillator.h"
 #include "dsp/Retirable.h"
 #include "dsp/ChebyshevSet.h"
@@ -351,7 +352,7 @@ public:
 private:
     juce::AudioProcessorValueTreeState parameters;
     OuariconPresetManager presetManager;
-    juce::Synthesiser synthesiser;
+    StrataSynthesiser synthesiser;   // alloc-free findVoiceToSteal (see StrataSynthesiser.h)
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;
     TuningEngine tuningEngine;

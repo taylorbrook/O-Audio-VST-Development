@@ -47,9 +47,22 @@ public:
 
 private:
     void applyDistortion (juce::dsp::AudioBlock<float>& block);
+    void processChunk (juce::dsp::AudioBlock<float>& block);
 
     juce::dsp::Oversampling<float> oversampling;
-    juce::dsp::DryWetMixer<float> dryWetMixer;
+
+    // Dry/wet is mixed INSIDE the oversampled domain, before processSamplesDown:
+    // dry and wet then share the same up/down filters, so they are phase-matched
+    // at every frequency. (A base-rate DryWetMixer delaying dry by the 3.14-sample
+    // reported latency still combs near Nyquist — the polyphase IIR is not linear
+    // phase: 50 % mix measured -2 dB at 15 kHz, -34 dB at 19 kHz.)
+    juce::AudioBuffer<float> dryOs;                    // clean upsampled copy, sized in prepare()
+    juce::SmoothedValue<float> mixSmoothed { 1.0f };   // per oversampled sample, 50 ms (DryWetMixer's ramp)
+
+    // Longest block given to prepare(). Oversampling::processSamplesUp/Down only
+    // jassert their length against initProcessing(), and dryOs is sized to it,
+    // so process() chunks anything longer.
+    size_t preparedBlockSize = 0;
 
     int distType = 0;
     float driveAmount = 0.0f;
