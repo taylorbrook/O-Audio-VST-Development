@@ -93,6 +93,8 @@ Carried forward from v1.5 (v1.6 chose Research Corpus Refresh instead):
 
 ### Active
 
+- [ ] EDGE-04 carry-over: correct `modules/registry.yaml:387` note-expression patch citation (8.0.9 → 8.0.15) in its own path-scoped commit once no other session holds hunks in the file — skipped in Phase 33
+
 ## Current Milestone: v1.6 Research Corpus Refresh
 
 **Goal:** Make `research/` trustworthy again: correct code that won't compile or isn't real-time-safe, align facts with what shipped, fill the research gaps the 49 plugins depend on, and add tooling so the corpus can't silently drift again.
@@ -277,4 +279,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-21 after Phase 32 (Infrastructure Docs: INFRA-01..06 complete; 6 cross-cutting docs in `research/` (ci-signing-notarization, test-gate-map 105 rows, preset-state-migration, i18n-fr-localization, juce9-clap-evaluation — verdict no migration this milestone, accessibility-webview-editors stub) at PIN f72c54ab11ad; 9 plans; `test-phase32-infra-docs.sh` gate PASS (0 skipped) with a 109-mutant sweep; verification passed 5/5; 13 review findings (WR-01..05, IN-01..08) open in `32-REVIEW-DISPOSITION.md`; link/drift/defect requests queued in `32-LINK-REQUESTS.md` for Phase 33 and /improve)*
+*Last updated: 2026-11-25 after Phase 33 (Close-Out & Drift-Guard Enforcement: 26 plans; strict research lint + PostToolUse hook, required `status` frontmatter, generated 49/49 coverage audit, final index; verification passed 4/5 + UAT (EDGE-04 skipped, carried); security 67 threats, 0 open; `test-phase33-close-out.sh` PASS 0 skipped)*

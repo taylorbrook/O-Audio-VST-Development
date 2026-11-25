@@ -170,7 +170,7 @@ Deferred — tracked, not in this roadmap.
 | EDGE-01 | Phase 33 | Complete |
 | EDGE-02 | Phase 33 | Complete |
 | EDGE-03 | Phase 33 | Complete |
-| EDGE-04 | Phase 33 | Pending |
+| EDGE-04 | Phase 33 | Skipped — re-file next milestone (foreign registry.yaml hunks; UAT 2026-11-25) |
 
 **Coverage:**
 - v1 requirements: 53 total
