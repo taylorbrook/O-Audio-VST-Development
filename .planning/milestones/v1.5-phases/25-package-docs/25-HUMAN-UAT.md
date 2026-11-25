@@ -4,6 +4,10 @@ phase: 25-package-docs
 source: [25-VERIFICATION.md, 25-REVIEW.md (BL-01)]
 started: 2026-04-27
 updated: 2026-04-27
+audit_acknowledged:
+  milestone: v1.6
+  at: 2026-11-25
+  gap_snapshot: "partial::scenarios=1"
 ---
 
 ## Current Test

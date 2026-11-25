@@ -2,60 +2,53 @@
 gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Research Corpus Refresh
-current_phase: 33
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 33 complete — all phases complete
-last_updated: "2026-11-25T21:40:47.218Z"
+last_updated: "2026-11-25T21:55:20.544Z"
 last_activity: 2026-11-25
-last_activity_desc: Phase 33 complete
-state_head: 404fa7ad3cc6838dd5a35d28d9ac65c2c2667898
+last_activity_desc: Milestone v1.6 completed and archived
+state_head: d5bd33d0fa4acafcf48a4281d168390c450acd73
 progress:
   total_phases: 8
   completed_phases: 8
   total_plans: 120
   completed_plans: 120
   percent: 100
+current_phase: 33
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-21)
+See: .planning/PROJECT.md (updated 2026-11-25)
 
 **Core value:** Reliable collaborative workflow that produces professional-quality plugins -- where agents execute quality work that doesn't require constant rework.
-**Current focus:** Phase 33 — Close-Out & Drift-Guard Enforcement
+**Current focus:** Planning next milestone
 
 ## Current Position
 
-Phase: 33
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-11-25 — Phase 33 complete
-
-Progress: [██████████] 100% (v1.6: 8/8 phases)
+Phase: Milestone v1.6 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-25 — Milestone v1.6 completed and archived
 
 ## Carry-Forward
 
-- **BL-01** (Phase 25 UAT): Retest Windows installer on non-admin Windows account with UAC elevation via separate admin credential. Persisted in `.planning/phases/25-package-docs/25-HUMAN-UAT.md`.
+- **BL-01** (v1.5 Phase 25 UAT): Retest Windows installer on non-admin Windows account with UAC elevation via separate admin credential. Persisted in `.planning/milestones/v1.5-phases/25-package-docs/25-HUMAN-UAT.md`.
+- **EDGE-04** (v1.6): correct the `modules/registry.yaml:387` note-expression patch citation (8.0.9 → 8.0.15) in its own path-scoped commit once no other session holds hunks in the file.
+- **Plugin defects for `/improve`** (v1.6 hub matrices): O-Wind / O-Strata oversampler block overrun; O-Detune / O-Orbit IIR coefficients set in `processBlock`; O-Texture sidechain leak on host bypass; stock `Synthesiser` voice-steal allocation in 10 plugins; `analog-eq-unit` per-block parameter-ID strings (O-Marimba).
+- **Build risks** (v1.6 Phase 28): ONNX Runtime upstream 404 for anira v1.19.2 download; umappp transitive deps on `GIT_TAG master`; THIRD-PARTY-NOTICES.md absent.
 
-- **Phase 27 review findings, deferred to Phase 33** (27-REVIEW-DISPOSITION.md, open: 0): WR-05 / WR-06 fixed in 29-01 (c571f363); WR-07, WR-08, IN-07..IN-09 deferred to Phase 33 close-out (29 D-37). WR-07 and its residual fixed in 33-14 (0df0da1a: `(?<!juce::IIR)` lookbehind; 7ceb1180: a fenced hit's caveat reaches only its own fence and the adjacent prose run).
-
-- **Phase 28 review findings, deferred to Phase 33** (28-REVIEW-DISPOSITION.md, open: 0): IN-03 / IN-08 fixed in 29-01 (d667bc0e); IN-01, IN-02, IN-04..IN-07 deferred to Phase 33 close-out (29 D-37).
-
-- **Phase 28 open plugin defects for `/improve`** (28-04-SUMMARY "Open items", hub matrices): O-Wind and O-Strata oversampler block overrun; O-Detune and O-Orbit first second-order IIR coefficients assigned in `processBlock`; O-Texture sidechain leak on host bypass; stock `Synthesiser` voice-steal allocation in 10 plugins; 10 plugins unclassified in the IIR table.
-
-- **Phase 28 doc drift outside the corpus**: project `CLAUDE.md` still advertises `/add-licensing` (removed June 2026) and says dev / release bundles share one AU triple (source: `OuDv` vs `OuAu`); six memory entries disagree with source (28-01 / 28-02 / 28-03 SUMMARYs) — memory corrections are Phase 33 work. Build-risk notes in `28-hub-docs/deferred-items.md` (ONNX Runtime download 404, umappp deps on `master`, no THIRD-PARTY-NOTICES.md).
-
-Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
+Next: `/gsd-new-milestone`.
 
 ## Performance Metrics
 
-**Cumulative (v1.0-v1.5):**
+**Cumulative (v1.0-v1.6):**
 
-- Total phases completed: 25
-- Total plans completed: 80
-- Total requirements satisfied: 141
+- Total phases completed: 33
+- Total plans completed: 200
+- Total requirements satisfied: 193
 
 **By Milestone:**
 
@@ -67,7 +60,7 @@ Next: `/gsd-discuss-phase 30` (Promoted Plugin Research).
 | v1.3 | 14-17 | 14 | 22 | 3 days |
 | v1.4 | 18-22 | 13 | 23 | 2 days |
 | v1.5 | 23-25 | 16 | 33 | 4 days |
-| v1.6 | 26-33 | TBD | 53 | in progress |
+| v1.6 | 26-33 | 120 | 52/53 | 9 days |
 
 **v1.4 Plan Metrics:**
 
@@ -659,3 +652,25 @@ Next: `/clear` then `/gsd-complete-milestone v1.6`. Carry EDGE-04 (registry.yaml
 
 ---
 *v1.5 shipped 2026-04-27. v1.6 Research Corpus Refresh started 2026-11-17. Running total: 6 milestones shipped, 25 phases, 80 plans, 141 requirements. v1.6 adds 8 phases (26-33) and 53 requirements.*
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
+
+## Deferred Items
+
+Items acknowledged and deferred at milestone close, most recent first:
+
+| Category | Item | Status | Deferred At | Milestone |
+|----------|------|--------|-------------|-----------|
+| deferred_items | 33/deferred-items.md: 33-11 Task 2, analog-eq-unit per-block parameter-ID string building (O-Marimba) | acknowledged | 2026-11-25 | v1.6 |
+| deferred_items | 28/deferred-items.md: From 28-02 (licensing hub), ONNX Runtime 404, umappp unpinned deps, stale /add-licensing reference, THIRD-PARTY-NOTICES.md absent | acknowledged | 2026-11-25 | v1.6 |
+| deferred_items | 24/deferred-items.md: DEF-24-01 O-Lyrica auval meta-flag (downgraded, not a defect) | acknowledged | 2026-11-25 | v1.6 |
+| deferred_items | 23/deferred-items.md: AU validation, APVTS Meta Param Flag setup (O-Lyrica) | acknowledged | 2026-11-25 | v1.6 |
+| verification_gaps | 25/25-VERIFICATION.md | human_needed | 2026-11-25 | v1.6 |
+| verification_gaps | 08/08-VERIFICATION.md | human_needed | 2026-11-25 | v1.6 |
+| uat_gaps | 25/25-HUMAN-UAT.md | partial (1 pending scenario) | 2026-11-25 | v1.6 |
+| todos | 2026-08-11-secrets-free-test-ci-workflow.md | (presence-only) | 2026-11-25 | v1.6 |
+| todos | 2026-02-01-repository-cleanup-efficiency.md | (presence-only) | 2026-11-25 | v1.6 |
+| todos | 2026-02-01-add-nsis-windows-installer-to-github-actions.md | (presence-only) | 2026-11-25 | v1.6 |
+| quick_tasks | archive | missing | 2026-11-25 | v1.6 |

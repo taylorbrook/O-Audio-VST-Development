@@ -8,6 +8,9 @@ files:
   - plugins/*/build/
   - plugins/*/CMakeLists.txt
   - modules/persistence/preset-manager/
+audit_acknowledged:
+  milestone: v1.6
+  at: 2026-11-25
 ---
 
 ## Problem

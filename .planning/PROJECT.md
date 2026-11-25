@@ -10,13 +10,15 @@ Reliable collaborative workflow that produces professional-quality plugins — w
 
 ## Current State
 
-**Latest shipped:** v1.5 Microtonal Shared Module & Suite Propagation (2026-04-27)
-**In flight:** v1.6 Research Corpus Refresh (started 2026-11-17).
+**Latest shipped:** v1.6 Research Corpus Refresh (2026-11-25)
+**In flight:** none. Next milestone not yet defined.
 
 **System overview:**
-- 25 phases completed across 6 milestones
-- 80 plans executed
-- 141 requirements satisfied
+- 33 phases completed across 7 milestones
+- 200 plans executed
+- 193 requirements satisfied
+- Research corpus: 124 docs in `research/`, 130 docs in the resource index (as of 2026-11-25), every doc carrying a required `status` field; generated coverage audit covers 49/49 plugins
+- Research tooling repaired: discovery and injection deliver research to stage agents again (broken ~2026-03 → 2026-11-17); one-command corpus check (`check-research-corpus.sh`)
 - 8 cohort pitched plugins (O-Lyrica, O-Bells, O-Prism, O-Wind, O-IntonationPad, O-Reed, O-Bowed, O-Formant) ship with VST3 Note Expression microtonal Dorico playback via the shared `note-expression` module
 - Canonical `Ouaricon-VST3-NoteExpression.doricolib` bundled in PKG (macOS) and EXE (Windows) installers; user activates via one-time Dorico Library Manager Import
 - Repository: 58MB (91% reduction from 636MB)
@@ -25,14 +27,18 @@ Reliable collaborative workflow that produces professional-quality plugins — w
 - Multi-layer context persistence (compaction snapshots, DIGEST.json, agent memory with write-back)
 - Agent teams available for parallel research and review
 - gsd-tools CLI handles all state operations
-- 3 active quality gates: SubagentStop contract validation, research frontmatter validation, resource index auto-regeneration
+- 4 active quality gates: SubagentStop contract validation, research frontmatter validation (schema 1.1.0), resource index auto-regeneration, strict research lint (PostToolUse) on docs touched since baseline
 
 **Carry-forward:**
-- BL-01 Windows multi-account UAC test (`.planning/phases/25-package-docs/25-HUMAN-UAT.md`) — retest installer on non-admin Windows account with UAC elevation via separate admin credential.
+- BL-01 Windows multi-account UAC test (`.planning/milestones/v1.5-phases/25-package-docs/25-HUMAN-UAT.md`) — retest installer on non-admin Windows account with UAC elevation via separate admin credential.
+- EDGE-04 — `modules/registry.yaml` note-expression patch citation (8.0.9 → 8.0.15); skipped in Phase 33 because another session held hunks in the file.
+- Plugin defects surfaced by the v1.6 hubs, routed to `/improve` (not research work): O-Wind / O-Strata oversampler block overrun; O-Detune / O-Orbit IIR coefficients assigned in `processBlock`; O-Texture sidechain leak on host bypass; stock `Synthesiser` voice-steal allocation in 10 plugins; `analog-eq-unit` per-block parameter-ID string building (O-Marimba).
 
 ## Future Milestone Candidates (v1.7+)
 
-Carried forward from v1.5 (v1.6 chose Research Corpus Refresh instead):
+From v1.6 (research follow-ups, `FUT-*` in `milestones/v1.6-REQUIREMENTS.md`): dynamic-EQ doc after O-ParametricEQ 0.12.0 ships (FUT-DEQ), linear/minimum-phase EQ (FUT-LPEQ), double-reed physical modelling for O-Bassoon (FUT-DREED), full accessibility doc after a VoiceOver/Narrator probe (FUT-A11Y), per-plugin market refresh (FUT-MKT).
+
+Carried forward from v1.5:
 - **Windows VST3 microtonal pipeline** beyond the installer canary (FUT-01)
 - **End-user manuals/quickstart** authoring on Ouaricon Audio sales website using DOCS-01..05 as source material (FUT-06)
 - **Additional NE types** beyond `kTuningTypeID` (per-note timbre, vibrato — FUT-02)
@@ -90,29 +96,23 @@ Carried forward from v1.5 (v1.6 chose Research Corpus Refresh instead):
 - ✓ O-Lyrica refactored as reference consumer (zero plugin-local NE code; TuningEngine composition preserved) — v1.5 Phase 23
 - ✓ Per-format module-source routing convention (`cpp/<format>/` → `${TARGET}_<FORMAT>`) — v1.5 Phase 23
 - ✓ Reusable `scripts/verify-au-link.sh` AU verification gate — v1.5 Phase 23
+- ✓ Research tooling repair: skip-and-report index generator, crash-free discovery/injection, status- and plugin-aware ranking, schema 1.1.0 single contract — v1.6 (TOOL-01..07, 09)
+- ✓ Corpus contract (`research/README.md`) and one-command corpus check — v1.6 (TOOL-08, TOOL-09)
+- ✓ Drift guard: rules-as-data research lint with self-tests, citation checker, staleness rule, strict at close-out, `status` required — v1.6 (LINT-01..04)
+- ✓ Generated 49/49 plugin coverage audit with `--check` mode — v1.6 (LINT-05)
+- ✓ Hub docs: RT-safety traps, AGPL licensing + dependencies, host/format quirks — v1.6 (HUB)
+- ✓ Correction pass over every existing doc (code, facts, banners, frontmatter) in 6 ownership clusters — v1.6 (FIX, STAT)
+- ✓ Gap docs: 7 promoted plugin techniques, 11 DSP techniques, 6 infrastructure docs — v1.6 (PROM, DSP, INFRA)
+- ✓ Out-of-research fixes: critical-patterns pointer, 2 memory corrections, spike-skill correction — v1.6 (EDGE-01..03)
 
 ### Active
 
 - [ ] EDGE-04 carry-over: correct `modules/registry.yaml:387` note-expression patch citation (8.0.9 → 8.0.15) in its own path-scoped commit once no other session holds hunks in the file — skipped in Phase 33
+- [ ] Research follow-up docs FUT-DEQ, FUT-LPEQ, FUT-DREED, FUT-A11Y, FUT-MKT (each triggered by its plugin event)
 
-## Current Milestone: v1.6 Research Corpus Refresh
+### Shipped Milestone: v1.6 Research Corpus Refresh (2026-11-25)
 
-**Goal:** Make `research/` trustworthy again: correct code that won't compile or isn't real-time-safe, align facts with what shipped, fill the research gaps the 49 plugins depend on, and add tooling so the corpus can't silently drift again.
-
-**Target features:**
-- Correctness fixes in effects/spectral/physmod/synthesis docs (`getLatencySamples` override, `setLatencySamples` from a non-processor, allocating `Coefficients::make*`, missing IIR / DryWetMixer / Synthesiser voice-steal / oversampler-overrun warnings)
-- Fact alignment: JUCE 8.0.15, AGPL-3.0 licensing framing, umappp 3.3.2 / ANIRA 2.1.0 / ORT 1.19.2, Logic surround measurements, note-expression 1.1.2 with 13 consumers, WebView2 `withBackend`, modernization-audit done/open status
-- Status banners + "as built" notes on briefs, plans and superseded docs; market docs date-stamped only (no fresh web research)
-- Index hygiene: frontmatter on the 13 docs that lack it, 100% resource-index coverage, coverage audit of all 49 plugins, microtonality-database dedupe
-- New docs: real-time-safe JUCE traps reference; DSP technique gaps; promoted plugin-local research; cross-cutting infra (licensing, CI/signing, test methodology, preset migration, host quirks, French i18n, accessibility, JUCE 9/CLAP)
-- Drift guard: `last_verified` / `juce_version` frontmatter, deprecated-pattern + staleness lint, scripted coverage-audit regeneration
-
-**Key context:**
-- Source: 4-cluster read-only audit of all 116 research docs (2026-11-17) — ~60% stale in some way
-- Docs and research tooling only — no plugin source changes; trunk-based on `main`, path-scoped commits (`research/`, `.claude/`)
-- Stale doc policy: keep history — banner + as-built section, not archive or full rewrite
-- Memory files are the authoritative source of JUCE traps; research docs should cite them, not contradict them
-- Also fix stale memory `critical_anira_dylib_distribution` (2.0.3 → 2.1.0)
+Made `research/` trustworthy again: repaired the research tooling, corrected wrong code and facts, added status banners, filled the gap docs and added a drift guard. Docs and research tooling only, with no plugin source changes. Full detail in `milestones/v1.6-ROADMAP.md`.
 
 ### Deferred (v2+)
 
@@ -212,6 +212,15 @@ The Plugin Freedom System is a JUCE 8-based audio plugin development framework w
 - Skill consolidation (plugin-phases -> plugin-workflow) and agent memory seed patterns
 - Agent memory write-back mechanism with deduplication and 10KB cap
 
+**v1.5 — Microtonal Shared Module & Suite Propagation (Phases 23-25):**
+- Shared `note-expression` module extracted from O-Lyrica, propagated to 7 cohort plugins
+- Canonical Dorico `.doricolib` bundled in PKG + EXE installers
+
+**v1.6 — Research Corpus Refresh (Phases 26-33):**
+- Research tooling repaired (index generator, discovery, injection, schema 1.1.0, corpus check)
+- Every existing doc corrected; 3 hubs and 24 gap docs written
+- Drift guard: strict research lint, required `status`, generated 49/49 coverage audit
+
 ### Remaining Concerns
 
 **Deployment:**
@@ -260,6 +269,13 @@ The Plugin Freedom System is a JUCE 8-based audio plugin development framework w
 | 10KB cap on agent memory files | Prevent unbounded growth, force manual curation | ✓ Good — sustainable long-term pattern |
 | Write-back deduplication via key phrases | Avoid re-appending known patterns to memory files | ✓ Good — prevents memory bloat across sessions |
 | 5-field minimum frontmatter standard | Consistent metadata across all 64 research docs | ✓ Good — validator hook enforces going forward |
+| Fence known-wrong docs (`needs-fix`) before re-enabling discovery | Never inject known-wrong code once injection works again | ✓ Good — 17/17 fenced in or before the re-enable commit (v1.6) |
+| Lint report-only against pinned fixture `8f348be1`, strict only at close-out | Prove rules on known positives without blocking parallel correction work | ✓ Good — strict lint + hook shipped in Phase 33 |
+| Stale docs get banner + as-built notes, not rewrites or archiving | Keep history and ~1,380 inbound links intact | ✓ Good — 32 docs `as-built-noted` |
+| Parallel correction by disjoint file-ownership cluster; gap docs create-only | Concurrent agents without edit conflicts | ✓ Good — phases 29–32 ran in parallel |
+| Orchestrator alone regenerates and commits the resource index once per wave | Hook rewrites index on every edit; parallel staging would collide | ✓ Good |
+| Memory is authoritative for JUCE traps; docs cite it by slug | One source of truth, no absolute paths in a public repo | ✓ Good — citation lint enforces slugs |
+| Skip a commit when another session holds hunks in the file (EDGE-04) | Shared trunk checkout; never commit foreign hunks | ⚠️ Revisit — EDGE-04 carried |
 
 ## Evolution
 
@@ -279,4 +295,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-25 after Phase 33 (Close-Out & Drift-Guard Enforcement: 26 plans; strict research lint + PostToolUse hook, required `status` frontmatter, generated 49/49 coverage audit, final index; verification passed 4/5 + UAT (EDGE-04 skipped, carried); security 67 threats, 0 open; `test-phase33-close-out.sh` PASS 0 skipped)*
+*Last updated: 2026-11-25 after v1.6 milestone (Research Corpus Refresh shipped)*

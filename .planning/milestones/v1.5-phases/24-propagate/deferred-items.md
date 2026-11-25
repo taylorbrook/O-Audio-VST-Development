@@ -6,7 +6,7 @@ Items surfaced during Phase 24 execution that are out of scope for the propagati
 
 ## DEF-24-01 [DOWNGRADED 2026-04-26]: O-Lyrica `auval` parameter-meta-flag — tool-static-check artifact, not a defect
 
-**Status:** NOT a defect. O-Lyrica is the **validated spike/reference plugin** for the entire `note-expression` module — it was the original implementation surface used to develop and test VST3 Note Expression Dorico microtonal playback (Phase 23 spike → Plans 23-01..23-05). It is the canonical PASS state for the suite.
+**Status:** acknowledged
 
 **What surfaced:** 2026-04-26 during plan 24-08 Task 3, `scripts/verify-au-link.sh O-Lyrica` exited 255 with a parameter-state-restore message:
 ```

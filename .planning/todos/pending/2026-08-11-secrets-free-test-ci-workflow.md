@@ -4,6 +4,9 @@ title: Secrets-free push/PR workflow that builds and runs the test targets
 area: tooling
 files:
   - .github/workflows/build-and-release.yml:131
+audit_acknowledged:
+  milestone: v1.6
+  at: 2026-11-25
 ---
 
 ## Problem

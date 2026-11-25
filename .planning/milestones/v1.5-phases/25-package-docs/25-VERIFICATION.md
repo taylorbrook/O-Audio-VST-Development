@@ -11,6 +11,10 @@ human_verification:
   - test: "Retest Windows installer on a non-admin Windows account with UAC elevation via a separate admin credential"
     expected: "doricolib lands at the launching user's %APPDATA%\\Ouaricon\\Microtonal Suite\\ (not the admin's roaming profile)"
     why_human: "BL-01 from 25-REVIEW.md: {userappdata} under PrivilegesRequired=admin resolves to the elevated process's APPDATA. The D-08 canary ran on a single-account dev box where launcher == admin, masking the divergence. Requires a two-account Windows environment to observe."
+audit_acknowledged:
+  milestone: v1.6
+  at: 2026-11-25
+  status: human_needed
 ---
 
 # Phase 25: package-docs Verification Report

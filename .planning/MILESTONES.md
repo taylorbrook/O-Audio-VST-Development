@@ -1,5 +1,53 @@
 # Project Milestones: Plugin Freedom System
 
+## v1.6 Research Corpus Refresh (Shipped: 2026-11-25)
+
+**Delivered:** Made `research/` trustworthy again. Repaired the research tooling that had silently stopped delivering research to stage agents (~2026-03 → 2026-11-17), fenced known-wrong docs off before switching injection back on, corrected every existing doc in one pass per ownership cluster, wrote 3 hub docs and 24 gap docs, and added a strict drift guard so the corpus cannot silently rot again. Docs and research tooling only: no plugin source changes.
+
+**Phases completed:** 26-33 (8 phases, 120 plans, 241 tasks)
+
+**Key accomplishments:**
+
+- Repaired research tooling: schema 1.1.0 as the single frontmatter contract shared by validator and generator, skip-and-report index generation (unfroze the index stuck since 2026-08-20), crash-free discovery/injection with status- and plugin-aware ranking, and the one-command `check-research-corpus.sh`
+- Fenced all 17 audit Category 1 docs with `status: needs-fix` in or before the commit that re-enabled discovery, so known-wrong code never reached an agent
+- Corpus contract (`research/README.md`) plus a rules-as-data research lint with self-tests, citation checker and staleness rule, proven against fixture commit `8f348be1`
+- 3 canonical hubs (RT-safety traps, AGPL licensing + dependencies, host/format quirks) and a correction pass over every existing doc in 6 disjoint ownership clusters (code, facts, banners, frontmatter)
+- 24 new docs: 7 promoted plugin techniques with `promoted_from` provenance, 11 DSP technique gap docs, 6 infrastructure docs (CI/signing, test-gate map, preset migration, French i18n, JUCE 9/CLAP evaluation, accessibility stub)
+- Close-out drift guard: `status` required, strict lint (`--strict` + PostToolUse hook) over all 130 touched docs, generated coverage audit at 50/50 plugins mapped with `--check`, final index byte-identical at 130 == 130 indexable; memory and spike-skill corrections (EDGE-01..03)
+
+**Stats:**
+
+- Research + tooling (`research/`, `.claude/scripts`, `.claude/hooks`): 180 files changed, +26,193 / −2,377
+- 777 milestone-scoped commits (841 on `main` in range, shared trunk)
+- 52/53 requirements satisfied
+- 9 days from start to ship (2026-11-17 → 2026-11-25)
+
+**Git range:** `dfb2bdbc` → `d5bd33d0`
+
+**Closeout type:** override_closeout
+
+**Known verification overrides:** 11 newly acknowledged, 0 carried forward from a prior close (see STATE.md Deferred Items). Phases 26–32 verification reports read `stale` at close because later v1.6 phases legitimately edited the shared research tooling they cover; each passed when run, and Phase 33's close-out verification (4/5 + UAT) re-proved every gate green on the finished corpus.
+
+### Known Gaps
+
+- **EDGE-04**: `modules/registry.yaml:387` note-expression patch citation (8.0.9 → 8.0.15) not corrected. Skipped because another session held uncommitted O-Granulator `used_by` hunks in the file; carry to the next milestone.
+
+**Key decisions:**
+
+- Fence before re-enable: `needs-fix` docs excluded from discovery before injection came back on
+- Lint report-only against a pinned fixture during the milestone, strict only at close-out
+- Stale docs get banner + as-built notes, never rewrites, moves or archiving (~1,380 inbound links preserved)
+- Parallel phases 29–32 split by disjoint file ownership; gap docs create-only; orchestrator alone commits the regenerated index once per wave
+- Memory is authoritative for JUCE traps; docs cite memory by slug only
+
+**Tech debt / carry-forward:**
+
+- Plugin defects surfaced by the hubs, routed to `/improve`: O-Wind / O-Strata oversampler block overrun; O-Detune / O-Orbit IIR coefficients set in `processBlock`; O-Texture sidechain leak on host bypass; stock `Synthesiser` voice-steal allocation in 10 plugins; `analog-eq-unit` per-block parameter-ID string building (O-Marimba)
+- Build risks: ONNX Runtime upstream 404 for anira's v1.19.2 download; umappp transitive deps on `GIT_TAG master`; THIRD-PARTY-NOTICES.md absent
+- 60 freshness warnings (non-strict) remain by design; FUT-DEQ / LPEQ / DREED / A11Y / MKT docs await their plugin triggers
+
+---
+
 ## v1.5 Microtonal Shared Module & Suite Propagation (Shipped: 2026-04-27)
 
 **Delivered:** Promoted the validated VST3 Note Expression pattern from O-Lyrica spikes into a shared `note-expression` module and propagated Dorico microtonal playback across all 8 pitched plugins (O-Lyrica, O-Bells, O-Prism, O-Wind, O-IntonationPad, O-Reed, O-Bowed, O-Formant). Authored the canonical Dorico `.doricolib` expression-map asset, bundled it cross-platform (PKG + EXE) with one-time Library Manager Import activation, and consolidated internal developer-reference notes for future website authoring.
@@ -197,5 +245,3 @@
 ---
 
 *Milestones archive created: 2026-02-02*
-
-

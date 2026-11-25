@@ -4,6 +4,9 @@ title: Add NSIS Windows installer to GitHub Actions
 area: tooling
 files:
   - .github/workflows/build-and-release.yml:116-171
+audit_acknowledged:
+  milestone: v1.6
+  at: 2026-11-25
 ---
 
 ## Problem

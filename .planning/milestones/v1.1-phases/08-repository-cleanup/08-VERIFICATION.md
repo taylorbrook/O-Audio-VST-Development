@@ -10,6 +10,10 @@ human_verification:
   - test: "Verify backups/ directory recovery from backup branch"
     expected: "backups/ directory should be accessible from pre-cleanup-backup-20260201 branch"
     why_human: "backups/ directory was not found in backup branch history - may have been removed before backup creation or never committed. Need to verify with user if this is acceptable."
+audit_acknowledged:
+  milestone: v1.6
+  at: 2026-11-25
+  status: human_needed
 ---
 
 # Phase 8: Repository Cleanup Verification Report
