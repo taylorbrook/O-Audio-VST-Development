@@ -54,7 +54,7 @@ Ouaricon Plugins:
 | O-Formant | 📦 Installed | 1.34.3 | Synth (Physical Model Vocal) | 2026-11-03 |
 | O-Bowed | 📦 Installed | 1.10.3 | Synth (Physical Model Bowed String) | 2026-10-26 |
 | O-Reed | 📦 Installed | 1.7.1 | Synth (Physical Modeling Reed Wind) | 2026-10-27 |
-| O-Wind | 📦 Installed | 1.22.2 | Synth (Physical Model Flute) | 2026-10-19 |
+| O-Wind | 📦 Installed | 1.22.3 | Synth (Physical Model Flute) | 2026-11-25 |
 | O-Contrabass | 📦 Installed | 1.12.3 | Synth (Physical Model Bowed Bass) | 2026-11-03 |
 | O-Bassoon | 📦 Installed | 1.6.1 | Synth (Physical Model Bassoon) | 2026-10-27 |
 | O-MicrotonalSampler | 📦 Installed | 1.28.2 | Synth (Microtonal Sampler) | 2026-10-19 |

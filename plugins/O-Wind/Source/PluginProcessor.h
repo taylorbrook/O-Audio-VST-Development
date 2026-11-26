@@ -32,6 +32,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "FluteSynthSound.h"
 #include "FluteSynthVoice.h"
+#include "WindSynthesiser.h"
 #include "DSP/StereoWidth.h"
 #include "DSP/InstrumentPresets.h"
 #include "DSP/DelayProcessor.h"
@@ -112,7 +113,14 @@ public:
 
 private:
     juce::AudioProcessorValueTreeState parameters;
-    juce::Synthesiser synthesiser;
+    WindSynthesiser synthesiser;   // alloc-free findVoiceToSteal (see WindSynthesiser.h)
+
+    // samplesPerBlock from prepareToPlay; processBlock chunks to it (oversize host block)
+    int preparedBlockSize = 512;
+    juce::MidiBuffer chunkMidi;   // per-chunk events on that path (reserved in prepareToPlay)
+
+    // Width -> formant -> FX -> output level on one chunk (<= preparedBlockSize)
+    void processPostVoiceChain (juce::AudioBuffer<float>& buffer);
 
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;

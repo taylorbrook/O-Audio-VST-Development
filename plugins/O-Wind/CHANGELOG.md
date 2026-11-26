@@ -1,5 +1,19 @@
 # O-Wind Changelog
 
+## [1.22.3] — 2026-11-25
+
+### Fixed
+
+- **Large host blocks no longer overrun the voices or the effects.** Every buffer was sized to the block size the host announced in `prepareToPlay`; a bigger block (offline bounce, some hosts' first block) ran the per-voice 2x oversampler and its scratch buffer, the Chorus delay-time buffer and the Delay/Reverb dry/wet mixers past their ends (a 4096 block on a 256 prepare segfaulted). `processBlock` now renders an oversized block in prepared-size chunks: synthesiser, then width → formant → FX → output level on a non-allocating view of each chunk. Blocks within the prepared size take the old single-pass path unchanged.
+  - Each chunk gets only its own MIDI events. `juce::Synthesiser::processNextBlock` handles every event past the rendered range at the end of that render, so passing the whole buffer per chunk would fire later notes early and then again. The per-chunk `MidiBuffer` is reserved in `prepareToPlay`.
+- **Voice steal no longer allocates on the audio thread.** JUCE 8.0.15's `Synthesiser::findVoiceToSteal` clears its scratch `Array` (which frees it) and re-adds on every steal. New `WindSynthesiser.h`: the O-simpleWavetable `WtSynthesiser.h` override, ported verbatim — same steal policy over a fixed stack array.
+
+### Testing
+
+- New `O-Wind-render-test` console target (`tests/render-harness/`, `OUARICON_BUILD_TESTS=ON`, macOS). `all` = 10/10 PASS:
+  - `chunk`: prepare 256 with host blocks of 1024 / 4096 is bit-identical to host blocks of 256 (all FX on, 2 s, 3 overlapping notes); host block 1000 is bit-identical to host spans 256/256/256/232. Determinism and seed-sensitivity controls pass. 8 × 4096 blocks with 12 events each: 0 allocations. Clean under Guard Malloc. Manual negative control `OWIND_PRE_FIX_PATH=1` (chunking off) segfaults, exit 139.
+  - `steal`: 24 stealing blocks over 8 voices, 0 allocations (malloc_logger, liveness 1/1). Control: stock `juce::Synthesiser` over the same voices, 24 allocations.
+
 ## [1.22.2] — 2026-10-19
 
 ### Fixed

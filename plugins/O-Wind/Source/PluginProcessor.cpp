@@ -583,6 +583,9 @@ void OWindAudioProcessor::parameterChanged (const juce::String& parameterID, flo
 
 void OWindAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
+    preparedBlockSize = juce::jmax (1, samplesPerBlock);
+    chunkMidi.ensureSize (16384);   // oversize-block MIDI scratch (see processBlock)
+
     // Clear and recreate voices (8 max polyphony)
     synthesiser.clearVoices();
     for (int i = 0; i < 8; ++i)
@@ -658,9 +661,50 @@ void OWindAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     if (buffer.getNumSamples() == 0)
         return;
 
-    // Render all voices via synthesiser (handles MIDI routing + voice allocation)
+    const int totalSamples = buffer.getNumSamples();
+    const int chunkMax = juce::jmax (1, preparedBlockSize);
+
+    // Normal case: the block fits what everything was prepared for.
+    if (totalSamples <= chunkMax)
+    {
+        // Render all voices via synthesiser (handles MIDI routing + voice allocation)
+        synthesiser.renderNextBlock (buffer, midiMessages, 0, totalSamples);
+        processPostVoiceChain (buffer);
+        return;
+    }
+
+    // Oversized host block (offline bounce, some hosts' first block): render in
+    // chunks no longer than the prepared size. The per-voice 2x oversampler and
+    // its tempBuffer, the Chorus delay-time buffer and the Delay/Reverb
+    // DryWetMixers are all sized to samplesPerBlock and overrun past it.
+    //
+    // Each chunk gets ONLY its own MIDI events: Synthesiser::processNextBlock
+    // handles every event past [start, start + n) at the end of that render, so
+    // passing the whole MidiBuffer would fire later notes early and then again
+    // in their own chunk. chunkMidi keeps absolute positions (the synthesiser
+    // seeks to startSample) and is reserved in prepareToPlay; clear() keeps
+    // its storage. The post-voice chain runs on a referencing view of the same
+    // span (stack channel table, no alloc).
+    for (int start = 0; start < totalSamples; start += chunkMax)
+    {
+        const int n = juce::jmin (chunkMax, totalSamples - start);
+
+        chunkMidi.clear();
+        for (const auto meta : midiMessages)
+            if (meta.samplePosition >= start && meta.samplePosition < start + n)
+                chunkMidi.addEvent (meta.data, meta.numBytes, meta.samplePosition);
+
+        synthesiser.renderNextBlock (buffer, chunkMidi, start, n);
+
+        juce::AudioBuffer<float> chunk (buffer.getArrayOfWritePointers(),
+                                        buffer.getNumChannels(), start, n);
+        processPostVoiceChain (chunk);
+    }
+}
+
+void OWindAudioProcessor::processPostVoiceChain (juce::AudioBuffer<float>& buffer)
+{
     // Output level is applied once, at the end of this function (after the FX)
-    synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());
 
     // Post-voice stereo width processing
     stereoWidth.processBlock (buffer, fxCache.width->load());

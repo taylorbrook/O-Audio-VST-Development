@@ -9,7 +9,7 @@ juce_add_plugin(O-Wind
     PLUGIN_CODE OWnd
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Wind${OUARICON_DEV_SUFFIX}"
-    VERSION "1.22.2"
+    VERSION "1.22.3"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -129,4 +129,10 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-Wind ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # 1.22.3 RT-defect gates (chunk / steal) — macOS only (malloc_logger).
+    if(APPLE)
+        ouaricon_add_processor_console(O-Wind ${CMAKE_CURRENT_SOURCE_DIR}/Source
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/render-harness/main.cpp render-test)
+    endif()
 endif()
