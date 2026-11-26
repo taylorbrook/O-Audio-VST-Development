@@ -172,6 +172,9 @@ OMarimbaAudioProcessor::OMarimbaAudioProcessor()
     // v1.16.0: resolve the reverb's parameter atomics once
     reverbUnit.bind(parameters, "fx_rev_");
 
+    // v1.16.5: resolve the compressor's parameter atomics once (compressor-unit 1.4.1)
+    compressorUnit.bind(parameters, "fx_comp_");
+
     // v1.3.0: Initialize factory presets on first run
     presetManager.initializeFactoryPresets();
 }
@@ -325,7 +328,7 @@ void OMarimbaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
         eqUnit.process(buffer);
 
     // v1.9.0: Apply Compressor (after EQ, at end of effects chain)
-    compressorUnit.process(buffer, parameters, "fx_comp_");
+    compressorUnit.process(buffer);  // v1.16.5: bound atomics, no per-block String lookups
 
     // v1.16.0: Reverb (after the compressor, so the tail is not pumped by it)
     reverbUnit.process(buffer);

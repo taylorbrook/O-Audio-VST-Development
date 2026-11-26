@@ -48,6 +48,9 @@ class MyPluginProcessor : public juce::AudioProcessor
         return layout;
     }
 
+    // In the constructor (after the APVTS exists) - v1.4.1:
+    //     compressor.bind(parameters);   // resolves the 6 parameter atomics once
+
     // In prepareToPlay():
     void prepareToPlay(double sampleRate, int samplesPerBlock) override
     {
@@ -60,7 +63,7 @@ class MyPluginProcessor : public juce::AudioProcessor
         // Your other processing...
 
         // Process compression
-        compressor.process(buffer, parameters);
+        compressor.process(buffer);   // bound atomics; no String lookups on the audio thread
     }
 
     // For UI metering:
@@ -124,6 +127,9 @@ Uses the same compression algorithm as Ouaricon Compressor:
 4. **Feed-forward Topology**: Predictable, clean compression character
 
 ## Changelog
+
+### v1.4.1 (2026-11-25)
+- Real-time safety: `bind(apvts, prefix)` resolves the six parameter atomics once and `process(buffer)` reads them. Before, every block built `prefix + "threshold"` etc. Strings (heap) and did map lookups. The old `process(buffer, apvts, prefix)` still compiles and binds on its first call. Output is bit-identical to 1.4.0 (O-Marimba rt-gate `[comp-bits]`).
 
 ### v1.4.0 (2026-10-19)
 - Double-click a knob or its readout opens inline value entry (Enter / click-away applies, Esc cancels, untouched text not written); Thresh in dB, Ratio as `4` or `4:1`, Attack / Release in ms

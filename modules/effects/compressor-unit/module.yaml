@@ -1,5 +1,5 @@
 name: compressor-unit
-version: 1.4.0
+version: 1.4.1
 category: effects
 description: |
   Compact dynamics compressor module for embedding in VST instruments.
@@ -59,6 +59,12 @@ tags:
 reuse_score: 9
 
 changelog:
+  - version: 1.4.1
+    date: 2026-11-25
+    changes:
+      - "RT: bind(apvts, prefix) caches the 6 parameter atomics; process(buffer) no longer builds prefix + id Strings (heap) and map lookups every block (1110 -> 0 allocations over 180 blocks, O-Marimba rt-gate)"
+      - "process(buffer, apvts, prefix) kept for source compatibility; binds on first call"
+      - "Output bit-identical to 1.4.0 (rt-gate [comp-bits], bypass ramp included)"
   - version: 1.4.0
     date: 2026-10-19
     changes:

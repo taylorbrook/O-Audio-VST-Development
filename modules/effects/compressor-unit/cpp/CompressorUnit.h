@@ -133,12 +133,48 @@ public:
         delayWritePos = 0;
     }
 
+    /**
+     * v1.4.1: resolve the parameter atomics once (message thread, after the APVTS
+     * exists). process(buffer) then reads them with no String building or map lookup.
+     */
+    void bind(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix = PARAM_PREFIX)
+    {
+        pEnabled   = apvts.getRawParameterValue(prefix + "enabled");
+        pThreshold = apvts.getRawParameterValue(prefix + "threshold");
+        pRatio     = apvts.getRawParameterValue(prefix + "ratio");
+        pAttack    = apvts.getRawParameterValue(prefix + "attack");
+        pRelease   = apvts.getRawParameterValue(prefix + "release");
+        pAutogain  = apvts.getRawParameterValue(prefix + "autogain");
+        jassert(isBound());  // parameter layout missing for this prefix
+    }
+
+    bool isBound() const noexcept
+    {
+        return pEnabled != nullptr && pThreshold != nullptr && pRatio != nullptr
+            && pAttack != nullptr && pRelease != nullptr && pAutogain != nullptr;
+    }
+
+    /**
+     * Pre-1.4.1 signature, kept for source compatibility. Binds on first use (that one
+     * call still builds Strings) - call bind() from the constructor/prepare instead.
+     */
     void process(juce::AudioBuffer<float>& buffer,
                  juce::AudioProcessorValueTreeState& apvts,
                  const juce::String& prefix = PARAM_PREFIX)
     {
-        auto* enabledParam = apvts.getRawParameterValue(prefix + "enabled");
-        if (enabledParam->load() < 0.5f)
+        if (! isBound())
+            bind(apvts, prefix);
+        process(buffer);
+    }
+
+    /** Audio thread. Requires bind(). */
+    void process(juce::AudioBuffer<float>& buffer)
+    {
+        jassert(isBound());
+        if (! isBound())
+            return;
+
+        if (pEnabled->load() < 0.5f)
         {
             // Bypassed: ramp gain toward unity and pass audio through delay line
             const int numSamples = buffer.getNumSamples();
@@ -165,11 +201,11 @@ public:
             return;
         }
 
-        float thresholdDB = apvts.getRawParameterValue(prefix + "threshold")->load();
-        float ratio = apvts.getRawParameterValue(prefix + "ratio")->load();
-        float attackTimeMs = apvts.getRawParameterValue(prefix + "attack")->load();
-        float releaseTimeMs = apvts.getRawParameterValue(prefix + "release")->load();
-        bool autogainEnabled = apvts.getRawParameterValue(prefix + "autogain")->load() > 0.5f;
+        float thresholdDB = pThreshold->load();
+        float ratio = pRatio->load();
+        float attackTimeMs = pAttack->load();
+        float releaseTimeMs = pRelease->load();
+        bool autogainEnabled = pAutogain->load() > 0.5f;
 
         updateCoefficients(attackTimeMs, releaseTimeMs);
 
@@ -236,6 +272,14 @@ private:
     float smoothedGainDB = 0.0f;
     float gainSmoothCoeff = 0.005f;
     std::atomic<float> gainReductionDB { 0.0f };
+
+    // v1.4.1: parameter atomics resolved once by bind()
+    std::atomic<float>* pEnabled = nullptr;
+    std::atomic<float>* pThreshold = nullptr;
+    std::atomic<float>* pRatio = nullptr;
+    std::atomic<float>* pAttack = nullptr;
+    std::atomic<float>* pRelease = nullptr;
+    std::atomic<float>* pAutogain = nullptr;
 
     // Look-ahead delay buffer
     std::vector<float> delayBufferL;

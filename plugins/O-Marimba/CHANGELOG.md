@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.16.5] - 2026-11-25
+
+Real-time safety, compressor. No parameter, preset or state change; the compressor's output is bit-identical to 1.16.4.
+
+### Fixed
+
+- **The Effects-tab compressor no longer allocates on the audio thread** (shared module `compressor-unit` 1.4.0 → 1.4.1). Every block built six parameter-ID strings (`"fx_comp_" + "threshold"` …) and looked each one up in a map, which is the compressor half of CODE_REVIEW WR-07. The processor now calls `compressorUnit.bind(parameters, "fx_comp_")` once in its constructor, and `process(buffer)` reads the cached atomics.
+
+### Testing
+
+- `O-Marimba-rt-gate` gains two checks:
+  - `[comp-alloc]`: all six compressor parameters, enable included, move every block for 180 blocks → 0 allocations. The 1.4.0 control makes 1110.
+  - `[comp-bits]`: 1.4.1 output against the frozen 1.4.0 reference (`tests/rt-gate/reference/`) → 0 of 92,160 samples differ, bypass ramp and autogain included.
+- 13/13 checks pass.
+
 ## [1.16.4] - 2026-11-25
 
 Real-time safety pass. No parameter, preset or state change; the sound is unchanged (EQ output bit-identical, body resonance bit-identical at the default host block).

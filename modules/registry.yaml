@@ -587,7 +587,7 @@ modules:
 
   - name: compressor-unit
     path: effects/compressor-unit
-    version: 1.4.0
+    version: 1.4.1
     description: |
       Compact dynamics compressor module for embedding in VST instruments.
       Same DSP as Ouaricon Compressor with simplified controls: Threshold,

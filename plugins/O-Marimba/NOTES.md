@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.16.4
+- **Version:** 1.16.5
 - **Type:** Synth (Physical Model)
 - **Complexity:** 5.0 (VERY HIGH - maximum complexity)
 
@@ -151,12 +151,10 @@
   BodyResonance: DryWetMixer sized (1024) so setWetLatency takes effect; process chunked to the
   prepared block (unchunked control: 14336 samples lost dry, max 0.3). New `O-Marimba-rt-gate`
   (9/9 PASS incl. negative controls).
+- **2026-11-25 (v1.16.5):** `compressor-unit` 1.4.1: `bind()` + `process(buffer)`, 1110 -> 0
+  allocations over 180 moving blocks, bit-identical to 1.4.0. rt-gate 13/13.
 
 ## Known Issues
-
-- **RT (open, shared module):** `compressor-unit` `process(buffer, apvts, prefix)` still builds
-  `prefix + "threshold"` etc. Strings and looks them up every block (same class as the
-  analog-eq-unit 1.4.1 fix). Not covered by the v1.16.4 rt-gate.
 
 - **WR-09 (partial, shared module):** the `analog-eq-unit` double-click reset now targets each
   band's true C++ default via skew-aware **hardcoded** normalised constants. The fully robust

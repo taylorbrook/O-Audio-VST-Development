@@ -1,6 +1,6 @@
 ---
 plugin: O-Marimba
-version: 1.16.4
+version: 1.16.5
 stage: 4
 phase: verify
 status: complete
@@ -13,7 +13,7 @@ next_action: plugin_complete
 
 ## Current Position
 
-Stage: 4 of 4 — PLUGIN COMPLETE at v1.16.4 (📦 Installed, last release 2026-11-25)
+Stage: 4 of 4 — PLUGIN COMPLETE at v1.16.5 (📦 Installed, last release 2026-11-25)
 Status: complete and installed. Changes now go through `/improve O-Marimba`.
 
 Backfilled 2026-10-29 (audit 261029-md9 F-13) from `CMakeLists.txt` VERSION and `CHANGELOG.md`.
@@ -21,6 +21,7 @@ This plugin predates the BRIEF.md / staged layout; its planning docs are the leg
 
 ## Latest Changes
 
+- **1.16.5** (2026-11-25): RT safety — compressor-unit 1.4.1 (bound parameter atomics, bit-identical). rt-gate 13/13.
 - **1.16.4** (2026-11-25): RT safety — alloc-free voice steal (MarimbaSynthesiser), analog-eq-unit 1.4.1 (cached params, in-place coefficients, bit-identical), body-resonance mixer sized + prepared-block chunking. New O-Marimba-rt-gate.
 - **1.16.3** (2026-10-26): Windows WebView2 hardening (user-data folder under `%APPDATA%`, native fallback notice). No DSP/parameter/state change.
 - **1.16.2** (2026-10-19): Effects-tab dials take typed values; clicking another dial applies a typed value. Modules: analog-eq-unit 1.4.0, compressor-unit 1.4.0, reverb-unit 1.1.0.

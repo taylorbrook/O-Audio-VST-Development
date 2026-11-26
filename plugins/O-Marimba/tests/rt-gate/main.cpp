@@ -17,6 +17,10 @@
               Control: reference 1.4.0 (tests/rt-gate/reference) MUST allocate.
     [eq-bits] 1.4.1 vs 1.4.0 on the same noise + the same parameter moves:
               bit-identical output.
+    [comp-alloc] compressor-unit 1.4.1 bound process(buffer): 0 allocations;
+              control: 1.4.0 process(buffer, apvts, prefix) MUST allocate.
+    [comp-bits] 1.4.1 vs 1.4.0, threshold/ratio/attack/release/autogain/enabled
+              moving: bit-identical output.
     [oversize] BodyResonance prepared at 256: one 2048-sample call ==
               8 x 256 calls, bit-exact (the dry FIFO held only 256 before).
 
@@ -32,10 +36,12 @@
 #include "TuningEngine.h"
 #include "BodyResonance.h"
 #include "AnalogEQUnit.h"
+#include "CompressorUnit.h"
 
 namespace ref
 {
 #include "reference/AnalogEQUnit-1.4.0.h"
+#include "reference/CompressorUnit-1.4.0.h"
 }
 
 #include <execinfo.h>
@@ -158,6 +164,7 @@ namespace
         {
             juce::AudioProcessorValueTreeState::ParameterLayout l;
             for (auto& p : AnalogEQUnit::createParameterLayout ("fx_eq_")) l.add (std::move (p));
+            CompressorUnit::addParameters (l, "fx_comp_");
             return l;
         }
         const juce::String getName() const override { return "EqHost"; }
@@ -177,9 +184,10 @@ namespace
         void getStateInformation (juce::MemoryBlock&) override {}
         void setStateInformation (const void*, int) override {}
 
-        void setReal (const char* id, float v)
+        void setReal (const char* id, float v) { setRealFull (juce::String ("fx_eq_") + id, v); }
+        void setRealFull (const juce::String& id, float v)
         {
-            auto* r = apvts.getParameter (juce::String ("fx_eq_") + id);
+            auto* r = apvts.getParameter (id);
             r->setValueNotifyingHost (r->convertTo0to1 (v));
         }
 
@@ -269,6 +277,71 @@ namespace
     }
 
     //==========================================================================
+    void moveComp (EqHost& h, int blk)
+    {
+        const float t = (float) blk;
+        h.setRealFull ("fx_comp_threshold", -30.0f + 12.0f * std::sin (t * 0.09f));
+        h.setRealFull ("fx_comp_ratio",     2.0f + (float) (blk % 12));
+        h.setRealFull ("fx_comp_attack",    1.0f + (float) (blk % 40));
+        h.setRealFull ("fx_comp_release",   50.0f + 10.0f * (float) (blk % 30));
+        h.setRealFull ("fx_comp_autogain",  (blk / 25) % 2 == 0 ? 0.0f : 1.0f);
+        h.setRealFull ("fx_comp_enabled",   (blk % 60) < 50 ? 1.0f : 0.0f);   // exercise the bypass ramp too
+    }
+
+    void gateComp()
+    {
+        std::printf ("\n== comp (compressor-unit 1.4.1 vs 1.4.0 reference; all 6 params moved every block) ==\n");
+        juce::Random rng (0xC0FF);
+        juce::AudioBuffer<float> noise (2, 48000);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < noise.getNumSamples(); ++i)
+                noise.setSample (ch, i, (rng.nextFloat() * 2.0f - 1.0f) * (0.05f + 0.9f * (float) ((i / 4096) % 2)));
+
+        auto run = [&] (auto&& processFn, EqHost& h, int blocks, juce::AudioBuffer<float>* out)
+        {
+            juce::AudioBuffer<float> buf (2, 256);
+            mlog::count = 0;
+            for (int b = 0; b < blocks; ++b)
+            {
+                moveComp (h, b);
+                for (int ch = 0; ch < 2; ++ch) buf.copyFrom (ch, 0, noise, ch, (b * 256) % (noise.getNumSamples() - 256), 256);
+                mlog::armed = true;
+                processFn (buf);
+                mlog::armed = false;
+                if (out != nullptr)
+                    for (int ch = 0; ch < 2; ++ch) out->copyFrom (ch, b * 256, buf, ch, 0, 256);
+            }
+            return (int) mlog::count;
+        };
+
+        constexpr int blocks = 180;
+        juce::AudioBuffer<float> outNew (2, blocks * 256), outOld (2, blocks * 256);
+
+        { EqHost h; CompressorUnit c; c.bind (h.apvts, "fx_comp_"); c.prepare (48000.0, 256); c.reset();
+          mlog::printTrace = true;
+          const int n = run ([&] (juce::AudioBuffer<float>& b) { c.process (b); }, h, blocks, &outNew);
+          check (n == 0, "[comp-alloc] 1.4.1: %d allocation(s) over %d blocks with every param moving (must be 0)", n, blocks); }
+
+        { EqHost h; ref::CompressorUnit c; c.prepare (48000.0, 256); c.reset();
+          mlog::printTrace = false;
+          const int n = run ([&] (juce::AudioBuffer<float>& b) { c.process (b, h.apvts, "fx_comp_"); }, h, blocks, &outOld);
+          check (n > 0, "[comp-alloc] control: 1.4.0 reference %d allocation(s) (must be > 0)", n); }
+        mlog::printTrace = true;
+
+        int mismatches = 0; float maxDiff = 0.0f; double energy = 0.0;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < outNew.getNumSamples(); ++i)
+            {
+                const float x = outNew.getSample (ch, i), y = outOld.getSample (ch, i);
+                energy += (double) x * x;
+                if (std::memcmp (&x, &y, sizeof (float)) != 0) { ++mismatches; maxDiff = std::max (maxDiff, std::abs (x - y)); }
+            }
+        check (energy > 1.0, "[comp-bits] non-silent output (energy %.1f)", energy);
+        check (mismatches == 0, "[comp-bits] 1.4.1 vs 1.4.0: %d differing samples of %d, max |d| %.3g (must be 0)",
+               mismatches, outNew.getNumSamples() * 2, (double) maxDiff);
+    }
+
+    //==========================================================================
     void gateOversize()
     {
         std::printf ("\n== oversize (BodyResonance prepared 256; one 2048 call vs 8 x 256) ==\n");
@@ -318,6 +391,7 @@ int main()
 
     gateSteal();
     gateEq();
+    gateComp();
     gateOversize();
 
     mlog::uninstall();
