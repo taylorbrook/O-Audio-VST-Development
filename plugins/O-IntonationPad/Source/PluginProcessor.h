@@ -33,6 +33,7 @@
 #include "DSP/ChordGenerator.h"
 #include "DSP/TuningEngine.h"
 #include "DSP/WavetableVoice.h"
+#include "DSP/IntonationPadSynthesiser.h"  // v2.11.4: alloc-free voice steal
 #include "DSP/DelayProcessor.h"
 #include "DSP/EQProcessor.h"
 #include "DSP/ReverbProcessor.h"
@@ -150,7 +151,7 @@ private:
     PresetManager presetManager;
 
     // DSP Components (declare BEFORE parameters for initialization order)
-    juce::Synthesiser synthesiser;
+    IntonationPadSynthesiser synthesiser;  // v2.11.4: stock findVoiceToSteal mallocs on every steal
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;
     ChordGenerator chordGenerator;

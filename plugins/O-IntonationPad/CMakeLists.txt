@@ -6,7 +6,7 @@ juce_add_plugin(O-IntonationPad
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OuIP
-    VERSION "2.11.3"
+    VERSION "2.11.4"
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-IntonationPad${OUARICON_DEV_SUFFIX}"
     IS_SYNTH TRUE
@@ -22,6 +22,7 @@ target_sources(O-IntonationPad
         Source/PluginEditor.cpp
         Source/PresetManager.cpp
         Source/DSP/WavetableVoice.cpp
+        Source/DSP/IntonationPadSynthesiser.h
         Source/DSP/ChordGenerator.cpp
         Source/DSP/TuningEngine.cpp
         Source/DSP/ScaleGenerator.cpp
@@ -98,3 +99,28 @@ target_compile_definitions(O-IntonationPad
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         JUCE_USE_CURL=0
 )
+
+# v2.11.4: RT gate (voice-steal allocations + bit identity vs stock juce::Synthesiser).
+# Off by default; enable with -DOUARICON_BUILD_TESTS=ON (macOS only: malloc_logger hook).
+option(OUARICON_BUILD_TESTS "Build O-IntonationPad test targets" OFF)
+if(OUARICON_BUILD_TESTS AND APPLE)
+    juce_add_console_app(O-IntonationPad-rt-gate PRODUCT_NAME "O-IntonationPad-rt-gate")
+    target_sources(O-IntonationPad-rt-gate PRIVATE
+        tests/rt-gate/main.cpp
+        Source/DSP/WavetableVoice.cpp
+        Source/DSP/ChordGenerator.cpp
+        Source/DSP/TuningEngine.cpp
+        Source/DSP/ScaleGenerator.cpp
+        Source/DSP/EmbeddedTunings.cpp)
+    target_include_directories(O-IntonationPad-rt-gate PRIVATE
+        Source
+        $<TARGET_PROPERTY:O-IntonationPad,INCLUDE_DIRECTORIES>)
+    add_dependencies(O-IntonationPad-rt-gate O-IntonationPad)
+    target_compile_definitions(O-IntonationPad-rt-gate PRIVATE
+        JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+    target_link_libraries(O-IntonationPad-rt-gate PRIVATE
+        juce::juce_audio_basics juce::juce_audio_processors juce::juce_core
+        juce::juce_data_structures juce::juce_dsp juce::juce_events
+        juce::juce_graphics juce::juce_gui_basics
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endif()

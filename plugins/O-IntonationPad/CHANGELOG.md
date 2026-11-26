@@ -1,5 +1,17 @@
 # O-IntonationPad Changelog
 
+## [2.11.4] - 2026-11-25
+
+Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
+
+### Fixed
+
+- **Voice steal allocated on every steal.** JUCE 8.0.15 `Synthesiser::findVoiceToSteal` starts with `usableVoicesToStealArray.clear()`, and `Array::clear()` frees the storage, so the `add()` after it mallocs on the audio thread each time a 9th note steals one of the 8 voices. The processor now owns an `IntonationPadSynthesiser` (`Source/DSP/IntonationPadSynthesiser.h`), the O-simpleWavetable `WtSynthesiser` / O-Bells `BellsSynthesiser` port: the same JUCE steal policy (oldest-first sort, low/top note protection, same preference order) over a fixed 64-slot stack array.
+
+### Testing
+
+- New `O-IntonationPad-rt-gate` (`tests/rt-gate`, built with `-DOUARICON_BUILD_TESTS=ON`, macOS): 8 `WavetableVoice`s filled, then malloc_logger armed around `renderNextBlock` over three stimuli (24 rising steals with note-offs, 40 steals from note 36, 30 repeated pitches). `IntonationPadSynthesiser` 0 allocations on all three; the stock `juce::Synthesiser` control 24 / 40 / 30. Same seeded RNG and stimulus: ported vs stock output bit-identical on all three (steal order unchanged). pluginval strictness 10 + auval pass.
+
 ## [2.11.3] - 2026-10-26
 
 In-page preset rename / delete and Windows WebView2 hardening (ui-hardening-phase0). No DSP, parameter, preset or state change; the idle UI looks the same.

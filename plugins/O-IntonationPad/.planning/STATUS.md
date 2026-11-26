@@ -1,7 +1,7 @@
 <!-- NOTE: This is a historical Stage 0 planning document and may not reflect the current implementation. -->
 ---
 plugin: O-IntonationPad
-version: 2.11.3
+version: 2.11.4
 stage: 4
 status: complete
 phase: null
