@@ -1,5 +1,23 @@
 # O-Detune Changelog
 
+## [1.10.3] - 2026-11-25
+
+Real-time safety and stability for the Focus filters. No parameter, range, preset or state change. At 44.1 kHz and above the output is bit-identical to 1.10.2.
+
+### Fixed
+
+- **Below about 40.8 kHz, the default Focus High setting blew up the output.** `focus_high` runs to an absolute 20 kHz and went into `makeLowPass` unchecked. At a 22.05 k, 32 k or 38 k rate that corner is past Nyquist, where JUCE's bilinear-transform low-pass puts both poles outside the unit circle. At the default 20 kHz setting the wet signal ran to `inf` within a fraction of a second. JUCE's `jassert` for this case is compiled out of Release builds, and pluginval only runs 44.1, 48 and 96 kHz, so neither caught it. Both Focus corners are now clamped to `0.49 × sampleRate` before the coefficients are built, and the clamped corner is the one cached. Any corner strictly below Nyquist is stable. The ceiling is 0.49 rather than 0.45 so that 20 kHz still passes untouched at 44.1 kHz (ceiling 21.6 kHz), which keeps every rate of 44.1 kHz or more bit-identical.
+
+- **Focus filter coefficient updates allocated on the audio thread.** Moving Focus Low or Focus High (by hand or by automation) ran `IIR::Coefficients::makeHighPass/makeLowPass` in `processBlock`, which heap-allocates a ref-counted `Coefficients` object on every update. The four filters were also default-constructed, which makes them first-order. The first biquad assignment changed their order, and `IIR::Filter::check()` then re-ran `reset()` → `HeapBlock::malloc` on the audio thread.
+  - `prepareToPlay` now seeds second-order coefficients **before** `prepare()`, so the filter state is sized for a biquad and the order never changes. The seed is never heard: the cached cutoffs are still invalidated, so the first block recomputes them.
+  - `processBlock` computes coefficients with `IIR::ArrayCoefficients<float>::make*`. That returns a `std::array`, which is normalised into the existing coefficient storage without allocating. The formulas are the same, so the output is bit-identical.
+
+### Testing
+
+- New `O-Detune-rt-gate` (`tests/rt-gate`, built with `-DOUARICON_BUILD_TESTS=ON`, macOS). It counts allocations with the libmalloc `malloc_logger` hook. Control: the v1.10.2 pattern MUST allocate. The v1.10.3 pattern makes 0 allocations and is bit-identical to v1.10.2 on the same noise and cutoff moves. The real `processBlock`, with both Focus cutoffs moved every block at 44.1 k and 96 k, makes 0 allocations.
+- `[nyq]`: the real processor at 22.05 k, 32 k and 38 k, with Focus High at 20 kHz, blend 0 (the wobble path, which has no `tanh` to hide a blow-up) and mix 100 %, gives a peak |out| of 0.30. Processor-level control: the same driver linked against a copy of `PluginProcessor.cpp` without the two clamp lines gave `inf` at all three rates. Filter-level control `[nyq-ctl]`: an unclamped 20 kHz low-pass at 32 kHz diverges.
+- Also fixed: a stale comment in `js/i18n.js` cited old `PluginProcessor.cpp`, `PluginEditor.cpp` and `index.html` line numbers and said the coefficients were rewritten "every block". It now names the symbols instead.
+
 ## [1.10.2] - 2026-10-26
 
 Windows WebView2 hardening (ui-hardening-phase0). No DSP, parameter, preset or state change; macOS behaviour and look unchanged.

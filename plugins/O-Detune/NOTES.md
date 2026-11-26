@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.10.0
+- **Version:** 1.10.3
 - **Type:** Audio Effect (Detuning / Pitch Thickening)
 - **Complexity:** 5.0 (Maximum)
 
@@ -225,6 +225,18 @@ None
   build warnings. No DSP, parameter or state change. R7 (knob keyboard/ARIA)
   remains open — only knob presentation was touched. DAW hands-on pending.
 
+- **2026-11-25 — v1.10.3 (RT: Focus filters alloc-free + Nyquist clamp).** v1.5.3's CR-01 fix
+  only cached the cutoffs; every Focus move still ran `Coefficients::make*`
+  (heap) on the audio thread, and the default-constructed first-order filters
+  re-malloc'd their state on the first biquad assignment. Now seeded 2nd-order
+  before `prepare()` and updated via `ArrayCoefficients::make*`. Gate
+  `tests/rt-gate`: control 1202 allocs / 200 blocks → 0, bit-identical,
+  real `processBlock` with Focus moving every block 0 allocs at 44.1 k / 96 k.
+  Same release: Focus corners clamped to 0.49·fs. Below about 40.8 kHz the
+  default 20 kHz Focus High was past Nyquist and the wobble path went to `inf`
+  (processor-level control confirmed this; now peak 0.30 at 22.05 / 32 / 38 k).
+  Every rate of 44.1 kHz or more stays bit-identical.
+
 ---
 
-*Last updated: 2026-09-27*
+*Last updated: 2026-11-25*

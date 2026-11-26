@@ -205,11 +205,12 @@ export const LANGUAGES = ['en', 'fr', 'zh-Hans'];
 // ── FINDING: TWO PARAMETERS ARE HOST-REACHABLE AND NOT PAGE-REACHABLE ───────
 //
 // focus_low (20..500 Hz, skewed) and focus_high (1000..20000 Hz, skewed) are
-// automatable, are IMPLEMENTED in the DSP (PluginProcessor.cpp:602-603 writes
-// their coefficients into focusHighPass / focusLowPass every block), are
-// relayed to the WebView (PluginEditor.cpp:48-49, :85-86, :240-243) and are
-// even given slider states and formatters by this page (index.html:1124-1125,
-// :1201-1202). They have NO ELEMENT. A DAW can automate a band-limit the user
+// automatable, are IMPLEMENTED in the DSP (processBlock recomputes the
+// focusHighPass / focusLowPass coefficients whenever a cutoff changes), are
+// relayed to the WebView (PluginEditor.cpp: focusLowRelay / focusHighRelay and
+// their attachments) and are even given slider states and formatters by this
+// page (index.html: getSliderState('focus_low' / 'focus_high') and the
+// focus_low / focus_high readout formatters). They have NO ELEMENT. A DAW can automate a band-limit the user
 // cannot see or reach. Reported, not fixed: adding two controls is a feature
 // change with a geometry cost in a 600 x 480 frame, and it is not this stage.
 //

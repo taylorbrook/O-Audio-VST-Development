@@ -301,6 +301,21 @@ void ODetuneAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     }
 
     // Prepare Focus Filter
+    // IIR::Filter default-constructs FIRST-order; prepare()/reset() size its state
+    // for that order. Seed real biquads BEFORE prepare() so the order is pinned at 2
+    // and the first coefficient update in processBlock can't trigger
+    // Filter::check() -> reset() -> HeapBlock::malloc on the audio thread.
+    // The seed is never heard: lastFocusLow/High = -1 below forces a recompute
+    // on the first block.
+    {
+        const auto seedFreq = static_cast<float>(sampleRate) * 0.25f;
+        const auto hp = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(sampleRate, seedFreq);
+        const auto lp = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(sampleRate, seedFreq);
+        *focusHighPassL.coefficients = hp;
+        *focusHighPassR.coefficients = hp;
+        *focusLowPassL.coefficients = lp;
+        *focusLowPassR.coefficients = lp;
+    }
     focusHighPassL.prepare(spec);
     focusHighPassR.prepare(spec);
     focusLowPassL.prepare(spec);
@@ -591,24 +606,37 @@ void ODetuneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     //==============================================================================
     // 2. Apply Focus Filter (frequency-selective processing)
 
-    // Update focus filter coefficients ONLY when a cutoff has changed.
-    // makeHighPass/makeLowPass heap-allocate a Coefficients object, so calling
-    // them every block would allocate on the audio thread. Caching the last
-    // applied cutoffs limits that to the (message-driven) moments the user is
-    // actually moving a Focus control.
+    // Update focus filter coefficients only when a cutoff has changed.
+    // ArrayCoefficients::make* returns a std::array; Coefficients::operator=(std::array)
+    // normalises into the existing storage (capacity >= 8), so this never allocates.
+    // Same formulas and a0 normalisation as Coefficients::make* -> bit-identical.
+    // The filters were seeded second-order in prepareToPlay, so the order never changes.
+    //
+    // Nyquist clamp: focus_high reaches 20 kHz, an ABSOLUTE ceiling. Below a ~40.8 kHz
+    // rate that is past Nyquist, where JUCE's bilinear-transform makeLowPass puts both
+    // poles outside the unit circle (|z| = 1.32 at 18 kHz / 32 kHz) and the output runs
+    // to inf in a few hundred samples. The jassert that guards it is compiled out of
+    // Release. Any corner strictly below Nyquist is stable; 0.49 (not 0.45) keeps every
+    // rate >= 40.8 kHz bit-identical (20 kHz <= 0.49 * 44.1 kHz). The high-pass is
+    // clamped too so the invariant holds without a per-parameter argument. The CLAMPED
+    // corner is what gets cached, so a clamped setting doesn't recompute every block.
+    const float focusCeiling = static_cast<float>(currentSampleRate) * 0.49f;
+    focusLow = juce::jmin(focusLow, focusCeiling);
+    focusHigh = juce::jmin(focusHigh, focusCeiling);
+
     if (std::abs(focusLow - lastFocusLow) > 0.01f)
     {
-        auto highPassCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(currentSampleRate, focusLow);
-        *focusHighPassL.coefficients = *highPassCoeffs;
-        *focusHighPassR.coefficients = *highPassCoeffs;
+        const auto highPassCoeffs = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(currentSampleRate, focusLow);
+        *focusHighPassL.coefficients = highPassCoeffs;
+        *focusHighPassR.coefficients = highPassCoeffs;
         lastFocusLow = focusLow;
     }
 
     if (std::abs(focusHigh - lastFocusHigh) > 0.01f)
     {
-        auto lowPassCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(currentSampleRate, focusHigh);
-        *focusLowPassL.coefficients = *lowPassCoeffs;
-        *focusLowPassR.coefficients = *lowPassCoeffs;
+        const auto lowPassCoeffs = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(currentSampleRate, focusHigh);
+        *focusLowPassL.coefficients = lowPassCoeffs;
+        *focusLowPassR.coefficients = lowPassCoeffs;
         lastFocusHigh = focusHigh;
     }
 

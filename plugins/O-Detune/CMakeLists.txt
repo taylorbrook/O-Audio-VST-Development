@@ -13,7 +13,7 @@ juce_add_plugin(O-Detune
     PLUGIN_CODE OuDt
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Detune${OUARICON_DEV_SUFFIX}"
-    VERSION 1.10.2
+    VERSION 1.10.3
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -102,4 +102,12 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-Detune ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # v1.10.3 RT gate: Focus-filter allocations (control vs fix, bit identity) and
+    # processBlock with the Focus cutoffs moving every block. macOS only
+    # (libmalloc malloc_logger hook).
+    if(APPLE)
+        ouaricon_add_processor_console(O-Detune ${CMAKE_CURRENT_SOURCE_DIR}/Source
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/rt-gate/main.cpp rt-gate)
+    endif()
 endif()
