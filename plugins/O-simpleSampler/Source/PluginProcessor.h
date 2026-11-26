@@ -44,6 +44,7 @@
 #include <vector>
 #include "dsp/WindowLuts.h"     // Hann LUT for Stretch SOLA — built once, shared read-only
 #include "SamplerVizAnalyzer.h" // VizRing (lock-free audio-writer / msg-reader scope/spectrum tap)
+#include "SamplerSynthesiser.h" // v1.6.4 — alloc-free findVoiceToSteal
 
 // Forward declarations — the custom voice/sound are pulled in only by the .cpp.
 // NB: named Sample{Voice,Sound}, NOT Sampler{Voice,Sound} — juce::SamplerVoice /
@@ -333,7 +334,7 @@ private:
     // The sampler synth: kMaxVoices custom SampleVoice + one shared SampleSound
     // (built in the ctor). The resampled source buffer is published to the audio
     // thread via the atomic shared_ptr swap and snapshotted once per block.
-    juce::Synthesiser synth;
+    SamplerSynthesiser synth;   // v1.6.4 — alloc-free findVoiceToSteal (see SamplerSynthesiser.h)
 
     // RT-safe source-swap handoff (RESEARCH §3, mirrors O-TextureForge). The AUDIO
     // thread reads ONLY this raw atomic pointer once per block (acquire) — it never
