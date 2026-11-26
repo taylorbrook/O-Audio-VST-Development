@@ -17,7 +17,7 @@ juce_add_plugin(OuariconOrbit
     PLUGIN_CODE OuOr
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Orbit${OUARICON_DEV_SUFFIX}"
-    VERSION 1.4.5
+    VERSION 1.4.6
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
     IS_SYNTH FALSE
@@ -115,3 +115,16 @@ target_compile_definitions(OuariconOrbit
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         JUCE_USE_CURL=0
 )
+
+if(OUARICON_BUILD_TESTS AND APPLE)
+    # v1.4.6 RT gate: DistanceModel allocations (v1.4.5 control vs fix), bit
+    # identity at 48 kHz, and the Nyquist clamp below 40.8 kHz. macOS only
+    # (libmalloc malloc_logger hook). DistanceModel is header-only DSP, so the
+    # gate links juce_dsp alone, not the processor (SAF, WebView, modules).
+    juce_add_console_app(O-Orbit-rt-gate PRODUCT_NAME "O-Orbit-rt-gate")
+    target_sources(O-Orbit-rt-gate PRIVATE tests/rt-gate/main.cpp)
+    target_include_directories(O-Orbit-rt-gate PRIVATE Source/DSP)
+    target_compile_definitions(O-Orbit-rt-gate PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(O-Orbit-rt-gate PRIVATE juce::juce_dsp
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endif()

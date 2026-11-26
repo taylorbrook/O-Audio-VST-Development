@@ -1,5 +1,19 @@
 # Changelog — O-Orbit
 
+## [1.4.6] - 2026-11-25
+
+Real-time safety and low-sample-rate stability in the distance filter. No parameter, preset, state or UI change. At 40.8 kHz and above the output is bit-identical to 1.4.5.
+
+### Fixed
+
+- **Audio-thread allocation on the first block.** `DistanceModel::lpf` was default-constructed, which makes a first-order `IIR::Filter`, and `prepare()` sized its state for that order. The first `updateDistance()` assigned a second-order low-pass, so `Filter::check()` saw the order change and `reset()` malloc'd the state inside `processBlock`. This happened in both models (L and L+R Split R), after every `prepareToPlay`. `prepare()` now seeds a biquad before `lpf.prepare()`, which pins the order at 2. The seed is never heard because `lastDist = -1` forces a recompute on the first block.
+- **Distance filter blew up below ~40.8 kHz.** The air-absorption cutoff was clamped to an absolute 20 kHz. Below a 40.8 kHz rate that is past Nyquist, so `makeLowPass` places the poles outside the unit circle and the output runs to inf within a few hundred samples. The guarding jassert is compiled out of Release. At the defaults (Distance 1, Air Absorption 50) the cutoff is about 19 kHz, so a 32 kHz or 22.05 kHz session went to inf as soon as audio passed. The ceiling is now `min(20 kHz, 0.49 * fs)`.
+
+### Testing
+
+- New `tests/rt-gate` (macOS, `O-Orbit-rt-gate` target), 9/9: hook liveness; a v1.4.5 control allocates (1); the 1.4.6 model makes 0 allocations over 200 blocks with distance moving every block at 44.1 k and 96 k, including after a re-prepare; 1.4.5 and 1.4.6 output is bit-identical at 48 k; the 1.4.5 control blows up at 32 k; 1.4.6 stays finite and under 4.0 at 22.05 k, 32 k and 38 k.
+- The gate covers `DistanceModel` only. It does not run the full `processBlock`.
+
 ## [1.4.5] - 2026-10-26
 
 Locale-independent motion data (ui-hardening-phase0). No DSP, parameter, preset or state change; no visual change.

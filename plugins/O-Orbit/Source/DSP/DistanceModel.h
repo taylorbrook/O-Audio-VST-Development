@@ -29,6 +29,14 @@ public:
     void prepare (double newSampleRate)
     {
         sampleRate = newSampleRate;
+        // IIR::Filter default-constructs FIRST-order, and prepare()/reset() size its
+        // state for that order. Seed a real biquad BEFORE prepare() so the order is
+        // pinned at 2; otherwise the first updateDistance() assigns a second-order
+        // set, Filter::check() sees the order change and reset() mallocs the state
+        // on the audio thread. The seed is never heard: lastDist = -1 below forces
+        // a recompute on the first block.
+        *lpf.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (
+            sampleRate, (float) sampleRate * 0.25f);
         juce::dsp::ProcessSpec spec { sampleRate, 512, 1 };
         lpf.prepare (spec);
         lpf.reset();
@@ -69,7 +77,12 @@ public:
             targetGain = std::clamp (gain, 0.0f, 1.0f);
 
             float cutoff = 20000.0f / (1.0f + airAbs * 0.01f * (dist / 10.0f));
-            cutoff = std::clamp (cutoff, 100.0f, 20000.0f);
+            // Nyquist clamp: 20 kHz is an ABSOLUTE ceiling, past Nyquist below a
+            // ~40.8 kHz rate, where makeLowPass puts the poles outside the unit
+            // circle and the output runs to inf (the jassert is compiled out of
+            // Release). 0.49 * fs keeps every rate >= 40.8 kHz bit-identical.
+            const float ceiling = std::min (20000.0f, (float) sampleRate * 0.49f);
+            cutoff = std::clamp (cutoff, std::min (100.0f, ceiling), ceiling);
 
             *lpf.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (sampleRate, cutoff);
         }

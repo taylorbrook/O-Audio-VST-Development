@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.4.2
+- **Version:** 1.4.6
 - **Type:** Audio Effect (Spatial Orbiter)
 
 ## Lifecycle Timeline
@@ -17,6 +17,7 @@
 - **2026-09-26:** v1.4.0 — UI pass (260924-nho Phase C): 21-token :root palette (159 literals → 0), AA text + canvas inks, 9px floor, bundled EB Garamond, :focus-visible rings. Contrast 6/67 → 0/67 below AA, labels/i18n pass, resize limits hold. No DSP change.
 - **2026-09-26:** v1.4.1 — shell illustration moved under the text (z-index 1000 → -1). Phase 3.81→9.83, Export 3.45→8.88, Import/Del/Save 3.4–3.9 → 8.6–8.8 by pixel sample; 0/68 rows worse.
 - **2026-09-26:** v1.4.2 — paper halo (`strokeText`, 3px `#F5E6D3`) under free-standing canvas text. Glyph-pixel p5 on the shell: hint 3.17→5.66, R 3.41→5.88; every haloed caption now reads its ink-on-paper value.
+- **2026-11-25:** v1.4.6 — DistanceModel lpf seeded second-order before prepare (first-block malloc → 0); air-absorption cutoff clamped to min(20 kHz, 0.49·fs) (inf below ~40.8 kHz at defaults). New `tests/rt-gate` 9/9, bit-identical at 48 k; pluginval 10 + auval PASS.
 
 ## Known Issues
 
