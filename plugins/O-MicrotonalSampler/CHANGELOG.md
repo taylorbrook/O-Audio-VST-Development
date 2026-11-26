@@ -1,5 +1,17 @@
 # O-MicrotonalSampler Changelog
 
+## [1.28.3] - 2026-11-25
+
+Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
+
+### Fixed
+
+- **Voice steal allocated on every steal.** JUCE 8.0.15 `Synthesiser::findVoiceToSteal` starts with `usableVoicesToStealArray.clear()`, and `Array::clear()` frees the storage, so the `add()` calls after it malloc on the audio thread. Both steal paths hit it: the polyphony-cap pre-steal in `CappedSynthesiser::noteOn` (which called `findVoiceToSteal (sound.get(), …)` directly) and the base `noteOn` when all 16 voices sound. `CappedSynthesiser` moves unchanged from `PluginProcessor.h` to `Source/CappedSynthesiser.h` and gains a `findVoiceToSteal` override: the O-simpleWavetable `WtSynthesiser` / O-Lyrica `LyricaSynthesiser` port, the same JUCE steal policy (oldest-first sort, low/top note protection, same preference order) over a fixed 64-slot stack array.
+
+### Testing
+
+- New `O-MicrotonalSampler_RtGate` (`tests/rt-gate`, `ninja O-MicrotonalSampler_RtGate`, macOS): the real `CappedSynthesiser` with 16 deterministic stub voices, filled, then malloc_logger armed around `renderNextBlock` over three stimuli (rising steals with note-offs, steals from note 24, repeated pitches) at cap 16 (full-pool steal) and cap 6 (cap pre-steal). Port 0 allocations on all six runs; the stock-steal control 608 over the same 334 steals. A probe asks the stock JUCE policy on every steal from the same voice state: same voice on 334/334. Output bit-identical to the stock-steal control on all six runs. 36/36 checks pass.
+
 ## [1.28.2] — 2026-10-19
 
 ### Fixed

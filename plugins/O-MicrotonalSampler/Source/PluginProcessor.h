@@ -44,6 +44,7 @@
 #include "TechniqueDefaults.h"     // v1.23.3 — canonical technique-axis defaults
 #include "TuningEngine.h"          // global namespace (D-4)
 #include "NoteExpression.h"        // modules/tuning/note-expression (via ouaricon_add_module)
+#include "CappedSynthesiser.h"     // v1.28.3 — cap + alloc-free voice steal
 
 // v1.6.0: explicit velocity-layer assignment for folder loads.
 //
@@ -124,92 +125,6 @@ struct LoadOp
     // when reading back an <Audio> child. Holds shared_ptr<AudioBuffer>s that
     // are also held by currentSampleMap, so memory cost is metadata only.
     std::shared_ptr<SampleMap> embeddedSlots;
-};
-
-// Polyphony-cap-enforcing Synthesiser. Pre-allocated voice pool stays at the
-// max (16) for PERF-01 (no RT alloc when the user raises the cap), but the
-// runtime cap from the `polyphony` APVTS parameter is enforced here by
-// pre-stealing on every noteOn so the active count never exceeds the cap.
-//
-// FUNC-03 ("up to 16-voice polyphony") was structurally complete in Stage 2
-// (16 voices pre-allocated) but functionally incomplete: the parameter was
-// wired through APVTS + WebSlider but never read by the audio engine, so
-// lowering the cap had no effect. This subclass closes that gap.
-class CappedSynthesiser : public juce::Synthesiser
-{
-public:
-    void setVoiceCap (int cap) noexcept
-    {
-        voiceCap.store (juce::jlimit (1, 16, cap), std::memory_order_relaxed);
-    }
-
-    // v1.7.1: lock-free snapshot of currently held MIDI notes (0..127) as a
-    // pair of 64-bit bitmasks. Bit n in `low` = note n; bit n in `high` =
-    // note n+64. Read on the message thread by the editor's 30 Hz timer to
-    // diff against the previous snapshot and emit per-note events to the
-    // tuning panel. Writes happen on the audio thread inside noteOn/noteOff.
-    void getActiveNotes (juce::uint64& low, juce::uint64& high) const noexcept
-    {
-        low  = activeNotesLow .load (std::memory_order_relaxed);
-        high = activeNotesHigh.load (std::memory_order_relaxed);
-    }
-
-protected:
-    void noteOn (int midiChannel, int midiNoteNumber, float velocity) override
-    {
-        // Called from inside renderNextBlock under the synth's recursive lock.
-        // Counting + steal here is safe (lock is reentrant) and keeps the cap
-        // enforced before the base implementation picks a voice via
-        // findFreeVoice.
-        const int cap = voiceCap.load (std::memory_order_relaxed);
-
-        int active = 0;
-        for (int i = 0; i < getNumVoices(); ++i)
-            if (getVoice (i)->isVoiceActive())
-                ++active;
-
-        if (active >= cap && getNumSounds() > 0)
-        {
-            if (auto sound = getSound (0))
-            {
-                if (auto* steal = findVoiceToSteal (sound.get(), midiChannel, midiNoteNumber))
-                    stopVoice (steal, /*velocity=*/0.0f, /*allowTailOff=*/false);
-            }
-        }
-
-        // v1.7.1: track held note (audio-thread safe — atomic OR).
-        if (juce::isPositiveAndBelow (midiNoteNumber, 128))
-            setHeldBit (midiNoteNumber, true);
-
-        juce::Synthesiser::noteOn (midiChannel, midiNoteNumber, velocity);
-    }
-
-    void noteOff (int midiChannel, int midiNoteNumber, float velocity, bool allowTailOff) override
-    {
-        // v1.7.1: clear held bit. We treat note-off as the user releasing the
-        // key (matches O-Bells convention) — the tuning panel highlights are
-        // about which keys are *being played*, not whether the voice is still
-        // in its release tail. ADSR release continues independently below.
-        if (juce::isPositiveAndBelow (midiNoteNumber, 128))
-            setHeldBit (midiNoteNumber, false);
-
-        juce::Synthesiser::noteOff (midiChannel, midiNoteNumber, velocity, allowTailOff);
-    }
-
-private:
-    void setHeldBit (int midi, bool on) noexcept
-    {
-        const juce::uint64 mask = (juce::uint64) 1 << (midi & 63);
-        auto& target = (midi < 64) ? activeNotesLow : activeNotesHigh;
-        if (on)
-            target.fetch_or  (mask, std::memory_order_relaxed);
-        else
-            target.fetch_and (~mask, std::memory_order_relaxed);
-    }
-
-    std::atomic<int>          voiceCap         { 16 };
-    std::atomic<juce::uint64> activeNotesLow   { 0 };  // MIDI 0..63
-    std::atomic<juce::uint64> activeNotesHigh  { 0 };  // MIDI 64..127
 };
 
 class OMicrotonalSamplerAudioProcessor : public juce::AudioProcessor,

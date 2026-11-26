@@ -16,7 +16,7 @@ juce_add_plugin(O-MicrotonalSampler
     # (=1.0.0 from the root CMakeLists), so the About tab and bundle plist
     # would always show v1.0.0. Keep this token as `VERSION` to wire bumps
     # through to JucePlugin_VersionString → getPluginVersion → About tab.
-    VERSION "1.28.2"
+    VERSION "1.28.3"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -31,6 +31,7 @@ target_sources(O-MicrotonalSampler
     PRIVATE
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
+        Source/CappedSynthesiser.h
         Source/MicrotonalSamplerSound.h
         Source/MicrotonalSamplerVoice.h
         Source/MicrotonalSamplerVoice.cpp
@@ -471,6 +472,26 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Source/tests/loader_robustness_check.cpp"
     target_include_directories(O-MicrotonalSampler_LoaderRobustnessCheck PRIVATE
         Source)
     target_compile_definitions(O-MicrotonalSampler_LoaderRobustnessCheck PRIVATE
+        JUCE_STANDALONE_APPLICATION=1
+        JUCE_USE_CURL=0)
+endif()
+
+# v1.28.3 — voice-steal RT gate (alloc-free CappedSynthesiser::findVoiceToSteal).
+# Drives the real CappedSynthesiser with deterministic stub voices at cap 16
+# and cap 6: 0 allocations (stock-steal control must allocate), ported pick ==
+# stock JUCE pick on every steal, output bit-identical. macOS (malloc_logger).
+#     ninja O-MicrotonalSampler_RtGate
+if(APPLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/rt-gate/main.cpp")
+    add_executable(O-MicrotonalSampler_RtGate EXCLUDE_FROM_ALL
+        tests/rt-gate/main.cpp)
+    target_link_libraries(O-MicrotonalSampler_RtGate PRIVATE
+        juce::juce_audio_basics
+        juce::juce_core
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+    target_include_directories(O-MicrotonalSampler_RtGate PRIVATE
+        Source)
+    target_compile_definitions(O-MicrotonalSampler_RtGate PRIVATE
         JUCE_STANDALONE_APPLICATION=1
         JUCE_USE_CURL=0)
 endif()
