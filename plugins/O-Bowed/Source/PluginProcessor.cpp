@@ -316,6 +316,7 @@ OBowedAudioProcessor::~OBowedAudioProcessor()
 void OBowedAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
+    preparedBlockSize = juce::jmax (1, samplesPerBlock);
 
     // IN-09: clear master-path state on (re-)prepare so a sample-rate change doesn't
     // leak a startup transient. dcBlock persisted across prepares (releaseResources is
@@ -381,6 +382,29 @@ void OBowedAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     // correlate tuning deltas to their NoteOn's MIDI pitch (Phase 24).
     vst3Extensions.drainAndUpdate();
 
+    // v1.10.4 — render in chunks no longer than the prepared block (O-Contrabass
+    // 1.12.3 pattern). Each voice's 2x Oversampling stage buffers and voiceBuffer
+    // are sized to samplesPerBlock, and MPESynthesiser splits only at MIDI
+    // events, so an oversized host block (offline bounce, some hosts' first
+    // block) overran them. MIDI is passed whole: MPESynthesiserBase::
+    // renderNextBlock dispatches only events inside [start, start + n). A block
+    // within the prepared size is one chunk — the identical call sequence as before.
+    const int total = buffer.getNumSamples();
+    const int chunk = preparedBlockSize > 0 ? preparedBlockSize : total;
+    for (int start = 0; start < total; start += chunk)
+        renderChunk (buffer, midiMessages, start, juce::jmin (chunk, total - start));
+}
+
+void OBowedAudioProcessor::renderChunk (juce::AudioBuffer<float>& fullBuffer,
+                                        juce::MidiBuffer& midiMessages,
+                                        int startSample, int numSamples)
+{
+    // Non-owning view of this chunk (channel-pointer array is preallocated for
+    // <= 32 channels — no heap) so the master chain sees only these samples.
+    juce::AudioBuffer<float> buffer (fullBuffer.getArrayOfWritePointers(),
+                                     fullBuffer.getNumChannels(),
+                                     startSample, numSamples);
+
     // === 1. Read processor-level params via cached atomic pointers (WR-06) ===
     // The per-voice params (bowSpeed / bowPressure / bowPosition / rosin / brightness /
     // infiniteSustain / stringGauge / bowHairStiffness) are read inside the voice's
@@ -421,7 +445,8 @@ void OBowedAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     }
 
     // === 4. Render polyphonic voices ===
-    synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());
+    // Synthesiser scopes MIDI to [startSample, startSample + numSamples) itself.
+    synthesiser.renderNextBlock (fullBuffer, midiMessages, startSample, numSamples);
 
     // === 4. Update body resonator ===
     bodyResonator.setMaterial (material);

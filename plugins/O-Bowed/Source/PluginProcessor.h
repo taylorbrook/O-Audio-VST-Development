@@ -145,6 +145,14 @@ private:
     juce::AudioProcessorValueTreeState parameters;
     BowedMPESynthesiser synthesiser;
 
+    // v1.10.4 — samplesPerBlock from the last prepareToPlay. processBlock
+    // renders in chunks no longer than this: each voice's Oversampling and
+    // voiceBuffer are sized to it, and juce::dsp::Oversampling only jasserts
+    // on a longer block (Release = heap overrun). 0 = not prepared.
+    int preparedBlockSize = 0;
+    void renderChunk (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi,
+                      int startSample, int numSamples);
+
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;
 

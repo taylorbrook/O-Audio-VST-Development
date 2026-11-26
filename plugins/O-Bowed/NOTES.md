@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.10.0
+- **Version:** 1.10.4
 - **Type:** Synth (Physical Model Bowed String)
 
 ## Lifecycle Timeline
@@ -68,6 +68,9 @@
   canvases got AA inks, the floor and the face too. measure-ui `--contrast`: 49/140 → 0/140 below
   AA per language. The real-ground probe min went 1.43 → 4.51. check-ui-labels 172 PASS. Knob
   interaction JS untouched (R7 still open). No DSP/param/state change.
+- **2026-11-25 (v1.10.4):** `processBlock` renders oversized host blocks in prepared-size chunks (the
+  2x oversampler + voiceBuffer overran past `samplesPerBlock`; O-Contrabass 1.12.3 port). Render harness
+  `--oversize-block` gate: 1x1024 == 4x256 bit-exact, live control; v1.10.3 segfaults.
 
 ## Known Issues
 

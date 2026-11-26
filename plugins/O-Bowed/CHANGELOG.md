@@ -2,6 +2,19 @@
 
 All notable changes to O-Bowed will be documented in this file.
 
+## [1.10.4] - 2026-11-25
+
+Real-time safety: oversized host blocks. No parameter, preset, state or UI change; blocks within the prepared size render exactly as before.
+
+### Fixed
+
+- **Crash on host blocks larger than the prepared size.** Each voice's 2x oversampler and its mono `voiceBuffer` are sized to `prepareToPlay`'s `samplesPerBlock`, and the MPE synthesiser splits a block only at MIDI events — so a host block longer than that (offline bounce, some hosts' first block) ran past the oversampler's stage buffers (a `jassert` in Debug, a heap overrun in Release). `processBlock` now renders in chunks no longer than the prepared block: synthesiser, body / sympathetic / DC / width / output gain / clip on a non-allocating view of each chunk. MIDI is passed whole — `MPESynthesiserBase::renderNextBlock` dispatches only the events inside the rendered range. Port of the O-Contrabass 1.12.3 fix.
+
+### Testing
+
+- Render harness `--oversize-block` gate (new): prepared at 256, 1x1024 host blocks == 4x256 bit-exact, peak 0.144, all finite; control (prepared and fed at 1024) differs by 2.2e-3, so the comparison sees block structure. The v1.10.3 source exits 139 (segfault) on the same gate.
+- Canonical render bit-identical before and after the fix (sha256 `b7b1740f…`). The checked-in `golden/canonical-preset.wav.sha256` predates v1.10.1's −6 dB output default and was already stale; left unchanged.
+
 ## [1.10.3] - 2026-10-26
 
 Locale-independent visualization data (ui-hardening-phase0). No DSP, parameter, preset or state change; no visual change.

@@ -125,6 +125,9 @@ struct Args
     juce::String kbmPath;
     bool kbmRoundtrip         = false;
     juce::String saveKbmPath;
+
+    // v1.10.4 --oversize-block gate (no value; see main()).
+    bool oversizeBlockMode    = false;
 };
 
 // Mirrors the editor's applyGeneratedScale native function exactly.
@@ -150,6 +153,7 @@ bool parseArgs (int argc, char** argv, Args& args)
     for (int i = 1; i < argc; ++i)
     {
         juce::String key (argv[i]);
+        if (key == "--oversize-block") { args.oversizeBlockMode = true; continue; }
         if (i + 1 >= argc)
         {
             std::fprintf (stderr, "Missing value for %s\n", argv[i]);
@@ -196,6 +200,98 @@ int main (int argc, char** argv)
     Args args;
     if (! parseArgs (argc, argv, args))
         return 2;
+
+    // ─── v1.10.4 — --oversize-block gate (O-Contrabass 1.12.3 port) ─────────
+    // A host block longer than prepareToPlay's samplesPerBlock used to reach the
+    // voices whole and overrun the 2x Oversampling stage buffers + voiceBuffer.
+    // Fresh instances, both prepared at P = 256:
+    //   A: host blocks of 4P (1024), one processBlock call each.
+    //   B: the SAME timeline as 4 x P calls.
+    // With the chunk loop A's internal call sequence IS B's, so A == B bit-exact.
+    // MIDI lands mid-chunk (note-on @ 300, note-off @ H*90+700, 2nd note-on
+    // @ H*100+500) so chunk-scoped MPE dispatch is exercised.
+    // Control: C = prepared at 4P, fed 1 x 4P, must DIFFER from B. The output
+    // level moves after prepare, and its smoother ramps once per block, so block
+    // size is audible — otherwise the control would be vacuous.
+    // Humanize stays at its default (off): its RNG is seeded randomly.
+    // Writes no WAV/JSON; goldens untouched.
+    if (args.oversizeBlockMode)
+    {
+        constexpr double sr    = 44100.0;
+        constexpr int    P     = 256;
+        constexpr int    H     = 4 * P;
+        constexpr int    nHost = 160;                                     // ~3.7 s
+        const int        total = H * nHost;
+
+        auto render = [&] (int prepareSize, int callSize) -> std::vector<float>
+        {
+            OBowedAudioProcessor proc;
+            proc.setPlayConfigDetails (0, 2, sr, prepareSize);
+            if (auto* p = proc.getAPVTS().getParameter ("sympatheticAmount"))
+                p->setValueNotifyingHost (0.8f);
+            proc.prepareToPlay (sr, prepareSize);
+            // Output level moved AFTER prepare: the ~20 ms smoother is applied as
+            // one linear ramp per processed block, so a 1024 block reaches the
+            // target later than 4 x 256 — this is what makes control C live.
+            if (auto* p = proc.getAPVTS().getParameter ("outputLevel"))
+                p->setValueNotifyingHost (0.95f);
+
+            std::vector<float> out ((size_t) total * 2, 0.0f);
+            juce::AudioBuffer<float> buf (2, callSize);
+
+            struct Ev { int pos; juce::MidiMessage msg; };
+            const Ev events[] = {
+                { 300,           juce::MidiMessage::noteOn  (1, 57, (juce::uint8) 100) },
+                { H * 90 + 700,  juce::MidiMessage::noteOff (1, 57)                   },
+                { H * 100 + 500, juce::MidiMessage::noteOn  (1, 64, (juce::uint8) 90) },
+            };
+
+            for (int cursor = 0; cursor < total; cursor += callSize)
+            {
+                const int n = std::min (callSize, total - cursor);
+                buf.setSize (2, n, false, false, true);
+                buf.clear();
+                juce::MidiBuffer midi;
+                for (const auto& e : events)
+                    if (e.pos >= cursor && e.pos < cursor + n)
+                        midi.addEvent (e.msg, e.pos - cursor);
+                proc.processBlock (buf, midi);
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < n; ++i)
+                        out[(size_t) (cursor + i) * 2 + (size_t) ch] = buf.getSample (ch, i);
+            }
+            return out;
+        };
+
+        const auto a = render (P, H);   // oversized host blocks
+        const auto b = render (P, P);   // reference: prepared-size calls
+        const auto c = render (H, H);   // control: different block structure
+
+        auto maxDiff = [] (const std::vector<float>& x, const std::vector<float>& y)
+        {
+            double m = 0.0;
+            for (size_t i = 0; i < x.size(); ++i)
+                m = std::max (m, (double) std::abs (x[i] - y[i]));
+            return m;
+        };
+        double peak = 0.0; bool finite = true;
+        for (float v : a) { if (! std::isfinite (v)) finite = false; peak = std::max (peak, (double) std::abs (v)); }
+
+        const double dAB      = maxDiff (a, b);
+        const double dBC      = maxDiff (b, c);
+        const bool   live     = peak > 1.0e-3;
+        const bool   exact    = (dAB == 0.0);
+        const bool   ctrlSees = (dBC > 0.0);
+        const bool   pass     = finite && live && exact && ctrlSees;
+
+        std::printf ("OVERSIZE-BLOCK gate (prepare %d, host block %d, %d host blocks)\n", P, H, nHost);
+        std::printf ("  finite               : %s\n", finite ? "yes" : "NO");
+        std::printf ("  peak (A)             : %.6f\n", peak);
+        std::printf ("  max|A-B| 1x%d vs 4x%d: %.3e  (%s)\n", H, P, dAB, exact ? "bit-exact" : "MISMATCH");
+        std::printf ("  max|B-C| control     : %.3e  (%s)\n", dBC, ctrlSees ? "differs, comparison live" : "IDENTICAL - control vacuous");
+        std::printf ("  OVERSIZE-BLOCK: %s\n", pass ? "PASS" : "FAIL");
+        return pass ? 0 : 1;
+    }
 
     const double sampleRate = args.sampleRate;
     constexpr int    blockSize  = 512;
