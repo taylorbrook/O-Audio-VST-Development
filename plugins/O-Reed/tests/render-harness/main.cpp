@@ -24,6 +24,11 @@
     CLI:
       O-Reed-render-test --oversize-block     exit 0 = PASS, 1 = FAIL
       O-Reed-render-test --render <prepare> <call> <out.f32>   (child mode)
+      O-Reed-render-test --alloc              v1.7.3: heap allocations inside
+                                              processBlock across note-on,
+                                              steady play and 2x<->4x switches
+                                              must be 0; latency must follow
+                                              the Oversampling parameter.
 
     Each render runs in its OWN child process: ReedWindVoice's turbulence RNG
     is a function-static juce::Random(42) shared by every voice and instance in
@@ -38,7 +43,8 @@
       C: control — prepared at 4P, fed 4P blocks.
     With the chunk loop A's internal call sequence IS B's, so A == B bit-exact.
     MIDI lands mid-chunk so chunk-scoped MPE dispatch is exercised. C must
-    DIFFER from B (per-block parameter reads make block structure audible),
+    DIFFER from B (two note-ons 10 samples apart straddle a P boundary: MPE's
+    32-sample minimum sub-block snaps the second only inside one H call),
     otherwise the A == B comparison would be vacuous. B is rendered twice to
     prove the renders are deterministic. Negative control: the v1.7.1 source
     crashes child A.
@@ -54,18 +60,58 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include <cstdlib>
+#include <execinfo.h>
+#include <pthread.h>
+
+// --alloc gate: libmalloc's malloc_logger hook (O-Bells v4.7.0 recipe). It sees
+// malloc / calloc / realloc from any caller — juce::HeapBlock included, which an
+// operator-new counter cannot see.
+extern "C"
+{
+    typedef void (malloc_logger_t) (uint32_t type, uintptr_t arg1, uintptr_t arg2, uintptr_t arg3,
+                                    uintptr_t result, uint32_t numHotFramesToSkip);
+    extern malloc_logger_t* malloc_logger;
+}
+
+// volatile: clang treats malloc() as a builtin that cannot touch globals and
+// would fold "armed = true; malloc(); armed = false" away.
+static volatile bool gAllocArmed = false;
+static volatile long gAllocCount = 0;
+static volatile bool gTraced     = false;
+static bool          gTraceAll   = false;   // --alloc --trace-all: every site
+static pthread_t     gAudioThread;
+
+static void countAllocation (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
+{
+    // Process-wide hook; JUCE's TimerThread mallocs whenever it likes, so count
+    // only the thread that calls processBlock.
+    if (gAllocArmed && (type & 2u) != 0 && pthread_equal (pthread_self(), gAudioThread))
+    {
+        gAllocCount = gAllocCount + 1;
+        if (! gTraced || gTraceAll)
+        {
+            gTraced = true;   // first one: say where it came from (backtrace_symbols_fd does not malloc)
+            void* frames[32];
+            backtrace_symbols_fd (frames, backtrace (frames, 32), 2);
+        }
+    }
+}
 
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
 
     bool oversize = false;
+    bool allocMode = false;
     int  childPrepare = 0, childCall = 0;
     juce::String childOut;
     for (int i = 1; i < argc; ++i)
     {
         if (std::strcmp (argv[i], "--oversize-block") == 0)
             oversize = true;
+        else if (std::strcmp (argv[i], "--alloc") == 0)
+            allocMode = true;
         else if (std::strcmp (argv[i], "--render") == 0 && i + 3 < argc)
         {
             childPrepare = std::atoi (argv[i + 1]);
@@ -75,10 +121,103 @@ int main (int argc, char** argv)
         }
     }
 
-    if (! oversize && childOut.isEmpty())
+    if (! oversize && ! allocMode && childOut.isEmpty())
     {
-        std::fprintf (stderr, "usage: O-Reed-render-test --oversize-block\n");
+        std::fprintf (stderr, "usage: O-Reed-render-test --oversize-block | --alloc\n");
         return 2;
+    }
+
+    if (allocMode)
+    {
+        gAudioThread = pthread_self();
+        malloc_logger = countAllocation;
+        gAllocArmed = true;
+        void* volatile probe = std::malloc (64);
+        gAllocArmed = false;
+        std::free (probe);
+        if (gAllocCount != 1)
+        {
+            std::printf ("ALLOC: FAIL - malloc hook not live (deliberate malloc counted %ld)\n", (long) gAllocCount);
+            return 1;
+        }
+        gAllocCount = 0;
+        gTraced = false;
+        for (int i = 1; i < argc; ++i)
+            if (std::strcmp (argv[i], "--trace-all") == 0) gTraceAll = true;
+
+        constexpr double asr = 44100.0;
+        constexpr int    bs  = 256;
+        OReedAudioProcessor proc;
+        proc.setPlayConfigDetails (0, 2, asr, bs);
+        proc.prepareToPlay (asr, bs);
+        juce::AudioBuffer<float> buf (2, bs);
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::noteOn (1, 57, (juce::uint8) 100), 10);
+        midi.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 100), 120);
+
+        auto* os = proc.getAPVTS().getParameter ("oversampling");
+        auto runBlocks = [&] (int n, juce::MidiBuffer* first) -> long
+        {
+            const long before = gAllocCount;
+            for (int b = 0; b < n; ++b)
+            {
+                buf.clear();
+                juce::MidiBuffer scratch;                 // built outside the armed window
+                scratch.ensureSize (256);
+                if (b == 0 && first != nullptr) scratch = *first;
+                gAllocArmed = true;
+                proc.processBlock (buf, scratch);
+                gAllocArmed = false;
+            }
+            return gAllocCount - before;
+        };
+        auto pumpMessages = [&]
+        {
+            // The latency flush is a message-thread timer; no loop runs here
+            // and this thread IS the message thread, so flush synchronously.
+            proc.flushPendingLatency();
+        };
+
+        // Unarmed warm-up block (first-block one-shots are not the finding).
+        { juce::MidiBuffer w; buf.clear(); proc.processBlock (buf, w); }
+
+        // juce::MPEInstrument's private notes Array grows the first time the
+        // held-note count passes its capacity (stock JUCE, amortised, not
+        // reachable from the plugin). Note-on blocks are reported, not gated.
+        const int lat2a = proc.getLatencySamples();
+        const long aNote   = runBlocks (1,  &midi);
+        const long aSteady = runBlocks (100, nullptr);
+        os->setValueNotifyingHost (os->convertTo0to1 (1.0f));   // 4x
+        const long aTo4    = runBlocks (100, nullptr);
+        pumpMessages();
+        const int lat4 = proc.getLatencySamples();
+        os->setValueNotifyingHost (os->convertTo0to1 (0.0f));   // 2x
+        const long aTo2    = runBlocks (100, nullptr);
+        pumpMessages();
+        const int lat2b = proc.getLatencySamples();
+
+        // Re-prepare while at 4x: latency must be the 4x value straight away.
+        os->setValueNotifyingHost (os->convertTo0to1 (1.0f));
+        proc.prepareToPlay (asr, bs);
+        const int lat4prep = proc.getLatencySamples();
+        { juce::MidiBuffer w; buf.clear(); proc.processBlock (buf, w); }   // warm-up
+        const long aPrep4N = runBlocks (1, &midi);
+        const long aPrep4  = runBlocks (100, nullptr);
+
+        const long total = aSteady + aTo4 + aTo2 + aPrep4;
+        const bool allocOk = (total == 0);
+        const bool latOk   = lat4 > lat2a && lat2b == lat2a && lat4prep == lat4;
+        std::printf ("ALLOC gate (prepare %d, 2 voices)\n", bs);
+        std::printf ("  note-on block        : %ld allocs  (MPEInstrument growth - reported, not gated)\n", aNote);
+        std::printf ("  steady 2x x100       : %ld allocs\n", aSteady);
+        std::printf ("  switch to 4x, x100   : %ld allocs\n", aTo4);
+        std::printf ("  switch to 2x, x100   : %ld allocs\n", aTo2);
+        std::printf ("  prepared-4x note-on  : %ld allocs  (reported, not gated)\n", aPrep4N);
+        std::printf ("  prepared at 4x, x100 : %ld allocs\n", aPrep4);
+        std::printf ("  latency 2x / 4x / 2x / prepared-4x: %d / %d / %d / %d  (%s)\n",
+                     lat2a, lat4, lat2b, lat4prep, latOk ? "follows param" : "WRONG");
+        std::printf ("  ALLOC: %s\n", (allocOk && latOk) ? "PASS" : "FAIL");
+        return (allocOk && latOk) ? 0 : 1;
     }
 
     constexpr double sr    = 44100.0;
@@ -100,7 +239,13 @@ int main (int argc, char** argv)
         const Ev events[] = {
             { 300,           juce::MidiMessage::noteOn  (1, 57, (juce::uint8) 100) },
             { H * 90 + 700,  juce::MidiMessage::noteOff (1, 57)                   },
-            { H * 100 + 500, juce::MidiMessage::noteOn  (1, 64, (juce::uint8) 90) },
+            // A pair 10 samples apart straddling a P boundary (not an H one).
+            // MPESynthesiserBase snaps an event < 32 samples after the previous
+            // event IN THE SAME CALL: in one H-sized call the 2nd is handled 10
+            // samples early; in P-sized calls (A's chunks and B alike) the pair
+            // is split and both land exactly — so C differs, A == B.
+            { H * 100 + P - 6, juce::MidiMessage::noteOn  (1, 64, (juce::uint8) 90) },
+            { H * 100 + P + 4, juce::MidiMessage::noteOn  (1, 67, (juce::uint8) 90) },
         };
 
         for (int cursor = 0; cursor < total; cursor += callSize)

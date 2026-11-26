@@ -54,8 +54,8 @@ target_compile_definitions(O-Reed-render-test PRIVATE
     JucePlugin_Manufacturer="Ouaricon"
     JucePlugin_ManufacturerCode=0x4f756172
     JucePlugin_PluginCode=0x4f526564
-    JucePlugin_VersionString="1.7.2"
-    JucePlugin_VersionCode=0x10702
+    JucePlugin_VersionString="1.7.3"
+    JucePlugin_VersionCode=0x10703
     JucePlugin_IsSynth=1
     JucePlugin_WantsMidiInput=1
     JucePlugin_ProducesMidiOutput=0

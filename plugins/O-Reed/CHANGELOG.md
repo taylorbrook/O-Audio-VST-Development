@@ -1,5 +1,24 @@
 # O-Reed Changelog
 
+## [1.7.3] - 2026-11-25
+
+Real-time safety and latency reporting. No parameter, preset, state or UI change.
+
+### Fixed
+
+- **Heap allocations on the audio thread every block.** `BoreWaveguide::updateParams` (run per voice, per block, and at each note start) copy-assigned three `IIR::Coefficients` temporaries, about 6 allocations per block with 2 voices. The bell, radiation and viscothermal coefficients are now assigned through `std::array`, which normalises in place in the filter's existing storage. The arithmetic is unchanged. The 2x/4x switch's `prepare()` calls were measured and do not allocate; this was the only source.
+- **Latency at 4x was reported as the 2x figure.** `prepareToPlay` now reports the latency of the oversampler the `oversampling` parameter selects (44.1 kHz: 4 samples at 2x, 5 at 4x). A switch during playback is noticed in `processBlock`, stored in an atomic, and reported by a 100 ms message-thread timer. `setLatencySamples` is never called from the audio thread, and no message is posted (`triggerAsyncUpdate` mallocs in `MessageQueue::post`).
+- **Shared turbulence RNG.** The breath turbulence came from a function-`static juce::Random(42)` shared by every voice of every instance. That was a data race between instances on different threads, and renders were not reproducible within one process. Each voice now owns its generator, seeded `42 + voice index` and re-seeded in `prepareToPlay`.
+
+### Sound
+
+- A single voice is bit-identical to v1.7.2: voice 0 keeps seed 42. With two or more voices sounding, the extra voices now draw their own turbulence instead of interleaving one stream, a difference of 8.3e-4 peak in the harness timeline. This is the startup-seeding noise at 2% of breath pressure.
+
+### Testing
+
+- New `O-Reed-render-test --alloc` gate. It uses libmalloc's `malloc_logger` hook (sees `HeapBlock` too), checked live by a liveness probe and scoped to the audio thread. Results: steady 2x, switch to 4x, switch back, and re-prepared at 4x, 100 blocks each, all **0 allocations**. Latency 4 / 5 / 4 / 5 follows the parameter. On v1.7.2 the same gate counts 600 allocations over 100 steady blocks and latency stays 4 / 4 / 4 / 4. Note-on blocks are reported but not gated: one allocation when the held-note count first passes the capacity of JUCE `MPEInstrument`'s private notes array (stock JUCE, amortised).
+- `--oversize-block`: the control in v1.7.2 was only live because of the shared RNG; with per-voice RNGs the block structure is inaudible at defaults. The control now uses a pair of note-ons 10 samples apart straddling a 256 boundary: MPE's 32-sample minimum sub-block snaps the second only inside a single 1024 call (control differs by 3.1e-3). 1x1024 == 4x256 bit-exact; deterministic.
+
 ## [1.7.2] - 2026-11-25
 
 Real-time safety: oversized host blocks. No parameter, preset, state or UI change. Blocks within the prepared size render exactly as before.

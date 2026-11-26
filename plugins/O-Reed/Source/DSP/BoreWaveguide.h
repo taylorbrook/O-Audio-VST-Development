@@ -32,6 +32,7 @@
 
 #pragma once
 #include <juce_dsp/juce_dsp.h>
+#include <array>
 #include <cmath>
 #include <algorithm>
 
@@ -216,12 +217,15 @@ public:
         float t = std::tan(pi * sustainedBellCutoff / sr);
         float a = (1.0f - t) / (1.0f + t);
         bellAllpassA = a;
-        *bellFilter.coefficients = juce::dsp::IIR::Coefficients<float>(a, 1.0f, 1.0f, a);
+        // v1.7.3: assign through std::array — normalised in place in the existing
+        // storage. Copy-assigning a Coefficients temporary heap-allocated three
+        // times per voice per block on the audio thread. Same arithmetic.
+        *bellFilter.coefficients = std::array<float, 4> { a, 1.0f, 1.0f, a };
 
         // --- Radiation output filter (first-order highpass at bell cutoff) ---
         float radiationCutoff = juce::jlimit(20.0f, sr * 0.45f, sustainedBellCutoff);
-        *radiationFilter.coefficients = juce::dsp::IIR::Coefficients<float>(
-            juce::dsp::IIR::ArrayCoefficients<float>::makeFirstOrderHighPass(static_cast<double>(sr), radiationCutoff));
+        *radiationFilter.coefficients =
+            juce::dsp::IIR::ArrayCoefficients<float>::makeFirstOrderHighPass(static_cast<double>(sr), radiationCutoff);
 
         // --- Viscothermal loss filter (one-pole lowpass) ---
         float boreDiameterMm = 4.0f + boreDiameter * 36.0f;
@@ -233,7 +237,7 @@ public:
 
         // Infinite sustain: viscothermal gain approaches 1.0 (lossless)
         float g = 0.995f + infiniteSustain * 0.005f;
-        *viscFilter.coefficients = juce::dsp::IIR::Coefficients<float>(g * (1.0f - p), 0.0f, 1.0f, -p);
+        *viscFilter.coefficients = std::array<float, 4> { g * (1.0f - p), 0.0f, 1.0f, -p };
 
         feedbackGain = 1.0f;
     }

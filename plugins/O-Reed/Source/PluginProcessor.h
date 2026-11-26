@@ -38,7 +38,8 @@
 #include "OuariconPresetManager.h"
 #include "NoteExpression.h"  // modules/tuning/note-expression (via ouaricon_add_module)
 
-class OReedAudioProcessor : public juce::AudioProcessor
+class OReedAudioProcessor : public juce::AudioProcessor,
+                            private juce::Timer   // v1.7.3: message-thread latency flush
 {
 public:
     OReedAudioProcessor();
@@ -70,6 +71,10 @@ public:
 
     // Public access to APVTS for editor
     juce::AudioProcessorValueTreeState& getAPVTS() { return parameters; }
+
+    /** v1.7.3: message thread only — reports a latency change processBlock
+        recorded after a 2x/4x switch. Called by the timer; public for the harness. */
+    void flushPendingLatency();
 
     // Public access to tuning engine
     TuningEngine* getTuningEngine() { return &tuningEngine; }
@@ -117,6 +122,15 @@ private:
     // and voiceBuffer are sized to it, and juce::dsp::Oversampling only
     // jasserts on a longer block (Release = heap overrun). 0 = not prepared.
     int preparedBlockSize = 0;
+
+    // v1.7.3 — host latency follows the Oversampling parameter (2x vs 4x).
+    // processBlock stores the new figure in an atomic; a message-thread timer
+    // reports it. No audio-thread setLatencySamples() and no message post
+    // (triggerAsyncUpdate mallocs in MessageQueue::post).
+    int  latencyFor(int osChoice) const;
+    void timerCallback() override { flushPendingLatency(); }
+    int reportedOsChoice = -1;                      // audio thread (and prepareToPlay)
+    std::atomic<int> pendingLatencySamples { 0 };
 
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;

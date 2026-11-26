@@ -371,10 +371,13 @@ OReedAudioProcessor::OReedAudioProcessor()
     synthesiser.enableLegacyMode(2, juce::Range<int>(1, 17));
 
     initializeFactoryPresets();
+
+    startTimer(100);   // v1.7.3: latency flush after a 2x/4x switch
 }
 
 OReedAudioProcessor::~OReedAudioProcessor()
 {
+    stopTimer();
 }
 
 //==============================================================================
@@ -390,9 +393,26 @@ void OReedAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
             reedVoice->prepare(sampleRate, samplesPerBlock);
     }
 
-    // Report oversampling latency to host (based on default 2x)
+    // Report the latency of the oversampler the parameter selects (v1.7.3: was
+    // always the 2x figure). prepareToPlay runs on the message thread.
+    reportedOsChoice = static_cast<int>(parameters.getRawParameterValue("oversampling")->load());
+    const int latency = latencyFor(reportedOsChoice);
+    pendingLatencySamples.store(latency, std::memory_order_relaxed);
+    setLatencySamples(latency);
+}
+
+int OReedAudioProcessor::latencyFor(int osChoice) const
+{
     if (auto* voice = dynamic_cast<ReedWindVoice*>(synthesiser.getVoice(0)))
-        setLatencySamples(static_cast<int>(std::ceil(voice->getOversamplingLatency())));
+        return static_cast<int>(std::ceil(voice->getOversamplingLatency(osChoice)));
+    return 0;
+}
+
+void OReedAudioProcessor::flushPendingLatency()
+{
+    const int pending = pendingLatencySamples.load(std::memory_order_relaxed);
+    if (pending != getLatencySamples())
+        setLatencySamples(pending);
 }
 
 void OReedAudioProcessor::releaseResources()
@@ -417,6 +437,14 @@ void OReedAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
         case 0:  tuningEngine.setMode(TuningEngine::Mode::Scala); break;
         case 1:  tuningEngine.setMode(TuningEngine::Mode::MTSESP); break;
         default: tuningEngine.setMode(TuningEngine::Mode::TwelveTET); break;
+    }
+
+    // v1.7.3 — Oversampling switched: report the new latency (message thread).
+    const int osChoice = static_cast<int>(parameters.getRawParameterValue("oversampling")->load());
+    if (osChoice != reportedOsChoice)
+    {
+        reportedOsChoice = osChoice;
+        pendingLatencySamples.store(latencyFor(osChoice), std::memory_order_relaxed);
     }
 
     // v1.7.2 — render in chunks no longer than the prepared block (O-Contrabass

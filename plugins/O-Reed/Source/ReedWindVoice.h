@@ -70,7 +70,12 @@ public:
         pendingTuningSource = source;
     }
 
-    float getOversamplingLatency() const noexcept { return oversampling2x.getLatencyInSamples(); }
+    // v1.7.3: latency of the oversampler the given `oversampling` choice selects
+    // (0 = 2x, 1 = 4x). Was always the 2x figure, so 4x under-reported.
+    float getOversamplingLatency(int osChoice) const noexcept
+    {
+        return (osChoice == 1 ? oversampling4x : oversampling2x).getLatencyInSamples();
+    }
 
 private:
     // Tuning-aware frequency helper
@@ -95,6 +100,13 @@ private:
     BoreWaveguide bore2;       // Phase 3.4: second parallel bore for dual bore mode
     BreathEnvelope breathEnv;
     BreathNoise breathNoise;
+
+    // v1.7.3 — per-voice turbulence RNG. Was a function-static juce::Random(42)
+    // in renderNextBlock: one stream shared by every voice of every instance
+    // (data race across instances, renders not reproducible). Seeded per voice
+    // index and re-seeded in prepare().
+    juce::Random turbRng;
+    juce::int64 turbSeed = 42;
     MouthpieceChamber chamber;
 
     // Previous bore output for feedback loop

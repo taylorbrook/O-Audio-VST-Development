@@ -32,7 +32,9 @@
 #include "TuningEngine.h"
 
 ReedWindVoice::ReedWindVoice(int index)
-    : breathNoise(index)
+    : breathNoise(index),
+      turbRng(42 + index),
+      turbSeed(42 + index)
 {
 }
 
@@ -118,6 +120,8 @@ void ReedWindVoice::prepare(double sampleRate, int maxBlockSize)
     // Allocate mono voice buffer at native block size
     voiceBuffer.setSize(1, maxBlockSize);
     voiceBuffer.clear();
+
+    turbRng.setSeed(turbSeed);
 
     prevBoreMinus = 0.0f;
     prevBore2Minus = 0.0f;
@@ -501,8 +505,7 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
         //    Turbulence seeds bore resonance even when reed is closed
         float noisePressure = breathNoise.processSample(airNoise_eff, prevUReed, Z_c, p_mouth_raw);
         // Breath-proportional turbulence (2%): seeds self-oscillation startup
-        static juce::Random _turbRng(42);
-        float turbNoise = (_turbRng.nextFloat() * 2.0f - 1.0f) * p_mouth_raw * 0.02f;
+        float turbNoise = (turbRng.nextFloat() * 2.0f - 1.0f) * p_mouth_raw * 0.02f;
         float p_mouth = p_mouth_raw + noisePressure + turbNoise;
 
         // Subtone: reduce mouth pressure
