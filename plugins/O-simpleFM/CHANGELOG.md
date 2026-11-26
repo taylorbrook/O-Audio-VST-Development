@@ -3,6 +3,28 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.6.2] - 2026-11-26
+
+### Fixed
+
+- **Voice stealing no longer allocates memory on the audio thread.** With all 16
+  voices sounding, every new note made JUCE 8.0.15's stock
+  `Synthesiser::findVoiceToSteal` call `usableVoicesToStealArray.clear()`, which
+  frees the array's storage, so the `add()` calls after it allocated on every
+  steal. That risks dropouts on dense playing. The synth is now an
+  `FMSynthesiser`, a port of O-simpleWavetable's `WtSynthesiser`. It applies
+  the same JUCE policy (same preference order, same protection for the lowest
+  and highest notes, oldest first) over a fixed stack array. Voice choice and
+  sound are unchanged, and sessions and presets are unaffected.
+- Testing: new `tests/rt-gate` passed 34/34 over 4 stimuli (rising steals,
+  steals with released voices, repeated pitches, sustain pedal). The port made
+  0 allocations over 192 steals; stock `juce::Synthesiser` made 384. It picked
+  the same voice as stock on 192/192 steals. Audio was bit-identical to stock.
+  The whole processor `processBlock` (2x oversampler included) made 0
+  allocations during steals. A negative control (wrong steal policy) fails both
+  pick and audio. The render-harness passed 8/8. pluginval strictness 10 and
+  auval PASS.
+
 ## [1.6.1] - 2026-10-27
 
 ui-hardening-phase0 (B4). Editor-only, Windows-only. No DSP, parameter, preset or state change; macOS unchanged.

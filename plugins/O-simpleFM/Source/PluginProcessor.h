@@ -36,6 +36,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "FMVoice.h"
+#include "FMSynthesiser.h"   // alloc-free findVoiceToSteal (v1.6.2)
 #include "FmVizAnalyzer.h"
 #include "OuariconPresetManager.h"   // suite preset-manager module (added Stage 4)
 
@@ -177,7 +178,7 @@ private:
     // DSP (Stage 2)
     static constexpr int kNumVoices = 16;
 
-    juce::Synthesiser synth;
+    FMSynthesiser synth;   // alloc-free findVoiceToSteal (see FMSynthesiser.h)
     void pushParamsToVoices();
 
     // On-screen-keyboard MIDI: thread-safe queue drained into processBlock.
