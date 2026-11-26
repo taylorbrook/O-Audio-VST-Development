@@ -37,6 +37,7 @@ BodyResonance::BodyResonance()
 void BodyResonance::prepare(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
+    preparedBlockSize = juce::jmax(1, samplesPerBlock);
 
     // Generate synthetic IR at current sample rate
     generateSyntheticIR();
@@ -70,9 +71,11 @@ void BodyResonance::prepare(double sampleRate, int samplesPerBlock)
 
     // WR-10: delay the dry path to match the convolution's reported latency so dry + wet
     // stay phase-aligned (otherwise partial mixes comb-filter). The default-constructed
-    // juce::dsp::Convolution runs the zero-latency algorithm, so getLatency() is 0 today
-    // and this is a no-op — but it keeps the mix correct if the engine ever reports latency.
-    dryWetMixer.setWetLatency(static_cast<float>(convolution.getLatency()));
+    // juce::dsp::Convolution runs the zero-latency algorithm, so getLatency() is 0 today.
+    // v1.16.4: the mixer is now constructed with capacity, so a non-zero latency is honoured.
+    const int latency = convolution.getLatency();
+    jassert(latency <= kMaxWetLatencySamples);
+    dryWetMixer.setWetLatency(static_cast<float>(juce::jmin(latency, kMaxWetLatencySamples)));
 }
 
 void BodyResonance::reset()
@@ -83,16 +86,26 @@ void BodyResonance::reset()
 
 void BodyResonance::process(juce::AudioBuffer<float>& buffer)
 {
-    // Push dry signal
-    juce::dsp::AudioBlock<float> block(buffer);
-    dryWetMixer.pushDrySamples(block);
+    juce::dsp::AudioBlock<float> whole(buffer);
+    const auto total = whole.getNumSamples();
+    const auto chunkMax = static_cast<size_t>(juce::jmax(1, preparedBlockSize));
 
-    // Process through convolution
-    juce::dsp::ProcessContextReplacing<float> context(block);
-    convolution.process(context);
+    // v1.16.4: chunk to the prepared block. The mixer's dry FIFO is sized to it, so an
+    // oversized host block silently dropped the dry signal past that point.
+    for (size_t start = 0; start < total; start += chunkMax)
+    {
+        auto block = whole.getSubBlock(start, juce::jmin(chunkMax, total - start));
 
-    // Mix dry/wet
-    dryWetMixer.mixWetSamples(block);
+        // Push dry signal
+        dryWetMixer.pushDrySamples(block);
+
+        // Process through convolution
+        juce::dsp::ProcessContextReplacing<float> context(block);
+        convolution.process(context);
+
+        // Mix dry/wet
+        dryWetMixer.mixWetSamples(block);
+    }
 }
 
 void BodyResonance::setMix(float newMix)

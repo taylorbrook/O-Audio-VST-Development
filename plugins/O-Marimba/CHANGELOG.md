@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.16.4] - 2026-11-25
+
+Real-time safety pass. No parameter, preset or state change; the sound is unchanged (EQ output bit-identical, body resonance bit-identical at the default host block).
+
+### Fixed
+
+- **Voice steal no longer allocates on the audio thread.** JUCE 8.0.15's `Synthesiser::findVoiceToSteal` clears its scratch `Array` (which frees the storage) and then re-adds to it, so every steal past the 16th note called malloc. The synth is now `MarimbaSynthesiser` (`Source/MarimbaSynthesiser.h`): a line-for-line port of O-simpleWavetable's `WtSynthesiser.h`, the same steal policy over a fixed array.
+- **The Effects-tab EQ no longer allocates on the audio thread** (shared module `analog-eq-unit` 1.4.0 → 1.4.1). Each block used to build 16 parameter-ID strings (`prefix + "lf_freq"` …) and look each one up in a map, and every EQ move called `Coefficients::make*` (`new Coefficients`). Parameter pointers are now resolved once at construction. Coefficients are computed allocation-free (`IIR::ArrayCoefficients`) into the existing filter storage, using the same formulas as before. The biquad coefficients are also installed before the filters are prepared, so the first block no longer re-mallocs the filter state. Changes are still computed only when a band moves; this is a few trig calls with no allocation, so they stay on the audio thread rather than adding a cross-thread hand-off.
+- **Body resonance: the dry/wet latency compensation now takes effect, and oversized host blocks keep their dry signal.** `juce::dsp::DryWetMixer` was default-constructed (max wet latency 0), so `setWetLatency()` was a silent no-op. It is now built with a 1024-sample capacity. The convolution reports 0 latency today, and at 0 the mixer's delay line is an exact pass-through, so nothing is audible yet. Separately, the mixer's dry FIFO holds only the prepared block size, so a host block larger than announced lost its dry signal past that point. `BodyResonance::process()` now runs in prepared-size chunks.
+
+### Testing
+
+- New `O-Marimba-rt-gate` console target (`tests/rt-gate/`, built with `OUARICON_BUILD_TESTS=ON`; uses the libmalloc `malloc_logger` hook on the audio thread):
+  - `[steal]`: 24 notes over 16 voices.
+  - `[eq-alloc]`: all ten band parameters move every block for 200 blocks.
+  - `[eq-bits]`: 1.4.1 output is compared with the frozen 1.4.0 reference (`tests/rt-gate/reference/`).
+  - `[oversize]`: prepared at 256, one 2048-sample call must equal 8 × 256 calls.
+  - Negative controls: the stock `juce::Synthesiser` and the 1.4.0 EQ must allocate.
+
 ## [1.16.3] - 2026-10-26
 
 Windows WebView2 hardening (ui-hardening-phase0). No DSP, parameter, preset or state change; macOS behaviour and look unchanged.

@@ -24,7 +24,7 @@
     4-band analog-style parametric EQ with saturation
 
     Developer: Taylor Brook / Ouaricon Audio
-    Module Version: 1.0.0
+    Module Version: 1.4.1
 
   ==============================================================================
 */
@@ -167,6 +167,21 @@ public:
         : parameters(apvts)
         , paramPrefix(prefix)
     {
+        // v1.4.1: resolve every parameter atomic once. process() used to build 16
+        // prefix + "..." Strings (heap) and hash-look each one up on every block.
+        // The APVTS must already hold this unit's parameters (construct it after the APVTS).
+        auto get = [&](const char* id)
+        {
+            auto* p = parameters.getRawParameterValue(paramPrefix + id);
+            jassert(p != nullptr);  // parameter layout missing for this prefix
+            return p;
+        };
+        pLfFreq  = get("lf_freq");   pLfGain  = get("lf_gain");   pLfOn  = get("lf_on");
+        pLmfFreq = get("lmf_freq");  pLmfGain = get("lmf_gain");  pLmfQ  = get("lmf_q");  pLmfOn = get("lmf_on");
+        pHmfFreq = get("hmf_freq");  pHmfGain = get("hmf_gain");  pHmfQ  = get("hmf_q");  pHmfOn = get("hmf_on");
+        pHfFreq  = get("hf_freq");   pHfGain  = get("hf_gain");   pHfOn  = get("hf_on");
+        pOutputGain = get("output_gain");
+        pAnalog     = get("analog");
     }
 
     /**
@@ -177,6 +192,11 @@ public:
         spec.sampleRate = sampleRate;
         spec.maximumBlockSize = static_cast<juce::uint32>(samplesPerBlock);
         spec.numChannels = static_cast<juce::uint32>(numChannels);
+
+        // v1.4.1: install the 2nd-order coefficients BEFORE the filters are prepared.
+        // A default Coefficients is first order; swapping in a biquad after prepare()
+        // made each IIR::Filter::check() re-malloc its state on the first audio block.
+        updateAllCoefficients();
 
         // Prepare all DSP components
         lfFilter.prepare(spec);
@@ -192,7 +212,7 @@ public:
         // Initialize saturation: gentle warmth, gain-neutral
         saturation.functionToUse = [](float x) { return std::tanh(x * 0.5f) * 2.0f; };
 
-        // Initialize filter coefficients
+        // reset() cleared the change-detection cache; re-seed it (no-op on the coefficients).
         updateAllCoefficients();
     }
 
@@ -226,42 +246,42 @@ public:
     {
         juce::ScopedNoDenormals noDenormals;
 
-        // Read parameters (atomic, real-time safe)
-        float lfFreq = parameters.getRawParameterValue(paramPrefix + "lf_freq")->load();
-        float lfGain = parameters.getRawParameterValue(paramPrefix + "lf_gain")->load();
-        bool lfOn = parameters.getRawParameterValue(paramPrefix + "lf_on")->load() > 0.5f;
+        // Read parameters (cached atomics, no String / map lookup on the audio thread)
+        float lfFreq = pLfFreq->load();
+        float lfGain = pLfGain->load();
+        bool lfOn = pLfOn->load() > 0.5f;
 
-        float lmfFreq = parameters.getRawParameterValue(paramPrefix + "lmf_freq")->load();
-        float lmfGain = parameters.getRawParameterValue(paramPrefix + "lmf_gain")->load();
-        int lmfQChoice = static_cast<int>(parameters.getRawParameterValue(paramPrefix + "lmf_q")->load());
-        bool lmfOn = parameters.getRawParameterValue(paramPrefix + "lmf_on")->load() > 0.5f;
+        float lmfFreq = pLmfFreq->load();
+        float lmfGain = pLmfGain->load();
+        int lmfQChoice = static_cast<int>(pLmfQ->load());
+        bool lmfOn = pLmfOn->load() > 0.5f;
 
-        float hmfFreq = parameters.getRawParameterValue(paramPrefix + "hmf_freq")->load();
-        float hmfGain = parameters.getRawParameterValue(paramPrefix + "hmf_gain")->load();
-        int hmfQChoice = static_cast<int>(parameters.getRawParameterValue(paramPrefix + "hmf_q")->load());
-        bool hmfOn = parameters.getRawParameterValue(paramPrefix + "hmf_on")->load() > 0.5f;
+        float hmfFreq = pHmfFreq->load();
+        float hmfGain = pHmfGain->load();
+        int hmfQChoice = static_cast<int>(pHmfQ->load());
+        bool hmfOn = pHmfOn->load() > 0.5f;
 
-        float hfFreq = parameters.getRawParameterValue(paramPrefix + "hf_freq")->load();
-        float hfGain = parameters.getRawParameterValue(paramPrefix + "hf_gain")->load();
-        bool hfOn = parameters.getRawParameterValue(paramPrefix + "hf_on")->load() > 0.5f;
+        float hfFreq = pHfFreq->load();
+        float hfGain = pHfGain->load();
+        bool hfOn = pHfOn->load() > 0.5f;
 
-        float outputGainDB = parameters.getRawParameterValue(paramPrefix + "output_gain")->load();
-        bool analogOn = parameters.getRawParameterValue(paramPrefix + "analog")->load() > 0.5f;
+        float outputGainDB = pOutputGain->load();
+        bool analogOn = pAnalog->load() > 0.5f;
 
-        // Update filter coefficients if parameters changed
+        // Update filter coefficients if parameters changed. v1.4.1: ArrayCoefficients
+        // returns a std::array and Coefficients::operator=(std::array) normalises it into
+        // the existing (pre-sized) storage - no `new Coefficients` on the audio thread.
+        // Same formulas and normalisation as Coefficients::make*, so output is bit-identical.
         if (lfFreq != previousLfFreq || lfGain != previousLfGain)
         {
-            float gainFactor = std::pow(10.0f, lfGain / 20.0f);
-            *lfFilter.state = *IIRCoefficients::makeLowShelf(spec.sampleRate, lfFreq, 0.707f, gainFactor);
+            setLowShelf(lfFreq, lfGain);
             previousLfFreq = lfFreq;
             previousLfGain = lfGain;
         }
 
         if (lmfFreq != previousLmfFreq || lmfGain != previousLmfGain || lmfQChoice != previousLmfQ)
         {
-            float gainFactor = std::pow(10.0f, lmfGain / 20.0f);
-            float qValue = getQValueFromChoice(lmfQChoice);
-            *lmfFilter.state = *IIRCoefficients::makePeakFilter(spec.sampleRate, lmfFreq, qValue, gainFactor);
+            setPeak(*lmfFilter.state, lmfFreq, lmfGain, lmfQChoice);
             previousLmfFreq = lmfFreq;
             previousLmfGain = lmfGain;
             previousLmfQ = lmfQChoice;
@@ -269,9 +289,7 @@ public:
 
         if (hmfFreq != previousHmfFreq || hmfGain != previousHmfGain || hmfQChoice != previousHmfQ)
         {
-            float gainFactor = std::pow(10.0f, hmfGain / 20.0f);
-            float qValue = getQValueFromChoice(hmfQChoice);
-            *hmfFilter.state = *IIRCoefficients::makePeakFilter(spec.sampleRate, hmfFreq, qValue, gainFactor);
+            setPeak(*hmfFilter.state, hmfFreq, hmfGain, hmfQChoice);
             previousHmfFreq = hmfFreq;
             previousHmfGain = hmfGain;
             previousHmfQ = hmfQChoice;
@@ -279,8 +297,7 @@ public:
 
         if (hfFreq != previousHfFreq || hfGain != previousHfGain)
         {
-            float gainFactor = std::pow(10.0f, hfGain / 20.0f);
-            *hfFilter.state = *IIRCoefficients::makeHighShelf(spec.sampleRate, hfFreq, 0.707f, gainFactor);
+            setHighShelf(hfFreq, hfGain);
             previousHfFreq = hfFreq;
             previousHfGain = hfGain;
         }
@@ -354,11 +371,20 @@ private:
     juce::AudioProcessorValueTreeState& parameters;
     juce::String paramPrefix;
 
+    // v1.4.1: parameter atomics resolved once in the constructor
+    std::atomic<float>* pLfFreq = nullptr;  std::atomic<float>* pLfGain = nullptr;  std::atomic<float>* pLfOn = nullptr;
+    std::atomic<float>* pLmfFreq = nullptr; std::atomic<float>* pLmfGain = nullptr; std::atomic<float>* pLmfQ = nullptr; std::atomic<float>* pLmfOn = nullptr;
+    std::atomic<float>* pHmfFreq = nullptr; std::atomic<float>* pHmfGain = nullptr; std::atomic<float>* pHmfQ = nullptr; std::atomic<float>* pHmfOn = nullptr;
+    std::atomic<float>* pHfFreq = nullptr;  std::atomic<float>* pHfGain = nullptr;  std::atomic<float>* pHfOn = nullptr;
+    std::atomic<float>* pOutputGain = nullptr;
+    std::atomic<float>* pAnalog = nullptr;
+
     // DSP Components
     juce::dsp::ProcessSpec spec;
 
     using IIRFilter = juce::dsp::IIR::Filter<float>;
     using IIRCoefficients = juce::dsp::IIR::Coefficients<float>;
+    using IIRArrayCoeffs  = juce::dsp::IIR::ArrayCoefficients<float>;
 
     juce::dsp::ProcessorDuplicator<IIRFilter, IIRCoefficients> lfFilter;
     juce::dsp::ProcessorDuplicator<IIRFilter, IIRCoefficients> lmfFilter;
@@ -390,32 +416,43 @@ private:
         }
     }
 
+    // Allocation-free coefficient writers (in place into each band's shared state).
+    void setLowShelf(float freq, float gainDB)
+    {
+        *lfFilter.state = IIRArrayCoeffs::makeLowShelf(spec.sampleRate, freq, 0.707f,
+                                                       std::pow(10.0f, gainDB / 20.0f));
+    }
+
+    void setHighShelf(float freq, float gainDB)
+    {
+        *hfFilter.state = IIRArrayCoeffs::makeHighShelf(spec.sampleRate, freq, 0.707f,
+                                                        std::pow(10.0f, gainDB / 20.0f));
+    }
+
+    void setPeak(IIRCoefficients& c, float freq, float gainDB, int qChoice)
+    {
+        c = IIRArrayCoeffs::makePeakFilter(spec.sampleRate, freq, getQValueFromChoice(qChoice),
+                                           std::pow(10.0f, gainDB / 20.0f));
+    }
+
+    // Message thread (prepare): compute every band and seed change detection.
     void updateAllCoefficients()
     {
-        float lfFreq = parameters.getRawParameterValue(paramPrefix + "lf_freq")->load();
-        float lfGain = parameters.getRawParameterValue(paramPrefix + "lf_gain")->load();
-        float lmfFreq = parameters.getRawParameterValue(paramPrefix + "lmf_freq")->load();
-        float lmfGain = parameters.getRawParameterValue(paramPrefix + "lmf_gain")->load();
-        int lmfQChoice = static_cast<int>(parameters.getRawParameterValue(paramPrefix + "lmf_q")->load());
-        float hmfFreq = parameters.getRawParameterValue(paramPrefix + "hmf_freq")->load();
-        float hmfGain = parameters.getRawParameterValue(paramPrefix + "hmf_gain")->load();
-        int hmfQChoice = static_cast<int>(parameters.getRawParameterValue(paramPrefix + "hmf_q")->load());
-        float hfFreq = parameters.getRawParameterValue(paramPrefix + "hf_freq")->load();
-        float hfGain = parameters.getRawParameterValue(paramPrefix + "hf_gain")->load();
+        float lfFreq = pLfFreq->load();
+        float lfGain = pLfGain->load();
+        float lmfFreq = pLmfFreq->load();
+        float lmfGain = pLmfGain->load();
+        int lmfQChoice = static_cast<int>(pLmfQ->load());
+        float hmfFreq = pHmfFreq->load();
+        float hmfGain = pHmfGain->load();
+        int hmfQChoice = static_cast<int>(pHmfQ->load());
+        float hfFreq = pHfFreq->load();
+        float hfGain = pHfGain->load();
 
-        float lfGainFactor = std::pow(10.0f, lfGain / 20.0f);
-        *lfFilter.state = *IIRCoefficients::makeLowShelf(spec.sampleRate, lfFreq, 0.707f, lfGainFactor);
-
-        float lmfGainFactor = std::pow(10.0f, lmfGain / 20.0f);
-        float lmfQ = getQValueFromChoice(lmfQChoice);
-        *lmfFilter.state = *IIRCoefficients::makePeakFilter(spec.sampleRate, lmfFreq, lmfQ, lmfGainFactor);
-
-        float hmfGainFactor = std::pow(10.0f, hmfGain / 20.0f);
-        float hmfQ = getQValueFromChoice(hmfQChoice);
-        *hmfFilter.state = *IIRCoefficients::makePeakFilter(spec.sampleRate, hmfFreq, hmfQ, hmfGainFactor);
-
-        float hfGainFactor = std::pow(10.0f, hfGain / 20.0f);
-        *hfFilter.state = *IIRCoefficients::makeHighShelf(spec.sampleRate, hfFreq, 0.707f, hfGainFactor);
+        setLowShelf(lfFreq, lfGain);
+        setPeak(*lmfFilter.state, lmfFreq, lmfGain, lmfQChoice);
+        setPeak(*hmfFilter.state, hmfFreq, hmfGain, hmfQChoice);
+        setHighShelf(hfFreq, hfGain);
 
         previousLfFreq = lfFreq; previousLfGain = lfGain;
         previousLmfFreq = lmfFreq; previousLmfGain = lmfGain; previousLmfQ = lmfQChoice;

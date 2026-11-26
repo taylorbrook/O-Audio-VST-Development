@@ -5,7 +5,7 @@ juce_add_plugin(OMarimba
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OuMa
-    VERSION 1.16.3
+    VERSION 1.16.4
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Marimba${OUARICON_DEV_SUFFIX}"
     IS_SYNTH TRUE
@@ -91,3 +91,28 @@ target_link_libraries(OMarimba
     PRIVATE
         OMarimba_UIResources
 )
+
+# v1.16.4: RT gate (steal / EQ allocations, EQ bit identity vs 1.4.0, oversize block).
+# Test targets are off by default; enable with -DOUARICON_BUILD_TESTS=ON (macOS only:
+# the gate uses libmalloc's malloc_logger hook).
+option(OUARICON_BUILD_TESTS "Build O-Marimba test targets" OFF)
+if(OUARICON_BUILD_TESTS AND APPLE)
+    juce_add_console_app(O-Marimba-rt-gate PRODUCT_NAME "O-Marimba-rt-gate")
+    target_sources(O-Marimba-rt-gate PRIVATE
+        tests/rt-gate/main.cpp
+        Source/MarimbaVoice.cpp
+        Source/TuningEngine.cpp
+        Source/BodyResonance.cpp)
+    target_include_directories(O-Marimba-rt-gate PRIVATE
+        Source
+        tests/rt-gate
+        $<TARGET_PROPERTY:OMarimba,INCLUDE_DIRECTORIES>)
+    add_dependencies(O-Marimba-rt-gate OMarimba)
+    target_compile_definitions(O-Marimba-rt-gate PRIVATE
+        JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+    target_link_libraries(O-Marimba-rt-gate PRIVATE
+        juce::juce_audio_basics juce::juce_audio_processors juce::juce_core
+        juce::juce_data_structures juce::juce_dsp juce::juce_events
+        juce::juce_graphics juce::juce_gui_basics
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endif()

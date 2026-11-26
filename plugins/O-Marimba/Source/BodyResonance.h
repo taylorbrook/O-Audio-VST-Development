@@ -48,7 +48,15 @@ public:
 
 private:
     juce::dsp::Convolution convolution;
-    juce::dsp::DryWetMixer<float> dryWetMixer;
+
+    // v1.16.4: a default-constructed DryWetMixer has max wet latency 0, so
+    // setWetLatency() is a silent no-op (dry path never delayed). Size it.
+    // At latency 0 the mixer's Thiran delay line is an exact pass-through.
+    static constexpr int kMaxWetLatencySamples = 1024;
+    juce::dsp::DryWetMixer<float> dryWetMixer { kMaxWetLatencySamples };
+
+    // v1.16.4: the mixer's dry FIFO holds only the prepared block; process() chunks to it.
+    int preparedBlockSize = 0;
 
     double currentSampleRate = 44100.0;
     float mix = 0.5f;

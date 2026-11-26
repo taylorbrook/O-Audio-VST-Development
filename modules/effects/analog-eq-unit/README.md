@@ -274,6 +274,10 @@ window.__JUCE__.backend.addEventListener('eqOutputLevel', (level) => {
 
 ## Version History
 
+### 1.4.1 (2026-11-25)
+- Real-time safety: parameter atomics cached in the constructor (no per-block String building / map lookups); coefficients written in place from `IIR::ArrayCoefficients` (no `Coefficients::make*` allocation on the audio thread); biquad coefficients installed before the filters are prepared (no first-block state re-malloc). Output bit-identical to 1.4.0.
+- Construct the unit after the APVTS holds its parameters.
+
 ### 1.4.0 (2026-10-19)
 - Double-click opens inline value entry (Enter / click-away applies, Esc cancels, untouched text not written, skew-aware); Alt/Option-click resets to the default inside one host gesture (was double-click, which wrote without a gesture)
 - Outer ring types/resets the frequency, inner dial the gain; the tooltip is split into `.vt-freq` / `.vt-gain` spans and the field opens over the pressed ring's span

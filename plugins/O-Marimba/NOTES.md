@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.16.0
+- **Version:** 1.16.4
 - **Type:** Synth (Physical Model)
 - **Complexity:** 5.0 (VERY HIGH - maximum complexity)
 
@@ -145,8 +145,18 @@
   strike-position tooltip fixed (50% = center);
   `#effects-future` removed. Harness 12/12 + negative control; auval PASS; pluginval 5 SUCCESS.
   Known (inherited tank): correlated wet comb-filters sustained notes (+/-4 dB by pitch at defaults).
+- **2026-11-25 (v1.16.4):** RT safety pass. `MarimbaSynthesiser` (WtSynthesiser port): voice steal
+  48 -> 0 allocations over 24 steals. `analog-eq-unit` 1.4.1: cached param atomics + in-place
+  `ArrayCoefficients`, 5600 -> 0 allocations over 200 moving blocks, output bit-identical to 1.4.0.
+  BodyResonance: DryWetMixer sized (1024) so setWetLatency takes effect; process chunked to the
+  prepared block (unchunked control: 14336 samples lost dry, max 0.3). New `O-Marimba-rt-gate`
+  (9/9 PASS incl. negative controls).
 
 ## Known Issues
+
+- **RT (open, shared module):** `compressor-unit` `process(buffer, apvts, prefix)` still builds
+  `prefix + "threshold"` etc. Strings and looks them up every block (same class as the
+  analog-eq-unit 1.4.1 fix). Not covered by the v1.16.4 rt-gate.
 
 - **WR-09 (partial, shared module):** the `analog-eq-unit` double-click reset now targets each
   band's true C++ default via skew-aware **hardcoded** normalised constants. The fully robust

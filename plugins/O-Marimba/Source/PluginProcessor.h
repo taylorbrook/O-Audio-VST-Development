@@ -31,6 +31,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "TuningEngine.h"
 #include "BodyResonance.h"
+#include "MarimbaSynthesiser.h"
 #include "PresetManager.h"
 #include "AnalogEQUnit.h"
 #include "CompressorUnit.h"
@@ -217,7 +218,8 @@ private:
     std::atomic<float>* pEqEnabled = nullptr;
 
     // DSP Components (Phase 2.1: Basic synthesizer)
-    juce::Synthesiser synthesiser;
+    // v1.16.4: alloc-free voice steal (stock findVoiceToSteal mallocs every steal)
+    MarimbaSynthesiser synthesiser;
 
     // Phase 2.3: Tuning engine
     TuningEngine tuningEngine;

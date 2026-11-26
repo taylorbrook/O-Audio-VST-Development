@@ -1,5 +1,5 @@
 name: analog-eq-unit
-version: 1.4.0
+version: 1.4.1
 category: effects
 description: |
   4-band analog-style parametric EQ module with low/high shelves and two mid bells.
@@ -81,6 +81,13 @@ tags:
 reuse_score: 9
 
 changelog:
+  - version: 1.4.1
+    date: 2026-11-25
+    changes:
+      - "RT: parameter atomics resolved once in the constructor; process() no longer builds 16 prefix + id Strings (heap) and hash lookups every block"
+      - "RT: coefficient updates write IIR::ArrayCoefficients into each band's existing Coefficients storage - no Coefficients::make* (new Coefficients) on the audio thread. Same formulas and normalisation: output bit-identical to 1.4.0 (O-Marimba rt-gate [eq-bits])"
+      - "RT: 2nd-order coefficients installed before the filters are prepared, so the first block no longer re-mallocs each IIR::Filter state (default Coefficients is first order)"
+      - "Contract: construct the unit after the APVTS holds its parameters (jassert on a missing ID); unchanged for O-Marimba"
   - version: 1.4.0
     date: 2026-10-19
     changes:
