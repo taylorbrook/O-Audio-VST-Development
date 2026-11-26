@@ -47,6 +47,7 @@
 #include <atomic>
 #include <vector>
 #include "AdditiveVoice.h"
+#include "AdditiveSynthesiser.h"   // alloc-free findVoiceToSteal (v1.4.4)
 #include "AdditiveVizAnalyzer.h"   // VizRing (audio-thread tap) + AdditiveVizAnalyzer (Stage 3 FFT)
 
 //==============================================================================
@@ -232,7 +233,7 @@ private:
     // and pushed to the voices (voices never touch APVTS). No oversampling.
     static constexpr int kNumVoices = 16;
 
-    juce::Synthesiser synth;
+    AdditiveSynthesiser synth;   // alloc-free findVoiceToSteal (see AdditiveSynthesiser.h)
     void pushParamsToVoices (int numSamples);
 
     // On-screen-keyboard MIDI: thread-safe queue drained into processBlock so the

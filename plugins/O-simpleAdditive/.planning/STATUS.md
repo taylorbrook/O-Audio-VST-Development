@@ -2,8 +2,8 @@
 plugin: O-simpleAdditive
 stage: 4
 status: complete
-version: 1.4.3
-last_updated: 2026-06-22
+version: 1.4.4
+last_updated: 2026-11-26
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

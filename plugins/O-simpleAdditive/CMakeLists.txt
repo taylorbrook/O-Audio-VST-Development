@@ -14,7 +14,7 @@ juce_add_plugin(O-simpleAdditive
     PLUGIN_CODE OSiA
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-simpleAdditive${OUARICON_DEV_SUFFIX}"
-    VERSION "1.4.3"
+    VERSION "1.4.4"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -33,6 +33,7 @@ target_sources(O-simpleAdditive
         Source/PluginEditor.cpp
         Source/PluginEditor.h
         Source/AdditiveVoice.h
+        Source/AdditiveSynthesiser.h
         Source/AdditiveVizAnalyzer.h
 )
 
@@ -105,4 +106,9 @@ target_compile_definitions(O-simpleAdditive
 option(OUARICON_BUILD_TESTS "Build O-simpleAdditive render-test harness" OFF)
 if(OUARICON_BUILD_TESTS)
     add_subdirectory(tests/render-harness)
+    # v1.4.4: RT gate (voice-steal allocations, ported-vs-stock pick + audio).
+    # macOS only: malloc_logger hook.
+    if(APPLE)
+        add_subdirectory(tests/rt-gate)
+    endif()
 endif()
