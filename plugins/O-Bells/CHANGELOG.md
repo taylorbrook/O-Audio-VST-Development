@@ -2,6 +2,19 @@
 
 All notable changes to O-Bells will be documented in this file.
 
+## [4.9.5] - 2026-11-25
+
+Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
+
+### Fixed
+
+- **Voice steal allocated on every steal.** JUCE 8.0.15 `Synthesiser::findVoiceToSteal` starts with `usableVoicesToStealArray.clear()`, and `Array::clear()` frees the storage, so the `add()` after it mallocs on the audio thread each time a 17th note steals one of the 16 voices. The processor now owns a `BellsSynthesiser` (`Source/BellsSynthesiser.h`), the O-simpleWavetable `WtSynthesiser` / O-Marimba `MarimbaSynthesiser` port: the same JUCE steal policy (oldest-first sort, low/top note protection, same preference order) over a fixed 64-slot stack array.
+
+### Testing
+
+- Render harness gains `--steal=N` (N extra pitches, one per block, all held past the 16-voice limit). With `--alloc-check` (malloc_logger on the processBlock thread): 4.9.4 fails at the first steal (`findVoiceToSteal -> malloc`, block 16); 4.9.5 makes 0 allocations over 9 jobs (defaults + 8 factory presets) × 3 stimuli (24 steals, 40 steals from note 36, 24 steals with FX on).
+- 4.9.4 vs 4.9.5 with the same seeds and stimuli: 27/27 renders bit-identical, so steal order is unchanged.
+
 ## [4.9.4] - 2026-11-03
 
 TuningEngine converged on scala-tuning-engine 3.3.0 (261029-md9 convergence step 3). Default tuning, every built-in temperament and every factory preset render bit-identically to 4.9.3; the changes are on the .scl / .kbm load paths and scale editing. No parameter, preset or state change.

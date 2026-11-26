@@ -8,7 +8,7 @@ juce_add_plugin(O-Bells
     PLUGIN_CODE OBls
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Bells${OUARICON_DEV_SUFFIX}"
-    VERSION 4.9.4
+    VERSION 4.9.5
     # Synthesizer configuration
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
@@ -27,6 +27,7 @@ target_sources(O-Bells
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
         Source/BellSound.h
+        Source/BellsSynthesiser.h
         Source/DSP/DelayProcessor.h
         Source/DSP/DelayProcessor.cpp
         Source/DSP/EQProcessor.h

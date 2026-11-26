@@ -32,6 +32,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "BellSound.h"
 #include "BellVoice.h"
+#include "BellsSynthesiser.h"  // v4.9.5: alloc-free voice steal
 #include "OuariconPresetManager.h"
 #include "TuningEngine.h"
 #include "DSP/DelayProcessor.h"
@@ -155,7 +156,7 @@ public:
 
 private:
     // DSP Components (BEFORE parameters for initialization order)
-    juce::Synthesiser synthesiser;
+    BellsSynthesiser synthesiser;  // v4.9.5: stock findVoiceToSteal mallocs on every steal
 
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;

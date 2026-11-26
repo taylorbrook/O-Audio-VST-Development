@@ -34,7 +34,7 @@
 
         O-Bells-render-test --render <jobs.txt> <outdir>
                             [--note=60] [--vel=0.8] [--hold=0.25] [--total=6]
-                            [--seed=1] [--fx] [--alloc-check]
+                            [--seed=1] [--fx] [--alloc-check] [--steal=24]
             jobs.txt, one job per line, '|'-separated:
                 <label>|preset=<category>/<name>|<paramId>=<value>|...
             `preset=` is optional (omitted = parameter defaults). Overrides
@@ -212,6 +212,7 @@ struct RenderOptions
     juce::int64 seed = 1;
     bool isolateVoice = true;
     bool allocCheck = false;
+    int stealNotes = 0;   // --steal=N: N extra notes, one per block from block 1
 };
 
 int renderJob (const juce::String& line, int index, const juce::File& outDir, const RenderOptions& options)
@@ -274,11 +275,20 @@ int renderJob (const juce::String& line, int index, const juce::File& outDir, co
         if (pos == 0)
             midi.addEvent (juce::MidiMessage::noteOn (1, options.note, options.velocity), 0);
 
+        // --steal=N: one more pitch per block (note+1, note+2, ...). Past the
+        // 16th sounding voice every note-on forces a voice steal — the only
+        // path into Synthesiser::findVoiceToSteal (v4.9.5).
+        const int blockIndex = pos / kBlockSize;
+        if (blockIndex >= 1 && blockIndex <= options.stealNotes)
+            midi.addEvent (juce::MidiMessage::noteOn (1, options.note + blockIndex, options.velocity), 3);
+
         // Same block-boundary release the seed harness used, so tap/held
         // renders line up with the brief's baseline.
         if (! released && pos >= holdSamples)
         {
             midi.addEvent (juce::MidiMessage::noteOff (1, options.note), 0);
+            for (int k = 1; k <= options.stealNotes; ++k)
+                midi.addEvent (juce::MidiMessage::noteOff (1, options.note + k), 0);
             released = true;
         }
 
@@ -335,7 +345,7 @@ int main (int argc, char** argv)
         return checkUserOwned();
 
     if (! args.containsOption ("--render") || args.size() < 3)
-        return fail ("usage: --list | --render <jobs.txt> <outdir> [--note=n] [--vel=v] [--hold=s] [--total=s] [--seed=n] [--fx] [--alloc-check]");
+        return fail ("usage: --list | --render <jobs.txt> <outdir> [--note=n] [--vel=v] [--hold=s] [--total=s] [--seed=n] [--fx] [--alloc-check] [--steal=n]");
 
     const int renderIndex = args.indexOfOption ("--render");
     const juce::File jobsFile = args[renderIndex + 1].resolveAsFile();
@@ -349,6 +359,7 @@ int main (int argc, char** argv)
     if (args.containsOption ("--seed"))  options.seed = args.getValueForOption ("--seed").getLargeIntValue();
     options.isolateVoice = ! args.containsOption ("--fx");
     options.allocCheck = args.containsOption ("--alloc-check");
+    if (args.containsOption ("--steal")) options.stealNotes = juce::jlimit (0, 64, args.getValueForOption ("--steal").getIntValue());
 
     if (options.allocCheck)
     {
