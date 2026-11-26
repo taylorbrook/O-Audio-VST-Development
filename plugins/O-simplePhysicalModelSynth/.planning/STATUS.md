@@ -1,10 +1,10 @@
 ---
-version: 1.5.0
+version: 1.5.1
 plugin: O-simplePhysicalModelSynth
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-09-25
+last_updated: 2026-11-26
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

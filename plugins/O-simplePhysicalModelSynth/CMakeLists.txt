@@ -19,7 +19,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # against JucePlugin_VersionString). Introduced in v1.2.0: through v1.1.0 the
 # harness carried the literal "1.0.0" while the plugin shipped 1.1.0, so every
 # harness run stamped the real preset directory with a version two releases stale.
-set(OSIMPLEPHYSICALMODELSYNTH_VERSION "1.5.0")
+set(OSIMPLEPHYSICALMODELSYNTH_VERSION "1.5.1")
 
 juce_add_plugin(O-simplePhysicalModelSynth
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
@@ -51,6 +51,7 @@ target_sources(O-simplePhysicalModelSynth
         Source/PluginEditor.cpp
         Source/PluginEditor.h
         Source/PhysicalModelVoice.h
+        Source/PhysicalModelSynthesiser.h   # v1.5.1 — alloc-free voice steal
         # Stage 2 DSP (header-only): exciters, resonators, shared helpers, viz tap.
         Source/OnePoleLPF.h
         Source/PositionComb.h
@@ -148,4 +149,9 @@ target_compile_definitions(O-simplePhysicalModelSynth
 option(OUARICON_BUILD_TESTS "Build O-simplePhysicalModelSynth render-test harness" OFF)
 if(OUARICON_BUILD_TESTS)
     add_subdirectory(tests/render-harness)
+    # v1.5.1: RT gate (voice-steal allocations, ported-vs-stock pick + audio).
+    # macOS only: malloc_logger hook.
+    if(APPLE)
+        add_subdirectory(tests/rt-gate)
+    endif()
 endif()

@@ -39,6 +39,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "PhysicalModelVoice.h"
+#include "PhysicalModelSynthesiser.h"   // v1.5.1 — alloc-free findVoiceToSteal
 #include "OuariconPresetManager.h"   // suite preset-manager module (Stage 3 / D4)
 #include <atomic>
 
@@ -253,7 +254,7 @@ private:
     //==========================================================================
     // 16-voice polyphonic synth.
     static constexpr int kNumVoices = 16;
-    juce::Synthesiser synth;
+    PhysicalModelSynthesiser synth;   // v1.5.1 — alloc-free findVoiceToSteal (see PhysicalModelSynthesiser.h)
 
     // On-screen-keyboard MIDI: thread-safe queue drained at the top of processBlock
     // (Stage 3 / D4 — absent in Stage 1). Not a WebView type → harness stays clean.
