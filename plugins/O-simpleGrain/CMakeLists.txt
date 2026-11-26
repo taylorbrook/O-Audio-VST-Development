@@ -6,8 +6,8 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # juce_add_plugin below AND by tests/render-harness/CMakeLists.txt (whose
 # hand-rolled JucePlugin_VersionString/Code previously drifted).
 # VERSION_CODE = 0x00MMmmpp (major/minor/patch bytes) — keep in sync.
-set(OSIMPLEGRAIN_VERSION "2.0.1")
-set(OSIMPLEGRAIN_VERSION_CODE 0x020000)
+set(OSIMPLEGRAIN_VERSION "2.0.2")
+set(OSIMPLEGRAIN_VERSION_CODE 0x020002)
 
 # O-simpleGrain - Pedagogical Granular Synthesizer
 # Stage 1 (Foundation): silent 8-voice synth shell with the full 18-param APVTS
@@ -41,6 +41,7 @@ target_sources(O-simpleGrain
         # Stage 2.1 — grain engine (header-only voice + DSP primitives)
         Source/GrainVoice.h
         Source/GrainSound.h
+        Source/GrainSynthesiser.h           # v2.0.2 — alloc-free voice steal
         Source/dsp/Grain.h
         Source/dsp/WindowLuts.h
         Source/dsp/LagrangeInterpolation.h
@@ -161,4 +162,9 @@ option(OUARICON_BUILD_TESTS "Build O-simpleGrain render-test harness" OFF)
 if(OUARICON_BUILD_TESTS)
     add_subdirectory(tests/render-harness)
     add_subdirectory(tests/preset-library-gate)   # v1.9.0
+    # v2.0.2: RT gate (voice-steal allocations, ported-vs-stock pick + audio).
+    # macOS only: malloc_logger hook.
+    if(APPLE)
+        add_subdirectory(tests/rt-gate)
+    endif()
 endif()

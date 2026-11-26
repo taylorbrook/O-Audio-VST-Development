@@ -45,6 +45,7 @@
 #include "dsp/GrainCloudFrame.h"
 #include "dsp/GrainSource.h"          // v1.7.0 — buffer + band-limited mipmap
 #include "VizAnalyzer.h"
+#include "GrainSynthesiser.h"       // v2.0.2 — alloc-free findVoiceToSteal
 #include "SampleLibrary.h"            // v1.9.0 — sample library, separate from presets
 #include "OuariconPresetManager.h"    // v1.9.0 — preset-manager module (user presets)
 
@@ -446,7 +447,7 @@ private:
     // Grain engine. Window LUTs built once at construction (declared BEFORE the
     // synth so they exist when the voices receive their LUT pointer in the ctor).
     WindowLuts        windowLuts { kWindowLutSize };
-    juce::Synthesiser synth;
+    GrainSynthesiser  synth;   // v2.0.2 — alloc-free findVoiceToSteal (see GrainSynthesiser.h)
 
     // Typed view of the synth's voices, cached at construction (the voices are
     // owned by `synth` for the processor's lifetime). Avoids 2×kMaxVoices RTTI

@@ -3,6 +3,19 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.2] — 2026-11-26
+
+### Fixed
+
+- **Voice stealing no longer allocates memory on the audio thread.** With all 8 voices sounding, every new note made JUCE 8.0.15's stock `Synthesiser::findVoiceToSteal` call `usableVoicesToStealArray.clear()`, which frees the array's storage, so the `add()` calls after it allocated on every steal. That risks dropouts on dense playing. The synth is now a `GrainSynthesiser` (`Source/GrainSynthesiser.h`), a port of O-simpleWavetable's `WtSynthesiser`. It applies the same JUCE policy (same preference order, same protection for the lowest and highest notes, oldest first) over a fixed stack array. Voice choice and sound are unchanged, and sessions and presets are unaffected.
+- `OSIMPLEGRAIN_VERSION_CODE` was left at 0x020000 by 2.0.1; it now tracks the version (0x020002).
+
+### Validation
+
+- New `tests/rt-gate` (macOS, malloc_logger): 37/37 PASS over 5 stimuli (rising steals, steals with released voices, repeated pitches, sustain pedal, and rising steals in Pulsar mode), with a spray-heavy patch so every per-grain RNG slot draws. The port made 0 allocations over 240 steals; stock `juce::Synthesiser` made 240. It picked the same voice as stock on 240/240 steals, and audio was bit-identical to stock (the grain RNG is seeded per note-on index). The whole processor `processBlock` made 0 allocations during steals. A negative control (newest-voice policy) fails both pick and audio.
+- render-harness: 13/15 core + Pulsar P1–P7 ALL PASS. The 2 failures (`window-rect-clicks`, `tukey-between-rect-hann`, ratio 1.01) are pre-existing: a 2.0.1-equivalent build (stock `juce::Synthesiser` member) prints the same numbers to every digit. Not touched here.
+- blocksize-null GATE PASS, state persistence 34 PASS / 0 FAIL, pluginval strictness 10 SUCCESS, auval SUCCEEDED.
+
 ## [2.0.1] — 2026-11-03
 
 ### Changed
