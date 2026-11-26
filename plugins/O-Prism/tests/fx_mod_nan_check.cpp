@@ -398,18 +398,34 @@ int main()
                "[F] unrouted reference is finite and audible (rms "
                    + juce::String (reference.rms, 6) + ")");
 
+        // Dist Mix needs a wet path that differs from the dry one. At the
+        // default drive 0 SoftClip is near-linear, so wet ~= dry and a Mix
+        // route moves the level by ~0.1% — this assertion only passed before
+        // v1.30.1 because the undelayed dry path combed against the
+        // latency-carrying wet path. Drive 1.0 on BOTH sides (reference and
+        // routed) makes the route audible on its own merits; a dead matrix
+        // still reads 0 % here.
+        Probe driven;
+        driven.setP ("distDrive", 1.0f);
+        const auto drivenReference = driven.render();
+
         for (const int d : kProcessorDests)
         {
+            const bool isDist = d == static_cast<int> (ModDest::DistMix);
+            const auto& ref = isDist ? drivenReference : reference;
+
             Probe p;
+            if (isDist)
+                p.setP ("distDrive", 1.0f);
             p.route (static_cast<int> (ModSource::LFO1), d);
             const auto r = p.render();
 
-            const double rel = std::abs (r.rms - reference.rms)
-                             / std::max (reference.rms, 1.0e-12);
+            const double rel = std::abs (r.rms - ref.rms)
+                             / std::max (ref.rms, 1.0e-12);
 
             check (rel > 0.005,
-                   "[F] " + destName (d) + " changed the rendered level (rms "
-                       + juce::String (reference.rms, 6) + " -> " + juce::String (r.rms, 6)
+                   "[F] " + destName (d) + (isDist ? " (drive 1.0)" : "") + " changed the rendered level (rms "
+                       + juce::String (ref.rms, 6) + " -> " + juce::String (r.rms, 6)
                        + ", " + juce::String (rel * 100.0, 2) + "%)");
         }
     }

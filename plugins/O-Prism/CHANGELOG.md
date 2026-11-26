@@ -16,7 +16,7 @@ Real-time safety: voice stealing no longer allocates on the audio thread. No sou
   - The ported pick matches the stock JUCE pick on 152/152 steals.
   - Ported and stock renders are bit-identical, each rendered in a fresh child process.
 - `lfo-subblock-check`, `bend-state-check` and `dsp-quality-check` pass. pluginval strictness 10 SUCCESS, auval SUCCEEDED.
-- `fx-mod-nan-check` fails 1 assertion, its [F] non-vacuity check: Dist Mix moves rms by only 0.12% (0.057072 → 0.057005). The same failure occurs with `PrismSynthesiser` switched back to `juce::Synthesiser`, so it predates this change and does not come from it. Recorded in NOTES.md Known Issues.
+- `fx-mod-nan-check` [F] Dist Mix gate fixed (test only). It failed at 0.12% (0.057072 → 0.057005), and failed the same way with the stock base, so it was not caused by this change. At the default drive 0 SoftClip is near-linear, so wet ≈ dry and a Mix route barely moves the level. The check had passed before 1.30.1 only because the undelayed dry path combed against the wet path's latency. The Dist Mix case now runs at drive 1.0 and moves the level 76.6%. Negative control (route amount 0): all five [F] routes read 0.00% and fail. The gate passes in full.
 - Found while building the gate (open, not caused by this change): in a single process, synth-level renders drift from one another by about 1e-5, depending on how many processor instances were created before them. Stock and ported drift alike, and fresh processes reproduce bit-for-bit. Recorded in NOTES.md Known Issues.
 
 ## [1.30.5] — 2026-11-14
