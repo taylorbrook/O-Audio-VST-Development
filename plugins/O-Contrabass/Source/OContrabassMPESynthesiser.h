@@ -40,6 +40,13 @@
     onset from our own counter immediately before startVoice() — the same
     call order as JUCE's lastNoteOnCounter++, so the sort is identical.
 
+    v1.12.5 — alloc-free note list. The synth runs on an RtMPEInstrument
+    (fixed note storage, legacy-mode port of juce::MPEInstrument) instead of
+    MPESynthesiserBase's default instrument, whose Array<MPENote> reallocs on
+    note-on growth and shrinks on removal. turnOffAllVoices also releases the
+    RtMPEInstrument's notes (the base releaseAllNotes it calls is non-virtual
+    and only sees the base's own, empty list).
+
   ==============================================================================
 */
 
@@ -49,16 +56,42 @@
 #include <array>
 #include <cstdint>
 #include "BowedContrabassVoice.h"
+#include "RtMPEInstrument.h"
 
 namespace OContrabassMPEConstants
 {
     constexpr float inv127 = 1.0f / 127.0f;
 }
 
-class OContrabassMPESynthesiser : public juce::MPESynthesiser
+// Base-from-member: the instrument must exist before MPESynthesiserBase
+// takes a reference to it and registers as its listener.
+struct OContrabassRtInstrumentHolder
+{
+    RtMPEInstrument rtInstrument;
+};
+
+class OContrabassMPESynthesiser : private OContrabassRtInstrumentHolder,
+                                  public juce::MPESynthesiser
 {
 public:
     static constexpr int kMaxStealVoices = 16;   // processor uses 4
+
+    OContrabassMPESynthesiser()
+        : juce::MPESynthesiser (rtInstrument)
+    {
+        rtInstrument.setRtListener (this);
+    }
+
+    // Same as juce::MPESynthesiser::turnOffAllVoices (voices stopped, then the
+    // base's releaseAllNotes — a no-op on its empty list), then the
+    // RtMPEInstrument's notes released through the same noteReleased path.
+    void turnOffAllVoices (bool allowTailOff) override
+    {
+        juce::MPESynthesiser::turnOffAllVoices (allowTailOff);
+        rtInstrument.releaseAllRtNotes();
+    }
+
+    int getNumHeldInstrumentNotes() const noexcept { return rtInstrument.getNumRtNotes(); }
 
     // Same as juce::MPESynthesiser::noteAdded, plus the onset stamp the
     // ported findVoiceToSteal sorts on.

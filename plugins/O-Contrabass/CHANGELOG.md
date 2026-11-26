@@ -4,6 +4,21 @@ All notable changes to the O-Contrabass physical-model bowed-contrabass synth.
 Format loosely follows [Keep a Changelog]. **v1.0.0 is the first shipped product
 version** — the pre-release `1.x-dev` engine track collapses into it.
 
+## [1.12.5] - 2026-11-26
+
+Real-time safety: the held-note list no longer allocates on the audio thread. No sound, parameter, preset or state change.
+
+### Fixed
+- **Note-on and note-off could allocate.** `juce::MPEInstrument` keeps held notes in a private `Array<MPENote>`. A note-on reallocates it when more notes are held than it has room for, and a note-off can shrink it (`minimiseStorageAfterRemoval`), so the next note-on reallocates again. The synth now runs on `RtMPEInstrument` (`Source/RtMPEInstrument.h`), an `MPEInstrument` subclass handed to `MPESynthesiserBase` in place of its default instrument. It overrides `processNextMidiEvent` and the per-event handlers and keeps the notes in a fixed array with one slot per (channel, note) pair, so it can never fill. The handlers are line-for-line ports of the JUCE 8.0.15 legacy-mode paths: same list order, same listener callbacks in the same order, same pitch-bend / pressure / timbre / sustain / sostenuto / reset logic. `turnOffAllVoices` also releases this list, because the base `releaseAllNotes` it calls cannot see it.
+
+### Testing
+- `O-Contrabass-rt-gate` extended. The control is now the full v1.12.3 pipeline: stock `juce::MPESynthesiser` with its default instrument and stock steal. Three new stimuli: an expression mix across channels 1–16 (pitch wheel, channel pressure, CC74 / CC70 with LSBs, CC11, sostenuto, velocity-0 note-offs, same-note retrigger, CC121, CC123); 96 notes held on 8 channels, released and held again three times; `turnOffAllVoices` mid-stream. Over all seven stimuli: ported 0 allocations across `renderNextBlock`, stock pipeline 682. Every listener callback the synth receives matches the stock pipeline in order (1828 callbacks, all fields). Audio is bit-identical, and the steal pick matches 648/648.
+- Negative control: bending the legacy pitch-bend range by one semitone in `RtMPEInstrument` fails `[trace]` and `[audio]` on the two stimuli with pitch wheel.
+- 21/21 render goldens byte-identical; `--oversize-block` PASS; pluginval 10 + auval PASS.
+
+### Notes
+- `RtMPEInstrument` ports legacy mode only, which is the only mode O-Contrabass uses (the processor enables it before any MIDI). Outside legacy mode it hands MIDI to the stock JUCE code and asserts. Tracking modes stay at the JUCE defaults.
+
 ## [1.12.4] - 2026-11-26
 
 Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
@@ -16,7 +31,7 @@ Real-time safety: voice stealing no longer allocates on the audio thread. No sou
 - 21/21 render goldens byte-identical.
 
 ### Notes
-- Still open: `juce::MPEInstrument::noteOn` reallocates its note list when more notes are held than it has room for (3 allocations per gate stimulus with many held keys, 0 with repeated pitches). The list is private to JUCE, so it is not fixed here.
+- Still open in this version: `juce::MPEInstrument::noteOn` reallocates its note list when more notes are held than it has room for (3 allocations per gate stimulus with many held keys, 0 with repeated pitches). Fixed in 1.12.5.
 
 ## [1.12.3] - 2026-11-03
 

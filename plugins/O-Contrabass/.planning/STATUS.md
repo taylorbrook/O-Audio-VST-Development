@@ -1,5 +1,5 @@
 ---
-version: 1.12.4
+version: 1.12.5
 plugin: O-Contrabass
 stage: 4
 phase: verify

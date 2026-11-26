@@ -7,7 +7,7 @@
 /*
   ==============================================================================
 
-    O-Contrabass RT gate (v1.12.4) — console, no editor.
+    O-Contrabass RT gate (v1.12.4, v1.12.5) — console, no editor.
 
     A processor is constructed only to own the APVTS, TuningEngine and NE
     pending table the voices read. Each run builds its OWN synth with 4
@@ -22,13 +22,23 @@
              policy returns the same voice as the stock JUCE one (stock call
              made with the hook disarmed).
     [audio]  Ported vs stock render of the same stimulus: bit-identical.
-    [render] Whole-renderNextBlock allocations, ported vs stock, reported
-             (not gated: MPEInstrument's note list is a separate source).
+    [render] Whole-renderNextBlock allocations (steal + RtMPEInstrument note
+             list): ported 0; control = stock juce::MPESynthesiser with its
+             default MPEInstrument and stock steal (MUST allocate).
+    [trace]  Every MPEInstrument listener callback the synth receives (type,
+             channel, note, key state, velocities, pitchbend / pressure /
+             timbre, total bend) — ported == stock JUCE pipeline, in order.
+    [audio]  Ported vs stock JUCE pipeline: bit-identical.
 
     Stimuli: (a) 48 rising steals, every 3rd releases the previous;
     (b) 64 steals from note 24 with released voices in the pool;
     (c) repeated pitches (same-note branch); (d) sustain pedal held
-    (keyDownAndSustained / sustained branches).
+    (keyDownAndSustained / sustained branches); (e) expression mix on
+    channels 1-16: pitch wheel, channel pressure, CC74 + CC70 with LSBs, CC11,
+    sostenuto, velocity-0 note-offs, same-note retrigger, CC121 / CC123,
+    (f) hold 96 notes
+    across 8 channels, release all, hold again (list growth + shrink);
+    (g) turnOffAllVoices(true) mid-stream with notes held.
 
     Exit code = number of failed checks.
 
@@ -104,7 +114,11 @@ namespace
     constexpr int    kBlock  = 256;
     constexpr int    kVoices = 4;   // == OContrabassAudioProcessor::kNumVoices
 
-    struct Event { int block; int sample; int kind; int note; };   // kind: 0 off, 1 on, 2 sustain on, 3 sustain off
+    // kind: 0 off, 1 on, 2 sustain on, 3 sustain off, 4 pitch wheel (v 0..16383),
+    // 5 channel pressure, 6 CC74, 7 CC11, 8 CC123 all-notes-off, 9 turnOffAllVoices(true),
+    // 10 CC121 reset, 11 note-on velocity 0, 12 sostenuto on, 13 sostenuto off,
+    // 14 CC106 (timbre LSB), 15 CC70 (pressure MSB), 16 CC102 (pressure LSB)
+    struct Event { int block; int sample; int kind; int note; int ch = 1; int v = 0; };
 
     std::vector<Event> stimulus (int which)
     {
@@ -128,6 +142,50 @@ namespace
         else if (which == 2)
             for (int k = 0; k < 40; ++k, ++b)
                 ev.push_back ({ b, 5 * (k % 7), 1, 36 + (k % 6) });
+        else if (which == 4)
+        {
+            for (int k = 0; k < 120; ++k, ++b)
+            {
+                const int ch = 1 + (k % 16);
+                const int note = 28 + (k * 7) % 30;
+                ev.push_back ({ b, 2,  1, note, ch, 0 });
+                ev.push_back ({ b, 20, 4, 0, ch, (k * 1237) % 16384 });
+                ev.push_back ({ b, 40, 5, 0, ch, (k * 13) % 128 });
+                if (k % 3 == 0) ev.push_back ({ b, 50, 14, 0, ch, (k * 5) % 128 });
+                ev.push_back ({ b, 60, 6, 0, ch, (k * 29) % 128 });
+                if (k % 4 == 0) { ev.push_back ({ b, 70, 16, 0, ch, 33 }); ev.push_back ({ b, 71, 15, 0, ch, (k * 3) % 128 }); }
+                ev.push_back ({ b, 80, 7, 0, ch, (k * 17) % 128 });
+                if (k % 5 == 0) ev.push_back ({ b, 90, 1, note, ch, 0 });                 // retrigger same note
+                if (k % 7 == 3) ev.push_back ({ b, 100, 12, 0, ch, 0 });
+                if (k % 7 == 6) ev.push_back ({ b, 110, 13, 0, ch, 0 });
+                if (k % 2 == 1) ev.push_back ({ b, 150, 11, 28 + ((k - 1) * 7) % 30, 1 + ((k - 1) % 16), 0 });
+                if (k % 9 == 4) ev.push_back ({ b, 170, 2, 0, ch, 0 });
+                if (k % 9 == 8) ev.push_back ({ b, 175, 3, 0, ch, 0 });
+                if (k == 50) ev.push_back ({ b, 200, 10, 0, 3, 0 });
+                if (k == 80) ev.push_back ({ b, 210, 8, 0, 5, 0 });
+            }
+        }
+        else if (which == 5)
+        {
+            for (int round = 0; round < 3; ++round)
+            {
+                for (int k = 0; k < 96; ++k)
+                    ev.push_back ({ b + k / 8, (k % 8) * 20, 1, 30 + k % 40, 1 + k % 8, 0 });
+                b += 14;
+                for (int k = 0; k < 96; ++k)
+                    ev.push_back ({ b + k / 16, (k % 16) * 10, 0, 30 + k % 40, 1 + k % 8, 0 });
+                b += 10;
+            }
+        }
+        else if (which == 6)
+        {
+            for (int k = 0; k < 24; ++k, ++b)
+            {
+                ev.push_back ({ b, 4, 1, 30 + k, 1 + k % 4, 0 });
+                ev.push_back ({ b, 60, 4, 0, 1 + k % 4, 4000 + k * 300 });
+                if (k == 10 || k == 18) ev.push_back ({ b, 128, 9, 0, 1, 0 });
+            }
+        }
         else
         {
             ev.push_back ({ b++, 0, 2, 0 });
@@ -157,7 +215,7 @@ namespace
         }
     };
 
-    // Control: stock JUCE MPE steal.
+    // Steal-scope control: ported synth (RtMPEInstrument), stock JUCE steal.
     struct Stock : OContrabassMPESynthesiser
     {
         mutable StealStats st;
@@ -189,7 +247,68 @@ namespace
         }
     };
 
-    struct Result { int renderAllocs = 0; StealStats st; float peak = 0.0f; std::vector<float> audio; };
+
+    // Full stock JUCE pipeline: juce::MPESynthesiser with its default
+    // MPEInstrument and stock steal, plus the same CC11 handler as
+    // OContrabassMPESynthesiser (v1.12.3 behaviour).
+    struct StockJuce : juce::MPESynthesiser
+    {
+        mutable StealStats st;
+        juce::MPESynthesiserVoice* findVoiceToSteal (juce::MPENote n) const override
+        {
+            const int before = mlog::count;
+            auto* v = juce::MPESynthesiser::findVoiceToSteal (n);
+            st.stealAllocs += mlog::count - before;
+            ++st.steals;
+            return v;
+        }
+
+        void handleController (int midiChannel, int controllerNumber, int controllerValue) override
+        {
+            if (controllerNumber != 11) return;
+            const float normalised = static_cast<float> (controllerValue) * OContrabassMPEConstants::inv127;
+            for (int i = 0; i < getNumVoices(); ++i)
+                if (auto* voice = dynamic_cast<BowedContrabassVoice*> (getVoice (i)))
+                    if (voice->isActive() && voice->getCurrentlyPlayingNote().midiChannel == midiChannel)
+                        voice->setExpression (normalised);
+        }
+    };
+
+    // Every MPEInstrument listener callback the synth receives.
+    struct Rec
+    {
+        int type, ch, note, key;
+        int vel, offVel, pb, pr, tb, id;
+        double total;
+        bool operator== (const Rec& o) const
+        {
+            return type == o.type && ch == o.ch && note == o.note && key == o.key && vel == o.vel
+                && offVel == o.offVel && pb == o.pb && pr == o.pr && tb == o.tb && id == o.id && total == o.total;
+        }
+    };
+
+    template <typename Base>
+    struct Traced : Base
+    {
+        std::vector<Rec> trace;
+
+        void log (int type, const juce::MPENote& n)
+        {
+            trace.push_back ({ type, n.midiChannel, n.initialNote, (int) n.keyState,
+                               n.noteOnVelocity.as14BitInt(), n.noteOffVelocity.as14BitInt(),
+                               n.pitchbend.as14BitInt(), n.pressure.as14BitInt(), n.timbre.as14BitInt(),
+                               (int) n.noteID, n.totalPitchbendInSemitones });
+        }
+
+        void noteAdded            (juce::MPENote n) override { log (0, n); Base::noteAdded (n); }
+        void noteReleased         (juce::MPENote n) override { log (1, n); Base::noteReleased (n); }
+        void notePressureChanged  (juce::MPENote n) override { log (2, n); Base::notePressureChanged (n); }
+        void notePitchbendChanged (juce::MPENote n) override { log (3, n); Base::notePitchbendChanged (n); }
+        void noteTimbreChanged    (juce::MPENote n) override { log (4, n); Base::noteTimbreChanged (n); }
+        void noteKeyStateChanged  (juce::MPENote n) override { log (5, n); Base::noteKeyStateChanged (n); }
+    };
+
+    struct Result { int renderAllocs = 0; StealStats st; float peak = 0.0f; std::vector<float> audio; std::vector<Rec> trace; };
 
     template <typename Synth>
     Result run (OContrabassAudioProcessor& proc, int which)
@@ -214,6 +333,7 @@ namespace
         juce::AudioBuffer<float> buf (2, kBlock);
         juce::MidiBuffer midi; midi.ensureSize (4096);
         Result r;
+        synth.trace.reserve (200000);
         r.audio.reserve ((size_t) numBlocks * kBlock);
         size_t e = 0;
         mlog::count = 0;
@@ -221,13 +341,39 @@ namespace
         for (int b = 0; b < numBlocks; ++b)
         {
             midi.clear(); buf.clear();
+            int turnOffAt = -1;
             for (; e < ev.size() && ev[e].block == b; ++e)
             {
                 const auto& x = ev[e];
-                const auto m = x.kind == 1 ? juce::MidiMessage::noteOn (1, x.note, 0.8f)
-                             : x.kind == 0 ? juce::MidiMessage::noteOff (1, x.note)
-                                           : juce::MidiMessage::controllerEvent (1, 64, x.kind == 2 ? 127 : 0);
+                const int c = x.ch;
+                juce::MidiMessage m;
+                switch (x.kind)
+                {
+                    case 0:  m = juce::MidiMessage::noteOff (c, x.note, (juce::uint8) 40); break;
+                    case 1:  m = juce::MidiMessage::noteOn (c, x.note, (juce::uint8) (60 + (x.note % 60))); break;
+                    case 2:  m = juce::MidiMessage::controllerEvent (c, 64, 127); break;
+                    case 3:  m = juce::MidiMessage::controllerEvent (c, 64, 0); break;
+                    case 4:  m = juce::MidiMessage::pitchWheel (c, x.v); break;
+                    case 5:  m = juce::MidiMessage::channelPressureChange (c, x.v); break;
+                    case 6:  m = juce::MidiMessage::controllerEvent (c, 74, x.v); break;
+                    case 7:  m = juce::MidiMessage::controllerEvent (c, 11, x.v); break;
+                    case 8:  m = juce::MidiMessage::allNotesOff (c); break;
+                    case 9:  turnOffAt = x.sample; continue;
+                    case 10: m = juce::MidiMessage::controllerEvent (c, 121, 0); break;
+                    case 11: m = juce::MidiMessage::noteOn (c, x.note, (juce::uint8) 0); break;
+                    case 12: m = juce::MidiMessage::controllerEvent (c, 66, 127); break;
+                    case 13: m = juce::MidiMessage::controllerEvent (c, 66, 0); break;
+                    case 14: m = juce::MidiMessage::controllerEvent (c, 106, x.v); break;
+                    case 15: m = juce::MidiMessage::controllerEvent (c, 70, x.v); break;
+                    case 16: m = juce::MidiMessage::controllerEvent (c, 102, x.v); break;
+                    default: continue;
+                }
                 midi.addEvent (m, x.sample);
+            }
+            if (turnOffAt >= 0)
+            {
+                // Message-thread style call between blocks (as a host reset would).
+                synth.turnOffAllVoices (true);
             }
 
             const bool arm = b >= kVoices;   // every block after the fill
@@ -242,6 +388,7 @@ namespace
         r.renderAllocs = mlog::count;
         mlog::count = 0;
         r.st = synth.st;
+        r.trace = synth.trace;
         return r;
     }
 }
@@ -254,18 +401,24 @@ int main()
     mlog::install();
     check (mlog::liveness() == 1, "[live] malloc_logger hook sees a probe malloc");
 
-    static const char* names[] { "48 rising steals", "64 steals from 24", "repeated pitches", "sustain pedal" };
-    int totalSteals = 0, totalStockAllocs = 0;
+    static const char* names[] { "48 rising steals", "64 steals from 24", "repeated pitches", "sustain pedal",
+                                 "expression mix, 16 channels", "hold 96 / release all x3", "turnOffAllVoices mid-stream" };
+    int totalSteals = 0, totalStockStealAllocs = 0, totalStockRenderAllocs = 0, totalCallbacks = 0;
 
-    for (int which = 0; which < 4; ++which)
+    for (int which = 0; which < 7; ++which)
     {
         std::printf ("\n== stimulus %d: %s ==\n", which, names[which]);
-        const auto ported = run<Ported> (proc, which);
-        const auto stock  = run<Stock>  (proc, which);
-        const auto probe  = run<Probe>  (proc, which);
+        mlog::printTrace = true;
+        const auto ported = run<Traced<Ported>>   (proc, which);
+        mlog::printTrace = false;
+        const auto stock  = run<Traced<Stock>>    (proc, which);
+        const auto juce_  = run<Traced<StockJuce>> (proc, which);
+        const auto probe  = run<Traced<Probe>>    (proc, which);
 
-        totalSteals      += probe.st.steals;
-        totalStockAllocs += stock.st.stealAllocs;
+        totalSteals            += probe.st.steals;
+        totalStockStealAllocs  += stock.st.stealAllocs;
+        totalStockRenderAllocs += juce_.renderAllocs;
+        totalCallbacks         += (int) ported.trace.size();
 
         check (ported.st.steals > 0 && ported.st.stealAllocs == 0,
                "[steal] ported: %d allocation(s) inside findVoiceToSteal over %d steals (must be 0)",
@@ -273,28 +426,35 @@ int main()
         check (stock.st.stealAllocs > 0,
                "[steal] control: stock steal %d allocation(s) over %d steals (must be > 0)",
                stock.st.stealAllocs, stock.st.steals);
-        check (probe.st.steals > 0 && probe.st.mismatches == 0,
+        check (probe.st.mismatches == 0,
                "[pick] ported == stock voice on %d/%d steals", probe.st.steals - probe.st.mismatches, probe.st.steals);
 
-        size_t diffs = 0;
-        for (size_t i = 0; i < std::min (ported.audio.size(), stock.audio.size()); ++i)
-            if (ported.audio[i] != stock.audio[i]) ++diffs;
-        check (ported.audio.size() == stock.audio.size() && diffs == 0,
-               "[audio] ported vs stock render bit-identical (%zu differing samples)", diffs);
-        check (ported.peak > 1.0e-3f, "[signal] ported output peak %.4f (stimulus is audible)", ported.peak);
+        check (ported.renderAllocs == 0,
+               "[render] ported: %d allocation(s) across renderNextBlock (must be 0)", ported.renderAllocs);
+        std::printf ("INFO  [render] stock JUCE pipeline: %d allocation(s); ported-steal-only control: %d\n",
+                     juce_.renderAllocs, stock.renderAllocs);
 
-        std::printf ("INFO  [render] whole renderNextBlock allocations: ported %d, stock %d\n",
-                     ported.renderAllocs, stock.renderAllocs);
+        size_t firstDiff = ported.trace.size();
+        for (size_t i = 0; i < std::min (ported.trace.size(), juce_.trace.size()); ++i)
+            if (! (ported.trace[i] == juce_.trace[i])) { firstDiff = i; break; }
+        check (ported.trace.size() == juce_.trace.size() && firstDiff == ported.trace.size(),
+               "[trace] listener callbacks ported == stock JUCE: %zu vs %zu, first difference at %zd",
+               ported.trace.size(), juce_.trace.size(),
+               firstDiff == ported.trace.size() ? (ssize_t) -1 : (ssize_t) firstDiff);
+
+        size_t diffs = 0;
+        for (size_t i = 0; i < std::min (ported.audio.size(), juce_.audio.size()); ++i)
+            if (ported.audio[i] != juce_.audio[i]) ++diffs;
+        check (ported.audio.size() == juce_.audio.size() && diffs == 0,
+               "[audio] ported vs stock JUCE pipeline bit-identical (%zu differing samples)", diffs);
+        check (ported.peak > 1.0e-3f, "[signal] ported output peak %.4f (stimulus is audible)", ported.peak);
     }
 
-    // Show where any residual (non-steal) render allocation comes from.
-    mlog::printTrace = true;
-    const auto traced = run<Ported> (proc, 0);
-    mlog::printTrace = false;
-    std::printf ("INFO  [render] ported stimulus 0 re-run: %d allocation(s)%s\n", traced.renderAllocs,
-                 traced.renderAllocs > 0 ? " — first backtrace on stderr" : "");
+    check (totalStockRenderAllocs > 0,
+           "[render] control: stock JUCE pipeline %d allocation(s) over all stimuli (must be > 0)", totalStockRenderAllocs);
 
     mlog::uninstall();
-    std::printf ("\nsteals %d, stock-control steal allocations %d\n%d failure(s)\n", totalSteals, totalStockAllocs, failures);
+    std::printf ("\nsteals %d, callbacks %d, stock steal allocations %d, stock pipeline allocations %d\n%d failure(s)\n",
+                 totalSteals, totalCallbacks, totalStockStealAllocs, totalStockRenderAllocs, failures);
     return failures;
 }
