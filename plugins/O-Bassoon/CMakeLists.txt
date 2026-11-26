@@ -11,7 +11,7 @@ juce_add_plugin(O-Bassoon
     PLUGIN_CODE OBsn
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Bassoon${OUARICON_DEV_SUFFIX}"
-    VERSION "1.6.1"
+    VERSION "1.6.2"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -133,4 +133,33 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-Bassoon ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # v1.6.2: RT gate (voice-steal allocations + ported-vs-stock steal pick).
+    # macOS only: malloc_logger hook.
+    if(APPLE)
+        juce_add_console_app(O-Bassoon-rt-gate PRODUCT_NAME "O-Bassoon-rt-gate")
+        target_sources(O-Bassoon-rt-gate PRIVATE
+            tests/rt-gate/main.cpp
+            Source/BassoonVoice.cpp
+            Source/ModeBank.cpp
+            Source/Exciter.cpp
+            Source/Vibrato.cpp
+            Source/NoiseExciter.cpp
+            ${CMAKE_SOURCE_DIR}/modules/tuning/scala-tuning-engine/cpp/TuningEngine.cpp
+            ${CMAKE_SOURCE_DIR}/modules/tuning/scala-tuning-engine/cpp/ScaleGenerator.cpp
+            ${CMAKE_SOURCE_DIR}/modules/tuning/scala-tuning-engine/cpp/EmbeddedTunings.cpp
+            ${CMAKE_SOURCE_DIR}/modules/tuning/note-expression/cpp/NoteExpression.cpp)
+        target_include_directories(O-Bassoon-rt-gate PRIVATE
+            Source
+            $<TARGET_PROPERTY:O-Bassoon,INCLUDE_DIRECTORIES>)
+        add_dependencies(O-Bassoon-rt-gate O-Bassoon)
+        target_compile_definitions(O-Bassoon-rt-gate PRIVATE
+            JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+        target_link_libraries(O-Bassoon-rt-gate PRIVATE
+            juce::juce_audio_basics juce::juce_audio_devices juce::juce_audio_formats
+            juce::juce_audio_processors juce::juce_audio_utils juce::juce_core
+            juce::juce_data_structures juce::juce_dsp juce::juce_events
+            juce::juce_graphics juce::juce_gui_basics juce::juce_gui_extra
+            PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    endif()
 endif()

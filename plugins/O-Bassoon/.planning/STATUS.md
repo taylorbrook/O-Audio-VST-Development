@@ -1,5 +1,5 @@
 ---
-version: 1.6.1
+version: 1.6.2
 plugin: O-Bassoon
 stage: 4
 status: stage_4_in_progress

@@ -5,6 +5,18 @@ All notable changes to O-Bassoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.2] - 2026-11-26
+
+Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
+
+### Fixed
+
+- **Voice steal allocated on every steal.** JUCE 8.0.15 `Synthesiser::findVoiceToSteal` starts with `usableVoicesToStealArray.clear()`, and `Array::clear()` frees the storage, so the `add()` calls after it malloc on the audio thread each time a note steals a voice. `BassoonSynthesiser` reached it two ways: its own at-cap branch (`voice_count` below 16) and the base `findFreeVoice` fallback when all 16 voices are busy. `BassoonSynthesiser` now overrides `findVoiceToSteal` with the O-simpleWavetable `WtSynthesiser` port: the same JUCE steal policy (oldest-first sort, low/top note protection, same preference order) over a fixed 64-slot stack array. Both paths reach it because the call is virtual.
+
+### Testing
+
+- New `O-Bassoon-rt-gate` (`tests/rt-gate`, built with `-DOUARICON_BUILD_TESTS=ON`, macOS): 16 `BassoonVoice`s wired like the processor (stub APVTS for the three params `startNote` reads), filled, then malloc_logger armed around `renderNextBlock` over three stimuli (48 rising steals with note-offs, 64 steals from note 24, 40 repeated pitches), each at cap 8 (at-cap branch) and cap 16 (full-pool fallback). `BassoonSynthesiser` 0 allocations on all six runs; the stock-steal control 96 / 128 / 80 per cap (608 total). On every steal a probe also asks the stock JUCE policy from the same voice state: same voice on 328/328 steals. Audio bit-identity is not checked in-process because `Vibrato` seeds its start phase from `juce::Random::getSystemRandom()`.
+
 ## [1.6.1] - 2026-10-27
 
 ui-hardening-phase0 (B4). Editor-only. No DSP, parameter, preset or state change.
