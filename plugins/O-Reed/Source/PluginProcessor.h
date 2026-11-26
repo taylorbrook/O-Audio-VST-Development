@@ -112,6 +112,12 @@ private:
     OuariconPresetManager presetManager;
     juce::MPESynthesiser synthesiser;
 
+    // v1.7.2 — samplesPerBlock from the last prepareToPlay. processBlock
+    // renders in chunks no longer than this: each voice's 2x/4x Oversampling
+    // and voiceBuffer are sized to it, and juce::dsp::Oversampling only
+    // jasserts on a longer block (Release = heap overrun). 0 = not prepared.
+    int preparedBlockSize = 0;
+
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;
 

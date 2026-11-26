@@ -1,5 +1,21 @@
 # O-Reed Changelog
 
+## [1.7.2] - 2026-11-25
+
+Real-time safety: oversized host blocks. No parameter, preset, state or UI change. Blocks within the prepared size render exactly as before.
+
+### Fixed
+
+- **Crash on host blocks larger than the prepared size.** Each voice's 2x/4x oversampler and its mono `voiceBuffer` are sized to `prepareToPlay`'s `samplesPerBlock`. The MPE synthesiser splits a block only at MIDI events, so a longer host block (offline bounce, some hosts' first block) ran past the oversampler's stage buffers: a `jassert` in Debug, a heap overrun in Release. `processBlock` now calls `renderNextBlock` in chunks no longer than the prepared block. MIDI is passed whole, because `MPESynthesiserBase::renderNextBlock` dispatches only the events inside the rendered range. Nothing follows the synth, so no buffer view is needed. Port of the O-Contrabass 1.12.3 / O-Bowed 1.10.4 fix.
+
+### Testing
+
+- New render harness `tests/render-harness` (`O-Reed-render-test --oversize-block`, built with `-DOUARICON_BUILD_TESTS=ON`). Prepared at 256: 1x1024 host blocks == 4x256 bit-exact, peak 0.209, all finite. Each render runs in its own child process, and B rendered twice is identical. The control (prepared and fed at 1024) differs by 9.6e-4, so the comparison can see block structure. The v1.7.1 source dies on the same gate (child A SIGTRAP, exit 133).
+
+### Known issue (not changed here)
+
+- `ReedWindVoice.cpp` seeds turbulence from a function-`static juce::Random _turbRng(42)`. It is shared by every voice and every plugin instance in the process. Renders are therefore not reproducible within one process, and two instances on different threads race on it. This is why the gate uses a child process per render. Making it a per-voice member changes the noise stream, so it is left for a separate change.
+
 ## [1.7.1] - 2026-10-27
 
 ui-hardening-phase0 (B4). The editor is the only file that changed. No DSP, parameter, preset or state change, and the page itself is untouched.

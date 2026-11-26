@@ -381,6 +381,7 @@ OReedAudioProcessor::~OReedAudioProcessor()
 void OReedAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     synthesiser.setCurrentPlaybackSampleRate(sampleRate);
+    preparedBlockSize = juce::jmax(1, samplesPerBlock);
 
     // Prepare all voice DSP components with sample rate and block size
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
@@ -418,7 +419,18 @@ void OReedAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
         default: tuningEngine.setMode(TuningEngine::Mode::TwelveTET); break;
     }
 
-    synthesiser.renderNextBlock(buffer, midi, 0, buffer.getNumSamples());
+    // v1.7.2 — render in chunks no longer than the prepared block (O-Contrabass
+    // 1.12.3 / O-Bowed 1.10.4 pattern). Each voice's Oversampling stage buffers
+    // and voiceBuffer are sized to samplesPerBlock, and MPESynthesiser splits
+    // only at MIDI events, so an oversized host block (offline bounce, some
+    // hosts' first block) overran them. MIDI is passed whole:
+    // MPESynthesiserBase::renderNextBlock dispatches only events inside
+    // [start, start + n). A block within the prepared size is one chunk — the
+    // identical call as before. Nothing follows the synth, so no buffer view.
+    const int total = buffer.getNumSamples();
+    const int chunk = preparedBlockSize > 0 ? preparedBlockSize : total;
+    for (int start = 0; start < total; start += chunk)
+        synthesiser.renderNextBlock(buffer, midi, start, juce::jmin(chunk, total - start));
 }
 
 //==============================================================================

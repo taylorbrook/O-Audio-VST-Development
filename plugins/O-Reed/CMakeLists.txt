@@ -8,7 +8,7 @@ juce_add_plugin(O-Reed
     PLUGIN_CODE ORed
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Reed${OUARICON_DEV_SUFFIX}"
-    VERSION "1.7.1"
+    VERSION "1.7.2"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -100,6 +100,9 @@ target_compile_definitions(O-Reed
 option(OUARICON_BUILD_TESTS "Build O-Reed test targets" OFF)
 
 if(OUARICON_BUILD_TESTS)
+    # v1.7.2 render harness: --oversize-block gate (O-Reed-render-test).
+    add_subdirectory(tests/render-harness)
+
     # Runtime parameter inventory (scripts/param-dump). A regex over
     # createParameterLayout() is not authoritative: IDs can be concatenated and
     # parameters can come from a factory lambda. Only a walk of
