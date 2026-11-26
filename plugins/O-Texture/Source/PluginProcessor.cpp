@@ -434,6 +434,15 @@ void TextureProcessor::releaseResources()
 // Process Block
 // =============================================================================
 
+// Host bypass (no bypass parameter, so the VST3/AU wrappers call this). The
+// JUCE base clears only channels >= getMainBusNumInputChannels(); the
+// Sidechain IS bus 0 (the main input), so a stereo sidechain would pass
+// straight to the output. Clear every channel; never call the base.
+void TextureProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midiMessages*/)
+{
+    buffer.clear();
+}
+
 void TextureProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midiMessages*/)
 {
     juce::ScopedNoDenormals noDenormals;

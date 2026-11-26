@@ -1,7 +1,7 @@
 # O-Texture — Development Notes
 
 **Status:** 📦 Installed
-**Version:** 0.6.0
+**Version:** 0.6.3
 
 ## Known Limitations
 
@@ -29,6 +29,7 @@
 
 ## Timeline
 
+- **2026-11-25 — v0.6.3**: Host bypass cleared only channels >= main-input count; the Sidechain is bus 0, so bypass leaked it at full level. `processBlockBypassed` override clears all channels. Hosted-bypass gate (0 dBFS noise sidechain, VST3 + AU): v0.6.2 control 0 dBFS leak, v0.6.3 silent. auval + pluginval 10 PASS.
 - **2026-09-27 — v0.6.0**: UI legibility pass (review 260924-nho R4/R5). Palette
   moved onto the naturalist core (paper/ink/oak/walnut/sage) with AA text
   variants; disabled mode/source buttons are a walnut ghost instead of opacity

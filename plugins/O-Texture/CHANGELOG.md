@@ -5,6 +5,23 @@ All notable changes to O-Texture will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] — 2026-11-25
+
+### Fixed
+- **Host bypass no longer passes the sidechain to the output.** Bypassing
+  O-Texture in the host while audio was routed to its Sidechain input let that
+  audio through at full level. Bypass now outputs silence.
+  Root cause: O-Texture has no bypass parameter, so the VST3/AU wrappers call
+  JUCE's default `processBlockBypassed`, which clears only output channels at
+  or above the main-input channel count. The Sidechain is the plugin's only
+  input bus, so JUCE treats it as the main input and its two channels were
+  never cleared. New `processBlockBypassed` override clears every channel and
+  never calls the base.
+- Tested: hosted-bypass check (installed VST3 + AU loaded through JUCE's
+  plugin host, 0 dBFS noise on the sidechain, `processBlockBypassed`): v0.6.2
+  leaked at 0 dBFS, v0.6.3 outputs silence. auval and pluginval (strictness
+  10) pass.
+
 ## [0.6.2] — 2026-10-19
 
 ### Fixed
