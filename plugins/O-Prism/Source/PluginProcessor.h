@@ -36,6 +36,7 @@
 #include "TuningExporter.h"
 #include "PrismSound.h"
 #include "PrismVoice.h"
+#include "PrismStealSynthesiser.h"  // v1.30.6: alloc-free voice steal
 #include "dsp/WavetableData.h"
 #include "dsp/WavetableGenerator.h"
 #include "dsp/WavetableFactory.h"
@@ -289,8 +290,11 @@ private:
             the two agree — but they have to be changed together.
           - fxLfo[] reads globalLfoPhase after renderNextBlock returns, i.e.
             still the end-of-block phase, exactly as before.
+
+        v1.30.6: derives from PrismStealSynthesiser, not juce::Synthesiser —
+        the stock findVoiceToSteal mallocs on every steal (Array::clear frees).
     */
-    struct PrismSynthesiser final : juce::Synthesiser
+    struct PrismSynthesiser final : PrismStealSynthesiser
     {
         explicit PrismSynthesiser (OPrismAudioProcessor& p) : owner (p) {}
 

@@ -1,5 +1,24 @@
 # O-Prism Changelog
 
+## [1.30.6] — 2026-11-26
+
+Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
+
+### Fixed
+
+- **Voice steal allocated on every steal.** JUCE 8.0.15 `Synthesiser::findVoiceToSteal` starts with `usableVoicesToStealArray.clear()`, and `Array::clear()` frees the storage, so the `add()` calls after it malloc on the audio thread each time a 17th note steals one of the 16 voices. `PrismSynthesiser` overrode only `renderVoices` (WR-01) and inherited that. It now derives from `PrismStealSynthesiser` (`Source/PrismStealSynthesiser.h`), the O-simpleWavetable `WtSynthesiser` port already in O-Bells, O-IntonationPad, O-Lyrica and O-MicrotonalSampler: the same JUCE steal policy (oldest-first sort, low/top note protection, same preference order) over a fixed 64-slot stack array. The WR-01 `renderVoices` override is unchanged.
+
+### Testing
+
+- New `O-Prism-rt-steal-check` (`tests/rt_steal_check.cpp`, `-DOUARICON_BUILD_TESTS=ON`, macOS), 25/25. Three stimuli fill all 16 voices, then force one steal per block: 48 rising steals with note-offs, 64 steals from note 24, and 40 repeated pitches. `malloc_logger` is armed from the first block after the voices are full.
+  - The real `processBlock` makes 0 allocations on all three stimuli. Negative control (base switched back to `juce::Synthesiser`): 96 / 128 / 80.
+  - At synth level, with 16 `PrismVoice`s wired like the processor, `PrismStealSynthesiser` makes 0 allocations. The stock `juce::Synthesiser` control makes 96 / 128 / 80.
+  - The ported pick matches the stock JUCE pick on 152/152 steals.
+  - Ported and stock renders are bit-identical, each rendered in a fresh child process.
+- `lfo-subblock-check`, `bend-state-check` and `dsp-quality-check` pass. pluginval strictness 10 SUCCESS, auval SUCCEEDED.
+- `fx-mod-nan-check` fails 1 assertion, its [F] non-vacuity check: Dist Mix moves rms by only 0.12% (0.057072 → 0.057005). The same failure occurs with `PrismSynthesiser` switched back to `juce::Synthesiser`, so it predates this change and does not come from it. Recorded in NOTES.md Known Issues.
+- Found while building the gate (open, not caused by this change): in a single process, synth-level renders drift from one another by about 1e-5, depending on how many processor instances were created before them. Stock and ported drift alike, and fresh processes reproduce bit-for-bit. Recorded in NOTES.md Known Issues.
+
 ## [1.30.5] — 2026-11-14
 
 Master Volume now reads in decibels, like the output knob on the other O-* plugins.

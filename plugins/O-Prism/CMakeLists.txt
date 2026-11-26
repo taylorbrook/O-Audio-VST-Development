@@ -9,7 +9,7 @@ juce_add_plugin(O-Prism
     PLUGIN_CODE OuPr
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Prism${OUARICON_DEV_SUFFIX}"
-    VERSION 1.30.5
+    VERSION 1.30.6
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -24,6 +24,7 @@ target_sources(O-Prism
         Source/PluginEditor.cpp
         Source/FactoryPresets.cpp
         Source/PrismVoice.cpp
+        Source/PrismStealSynthesiser.h
         Source/TuningEngine.cpp
         Source/ScaleGenerator.cpp
         Source/EmbeddedTunings.cpp
@@ -235,4 +236,17 @@ if(OUARICON_BUILD_TESTS)
     # Exit code = number of failed checks.
     ouaricon_add_processor_console(O-Prism ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/distortion_alias_check.cpp distortion-alias-check)
+
+    # v1.30.6 — voice-steal RT gate. JUCE 8.0.15 Synthesiser::findVoiceToSteal
+    # mallocs on every steal (Array::clear frees); PrismSynthesiser now derives
+    # from PrismStealSynthesiser (WtSynthesiser port). malloc_logger armed
+    # around the REAL processBlock and around synth-level renders: ported 0
+    # allocs, stock control > 0, ported pick == stock pick on every steal,
+    # ported render bit-identical to stock. macOS only (malloc_logger).
+    #     ninja O-Prism-rt-steal-check && ./build/plugins/O-Prism/O-Prism-rt-steal-check_artefacts/Release/O-Prism-rt-steal-check
+    # Exit code = number of failed checks.
+    if(APPLE)
+        ouaricon_add_processor_console(O-Prism ${CMAKE_CURRENT_SOURCE_DIR}/Source
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/rt_steal_check.cpp rt-steal-check)
+    endif()
 endif()

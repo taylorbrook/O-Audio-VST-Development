@@ -2,11 +2,12 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.30.1
+- **Version:** 1.30.6
 - **Type:** Synth (Microtonal Wavetable)
 
 ## Lifecycle Timeline
 
+- **2026-11-26 (v1.30.6):** RT: alloc-free voice steal. `PrismSynthesiser` (which overrides only `renderVoices`, WR-01) now derives from `Source/PrismStealSynthesiser.h` (WtSynthesiser port) instead of `juce::Synthesiser`, whose `findVoiceToSteal` malloc'd on every steal past 16 voices. New `O-Prism-rt-steal-check`, 25/25: real `processBlock` 0 allocs under steal load (negative control: 96/128/80), synth-level ported 0 vs stock 96/128/80, ported pick == stock 152/152, ported render bit-identical to stock (child processes). pluginval 10 + auval pass.
 - **2026-09-30 (v1.30.1):** Distortion stage: the dry path was never delayed (a default `DryWetMixer` has max latency 0), so the dry/wet sum combed by −15.8 dB at 19 kHz at 50 % mix. It is now a 44-sample integer delay plus a 15.5-sample Kaiser half-sample FIR, flat to ±0.004 dB. The mix ≤ 0.001 stage-skip is removed (it caused a time-jump click when the mix was automated through 0); the wet path sleeps internally and holds the mix at 0 through its latency on waking. The FX chain is chunked to the prepared block, so an oversized host block is bit-identical to a matching prepare. Latency is reported as `lround` = 60.
 - **2026-09-25 (v1.30.0):** UI pass (260924-nho Phase C: R4/R5/R7). 38-token `:root`
   palette replaces all 216 CSS hex literals, landed first as a zero-change refactor.
@@ -76,6 +77,23 @@ Microtonal wavetable synthesizer rivaling Xfer Serum. Features 2 wavetable oscil
 - **v2.0 Full:** Drag-and-drop modulation matrix + wavetable editor + additional effects/filters + preset browser
 
 ## Known Issues
+
+### Open (found 2026-11-26, v1.30.6)
+
+- **Synth renders drift by ~1e-5 within one process, depending on how many
+  processor instances were created first.** Found while building
+  `rt-steal-check`. Each render builds a fresh processor and fresh voices. A
+  stock `juce::Synthesiser` render and a ported one drift alike: the first
+  difference falls before any steal, and both match bit-for-bit when each
+  runs in its own process. So some state leaks across instances, from disk or
+  from a process global. Not identified yet. This is the reason `[bit]` uses
+  child processes.
+
+- **`fx-mod-nan-check` [F] Dist Mix non-vacuity fails** (rms 0.057072 →
+  0.057005, 0.12%). This predates v1.30.6, which reproduces it with the stock
+  base. Likely suspect: the v1.30.1 delayed dry path, which makes dry and wet
+  nearly equal at this stimulus. Either the gate's stimulus or its threshold
+  needs revisiting.
 
 ### Known Limitations
 

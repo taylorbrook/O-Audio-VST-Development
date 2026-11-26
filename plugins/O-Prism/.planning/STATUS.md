@@ -1,6 +1,6 @@
 ---
 plugin: O-Prism
-version: 1.30.4
+version: 1.30.6
 stage: 4
 gsd_phase: verify_complete
 status: plugin_complete
