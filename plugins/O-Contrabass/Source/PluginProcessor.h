@@ -185,6 +185,8 @@ private:
 
     // WR-10: 4-voice polyphony (one per EADG string) — enables double-stop drones.
     static constexpr int kNumVoices = 4;
+    static_assert (kNumVoices <= OContrabassMPESynthesiser::kMaxStealVoices,
+                   "ported findVoiceToSteal uses a fixed-size array");
     OContrabassMPESynthesiser synth;
 
     // Phase 2.6a — master output chain (post-voice-summation): Saturator →

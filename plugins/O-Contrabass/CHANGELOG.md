@@ -4,6 +4,20 @@ All notable changes to the O-Contrabass physical-model bowed-contrabass synth.
 Format loosely follows [Keep a Changelog]. **v1.0.0 is the first shipped product
 version** — the pre-release `1.x-dev` engine track collapses into it.
 
+## [1.12.4] - 2026-11-26
+
+Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
+
+### Fixed
+- **Voice steal allocated on every steal.** Stealing is always on (a dropped note-on is worse), and with four voices every fifth overlapping note steals. JUCE 8.0.15 `MPESynthesiser::findVoiceToSteal` starts with `usableVoicesToStealArray.clear()`; `Array::clear()` frees the storage, so the `add()` after it mallocs on the audio thread on every steal. `OContrabassMPESynthesiser` now overrides `findVoiceToSteal` with a line-for-line port of the JUCE policy (oldest-first, lowest/highest held note protected, same-pitch first, then released, then not-key-down, then unprotected) over a fixed 16-slot stack array. JUCE keeps each voice's onset time private, so the synth also overrides `noteAdded` to stamp onsets from its own counter right before `startVoice` — the same order as JUCE's counter, so the sort matches. A `static_assert` ties `kNumVoices` to the array size.
+
+### Testing
+- New `O-Contrabass-rt-gate` (`tests/rt-gate`, built with `-DOUARICON_BUILD_TESTS=ON`, macOS): four `BowedContrabassVoice`s wired like the processor (legacy MPE mode, channels 1–16), filled, then malloc_logger armed around `renderNextBlock` over four stimuli (48 rising steals with note-offs, 64 steals from note 24, 40 repeated pitches, sustain pedal held). Ported steal: 0 allocations over 192 steals; stock-steal control: 192. On every steal a probe also asks the stock JUCE policy from the same voice state: same voice 192/192. Ported vs stock renders bit-identical on all four stimuli.
+- 21/21 render goldens byte-identical.
+
+### Notes
+- Still open: `juce::MPEInstrument::noteOn` reallocates its note list when more notes are held than it has room for (3 allocations per gate stimulus with many held keys, 0 with repeated pitches). The list is private to JUCE, so it is not fixed here.
+
 ## [1.12.3] - 2026-11-03
 
 ### Fixed

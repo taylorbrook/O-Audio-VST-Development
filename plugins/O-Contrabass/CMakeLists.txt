@@ -13,7 +13,7 @@ juce_add_plugin(O-Contrabass
     # silently ignores). Without it the bundle Info.plist reports JUCE's 1.0.0
     # default, so v1.0.0 was correct only by coincidence and any future bump
     # would never have reached the built artefact.
-    VERSION 1.12.3
+    VERSION 1.12.4
 
     # Synthesizer configuration (juce8-critical-patterns #22)
     IS_SYNTH TRUE
@@ -150,6 +150,10 @@ ouaricon_add_module(O-Contrabass bow-friction)
 option(OUARICON_BUILD_TESTS "Build test harness binaries (e.g. O-Contrabass-render-test)" OFF)
 if(OUARICON_BUILD_TESTS)
     add_subdirectory(tests/render-harness)
+    # v1.12.4: RT gate (voice-steal allocations). macOS only: malloc_logger hook.
+    if(APPLE)
+        add_subdirectory(tests/rt-gate)
+    endif()
 endif()
 
 # ----------------------------------------------------------------------------

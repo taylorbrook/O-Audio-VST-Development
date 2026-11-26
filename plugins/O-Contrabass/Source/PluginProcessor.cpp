@@ -181,7 +181,7 @@ OContrabassAudioProcessor::OContrabassAudioProcessor()
     // are built for — don't steal each other. A single voice made the synth
     // effectively monophonic (2nd note-on stole the 1st). Physical-model voices are
     // CPU-heavy (2× oversampled waveguide + 8-mode body resonator each), so 4 balances
-    // polyphony against cost; MPESynthesiser allocates per note-on.
+    // polyphony against cost. (v1.12.4: steals are alloc-free — see OContrabassMPESynthesiser.)
     // Phase 2.6c R41a — hand each voice a pointer to the module-owned pending
     // NE tuning table (O-Lyrica .cpp:512 D-09 pattern). vst3Extensions is
     // declared AFTER tuningEngine, BEFORE synth (member-order contract), so
