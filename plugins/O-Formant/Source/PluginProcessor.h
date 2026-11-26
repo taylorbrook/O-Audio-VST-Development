@@ -42,26 +42,7 @@
 #include "EmbeddedTunings.h"
 #include "NoteExpression.h"  // modules/tuning/note-expression (via ouaricon_add_module)
 
-// v1.30.1: a key the loaded .kbm leaves unmapped is silent (WR-07). Filtering
-// it here, before voice allocation, means it never claims a voice — with voice
-// stealing on (WR-03), it used to steal a sounding voice that FormantVoice then
-// released without its declick tail, cutting the stolen note to 0 in one sample.
-class FormantSynthesiser : public juce::MPESynthesiser
-{
-public:
-    void setTuningEngine (const TuningEngine* engine) noexcept { tuningEngine = engine; }
-
-protected:
-    void noteAdded (juce::MPENote newNote) override
-    {
-        if (tuningEngine != nullptr && ! tuningEngine->isNoteMapped (newNote.initialNote))
-            return;
-        juce::MPESynthesiser::noteAdded (newNote);
-    }
-
-private:
-    const TuningEngine* tuningEngine = nullptr;
-};
+#include "FormantSynthesiser.h"  // v1.30.1 unmapped-key filter; v1.34.4 RT-safe steal + note list
 
 class OFormantAudioProcessor : public juce::AudioProcessor
 {
@@ -104,6 +85,10 @@ public:
     bool transportWasPlaying = false; // CR-06: audio thread only
 
     LyricsEngine& getLyricsEngine() { return lyricsEngine; }
+
+    // v1.34.4: read by tests/rt-gate to wire its own voices like the ctor.
+    const GlottalWavetable& getGlottalWavetable() const noexcept { return glottalWavetable; }
+    Ouaricon::NoteExpression::VST3Extensions& getVST3Extensions() noexcept { return vst3Extensions; }
 
     // WR-10: bumped at the end of every setStateInformation. The editor polls
     // it and tells the page to re-read everything it only reads at load

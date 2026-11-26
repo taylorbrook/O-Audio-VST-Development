@@ -2,6 +2,17 @@
 
 All notable changes to O-Formant will be documented in this file.
 
+## [1.34.4] — 2026-11-26
+
+Voice stealing and the held-note list no longer allocate on the audio thread. Same voice picks, same MIDI handling, bit-identical audio. No parameter, preset or state change.
+
+### Fixed
+
+- **Voice steal no longer allocates.** JUCE 8.0.15 `MPESynthesiser::findVoiceToSteal` clears its member `Array` (which frees the storage) and re-adds every voice, so each steal past the 16th held note did a heap allocation in `processBlock` (2 per steal in the gate). `FormantSynthesiser` (now in `FormantSynthesiser.h`) overrides it with a line-for-line port of the JUCE policy over a fixed stack array: oldest-first, lowest and highest held notes protected, same preference order. `noteOnTime` is private in JUCE, so `noteAdded` stamps each voice's onset from its own counter right before `startVoice()`. The v1.30.1 unmapped-key filter still runs first.
+- **Held-note list no longer allocates.** The synth runs on `RtMPEInstrument` (copied from O-Contrabass 1.12.5), a legacy-mode port of `juce::MPEInstrument` with fixed note storage. The stock instrument's `Array<MPENote>` reallocated as notes were added and shrank on removal. `turnOffAllVoices` also releases the `RtMPEInstrument`'s notes.
+
+**Gate:** new `tests/rt-gate` (macOS `malloc_logger`, built with `-DOUARICON_BUILD_TESTS=ON`), 7 stimuli: rising steals, steals with released voices, repeated pitches, sustain, 16-channel expression mix (pitch wheel, pressure, CC74/CC70 with LSBs, sostenuto, velocity-0 note-offs, retrigger, CC121/CC123), hold 96 / release all ×3, `turnOffAllVoices` mid-stream. Ported: 0 allocations in `findVoiceToSteal` over 648 steals and 0 across `renderNextBlock`; the v1.34.3 pipeline made 1319. Ported pick == stock JUCE pick 648/648. 2018/2018 listener callbacks match the v1.34.3 pipeline in order, and audio is bit-identical on all 7. Negative control (oldest-first sort reversed) fails pick and audio on every stimulus with steals.
+
 ## [1.34.3] — 2026-11-03
 
 TuningEngine brought up to scala-tuning-engine 3.3.0 where the module is ahead (261029-md9 convergence step 3). O-Formant keeps its own KBM engine, which is still ahead of the module: Scala-spec unmapped keys, linear size-0 maps, a .kbm that also applies in 12-TET mode, session restore of the loaded .kbm, and the linear-mapping export. Default tuning, every temperament, tonic, master tune and stretch give the same frequency table as 1.34.2. Only malformed .scl and .kbm files behave differently. No parameter, preset or state change.

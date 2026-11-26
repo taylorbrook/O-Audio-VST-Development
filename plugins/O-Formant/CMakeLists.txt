@@ -10,7 +10,7 @@ juce_add_plugin(O-Formant
     PLUGIN_CODE OuFm
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Formant${OUARICON_DEV_SUFFIX}"
-    VERSION 1.34.3
+    VERSION 1.34.4
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -111,4 +111,11 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-Formant ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # v1.34.4: RT gate (voice-steal + MPE note-list allocations, ported vs
+    # stock JUCE pick / callback trace / audio). macOS only: malloc_logger hook.
+    if(APPLE)
+        ouaricon_add_processor_console(O-Formant ${CMAKE_CURRENT_SOURCE_DIR}/Source
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/rt-gate/main.cpp rt-gate)
+    endif()
 endif()

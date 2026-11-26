@@ -739,6 +739,8 @@ OFormantAudioProcessor::OFormantAudioProcessor()
     // WR-03: steal instead of dropping the 17th note. JUCE's heuristic already
     // prefers the oldest released voice and protects the lowest/highest held
     // notes; FormantVoice declicks the stolen note's last sample.
+    // v1.34.4: FormantSynthesiser ports that heuristic alloc-free (the stock
+    // one mallocs on every steal) and runs on an RtMPEInstrument note list.
     synthesiser.setVoiceStealingEnabled (true);
 
     // v1.30.1: unmapped (.kbm 'x' / out-of-range) keys never claim a voice.
