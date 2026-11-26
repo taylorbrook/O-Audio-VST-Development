@@ -31,6 +31,7 @@
 #include <JuceHeader.h>
 #include "HarpSynthSound.h"
 #include "HarpSynthVoice.h"
+#include "LyricaSynthesiser.h"  // v2.6.8: alloc-free voice steal
 #include "DSP/BodyResonance.h"
 #include "DSP/SympatheticResonance.h"
 #include "DSP/TuningEngine.h"
@@ -235,7 +236,7 @@ public:
 
 private:
     juce::AudioProcessorValueTreeState parameters;
-    juce::Synthesiser synthesiser;
+    LyricaSynthesiser synthesiser;  // v2.6.8: stock findVoiceToSteal mallocs on every steal
 
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;

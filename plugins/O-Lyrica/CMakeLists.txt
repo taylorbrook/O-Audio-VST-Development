@@ -9,7 +9,7 @@ juce_add_plugin(OLyrica
     PLUGIN_CODE OLyr
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Lyrica${OUARICON_DEV_SUFFIX}"
-    VERSION "2.6.7"
+    VERSION "2.6.8"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_WEB_BROWSER TRUE
@@ -27,6 +27,7 @@ target_sources(OLyrica
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
         Source/HarpSynthVoice.cpp
+        Source/LyricaSynthesiser.h
         Source/DSP/WaveguideString.cpp
         Source/DSP/PluckExciter.cpp
         Source/DSP/StiffnessFilter.cpp
@@ -122,3 +123,32 @@ target_compile_definitions(OLyrica
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         JUCE_USE_CURL=0
 )
+
+# v2.6.8: RT gate (voice-steal allocations + ported-vs-stock steal pick).
+# Off by default; enable with -DOUARICON_BUILD_TESTS=ON (macOS only: malloc_logger hook).
+option(OUARICON_BUILD_TESTS "Build O-Lyrica test targets" OFF)
+if(OUARICON_BUILD_TESTS AND APPLE)
+    juce_add_console_app(O-Lyrica-rt-gate PRODUCT_NAME "O-Lyrica-rt-gate")
+    target_sources(O-Lyrica-rt-gate PRIVATE
+        tests/rt-gate/main.cpp
+        Source/HarpSynthVoice.cpp
+        Source/DSP/WaveguideString.cpp
+        Source/DSP/PluckExciter.cpp
+        Source/DSP/StiffnessFilter.cpp
+        Source/DSP/StringMaterial.cpp
+        Source/DSP/SympatheticResonance.cpp
+        Source/DSP/TuningEngine.cpp
+        Source/DSP/GlissandoController.cpp)
+    target_include_directories(O-Lyrica-rt-gate PRIVATE
+        Source
+        $<TARGET_PROPERTY:OLyrica,INCLUDE_DIRECTORIES>)
+    add_dependencies(O-Lyrica-rt-gate OLyrica)
+    target_compile_definitions(O-Lyrica-rt-gate PRIVATE
+        JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+    target_link_libraries(O-Lyrica-rt-gate PRIVATE
+        juce::juce_audio_basics juce::juce_audio_devices juce::juce_audio_formats
+        juce::juce_audio_processors juce::juce_audio_utils juce::juce_core
+        juce::juce_data_structures juce::juce_dsp juce::juce_events
+        juce::juce_graphics juce::juce_gui_basics juce::juce_gui_extra
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endif()

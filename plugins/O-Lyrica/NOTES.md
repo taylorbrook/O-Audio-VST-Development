@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 2.6.6
+- **Version:** 2.6.8
 - **Type:** Synth (Physical Modeling Harp)
 
 ## Lifecycle Timeline
@@ -62,6 +62,10 @@
   page click handler. The nested partner write ran inside the VST3 wrapper's `inParameterChangedCallback`
   scope on host-originated changes and was never reported (host kept a stale value; pluginval
   state-restore seeds 0x69c6be7 / 0x2ed10e1). Toggles are now independent; Scale-Locked wins when both on.
+- **2026-11-25 (v2.6.8):** RT: alloc-free voice steal. `Source/LyricaSynthesiser.h` (WtSynthesiser /
+  BellsSynthesiser port) replaces the stock `juce::Synthesiser`, whose `findVoiceToSteal` malloc'd on
+  every steal past 32 voices. New `O-Lyrica-rt-gate`: 0 allocs over 152 steals (stock control 456),
+  ported pick == stock pick on 152/152 steals. pluginval 10 + auval pass.
 
 ## Known Issues / Limitations
 

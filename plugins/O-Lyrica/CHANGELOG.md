@@ -2,6 +2,18 @@
 
 All notable changes to O-Lyrica are documented in this file.
 
+## [2.6.8] - 2026-11-25
+
+Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
+
+### Fixed
+
+- **Voice steal allocated on every steal.** JUCE 8.0.15 `Synthesiser::findVoiceToSteal` starts with `usableVoicesToStealArray.clear()`, and `Array::clear()` frees the storage, so the `add()` calls after it malloc on the audio thread each time a 33rd note steals one of the 32 voices. The processor now owns a `LyricaSynthesiser` (`Source/LyricaSynthesiser.h`), the O-simpleWavetable `WtSynthesiser` / O-Bells `BellsSynthesiser` port: the same JUCE steal policy (oldest-first sort, low/top note protection, same preference order) over a fixed 64-slot stack array.
+
+### Testing
+
+- New `O-Lyrica-rt-gate` (`tests/rt-gate`, built with `-DOUARICON_BUILD_TESTS=ON`, macOS): 32 `HarpSynthVoice`s wired like the processor, filled, then malloc_logger armed around `renderNextBlock` over three stimuli (48 rising steals with note-offs, 64 steals from note 24, 40 repeated pitches). `LyricaSynthesiser` 0 allocations on all three; the stock `juce::Synthesiser` control 144 / 192 / 120. On every steal a probe also asks the stock JUCE policy from the same voice state: same voice on 152/152 steals. Audio bit-identity is not checked because the exciter and buzz noise seed their `juce::Random` from the clock.
+
 ## [2.6.7] - 2026-11-03
 
 The scale generator, tuning library and HTML export now use the shared scala-tuning-engine 3.3.0 files. No parameter, range, state or DSP change. The tuning engine itself is unchanged (an intentional fork).
