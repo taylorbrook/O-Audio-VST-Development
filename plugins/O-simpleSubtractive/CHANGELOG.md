@@ -3,6 +3,17 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.5] — 2026-11-26
+
+### Fixed
+
+- **Voice stealing no longer allocates memory on the audio thread.** With all 16 voices sounding in Poly mode, every new note made JUCE 8.0.15's stock `Synthesiser::findVoiceToSteal` call `usableVoicesToStealArray.clear()`, which frees the array's storage, so the `add()` calls after it allocated on every steal. That risks dropouts on dense playing. The synth is now a `SubtractiveSynthesiser` (`Source/SubtractiveSynthesiser.h`), a port of O-simpleWavetable's `WtSynthesiser`. It applies the same JUCE policy (same preference order, same protection for the lowest and highest notes, oldest first) over a fixed stack array. Voice choice and sound are unchanged, and sessions and presets are unaffected. Mono/Legato never used the Synthesiser's note allocation and are untouched.
+
+### Validation
+
+- New `tests/rt-gate` (macOS, malloc_logger): 30/30 PASS over 4 stimuli (Saw with rising steals, Square + osc 2 + sub with released voices, noise + high resonance with repeated pitches, Triangle + LFO→cutoff with the sustain pedal). The port made 0 allocations over 192 steals; stock `juce::Synthesiser` made 384. It picked the same voice as stock on 192/192 steals, and audio was bit-identical to stock. The whole processor `processBlock` (Poly) made 0 allocations during steals. A negative control (newest-voice policy) fails both pick and audio.
+- Render harness ALL PASS, pluginval strictness 10 SUCCESS, auval SUCCEEDED.
+
 ## [1.7.4] — 2026-10-20
 
 ### Fixed

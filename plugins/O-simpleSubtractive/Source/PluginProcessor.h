@@ -39,6 +39,7 @@
 #include <JuceHeader.h>
 #include "SubVoice.h"
 #include "SubVizAnalyzer.h"
+#include "SubtractiveSynthesiser.h" // v1.7.5 — alloc-free findVoiceToSteal
 #include <array>
 
 //==============================================================================
@@ -253,7 +254,7 @@ private:
     static constexpr int kNumVoices   = 16;
     static constexpr int kMaxChannels = 2;
 
-    juce::Synthesiser synth;
+    SubtractiveSynthesiser synth;   // v1.7.5 — alloc-free findVoiceToSteal (see SubtractiveSynthesiser.h)
     void pushParamsToVoices (int numSamples);
 
     // v1.7.0 — the one global LFO. The processor owns the running phase; voices
