@@ -523,6 +523,11 @@ export function getNativeFunction(name) {
         peakIn:  0.4 * (0.8 + 0.2 * Math.sin(tick)),
         peakOut: 0.6 * Math.pow(10, getSliderState("regenMakeup").getScaledValue() / 20)
                      * (0.8 + 0.2 * Math.sin(tick + 1)),
+        // v1.23.0: per-channel output peaks, R quieter so the two bars differ.
+        peakOutL: 0.6 * Math.pow(10, getSliderState("regenMakeup").getScaledValue() / 20)
+                     * (0.8 + 0.2 * Math.sin(tick + 1)),
+        peakOutR: 0.42 * Math.pow(10, getSliderState("regenMakeup").getScaledValue() / 20)
+                     * (0.75 + 0.25 * Math.sin(tick * 1.7)),
       });
     };
   }

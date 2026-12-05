@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.22.1
+- **Version:** 1.23.0
 - **Type:** Audio Effect (Granular Reverse Delay)
 
 ## Overview
@@ -119,6 +119,8 @@ Ambient granular reverse delay: the wet signal is assembled from overlapping Han
 - **2026-09-25 (v1.22.0):** Minor. **Bundled EB Garamond (R5 pilot).** The UI embeds the new shared module `modules/ui/eb-garamond` 1.0.0: 400 / 400i / 700 woff2 subset to Latin + Latin-Ext (~117 KB), served at `/css/eb-garamond.css` and `/fonts/*.woff2` from 4 exact-match `getResource()` branches in the one UIResources target. `--serif` becomes `'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif`; bare `'Garamond'` dropped. The font carries Times' vertical metrics (891/-216/42, USE_TYPO_METRICS): the native 1.305 em box moved 208/278 elements, the baked one moves **0** in en/fr/zh-Hans (the WINDOW budget stays 212 into 212). New `tests/tools/cdp-font-probe.js` is RED on v1.21.1 (Latin on Times) and GREEN after (EB Garamond custom on every Latin run, PingFang on Han, 3 FontFaces loaded, 0 misses). §9 of ui_frontend_check maps module css/fonts and resolves CSS `url()`s (183 → 186); the tooltip-clamp tree and serve-stub copy the fonts (155 → 156). Audio untouched. Windows parity assumed.
 
 - **2026-09-27 (v1.22.1):** Patch. **Fleurons lifted to AA (R4, Phase C).** `--fleuron-color` changes from `rgba(60,47,47,0.3)` (1.78:1) to `#6A5641`, chosen against the darkest real ground pixel under each glyph (4.77–5.81). measure-ui `--contrast` goes from 8 → 4 below AA per language, and the 4 left are the intentionally dimmed inert Rate/Taper cells. The 9 px floor holds (0 under). check-ui-labels 172, ui_frontend_check 187 and ui_tooltip_clamp_check 157 all PASS both before and after. Audio untouched.
+
+- **2026-12-05 (v1.23.0):** Minor — visual redesign. Flat hairline skin on the same paper / EB Garamond / ink palette; new dial (parchment cap + value arc, `--arc` written by `updateKnobVisual()`); grain view 330×62 → 330×98; output meter is now stereo and vertical (per-channel peaks in the processor, `peakOutL` / `peakOutR` in `getGrainMeter`). No parameter, preset or state change; window stays 940×693. Backup: `backups/O-ReverseDelay/v1.22.4/`.
 
 ## Known Issues
 

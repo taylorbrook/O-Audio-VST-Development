@@ -345,6 +345,8 @@ ReverseDelayEditor::ReverseDelayEditor (ReverseDelayProcessor& p)
             const auto peaks = processorRef.takeLevelPeaks();
             obj->setProperty ("peakIn",  peaks.in);
             obj->setProperty ("peakOut", peaks.out);
+            obj->setProperty ("peakOutL", peaks.outL);   // v1.23.0: stereo meter
+            obj->setProperty ("peakOutR", peaks.outR);
 
             // v1.21.0: the grain visualizer — every live grain at the end of the
             // last block, as compact 7-tuples [ageMs, lengthMs, phase, pan,

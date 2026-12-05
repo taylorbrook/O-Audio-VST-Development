@@ -594,8 +594,8 @@
             <div class="knob-value" id="val-mix">&#8212;</div>
           </div>
 
-          <!-- v1.21.0: grain view + level meter, stacked in the width the three
-               knobs leave. The canvas is the live grain cloud: x is time behind
+          <!-- v1.21.0: grain view + level meter in the width the three knobs
+               leave (side by side since v1.23.0). The canvas is the live grain cloud: x is time behind
                now (left = now), each grain a pill spanning the stretch of audio
                it reads, with a playhead dot sliding the way the grain plays
                (older for reverse, newer for forward), faded by its window; y is
@@ -603,21 +603,31 @@
                bridge stays at 20. Decorative for AT: the COUNT readout carries
                the numbers, so the canvas only has an aria-label. -->
           <div class="output-display">
-            <canvas id="grainCanvas" class="grain-canvas" width="330" height="62" role="img"
+            <canvas id="grainCanvas" class="grain-canvas" width="330" height="98" role="img"
                     data-i18n-aria="aria.grainCanvas" aria-label="Live grain display"></canvas>
             <!-- v1.14.0: output level. Regen above 0 dB can push the output to
-                 1.41–1.55 and the page had no level feedback at all. Upper bar =
-                 output peak with a 1.5 s hold tick, lower hairline = input peak,
-                 lamp = latched over-0-dBFS, cleared by a click anywhere on the
-                 meter. Fed from getGrainMeter's peakIn / peakOut (peak since the
-                 previous poll), so the bridge surface stays at 15. Numbers-free,
-                 so nothing here is localized except its tip. -->
+                 1.41–1.55 and the page had no level feedback at all.
+                 v1.23.0: stereo and vertical, to the right of the grain view.
+                 Two bars, L then R, each the channel's output peak with a 1.5 s
+                 hold tick and a 0 dBFS line; the hairline between them is the
+                 input peak; the lamp on top latches over 0 dBFS on either
+                 channel and is cleared by a click anywhere on the meter. Fed
+                 from getGrainMeter's peakIn / peakOutL / peakOutR (peak since
+                 the previous poll). Numbers-free, so nothing here is localized
+                 except its tip. -->
             <div class="level-meter" id="levelMeter" aria-hidden="true">
-              <div class="level-track">
-                <div class="level-fill" id="level-out"></div>
-                <div class="level-hold" id="level-hold"></div>
-                <div class="level-in" id="level-in"></div>
-                <div class="level-zero"></div>
+              <div class="level-tracks">
+                <div class="level-track">
+                  <div class="level-fill" id="level-out-l"></div>
+                  <div class="level-hold" id="level-hold-l"></div>
+                  <div class="level-zero"></div>
+                </div>
+                <div class="level-in-rail"><div class="level-in" id="level-in"></div></div>
+                <div class="level-track">
+                  <div class="level-fill" id="level-out-r"></div>
+                  <div class="level-hold" id="level-hold-r"></div>
+                  <div class="level-zero"></div>
+                </div>
               </div>
               <div class="clip-lamp" id="clip-lamp"></div>
             </div>

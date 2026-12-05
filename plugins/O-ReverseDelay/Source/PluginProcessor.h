@@ -295,12 +295,16 @@ public:
         the harness reads getGrainMeter() freely and must not drain these. One
         reader only — two editors open at once would split the peaks between
         them. Output can exceed 1.0: Regen above 0 dB reaches 1.41–1.55 (v1.6.0). */
-    struct LevelPeaks { float in = 0.0f; float out = 0.0f; };
+    // v1.23.0: outL / outR feed the page's stereo meter. `out` stays the max of
+    // the two, which is what it always was. A mono output reports L == R.
+    struct LevelPeaks { float in = 0.0f; float out = 0.0f; float outL = 0.0f; float outR = 0.0f; };
 
     LevelPeaks takeLevelPeaks() noexcept
     {
-        return { peakInSinceRead .exchange (0.0f, std::memory_order_relaxed),
-                 peakOutSinceRead.exchange (0.0f, std::memory_order_relaxed) };
+        const float in = peakInSinceRead  .exchange (0.0f, std::memory_order_relaxed);
+        const float l  = peakOutLSinceRead.exchange (0.0f, std::memory_order_relaxed);
+        const float r  = peakOutRSinceRead.exchange (0.0f, std::memory_order_relaxed);
+        return { in, l > r ? l : r, l, r };
     }
 
     //==========================================================================
@@ -1480,7 +1484,8 @@ private:
     std::atomic<float>        publishedGrainMs      { 0.0f };    // v1.17.0
     std::atomic<int>          publishedGrainSource  { 0 };       // v1.17.0: GrainSource
     std::atomic<float>        peakInSinceRead       { 0.0f };    // v1.14.0: max-folded, drained by takeLevelPeaks()
-    std::atomic<float>        peakOutSinceRead      { 0.0f };    // v1.14.0
+    std::atomic<float>        peakOutLSinceRead     { 0.0f };    // v1.14.0; per channel since v1.23.0
+    std::atomic<float>        peakOutRSinceRead     { 0.0f };
     // v1.21.0 — grain visualizer snapshot (see readGrainView). Seven floats per
     // slot: ageMs, lengthMs, phase, pan, level, forward (0/1) and v1.21.1's
     // srcPeak. An odd sequence number means a write is in progress.

@@ -175,9 +175,10 @@
 
 :root {
   /* Backgrounds */
-  --bg-paper-light: #FAF0E6;
-  --bg-paper:       #F5E6D3;
-  --bg-paper-mid:   #EBD9C7;
+  /* v1.23.0: a cleaner, less orange paper (was #FAF0E6 / #F5E6D3 / #EBD9C7). */
+  --bg-paper-light: #FCF7EE;
+  --bg-paper:       #F7EEDF;
+  --bg-paper-mid:   #F0E4D2;
   --bg-accent:      #D4C4B0;
 
   /* Browns */
@@ -208,6 +209,13 @@
   --btn-active:        #3C5C1A;
   --btn-border:        #3C5C1A;
   --btn-border-active: #2C3E10;
+
+  /* v1.23.0 flat skin: hairlines, card and well fills, the dial's arc track. */
+  --hair:        rgba(92, 64, 51, 0.24);
+  --hair-strong: rgba(92, 64, 51, 0.42);
+  --card:        rgba(255, 253, 247, 0.62);
+  --well:        rgba(255, 253, 247, 0.75);
+  --arc-track:   rgba(92, 64, 51, 0.16);
 
   /* Effects */
   --shadow-light:  rgba(0, 0, 0, 0.15);
@@ -826,7 +834,7 @@ body {
 .group-count,                       /* v1.19.0: row 1's 276 px column */
 .group-feedback { width: 276px; }   /* v1.19.0: row 2's, loop + COLOUR */
 .group-output   { width: 680px; }   /* v1.19.0: columns 2-4, 190 + 276 + 190 + 2 x 12 */
-.group-output .group-body { justify-content: flex-start; padding-left: 18px; }
+.group-output .group-body { justify-content: flex-start; }
 
 /* Row 2 is 100 px taller than rows 1 and 3 because its bodies wrap to two
    knob-cell rows AND, in WINDOW, carry the envelope display under them. Row 3
@@ -992,7 +1000,6 @@ body {
    has to be scaled in step or a smaller knob gets a pointer that overshoots its
    own edge. 20/46 keeps the same proportion 24/56 had. */
 .group-window .knob { width: 46px; height: 46px; }
-.group-window .knob-stem { height: 20px; }
 
 /* ── Envelope display (v1.4.0) ────────────────────────────────────────────── */
 /* Same plate treatment as .meter-cell so the two displays read as one family
@@ -1158,62 +1165,64 @@ body {
   margin: 0;
 }
 
-/* ── Seed cross-section knob ─────────────────────────────────────────────── */
+/* ── Dial (v1.23.0) ──────────────────────────────────────────────────────────
+   A raised parchment cap inside a thin value arc. Replaces the v1.0 seed
+   cross-section (a 20-slice conic). ::before is the 270° arc ring, swept to
+   --arc, which app.js updateKnobVisual() writes in degrees from the dial's
+   minimum; ::after is the cap. Same 56 px box, so no cell moves. */
 .knob {
   position: relative;
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  border: 2px solid var(--knob-border);
   cursor: ns-resize;
-  transition: transform 0.1s ease;
-  background:
-    radial-gradient(circle, transparent 88%, var(--knob-ring) 88%, var(--knob-ring) 92%, var(--knob-divider) 92%, var(--knob-divider) 94%, transparent 94%),
-    conic-gradient(from 0deg,
-      var(--knob-seg-1) 0deg,   var(--knob-seg-1) 18deg,  var(--knob-divider) 18deg,  var(--knob-divider) 19deg,
-      var(--knob-seg-2) 19deg,  var(--knob-seg-2) 36deg,  var(--knob-divider) 36deg,  var(--knob-divider) 37deg,
-      var(--knob-seg-1) 37deg,  var(--knob-seg-1) 54deg,  var(--knob-divider) 54deg,  var(--knob-divider) 55deg,
-      var(--knob-seg-2) 55deg,  var(--knob-seg-2) 72deg,  var(--knob-divider) 72deg,  var(--knob-divider) 73deg,
-      var(--knob-seg-1) 73deg,  var(--knob-seg-1) 90deg,  var(--knob-divider) 90deg,  var(--knob-divider) 91deg,
-      var(--knob-seg-2) 91deg,  var(--knob-seg-2) 108deg, var(--knob-divider) 108deg, var(--knob-divider) 109deg,
-      var(--knob-seg-1) 109deg, var(--knob-seg-1) 126deg, var(--knob-divider) 126deg, var(--knob-divider) 127deg,
-      var(--knob-seg-2) 127deg, var(--knob-seg-2) 144deg, var(--knob-divider) 144deg, var(--knob-divider) 145deg,
-      var(--knob-seg-1) 145deg, var(--knob-seg-1) 162deg, var(--knob-divider) 162deg, var(--knob-divider) 163deg,
-      var(--knob-seg-2) 163deg, var(--knob-seg-2) 180deg, var(--knob-divider) 180deg, var(--knob-divider) 181deg,
-      var(--knob-seg-1) 181deg, var(--knob-seg-1) 198deg, var(--knob-divider) 198deg, var(--knob-divider) 199deg,
-      var(--knob-seg-2) 199deg, var(--knob-seg-2) 216deg, var(--knob-divider) 216deg, var(--knob-divider) 217deg,
-      var(--knob-seg-1) 217deg, var(--knob-seg-1) 234deg, var(--knob-divider) 234deg, var(--knob-divider) 235deg,
-      var(--knob-seg-2) 235deg, var(--knob-seg-2) 252deg, var(--knob-divider) 252deg, var(--knob-divider) 253deg,
-      var(--knob-seg-1) 253deg, var(--knob-seg-1) 270deg, var(--knob-divider) 270deg, var(--knob-divider) 271deg,
-      var(--knob-seg-2) 271deg, var(--knob-seg-2) 288deg, var(--knob-divider) 288deg, var(--knob-divider) 289deg,
-      var(--knob-seg-1) 289deg, var(--knob-seg-1) 306deg, var(--knob-divider) 306deg, var(--knob-divider) 307deg,
-      var(--knob-seg-2) 307deg, var(--knob-seg-2) 324deg, var(--knob-divider) 324deg, var(--knob-divider) 325deg,
-      var(--knob-seg-1) 325deg, var(--knob-seg-1) 342deg, var(--knob-divider) 342deg, var(--knob-divider) 343deg,
-      var(--knob-seg-2) 343deg, var(--knob-seg-2) 360deg),
-    radial-gradient(circle, var(--knob-core) 0%, var(--knob-core) 20%, transparent 20%);
-  box-shadow:
-    inset 1px 1px 3px rgba(0, 0, 0, 0.3),
-    inset -1px -1px 2px rgba(255, 248, 220, 0.5),
-    2px 2px 6px var(--shadow-medium);
 }
-
-.knob:hover  { transform: scale(1.05); }
-.knob:active { transform: scale(0.98); }
-
+.knob::before {            /* arc ring */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 225deg,
+      var(--arc-track) 0deg, var(--arc-track) var(--arc-a, 0deg),
+      var(--green-dark) var(--arc-a, 0deg), var(--green-dark) var(--arc-b, var(--arc, 0deg)),
+      var(--arc-track) var(--arc-b, var(--arc, 0deg)), var(--arc-track) 270deg,
+      transparent 270deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 88.5%, #000 90%);
+          mask: radial-gradient(circle closest-side, transparent 88.5%, #000 90%);
+}
+.knob::after {             /* cap */
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #F4E8D3 0%, #E6D4B8 55%, #D6C1A2 100%);
+  box-shadow:
+    0 0 0 1px rgba(92, 64, 51, 0.42),
+    0 3px 5px rgba(60, 47, 47, 0.16),
+    0 1px 1px rgba(60, 47, 47, 0.12),
+    inset 0 1px 0 rgba(255, 252, 240, 0.7);
+}
+/* bipolar: the arc grows from 12 o'clock */
+#knob-grainTilt { --arc-a: min(var(--arc, 135deg), 135deg); --arc-b: max(var(--arc, 135deg), 135deg); }
+.knob:hover::after { background: linear-gradient(160deg, #F8EEDC 0%, #EBDBC1 55%, #DCC8AA 100%); }
 .knob:focus-visible {
   outline: 2px dotted var(--green-mid);
   outline-offset: 3px;
 }
 
-/* Indicator: botanical stem line from centre to ~90% radius. */
+/* Indicator: a short tick near the cap's edge. The element still runs from the
+   centre (so app.js's rotate() about its foot is unchanged); only its outer
+   half is painted. Height is a percentage of the dial, so the 46 / 56 / 62 px
+   dials need no per-size stem rule. */
 .knob-stem {
   position: absolute;
+  z-index: 1;
   left: 50%;
   top: 50%;
-  width: 2.5px;
-  height: 24px;
-  border-radius: 1.5px;
-  background: var(--brown-frame);
+  width: 2px;
+  height: 30%;
+  border-radius: 1px;
+  background: linear-gradient(to top, transparent 48%, var(--green-dark) 48%);
   transform-origin: 50% 100%;
   transform: translate(-50%, -100%) rotate(0deg);
   pointer-events: none;
@@ -1222,14 +1231,11 @@ body {
 /* ── v1.14.0: row 1 is the main path, so its knobs are larger ───────────────
    56 -> 62 px on TIME, GRAIN, FEEDBACK and OUTPUT only; rows 2 and 3 keep 56.
    The knob-cell grows 92 -> 98 px inside row 1's 113 px content box, so no
-   panel height, row height or window size moves. The stem keeps the ~86 %
-   radius it has at 56 px (24 / 28 -> 27 / 31). */
+   panel height, row height or window size moves. (v1.23.0: the stem is sized
+   in % of the dial, so it needs no rule here.) */
 .group-row-1 .knob,
 .group-feedback .knob,
 .group-output .knob      { width: 62px; height: 62px; }
-.group-row-1 .knob-stem,
-.group-feedback .knob-stem,
-.group-output .knob-stem { height: 27px; }
 
 /* ── v1.14.0: OUTPUT level meter ────────────────────────────────────────────
    v1.14.0-v1.18.0 hung this absolutely in a 190 px OUTPUT panel's bottom
@@ -1240,71 +1246,77 @@ body {
    left / 18 px right margins are the meter's v1.19.0 ones. The canvas's top edge
    sits on the knob tops and the meter sits under it, so the pair reads as one
    instrument: what the grains are doing, then how loud the result is. */
+/* v1.23.0: side by side. The grain view takes the row's full height (98 px,
+   was 62) and the meter stands to its right as two vertical bars. The canvas
+   is `flex: 1 1 0` with `width: 0`: app.js rewrites its width attribute for the
+   device pixel ratio, and a canvas left at `width: auto` in a flex ROW sizes
+   to that backing store and pushes the meter out of the panel. */
+.group-output .group-body { padding-left: 14px; }
+
 .output-display {
   flex: 1;
-  align-self: flex-start;
-  margin: 0 18px 0 34px;
+  align-self: center;
+  margin: 0 2px 0 18px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: stretch;
+  gap: 9px;
 }
 
 .grain-canvas {
   display: block;
-  width: 100%;
-  height: 62px;          /* = the knob diameter, so its top and bottom line up */
-  border: 1px solid var(--brown-border);
-  border-radius: 3px;
-  background: rgba(255, 248, 220, 0.45);
-  box-shadow: inset 1px 1px 2px var(--shadow-light);
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  height: 98px;
+  border: 1px solid var(--hair);
+  border-radius: 7px;
+  background: var(--well);
   box-sizing: border-box;
 }
 
+/* Lamp on top, then the two bars with the input rail between them. */
 .level-meter {
-  height: 8px;
+  flex: 0 0 17px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 5px;
   cursor: pointer;
 }
 
+.level-tracks {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+}
+
 .level-track {
   position: relative;
-  flex: 1;
-  height: 8px;
-  border: 1px solid var(--brown-border);
-  border-radius: 2px;
-  background: rgba(255, 248, 220, 0.45);
-  box-shadow: inset 1px 1px 2px var(--shadow-light);
+  flex: 0 0 7px;
+  border: 1px solid var(--hair);
+  border-radius: 3.5px;
+  background: var(--well);
   overflow: hidden;
 }
 
-/* Output: top 4 px of the 6 px inner box. Input: the bottom 1 px hairline. */
-.level-fill,
-.level-in {
-  position: absolute;
-  left: 0;
-  width: 0;
-}
 /* The fill spans the whole track and is REVEALED by clip-path from JS, so its
    gradient stays anchored to the scale: green to 0 dBFS, sienna above it. */
 .level-fill {
-  top: 0;
-  width: 100%;
-  height: 4px;
-  background: linear-gradient(to right,
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top,
     var(--green-mid) 0%, var(--green-mid) 88.888889%,
     var(--warn-text) 88.888889%, var(--warn-text) 100%);
-  clip-path: inset(0 100% 0 0);
+  clip-path: inset(100% 0 0 0);
 }
-.level-in   { bottom: 0; height: 1px; background: var(--brown-frame); opacity: 0.55; }
 
 .level-hold {
   position: absolute;
-  top: 0;
-  height: 4px;
-  width: 2px;
-  margin-left: -1px;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  margin-bottom: -1px;
   background: var(--green-darkest);
 }
 .level-hold.off { display: none; }
@@ -1312,21 +1324,32 @@ body {
 /* 0 dBFS on the -48..+6 scale = 48 / 54 of the track. */
 .level-zero {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 88.888889%;
-  width: 1px;
+  left: 0;
+  right: 0;
+  bottom: 88.888889%;
+  height: 1px;
   background: var(--brown-frame);
   opacity: 0.6;
 }
 
+/* Input peak: a 1 px hairline rising in the 3 px rail between the bars. */
+.level-in-rail { position: relative; flex: 0 0 3px; }
+.level-in {
+  position: absolute;
+  left: 1px;
+  bottom: 0;
+  width: 1px;
+  height: 0;
+  background: var(--brown-frame);
+  opacity: 0.55;
+}
+
 .clip-lamp {
+  order: -1;
   flex: 0 0 8px;
-  height: 8px;
+  width: 8px;
   border-radius: 50%;
-  border: 1px solid var(--brown-border);
-  background: var(--bg-paper-mid);
-  box-shadow: inset 1px 1px 1px var(--shadow-light);
+  border: 1px solid var(--hair-strong);
 }
 .clip-lamp.lit {
   border-color: var(--warn-text);
@@ -1642,6 +1665,119 @@ body {
 }
 
 
+/* ══ v1.23.0 — THE FLAT SKIN ═════════════════════════════════════════════════
+   A visual pass over the rules above: hairlines for the 2 px brown borders, no
+   drop shadows, bevels, emboss or hover lift, cream cards for the tan panels.
+   The dial and the OUTPUT displays were rewritten in place; everything else is
+   restated here, so this block is the one place the skin lives.
+
+   GEOMETRY-NEUTRAL BY CONSTRUCTION. Wherever a border went 2 px -> 1 px the
+   padding grew 1 px to hold the box (.group, .segment, .preset-btn, the
+   selects, .preset-name, the popover), and the frame keeps its 3 px border,
+   transparent. Measured against v1.22.4 at 940 x 693: every panel and control
+   box outside OUTPUT is where it was.
+
+   It sits BEFORE the line-height pins so those still win. */
+
+body {
+  background:
+    repeating-linear-gradient(0deg, rgba(92, 64, 51, 0.014) 0 1px, transparent 1px 3px),
+    linear-gradient(165deg, var(--bg-paper-light) 0%, var(--bg-paper) 50%, var(--bg-paper-mid) 100%);
+}
+.frame { border-color: transparent; box-shadow: none; }
+.botanical-overlay { opacity: 0.28; }
+
+/* type: no emboss anywhere */
+.title, .subtitle, .group-label, .knob-label, .meter-label { text-shadow: none; }
+.title { letter-spacing: 1.5px; }
+.title-accent { color: var(--green-dark); }
+.subtitle { letter-spacing: 2.2px; color: var(--fleuron-color); }
+.header { border-bottom-color: transparent; }
+.preset-bar { border-bottom-color: var(--hair); }
+
+/* panels: quiet cards */
+.group {
+  padding: 16px 15px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(60, 47, 47, 0.05);
+}
+.group-label { font-size: 10px; letter-spacing: 2.4px; }
+
+/* buttons: flat, hairline, no lift */
+.preset-nav, .preset-btn, .segment, .gear-btn, .grain-link {
+  background: transparent;
+  border: 1px solid var(--hair-strong);
+  box-shadow: none;
+  color: var(--brown-frame);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.preset-nav, .gear-btn { border-radius: 8px; }
+.gear-btn { border-radius: 50%; }
+.preset-btn { padding: 6px 0; border-radius: 13px; letter-spacing: 1.4px; }
+.segment { padding: 8px 0; border-radius: 8px; letter-spacing: 1.4px; }
+.grain-link { border-radius: 5px; }
+.preset-nav:hover, .preset-btn:hover, .segment:hover, .gear-btn:hover, .grain-link:hover {
+  background: rgba(60, 92, 26, 0.09);
+  border-color: var(--green-dark);
+  transform: none;
+  box-shadow: none;
+}
+.preset-nav:active, .preset-btn:active { box-shadow: none; background: rgba(60, 92, 26, 0.16); }
+.segment.active, .segment.active:hover,
+.ab-slot.active, .ab-slot.active:hover,
+.gear-btn[aria-expanded="true"],
+.grain-link.active, .grain-link.active:hover,
+#preset-delete[data-armed="1"] {
+  background: var(--green-dark);
+  border-color: var(--green-dark);
+  color: var(--bg-paper-light);
+  box-shadow: none;
+}
+#preset-delete:disabled, #preset-delete:disabled:hover { background: transparent; border-color: var(--hair-strong); }
+.ab-divider { background: var(--hair); }
+
+/* fields */
+.preset-name, .division-select, .settings-select, .settings-toggle {
+  background: var(--well);
+  border: 1px solid var(--hair-strong);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.preset-name { padding: 6px 25px; border-radius: 13px; }
+.preset-name::after { color: var(--brown-frame); }
+.division-select { padding: 8px 7px; }
+.group-window .division-select { padding: 5px 7px; }
+.group-motion .freeze-length-select { padding: 5px 7px; }
+.settings-select, .settings-toggle { padding: 6px 7px; }
+.settings-toggle[aria-pressed="true"] { border-color: var(--green-dark); }
+.preset-dropdown, .settings-popover {
+  background: var(--bg-paper-light);
+  border: 1px solid var(--hair-strong);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(60, 47, 47, 0.18);
+}
+.settings-popover { padding: 11px 13px; }
+
+/* wells: displays */
+.env-cell, .meter-cell {
+  border-color: var(--hair);
+  border-radius: 7px;
+  background: var(--well);
+  box-shadow: none;
+}
+
+.tooltip {
+  background: var(--bg-paper-light);
+  border-color: var(--hair-strong);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(60, 47, 47, 0.18);
+}
+.tooltip[data-placement="above"]::after { border-top-color: var(--hair-strong); }
+.tooltip[data-placement="below"]::after { border-bottom-color: var(--hair-strong); }
+
+
 /* ── LINE-HEIGHT PINS (v1.12.0, the zh-Hans rollout) ─────────────────────────
 
    A Han glyph's line box under `line-height: normal` is roughly 30% taller than
@@ -1659,7 +1795,7 @@ body {
      selector            font-size  English line box  pin
      .knob-label            9.5px         10px        10 / 9.5 = 1.0526316
      .meter-label           9.5px         10px        10 / 9.5 = 1.0526316
-     .group-label            11px         12px        12 / 11  = 1.0909091
+     .group-label            10px         12px        12 / 10  = 1.2   (v1.23.0: was 11px)
      .settings-toggle        11px         12px        12 / 11  = 1.0909091
      .settings-label         10px         11px        11 / 10  = 1.1
      .subtitle               10px         11px        11 / 10  = 1.1
@@ -1680,7 +1816,7 @@ body {
 .knob-label,
 .meter-label      { line-height: 1.0526316; }   /* 10.00 / 9.5px */
 
-.group-label,
+.group-label      { line-height: 1.2; }         /* 12.00 / 10px  */
 .settings-toggle  { line-height: 1.0909091; }   /* 12.00 / 11px  */
 
 .settings-label,

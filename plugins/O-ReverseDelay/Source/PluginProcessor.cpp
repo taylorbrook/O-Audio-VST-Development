@@ -820,7 +820,8 @@ void ReverseDelayProcessor::reset()
     publishedFreezeEngaged.store(false, std::memory_order_relaxed);   // v1.13.0: latch cleared below
     grainViewCount.store(0, std::memory_order_relaxed);               // v1.21.0: no stale grains after reset
     peakInSinceRead.store(0.0f, std::memory_order_relaxed);           // v1.14.0
-    peakOutSinceRead.store(0.0f, std::memory_order_relaxed);
+    peakOutLSinceRead.store(0.0f, std::memory_order_relaxed);
+    peakOutRSinceRead.store(0.0f, std::memory_order_relaxed);
 
     // v1.8.0 (B4 #7): the diffusion chain holds up to ~48 ms of the previous
     // pass's tail, so it belongs with the filter memory in reason C above — a
@@ -2818,7 +2819,8 @@ void ReverseDelayProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     // buffer. `a > p` rather than jmax so a NaN sample never becomes the peak;
     // an infinity does, and should — it lights the clip lamp.
     float blockPeakIn  = 0.0f;
-    float blockPeakOut = 0.0f;
+    float blockPeakOutL = 0.0f;   // v1.23.0: per channel, for the stereo meter
+    float blockPeakOutR = 0.0f;
     auto trackPeak = [] (float& p, float x) noexcept { const float a = std::abs (x); if (a > p) p = a; };
 
     if (numOutputChannels > 1)
@@ -2844,8 +2846,8 @@ void ReverseDelayProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
             trackPeak (blockPeakIn,  dryL);
             trackPeak (blockPeakIn,  dryR);
-            trackPeak (blockPeakOut, outL[i]);
-            trackPeak (blockPeakOut, outR[i]);
+            trackPeak (blockPeakOutL, outL[i]);
+            trackPeak (blockPeakOutR, outR[i]);
         }
     }
     else
@@ -2886,8 +2888,10 @@ void ReverseDelayProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             outM[i] = dryGain * dryM + wg * 0.70710677f * (wetL[i] + wetR[i]);
 
             trackPeak (blockPeakIn,  dryM);
-            trackPeak (blockPeakOut, outM[i]);
+            trackPeak (blockPeakOutL, outM[i]);
         }
+
+        blockPeakOutR = blockPeakOutL;   // mono output: both bars read the one channel
     }
 
     // Max-fold into the since-last-read accumulators (see takeLevelPeaks()).
@@ -2900,7 +2904,8 @@ void ReverseDelayProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     };
 
     foldPeak (peakInSinceRead,  blockPeakIn);
-    foldPeak (peakOutSinceRead, blockPeakOut);
+    foldPeak (peakOutLSinceRead, blockPeakOutL);
+    foldPeak (peakOutRSinceRead, blockPeakOutR);
 }
 
 // The editor include lives INSIDE the guard: the Stage-2 render harness compiles

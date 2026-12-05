@@ -4,6 +4,30 @@ All notable changes to the O-ReverseDelay granular reverse delay.
 Format loosely follows [Keep a Changelog]. **v1.0.0 is the first shipped product
 version** — there is no earlier release track.
 
+## [1.23.0] — 2026-12-05
+
+A visual redesign: flatter, lighter and quieter, on the same paper, type and
+ink. MINOR: no parameter, preset or state change, and the audio is untouched.
+
+### Changed
+
+- **New dials.** A raised parchment cap inside a thin green value arc, with a short tick, replaces the segmented "seed" knob. The arc shows the setting at a glance; Tilt's grows from 12 o'clock because its neutral position is the centre.
+- **Flat panels and controls.** Panels are cream cards with a hairline edge. Buttons, the Free / Sync, Off / Freeze and Mono / Stereo pairs, the menus and the preset name are flat with a hairline outline; the lit state is solid green. Drop shadows, bevels, embossed type and the hover lift are gone, as are the heavy window border and the rule under the title.
+- **Larger grain view.** It now fills the height of the Output panel (330 x 98, was 330 x 62).
+- **Stereo output meter.** Two vertical bars, left and right, stand to the right of the grain view. Each has its own peak-hold tick and 0 dBFS line; the hairline between them is the input level; the clip lamp on top lights when either channel goes over, and a click on the meter clears it. On a mono output both bars read the same.
+- The paper tone is slightly cleaner and less orange.
+
+### Technical
+
+- The processor tracks the output peak per channel (`peakOutLSinceRead` / `peakOutRSinceRead`); `takeLevelPeaks()` returns `outL` / `outR` alongside `out`, which is still the max of the two. `getGrainMeter` carries `peakOutL` / `peakOutR` next to `peakOut`; the native-function count is unchanged.
+- `updateKnobVisual()` writes `--arc` (degrees from the dial's minimum) on each `.knob` for the CSS arc.
+- Layout outside OUTPUT is unchanged: where a border went 2 px to 1 px the padding grew 1 px, and the panel, row and window sizes are the same (940 x 693).
+- `tests/ui_frontend_check.js` read `Source/dsp/WindowLut.h`, which moved to the grain-engine module, and threw there, ending the run early. It now reads the module's copy and runs to the end.
+
+### Testing
+
+- `ui_frontend_check.js`: all checks pass. `ui_tooltip_clamp_check.js`: pass in en / fr / zh-Hans (40 anchors each, WINDOW budget 212 into 212). `check-ui-labels` and `check-i18n`: pass. Contrast: the only text below AA is the two deliberately dimmed inapplicable controls (Rate, Taper), as before.
+
 ## [1.22.4] — 2026-10-19
 
 ### Fixed

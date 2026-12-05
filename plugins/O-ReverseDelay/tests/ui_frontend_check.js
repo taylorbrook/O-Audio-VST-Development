@@ -1316,7 +1316,10 @@ console.log('== O-ReverseDelay ui_frontend_check ==');
     // default" guarantee would be exact at a value the parameter never takes.
     {
         const winH = fs.readFileSync(
-            path.join(pluginRoot, 'Source', 'dsp', 'WindowLut.h'), 'utf8');
+            // v1.23.0: WindowLut.h moved to the shared grain-engine module; the
+            // old Source/dsp path threw here and ended the run at this section.
+            path.join(pluginRoot, '..', '..', 'modules', 'synthesis', 'grain-engine',
+                      'cpp', 'WindowLut.h'), 'utf8');
 
         const decl = processorCpp.match(
             /ParameterID\s*\{\s*"tukeyTaper",\s*1\s*\}[\s\S]*?\n\s*WindowLut::kTukeyTaperDefault\)\);/);

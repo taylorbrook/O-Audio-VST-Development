@@ -334,14 +334,12 @@ let meterDelayEl    = null;    // #effective-delay (v1.13.0)
 let freezeEngaged   = null;    // v1.13.0: the latch, from the meter; null until the first poll
 let repaintFreeze   = null;    // bindFreezeSegments' refresh, re-run when freezeEngaged moves
 
-let levelOutEl   = null;       // #level-out  (v1.14.0)
+// v1.23.0: the meter is stereo. One record per output channel, [L, R]:
+// { fill, hold, db (displayed bar, after release ballistics), holdDb, holdAt }.
+let levelCh      = null;
 let levelInEl    = null;       // #level-in
-let levelHoldEl  = null;       // #level-hold
 let clipLampEl   = null;       // #clip-lamp
-let levelOutDb   = LEVEL_FLOOR_DB;   // displayed bar, after release ballistics
 let levelInDb    = LEVEL_FLOOR_DB;
-let levelHoldDb  = LEVEL_FLOOR_DB;
-let levelHoldAt  = 0;          // performance.now() when the hold tick was set
 
 let envCanvas    = null;       // #envelopeCanvas
 let envCtx       = null;       // its 2D context
@@ -526,11 +524,14 @@ function updateKnobVisual(id) {
 
   const knob = document.getElementById(`knob-${id}`);
   if (knob) {
+    const deg  = normToDeg(st.getNormalisedValue());
     const stem = knob.querySelector(".knob-stem");
     if (stem) {
-      stem.style.transform =
-        `translate(-50%, -100%) rotate(${normToDeg(st.getNormalisedValue())}deg)`;
+      stem.style.transform = `translate(-50%, -100%) rotate(${deg}deg)`;
     }
+    // v1.23.0: the value arc. Degrees swept from the dial's minimum, read by
+    // .knob::before's conic-gradient.
+    knob.style.setProperty("--arc", `${deg - KNOB_MIN_DEG}deg`);
     knob.setAttribute("aria-valuetext", text);
   }
 
@@ -1338,38 +1339,44 @@ function dbToPct(db) {
   return (c - LEVEL_FLOOR_DB) / (LEVEL_CEIL_DB - LEVEL_FLOOR_DB) * 100;
 }
 
-function renderLevelMeter(peakIn, peakOut) {
-  if (!levelOutEl) return;
+function renderLevelMeter(peakIn, peakOutL, peakOutR) {
+  if (!levelCh) return;
   const now = performance.now();
+  const peaks = [peakOutL, peakOutR];
 
-  levelOutDb = Math.max(linToDb(peakOut), levelOutDb - LEVEL_FALL_DB, LEVEL_FLOOR_DB);
-  levelInDb  = Math.max(linToDb(peakIn),  levelInDb  - LEVEL_FALL_DB, LEVEL_FLOOR_DB);
+  levelInDb = Math.max(linToDb(peakIn), levelInDb - LEVEL_FALL_DB, LEVEL_FLOOR_DB);
+  levelInEl.style.height = `${dbToPct(levelInDb)}%`;
 
-  if (levelOutDb >= levelHoldDb || now - levelHoldAt > LEVEL_HOLD_MS) {
-    levelHoldDb = levelOutDb;
-    levelHoldAt = now;
-  }
+  levelCh.forEach((ch, i) => {
+    ch.db = Math.max(linToDb(peaks[i]), ch.db - LEVEL_FALL_DB, LEVEL_FLOOR_DB);
+    if (ch.db >= ch.holdDb || now - ch.holdAt > LEVEL_HOLD_MS) {
+      ch.holdDb = ch.db;
+      ch.holdAt = now;
+    }
+    ch.fill.style.clipPath = `inset(${100 - dbToPct(ch.db)}% 0 0 0)`;
+    ch.hold.style.bottom = `${dbToPct(ch.holdDb)}%`;
+    ch.hold.classList.toggle("off", ch.holdDb <= LEVEL_FLOOR_DB);
+  });
 
-  levelOutEl.style.clipPath = `inset(0 ${100 - dbToPct(levelOutDb)}% 0 0)`;
-  levelInEl.style.width  = `${dbToPct(levelInDb)}%`;
-  levelHoldEl.style.left = `${dbToPct(levelHoldDb)}%`;
-  levelHoldEl.classList.toggle("off", levelHoldDb <= LEVEL_FLOOR_DB);
-
-  if (peakOut > LEVEL_CLIP_LINEAR) clipLampEl.classList.add("lit");
+  if (Math.max(peakOutL, peakOutR) > LEVEL_CLIP_LINEAR) clipLampEl.classList.add("lit");
 }
 
 function initLevelMeter() {
-  levelOutEl  = document.getElementById("level-out");
-  levelInEl   = document.getElementById("level-in");
-  levelHoldEl = document.getElementById("level-hold");
-  clipLampEl  = document.getElementById("clip-lamp");
+  levelInEl  = document.getElementById("level-in");
+  clipLampEl = document.getElementById("clip-lamp");
   const meter = document.getElementById("levelMeter");
+  const chans = ["l", "r"].map((s) => ({
+    fill: document.getElementById(`level-out-${s}`),
+    hold: document.getElementById(`level-hold-${s}`),
+    db: LEVEL_FLOOR_DB, holdDb: LEVEL_FLOOR_DB, holdAt: 0,
+  }));
 
-  if (!levelOutEl || !levelInEl || !levelHoldEl || !clipLampEl || !meter) {
+  if (chans.some((c) => !c.fill || !c.hold) || !levelInEl || !clipLampEl || !meter) {
     console.warn("Level meter elements not found — level meter disabled");
-    levelOutEl = null;
+    levelCh = null;
     return;
   }
+  levelCh = chans;
   meter.addEventListener("click", () => clipLampEl.classList.remove("lit"));
 }
 
@@ -1435,7 +1442,7 @@ function ingestGrainView(grains, seq, delayMs) {
 function gvResize() {
   const dpr = window.devicePixelRatio || 1;
   const w = gvCanvas.clientWidth  || 330;
-  const h = gvCanvas.clientHeight || 62;
+  const h = gvCanvas.clientHeight || 98;
   const bw = Math.round(w * dpr);
   const bh = Math.round(h * dpr);
   if (gvCanvas.width !== bw || gvCanvas.height !== bh) {   // assigning clears
@@ -1585,7 +1592,14 @@ async function pollGrainMeter() {
     renderGrainMeter(Number(m.active) || 0, Number(m.overlap) || 0);
     renderEffectiveDelay(Number(m.delayMs) || 0, String(m.delaySource));
     renderGrainLink(Number(m.grainMs) || 0, String(m.grainSource));   // v1.17.0
-    renderLevelMeter(Number(m.peakIn) || 0, Number(m.peakOut) || 0);
+    {
+      // v1.23.0: per-channel output peaks. A payload without them (peakOut
+      // only) shows the same bar twice.
+      const mono = Number(m.peakOut) || 0;
+      renderLevelMeter(Number(m.peakIn) || 0,
+                       m.peakOutL === undefined ? mono : Number(m.peakOutL) || 0,
+                       m.peakOutR === undefined ? mono : Number(m.peakOutR) || 0);
+    }
     ingestGrainView(m.grains, m.grainSeq, Number(m.delayMs) || 0);   // v1.21.0
 
     const engaged = m.freezeEngaged === true || m.freezeEngaged === "true";
