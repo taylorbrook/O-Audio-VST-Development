@@ -127,10 +127,36 @@ struct LoadOp
     // (a cell override loaded after a folder still wins). `path` is the FILE
     // path. Picker loads are path references (embedAudio=false); drag-drop
     // loads have no durable path and always embed (embedAudio=true).
-    enum class Target { Folder, Cell };
+    //
+    // v1.29.2 — map edits. The four in-place map edits are recorded in the
+    // same history so a restore replays them in order after the loads they
+    // edited. They carry no audio and never touch path / mode / origin.
+    //   RemoveCell — removeCell (cellMidi, targetLayer, targetTechnique)
+    //   ClearLayer — clearVelocityLayer (targetLayer)
+    //   LoopEdit   — overrideLoopPoints / resetLoopToAutoDetect on one variant
+    //                (cellMidi, targetLayer, targetTechnique, editVariant;
+    //                editVariantName = its filename, matched first on replay)
+    //   LoopAll    — applyLoopPointsToAll (loopAllMode, loopAllStart/End)
+    // Saved as <Edit type="…"> children of <SampleFolders>; pre-1.29.2 builds
+    // read only <Op> children and skip them.
+    enum class Target { Folder, Cell, RemoveCell, ClearLayer, LoopEdit, LoopAll };
     Target       target       { Target::Folder };
     int          cellMidi     { -1 };
     bool         cellMergeRr  { false };
+
+    int          editVariant     { 0 };
+    juce::String editVariantName;
+    int          loopStart       { 0 };
+    int          loopEnd         { 0 };
+    bool         loopReset       { false };
+    int          loopAllMode     { 0 };
+    double       loopAllStart    { 0.0 };
+    double       loopAllEnd      { 0.0 };
+
+    bool isEdit() const noexcept
+    {
+        return target != Target::Folder && target != Target::Cell;
+    }
 
     // In-memory only — never serialised directly into the LoadOp XML attrs.
     // When embedAudio=true, this snapshot of the slots produced by this op is
@@ -378,9 +404,8 @@ public:
     // one-shot buffers (< 18 samples), leaving them untouched. crossfadeLen is
     // recorded for v1.1 parity (currently ignored). Message-thread only.
     //
-    // NB (v1.18.0 known limitation): like overrideLoopPoints, this mutates the
-    // live map only — it is NOT recorded as a load-op, so the override does not
-    // survive a project reload that replays the op history. See CHANGELOG.
+    // v1.29.2: recorded in the load-op history (LoadOp::Target::LoopAll) and
+    // replayed on restore, like overrideLoopPoints / removeCell / clearVelocityLayer.
     int applyLoopPointsToAll (int mode, double startVal, double endVal,
                               int crossfadeLen = 8);
 
@@ -391,8 +416,8 @@ public:
     // (returns false) when the cell is absent. Active voices keep their
     // previously snapshotted map (Stage 2 EC-3). Message-thread only.
     //
-    // NB (v1.18.0 known limitation): not recorded as a load-op — a deleted cell
-    // reappears on project reload (folder re-load / op replay). See CHANGELOG.
+    // v1.29.2: recorded as a RemoveCell edit op; a restore replays it after
+    // the loads, so the cell stays deleted.
     bool removeCell (int midiPitch, int velocityLayer, int technique = 0);
 
     // v1.18.0: clear an entire velocity layer — erases every cell whose
@@ -400,7 +425,7 @@ public:
     // LoadMode::ReplaceLayer semantics). Recomputes note bounds, resets RR
     // counters for the wiped layer, bumps version, atomic-stores, fires the
     // change callback. Returns the number of cells removed. Message-thread
-    // only. Same reload caveat as removeCell.
+    // only. v1.29.2: recorded as a ClearLayer edit op (persists like removeCell).
     int clearVelocityLayer (int velocityLayer);
 
     // Phase 3.1: snapshot the current sample map as a JSON string for the
@@ -888,6 +913,15 @@ private:
                            std::optional<uint64_t> replayGeneration);
     bool applyCellLoad (SampleVariant newVariant, const juce::String& skipReason,
                         const LoadOp& op);
+
+    // v1.29.2: map-edit persistence. recordEditOp appends an edit op to
+    // loadOpHistory under persistenceLock, first pruning history entries the
+    // edit makes moot (see the .cpp). No-op while replayingEdit is set: the
+    // replay path (applyReplayedEdit) records the saved op itself, unchanged,
+    // whether or not its target still exists. Message thread only.
+    void recordEditOp (LoadOp op);
+    void applyReplayedEdit (const LoadOp& op);
+    bool replayingEdit { false };
 
     // v1.3.0: editor surfaces a missing-folder modal via this callback.
     // v1.12.0: signature widened to (path, kind, name).

@@ -1,5 +1,25 @@
 # O-MicrotonalSampler Changelog
 
+## [1.29.2] - 2026-12-05
+
+Removing a cell, clearing a velocity layer and editing loop points now save with the session and with `.omspreset` files. Before this, a removed cell came back on reopen and every loop edit went back to the loop it was loaded with.
+
+### Fixed
+
+- **Map edits were never saved.** `removeCell`, `clearVelocityLayer`, `overrideLoopPoints` / `resetLoopToAutoDetect` and `applyLoopPointsToAll` change the live sample map only. A restore rebuilds the map by replaying `loadOpHistory`, which held load ops only, so the replayed folders put back every removed cell and every original loop. Each edit is now recorded in that history and saved as an `<Edit type="removeCell|clearLayer|loop|loopAll">` child of `<SampleFolders>`, in order among the `<Op>` loads. Restore applies each edit once the loads before it have finished, so it acts on the same map it was made on.
+- A loop edit names its round-robin variant by index and by filename. On replay the filename wins if the index now holds a different file.
+- The saved history no longer grows with every edit. Repeated drags on one variant are kept as one edit, the last one. A new loop-all replaces the previous one. Removing a cell, clearing a layer or replacing a cell drops the earlier loads and edits of those cells, since none of them can affect the result.
+
+### Compatibility
+
+- Sessions saved before 1.29.2 have no `<Edit>` children and restore as before.
+- Sessions saved by 1.29.2 and opened in an older version: older builds read only `<Op>` children, so they skip the edits and restore the unedited map, the same result that version always gave.
+- Not covered: a missing folder relocated through **Locate folder** is reloaded as a fresh Replace All (unchanged), which drops the saved edits along with every other op. A relocated single-cell file (`locateMissingFile`) is loaded after the edits, so a loop edit on that cell is not applied again.
+
+### Testing
+
+- `O-MicrotonalSampler-state-roundtrip` adds R9: folder + merge-RR cell + picker cell, then loop-all, two drags on one variant, a loop edit on RR variant 1, remove a cell, clear a layer, reset a loop. The session and `.omspreset` restores match the edited map (cells, loop fields, audio bit-exact). The re-saved `<SampleFolders>` is identical. 9 children saved in order, and the drags are saved as one edit. A stale variant index is resolved by filename. Pruning (replace drops the cell's loop edit; remove drops its cell op) still restores the live map. **NEGATIVE CONTROL:** the same state with `<Edit>` stripped (what 1.29.1 saved) loses the edits, and the removed cells come back. **84/84 pass**, R1–R8 unchanged.
+
 ## [1.29.1] - 2026-12-05
 
 A restored session now plays at the tuning it was saved with, and saving it again writes the same tuning state. Before this, every non-12-TET session reopened at a different pitch.

@@ -60,6 +60,11 @@
           table: 12-TET, 442 Hz, built-in preset, edited preset, custom +
           tonic, .scl file, user .kbm; restore onto a non-fresh engine both
           ways; a no-KBM state over a user .kbm; pre-1.29.1 states (no flag)
+      R9  (v1.29.2) removeCell / clearVelocityLayer / overrideLoopPoints /
+          resetLoopToAutoDetect / applyLoopPointsToAll persist as <Edit>:
+          session + .omspreset == edited map, stable re-save, drags coalesce,
+          variant resolved by filename, supersede-pruning; NEGATIVE CONTROL =
+          the state with <Edit> stripped (1.29.1) loses the edits
   ==============================================================================
 */
 
@@ -418,6 +423,169 @@ namespace
         }
     }
 
+    // ---------------------------------------------- R9: map edits persist (v1.29.2)
+    void runEditPersistence (const juce::File& scratch, const juce::File& fixtures)
+    {
+        std::cout << "== R9: removed cells + loop edits persist ==\n";
+
+        auto folder = scratch.getChildFile ("R9Library");
+        folder.createDirectory();
+        for (auto name : { "C4_v1.wav", "C4_v2.wav", "C4_v3.wav", "C4_v4.wav" })
+            fixtures.getChildFile (name).copyFileTo (folder.getChildFile (name));
+        const auto rrFile   = scratch.getChildFile ("r9_rr.wav");
+        const auto cellFile = scratch.getChildFile ("r9_cell.wav");
+        writeWav24 (rrFile,   [] (int ch, int i) { return 0.3f * std::sin (0.017f * (float) i + (float) ch); }, 22000);
+        writeWav24 (cellFile, [] (int, int i)    { return 0.2f * std::sin (0.041f * (float) i); }, 16000);
+
+        Instance a;
+        int v = a.version();
+        onMsg ([&] { a.p->loadSampleFolder (folder); });
+        check (a.waitVersionPast (v), "R9 folder load completed");
+        const auto folderMap = a.map();
+        const int c4 = folderMap && ! folderMap->cells.empty() ? folderMap->cells.front().midiNote : 60;
+        const int d4 = c4 + 2;
+
+        v = a.version();
+        onMsg ([&] { a.p->loadSingleSample (c4, 3, rrFile, true, 0, "filesystem"); });
+        check (a.waitVersionPast (v), "R9 merge-RR C4/L3 completed");
+        v = a.version();
+        onMsg ([&] { a.p->loadSingleSample (d4, 0, cellFile, false, 0, "filesystem"); });
+        check (a.waitVersionPast (v), "R9 picker D4/L0 completed");
+
+        int updated = 0, removedLayer = 0;
+        bool removed = false;
+        onMsg ([&]
+        {
+            updated = a.p->applyLoopPointsToAll (0, 0.1, 0.9);                 // every variant
+            a.p->overrideLoopPoints (c4, 0, 200, 900, 8, false, 0, 0);          // drag ...
+            a.p->overrideLoopPoints (c4, 0, 300, 1200, 8, false, 0, 0);         // ... and again (coalesced)
+            a.p->overrideLoopPoints (c4, 3, 1000, 5000, 8, false, 1, 0);        // RR variant 1
+            removed = a.p->removeCell (c4, 1, 0);
+            removedLayer = a.p->clearVelocityLayer (2);
+            a.p->resetLoopToAutoDetect (c4, 3, 0, 0);                           // RR variant 0 back to Auto
+        });
+        check (updated == 6, "applyLoopPointsToAll touched 6 variants — got " + std::to_string (updated));
+        check (removed && removedLayer == 1, "C4/L1 removed, layer 2 cleared (1 cell)");
+
+        const auto mapA = a.map();
+        check (mapA && mapA->cells.size() == 3, "edited map has 3 cells (C4/L0, C4/L3, D4/L0)");
+        check (! diffMaps (mapA.get(), folderMap.get()).empty(), "edits changed the map");
+
+        const auto session = a.save();
+        juce::String preset;
+        onMsg ([&] { preset = a.p->capturePresetXml(); });
+
+        // Shape: 1 folder + 2 cell ops + loopAll + loop C4/L0 (one, coalesced)
+        // + loop C4/L3 v1 + removeCell + clearLayer + loop reset C4/L3 v0.
+        {
+            const auto ops = stateTree (session).getChildWithName ("SampleFolders");
+            int edits = 0, c4l0Loops = 0;
+            juce::StringArray types;
+            for (int i = 0; i < ops.getNumChildren(); ++i)
+            {
+                const auto e = ops.getChild (i);
+                if (! e.hasType ("Edit")) continue;
+                ++edits;
+                types.add (e.getProperty ("type").toString());
+                if (e.getProperty ("type").toString() == "loop"
+                    && (int) e.getProperty ("midi") == c4 && (int) e.getProperty ("layer") == 0)
+                {
+                    ++c4l0Loops;
+                    check ((int) e.getProperty ("start") == 300 && (int) e.getProperty ("end") == 1200,
+                           "coalesced C4/L0 edit keeps the LAST drag (300..1200)");
+                }
+            }
+            check (ops.getNumChildren() == 9, "9 children saved (3 <Op> + 6 <Edit>) — got "
+                                              + std::to_string (ops.getNumChildren()));
+            check (types.joinIntoString (",") == "loopAll,loop,loop,removeCell,clearLayer,loop",
+                   "edit order preserved — got " + types.joinIntoString (",").toStdString());
+            check (c4l0Loops == 1, "repeated drags on one variant saved as one edit");
+            check (edits == 6, "6 edits saved");
+        }
+
+        juce::MemoryBlock resaved;
+        {
+            Instance b;
+            b.restore (session);
+            const auto d = diffMaps (mapA.get(), b.map().get());
+            check (d.empty(), "session restore: map (cells, loops, audio) == edited A" + (d.empty() ? std::string() : " (" + d + ")"));
+            check (b.p->getPendingMissingFolderPath().isEmpty(), "no missing prompt");
+            resaved = b.save();
+        }
+        {
+            const auto fa = stateTree (session).getChildWithName ("SampleFolders");
+            const auto fb = stateTree (resaved).getChildWithName ("SampleFolders");
+            check (fa.isEquivalentTo (fb), "re-save: <SampleFolders> identical (edits stable)");
+        }
+        {
+            Instance c;
+            bool ok = false;
+            onMsg ([&] { ok = c.p->restorePresetXml (preset); });
+            c.waitSettled();
+            const auto d = diffMaps (mapA.get(), c.map().get());
+            check (ok && d.empty(), ".omspreset restore: map == edited A" + (d.empty() ? std::string() : " (" + d + ")"));
+        }
+        {
+            // NEGATIVE CONTROL: the same state without <Edit> (what 1.29.1 saved).
+            auto root = stateTree (session).createCopy();
+            auto ops = root.getChildWithName ("SampleFolders");
+            for (int i = ops.getNumChildren() - 1; i >= 0; --i)
+                if (ops.getChild (i).hasType ("Edit"))
+                    ops.removeChild (i, nullptr);
+            Instance n;
+            n.restore (blobFromTree (root));
+            const auto m = n.map();
+            check (! diffMaps (mapA.get(), m.get()).empty(),
+                   "NEGATIVE CONTROL: without <Edit> the edits are lost (the 1.29.1 bug)");
+            check (m && m->cells.size() == 5, "NEGATIVE CONTROL: removed cells come back (5 cells)");
+        }
+        {
+            // Variant matched by filename when the RR order differs on replay:
+            // swap the saved index of the C4/L3 v1 edit to 0 — the name still
+            // points at r9_rr.wav (index 1), so the restore must land there.
+            auto root = stateTree (session).createCopy();
+            auto ops = root.getChildWithName ("SampleFolders");
+            for (int i = 0; i < ops.getNumChildren(); ++i)
+            {
+                auto e = ops.getChild (i);
+                if (e.hasType ("Edit") && e.getProperty ("type").toString() == "loop"
+                    && (int) e.getProperty ("layer") == 3 && (int) e.getProperty ("variant") == 1)
+                    e.setProperty ("variant", 0, nullptr);
+            }
+            Instance w;
+            w.restore (blobFromTree (root));
+            const auto d = diffMaps (mapA.get(), w.map().get());
+            check (d.empty(), "loop edit resolved by filename over a stale index" + (d.empty() ? std::string() : " (" + d + ")"));
+        }
+        {
+            // A later replace of C4/L0 drops that cell's earlier loop edit;
+            // removing D4/L0 drops its cell op.
+            int v2 = a.version();
+            onMsg ([&] { a.p->loadSingleSample (c4, 0, cellFile, false, 0, "filesystem"); });
+            check (a.waitVersionPast (v2), "R9 replace C4/L0 completed");
+            onMsg ([&] { a.p->removeCell (d4, 0, 0); });
+            const auto ops = stateTree (a.save()).getChildWithName ("SampleFolders");
+            bool c4l0LoopLeft = false, d4OpLeft = false;
+            for (int i = 0; i < ops.getNumChildren(); ++i)
+            {
+                const auto e = ops.getChild (i);
+                if (e.hasType ("Edit") && e.getProperty ("type").toString() == "loop"
+                    && (int) e.getProperty ("midi") == c4 && (int) e.getProperty ("layer") == 0)
+                    c4l0LoopLeft = true;
+                if (e.hasType ("Op") && e.getProperty ("target").toString() == "cell"
+                    && (int) e.getProperty ("midi") == d4)
+                    d4OpLeft = true;
+            }
+            check (! c4l0LoopLeft, "replacing a cell prunes its earlier loop edit");
+            check (! d4OpLeft, "removing a cell prunes its cell load op");
+            const auto mapA2 = a.map();
+            Instance r;
+            r.restore (a.save());
+            const auto d = diffMaps (mapA2.get(), r.map().get());
+            check (d.empty(), "after pruning, restore == live map" + (d.empty() ? std::string() : " (" + d + ")"));
+        }
+    }
+
     // ------------------------------------------------------------- the scenario
     void runScenario()
     {
@@ -639,6 +807,7 @@ namespace
         }
 
         runTuningResave (scratch);
+        runEditPersistence (scratch, fixtures);
 
         scratch.deleteRecursively();
     }

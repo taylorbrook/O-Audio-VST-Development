@@ -1351,6 +1351,15 @@ void OMicrotonalSamplerAudioProcessor::kickNextReplayOp()
         const LoadOp op = pendingReplayOps.front();
         pendingReplayOps.erase (pendingReplayOps.begin());
 
+        // ---- v1.29.2: map edits — synchronous, after every earlier op has
+        // landed (async loads return out of this loop and re-kick on
+        // completion, so the edit always sees the map it was made on) ----
+        if (op.isEdit())
+        {
+            applyReplayedEdit (op);
+            continue;
+        }
+
         // ---- v1.29.0: single-cell ops ----
         if (op.target == LoadOp::Target::Cell)
         {
@@ -1804,7 +1813,11 @@ bool OMicrotonalSamplerAudioProcessor::applyCellLoad (SampleVariant newVariant,
                 std::remove_if (loadOpHistory.begin(), loadOpHistory.end(),
                     [&] (const LoadOp& h)
                     {
-                        return h.target == LoadOp::Target::Cell
+                        // v1.29.2: a remove / loop edit of this triplet is
+                        // moot once the cell is replaced, so it goes too.
+                        return (h.target == LoadOp::Target::Cell
+                                || h.target == LoadOp::Target::RemoveCell
+                                || h.target == LoadOp::Target::LoopEdit)
                             && h.cellMidi        == targetMidi
                             && h.targetLayer     == targetVel
                             && h.targetTechnique == technique;
@@ -2006,6 +2019,23 @@ void OMicrotonalSamplerAudioProcessor::overrideLoopPoints (int midiPitch,
 
     atomicStore (currentSampleMap, next);
 
+    // v1.29.2: persist the edit. The requested values are recorded (not the
+    // clamped ones): replay re-runs this function on the same audio, so the
+    // clamp lands on the same samples.
+    {
+        LoadOp edit;
+        edit.target          = LoadOp::Target::LoopEdit;
+        edit.cellMidi        = midiPitch;
+        edit.targetLayer     = velocityLayer;
+        edit.targetTechnique = technique;
+        edit.editVariant     = vIdx;
+        edit.editVariantName = targetVariant.filename;
+        edit.loopStart       = loopStart;
+        edit.loopEnd         = loopEnd;
+        edit.loopReset       = resetToAutoDetect;
+        recordEditOp (std::move (edit));
+    }
+
     if (sampleMapChangedCallback)
         sampleMapChangedCallback();
 }
@@ -2133,6 +2163,16 @@ int OMicrotonalSamplerAudioProcessor::applyLoopPointsToAll (int mode,
          << " start=" << startVal << " end=" << endVal
          << " updated " << updated << " variant(s) (v" << next->version << ")");
 
+    // v1.29.2: persist the edit (replayed with the same mode + values).
+    {
+        LoadOp edit;
+        edit.target       = LoadOp::Target::LoopAll;
+        edit.loopAllMode  = (mode == 1) ? 1 : 0;
+        edit.loopAllStart = startVal;
+        edit.loopAllEnd   = endVal;
+        recordEditOp (std::move (edit));
+    }
+
     if (sampleMapChangedCallback)
         sampleMapChangedCallback();
 
@@ -2187,6 +2227,16 @@ bool OMicrotonalSamplerAudioProcessor::removeCell (int midiPitch,
     DBG ("removeCell: removed (midi=" << midiPitch << " vel=" << velocityLayer
          << " tech=" << technique << ") (v" << next->version << ")");
 
+    // v1.29.2: persist the edit.
+    {
+        LoadOp edit;
+        edit.target          = LoadOp::Target::RemoveCell;
+        edit.cellMidi        = midiPitch;
+        edit.targetLayer     = velocityLayer;
+        edit.targetTechnique = technique;
+        recordEditOp (std::move (edit));
+    }
+
     if (sampleMapChangedCallback)
         sampleMapChangedCallback();
 
@@ -2231,10 +2281,176 @@ int OMicrotonalSamplerAudioProcessor::clearVelocityLayer (int velocityLayer)
     DBG ("clearVelocityLayer: layer " << target << " removed " << removed
          << " cell(s) (v" << next->version << ")");
 
+    // v1.29.2: persist the edit.
+    {
+        LoadOp edit;
+        edit.target      = LoadOp::Target::ClearLayer;
+        edit.targetLayer = target;
+        recordEditOp (std::move (edit));
+    }
+
     if (sampleMapChangedCallback)
         sampleMapChangedCallback();
 
     return removed;
+}
+
+//==============================================================================
+// v1.29.2: map-edit persistence.
+//
+// recordEditOp appends one edit op to loadOpHistory. Before appending it drops
+// history entries the new edit makes moot, so dragging a loop handle or
+// re-editing a cell doesn't grow the session without bound:
+//   LoopEdit   — an earlier LoopEdit on the same variant, found by walking back
+//                over the trailing run of loop edits only (a load, remove or
+//                clear in between stops the walk: it may have changed which
+//                audio sits at that variant index). overrideLoopPoints sets
+//                the whole loop from its arguments, so the later edit fully
+//                replaces the earlier one.
+//   LoopAll    — earlier LoopAll ops in that same trailing run (same variant
+//                set, same skip rule). Per-variant edits are kept.
+//   RemoveCell — every earlier cell load / remove / loop edit of the triplet:
+//                each touches only that cell, which ends up removed.
+//   ClearLayer — the same, for every triplet on the layer, plus earlier
+//                ClearLayer ops on it.
+// Folder ops are never dropped (they cover other cells).
+void OMicrotonalSamplerAudioProcessor::recordEditOp (LoadOp op)
+{
+    if (replayingEdit)
+        return;   // applyReplayedEdit records the saved op itself
+
+    using T = LoadOp::Target;
+    const juce::ScopedLock persistLock (persistenceLock);
+    auto& h = loadOpHistory;
+
+    const auto sameTriplet = [&op] (const LoadOp& e)
+    {
+        return e.cellMidi        == op.cellMidi
+            && e.targetLayer     == op.targetLayer
+            && e.targetTechnique == op.targetTechnique;
+    };
+    const auto touchesOneCell = [] (const LoadOp& e)
+    {
+        return e.target == T::Cell || e.target == T::RemoveCell || e.target == T::LoopEdit;
+    };
+
+    switch (op.target)
+    {
+        case T::LoopEdit:
+            for (int i = (int) h.size() - 1; i >= 0; --i)
+            {
+                const auto& e = h[(size_t) i];
+                if (e.target != T::LoopEdit && e.target != T::LoopAll)
+                    break;
+                if (e.target == T::LoopEdit && sameTriplet (e) && e.editVariant == op.editVariant)
+                {
+                    h.erase (h.begin() + i);
+                    break;
+                }
+            }
+            break;
+
+        case T::LoopAll:
+            for (int i = (int) h.size() - 1; i >= 0; --i)
+            {
+                const auto& e = h[(size_t) i];
+                if (e.target != T::LoopEdit && e.target != T::LoopAll)
+                    break;
+                if (e.target == T::LoopAll)
+                    h.erase (h.begin() + i);
+            }
+            break;
+
+        case T::RemoveCell:
+            h.erase (std::remove_if (h.begin(), h.end(),
+                         [&] (const LoadOp& e) { return touchesOneCell (e) && sameTriplet (e); }),
+                     h.end());
+            break;
+
+        case T::ClearLayer:
+            h.erase (std::remove_if (h.begin(), h.end(),
+                         [&] (const LoadOp& e)
+                         {
+                             return (touchesOneCell (e) || e.target == T::ClearLayer)
+                                 && e.targetLayer == op.targetLayer;
+                         }),
+                     h.end());
+            break;
+
+        case T::Folder:
+        case T::Cell:
+            jassertfalse;   // loads are recorded by applyFolderLoad / applyCellLoad
+            return;
+    }
+
+    h.push_back (std::move (op));
+}
+
+// Replay one saved edit (restore path, message thread). The edit functions run
+// with recording suppressed; the saved op is then recorded unchanged, even when
+// its target is absent (a missing folder the user may still locate), so a
+// re-save writes the same edit list.
+void OMicrotonalSamplerAudioProcessor::applyReplayedEdit (const LoadOp& op)
+{
+    using T = LoadOp::Target;
+    replayingEdit = true;
+
+    switch (op.target)
+    {
+        case T::RemoveCell:
+            removeCell (op.cellMidi, op.targetLayer, op.targetTechnique);
+            break;
+
+        case T::ClearLayer:
+            clearVelocityLayer (op.targetLayer);
+            break;
+
+        case T::LoopAll:
+            applyLoopPointsToAll (op.loopAllMode, op.loopAllStart, op.loopAllEnd);
+            break;
+
+        case T::LoopEdit:
+        {
+            // Saved index first, if the filename still matches there; else
+            // the first variant with that filename; else the saved index.
+            int vIdx = op.editVariant;
+            if (op.editVariantName.isNotEmpty())
+            {
+                if (auto m = atomicLoad (currentSampleMap))
+                {
+                    for (const auto& c : m->cells)
+                    {
+                        if (c.midiNote != op.cellMidi || c.velocityLayer != op.targetLayer
+                            || c.technique != op.targetTechnique)
+                            continue;
+                        const int n = (int) c.variants.size();
+                        if (! (vIdx >= 0 && vIdx < n
+                               && c.variants[(size_t) vIdx].filename == op.editVariantName))
+                        {
+                            for (int i = 0; i < n; ++i)
+                                if (c.variants[(size_t) i].filename == op.editVariantName)
+                                {
+                                    vIdx = i;
+                                    break;
+                                }
+                        }
+                        break;
+                    }
+                }
+            }
+            overrideLoopPoints (op.cellMidi, op.targetLayer, op.loopStart, op.loopEnd,
+                                0, op.loopReset, vIdx, op.targetTechnique);
+            break;
+        }
+
+        case T::Folder:
+        case T::Cell:
+            jassertfalse;
+            break;
+    }
+
+    replayingEdit = false;
+    recordEditOp (op);
 }
 
 //==============================================================================
@@ -2748,6 +2964,7 @@ namespace
     constexpr const char* kSampleFolderTag  = "SampleFolder";   // legacy (v1.5.x and older)
     constexpr const char* kSampleFoldersTag = "SampleFolders";  // v1.6.0 op-list container
     constexpr const char* kSampleFolderOpTag = "Op";            // v1.6.0 child element
+    constexpr const char* kSampleEditTag     = "Edit";          // v1.29.2 map edit
     constexpr const char* kTuningStateTag   = "TuningState";
 
     // v1.14.0: <TechniqueNames><Slot index="0" name="ord"/>…</TechniqueNames>
@@ -2805,6 +3022,90 @@ namespace
         if (s == "replace_layer") return LoadMode::ReplaceLayer;
         if (s == "merge_rr")      return LoadMode::MergeRR;
         return LoadMode::ReplaceAll;
+    }
+
+    // v1.29.2: <Edit> codec for the four map-edit ops (LoadOp::isEdit()).
+    //   <Edit type="removeCell" midi layer technique/>
+    //   <Edit type="clearLayer" layer/>
+    //   <Edit type="loop" midi layer technique variant file start end [reset="1"]/>
+    //   <Edit type="loopAll" unit="fraction|ms" start end/>
+    juce::ValueTree captureEditOp (const LoadOp& op)
+    {
+        using T = LoadOp::Target;
+        juce::ValueTree t (kSampleEditTag);
+        switch (op.target)
+        {
+            case T::RemoveCell:
+                t.setProperty ("type",      "removeCell",        nullptr);
+                t.setProperty ("midi",      op.cellMidi,         nullptr);
+                t.setProperty ("layer",     op.targetLayer,      nullptr);
+                t.setProperty ("technique", op.targetTechnique,  nullptr);
+                break;
+            case T::ClearLayer:
+                t.setProperty ("type",      "clearLayer",        nullptr);
+                t.setProperty ("layer",     op.targetLayer,      nullptr);
+                break;
+            case T::LoopEdit:
+                t.setProperty ("type",      "loop",              nullptr);
+                t.setProperty ("midi",      op.cellMidi,         nullptr);
+                t.setProperty ("layer",     op.targetLayer,      nullptr);
+                t.setProperty ("technique", op.targetTechnique,  nullptr);
+                t.setProperty ("variant",   op.editVariant,      nullptr);
+                t.setProperty ("file",      op.editVariantName,  nullptr);
+                t.setProperty ("start",     op.loopStart,        nullptr);
+                t.setProperty ("end",       op.loopEnd,          nullptr);
+                if (op.loopReset)
+                    t.setProperty ("reset", 1, nullptr);
+                break;
+            case T::LoopAll:
+                t.setProperty ("type",      "loopAll",           nullptr);
+                t.setProperty ("unit",      op.loopAllMode == 1 ? "ms" : "fraction", nullptr);
+                t.setProperty ("start",     op.loopAllStart,     nullptr);
+                t.setProperty ("end",       op.loopAllEnd,       nullptr);
+                break;
+            case T::Folder:
+            case T::Cell:
+                jassertfalse;
+                break;
+        }
+        return t;
+    }
+
+    // Unknown type (a later build's edit) → nullopt, skipped like an old
+    // build skips <Edit>.
+    std::optional<LoadOp> restoreEditOp (const juce::ValueTree& t)
+    {
+        using T = LoadOp::Target;
+        const auto type = t.getProperty ("type").toString();
+        LoadOp op;
+        op.cellMidi        = juce::jlimit (0, 127, (int) t.getProperty ("midi", 60));
+        op.targetLayer     = juce::jlimit (0, 3,   (int) t.getProperty ("layer", 0));
+        op.targetTechnique = juce::jlimit (0, kMaxTechniques - 1, (int) t.getProperty ("technique", 0));
+
+        if (type == "removeCell")
+            op.target = T::RemoveCell;
+        else if (type == "clearLayer")
+            op.target = T::ClearLayer;
+        else if (type == "loop")
+        {
+            op.target          = T::LoopEdit;
+            op.editVariant     = juce::jmax (0, (int) t.getProperty ("variant", 0));
+            op.editVariantName = t.getProperty ("file").toString();
+            op.loopStart       = (int) t.getProperty ("start", 0);
+            op.loopEnd         = (int) t.getProperty ("end", 0);
+            op.loopReset       = (int) t.getProperty ("reset", 0) != 0;
+        }
+        else if (type == "loopAll")
+        {
+            op.target       = T::LoopAll;
+            op.loopAllMode  = t.getProperty ("unit").toString() == "ms" ? 1 : 0;
+            op.loopAllStart = (double) t.getProperty ("start", 0.0);
+            op.loopAllEnd   = (double) t.getProperty ("end", 0.0);
+        }
+        else
+            return std::nullopt;
+
+        return op;
     }
 
     // v1.16.8: forward to canonical loopModeToXmlString() in the top-of-file
@@ -3280,6 +3581,14 @@ juce::ValueTree OMicrotonalSamplerAudioProcessor::captureStateValueTree()
         }
         for (const auto& op : historySnapshot)
         {
+            // v1.29.2: map edits — <Edit type="…">, in history order between
+            // the <Op> loads. Pre-1.29.2 builds read only <Op> and skip these.
+            if (op.isEdit())
+            {
+                folders.appendChild (captureEditOp (op), nullptr);
+                continue;
+            }
+
             juce::ValueTree opTree (kSampleFolderOpTag);
 
             // Don't persist the drag-drop temp path — it's session-scoped and
@@ -3651,6 +3960,15 @@ void OMicrotonalSamplerAudioProcessor::restoreStateValueTree (const juce::ValueT
         for (int i = 0; i < foldersTree.getNumChildren(); ++i)
         {
             const auto opTree = foldersTree.getChild (i);
+
+            // v1.29.2: map edit, replayed in place.
+            if (opTree.hasType (kSampleEditTag))
+            {
+                if (auto edit = restoreEditOp (opTree))
+                    pendingReplayOps.push_back (std::move (*edit));
+                continue;
+            }
+
             if (! opTree.hasType (kSampleFolderOpTag)) continue;
 
             // v1.12.0: kind defaults to "filesystem" for old states. drag-drop
