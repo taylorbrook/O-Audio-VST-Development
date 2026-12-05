@@ -512,6 +512,16 @@ export const I18N = Object.freeze({
         fr: { t: 'Dossier localisé — chargement…', b: '', reviewed: true },
         'zh-Hans': { t: '已定位文件夹——正在载入…', b: '', reviewed: 'bt' }
     },
+    'toast.fileLocated': {
+        en: { t: 'File located — loading…', b: '' },
+        fr: { t: 'Fichier localisé — chargement…', b: '', reviewed: false },
+        'zh-Hans': { t: '已定位文件——正在载入…', b: '', reviewed: 'mt' }
+    },
+    'toast.locateFileFailed': {
+        en: { t: 'Locate file failed', b: '' },
+        fr: { t: 'Échec de la localisation du fichier', b: '', reviewed: false },
+        'zh-Hans': { t: '文件定位失败', b: '', reviewed: 'mt' }
+    },
     'toast.locateFolderFailed': {
         en: { t: 'Locate folder failed', b: '' },
         fr: { t: 'Échec de la localisation du dossier', b: '', reviewed: true },
@@ -1290,6 +1300,22 @@ export const LABELS = Object.freeze({
     },
     'label.browseForFolder':           { en: { t: 'Browse for folder…' }, fr: { t: 'Parcourir…',        reviewed: true },
         'zh-Hans': { t: '浏览…', reviewed: 'bt' }
+    },
+    // v1.29.0: kind="file" face — a restored single-cell sample whose file is
+    // gone. Locate picks a FILE and reloads only that cell.
+    'label.fileNotFound':              { en: { t: 'Sample file not found' }, fr: { t: 'Fichier d’échantillon introuvable', reviewed: false },
+        'zh-Hans': { t: '找不到采样文件', reviewed: 'mt' }
+    },
+    'label.fileNotFoundMsgNamed':      { en: { t: 'The sample file "{name}" was not found at its saved location. Locate it now to reload its cell, or skip and load it manually.' },
+                                         fr: { t: 'Le fichier d’échantillon « {name} » est introuvable à son emplacement enregistré. Localisez-le maintenant pour recharger sa case, ou passez et chargez-le manuellement.', reviewed: false },
+        'zh-Hans': { t: '在保存的位置找不到采样文件“{name}”。现在定位它以重新载入其单元格，或跳过并手动载入。', reviewed: 'mt' }
+    },
+    'label.fileNotFoundMsgUnnamed':    { en: { t: 'A saved sample file was not found. Locate it now to reload its cell, or skip and load it manually.' },
+                                         fr: { t: 'Un fichier d’échantillon enregistré est introuvable. Localisez-le maintenant pour recharger sa case, ou passez et chargez-le manuellement.', reviewed: false },
+        'zh-Hans': { t: '找不到一个已保存的采样文件。现在定位它以重新载入其单元格，或跳过并手动载入。', reviewed: 'mt' }
+    },
+    'label.locateFile':                { en: { t: 'Locate file…' },      fr: { t: 'Localiser le fichier…', reviewed: false },
+        'zh-Hans': { t: '定位文件…', reviewed: 'mt' }
     },
 
     // ── Round-robin confirmation ──────────────────────────────────────────

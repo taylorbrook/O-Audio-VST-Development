@@ -1,15 +1,32 @@
 ---
 plugin: O-MicrotonalSampler
 stage: improve
-phase: v1.28.0 MINOR — UI pass (260924-nho R4/R5/R7) — AA text colours, 9px floor, bundled EB Garamond + ui-monospace values, keyboard/ARIA control-strip knobs
-status: v1_28_0_ui_pass_built_installed_daw_check_pending
-last_updated: 2026-11-25
-version: 1.28.3
+phase: v1.29.0 MINOR — single-cell loads persisted (cell LoadOps in <SampleFolders>; picker = path, drop = embedded; missing-file prompt + Locate file)
+status: v1_29_0_cell_persistence_built_installed_daw_check_pending
+last_updated: 2026-12-05
+version: 1.29.0
 next_brief: (none — two known follow-ups: FilenameParser maps trem→slot 8 / flaut→slot 9 outside the 8-slot KS range; load-modal target-technique dropdown is a no-op unless "Force" is checked)
 previous_versions: 1.0.0, 1.0.1, 1.0.2, 1.0.4, 1.1.0, 1.2.0, 1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.3.0, 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.7.0, 1.7.1, 1.8.0, 1.9.0, 1.9.1, 1.10.0, 1.11.0, 1.12.0, 1.12.1, 1.12.2, 1.12.3, 1.12.4, 1.13.0, 1.14.0, 1.15.0, 1.16.0, 1.16.1, 1.16.2, 1.16.3, 1.16.4, 1.16.5, 1.16.6, 1.16.7, 1.16.8, 1.16.9, 1.16.10, 1.16.11, 1.17.0, 1.17.1, 1.17.2, 1.18.0, 1.18.1, 1.18.2, 1.18.3, …, 1.27.0
 ---
 
 # Resume Point
+
+## v1.29.0 (2026-12-05) — single-cell loads persisted
+
+loadSingleSample now records a LoadOp (target=Cell) in loadOpHistory; saved as
+<Op target="cell" midi=… …> in <SampleFolders>, order-preserving. Picker = path ref;
+drag-drop (both drop routes) = embedded <Audio>. Replace-mode cell op prunes earlier
+cell ops on the same triplet. Missing picker file → kind="file" prompt → locateMissingFile
+→ relocateMissingCellFile. Backup: backups/O-MicrotonalSampler/v1.28.3/.
+
+- Gate: O-MicrotonalSampler-state-roundtrip 39/39 (session + .omspreset bit-identical,
+  pre-1.29 + legacy states unchanged, missing-file relocate); negative control fails 12
+- check-i18n ALL PASS; check-ui-labels: new missing-file state clean, the 4 FAILs are the
+  known [8][fr] savePreset x pcHint artefact; pluginval 10 + auval PASS
+- Pending: DAW hands-on — fill a cell by picker + by drop, save project, reopen
+- Open follow-ups (pre-existing): tuning mode 0→1 on re-save after restore;
+  removeCell / loop overrides not persisted; drop-on-cell ignores active technique
+
 
 ## v1.28.0 (2026-09-25) — UI pass from the 260924-nho design review
 

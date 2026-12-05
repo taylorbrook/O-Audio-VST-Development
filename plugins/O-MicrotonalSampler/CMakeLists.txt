@@ -16,7 +16,7 @@ juce_add_plugin(O-MicrotonalSampler
     # (=1.0.0 from the root CMakeLists), so the About tab and bundle plist
     # would always show v1.0.0. Keep this token as `VERSION` to wire bumps
     # through to JucePlugin_VersionString → getPluginVersion → About tab.
-    VERSION "1.28.3"
+    VERSION "1.29.0"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -507,4 +507,16 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-MicrotonalSampler ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # v1.29.0 — single-cell persistence gate. The real processor on its own
+    # message loop: folder load + picker / drop / merge cell overrides, save,
+    # restore into fresh instances (session blob + .omspreset), cell map and
+    # audio bit-identical; pre-1.29 + legacy states restore unchanged; missing
+    # picker file → kind="file" prompt → relocate. Exit code = failures.
+    #     ninja O-MicrotonalSampler-state-roundtrip
+    ouaricon_add_processor_console(O-MicrotonalSampler ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/state-roundtrip/main.cpp state-roundtrip)
+    target_compile_definitions(O-MicrotonalSampler-state-roundtrip PRIVATE
+        O_MTS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/4-layer"
+        JUCE_MODAL_LOOPS_PERMITTED=1)   # runDispatchLoopUntil — main() pumps the loop
 endif()

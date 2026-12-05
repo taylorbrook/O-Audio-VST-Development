@@ -170,7 +170,9 @@ OMicrotonalSamplerAudioProcessorEditor::OMicrotonalSamplerAudioProcessorEditor (
         };
         cfg.onCommitFile = [this] (const juce::File& file, int midi, int vel)
         {
-            processorRef.loadSingleSample (midi, vel, file);
+            // v1.29.0: the streamed copy lives in a session temp dir — origin
+            // "drag-drop" makes the processor embed its audio in the state.
+            processorRef.loadSingleSample (midi, vel, file, false, 0, "drag-drop");
         };
         dropSessions = std::make_unique<
             Ouaricon::WebViewDropStreaming::SessionManager> (std::move (cfg));
@@ -711,7 +713,11 @@ void OMicrotonalSamplerAudioProcessorEditor::filesDropped (
         DBG ("filesDropped: cell hit midi=" << c.midiNote
              << " vel=" << c.velocityLayer
              << " file=" << file.getFullPathName());
-        processorRef.loadSingleSample (c.midiNote, c.velocityLayer, file);
+        // v1.29.0: a drop is recorded as drag-drop (audio embedded in the
+        // state) on every route, so a dropped cell restores the same way
+        // whether the host exposed a real path or streamed a temp copy.
+        processorRef.loadSingleSample (c.midiNote, c.velocityLayer, file,
+                                       false, 0, "drag-drop");
         return;
     }
 
@@ -2035,6 +2041,43 @@ OMicrotonalSamplerAudioProcessorEditor::buildNativeFunctionRegistry()
                             safeThis->processorRef.clearPendingMissingFolder();
                             safeThis->processorRef.loadSampleFolder (results.getFirst());
                             complete (juce::var (true));
+                        });
+                }
+        },
+
+        // ---- locateMissingFile() — v1.29.0: file picker for kind="file" ----
+        //
+        // A restored single-cell op whose file is gone. Locate picks a FILE
+        // and loads it into the op's cell (relocateMissingCellFile) — unlike
+        // locateMissingFolder, which reloads a whole folder as ReplaceAll and
+        // would wipe the restored bank. Resolves true when a file was loaded.
+        { "locateMissingFile",
+                [this] (const juce::Array<juce::var>&,
+                        std::function<void(juce::var)> complete)
+                {
+                    auto chooser = std::make_shared<juce::FileChooser> (
+                        "Locate sample file",
+                        juce::File{},
+                        "*.wav;*.aif;*.aiff;*.flac");
+                    auto flags = juce::FileBrowserComponent::openMode
+                               | juce::FileBrowserComponent::canSelectFiles;
+
+                    // MSVC rejects SafePointer(this) init-captures in nested lambdas
+                    // (C2440/C2119) - hoist to a local and capture by value.
+                    juce::Component::SafePointer<OMicrotonalSamplerAudioProcessorEditor> safeThis(this);
+                    chooser->launchAsync (flags,
+                        [safeThis,
+                         chooser, complete] (const juce::FileChooser& fc) mutable
+                        {
+                            if (safeThis == nullptr) return;   // W12: editor/WebView torn down
+                            const auto results = fc.getResults();
+                            if (results.isEmpty() || ! results.getFirst().existsAsFile())
+                            {
+                                complete (juce::var (false));
+                                return;
+                            }
+                            complete (juce::var (
+                                safeThis->processorRef.relocateMissingCellFile (results.getFirst())));
                         });
                 }
         },

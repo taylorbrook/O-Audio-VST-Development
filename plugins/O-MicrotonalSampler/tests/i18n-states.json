@@ -68,5 +68,9 @@
   { "name": "viz-circle",            "click": ".viz-btn[data-mode=\"circle\"]" },
 
   { "name": "about-tab",             "click": ".tab-btn[data-tab=\"about\"]" },
-  { "name": "samplemap-tab",         "click": ".tab-btn[data-tab=\"samplemap\"]" }
+  { "name": "samplemap-tab",         "click": ".tab-btn[data-tab=\"samplemap\"]" },
+
+  { "name": "missing-file-open",
+    "eval": "window.__stubEmit('folderMissing', { path: '/Users/x/Samples/vln_C4_mf.wav', kind: 'file', name: 'vln_C4_mf.wav' });" },
+  { "name": "missing-file-shut",     "click": "#missing-folder-skip-btn" }
 ]

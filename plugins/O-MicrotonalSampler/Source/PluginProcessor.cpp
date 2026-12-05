@@ -1351,6 +1351,50 @@ void OMicrotonalSamplerAudioProcessor::kickNextReplayOp()
         const LoadOp op = pendingReplayOps.front();
         pendingReplayOps.erase (pendingReplayOps.begin());
 
+        // ---- v1.29.0: single-cell ops ----
+        if (op.target == LoadOp::Target::Cell)
+        {
+            // Embedded (drag-drop): the one variant is in memory — apply it
+            // synchronously. applyCellLoad re-attaches the snapshot to the
+            // recorded op, so the next save round-trips the embed.
+            if (op.embeddedSlots != nullptr
+                && ! op.embeddedSlots->cells.empty()
+                && ! op.embeddedSlots->cells.front().variants.empty())
+            {
+                applyCellLoad (op.embeddedSlots->cells.front().variants.front(),
+                               juce::String{}, op);
+                continue;
+            }
+
+            // Drag-drop without a decodable blob: no path to fall back on.
+            if (op.origin == "drag-drop")
+            {
+                publishMissingFolderIfNew ("drag-drop", juce::String{}, op.displayName);
+                continue;
+            }
+
+            // Path reference (picker load): the file must still exist.
+            const juce::File cellFile (op.path);
+            if (! cellFile.existsAsFile())
+            {
+                const bool published = pendingMissingFolderPath.isEmpty()
+                                    && pendingMissingFolderName.isEmpty();
+                if (published)
+                    pendingMissingCellOp = op;   // before the callback fires
+                publishMissingFolderIfNew ("file", op.path,
+                                           op.displayName.isNotEmpty()
+                                               ? op.displayName
+                                               : cellFile.getFileName());
+                continue;
+            }
+
+            // Async single-variant load; dispatchCellLoad chains to the next
+            // op on completion (generation-guarded like the folder path).
+            dispatchCellLoad (cellFile, op,
+                              replayQueueGeneration.load (std::memory_order_relaxed));
+            return;   // wait for async completion before dispatching next
+        }
+
         // ---- Case 1: embedded audio — synchronous merge, no loader call ----
         if (op.embeddedSlots != nullptr)
         {
@@ -1478,6 +1522,8 @@ void OMicrotonalSamplerAudioProcessor::kickNextReplayOp()
 //        f. atomic_store currentSampleMap.
 //        g. Append skip reason to lastSkippedFiles if non-empty.
 //        h. Fire sampleMapChangedCallback.
+//        i. v1.29.0: record a cell LoadOp in loadOpHistory (applyCellLoad),
+//           so the override is saved with the session / .omspreset.
 //
 // Active-voice retention (Stage 2 EC-3): voices snapshot the SampleMap
 // shared_ptr in startNote (lock-free refcount inc) and hold it for the
@@ -1487,7 +1533,8 @@ void OMicrotonalSamplerAudioProcessor::loadSingleSample (int midiPitch,
                                                           int velocityLayer,
                                                           const juce::File& file,
                                                           bool mergeAsRr,
-                                                          int technique)
+                                                          int technique,
+                                                          const juce::String& origin)
 {
     if (sampleLoader == nullptr)
         return;
@@ -1524,6 +1571,37 @@ void OMicrotonalSamplerAudioProcessor::loadSingleSample (int midiPitch,
         return;
     }
 
+    // v1.29.0: describe this load as a cell op so it is persisted and replayed.
+    // A drag-drop copy lives in a session temp dir (reaped at the next drop
+    // session) — there is no durable path, so its audio is always embedded.
+    // Picker / file-path loads are path references, like an un-embedded
+    // folder load.
+    LoadOp op;
+    op.target          = LoadOp::Target::Cell;
+    op.path            = file.getFullPathName();
+    op.cellMidi        = midiPitch;
+    op.targetLayer     = velocityLayer;
+    op.targetTechnique = technique;
+    op.cellMergeRr     = mergeAsRr;
+    op.mode            = mergeAsRr ? LoadMode::MergeRR : LoadMode::Append;
+    op.origin          = origin == "drag-drop" ? juce::String ("drag-drop")
+                                               : juce::String ("filesystem");
+    op.displayName     = file.getFileName();
+    op.embedAudio      = (op.origin == "drag-drop");
+
+    dispatchCellLoad (file, op, std::nullopt);
+}
+
+//==============================================================================
+// v1.29.0: async single-variant load shared by the user path and the restore
+// replay. A replay load carries the queue generation it was dispatched under:
+// its completion is dropped if a newer restore / clearSampleMap has moved the
+// generation on (same rule as the folder replay), and otherwise chains to the
+// next replay op — success or failure — so a bad file never stalls the chain.
+void OMicrotonalSamplerAudioProcessor::dispatchCellLoad (const juce::File& file,
+                                                          const LoadOp& op,
+                                                          std::optional<uint64_t> replayGeneration)
+{
     const double sr = (getSampleRate() > 0.0) ? getSampleRate() : 48000.0;
 
     // v1.12.3 (HG-05): WeakReference instead of raw `this`. Single-sample
@@ -1531,182 +1609,268 @@ void OMicrotonalSamplerAudioProcessor::loadSingleSample (int midiPitch,
     // post-destructor risk applies.
     juce::WeakReference<OMicrotonalSamplerAudioProcessor> safeThis (this);
 
-    // ------------------------ Async load ------------------------
     sampleLoader->loadSingleVariant (
         file,
-        midiPitch,
-        velocityLayer,
+        op.cellMidi,
+        op.targetLayer,
         sr,
-        [safeThis, mergeAsRr, technique] (int targetMidi, int targetVel,
-                               SampleVariant newVariant, juce::String skipReason)
+        [safeThis, op, replayGeneration] (int, int,
+                                          SampleVariant newVariant,
+                                          juce::String skipReason)
         {
             auto* self = safeThis.get();
             if (self == nullptr)
                 return;
 
-            if (newVariant.audio == nullptr)
+            if (replayGeneration.has_value()
+                && self->replayQueueGeneration.load (std::memory_order_relaxed)
+                       != *replayGeneration)
             {
-                if (skipReason.isNotEmpty())
-                {
-                    {
-                        // v1.12.1 (HG-08).
-                        const juce::ScopedLock persistLock (self->persistenceLock);
-                        self->lastSkippedFiles.add (skipReason);
-                    }
-                    DBG ("loadSingleSample failed: " << skipReason);
-                }
-                if (self->sampleMapChangedCallback)
-                    self->sampleMapChangedCallback();
+                DBG ("cell replay completion: stale generation, abandoning");
                 return;
             }
 
-            auto currentMap = atomicLoad (self->currentSampleMap);
+            self->applyCellLoad (std::move (newVariant), skipReason, op);
 
-            // v1.12.3 (HG-04): cap is owned by MicrotonalSamplerVoice.
-            constexpr int kMaxVariantsPerCell = MicrotonalSamplerVoice::kMaxVariantsPerCell;
-
-            // v1.9.0: detect collision with an existing cell. mergeAsRr=true
-            // appends to the cell's variants; mergeAsRr=false (default) keeps
-            // v1.8.0 semantics — replace the cell with a fresh single-variant.
-            //
-            // v1.14.0: collision is per-(midi, layer, technique) triplet.
-            // Loading a single sample into technique slot 1 leaves slot 0's
-            // cell at the same (midi, layer) untouched.
-            const SampleCell* existingCell = nullptr;
-            if (currentMap != nullptr)
-            {
-                for (const auto& c : currentMap->cells)
-                    if (c.midiNote == targetMidi
-                        && c.velocityLayer == targetVel
-                        && c.technique == technique)
-                    {
-                        existingCell = &c;
-                        break;
-                    }
-            }
-
-            const bool doMerge = mergeAsRr && existingCell != nullptr
-                && (int) existingCell->variants.size() < kMaxVariantsPerCell;
-
-            if (mergeAsRr && existingCell != nullptr
-                && (int) existingCell->variants.size() >= kMaxVariantsPerCell)
-            {
-                {
-                    // v1.12.1 (HG-08).
-                    const juce::ScopedLock persistLock (self->persistenceLock);
-                    self->lastSkippedFiles.add ("variant cap reached: " + newVariant.filename);
-                }
-                DBG ("loadSingleSample: variant cap (" << kMaxVariantsPerCell
-                     << ") reached at midi=" << targetMidi << " vel=" << targetVel
-                     << " — skipping " << newVariant.filename);
-                if (self->sampleMapChangedCallback)
-                    self->sampleMapChangedCallback();
-                return;
-            }
-
-            // Build a fresh map: copy all cells (modifying the matching one
-            // in place when merging) and push the new variant.
-            auto next = std::make_shared<SampleMap>();
-            bool placed = false;
-            if (currentMap != nullptr)
-            {
-                next->cells.reserve (currentMap->cells.size() + 1);
-                for (const auto& c : currentMap->cells)
-                {
-                    if (c.midiNote == targetMidi
-                        && c.velocityLayer == targetVel
-                        && c.technique == technique)
-                    {
-                        if (doMerge)
-                        {
-                            SampleCell mergedCell = c;
-                            mergedCell.variants.push_back (newVariant);
-                            next->cells.push_back (std::move (mergedCell));
-                            placed = true;
-                        }
-                        // mergeAsRr=false → drop the old cell (replace path).
-                        continue;
-                    }
-                    next->cells.push_back (c);
-                }
-                next->lowestNote        = currentMap->lowestNote;
-                next->highestNote       = currentMap->highestNote;
-                next->numVelocityLayers = currentMap->numVelocityLayers;
-                next->version           = currentMap->version;
-            }
-            else
-            {
-                next->lowestNote        = 127;
-                next->highestNote       = 0;
-                next->numVelocityLayers = 1;
-                next->version           = 0;
-            }
-
-            if (! placed)
-            {
-                SampleCell freshCell;
-                freshCell.midiNote      = targetMidi;
-                freshCell.velocityLayer = targetVel;
-                freshCell.technique     = technique;     // v1.14.0
-                freshCell.variants.push_back (std::move (newVariant));
-                next->cells.push_back (std::move (freshCell));
-            }
-
-            next->lowestNote  = juce::jmin (next->lowestNote,  targetMidi);
-            next->highestNote = juce::jmax (next->highestNote, targetMidi);
-            next->numVelocityLayers = juce::jlimit (1, 4,
-                juce::jmax (next->numVelocityLayers, targetVel + 1));
-
-            if (next->cells.size() == 1)
-            {
-                next->lowestNote  = targetMidi;
-                next->highestNote = targetMidi;
-            }
-
-            next->version = (currentMap != nullptr ? currentMap->version : 0) + 1;
-
-            atomicStore (self->currentSampleMap, next);
-
-            // v1.8.0: per-cell replace resets the RR counter — the old cell
-            // may have had multiple variants; the new cell has exactly one.
-            // v1.9.0: merge path also resets so the next note-on doesn't
-            // index past the just-grown variants vector with a stale value.
-            // v1.14.0: counter is now keyed on the (midi, layer, technique)
-            // triplet (4096 entries; layout matches MicrotonalSamplerVoice).
-            const int counterIdx = juce::jlimit (
-                0, MicrotonalSamplerVoice::kRrCounterSize - 1,
-                MicrotonalSamplerVoice::packRrCounterIndex (targetMidi, targetVel, technique));
-            self->rrCounters[(size_t) counterIdx].store ((uint8_t) 0xFFu,
-                                                          std::memory_order_relaxed);
-
-            DBG ("loadSingleSample success: midi=" << targetMidi
-                 << " vel=" << targetVel
-                 << " tech=" << technique
-                 << " mode=" << (doMerge ? "merge_rr" : "replace")
-                 << " cells=" << (int) next->cells.size()
-                 << " v" << next->version);
-
-            // v1.14.0: auto-grow technique_count if this single-sample load
-            // landed on a slot beyond the current count. Same rationale as
-            // applyFolderLoad — keeps the technique tab strip visible.
-            const int requiredCount = juce::jlimit (1, 8, technique + 1);
-            auto& apvts = self->parameters;
-            if (auto* tcParam = apvts.getParameter ("technique_count"))
-            {
-                const int currentCount = juce::jlimit (1, 8,
-                    (int) apvts.getRawParameterValue ("technique_count")->load());
-                if (requiredCount > currentCount)
-                {
-                    const auto range = apvts.getParameterRange ("technique_count");
-                    tcParam->setValueNotifyingHost (range.convertTo0to1 ((float) requiredCount));
-                    self->techniqueStateDirty.store (true, std::memory_order_release);
-                    self->triggerAsyncUpdate();
-                }
-            }
-
-            if (self->sampleMapChangedCallback)
-                self->sampleMapChangedCallback();
+            if (replayGeneration.has_value())
+                self->kickNextReplayOp();
         });
+}
+
+//==============================================================================
+// Merge one loaded variant into currentSampleMap at op's (midi, layer,
+// technique) cell — replace, or append as a round-robin variant when
+// op.cellMergeRr — and record op in loadOpHistory. Message thread only.
+// Returns true when the map changed.
+bool OMicrotonalSamplerAudioProcessor::applyCellLoad (SampleVariant newVariant,
+                                                       const juce::String& skipReason,
+                                                       const LoadOp& op)
+{
+    const int  targetMidi = op.cellMidi;
+    const int  targetVel  = op.targetLayer;
+    const int  technique  = op.targetTechnique;
+    const bool mergeAsRr  = op.cellMergeRr;
+
+    if (newVariant.audio == nullptr)
+    {
+        if (skipReason.isNotEmpty())
+        {
+            {
+                // v1.12.1 (HG-08).
+                const juce::ScopedLock persistLock (persistenceLock);
+                lastSkippedFiles.add (skipReason);
+            }
+            DBG ("loadSingleSample failed: " << skipReason);
+        }
+        if (sampleMapChangedCallback)
+            sampleMapChangedCallback();
+        return false;
+    }
+
+    auto currentMap = atomicLoad (currentSampleMap);
+
+    // v1.12.3 (HG-04): cap is owned by MicrotonalSamplerVoice.
+    constexpr int kMaxVariantsPerCell = MicrotonalSamplerVoice::kMaxVariantsPerCell;
+
+    // v1.9.0: detect collision with an existing cell. mergeAsRr=true
+    // appends to the cell's variants; mergeAsRr=false (default) keeps
+    // v1.8.0 semantics — replace the cell with a fresh single-variant.
+    //
+    // v1.14.0: collision is per-(midi, layer, technique) triplet.
+    // Loading a single sample into technique slot 1 leaves slot 0's
+    // cell at the same (midi, layer) untouched.
+    const SampleCell* existingCell = nullptr;
+    if (currentMap != nullptr)
+    {
+        for (const auto& c : currentMap->cells)
+            if (c.midiNote == targetMidi
+                && c.velocityLayer == targetVel
+                && c.technique == technique)
+            {
+                existingCell = &c;
+                break;
+            }
+    }
+
+    const bool doMerge = mergeAsRr && existingCell != nullptr
+        && (int) existingCell->variants.size() < kMaxVariantsPerCell;
+
+    if (mergeAsRr && existingCell != nullptr
+        && (int) existingCell->variants.size() >= kMaxVariantsPerCell)
+    {
+        {
+            // v1.12.1 (HG-08).
+            const juce::ScopedLock persistLock (persistenceLock);
+            lastSkippedFiles.add ("variant cap reached: " + newVariant.filename);
+        }
+        DBG ("loadSingleSample: variant cap (" << kMaxVariantsPerCell
+             << ") reached at midi=" << targetMidi << " vel=" << targetVel
+             << " — skipping " << newVariant.filename);
+        if (sampleMapChangedCallback)
+            sampleMapChangedCallback();
+        return false;
+    }
+
+    // v1.29.0: the embedded-op snapshot holds exactly this one variant (the
+    // shared_ptr<AudioBuffer> is shared with the live map — metadata only).
+    std::shared_ptr<SampleMap> embedSnapshot;
+    if (op.embedAudio)
+    {
+        embedSnapshot = std::make_shared<SampleMap>();
+        SampleCell snapCell;
+        snapCell.midiNote      = targetMidi;
+        snapCell.velocityLayer = targetVel;
+        snapCell.technique     = technique;
+        snapCell.variants.push_back (newVariant);
+        embedSnapshot->cells.push_back (std::move (snapCell));
+        embedSnapshot->lowestNote        = targetMidi;
+        embedSnapshot->highestNote       = targetMidi;
+        embedSnapshot->numVelocityLayers = juce::jlimit (1, 4, targetVel + 1);
+    }
+
+    // Build a fresh map: copy all cells (modifying the matching one
+    // in place when merging) and push the new variant.
+    auto next = std::make_shared<SampleMap>();
+    bool placed = false;
+    if (currentMap != nullptr)
+    {
+        next->cells.reserve (currentMap->cells.size() + 1);
+        for (const auto& c : currentMap->cells)
+        {
+            if (c.midiNote == targetMidi
+                && c.velocityLayer == targetVel
+                && c.technique == technique)
+            {
+                if (doMerge)
+                {
+                    SampleCell mergedCell = c;
+                    mergedCell.variants.push_back (newVariant);
+                    next->cells.push_back (std::move (mergedCell));
+                    placed = true;
+                }
+                // mergeAsRr=false → drop the old cell (replace path).
+                continue;
+            }
+            next->cells.push_back (c);
+        }
+        next->lowestNote        = currentMap->lowestNote;
+        next->highestNote       = currentMap->highestNote;
+        next->numVelocityLayers = currentMap->numVelocityLayers;
+        next->version           = currentMap->version;
+    }
+    else
+    {
+        next->lowestNote        = 127;
+        next->highestNote       = 0;
+        next->numVelocityLayers = 1;
+        next->version           = 0;
+    }
+
+    if (! placed)
+    {
+        SampleCell freshCell;
+        freshCell.midiNote      = targetMidi;
+        freshCell.velocityLayer = targetVel;
+        freshCell.technique     = technique;     // v1.14.0
+        freshCell.variants.push_back (std::move (newVariant));
+        next->cells.push_back (std::move (freshCell));
+    }
+
+    next->lowestNote  = juce::jmin (next->lowestNote,  targetMidi);
+    next->highestNote = juce::jmax (next->highestNote, targetMidi);
+    next->numVelocityLayers = juce::jlimit (1, 4,
+        juce::jmax (next->numVelocityLayers, targetVel + 1));
+
+    if (next->cells.size() == 1)
+    {
+        next->lowestNote  = targetMidi;
+        next->highestNote = targetMidi;
+    }
+
+    next->version = (currentMap != nullptr ? currentMap->version : 0) + 1;
+
+    atomicStore (currentSampleMap, next);
+
+    // v1.29.0: record the op. A replace-mode cell op supersedes every earlier
+    // cell op on the same triplet (the replace drops the whole cell), so those
+    // are pruned — repeated overrides of one cell don't grow the session (and
+    // don't keep superseded embedded audio alive). Folder ops are never
+    // pruned: they cover other cells too.
+    {
+        const juce::ScopedLock persistLock (persistenceLock);
+        if (! mergeAsRr)
+        {
+            loadOpHistory.erase (
+                std::remove_if (loadOpHistory.begin(), loadOpHistory.end(),
+                    [&] (const LoadOp& h)
+                    {
+                        return h.target == LoadOp::Target::Cell
+                            && h.cellMidi        == targetMidi
+                            && h.targetLayer     == targetVel
+                            && h.targetTechnique == technique;
+                    }),
+                loadOpHistory.end());
+        }
+        LoadOp persistedOp = op;
+        persistedOp.embeddedSlots = embedSnapshot;
+        loadOpHistory.push_back (std::move (persistedOp));
+    }
+
+    // v1.8.0: per-cell replace resets the RR counter — the old cell
+    // may have had multiple variants; the new cell has exactly one.
+    // v1.9.0: merge path also resets so the next note-on doesn't
+    // index past the just-grown variants vector with a stale value.
+    // v1.14.0: counter is now keyed on the (midi, layer, technique)
+    // triplet (4096 entries; layout matches MicrotonalSamplerVoice).
+    const int counterIdx = juce::jlimit (
+        0, MicrotonalSamplerVoice::kRrCounterSize - 1,
+        MicrotonalSamplerVoice::packRrCounterIndex (targetMidi, targetVel, technique));
+    rrCounters[(size_t) counterIdx].store ((uint8_t) 0xFFu, std::memory_order_relaxed);
+
+    DBG ("loadSingleSample success: midi=" << targetMidi
+         << " vel=" << targetVel
+         << " tech=" << technique
+         << " mode=" << (doMerge ? "merge_rr" : "replace")
+         << " origin=" << op.origin
+         << " embed=" << (int) op.embedAudio
+         << " cells=" << (int) next->cells.size()
+         << " v" << next->version);
+
+    // v1.14.0: auto-grow technique_count if this single-sample load
+    // landed on a slot beyond the current count. Same rationale as
+    // applyFolderLoad — keeps the technique tab strip visible.
+    const int requiredCount = juce::jlimit (1, 8, technique + 1);
+    if (auto* tcParam = parameters.getParameter ("technique_count"))
+    {
+        const int currentCount = juce::jlimit (1, 8,
+            (int) parameters.getRawParameterValue ("technique_count")->load());
+        if (requiredCount > currentCount)
+        {
+            const auto range = parameters.getParameterRange ("technique_count");
+            tcParam->setValueNotifyingHost (range.convertTo0to1 ((float) requiredCount));
+            techniqueStateDirty.store (true, std::memory_order_release);
+            triggerAsyncUpdate();
+        }
+    }
+
+    if (sampleMapChangedCallback)
+        sampleMapChangedCallback();
+    return true;
+}
+
+//==============================================================================
+// v1.29.0: Locate on a kind="file" missing entry — load the located file into
+// the cell the missing op described.
+bool OMicrotonalSamplerAudioProcessor::relocateMissingCellFile (const juce::File& file)
+{
+    if (! pendingMissingCellOp.has_value())
+        return false;
+
+    const LoadOp op = *pendingMissingCellOp;
+    clearPendingMissingFolder();
+    loadSingleSample (op.cellMidi, op.targetLayer, file, op.cellMergeRr,
+                      op.targetTechnique, "filesystem");
+    return true;
 }
 
 //==============================================================================
@@ -2570,8 +2734,14 @@ juce::AudioProcessorEditor* OMicrotonalSamplerAudioProcessor::createEditor()
 //
 // The custom .omspreset file uses the same ValueTree, just serialized as
 // plain XML text instead of JUCE's `copyXmlToBinary` framing — so users can
-// share preset bundles across projects on the same machine. (Per Q1=A:
-// sample data is referenced by path, not embedded.)
+// share preset bundles across projects on the same machine.
+//
+// Sample data: each <SampleFolders><Op> is either a path reference (folder or,
+// since v1.29.0, a single cell file — target="cell") or, when the load was
+// embedded, carries its audio inline as an <Audio> child (v1.12.0: opt-in
+// "Embed audio in project state" on folder loads; v1.29.0: always for
+// single-cell drag-drop loads, which have no durable path). The same tree goes
+// to the session and to .omspreset files, so embedded audio travels with both.
 
 namespace
 {
@@ -2995,6 +3165,11 @@ juce::ValueTree OMicrotonalSamplerAudioProcessor::captureStateValueTree()
     //   name   : human-friendly folder name for the missing-folder modal
     //   embed  : "1" when an inline <Audio> blob child is present
     //
+    // v1.29.0 additive attrs (absent = folder op, decoded as before):
+    //   target : "cell" for a single-cell load (path = the file)
+    //   midi   : the cell's MIDI note (layer / technique use the usual attrs)
+    //   mergeRr: "1" when the file was appended as a round-robin variant
+    //
     // For drag-drop ops we DROP the temp path on save (it's not stable
     // across sessions and re-using it would defeat the new modal copy). The
     // path attr is omitted; restoreStateValueTree reconstructs an op with an
@@ -3037,6 +3212,20 @@ juce::ValueTree OMicrotonalSamplerAudioProcessor::captureStateValueTree()
                 opTree.setProperty ("technique", op.targetTechnique, nullptr);
             if (op.overrideTechnique)
                 opTree.setProperty ("overrideTechnique", 1, nullptr);
+
+            // v1.29.0: single-cell op. `path` is the file; `layer`,
+            // `technique` and `mode` (append | merge_rr) are written as for a
+            // folder op, so a pre-1.29 build reading this session treats an
+            // embedded cell op as an Append of its one cell (the right
+            // result) and a path cell op as a missing folder — never as a
+            // ReplaceAll that would wipe the bank.
+            if (op.target == LoadOp::Target::Cell)
+            {
+                opTree.setProperty ("target", "cell",      nullptr);
+                opTree.setProperty ("midi",   op.cellMidi, nullptr);
+                if (op.cellMergeRr)
+                    opTree.setProperty ("mergeRr", 1, nullptr);
+            }
 
             // v1.12.0:
             opTree.setProperty ("kind",  op.origin.isNotEmpty() ? op.origin : juce::String ("filesystem"), nullptr);
@@ -3351,9 +3540,7 @@ void OMicrotonalSamplerAudioProcessor::restoreStateValueTree (const juce::ValueT
     //    Legacy path: <SampleFolder path="…"/> from v1.5.x and older —
     //    treated as a single ReplaceAll op with default layer/override so
     //    behaviour is bit-for-bit identical for old saves.
-    pendingMissingFolderPath.clear();
-    pendingMissingFolderKind.clear();
-    pendingMissingFolderName.clear();
+    clearPendingMissingFolder();   // v1.29.0: also drops pendingMissingCellOp
     pendingReplayOps.clear();
     // v1.12.3 (HG-01): bump generation BEFORE we rebuild — any deferred
     // chain continuation captured by a previous restore will see the
@@ -3403,6 +3590,18 @@ void OMicrotonalSamplerAudioProcessor::restoreStateValueTree (const juce::ValueT
             op.targetTechnique   = juce::jlimit (0, kMaxTechniques - 1,
                                                  static_cast<int> (opTree.getProperty ("technique", 0)));
             op.overrideTechnique = static_cast<int> (opTree.getProperty ("overrideTechnique", 0)) != 0;
+
+            // v1.29.0: single-cell op. Absent `target` (every pre-1.29 save)
+            // = folder op, decoded exactly as before.
+            if (opTree.getProperty ("target").toString() == "cell")
+            {
+                op.target      = LoadOp::Target::Cell;
+                op.cellMidi    = juce::jlimit (0, 127, static_cast<int> (opTree.getProperty ("midi", 60)));
+                op.cellMergeRr = static_cast<int> (opTree.getProperty ("mergeRr", 0)) != 0;
+                op.mode        = op.cellMergeRr ? LoadMode::MergeRR : LoadMode::Append;
+                if (op.displayName.isEmpty())
+                    op.displayName = juce::File (path).getFileName();
+            }
 
             // Inline audio blob — when present, deserialise the slots directly
             // so kickNextReplayOp can apply them synchronously (no SampleLoader

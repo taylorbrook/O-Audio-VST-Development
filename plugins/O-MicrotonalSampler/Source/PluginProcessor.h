@@ -35,6 +35,7 @@
 #include <JuceHeader.h>
 #include <atomic>
 #include <memory>
+#include <optional>
 #include "MicrotonalSamplerSound.h"
 #include "MicrotonalSamplerVoice.h"
 #include "SampleMap.h"
@@ -117,6 +118,19 @@ struct LoadOp
     // slot 0 ("ord") for back-compat with v1.13.0 single-technique libraries.
     int          targetTechnique   { 0 };
     bool         overrideTechnique { false };
+
+    // v1.29.0 — single-cell load ops. A folder op (target=Folder) walks a
+    // directory; a cell op (target=Cell) is one loadSingleSample() call: one
+    // file onto the (cellMidi, targetLayer, targetTechnique) triplet, merged as
+    // a round-robin variant when cellMergeRr is set. Recorded in loadOpHistory
+    // next to the folder ops so a restore replays both in their original order
+    // (a cell override loaded after a folder still wins). `path` is the FILE
+    // path. Picker loads are path references (embedAudio=false); drag-drop
+    // loads have no durable path and always embed (embedAudio=true).
+    enum class Target { Folder, Cell };
+    Target       target       { Target::Folder };
+    int          cellMidi     { -1 };
+    bool         cellMergeRr  { false };
 
     // In-memory only — never serialised directly into the LoadOp XML attrs.
     // When embedAudio=true, this snapshot of the slots produced by this op is
@@ -270,9 +284,21 @@ public:
     // instead of replacing the cell. The UI surfaces a confirm prompt for
     // non-empty cells; default value preserves v1.8.0 behaviour for legacy
     // callers.
+    //
+    // v1.29.0: every successful load is recorded in loadOpHistory as a cell op
+    // and persisted. origin="filesystem" (picker / file-path loads) saves the
+    // file path; origin="drag-drop" (WebView drops — the streamed copy lives
+    // in a session temp dir) embeds the variant's audio instead.
     void loadSingleSample (int midiPitch, int velocityLayer, const juce::File& file,
                            bool mergeAsRr = false,
-                           int technique = 0);   // v1.14.0
+                           int technique = 0,    // v1.14.0
+                           const juce::String& origin = "filesystem");   // v1.29.0
+
+    // v1.29.0: relocate the single-cell op parked by a restore whose file was
+    // missing (pending kind "file"). Loads `file` into that op's cell with the
+    // op's technique / merge settings and clears the pending missing state.
+    // Returns false when no cell op is pending.
+    bool relocateMissingCellFile (const juce::File& file);
 
     // v1.8.0: confirm or reject a folder load that surfaced ambiguous
     // duplicate (midi, layer) groups (no explicit rr/take/tk tokens).
@@ -372,6 +398,15 @@ public:
     // (atomic_load) + `lastSkippedFiles`. Read-only — message thread safe.
     juce::String snapshotSampleMapJson() const;
 
+    // v1.29.0: read-only snapshot of the live sample map (atomic_load). Used by
+    // the state round-trip gate (tests/state-roundtrip) to compare cell maps
+    // and audio across a save/restore. Any thread; never null-checked by the
+    // caller's contract — may return nullptr before the first load.
+    std::shared_ptr<const SampleMap> getSampleMapSnapshot() const
+    {
+        return std::atomic_load (&currentSampleMap);
+    }
+
     // Phase 3.1: snapshot waveform peaks for a single variant as JSON
     // (RESEARCH §RQ3-5). v1.8.0: variantIndex selects which variant; defaults
     // to primary (0) for single-variant cells.
@@ -415,6 +450,7 @@ public:
         pendingMissingFolderPath.clear();
         pendingMissingFolderKind.clear();
         pendingMissingFolderName.clear();
+        pendingMissingCellOp.reset();     // v1.29.0
     }
 
     // Editor subscribes to surface a "Locate folder?" modal in the WebView
@@ -825,6 +861,23 @@ private:
     // skipped because its source is unreachable.
     juce::String pendingMissingFolderKind;
     juce::String pendingMissingFolderName;
+
+    // v1.29.0: the cell op behind a pending kind="file" missing entry, kept so
+    // relocateMissingCellFile() can load the located file into the same cell.
+    std::optional<LoadOp> pendingMissingCellOp;
+
+    // v1.29.0: single-cell load plumbing shared by the user path
+    // (loadSingleSample) and the restore replay (kickNextReplayOp).
+    // dispatchCellLoad runs the async SampleLoader::loadSingleVariant and on
+    // the message thread calls applyCellLoad. A replay load passes its queue
+    // generation: a stale completion is dropped, a live one chains to
+    // kickNextReplayOp whether or not the load succeeded. applyCellLoad merges the variant into
+    // currentSampleMap and, on success, appends `op` to loadOpHistory (pruning
+    // earlier replace-mode cell ops on the same triplet, which it supersedes).
+    void dispatchCellLoad (const juce::File& file, const LoadOp& op,
+                           std::optional<uint64_t> replayGeneration);
+    bool applyCellLoad (SampleVariant newVariant, const juce::String& skipReason,
+                        const LoadOp& op);
 
     // v1.3.0: editor surfaces a missing-folder modal via this callback.
     // v1.12.0: signature widened to (path, kind, name).

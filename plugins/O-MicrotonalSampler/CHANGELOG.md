@@ -1,5 +1,42 @@
 # O-MicrotonalSampler Changelog
 
+## [1.29.0] - 2026-12-05
+
+Samples loaded into single cells now save with the session and with `.omspreset` files. Before this, a cell you filled with the file picker or by dropping a file was gone when you reopened the project.
+
+### Fixed
+
+- **Single-cell loads were never saved.** `loadSingleSample` changed the live sample map but never added anything to `loadOpHistory`. Only `applyFolderLoad` adds to it, so `captureStateValueTree` wrote folder loads and nothing else. Reopening a session or loading a preset rebuilt the folders and dropped every cell override.
+
+### Added
+
+- **Cell load operations.** Each successful single-cell load is now recorded as `LoadOp::Target::Cell` (note, layer, technique, replace or round-robin merge). It is saved as `<Op target="cell" midi=… …>` in `<SampleFolders>`, in its original order among the folder loads. On restore, a cell override made after a folder load still replaces that folder's cell. A Replace-all folder load or Clear removes cell ops, as it does folder ops. Replacing the same cell again discards the earlier op for that cell, so overriding one cell repeatedly doesn't make the session grow.
+- **Picker loads are saved as a file path,** the same as a folder loaded without "Embed audio in project state".
+- **Dropped files always embed their audio.** On macOS the dropped file is a temporary copy with no lasting path. It is stored with the same `<Audio>` 24-bit WAV embedding that embedded folder loads use, and restores even after the temporary copy has been deleted.
+- **Missing-file prompt.** If a saved picker file has moved, the "Sample file not found" dialog shows its path. **Locate file…** loads the chosen file into that one cell. Locating a missing folder still reloads the whole bank, so it can't be used for a single file. The new strings are in English, French and Chinese; French is not yet reviewed and Chinese is at `mt`.
+
+### Compatibility
+
+- Sessions and presets saved by earlier versions load exactly as before: an `<Op>` without `target` is read as a folder op.
+- Sessions saved by 1.29.0 and opened in an older version: cell ops are written with `mode="append"` or `"merge_rr"`, never `replace_all`. An older build restores an embedded (dropped) cell correctly. A picker cell shows that build's missing-folder dialog. Neither case wipes the bank.
+
+### Testing
+
+- New gate `O-MicrotonalSampler-state-roundtrip` (`tests/state-roundtrip`, `ninja O-MicrotonalSampler-state-roundtrip`). It runs the real processor on its own message loop. It loads the 4-layer fixture folder, then on C4 overrides layer 1 with the picker, overrides layer 2 with a drop and merges layer 3 as round-robin from the picker, then drops on D4 twice. It saves the state, deletes the dropped files, and restores into fresh instances. **39/39 pass:**
+  - Restoring the session and restoring the `.omspreset` both give the same cell map with bit-identical audio.
+  - The saved state has 5 ops (the first D4 drop was discarded), in order. Dropped cells are embedded without a path; picker cells are path-only.
+  - Saving again from a restored instance writes the same `<SampleFolders>`.
+  - A pre-1.29 state (cell ops removed) and a legacy `<SampleFolder>` state restore the folder-only map unchanged.
+  - With the picker file moved, the restore shows the missing-file prompt with that path, and Locate brings the map back to the original.
+- **Negative control:** with cell-op recording disabled, the gate fails 12 checks ("cell count 5 vs 4"), which is the reported bug.
+- The existing state-migration, embedded-technique, merge-RR, drop-routing, drop-session, preset-determinism and loader-robustness checks pass, as do `ui_frontend_check` and `check-i18n` (50 plugins).
+
+### Known (pre-existing, not changed)
+
+- Restoring a state switches the tuning `mode` from 0 to 1 when it is saved again (`restoreTuningFromValueTree` calls `setCustomIntervals`).
+- Removing a cell, moving loop points and batch loop changes are still not saved (see the `removeCell` / `overrideLoopPoints` notes in `PluginProcessor.h`).
+- A file dropped on a cell always goes to technique 0, even when another technique tab is selected. The picker uses the selected technique.
+
 ## [1.28.3] - 2026-11-25
 
 Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.

@@ -3275,7 +3275,9 @@ function bindLoopEditorResize() {
 // through DAW project save/load via PluginProcessor::get/setStateInformation.
 // The Save/Load preset buttons surface that same ValueTree as a portable
 // .omspreset file so users can share configurations across projects on the
-// same machine (path-only — sample data is referenced, not embedded).
+// same machine. Sample data is referenced by path unless the load was
+// embedded (opt-in for folder loads, always for single-cell drag-drops —
+// v1.29.0); embedded audio travels inside the preset file too.
 //
 // Missing-folder modal: when DAW project reopen tries to restore a folder
 // path that no longer exists, the C++ side fires a `folderMissing` WebView
@@ -3368,6 +3370,23 @@ async function showMissingFolderDialog (info) {
         pathEl.textContent = '';   // no path to show; clear the legacy slot
         pathEl.style.display = 'none';
         setLabel(locateBtn, 'label.browseForFolder');
+    } else if (kind === 'file') {
+        // v1.29.0: a restored single-cell sample whose file is gone. Locate
+        // picks a FILE and reloads that one cell (locateMissingFile) — the
+        // folder relocate would replace the whole bank.
+        setLabel(titleEl, 'label.fileNotFound');
+        let fileName = givenName;
+        if (!fileName && path) {
+            const sep = path.lastIndexOf('/') >= 0 ? '/' : '\\';
+            const idx = path.lastIndexOf(sep);
+            fileName = idx >= 0 ? path.substring(idx + 1) : path;
+        }
+        if (fileName) setLabel(messageEl, 'label.fileNotFoundMsgNamed', { name: fileName });
+        else          setLabel(messageEl, 'label.fileNotFoundMsgUnnamed');
+        const emptyFilePathText = trComposed('aria.emptyPath');
+        pathEl.textContent = path || emptyFilePathText;
+        pathEl.style.display = '';
+        setLabel(locateBtn, 'label.locateFile');
     } else {
         setLabel(titleEl, 'label.folderNotFound');
         // Derive a friendly folder name from the saved path for the message
@@ -3396,6 +3415,17 @@ async function showMissingFolderDialog (info) {
 
     if (action === 'skip') {
         await invokeNative('dismissMissingFolder');
+    } else if (action === 'locate' && kind === 'file') {
+        if (!window.__JUCE__) return;
+        try {
+            const fn = Juce.getNativeFunction('locateMissingFile');
+            const ok = await fn();
+            // Cancel resolves false — the pending entry stays parked.
+            if (ok === true) showToastKey('toast.fileLocated');
+        } catch (e) {
+            console.error('[sampler-app] locateMissingFile failed:', e);
+            showToastKey('toast.locateFileFailed');
+        }
     } else if (action === 'locate') {
         if (!window.__JUCE__) return;
         try {
