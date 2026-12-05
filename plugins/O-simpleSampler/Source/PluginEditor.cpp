@@ -185,6 +185,17 @@ OSimpleSamplerAudioProcessorEditor::OSimpleSamplerAudioProcessorEditor (OSimpleS
         .withNativeFunction ("wasLastLoadTruncated", [this] (auto&, auto complete) {
             complete (juce::var (processorRef.wasLastLoadTruncated()));
         })
+        // v1.7.0: what the status line should say. { name: the loaded user file's
+        // name ("" for the built-in), truncated, missing: a saved source a restore
+        // could not realise (one-shot — "" once read) }. The page calls it at boot
+        // and on every "sourceChanged", so a reopened project names its sound.
+        .withNativeFunction ("getSourceInfo", [this] (auto&, auto complete) {
+            auto* info = new juce::DynamicObject();
+            info->setProperty ("name",      processorRef.getUserSourceName());
+            info->setProperty ("truncated", processorRef.wasLastLoadTruncated());
+            info->setProperty ("missing",   processorRef.takeRestoreFailedName());
+            complete (juce::var (info));
+        })
         // On-screen keyboard → synth. args: [noteNumber, isNoteOn, velocity?].
         // Queued through the processor's MidiMessageCollector and merged into
         // processBlock's MIDI stream (identical path to host MIDI).
@@ -390,6 +401,14 @@ void OSimpleSamplerAudioProcessorEditor::timerCallback()
     {
         lastTipsEnabled = tips;
         webView->emitEventIfBrowserIsVisible ("tipsEnabledChanged", juce::var (tips));
+    }
+
+    // 5. A new source was published (load, or a session restored under the open
+    //    editor): the page refetches the waveform and the status line (v1.7.0).
+    if (const auto v = processorRef.getSourceVersion(); v != lastSourceVersion)
+    {
+        lastSourceVersion = v;
+        webView->emitEventIfBrowserIsVisible ("sourceChanged", juce::var());
     }
 }
 

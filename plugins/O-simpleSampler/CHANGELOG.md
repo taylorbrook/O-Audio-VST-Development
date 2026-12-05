@@ -3,6 +3,36 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.0] — 2026-12-05
+
+### Added
+
+- **Your sample is now saved inside the session.** A sound loaded with Load… or by drag-and-drop is stored in the plugin's saved state, so the project reopens with it when the original file has been moved, renamed or deleted, and when the project is opened on another computer.
+- **A sample that can't be found is reported.** If a saved sample is neither on disk nor stored in the session, a notice names the file and says the built-in source is playing instead. Before, the plugin went back to the piano without saying so.
+- **The status line names the restored sample.** It now shows the loaded file's name when the editor opens on a saved project, and names files chosen with Load… (they used to show only "Source loaded").
+
+### Fixed
+
+- **A dropped sample no longer turns back into the piano.** Drag-and-drop gives the plugin the audio but not the file's location, so there was nothing to reload it from: the piano came back when the project was reopened, and also whenever the host re-prepared the plugin (a sample-rate or buffer-size change, an offline bounce).
+
+### Compatibility
+
+- Sessions saved by earlier versions load as before. One that points at a file on disk re-reads that file and stores the audio on the next save. One whose sample was dropped in, or whose file is gone, still opens with the piano, because its audio was never saved; the new notice now names the missing file.
+- A file from Load… is still re-read from its path first when a project opens, so edits to the file on disk are picked up. The stored copy is used only when the file isn't there.
+- No parameter changes. The built-in piano is stored by name only, as before.
+
+### Notes
+
+- The stored copy is the audio the sampler can play (the first 30 seconds) at the file's own sample rate. Integer files up to 24-bit are stored as lossless FLAC; float files are stored as 32-bit float WAV, so peaks above 0 dBFS aren't clipped. Both come back sample-for-sample. A typical sample adds 1–5 MB per instance to the session; 30 seconds of 96 kHz float audio adds about 15 MB per channel.
+- A copy larger than 32 MB is not stored. That sample plays normally but depends on its file, as in earlier versions.
+- The design is ported from O-simpleGrain 1.5.6.
+
+### Validation
+
+- Render harness ALL PASS (19 checks). New `session-copy-dropped` gate over 4 dropped files (16-bit 44.1 kHz; 24-bit 22.05 kHz, 35 s, over the length limit; 16-bit 48.048 kHz, a rate FLAC cannot label; 32-bit float 96 kHz peaking at +8 dBFS): a fresh instance restored from saved state rendered output bit-identical to the instance that loaded the file, at 44.1 kHz and 96 kHz, restoring before and after prepare; a second save re-emitted the same bytes; the over-30-seconds notice survived. New `session-copy-file-deleted` gate: a path-loaded source, saved, source file deleted, restored in a fresh instance, rendered bit-identical to before the save. New `session-copy-boundaries` gate: the path wins while the file exists, a built-in state releases a held copy, pre-1.7.0 dropped and missing-path states fall back to piano and report the file's name, a pre-1.7.0 path state re-reads its file and then embeds it, and corrupt stored audio falls back to piano with the notice.
+- rt-gate 0 failures, pluginval strictness 10 SUCCESS, auval SUCCEEDED.
+- check-i18n, check-ui-labels, French and Chinese lints PASS. The new notice's French and Chinese strings are unreviewed machine drafts.
+
 ## [1.6.4] — 2026-11-26
 
 ### Fixed

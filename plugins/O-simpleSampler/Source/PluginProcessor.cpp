@@ -269,34 +269,9 @@ void OSimpleSamplerAudioProcessor::prepareToPlay (double sampleRate, int samples
 
     // Decode + resample the active source to the engine rate, OFF the audio thread,
     // and publish it via the atomic shared_ptr swap (resample on every prepareToPlay
-    // since the engine rate may change). The active source is either the restored
-    // built-in (identity "embedded:<name>") or — for a user-file path, a Stage 2.3
-    // feature — falls back to the embedded piano for Phase 2.1.
-    if (currentSourceIdentity.startsWith ("embedded:"))
-    {
-        loadBuiltInSource (builtInIndexForIdentity (currentSourceIdentity), sampleRate);
-    }
-    else if (juce::File::isAbsolutePath (currentSourceIdentity)
-             && juce::File (currentSourceIdentity).existsAsFile())
-    {
-        // Picker-loaded user file (identity = absolute path) — re-decode so the
-        // session restores the same source. A "dropped:<name>" identity has no
-        // path (macOS strips it), so it is NOT absolute and falls through to the
-        // piano fallback below (the dropped bytes are not persisted).
-        juce::MemoryBlock mb;
-        const juce::File f (currentSourceIdentity);
-        if (! (f.loadFileAsData (mb)
-               && decodeAndPublish (mb.getData(), mb.getSize(), sampleRate, currentSourceIdentity)))
-        {
-            currentSourceIdentity = "embedded:piano";
-            loadBuiltInSource (0, sampleRate);
-        }
-    }
-    else
-    {
-        currentSourceIdentity = "embedded:piano";
-        loadBuiltInSource (0, sampleRate);
-    }
+    // since the engine rate may change): a built-in by name, or a user source
+    // from its retained session copy (v1.7.0).
+    restoreActiveSource (sampleRate, false);
 
     // Prepare-time guarded root seed (RESEARCH §6). A FRESH instance (state NOT
     // restored) seeds the per-source root (piano = 48) ONCE so the keyboard plays
@@ -410,7 +385,8 @@ OSimpleSamplerAudioProcessor::resampleToEngineRate (const juce::AudioBuffer<floa
 // format manager, resample to the engine rate, cap, and atomic-publish. An invalid
 // reader keeps the previous source (returns false).
 bool OSimpleSamplerAudioProcessor::decodeAndPublish (const void* data, size_t numBytes,
-                                                     double engineRate, const juce::String& identity)
+                                                     double engineRate, const juce::String& identity,
+                                                     SessionCopy copyMode)
 {
     if (data == nullptr || numBytes == 0)
         return false;
@@ -434,8 +410,47 @@ bool OSimpleSamplerAudioProcessor::decodeAndPublish (const void* data, size_t nu
     juce::AudioBuffer<float> tmp (nCh, nSmp);
     reader->read (&tmp, 0, nSmp, 0, true, true);
 
+    // v1.7.0: a freshly loaded user source gets a self-contained session copy
+    // (see userSourceBytes) — the part of the decoded audio the engine can use,
+    // re-encoded at its own rate. Built BEFORE publishing and installed with it,
+    // so a state save can never pair this identity with another source's audio.
+    // If the encoder refuses, the raw file is kept instead when it fits the cap.
+    juce::MemoryBlock sessionCopy;
+    if (copyMode == SessionCopy::make)
+    {
+        sessionCopy = encodeSessionCopy (tmp, srcRate, reader->usesFloatingPointData,
+                                         (int) reader->bitsPerSample);
+        if (sessionCopy.isEmpty())
+            sessionCopy.append (data, numBytes);
+        if (sessionCopy.getSize() > kMaxRetainedSourceBytes)
+            sessionCopy.reset();                 // over the cap: plays now, not embedded
+    }
+
+    publishDecoded (tmp, srcRate, engineRate, identity);
+
+    {
+        const juce::ScopedLock sl (sourceMutex);
+        if (copyMode == SessionCopy::make)
+        {
+            userSourceBytesIdentity = sessionCopy.isEmpty() ? juce::String() : identity;
+            userSourceBytes.swapWith (sessionCopy);
+            restoreFailedName.clear();           // a user sound is live again
+        }
+        else if (copyMode == SessionCopy::clear)
+        {
+            userSourceBytes.reset();
+            userSourceBytesIdentity.clear();
+        }
+    }
+    return true;
+}
+
+void OSimpleSamplerAudioProcessor::publishDecoded (const juce::AudioBuffer<float>& decoded,
+                                                   double srcRate, double engineRate,
+                                                   const juce::String& identity)
+{
     bool truncated = false;
-    auto resampled = resampleToEngineRate (tmp, srcRate, engineRate, truncated);
+    auto resampled = resampleToEngineRate (decoded, srcRate, engineRate, truncated);
     lastLoadTruncated.store (truncated, std::memory_order_relaxed);   // Stage-3 UI notice (>30 s)
 
     // RT-safe publish (RESEARCH §3). Keep the previous buffer alive ONE generation
@@ -452,6 +467,146 @@ bool OSimpleSamplerAudioProcessor::decodeAndPublish (const void* data, size_t nu
         sourceForAudio.store (currentSource.get(), std::memory_order_release);
     }
     currentSourceIdentity = identity;
+
+    // Tell the editor timer a new source is live — it emits "sourceChanged" so the
+    // page refetches the waveform and the status line.
+    sourceVersion.fetch_add (1, std::memory_order_relaxed);
+}
+
+//==============================================================================
+// Session copy of a user source (v1.7.0) — ported from O-simpleGrain v1.5.6.
+
+// Encode the usable head of a decoded user source (at its own rate) as a complete
+// audio file in memory. Integer sources up to 24 bit -> FLAC at 16 or 24 bit
+// (lossless for them); float sources -> 32-bit float WAV, so peaks over 0 dBFS
+// survive (FLAC is integer-only and would clip them). The float WAV also takes
+// what FLAC cannot label exactly: 32-bit integer files, more than 8 channels, and
+// sample rates off FLAC's fixed list. Returns an empty block if the writer refuses.
+juce::MemoryBlock OSimpleSamplerAudioProcessor::encodeSessionCopy (const juce::AudioBuffer<float>& buf,
+                                                                   double rate, bool isFloat, int srcBits)
+{
+    using SampleFormat = juce::AudioFormatWriterOptions::SampleFormat;
+
+    // The engine never reads past the 30 s cap; the margin covers the Lagrange
+    // resampler's look-ahead, so resampling this head gives the same samples as
+    // resampling the whole file did.
+    const double capSmp = (double) kMaxSourceSeconds * rate + 64.0;
+    const int    nSmp   = (double) buf.getNumSamples() > capSmp ? (int) capSmp : buf.getNumSamples();
+    if (nSmp <= 0 || rate <= 0.0)
+        return {};
+
+    const int  rounded = juce::roundToInt (rate);
+    const bool useFlac = ! isFloat && srcBits <= 24 && buf.getNumChannels() <= 8
+                         && std::abs (rate - (double) rounded) < 1.0e-9
+                         && juce::FlacAudioFormat().getPossibleSampleRates().contains (rounded);
+
+    std::unique_ptr<juce::AudioFormat> format;
+    if (useFlac) format = std::make_unique<juce::FlacAudioFormat>();
+    else         format = std::make_unique<juce::WavAudioFormat>();
+
+    const auto options = juce::AudioFormatWriterOptions{}
+                             .withSampleRate (rate)
+                             .withNumChannels (buf.getNumChannels())
+                             .withBitsPerSample (useFlac ? (srcBits <= 16 ? 16 : 24) : 32)
+                             .withSampleFormat (useFlac ? SampleFormat::integral
+                                                        : SampleFormat::floatingPoint);
+
+    juce::MemoryBlock out;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (out, false);
+    auto writer = format->createWriterFor (stream, options);
+    if (writer == nullptr)
+        return {};
+
+    const bool ok = writer->writeFromAudioSampleBuffer (buf, 0, nSmp);
+    writer.reset();                      // finalises the header and trims `out` to size
+    return ok ? out : juce::MemoryBlock{};
+}
+
+juce::String OSimpleSamplerAudioProcessor::displayNameForIdentity (const juce::String& identity)
+{
+    if (identity.startsWith ("dropped:"))
+        return identity.fromFirstOccurrenceOf ("dropped:", false, false);
+    if (juce::File::isAbsolutePath (identity))      // guard: juce::File(non-path) jasserts
+        return juce::File (identity).getFileName();
+    return {};
+}
+
+juce::String OSimpleSamplerAudioProcessor::getUserSourceName() const
+{
+    return displayNameForIdentity (currentSourceIdentity);
+}
+
+juce::String OSimpleSamplerAudioProcessor::takeRestoreFailedName()
+{
+    const juce::ScopedLock sl (sourceMutex);
+    juce::String name;
+    name.swapWith (restoreFailedName);
+    return name;
+}
+
+bool OSimpleSamplerAudioProcessor::publishFromSessionCopy (double engineRate, const juce::String& identity)
+{
+    juce::MemoryBlock bytes;
+    {
+        const juce::ScopedLock sl (sourceMutex);
+        if (userSourceBytes.getSize() == 0 || userSourceBytesIdentity != identity)
+            return false;
+        bytes = userSourceBytes;         // decode outside the lock
+    }
+    return decodeAndPublish (bytes.getData(), bytes.getSize(), engineRate, identity, SessionCopy::keep);
+}
+
+void OSimpleSamplerAudioProcessor::fallBackToDefaultSource (const juce::String& lostIdentity,
+                                                            double engineRate)
+{
+    loadBuiltInSource (0, engineRate);   // identity -> "embedded:piano", copy released
+    const juce::ScopedLock sl (sourceMutex);
+    restoreFailedName = displayNameForIdentity (lostIdentity);   // the editor toasts the name
+}
+
+void OSimpleSamplerAudioProcessor::restoreActiveSource (double engineRate, bool pathFirst)
+{
+    const juce::String identity = currentSourceIdentity;
+
+    if (identity.startsWith ("embedded:"))
+    {
+        loadBuiltInSource (builtInIndexForIdentity (identity), engineRate);
+        return;
+    }
+
+    // A picker file's path. The guards keep juce::File away from a non-path string
+    // ("dropped:<name>" — WKWebView strips a dropped file's location).
+    auto fromPath = [&]
+    {
+        if (identity.startsWith ("dropped:") || ! juce::File::isAbsolutePath (identity))
+            return false;
+        const juce::File f (identity);
+        juce::MemoryBlock mb;
+        return f.existsAsFile() && f.loadFileAsData (mb)
+            && decodeAndPublish (mb.getData(), mb.getSize(), engineRate, identity, SessionCopy::make);
+    };
+    // The session copy: embedded in the saved state, or retained from this
+    // instance's own load. The only route for a dropped file; the fallback for a
+    // picker file that moved, and for a project opened on another computer.
+    auto fromCopy = [&] { return publishFromSessionCopy (engineRate, identity); };
+
+    // A state restore follows the file on disk first; a re-prepare (rate change)
+    // re-decodes the copy it already holds rather than re-reading the file.
+    const bool ok = pathFirst ? (fromPath() || fromCopy())
+                              : (fromCopy() || fromPath());
+    if (! ok)
+        fallBackToDefaultSource (identity, engineRate);
+}
+
+bool OSimpleSamplerAudioProcessor::loadSourceFromMemory (const void* data, size_t numBytes,
+                                                         const juce::String& identity)
+{
+    if (! decodeAndPublish (data, numBytes, currentSampleRate, identity, SessionCopy::make))
+        return false;
+
+    // New source → re-snap the region/loop markers off the audio thread.
+    pendingSnap.store (true, std::memory_order_relaxed);
+    triggerAsyncUpdate();
     return true;
 }
 
@@ -461,7 +616,7 @@ bool OSimpleSamplerAudioProcessor::loadBuiltInSource (int builtInIndex, double e
     builtInIndex = juce::jlimit (0, kNumBuiltIns - 1, builtInIndex);
     const auto blob = builtInBlob (builtInIndex);
     const juce::String identity = juce::String ("embedded:") + kBuiltInNames[builtInIndex];
-    return decodeAndPublish (blob.data, (size_t) blob.size, engineRate, identity);
+    return decodeAndPublish (blob.data, (size_t) blob.size, engineRate, identity, SessionCopy::clear);
 }
 
 // Min/max envelope of the currently-published source (Stage-3 waveform-editor
@@ -719,18 +874,12 @@ bool OSimpleSamplerAudioProcessor::dropSampleCommit (const juce::String& session
     }
 
     // Identity = the dropped filename (macOS WKWebView strips the disk path, so we
-    // persist the name; a name-only identity falls back to the default built-in on
+    // persist the name; since v1.7.0 the audio itself is embedded in the session, so
+    // a name-only identity restores from that — it only falls back to the built-in on
     // restore — handled in setStateInformation/prepareToPlay).
     const juce::String identity = juce::String ("dropped:") + fnm;
-    const bool ok = decodeAndPublish (raw.getData(), raw.getSize(), currentSampleRate, identity);
+    const bool ok = loadSourceFromMemory (raw.getData(), raw.getSize(), identity);
     endDropSession();
-
-    if (ok)
-    {
-        // New source → re-snap the region/loop markers off the audio thread.
-        pendingSnap.store (true, std::memory_order_relaxed);
-        triggerAsyncUpdate();
-    }
     return ok;
 }
 
@@ -760,13 +909,8 @@ void OSimpleSamplerAudioProcessor::loadSourceFromFileChooser()
             return;                              // cancelled — keep the current source
 
         juce::MemoryBlock mb;
-        if (f.loadFileAsData (mb)
-            && decodeAndPublish (mb.getData(), mb.getSize(), currentSampleRate,
-                                 f.getFullPathName()))
-        {
-            pendingSnap.store (true, std::memory_order_relaxed);   // re-snap markers
-            triggerAsyncUpdate();
-        }
+        if (f.loadFileAsData (mb))
+            loadSourceFromMemory (mb.getData(), mb.getSize(), f.getFullPathName());
     });
 }
 
@@ -1098,6 +1242,26 @@ void OSimpleSamplerAudioProcessor::getStateInformation (juce::MemoryBlock& destD
     sourceChild.setProperty (juce::Identifier (kSourceIdProp),
                              currentSourceIdentity, nullptr);
 
+    // v1.7.0: a user source travels WITH the session — its retained copy rides
+    // beside the identity, so a reopened project (fresh instance, file maybe moved,
+    // maybe another computer) gets its sound back. Copied under the lock (the host
+    // may call this off the message thread), base64 outside it. Built-ins write none.
+    {
+        juce::MemoryBlock sourceCopy;
+        {
+            const juce::ScopedLock sl (sourceMutex);
+            if (! currentSourceIdentity.startsWith ("embedded:")
+                && userSourceBytesIdentity == currentSourceIdentity)
+                sourceCopy = userSourceBytes;
+        }
+        if (sourceCopy.getSize() > 0)
+            sourceChild.setProperty (juce::Identifier (kSourceDataProp),
+                                     juce::Base64::toBase64 (sourceCopy.getData(), sourceCopy.getSize()),
+                                     nullptr);   // standard alphabet, never MemoryBlock::toBase64Encoding
+        else
+            sourceChild.removeProperty (juce::Identifier (kSourceDataProp), nullptr);
+    }
+
     auto uiChild = state.getOrCreateChildWithName (
         juce::Identifier (kUiStateTag), nullptr);
     uiChild.setProperty (juce::Identifier (kTipsProp),
@@ -1134,6 +1298,34 @@ void OSimpleSamplerAudioProcessor::setStateInformation (const void* data, int si
         currentSourceIdentity = sourceChild.getProperty (
             juce::Identifier (kSourceIdProp), currentSourceIdentity).toString();
 
+    // v1.7.0: the embedded copy of a user source, taken into userSourceBytes
+    // (where the restore ladder below and prepareToPlay look). ALWAYS overwritten:
+    // a state with no audio (built-in source, or written before 1.7.0) releases
+    // whatever this instance was holding, so it loads exactly as it always did.
+    // The property is then stripped from the tree, so apvts.state never holds a
+    // second multi-MB string — getStateInformation re-embeds from userSourceBytes.
+    {
+        juce::MemoryBlock copy;
+        if (sourceChild.isValid())
+        {
+            const juce::String b64 = sourceChild.getProperty (juce::Identifier (kSourceDataProp)).toString();
+            sourceChild.removeProperty (juce::Identifier (kSourceDataProp), nullptr);
+            if (b64.isNotEmpty() && ! currentSourceIdentity.startsWith ("embedded:"))
+            {
+                bool decoded = false;
+                {
+                    juce::MemoryOutputStream mos (copy, false);   // trims `copy` on destruction
+                    decoded = juce::Base64::convertFromBase64 (mos, b64);   // standard alphabet
+                }
+                if (! decoded || copy.getSize() > kMaxRetainedSourceBytes)
+                    copy.reset();
+            }
+        }
+        const juce::ScopedLock sl (sourceMutex);
+        userSourceBytesIdentity = copy.isEmpty() ? juce::String() : currentSourceIdentity;
+        userSourceBytes.swapWith (copy);
+    }
+
     // Restore the tooltip-visibility preference. An ABSENT <UI> child means state
     // written before 1.3.0 — restore the shipped default (tips on) rather than
     // leaving whatever this instance happened to be set to, so loading an old
@@ -1168,34 +1360,10 @@ void OSimpleSamplerAudioProcessor::setStateInformation (const void* data, int si
 
     // Re-decode the active source at the current engine rate so the restored session
     // sounds the same. A host can restore state AFTER prepareToPlay, so reload here
-    // too. Phase 2.1 has built-ins only; a user-file identity falls back to piano.
+    // too. A user source: its path if the file is there, else the embedded copy,
+    // else the piano plus a notice naming the file (v1.7.0).
     if (currentSampleRate > 0.0)
-    {
-        if (currentSourceIdentity.startsWith ("embedded:"))
-        {
-            loadBuiltInSource (builtInIndexForIdentity (currentSourceIdentity), currentSampleRate);
-        }
-        else if (juce::File::isAbsolutePath (currentSourceIdentity)
-                 && juce::File (currentSourceIdentity).existsAsFile())
-        {
-            // Restored picker source (identity = absolute path). A "dropped:<name>"
-            // identity is not absolute → falls back to piano (bytes not persisted).
-            juce::MemoryBlock mb;
-            const juce::File f (currentSourceIdentity);
-            if (! (f.loadFileAsData (mb)
-                   && decodeAndPublish (mb.getData(), mb.getSize(), currentSampleRate,
-                                        currentSourceIdentity)))
-            {
-                currentSourceIdentity = "embedded:piano";
-                loadBuiltInSource (0, currentSampleRate);
-            }
-        }
-        else
-        {
-            currentSourceIdentity = "embedded:piano";
-            loadBuiltInSource (0, currentSampleRate);
-        }
-    }
+        restoreActiveSource (currentSampleRate, true);
 
     // Drop the AsyncUpdater run that replaceState() queued above — the restored
     // source is already published, and any queued work would only run after this

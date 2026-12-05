@@ -200,6 +200,24 @@ public:
     // thread. The Stage-3 "Load…" button calls this. Same decode path as drop.
     void loadSourceFromFileChooser();
 
+    // v1.7.0: load a USER source from a complete audio file held in memory
+    // (.wav/.aiff/.flac bytes). The single entry point behind both the picker and
+    // drag-drop. On success the source is published AND a session copy of its
+    // usable part is retained (see userSourceBytes), so getStateInformation
+    // carries the audio itself. Returns false (previous source kept) when the
+    // bytes do not decode. Message thread.
+    bool loadSourceFromMemory (const void* data, size_t numBytes, const juce::String& identity);
+
+    // v1.7.0 — what the status line should say. The loaded user file's name ("" for
+    // a built-in); and, one-shot, the name of a saved source a restore could not
+    // realise ("" once read) — the editor toasts it as "sample not found".
+    juce::String getUserSourceName() const;
+    juce::String takeRestoreFailedName();
+    static juce::String displayNameForIdentity (const juce::String& identity);
+
+    // Bumped on every publish; the editor timer turns an edge into "sourceChanged".
+    juce::uint32 getSourceVersion() const noexcept { return sourceVersion.load (std::memory_order_relaxed); }
+
     // Whether the last loaded source was truncated to the kMaxSourceSeconds (30 s)
     // cap (the Stage-3 UI surfaces a notice). Set by every decode that resamples.
     bool wasLastLoadTruncated() const noexcept { return lastLoadTruncated.load (std::memory_order_relaxed); }
@@ -281,8 +299,34 @@ private:
     // Decode a raw byte block (a complete .wav/.aiff/.flac in memory) through the
     // format manager, resample, cap, atomic-publish. Invalid reader → keep the
     // previous source (returns false). OFF the audio thread.
+    // What a decode does with the session copy: `make` re-encodes one from this
+    // load (picker / drop / path re-read), `keep` leaves it alone (the bytes being
+    // decoded ARE the copy), `clear` releases it (built-ins restore by name).
+    enum class SessionCopy { make, keep, clear };
     bool decodeAndPublish (const void* data, size_t numBytes, double engineRate,
-                           const juce::String& identity);
+                           const juce::String& identity, SessionCopy copyMode);
+
+    // Resample `decoded` (at srcRate) to the engine rate, cap, atomic-publish and
+    // set the identity. The shared tail of every load path. OFF the audio thread.
+    void publishDecoded (const juce::AudioBuffer<float>& decoded, double srcRate,
+                         double engineRate, const juce::String& identity);
+
+    // Session copy of a user source (v1.7.0, ported from O-simpleGrain v1.5.6).
+    static juce::MemoryBlock encodeSessionCopy (const juce::AudioBuffer<float>& buf, double rate,
+                                                bool isFloat, int srcBits);
+
+    // Decode the retained copy (if it belongs to `identity`) and publish it.
+    bool publishFromSessionCopy (double engineRate, const juce::String& identity);
+
+    // Nothing could realise `lostIdentity`: publish the piano and remember the
+    // lost file's name for the editor's notice.
+    void fallBackToDefaultSource (const juce::String& lostIdentity, double engineRate);
+
+    // Publish the source currentSourceIdentity names, at `engineRate`. Built-in:
+    // by name. User source, `pathFirst` (state restore): the file at its path if
+    // it exists, else the session copy, else piano + notice. Not pathFirst
+    // (prepareToPlay): the copy first, so a rate change does not re-read the disk.
+    void restoreActiveSource (double engineRate, bool pathFirst);
 
     // Resample a decoded buffer (srcRate) to engineRate, capped at kMaxSourceSeconds.
     // Returns a fully-built shared_ptr ready to atomic-publish. Sets `truncated`
@@ -353,7 +397,21 @@ private:
     // writer vs editor-reader boundary race-free. The audio thread NEVER locks it.
     std::shared_ptr<juce::AudioBuffer<float>> currentSource;     // live owner
     std::shared_ptr<juce::AudioBuffer<float>> retiredSource;     // previous generation (depth 1)
-    juce::CriticalSection sourceMutex;                           // guards currentSource/retiredSource — off-audio only
+    juce::CriticalSection sourceMutex;                           // guards currentSource/retiredSource + the session copy below — off-audio only
+
+    // Self-contained copy of the current USER source (dropped or picker), as a
+    // complete audio file in memory (v1.7.0). A dropped file has no re-readable
+    // path (WKWebView strips it) and a picker file can move, so these bytes
+    // (a) let prepareToPlay re-decode at a new engine rate and (b) are written
+    // into the session by getStateInformation. They are the DECODED source
+    // re-encoded at its own rate, capped at kMaxSourceSeconds: FLAC for integer
+    // sources, 32-bit float WAV for float ones. Over the byte cap nothing is
+    // retained or embedded. Guarded by sourceMutex.
+    static constexpr size_t kMaxRetainedSourceBytes = 32 * 1024 * 1024;
+    juce::MemoryBlock userSourceBytes;
+    juce::String      userSourceBytesIdentity;   // which user identity the bytes belong to
+    juce::String      restoreFailedName;         // see takeRestoreFailedName (sourceMutex)
+    std::atomic<juce::uint32> sourceVersion { 0 };
 
     // On-screen-keyboard MIDI (Stage 3.1): thread-safe queue drained into
     // processBlock so the WebView keyboard drives the synth identically to host
@@ -480,6 +538,9 @@ private:
     // Custom-state element names for get/setStateInformation.
     static constexpr const char* kSourceStateTag = "SOURCE";
     static constexpr const char* kSourceIdProp   = "identity";
+    // v1.7.0 — base64 (standard alphabet) of userSourceBytes, present only while
+    // a user source is loaded. Same name as O-simpleGrain's.
+    static constexpr const char* kSourceDataProp = "data";
     static constexpr const char* kUiStateTag     = "UI";
     static constexpr const char* kTipsProp       = "tipsEnabled";
     static constexpr const char* kLanguageProp   = "uiLanguage";

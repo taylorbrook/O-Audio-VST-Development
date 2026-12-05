@@ -630,6 +630,28 @@ async function reportPickedSource() {
   markStatusTruncated(trunc);
 }
 
+// v1.7.0: the status line as the C++ side sees it — right at boot (a reopened
+// project names its restored sample) and after a session is restored under the
+// open editor. A saved sample that could not be restored toasts once, by name.
+async function syncSourceStatus() {
+  let info = null;
+  try { info = await Juce.getNativeFunction("getSourceInfo")(); }
+  catch (e) { info = null; }
+  if (!info) return;
+  if (info.name) {
+    if (info.truncated) setLabel(statusEl(), "label.sourceTruncated", { name: info.name });
+    else                setLabel(statusEl(), "label.sourceLoaded",    { name: info.name });
+    markStatusTruncated(!!info.truncated);
+  } else {
+    setLabel(statusEl(), "label.sourceBuiltIn", { name: BUILT_IN_SOURCE_NAME });
+    markStatusTruncated(false);
+  }
+  if (info.missing) {
+    setLabel(toastEl(), "toast.sourceMissing", { name: info.missing });
+    flashToast();
+  }
+}
+
 // ── Single-source drag-drop (content-streaming, macOS WKWebView-safe) ───────
 // Uses webkitGetAsEntry() + readFileEntryAsBase64 (shared module) and drives the
 // sampler's three drop native fns directly. All getNativeFunction calls go through
@@ -709,7 +731,7 @@ function bindLoadButton() {
       await Juce.getNativeFunction("loadSourceFromFileChooser")();
       // The picker is async on the C++ side; report truncation + refresh the
       // waveform after a beat so the decode has a chance to finish. Best-effort.
-      setTimeout(() => { reportPickedSource(); fetchSourceThumbnail(); }, 1200);
+      setTimeout(() => { reportPickedSource(); fetchSourceThumbnail(); syncSourceStatus(); }, 1200);
     } catch (e) {
       console.error("[O-simpleSampler] Load… failed:", e);
       setLabel(toastEl(), "toast.loadFailed");
@@ -1593,6 +1615,10 @@ function setupVizEvents() {
   const be = window.__JUCE__ && window.__JUCE__.backend;
   if (!be) { console.error("window.__JUCE__.backend unavailable — viz events will not arrive."); return; }
 
+  // v1.7.0 — a new source published on the C++ side (load, or a restore under
+  // the open editor): refetch the waveform and the status line.
+  be.addEventListener("sourceChanged", () => { fetchSourceThumbnail(); syncSourceStatus(); });
+
   be.addEventListener("playheadUpdate", (v) => {
     const raw = (typeof v === "number") ? v : (Array.isArray(v) ? v[0] : Number(v));
     if (!Number.isFinite(raw)) return;
@@ -1668,6 +1694,7 @@ function boot() {
   // <SOURCE identity>), so it goes in as a var value, not as a key.
   setLabel(statusEl(), "label.sourceBuiltIn", { name: BUILT_IN_SOURCE_NAME });
   markStatusTruncated(false);
+  syncSourceStatus();   // v1.7.0 — then say what is actually loaded (restored sample / not found)
 }
 
 if (document.readyState === "loading")

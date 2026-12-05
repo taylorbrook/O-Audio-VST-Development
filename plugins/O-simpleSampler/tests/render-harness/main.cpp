@@ -75,6 +75,9 @@
 
 #include "PluginProcessor.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <functional>
 #include <vector>
 #include <utility>
 #include <cmath>
@@ -308,6 +311,46 @@ static Spectrum analyze (const std::vector<float>& x, int off, double fs, int or
 //==============================================================================
 // Pump the message loop so AsyncUpdater-driven work (deferred root seed + zero-
 // cross snap) actually runs in this console app.
+// Synthetic test file (v1.7.0 embedded-source gate): a deterministic decaying
+// two-partial tone plus LCG noise, written as a complete .wav in memory.
+static juce::MemoryBlock makeWav (double rate, double seconds, int bits, bool isFloat, double gain = 1.0)
+{
+    const int n = (int) (rate * seconds);
+    juce::AudioBuffer<float> buf (1, n);
+    juce::uint32 lcg = 0x1234567u;
+    for (int i = 0; i < n; ++i)
+    {
+        const double t = (double) i / rate;
+        lcg = lcg * 1664525u + 1013904223u;
+        const double noise = ((double) (lcg >> 8) / 8388608.0 - 1.0) * 0.05;
+        const double env   = std::exp (-0.4 * t);
+        buf.setSample (0, i, (float) gain * (float) (env * (0.5 * std::sin (6.283185307179586 * 131.0 * t)
+                                           + 0.2 * std::sin (6.283185307179586 * 397.3 * t)) + noise));
+    }
+
+    juce::MemoryBlock bytes;
+    {
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (bytes, false);
+        auto opts = juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (1).withBitsPerSample (bits);
+        if (isFloat)
+            opts = opts.withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+        auto w = wav.createWriterFor (stream, opts);
+        if (w != nullptr)
+            w->writeFromAudioSampleBuffer (buf, 0, n);
+    }
+    return bytes;
+}
+
+static double maxAbsDiff (const std::vector<float>& a, const std::vector<float>& b)
+{
+    if (a.size() != b.size()) return 1.0e9;
+    double m = 0.0;
+    for (size_t i = 0; i < a.size(); ++i)
+        m = std::max (m, (double) std::abs (a[i] - b[i]));
+    return m;
+}
+
 static void pumpMessages (int ms = 60)
 {
     if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
@@ -800,6 +843,203 @@ int main()
                preRms > 0.005 && tailRms > 0.2 * preRms && allFinite (y),
                String ("preRms=") + String (preRms, 4)
                  + " tailRms=" + String (tailRms, 4));
+    }
+
+    // --- user source survives the session (v1.7.0) ----------------------------
+    // A user-loaded source is written INTO the state (FLAC for integer files,
+    // 32-bit float WAV for float ones), so a restore needs no file on disk.
+    // Per case, as a DROPPED source (no path at all): the state carries audio; a
+    // fresh instance restores the identity and renders the SAME samples as the
+    // instance that loaded the file — bit-identical, at 44.1k and at a different
+    // engine rate, restoring before or after prepare; a second save re-emits the
+    // same bytes; the >30 s notice survives. Then, as a PICKER source: the path
+    // wins while the file exists (and follows an edited file), the stored copy
+    // carries it once the file is DELETED, and the boundaries hold — a built-in
+    // state releases a held copy, pre-1.7.0 states load as they always did, and an
+    // unrestorable source falls back to piano and names the lost file.
+    {
+        struct Case { const char* name; double rate; double secs; int bits; bool isFloat; double gain; bool trunc; };
+        const Case cases[] = {
+            { "wav16-44k1",       44100.0,  2.0, 16, false, 1.0, false },   // FLAC 16
+            { "wav24-22k05-35s",  22050.0, 35.0, 24, false, 1.0, true  },   // FLAC 24, over the cap, resampled
+            { "wav16-48048",      48048.0,  2.0, 16, false, 1.0, false },   // rate FLAC cannot label -> float WAV
+            { "float32-96k-hot",  96000.0,  2.0, 32, true,  2.5, false },   // float, peaks over 0 dBFS
+        };
+
+        auto dataOf = [] (const juce::MemoryBlock& st) -> String
+        {
+            if (auto xml = juce::AudioProcessor::getXmlFromBinary (st.getData(), (int) st.getSize()))
+                if (auto* src = xml->getChildByName ("SOURCE"))
+                    return src->getStringAttribute ("data");
+            return {};
+        };
+        auto setUp = [&] (OSimpleSamplerAudioProcessor& p)
+        {
+            p.setPlayConfigDetails (0, 2, fs, 512);
+            p.prepareToPlay (fs, 512);
+        };
+
+        for (const auto& c : cases)
+        {
+            const auto wav = makeWav (c.rate, c.secs, c.bits, c.isFloat, c.gain);
+            const String id = String ("dropped:") + c.name + ".wav";
+
+            OSimpleSamplerAudioProcessor a;
+            setUp (a);
+            resetDefaults (a.getAPVTS());
+            const bool loaded = a.loadSourceFromMemory (wav.getData(), wav.getSize(), id);
+            const bool truncA = a.wasLastLoadTruncated();
+            const auto yA   = render (a, { 48 }, 0.6, fs);          // "before save"
+            const auto yA96 = render (a, { 55 }, 0.4, 96000.0);     // also proves a re-prepare keeps a drop
+            (void) render (a, { 48 }, 0.05, fs);
+
+            juce::MemoryBlock st;
+            a.getStateInformation (st);
+            const String data = dataOf (st);
+
+            OSimpleSamplerAudioProcessor b;                 // restore AFTER prepare
+            setUp (b);
+            b.setStateInformation (st.getData(), (int) st.getSize());
+            const bool idOk   = b.getSourceIdentity() == id && b.takeRestoreFailedName().isEmpty();
+            const bool truncB = b.wasLastLoadTruncated();
+            const double d    = maxAbsDiff (yA,   render (b, { 48 }, 0.6, fs));
+            const double d96  = maxAbsDiff (yA96, render (b, { 55 }, 0.4, 96000.0));
+
+            OSimpleSamplerAudioProcessor e;                 // restore BEFORE prepare
+            e.setPlayConfigDetails (0, 2, fs, 512);
+            e.setStateInformation (st.getData(), (int) st.getSize());
+            const double dPre = maxAbsDiff (yA, render (e, { 48 }, 0.6, fs));
+
+            juce::MemoryBlock st2;                          // second generation
+            b.getStateInformation (st2);
+            const bool stable = data.isNotEmpty() && dataOf (st2) == data;
+
+            const double sig = rms (yA, 0, (int) yA.size());
+            const bool ok = loaded && sig > 0.005 && data.isNotEmpty() && idOk && stable
+                            && d == 0.0 && d96 == 0.0 && dPre == 0.0
+                            && truncA == c.trunc && truncB == c.trunc;
+
+            check ("session-copy-dropped", ok,
+                   String (c.name) + " file=" + String ((int) (wav.getSize() / 1024)) + "k"
+                     + " state=" + String ((int) (st.getSize() / 1024)) + "k"
+                     + " rms=" + String (sig, 3) + " peak=" + String (peakAbs (yA), 2)
+                     + " diff=" + String (d, 9) + " diff96k=" + String (d96, 9) + " diffPre=" + String (dPre, 9)
+                     + " id=" + (idOk ? "y" : "n") + " stable=" + (stable ? "y" : "n")
+                     + " trunc=" + (truncA ? "y" : "n") + "/" + (truncB ? "y" : "n"));
+
+            a.releaseResources(); b.releaseResources(); e.releaseResources();
+        }
+
+        // Picker source + boundaries.
+        const auto wav  = makeWav (44100.0, 2.0, 16, false);
+        const auto wav2 = makeWav (44100.0, 2.0, 16, false, 0.5);     // "the file was edited"
+        const auto tmpFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                 .getChildFile ("o-simplesampler-session-copy-gate.wav");
+        const String pathId = tmpFile.getFullPathName();
+
+        OSimpleSamplerAudioProcessor a;
+        setUp (a);
+        resetDefaults (a.getAPVTS());
+
+        juce::MemoryBlock pianoState;
+        a.getStateInformation (pianoState);
+        const bool pianoHasNoAudio = dataOf (pianoState).isEmpty();
+        const auto yPiano = render (a, { 48 }, 0.4, fs);
+
+        // What the picker does: read the file, load it under its absolute path.
+        tmpFile.replaceWithData (wav.getData(), wav.getSize());
+        a.loadSourceFromMemory (wav.getData(), wav.getSize(), pathId);
+        const auto yUser = render (a, { 48 }, 0.4, fs);               // "before save"
+        juce::MemoryBlock userState;
+        a.getStateInformation (userState);
+        const bool userDiffers = maxAbsDiff (yUser, yPiano) > 0.01;   // the gate can tell them apart
+
+        OSimpleSamplerAudioProcessor edited;
+        setUp (edited);
+        tmpFile.replaceWithData (wav2.getData(), wav2.getSize());
+        edited.setStateInformation (userState.getData(), (int) userState.getSize());
+        const auto yEdited = render (edited, { 48 }, 0.4, fs);
+        const bool pathWins = edited.getSourceIdentity() == pathId
+                              && maxAbsDiff (yEdited, yUser) > 0.01;  // followed the file on disk
+
+        // THE gate: source file deleted -> fresh instance -> identical audio.
+        tmpFile.deleteFile();
+        OSimpleSamplerAudioProcessor moved;
+        setUp (moved);
+        moved.setStateInformation (userState.getData(), (int) userState.getSize());
+        const double dMoved = maxAbsDiff (render (moved, { 48 }, 0.4, fs), yUser);
+        const bool movedOk = ! tmpFile.existsAsFile() && moved.getSourceIdentity() == pathId
+                             && moved.takeRestoreFailedName().isEmpty() && dMoved == 0.0;
+
+        // A built-in state releases the held copy.
+        a.setStateInformation (pianoState.getData(), (int) pianoState.getSize());
+        juce::MemoryBlock after;
+        a.getStateInformation (after);
+        const bool cleared = dataOf (after).isEmpty() && a.getSourceIdentity() == "embedded:piano"
+                             && maxAbsDiff (render (a, { 48 }, 0.4, fs), yPiano) == 0.0;
+
+        auto restoreEdited = [&] (std::function<void (juce::XmlElement&)> edit, OSimpleSamplerAudioProcessor& p)
+        {
+            auto xml = juce::AudioProcessor::getXmlFromBinary (userState.getData(), (int) userState.getSize());
+            edit (*xml->getChildByName ("SOURCE"));
+            juce::MemoryBlock mb;
+            juce::AudioProcessor::copyXmlToBinary (*xml, mb);
+            p.setStateInformation (mb.getData(), (int) mb.getSize());
+        };
+
+        // Pre-1.7.0 dropped state (name only, no audio) -> piano as before, now named.
+        OSimpleSamplerAudioProcessor legacyDrop;
+        setUp (legacyDrop);
+        restoreEdited ([] (juce::XmlElement& x) { x.removeAttribute ("data"); x.setAttribute ("identity", "dropped:old.wav"); }, legacyDrop);
+        const bool legacyDropOk = legacyDrop.getSourceIdentity() == "embedded:piano"
+                                  && legacyDrop.takeRestoreFailedName() == "old.wav"
+                                  && legacyDrop.takeRestoreFailedName().isEmpty()        // one-shot
+                                  && maxAbsDiff (render (legacyDrop, { 48 }, 0.4, fs), yPiano) == 0.0;
+
+        // Pre-1.7.0 path state, file present -> re-read as before; the next save embeds it.
+        tmpFile.replaceWithData (wav.getData(), wav.getSize());
+        OSimpleSamplerAudioProcessor legacyPath;
+        setUp (legacyPath);
+        restoreEdited ([] (juce::XmlElement& x) { x.removeAttribute ("data"); }, legacyPath);
+        juce::MemoryBlock legacyPathState;
+        legacyPath.getStateInformation (legacyPathState);
+        const bool legacyPathOk = legacyPath.getSourceIdentity() == pathId
+                                  && dataOf (legacyPathState).isNotEmpty()
+                                  && maxAbsDiff (render (legacyPath, { 48 }, 0.4, fs), yUser) == 0.0;
+        tmpFile.deleteFile();
+
+        // Pre-1.7.0 path state, file gone -> piano as before, now named.
+        OSimpleSamplerAudioProcessor legacyGone;
+        setUp (legacyGone);
+        restoreEdited ([] (juce::XmlElement& x) { x.removeAttribute ("data"); }, legacyGone);
+        const bool legacyGoneOk = legacyGone.getSourceIdentity() == "embedded:piano"
+                                  && legacyGone.takeRestoreFailedName() == tmpFile.getFileName()
+                                  && maxAbsDiff (render (legacyGone, { 48 }, 0.4, fs), yPiano) == 0.0;
+
+        // Corrupt stored audio, file gone -> piano + notice, no failure.
+        OSimpleSamplerAudioProcessor bad;
+        setUp (bad);
+        restoreEdited ([] (juce::XmlElement& x) { x.setAttribute ("data", "bm90IGFuIGF1ZGlvIGZpbGU="); }, bad);
+        const bool corruptOk = bad.getSourceIdentity() == "embedded:piano"
+                               && bad.takeRestoreFailedName() == tmpFile.getFileName()
+                               && maxAbsDiff (render (bad, { 48 }, 0.4, fs), yPiano) == 0.0;
+
+        check ("session-copy-file-deleted", userDiffers && movedOk,
+               String ("userDiffersFromPiano=") + (userDiffers ? "y" : "n")
+                 + " fileDeleted->identical=" + (movedOk ? "y" : "n") + " diff=" + String (dMoved, 9));
+
+        check ("session-copy-boundaries",
+               pianoHasNoAudio && pathWins && cleared && legacyDropOk && legacyPathOk && legacyGoneOk && corruptOk,
+               String ("builtInNoAudio=") + (pianoHasNoAudio ? "y" : "n")
+                 + " pathFirstFollowsFile="       + (pathWins ? "y" : "n")
+                 + " builtInStateClears="         + (cleared ? "y" : "n")
+                 + " legacyDropped->piano+name="  + (legacyDropOk ? "y" : "n")
+                 + " legacyPath->reread+embeds="  + (legacyPathOk ? "y" : "n")
+                 + " legacyPathGone->piano+name=" + (legacyGoneOk ? "y" : "n")
+                 + " corrupt->piano+name="        + (corruptOk ? "y" : "n"));
+
+        a.releaseResources(); edited.releaseResources(); moved.releaseResources(); legacyDrop.releaseResources();
+        legacyPath.releaseResources(); legacyGone.releaseResources(); bad.releaseResources();
     }
 
     proc.releaseResources();

@@ -75,6 +75,11 @@ private:
     // originating in the page is never echoed back to it.
     bool lastTipsEnabled = true;
 
+    // Source-version edge tracker for the "sourceChanged" event (v1.7.0). Starts
+    // at 0; the page reads the status itself at boot, so a first-tick emit is a
+    // harmless repeat.
+    juce::uint32 lastSourceVersion = 0;
+
     // ═══════════════════════════════════════════════════════════════════
     // CRITICAL: member declaration order (C++ destroys in REVERSE)
     //   1. Relays      — declared first  → destroyed last  (safe)

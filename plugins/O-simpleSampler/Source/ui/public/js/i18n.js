@@ -844,6 +844,9 @@ export const LABELS = Object.freeze({
                                fr: { t: 'Déposez un fichier .wav / .aif / .flac', reviewed: true }, 'zh-Hans': { t: "请拖入 .wav / .aif / .flac 文件", reviewed: 'bt' } },
     'toast.loadFailed':      { en: { t: 'Load failed' },
                                fr: { t: 'Échec du chargement', reviewed: true }, 'zh-Hans': { t: "载入失败", reviewed: 'bt' } },
+    // v1.7.0 — a saved sample neither on disk nor stored in the session.
+    'toast.sourceMissing':   { en: { t: 'Sample not found: {name} — playing the built-in source' },
+                               fr: { t: 'Échantillon introuvable\u00a0: {name} — source intégrée utilisée', reviewed: false }, 'zh-Hans': { t: "未找到采样：{name} — 已改用内置源", reviewed: 'mt' } },
 });
 
 // ============================================================================
