@@ -413,11 +413,11 @@ export const I18N = Object.freeze({
     },
     'lane-embed': {
         en: { t: "Embed",
-              b: "Embed slot {n}’s audio in the session (FLAC-24, up to 16 MB per slot). Off stores only the file path. On by default for recordings; factory sources are built in." },
+              b: "Embed slot {n}’s audio in the session (FLAC-24, up to 16 MB per slot). Off stores only the file path. On by default for recordings; factory sources are built in. Dashed: still encoding. Struck through: over 16 MB, so only the path is saved." },
         fr: { t: "Intégrer",
-              b: "Intègre l’audio de l’emplacement {n} dans la session (FLAC 24 bits, jusqu’à 16 Mo par emplacement). Désactivé : seul le chemin du fichier est conservé. Activé par défaut pour les enregistrements ; les sources d’usine sont intégrées au plugin.", reviewed: false },
+              b: "Intègre l’audio de l’emplacement {n} dans la session (FLAC 24 bits, jusqu’à 16 Mo par emplacement). Désactivé : seul le chemin du fichier est conservé. Activé par défaut pour les enregistrements ; les sources d’usine sont intégrées au plugin. En pointillés : encodage en cours. Barré : plus de 16 Mo, seul le chemin est conservé.", reviewed: false },
         'zh-Hans': { t: "嵌入",
-              b: "将插槽 {n} 的音频嵌入会话（FLAC-24，每个插槽最多 16 MB）。关闭时只保存文件路径。录音默认开启；出厂音源已内置。", reviewed: 'mt' },
+              b: "将插槽 {n} 的音频嵌入会话（FLAC-24，每个插槽最多 16 MB）。关闭时只保存文件路径。录音默认开启；出厂音源已内置。虚线：仍在编码。划线：超过 16 MB，只保存路径。", reviewed: 'mt' },
     },
     'lane-load': {
         en: { t: "Load",

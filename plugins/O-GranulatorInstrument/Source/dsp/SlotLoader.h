@@ -138,6 +138,11 @@ namespace ogi
         bool          embed    = false;
         bool          trimmed  = false;
         juce::String  blob;               // base64 FLAC-24 (RFC 4648), may be empty
+        /** 1.3.3: why an embed="1" slot carries no blob (emitted only, never
+            parsed): 0 = none (a blob, or embed off), 1 = pending (the encode
+            has not finished: a resolve / load in flight), 2 = tooLarge,
+            3 = missing (no audio to encode). */
+        int           embedState = 0;
     };
 
    #if OGI_TEST_HOOKS
@@ -150,6 +155,11 @@ namespace ogi
         std::atomic<bool> floatWriterPath { false };  // ST2n / HS2: FLAC through writeFromAudioSampleBuffer
         std::atomic<bool> failWav { false };          // CM6: the WAV write fails
         std::atomic<bool> legacyTakeName { false };   // PLAN-3.3 UCM6bn: unique take name chosen INSIDE the write branch (the 2.6 order)
+        // 1.3.3 (rows EP1–EP4).
+        std::atomic<int>  encodeHoldMs { 0 };         // a worker encode waits this long (supersession-polled) before encoding
+        std::atomic<bool> encodeHolding { false };    // true while a worker encode sits in that wait
+        std::atomic<bool> noSaveFinish { false };     // EP1n: finishPendingEncodes does nothing (the 1.3.2 save)
+        std::atomic<bool> forceTooLarge { false };    // EP4: every encode is treated as over 16 MiB
         // PLAN-3.2 PD16 (rows UIM1–UIM3).
         std::atomic<bool> failImportDir { false };    // the Imports folder cannot be created
         std::atomic<bool> failImportMove { false };   // temp → <target>.part fails (nothing is moved)
@@ -157,13 +167,15 @@ namespace ogi
         std::atomic<int>  importHoldMs { 0 };         // the job waits this long (cancel-polled) with the .part on disk
         std::atomic<bool> importHolding { false };    // true while a job sits in that wait
         std::atomic<std::uint64_t> fsTouches { 0 }, dirEntriesScanned { 0 }, candidatesHashed { 0 }, encodes { 0 },
-                                   blobsCarried { 0 }, commitsPublished { 0 }, resolves { 0 };
+                                   blobsCarried { 0 }, commitsPublished { 0 }, resolves { 0 },
+                                   saveFinishEncodes { 0 }, encodesSkipped { 0 }, blobsInstalled { 0 };
         std::atomic<std::uint64_t> importsHashed { 0 }, importsMoved { 0 }, importsReused { 0 }, importsLoaded { 0 },
                                    importsFailed { 0 }, importsSuperseded { 0 }, importPartsRemoved { 0 };
         std::atomic<std::uint64_t> resolveRung[6] {};
         void resetCounters() noexcept
         {
             for (auto* a : { &fsTouches, &dirEntriesScanned, &candidatesHashed, &encodes, &blobsCarried, &commitsPublished, &resolves,
+                             &saveFinishEncodes, &encodesSkipped, &blobsInstalled,
                              &importsHashed, &importsMoved, &importsReused, &importsLoaded, &importsFailed, &importsSuperseded,
                              &importPartsRemoved })
                 a->store (0);
@@ -241,8 +253,23 @@ namespace ogi
             the list does not name, as before. */
         void restoreSlots (const std::vector<SavedSlot>& slots, bool clearUnlisted = true);
         /** Host thread (getStateInformation): the non-empty sources, copied
-            under the lock; never encodes. */
+            under the lock; never encodes. An embed slot without a blob carries
+            its reason in SavedSlot::embedState. */
         std::vector<SavedSlot> getSavedSlots() const;
+
+        /** 1.3.3, host thread (getStateInformation, BEFORE getSavedSlots):
+            every embed slot whose pristine is in place but whose blob is not
+            yet (a worker encode queued or running) is encoded on the CALLING
+            thread and installed under the same guard as the worker's encode,
+            so the save carries it. Bounded by the trim cap (2.88 M native
+            frames); never waits on the pool. A slot still loading / resolving,
+            missing or tooLarge is left alone (it saves with embedState). */
+        void finishPendingEncodes();
+
+        /** 1.3.3: a blob installed by a WORKER encode (worker thread; the
+            callee must only post). The processor marks the host state dirty so
+            the host re-saves a session it saved before the encode finished. */
+        std::function<void (int slot)> onBlobInstalled;
 
         /** Message thread: load `file` into the slot as a relink (PD14). */
         void requestRelink (int slot, const juce::File& file);
@@ -385,6 +412,12 @@ namespace ogi
         bool runRelink (int slot, std::uint64_t gen, const juce::File& file, double fs, const CancelFn& cancel,
                         const juce::ThreadPoolJob* job, juce::String& error);
         void runEncode (int slot, std::uint64_t gen, std::shared_ptr<const Pristine> src, int quality);
+        /** FLAC-24 of src → (base64, tooLarge, bytes); outside the lock. */
+        bool encodeBlob (const Pristine& src, int quality, juce::String& b64, bool& tooLarge, juce::int64& bytes);
+        /** The encode install guard (lock held): false = superseded, embed
+            switched off, another pristine since, or a blob already there. */
+        bool installBlobLocked (int slot, std::uint64_t gen, const std::shared_ptr<const Pristine>& src,
+                                const juce::String& b64, bool tooLarge, juce::int64 bytes);
         /** Builds + publishes a decoded pristine with its new state; then the
             embed encode when wanted (after the publish, generation-checked). */
         bool buildAndPublish (int slot, std::uint64_t gen, std::shared_ptr<Pristine> src, double fs, NewState ns,

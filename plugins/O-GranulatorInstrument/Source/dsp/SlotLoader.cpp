@@ -1022,26 +1022,128 @@ void SlotLoader::runEncode (int slot, std::uint64_t gen, std::shared_ptr<const P
 {
     if (src == nullptr || isSuperseded (slot, gen) || shuttingDown.load (std::memory_order_acquire))
         return;
+   #if OGI_TEST_HOOKS
+    // EP1: hold the worker encode (supersession-polled) so a save lands in it.
+    if (const int holdMs = hooks.encodeHoldMs.load(); holdMs > 0)
+    {
+        hooks.encodeHolding.store (true);
+        const auto until = juce::Time::getMillisecondCounterHiRes() + static_cast<double> (holdMs);
+        while (juce::Time::getMillisecondCounterHiRes() < until && ! isSuperseded (slot, gen)
+               && ! shuttingDown.load (std::memory_order_acquire))
+            juce::Thread::sleep (1);
+        hooks.encodeHolding.store (false);
+        if (isSuperseded (slot, gen) || shuttingDown.load (std::memory_order_acquire))
+            return;
+    }
+   #endif
+    {
+        // 1.3.3: a save's finishPendingEncodes may have installed this very
+        // blob already (same pristine, same generation): nothing to redo, and
+        // no host notification for an unchanged state.
+        bool replace = false;
+       #if OGI_TEST_HOOKS
+        replace = hooks.reencodeOnLoad.load();   // SS3n: the quality-8 re-encode overwrites a carried blob
+       #endif
+        const juce::ScopedLock sl (lock);
+        const auto& r = records[(size_t) slot];
+        if (! replace && r.blob.isNotEmpty() && r.blobGen == gen && r.pristine == src)
+        {
+           #if OGI_TEST_HOOKS
+            hooks.encodesSkipped.fetch_add (1);
+           #endif
+            return;
+        }
+    }
+
+    juce::String b64;
+    bool tooLarge = false;
+    juce::int64 bytes = 0;
+    encodeBlob (*src, quality, b64, tooLarge, bytes);
+
+    bool installed = false;
+    {
+        const juce::ScopedLock sl (lock);
+        installed = installBlobLocked (slot, gen, src, b64, tooLarge, bytes);
+    }
+    if (installed && b64.isNotEmpty())
+    {
+       #if OGI_TEST_HOOKS
+        hooks.blobsInstalled.fetch_add (1);
+       #endif
+        if (onBlobInstalled)
+            onBlobInstalled (slot);
+    }
+}
+
+bool SlotLoader::encodeBlob (const Pristine& src, int quality, juce::String& b64, bool& tooLarge, juce::int64& bytes)
+{
     bool floatPath = false;
    #if OGI_TEST_HOOKS
     floatPath = hooks.floatWriterPath.load();
     hooks.encodes.fetch_add (1);
    #endif
     juce::MemoryBlock mb;
-    const bool ok = encodeFlac24 (*src, mb, quality, floatPath);
-    const bool tooLarge = ok && static_cast<juce::int64> (mb.getSize()) > kEmbedMaxBytes;
-    const juce::String b64 = (ok && ! tooLarge) ? juce::Base64::toBase64 (mb.getData(), mb.getSize()) : juce::String();
-    const juce::int64 bytes = base64DecodedSize (b64);   // PD20: outside the lock
+    const bool ok = encodeFlac24 (src, mb, quality, floatPath);
+    tooLarge = ok && static_cast<juce::int64> (mb.getSize()) > kEmbedMaxBytes;
+   #if OGI_TEST_HOOKS
+    if (ok && hooks.forceTooLarge.load())
+        tooLarge = true;
+   #endif
+    b64 = (ok && ! tooLarge) ? juce::Base64::toBase64 (mb.getData(), mb.getSize()) : juce::String();
+    bytes = base64DecodedSize (b64);   // PD20: outside the lock
+    return ok;
+}
 
-    const juce::ScopedLock sl (lock);
+bool SlotLoader::installBlobLocked (int slot, std::uint64_t gen, const std::shared_ptr<const Pristine>& src,
+                                    const juce::String& b64, bool tooLarge, juce::int64 bytes)
+{
     auto& r = records[(size_t) slot];
     if (gen != r.info.generation || ! r.info.embed || r.pristine != src)
-        return;   // superseded, embed switched off, or another pristine since
+        return false;   // superseded, embed switched off, or another pristine since
     r.info.tooLarge = tooLarge;
     r.blob    = b64;
     r.blobGen = b64.isNotEmpty() ? gen : 0;
     r.info.hasBlob = b64.isNotEmpty();
     r.info.encodedBytes = tooLarge ? kEmbedMaxBytes + 1 : bytes;
+    return true;
+}
+
+void SlotLoader::finishPendingEncodes()
+{
+   #if OGI_TEST_HOOKS
+    if (hooks.noSaveFinish.load())
+        return;
+   #endif
+    for (int s = 0; s < kTapeSlots; ++s)
+    {
+        if (shuttingDown.load (std::memory_order_acquire))
+            return;
+        std::shared_ptr<const Pristine> src;
+        std::uint64_t gen = 0;
+        {
+            const juce::ScopedLock sl (lock);
+            const auto& r = records[(size_t) s];
+            // Only a settled slot: while loading / resolving, r.pristine is
+            // still the PREVIOUS source's audio (the new source string is
+            // already in the record), so encoding it would embed the wrong take.
+            if (! r.info.embed || r.blob.isNotEmpty() || r.info.tooLarge || r.info.missing || r.info.loading
+                || r.pristine == nullptr || r.info.source.isEmpty() || r.info.source.startsWith (kFactory))
+                continue;
+            src = r.pristine;
+            gen = r.info.generation;
+        }
+        juce::String b64;
+        bool tooLarge = false;
+        juce::int64 bytes = 0;
+       #if OGI_TEST_HOOKS
+        hooks.saveFinishEncodes.fetch_add (1);
+       #endif
+        encodeBlob (*src, 5, b64, tooLarge, bytes);
+        const juce::ScopedLock sl (lock);
+        // The worker may have installed the same bytes meanwhile: keep its blob.
+        if (records[(size_t) s].blob.isEmpty())
+            installBlobLocked (s, gen, src, b64, tooLarge, bytes);
+    }
 }
 
 bool SlotLoader::runLoadFile (int slot, std::uint64_t gen, const juce::File& file, double fs, const CancelFn& cancel,
@@ -1728,7 +1830,11 @@ std::vector<SavedSlot> SlotLoader::getSavedSlots() const
         x.embed    = r.info.embed;
         x.trimmed  = r.info.trimmed;
         if (r.info.embed)
-            x.blob = r.blob;   // carried / cached; never encoded here (a pending encode → no blob)
+        {
+            x.blob = r.blob;   // carried / cached; never encoded here (getStateInformation finishes a pending encode first)
+            if (x.blob.isEmpty())
+                x.embedState = r.info.tooLarge ? 2 : r.info.missing ? 3 : 1;
+        }
         out.push_back (std::move (x));
     }
     return out;

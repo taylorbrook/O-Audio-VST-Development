@@ -665,6 +665,12 @@ canvas.scope { position: absolute; }
 .lt.dirty { color: var(--ink); border-color: color-mix(in srgb, var(--sc) 60%, var(--rule-2)); }
 .lt.dirty::after { content: ""; position: absolute; right: 2px; top: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--sc); }
 .lt.toobig { border-color: rgba(237, 164, 143, 0.55); }
+/* 1.3.3 Embed states: lit = the audio is in the session; pending = on, still
+   encoding (dashed, half-lit); toobig = on but refused (warm, struck through,
+   never lit — only the path is saved). */
+.lt.pending { border-style: dashed; border-color: color-mix(in srgb, var(--sc) 55%, transparent); background: color-mix(in srgb, var(--sc) 6%, transparent); color: var(--ink-2); }
+.lt.toobig { color: rgb(237, 164, 143); background: rgba(237, 164, 143, 0.08); }
+.lt.toobig::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 1px; background: rgb(237, 164, 143); transform: rotate(-28deg); pointer-events: none; }
 /* record-in target pips (rec_target radio), one per lane */
 .rec-targets { position: absolute; }
 .tgt { position: absolute; display: grid; place-items: center; padding: 0; cursor: pointer; border-radius: 3px; border: 1px solid transparent; background: none; }
@@ -2125,6 +2131,7 @@ html:lang(zh-Hans) .vcell .tr.clamp { left: 0; right: 0; font-size: 10px; }   /*
     let slotState         = null;     // from getSlotState: { revision, slots[4] }
     let slotErrSeen       = null;     // per slot: the last slots[i].error pulled (null until the first pull)
     let slotWavSeen       = null;     // per slot: the last slots[i].wavFailed pulled (PLAN-4 D55a)
+    let slotBigSeen       = null;     // per slot: embedState was 'tooLarge' at the last pull (1.3.3)
     let slotToastChain    = [];       // pending timers of the current lane-toast batch (PLAN-4 D55b)
     let presetManager     = null;
     let presetMenuOpen    = false;
@@ -3866,18 +3873,24 @@ html:lang(zh-Hans) .vcell .tr.clamp { left: 0; right: 0; font-size: 10px; }   /*
     function noteSlotErrors() {
         const errs = [1, 2, 3, 4].map((n) => { const s = slotInfo(n); return s && s.error ? String(s.error) : ''; });
         const wavs = [1, 2, 3, 4].map((n) => { const s = slotInfo(n); return !!(s && s.wavFailed); });
+        const bigs = [1, 2, 3, 4].map((n) => embedStateOf(slotInfo(n)) === 'tooLarge');
         const batch = [];
         if (slotErrSeen) {
             for (let n = 1; n <= 4; n++) {
-                if (errs[n - 1] && errs[n - 1] !== slotErrSeen[n - 1]) batch.push({ wav: false, n });
-                if (wavs[n - 1] && !(slotWavSeen && slotWavSeen[n - 1])) batch.push({ wav: true, n });
+                if (errs[n - 1] && errs[n - 1] !== slotErrSeen[n - 1]) batch.push({ kind: 'err', n });
+                if (wavs[n - 1] && !(slotWavSeen && slotWavSeen[n - 1])) batch.push({ kind: 'wav', n });
+                // 1.3.3: an embed refused as > 16 MB (a take's first encode, a
+                // restore's re-encode) is news the moment it lands.
+                if (bigs[n - 1] && !(slotBigSeen && slotBigSeen[n - 1])) batch.push({ kind: 'big', n });
             }
         }
         slotErrSeen = errs;
         slotWavSeen = wavs;
+        slotBigSeen = bigs;
         if (!batch.length) return;
-        const toastOf = (b) => () => (b.wav ? showToast((el) => setLabel(el, 'toast.wavFailed', { n: String(b.n) }))
-                                            : showToast((el) => setLabel(el, 'toast.loadFailed', { n: String(b.n) })));
+        const toastOf = (b) => () => (b.kind === 'wav' ? showToast((el) => setLabel(el, 'toast.wavFailed', { n: String(b.n) }))
+                                    : b.kind === 'big' ? showToast((el) => setLabel(el, 'toast.tooLarge', { n: String(b.n) }))
+                                    : showToast((el) => setLabel(el, 'toast.loadFailed', { n: String(b.n) })));
         if (window.__giToastChainOff) {
             for (let i = batch.length - 1; i >= 0; i--) toastOf(batch[i])();
             return;
@@ -3892,6 +3905,15 @@ html:lang(zh-Hans) .vcell .tr.clamp { left: 0; right: 0; font-size: 10px; }   /*
 
     function slotInfo(n) {
         return slotState && Array.isArray(slotState.slots) && slotState.slots[n - 1] ? slotState.slots[n - 1] : null;
+    }
+
+    // 1.3.3: off | embedded | pending | tooLarge | missing. A pre-1.3.3 native
+    // without embedState: derived from embed + encodedBytes as before.
+    function embedStateOf(s) {
+        if (!s || !s.embed || s.scheme === 'factory') return 'off';
+        if (typeof s.embedState === 'string') return s.embedState;
+        const b = Number(s.encodedBytes || 0);
+        return b > EMBED_CAP_BYTES ? 'tooLarge' : b > 0 ? 'embedded' : 'pending';
     }
 
     function slotLoaded(n) {
@@ -3919,9 +3941,13 @@ html:lang(zh-Hans) .vcell .tr.clamp { left: 0; right: 0; font-size: 10px; }   /*
             const na = empty || !s || s.missing || s.scheme === 'factory';
             embed.classList.toggle('na', na);
             embed.disabled = na;
-            embed.classList.toggle('lit', !!(s && s.embed));
+            // 1.3.3: lit only when the audio is actually embedded; a pending
+            // encode is half-lit (dashed), a refused one (> 16 MB) is struck.
+            const es = embedStateOf(s);
+            embed.classList.toggle('lit', es === 'embedded');
+            embed.classList.toggle('pending', es === 'pending');
             embed.setAttribute('aria-pressed', s && s.embed ? 'true' : 'false');
-            embed.classList.toggle('toobig', !!(s && s.scheme !== 'factory' && Number(s.encodedBytes || 0) > EMBED_CAP_BYTES));
+            embed.classList.toggle('toobig', es === 'tooLarge');
         }
         ['reset', 'clear'].forEach((k) => {
             const b = document.getElementById(`lane-${k}-${n}`);
@@ -3936,7 +3962,10 @@ html:lang(zh-Hans) .vcell .tr.clamp { left: 0; right: 0; font-size: 10px; }   /*
     async function slotAction(name, n, extra) {
         const r = await callNative(name, Object.assign({ slot: n }, extra || {}));
         const res = typeof r === 'string' ? JSON.parse(r) : r;
-        if (res && res.error === 'tooLarge') showToast((el) => setLabel(el, 'toast.tooLarge', { n: String(n) }));
+        if (res && res.error === 'tooLarge') {
+            showToast((el) => setLabel(el, 'toast.tooLarge', { n: String(n) }));
+            if (slotBigSeen) slotBigSeen[n - 1] = true;   // the edge toast must not repeat it on the pull below
+        }
         else if (res && res.ok && name === 'resetSlot') showToast((el) => setLabel(el, 'toast.slotReset', { n: String(n) }));
         else if (res && res.ok && name === 'resetAll') showToast((el) => setLabel(el, 'toast.allReset'));
         else if (res && res.ok === false && name === 'saveRecording' && res.error !== 'cancelled') showToast((el) => setLabel(el, 'toast.saveFailed', { n: String(n) }));

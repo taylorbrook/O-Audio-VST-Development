@@ -148,6 +148,15 @@ namespace GiUiJson
         o->setProperty ("trimmed", info.trimmed);
         o->setProperty ("missing", info.missing);
         o->setProperty ("embed", info.embed);
+        // 1.3.3: what the Embed toggle actually holds. off | embedded (a blob
+        // is cached / carried) | pending (encode queued or running, or the
+        // source still resolving) | tooLarge (over 16 MiB of FLAC: only the
+        // path is saved) | missing (no audio to encode).
+        o->setProperty ("embedState", ! info.embed || scheme == "factory" ? "off"
+                                      : info.tooLarge ? "tooLarge"
+                                      : info.hasBlob  ? "embedded"
+                                      : info.missing  ? "missing"
+                                                      : "pending");
         o->setProperty ("encodedBytes", encodedBytes);
         o->setProperty ("embeddable", encodedBytes <= static_cast<int> (ogi::SlotLoader::kEmbedMaxBytes) && scheme != "factory");
         o->setProperty ("dirty", dirty);

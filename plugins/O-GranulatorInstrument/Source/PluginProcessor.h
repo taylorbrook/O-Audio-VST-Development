@@ -736,6 +736,8 @@ public:
     /** PLAN-2.6 ST5n control: <Slot> embed / trimmed parsed with var::isBool()
         (XML gives strings, so the defaults come back). */
     bool testParseIsBool = false;
+    /** 1.3.3 EP2: handleAsyncUpdate runs of the host-state notifier. */
+    std::atomic<int> testHostStateNotifies { 0 };
 
     /** PLAN-2.6 PD7: the commit poll + job on the CALLING thread
         (deterministic rows). False when no take is ready. */
@@ -897,6 +899,25 @@ private:
     juce::AudioFormatManager formatManager;
     ogi::SlotHandoff handoff;
     std::unique_ptr<ogi::Engine> engine;
+
+    // 1.3.3: posts updateHostDisplay (nonParameterStateChanged) when a worker
+    // encode installs a blob. Declared BEFORE the loader so it outlives the
+    // loader's worker (the destructor also resets the loader explicitly); its
+    // AsyncUpdater destructor cancels a pending post.
+    struct HostStateNotifier final : juce::AsyncUpdater
+    {
+        explicit HostStateNotifier (GranulatorInstrumentProcessor& o) : owner (o) {}
+        void handleAsyncUpdate() override
+        {
+           #if OGI_TEST_HOOKS
+            owner.testHostStateNotifies.fetch_add (1);
+           #endif
+            owner.updateHostDisplay (juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged (true));
+        }
+        GranulatorInstrumentProcessor& owner;
+    };
+    HostStateNotifier hostStateNotifier { *this };
+
     std::unique_ptr<ogi::SlotLoader> loader;
 
     // PLAN-2.6 PD7: the commit poll. A 20 ms message-thread Timer; without a

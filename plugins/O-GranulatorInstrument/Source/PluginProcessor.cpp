@@ -103,6 +103,10 @@ GranulatorInstrumentProcessor::GranulatorInstrumentProcessor()
         if (wavFailed)
             rec->noteWavFailed();
     };
+    // 1.3.3: a worker encode installed a blob AFTER a save may have gone out
+    // without it → tell the host the (non-parameter) state changed, so it
+    // marks the project dirty and re-saves. triggerAsyncUpdate only posts.
+    loader->onBlobInstalled = [n = &hostStateNotifier] (int) { n->triggerAsyncUpdate(); };
 
     updateSidechainChannelCount();
 
@@ -646,6 +650,9 @@ void GranulatorInstrumentProcessor::resetNonParameterState()
 //     <Slots>                      (PLAN-2.6 PD21; only non-empty slots, fixed attribute order)
 //       <Slot index="0" source="rec:/…/GI-Rec-….wav" name="…" fileSize="123" contentHash="0123456789abcdef"
 //             embed="1" trimmed="0" embedded="…base64 FLAC-24…"/>
+//       (1.3.3: embed="1" WITHOUT `embedded` always carries embedState=
+//        "pending" | "tooLarge" | "missing"; write-only. A restore treats any
+//        embed="1" without data as "re-encode from the path when it resolves".)
 //     </Slots>
 //   </OGranulatorInstrument>
 //
@@ -718,8 +725,12 @@ void GranulatorInstrumentProcessor::getStateInformation (juce::MemoryBlock& dest
         }
     state.appendChild (dm, nullptr);
 
-    // PLAN-2.6 PD21: the loader's records, copied under its lock (never
-    // encodes: a blob still encoding → embed="1" without `embedded`).
+    // PLAN-2.6 PD21: the loader's records, copied under its lock.
+    // 1.3.3: a worker encode still queued / running is finished HERE first, on
+    // this (host) thread, so a save never says embed="1" for audio it lacks.
+    // What still has no blob (a resolve in flight, tooLarge, missing) says so
+    // in embedState; the host is re-notified when a worker blob lands.
+    loader->finishPendingEncodes();
     juce::ValueTree slots (kSlotsTag);
     for (const auto& x : loader->getSavedSlots())
     {
@@ -734,6 +745,8 @@ void GranulatorInstrumentProcessor::getStateInformation (juce::MemoryBlock& dest
         t.setProperty ("trimmed", x.trimmed ? "1" : "0", nullptr);
         if (x.embed && x.blob.isNotEmpty())
             t.setProperty ("embedded", x.blob, nullptr);
+        else if (x.embed)
+            t.setProperty ("embedState", x.embedState == 2 ? "tooLarge" : x.embedState == 3 ? "missing" : "pending", nullptr);
         slots.appendChild (t, nullptr);
     }
     state.appendChild (slots, nullptr);

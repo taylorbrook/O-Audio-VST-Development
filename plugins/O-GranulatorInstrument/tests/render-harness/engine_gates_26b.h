@@ -16,6 +16,13 @@
             scheme / blob / oversize ignored                ctrl SS5n parseIsBool
       SS6   identical-source restore = no swap
       SS7   empty-source restore on a sourced slot: sentinel clear, stable 2 s
+      EP1   1.3.3 save during a held worker encode carries the blob; restore with the
+            WAV deleted resolves from it (rung 2)              ctrl EP1n noSaveFinish
+      EP2   a worker blob -> updateHostDisplay (nonParameterStateChanged); clean reopen
+            -> none                                            ctrl EP2n unhooked
+      EP3   legacy embed="1" without data: re-encoded from the path, every save
+            during the resolve honest, next hop rung 2
+      EP4   refused encode: embedState off -> tooLarge, <Slot> embedState, no notify
       RL1-7 resolve rungs: path + size; size mismatch -> blob; Recordings exact name;
             renamed file by size + hash (path rewritten); factory; missing (sentinel,
             reference re-saved); relink match / mismatch; rung-1 hash mismatch
@@ -435,6 +442,240 @@ namespace { namespace eg26b
                  "SS7 PD11 empty-source restore on a sourced slot: sentinel clear, stable 2 s",
                  juce::String ("meas slot empty ") + (gone ? "yes" : "no") + ", clears " + i64 (s.p->getHandoff().getClearsPublished() - clears0)
                      + ", finite yes, tail RMS " + f2 (tail, 6) + " | thr empty, 1 clear, silent | ctrl -");
+        }
+    }
+
+    //==========================================================================
+    // EP — 1.3.3: a save never claims an embed it does not contain.
+    struct DirtyListener final : juce::AudioProcessorListener
+    {
+        std::atomic<int> nonParam { 0 };
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override
+        {
+            if (d.nonParameterStateChanged)
+                nonParam.fetch_add (1);
+        }
+    };
+
+    /** Every <Slot embed="1"> carries `embedded` or `embedState`; counts each. */
+    bool embedHonest (const juce::MemoryBlock& m, int& withData, int& withState)
+    {
+        auto x = xmlOf (m);
+        auto* sl = x != nullptr ? x->getChildByName ("Slots") : nullptr;
+        if (sl == nullptr)
+            return false;
+        for (auto* c : sl->getChildIterator())
+            if (c->getStringAttribute ("embed") == "1")
+            {
+                const bool d = c->hasAttribute ("embedded"), st = c->hasAttribute ("embedState");
+                if (d == st)
+                    return false;   // neither (the 1.3.2 lie) or both
+                (d ? withData : withState)++;
+            }
+        return true;
+    }
+
+    std::shared_ptr<ogi::SlotLoader::Pristine> tonalTake (int seed)
+    {
+        auto t = std::make_shared<ogi::SlotLoader::Pristine>();
+        t->pcm  = noiseBuf (2, 48000, 0.05f, seed);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < 48000; ++i)
+                t->pcm.addSample (c, i, 0.4f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 330.0 * i / kFs));
+        t->rate = kFs;
+        t->name = "ep-take";
+        return t;
+    }
+
+    bool waitFor (const std::function<bool()>& ok, int ms)
+    {
+        const auto end = juce::Time::getMillisecondCounterHiRes() + ms;
+        while (! ok())
+        {
+            if (juce::Time::getMillisecondCounterHiRes() > end)
+                return false;
+            juce::Thread::sleep (1);
+        }
+        return true;
+    }
+
+    /** EP1 body: a worker commit whose encode is HELD; the save lands inside
+        it; the take's WAV is then deleted and a fresh instance restores. */
+    struct Ep1Result
+    {
+        bool held = false, data = false, honest = false, stateAttr = false;
+        SlotInfo restored;
+        std::uint64_t hashA = 0, saveFinish = 0, skipped = 0, installed = 0;
+        int mism = -9;
+    };
+    Ep1Result ep1 (bool noSaveFinish, const juce::String& dirName)
+    {
+        Ep1Result out;
+        Session a (kFs, stBase(), kSeed, 512);
+        auto& la = a.p->getLoader();
+        la.setRecordingsDirectory (gTmp26.getChildFile (dirName));
+        la.hooks.resetCounters();
+        la.hooks.noSaveFinish.store (noSaveFinish);
+        la.hooks.encodeHoldMs.store (1500);
+        la.requestCommit (0, tonalTake (131));
+        out.held = waitFor ([&] { return la.hooks.encodeHolding.load(); }, 10000);
+        const auto st = save (a);                       // the save lands during the encode
+        const auto ia = a.p->getSlotInfo (0);
+        out.hashA = ia.contentHash;
+        auto x = xmlOf (st);
+        auto* sx = slotXml (*x, 0);
+        out.data = sx != nullptr && sx->getStringAttribute ("embed") == "1" && sx->hasAttribute ("embedded");
+        out.stateAttr = sx != nullptr && sx->getStringAttribute ("embedState") == "pending";
+        int d = 0, k = 0;
+        out.honest = embedHonest (st, d, k);
+        la.waitForIdle (20000);
+        out.saveFinish = la.hooks.saveFinishEncodes.load();
+        out.skipped    = la.hooks.encodesSkipped.load();
+        out.installed  = la.hooks.blobsInstalled.load();
+        la.hooks.encodeHoldMs.store (0);
+        recFileOf (ia).deleteFile();                    // the source file is gone
+
+        Session b (kFs, stBase(), kSeed, 512);
+        load (b, st);
+        settle (b);
+        out.restored = b.p->getSlotInfo (0);
+        out.mism = blobMismatches (b, 0);
+        return out;
+    }
+
+    void rowsEP()
+    {
+        juce::String e;
+        // EP1: the gate the change was asked for.
+        {
+            const auto r = ep1 (false, "ep1-rec");
+            const auto n = ep1 (true, "ep1n-rec");
+            const auto& i = r.restored;
+            const bool ok = r.held && r.data && r.honest && i.loaded && i.resolvedBy == 2 && i.contentHash == r.hashA
+                         && r.mism == 0 && r.saveFinish == 1 && r.skipped == 1 && r.installed == 0;
+            const bool fired = n.held && ! n.data && n.stateAttr && n.honest && n.restored.missing && n.restored.resolvedBy == 5;
+            row (ok && fired, "EP1 1.3.3 save during a worker encode carries the blob; restore with the WAV deleted resolves from it",
+                 juce::String ("meas held ") + (r.held ? "yes" : "NO") + ", <Slot> embedded " + (r.data ? "present" : "ABSENT")
+                     + ", restore rung " + juce::String (i.resolvedBy) + ", hash " + (i.contentHash == r.hashA ? "==" : "!=")
+                     + ", blob vs Q(pristine) " + juce::String (r.mism) + " mismatches, save-thread encodes " + i64 ((juce::int64) r.saveFinish)
+                     + ", worker encodes skipped " + i64 ((juce::int64) r.skipped) + ", worker installs " + i64 ((juce::int64) r.installed)
+                     + " | thr present, rung 2, ==, 0, 1 / 1 / 0 | "
+                     + ctrl (fired, juce::String ("EP1n noSaveFinish (the 1.3.2 save) -> embedded ") + (n.data ? "present" : "absent")
+                                    + ", embedState=\"pending\" " + (n.stateAttr ? "yes" : "no") + ", restore rung " + juce::String (n.restored.resolvedBy)
+                                    + (n.restored.missing ? " (missing)" : "")));
+        }
+        // EP2: a worker blob marks the host state dirty (and a clean reopen does not).
+        {
+            const auto f = writeWav (gTmp26.getChildFile ("ep2-file.wav"), noiseBuf (2, 24000, 0.3f, 132), kFs, 24);
+            auto run = [&] (bool unhook, int& notifies, int& listener, bool& carried)
+            {
+                Session s (kFs, stBase(), kSeed, 512);
+                DirtyListener l;
+                s.p->addListener (&l);
+                if (unhook)
+                    s.p->getLoader().onBlobInstalled = nullptr;
+                s.p->loadSlotSync (0, f, e);
+                s.p->setSlotEmbed (0, true);                   // a worker Encode job
+                s.p->getLoader().waitForIdle (20000);
+                eg21::pump (300);
+                notifies = s.p->testHostStateNotifies.load();
+                listener = l.nonParam.load();
+                carried  = slotsText (save (s)).contains ("embedded=");
+                s.p->removeListener (&l);
+            };
+            int n0 = 0, l0 = 0, nc = 0, lc = 0;
+            bool c0 = false, cc = false;
+            run (false, n0, l0, c0);
+            run (true, nc, lc, cc);
+            // A clean reopen (blob carried, rung 1) must not dirty the project.
+            Session a (kFs, stBase(), kSeed, 512);
+            a.p->loadSlotSync (0, f, e);
+            a.p->setSlotEmbed (0, true);
+            a.p->getLoader().waitForIdle (20000);
+            const auto st = save (a);
+            Session b (kFs, stBase(), kSeed, 512);
+            DirtyListener lb;
+            b.p->addListener (&lb);
+            load (b, st);
+            settle (b);
+            eg21::pump (300);
+            const int reopen = lb.nonParam.load();
+            b.p->removeListener (&lb);
+            const bool fired = nc == 0 && lc == 0;
+            row (n0 == 1 && l0 == 1 && c0 && reopen == 0 && fired,
+                 "EP2 1.3.3 a worker-installed blob -> updateHostDisplay (nonParameterStateChanged); clean reopen -> none",
+                 "meas notifier runs " + juce::String (n0) + ", listener nonParameterStateChanged " + juce::String (l0) + ", save carries the blob "
+                     + (c0 ? "yes" : "NO") + ", clean reopen notifies " + juce::String (reopen) + " | thr 1 / 1 / yes / 0 | "
+                     + ctrl (fired, "EP2n onBlobInstalled unhooked -> " + juce::String (nc) + " / " + juce::String (lc)));
+        }
+        // EP3: a session saved without the blob (the 1.3.2 file: embed="1",
+        // no data, no embedState) is re-encoded from its path on restore; every
+        // save taken while that resolves is honest; the next hop survives the
+        // file's removal.
+        {
+            const auto f = writeWav (gTmp26.getChildFile ("ep3-file.wav"), noiseBuf (2, 24000, 0.3f, 133), kFs, 24);
+            Session a (kFs, stBase(), kSeed, 512);
+            a.p->loadSlotSync (0, f, e);
+            a.p->setSlotEmbed (0, true);
+            a.p->getLoader().waitForIdle (20000);
+            auto x = xmlOf (save (a));
+            auto* sx = slotXml (*x, 0);
+            sx->removeAttribute ("embedded");                 // as 1.3.2 wrote it mid-encode
+            const auto legacy = binOf (*x);
+
+            Session b (kFs, stBase(), kSeed, 512);
+            load (b, legacy);
+            int saves = 0, dishonest = 0, withData = 0, withState = 0;
+            const auto end = juce::Time::getMillisecondCounterHiRes() + 20000.0;
+            juce::MemoryBlock last;
+            do
+            {
+                last = save (b);
+                ++saves;
+                if (! embedHonest (last, withData, withState))
+                    ++dishonest;
+            } while (b.p->getLoader().getBlob (0).isEmpty() && juce::Time::getMillisecondCounterHiRes() < end);
+            settle (b);
+            const auto final = save (b);
+            const auto ib = b.p->getSlotInfo (0);
+            f.deleteFile();
+            Session c (kFs, stBase(), kSeed, 512);
+            load (c, final);
+            settle (c);
+            const auto ic = c.p->getSlotInfo (0);
+            row (dishonest == 0 && withState >= 1 && ib.resolvedBy == 1 && slotsText (final).contains ("embedded=")
+                     && ic.loaded && ic.resolvedBy == 2 && ic.contentHash == ib.contentHash,
+                 "EP3 1.3.3 legacy embed=\"1\" without data: re-encoded from the path; saves during the resolve honest; next hop rung 2",
+                 "meas " + juce::String (saves) + " saves during the resolve (" + juce::String (withState) + " embedState, " + juce::String (withData)
+                     + " embedded, " + juce::String (dishonest) + " neither), restore rung " + juce::String (ib.resolvedBy) + ", final save blob "
+                     + (slotsText (final).contains ("embedded=") ? "present" : "ABSENT") + ", file deleted -> rung " + juce::String (ic.resolvedBy)
+                     + " | thr 0 dishonest, rung 1, present, rung 2 | ctrl EP1n");
+        }
+        // EP4: a refused (> 16 MiB) encode: UI state, save attribute, no host notify.
+        {
+            const auto f = writeWav (gTmp26.getChildFile ("ep4-file.wav"), noiseBuf (2, 24000, 0.3f, 134), kFs, 24);
+            Session s (kFs, stBase(), kSeed, 512);
+            DirtyListener l;
+            s.p->addListener (&l);
+            s.p->getLoader().hooks.forceTooLarge.store (true);
+            s.p->loadSlotSync (0, f, e);
+            const auto pre = GiUiJson::slotInfoToVar (s.p->getSlotInfo (0)).getProperty ("embedState", {}).toString();
+            s.p->setSlotEmbed (0, true);
+            const auto mid = GiUiJson::slotInfoToVar (s.p->getSlotInfo (0)).getProperty ("embedState", {}).toString();
+            s.p->getLoader().waitForIdle (20000);
+            eg21::pump (300);
+            const auto i = s.p->getSlotInfo (0);
+            const auto post = GiUiJson::slotInfoToVar (i).getProperty ("embedState", {}).toString();
+            auto x = xmlOf (save (s));
+            auto* sx = slotXml (*x, 0);
+            const bool attr = sx != nullptr && sx->getStringAttribute ("embed") == "1" && ! sx->hasAttribute ("embedded")
+                           && sx->getStringAttribute ("embedState") == "tooLarge";
+            s.p->removeListener (&l);
+            row (pre == "off" && post == "tooLarge" && i.tooLarge && attr && l.nonParam.load() == 0,
+                 "EP4 1.3.3 refused encode: slot JSON embedState off -> tooLarge, <Slot> embedState=\"tooLarge\", no host notify",
+                 "meas embedState " + pre + " -> " + mid + " -> " + post + ", <Slot> " + (attr ? "embed=1 embedState=tooLarge, no data" : "WRONG")
+                     + ", host notifies " + juce::String (l.nonParam.load()) + " | thr off -> tooLarge, attr, 0 | ctrl SS4 (natural > 16 MiB)");
         }
     }
 
@@ -1107,6 +1348,7 @@ namespace { namespace eg26b
 
         section ("2.6b  state / resolve / factory / hash / alloc / clicks / block size / telemetry / bypass (PLAN-2.6 T13)");
         if (want ("SS"))  { rowST1(); rowST2(); rowST3(); rowST4(); rowST5(); rowsST67(); }
+        if (want ("EP"))  rowsEP();
         if (want ("RL"))  rowsRS();
         if (want ("FA"))  rowsFA();
         if (want ("HS"))  rowsHS();

@@ -2,10 +2,10 @@
 plugin: O-GranulatorInstrument
 stage: 4
 status: installed
-version: 1.3.2
+version: 1.3.3
 current_phase: 4-polish
-gsd_phase: improve_v1_3_2_preset_reverb_cut_built_installed_daw_check_pending
-last_updated: 2026-11-14
+gsd_phase: improve_v1_3_3_embed_save_honesty_built_installed_daw_check_pending
+last_updated: 2026-12-05
 complexity_score: 5.0
 complexity_tier: 6
 staged_implementation: true
@@ -37,6 +37,8 @@ contract_checksums:
 # O-GranulatorInstrument Status
 
 ## Current Position
+
+**Improve v1.3.3 — built and installed, DAW check pending** 2026-12-05 (`/improve`): a save taken while a slot's embed encode was still running wrote `embed="1"` without `embedded`, so the project carried only the path. Now `getStateInformation` runs `SlotLoader::finishPendingEncodes()` first: a settled embed slot without a blob is encoded on the host's save thread, bounded by the slot cap, and the worker's encode then skips. A blob installed by a worker encode fires `onBlobInstalled` → `HostStateNotifier` → `updateHostDisplay (nonParameterStateChanged)`. A `<Slot embed="1">` without data now carries `embedState` = pending, tooLarge or missing (write-only); restore still re-encodes from the path. UI: the Embed button is lit only when the audio is embedded, dashed while pending, struck through when tooLarge; there is an edge toast `toast.tooLarge`, and the `lane-embed` tooltip explains the states in en / fr / zh. Gates: harness EP1–EP4 (EP1 = save during a held worker encode, restore with the WAV deleted → rung 2, hash ==, 0 mismatches; EP1n reproduces 1.3.2), SS1–SS7 pass, full harness (see CHANGELOG), `ui_frontend_check.js` ALL PASS (new embedState / toast.tooLarge rows), fr / zh lint clean, auval PASS. **For Taylor:** in a DAW, record a take and save immediately; reopen after moving the take's WAV. Check the three Embed states look right. Backup `backups/O-GranulatorInstrument/v1.3.2/`. No tag. Next: DAW check, then `/publish O-GranulatorInstrument`.
 
 **Improve v1.3.0 hands-on recorded: all approved** 2026-11-14 (Taylor, whole-list report; `improvements/preset-bank-expansion/VERIFICATION.md`): the SUMMARY "For Taylor" list (re-voices, Mono drum / mono-glide presets, short-source Keys, Field key track, the two-pane menu in the real plugin en / fr / zh). 1.3.0 verified. No tag. Next: `/publish O-GranulatorInstrument`.
 

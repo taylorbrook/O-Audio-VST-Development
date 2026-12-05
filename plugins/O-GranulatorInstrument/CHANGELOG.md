@@ -1,5 +1,23 @@
 # O-GranulatorInstrument Changelog
 
+## [1.3.3] - 2026-12-05
+
+### Fixed
+
+- **A session saved while a slot was still encoding no longer loses its embedded audio.** When Embed was on (the default for recordings) and the project was saved before the slot's FLAC encode had finished, the save marked the slot as embedded but contained only the file path. Reopening the project after the file had moved or been deleted left the slot empty. Now a save finishes any pending encode first, so the audio is in the project. If a save still can't include it (the slot is still loading, or the audio is over 16 MB), the plugin tells the host the project has changed once the audio is ready, so the next save includes it.
+- **Root cause:** `getStateInformation` copied the loader's cached blob and never encoded. A blob still being encoded on the worker thread was simply absent, while the slot was still written with `embed="1"`. Nothing told the host to save again once the encode finished.
+
+### Changed
+
+- **The Embed button shows what is actually saved.** It is lit only when the audio is in the session. It is dashed while the audio is still being encoded, and struck through in red when the audio is over 16 MB of FLAC and only the path is saved. A slot that goes over 16 MB now shows a toast the moment the encode refuses it, including a recording's first encode, instead of only when Embed is clicked again. The Embed tooltip explains the dashed and struck-through states (en / fr / zh).
+- **Session format:** a `<Slot embed="1">` without `embedded` now carries `embedState="pending" | "tooLarge" | "missing"`. Older versions ignore it. A session from an earlier version that has `embed="1"` but no data reopens as before: the audio is re-encoded from its path when that file is found.
+
+### Notes
+
+- No parameter, range or preset change. Presets never carry audio, so they are unchanged.
+- The pending encode is finished on the host's save thread. Its cost is bounded by the 30 s / 2.88 M-frame slot cap and is paid only once per slot (the blob is then cached).
+- Testing: new render-harness rows EP1–EP4. EP1 is the requested gate: a save during a held worker encode carries the blob, and a fresh instance restores it from the blob (rung 2, hash equal, 0 sample mismatches) after the take's WAV is deleted. Control EP1n, the 1.3.2 save, has no data and restores as missing. EP2: a worker-installed blob sends one nonParameterStateChanged; reopening a clean session sends none (control: unhooked → 0). EP3: a 1.3.2-style `embed="1"` without data is re-encoded from its path; 9 saves taken during the resolve were all honest; the next hop restores from the blob. EP4: a refused encode gives slot JSON `tooLarge`, `<Slot embedState="tooLarge">` and no host notify. SS1–SS7 still pass, including SS3 byte-identical save → load → save. Full harness 568 PASS / 0 FAIL (564 + EP1–EP4). `ui_frontend_check.js` ALL PASS, with new rows for embedState and toast.tooLarge. fr / zh lint clean. auval PASS; pluginval 10 VST3 + AU SUCCESS.
+
 ## [1.3.2] - 2026-11-14
 
 ### Changed
