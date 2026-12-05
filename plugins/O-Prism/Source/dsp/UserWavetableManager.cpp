@@ -161,6 +161,75 @@ const WavetableData* UserWavetableManager::getTable (const juce::String& name) c
     return nullptr;
 }
 
+bool UserWavetableManager::readLibraryBytes (const juce::String& name, juce::MemoryBlock& out) const
+{
+    out.reset();
+    if (getTable (name) == nullptr)
+        return false;
+
+    auto file = getLibraryFile (name);
+    return file.existsAsFile() && file.isAChildOf (wavetableDir)
+        && file.loadFileAsData (out) && out.getSize() > 0;
+}
+
+juce::String UserWavetableManager::findEntryWithBytes (const juce::MemoryBlock& wav,
+                                                       const juce::String& preferredName) const
+{
+    juce::MemoryBlock bytes;
+    if (preferredName.isNotEmpty() && readLibraryBytes (preferredName, bytes) && bytes == wav)
+        return preferredName;
+
+    for (const auto& entry : entries)
+    {
+        if (entry.name == preferredName)
+            continue;
+        if (getLibraryFile (entry.name).getSize() != static_cast<juce::int64> (wav.getSize()))
+            continue;   // cheap size check before reading the file
+        if (readLibraryBytes (entry.name, bytes) && bytes == wav)
+            return entry.name;
+    }
+    return {};
+}
+
+juce::String UserWavetableManager::insertFromWavBytes (const juce::String& baseName,
+                                                       const juce::MemoryBlock& wav)
+{
+    // The name comes from a session file — the same WR-10 rule as the
+    // WebView: it becomes a file name, so it must not leave the directory.
+    auto legal = legalTableName (baseName);
+    if (legal.isEmpty())
+        legal = "Imported";
+
+    // makeUniqueName only sees loaded entries; a stray unreadable file with
+    // the same stem must not be overwritten either.
+    auto uniqueName = makeUniqueName (legal);
+    for (int i = 2; getLibraryFile (uniqueName).exists() && i < 1000; ++i)
+        uniqueName = makeUniqueName (legal + " " + juce::String (i));
+
+    auto file = getLibraryFile (uniqueName);
+    if (! file.isAChildOf (wavetableDir) || file.exists())
+        return {};
+
+    wavetableDir.createDirectory();
+    if (! file.replaceWithData (wav.getData(), wav.getSize()))
+        return {};
+
+    // Same call loadFromDisk makes on the same bytes: the table is the one a
+    // machine that always had this file would build.
+    auto importResult = WavetableImporter::importFromFile (file);
+    if (! importResult.success || ! importResult.table)
+    {
+        file.deleteFile();
+        return {};
+    }
+
+    UserWavetableEntry entry;
+    entry.name = uniqueName;
+    entry.table = std::move (importResult.table);
+    entries.push_back (std::move (entry));
+    return uniqueName;
+}
+
 juce::StringArray UserWavetableManager::getTableNames() const
 {
     juce::StringArray names;

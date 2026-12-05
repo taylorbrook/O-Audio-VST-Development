@@ -21,5 +21,6 @@
   { "name": "preset-save-modal", "eval": "document.getElementById('settings-popover').classList.remove('visible'); document.getElementById('wt-modal-backdrop').classList.remove('visible'); document.getElementById('btn-preset-save').click();" },
   { "name": "preset-menu",       "eval": "document.getElementById('preset-save-modal-overlay').classList.remove('active'); document.getElementById('preset-display').click();" },
   { "name": "synth-lfo-synced",  "eval": "document.getElementById('preset-menu').classList.remove('visible'); document.querySelector('.tab[data-tab=\"synth\"]').click(); for (let i=1;i<=4;i++) document.getElementById('toggle-lfo'+i+'Sync').click();" },
-  { "name": "synth-fx-bypassed", "eval": "document.querySelector('.tab[data-tab=\"effects\"]').click(); ['delay','chorus','dist','reverb','eq'].forEach(n => document.getElementById('toggle-'+n+'Bypass').click());" }
+  { "name": "synth-fx-bypassed", "eval": "document.querySelector('.tab[data-tab=\"effects\"]').click(); ['delay','chorus','dist','reverb','eq'].forEach(n => document.getElementById('toggle-'+n+'Bypass').click());" },
+  {"name": "osc-table-missing", "eval": "document.querySelector('.tab[data-tab=\"synth\"]').click(); window._wtSelectors[0].setMissing('Imported field recording 2'); window._wtSelectors[1].setMissing('Imported');"}
 ]

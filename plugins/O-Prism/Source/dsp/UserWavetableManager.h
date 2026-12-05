@@ -69,6 +69,27 @@ public:
     bool replaceOrInsertFromFile (const juce::String& name, const juce::File& file,
                                   std::unique_ptr<WavetableData>& replacedOut);
 
+    /** v1.31.0 session embedding. The library .wav a table was loaded from,
+        by name (the entry name is the file stem). */
+    juce::File getLibraryFile (const juce::String& name) const
+    {
+        return wavetableDir.getChildFile (name + ".wav");
+    }
+
+    /** Read the library .wav of a loaded entry, byte for byte. False when the
+        name is not loaded or the file cannot be read. */
+    bool readLibraryBytes (const juce::String& name, juce::MemoryBlock& out) const;
+
+    /** Name of a loaded entry whose library .wav is byte-identical to `wav`,
+        trying `preferredName` first; empty when there is none. */
+    juce::String findEntryWithBytes (const juce::MemoryBlock& wav,
+                                     const juce::String& preferredName) const;
+
+    /** Write `wav` VERBATIM into the library under a unique legal name derived
+        from `baseName`, then import that file exactly as loadFromDisk would.
+        Returns the name, or empty on failure (no file is left behind). */
+    juce::String insertFromWavBytes (const juce::String& baseName, const juce::MemoryBlock& wav);
+
     /** Get table by name (nullptr if not found). */
     const WavetableData* getTable (const juce::String& name) const;
 

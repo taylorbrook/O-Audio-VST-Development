@@ -651,9 +651,13 @@ OPrismAudioProcessorEditor::addNativeFunctions (juce::WebBrowserComponent::Optio
                     auto name = processorRef.getTableName (factoryIdx);
                     auto* table = processorRef.getFactoryTable (factoryIdx);
                     int numFrames = table ? table->numFrames : 0;
+                    // v1.31.0: a session's user table that could not be
+                    // found plays the factory table; name it for the notice.
                     complete ("{\"isUser\":false,\"factoryIndex\":" + juce::String (factoryIdx)
                             + ",\"name\":" + juce::JSON::toString (name)
-                            + ",\"numFrames\":" + juce::String (numFrames) + "}");
+                            + ",\"numFrames\":" + juce::String (numFrames)
+                            + ",\"missing\":" + juce::JSON::toString (processorRef.getMissingUserTableName (oscIndex))
+                            + "}");
                 }
                 return;
             }
@@ -1119,6 +1123,15 @@ void OPrismAudioProcessorEditor::timerCallback()
 {
     if (webView == nullptr)
         return;
+
+    // v1.31.0: a session restore rebinds user tables (and may add library
+    // entries) behind the UI's back — have the selectors re-read both.
+    const int userTableGen = processorRef.getUserTableStateGeneration();
+    if (userTableGen != lastUserTableGen)
+    {
+        lastUserTableGen = userTableGen;
+        webView->evaluateJavascript ("if(window.onUserTableStateChanged) window.onUserTableStateChanged();", nullptr);
+    }
 
     auto currentNotes = processorRef.getActiveNotes();
 

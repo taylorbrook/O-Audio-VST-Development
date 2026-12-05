@@ -158,6 +158,16 @@ public:
     /** Check if a user table is active for an oscillator. */
     bool isUserTableActive (int oscIndex) const;
 
+    /** v1.31.0: the user table this oscillator's session names but neither
+        the local library nor the session's embedded copy could supply (empty
+        when nothing is missing). The oscillator plays its factory table
+        meanwhile; the name is kept so the next save does not drop it. */
+    juce::String getMissingUserTableName (int oscIndex) const;
+
+    /** Bumped whenever the user-table binding or library changes outside the
+        UI's own calls (session restore). The editor polls it. */
+    int getUserTableStateGeneration() const { return userTableStateGen.load (std::memory_order_acquire); }
+
     /** Delete a user wavetable: clears any osc override bound to it, removes
         it from the manager, and retires the buffer RT-safely. */
     bool deleteUserWavetable (const juce::String& name);
@@ -324,6 +334,30 @@ private:
     int editingOscIndex = -1;
     juce::String userTableNameA;
     juce::String userTableNameB;
+
+    // v1.31.0: the session-embedded copy of each oscillator's user table —
+    // the library .wav bytes, gzip + base64 ("wavgz"), cached at bind time so
+    // getStateInformation (any thread, often frequent) does no file or
+    // compression work. When the table is missing the incoming string is kept
+    // VERBATIM so a save can never drop it. Guarded by userTableBlobLock; the
+    // audio thread never touches any of this.
+    struct EmbeddedUserTable
+    {
+        juce::String encoding;   // "wavgz", or whatever an unreadable session carried
+        juce::String data;       // base64
+        bool missing = false;    // name kept, table unresolved
+    };
+    EmbeddedUserTable embeddedA, embeddedB;
+    juce::CriticalSection userTableBlobLock;
+    std::atomic<int> userTableStateGen { 0 };
+
+    EmbeddedUserTable& embeddedFor (int osc) { return osc == 0 ? embeddedA : embeddedB; }
+    juce::String& userTableNameFor (int osc) { return osc == 0 ? userTableNameA : userTableNameB; }
+    void bindUserTable (int oscIndex, const juce::String& name, const WavetableData* table,
+                        EmbeddedUserTable embedded);
+    void refreshEmbeddedFromLibrary (int oscIndex);
+    void restoreUserTable (int oscIndex, const juce::String& name,
+                           const juce::String& encoding, const juce::String& data);
 
     // CR-02: the publish handshake for wavetable buffers. The message thread
     // fully writes a WavetableData (up to ~21 MB of samples for a 256-frame

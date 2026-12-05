@@ -2,11 +2,12 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.30.6
+- **Version:** 1.31.0
 - **Type:** Synth (Microtonal Wavetable)
 
 ## Lifecycle Timeline
 
+- **2026-12-05 (v1.31.0):** User wavetables travel with the session. Each oscillator's library `.wav` is embedded byte for byte (zlib + base64, `wavgz`, plus the name it belongs to). On restore: a library table with the same bytes, else the bytes are written into the library; if none is embedded, the local table by name; if neither, the table is MISSING. A missing table keeps its name across saves and shows a "Wavetable not found" strip on the oscillator display. On a name clash the embedded copy wins (`Imported 2`). Old name-only sessions load and render as before. New `O-Prism-session-wavetable-check` (child processes, one `CFFIXED_USER_HOME` per simulated machine): all checks pass, and the negative control (embedding off) fails 11.
 - **2026-11-26 (v1.30.6):** RT: alloc-free voice steal. `PrismSynthesiser` (which overrides only `renderVoices`, WR-01) now derives from `Source/PrismStealSynthesiser.h` (WtSynthesiser port) instead of `juce::Synthesiser`, whose `findVoiceToSteal` malloc'd on every steal past 16 voices. New `O-Prism-rt-steal-check`, 25/25: real `processBlock` 0 allocs under steal load (negative control: 96/128/80), synth-level ported 0 vs stock 96/128/80, ported pick == stock 152/152, ported render bit-identical to stock (child processes). pluginval 10 + auval pass. Also fixed the `fx-mod-nan-check` [F] Dist Mix gate. It had been vacuous since 1.30.1 (drive 0 makes wet ≈ dry, and the old pass came from dry/wet combing); it now runs at drive 1.0 and reads 76.6%. Negative control: route amount 0 fails all five [F] routes.
 - **2026-09-30 (v1.30.1):** Distortion stage: the dry path was never delayed (a default `DryWetMixer` has max latency 0), so the dry/wet sum combed by −15.8 dB at 19 kHz at 50 % mix. It is now a 44-sample integer delay plus a 15.5-sample Kaiser half-sample FIR, flat to ±0.004 dB. The mix ≤ 0.001 stage-skip is removed (it caused a time-jump click when the mix was automated through 0); the wet path sleeps internally and holds the mix at 0 through its latency on waking. The FX chain is chunked to the prepared block, so an oversized host block is bit-identical to a matching prepare. Latency is reported as `lround` = 60.
 - **2026-09-25 (v1.30.0):** UI pass (260924-nho Phase C: R4/R5/R7). 38-token `:root`

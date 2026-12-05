@@ -1,10 +1,10 @@
 ---
 plugin: O-Prism
-version: 1.30.6
+version: 1.31.0
 stage: 4
 gsd_phase: verify_complete
 status: plugin_complete
-last_updated: 2026-09-30
+last_updated: 2026-12-05
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

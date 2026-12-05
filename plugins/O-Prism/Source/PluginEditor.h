@@ -83,6 +83,7 @@ private:
     // Timer callback to push active notes to WebView for TrueKeys
     void timerCallback() override;
     std::vector<std::pair<int, double>> lastSentNotes;
+    int lastUserTableGen = processorRef.getUserTableStateGeneration();   // v1.31.0
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OPrismAudioProcessorEditor)
 };

@@ -762,6 +762,40 @@ button, select, input, textarea { font-family: inherit; }
 .osc-canvas-wrap.drag-over .wt-drop-overlay {
     display: flex;
 }
+/* v1.31.0: the session names a user table this machine has neither in its
+   library nor embedded — the oscillator plays its factory table meanwhile.
+   Inside the canvas border (2px), bottom-aligned, over the waveform. The
+   caption is localized; the name is user data and ellipsizes. Paper on
+   --sienna is AA (4.8:1). */
+.wt-missing-notice {
+    display: none;
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    bottom: 2px;
+    z-index: 5;
+    pointer-events: none;
+    flex-direction: column;
+    padding: 2px 6px 3px;
+    background: var(--sienna);
+    color: var(--paper);
+    font-family: var(--font-serif);
+    font-size: 11px;
+    line-height: 1.2;
+    border-radius: 0 0 1px 1px;
+}
+.osc-canvas-wrap.table-missing .wt-missing-notice {
+    display: flex;
+}
+.wt-missing-label {
+    font-weight: bold;
+    white-space: nowrap;
+}
+.wt-missing-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 
 /* ─── WAVETABLE MANAGER MODAL ─── */
 .wt-modal-backdrop {
@@ -1698,6 +1732,7 @@ html[lang="zh-Hans"] .wt-osc-btn            { padding-left: 9.3px; padding-right
             <div class="osc-canvas-wrap" id="canvasWrapA">
                 <canvas id="canvasOscA" class="osc-canvas" width="320" height="180"></canvas>
                 <div class="wt-drop-overlay" data-i18n="label.dropWav">Drop WAV</div>
+                <div class="wt-missing-notice" role="status"><span class="wt-missing-label" data-i18n="label.wavetableNotFound">Wavetable not found</span><span class="wt-missing-name"></span></div>
             </div>
             <div class="osc-params">
                 <div class="dropdown-group">
@@ -1760,6 +1795,7 @@ html[lang="zh-Hans"] .wt-osc-btn            { padding-left: 9.3px; padding-right
             <div class="osc-canvas-wrap" id="canvasWrapB">
                 <canvas id="canvasOscB" class="osc-canvas" width="320" height="180"></canvas>
                 <div class="wt-drop-overlay" data-i18n="label.dropWav">Drop WAV</div>
+                <div class="wt-missing-notice" role="status"><span class="wt-missing-label" data-i18n="label.wavetableNotFound">Wavetable not found</span><span class="wt-missing-name"></span></div>
             </div>
             <div class="osc-params">
                 <div class="dropdown-group">
@@ -4108,6 +4144,8 @@ class WavetableSelector {
         this.userTableNames = [];
         this.isUserActive = false;
         this.currentUserName = '';
+        this.missingName = '';   // v1.31.0: session table not found on this machine
+        this.missingNameEl = this.canvasWrap ? this.canvasWrap.querySelector('.wt-missing-name') : null;
         this.tableState = Juce.getSliderState(oscIndex === 0 ? 'oscATable' : 'oscBTable');
         this.posState = Juce.getSliderState(oscIndex === 0 ? 'oscAPos' : 'oscBPos');
         this.getUserList = Juce.getNativeFunction('getUserWavetableList');
@@ -4125,7 +4163,13 @@ class WavetableSelector {
         this.bindEvents();
         this.setupDragDrop();
         this.wireDisplay();
-        // Sync initial state from C++
+        await this.syncActive();
+    }
+
+    // Read the active table from C++: at open, and (v1.31.0) after a session
+    // restore rebinds it behind the UI — that path must also CLEAR a user
+    // selection the new session does not have.
+    async syncActive() {
         const info = await this.getActiveInfo(this.oscIndex);
         if (info) {
             const parsed = typeof info === 'string' ? JSON.parse(info) : info;
@@ -4133,11 +4177,21 @@ class WavetableSelector {
                 this.isUserActive = true;
                 this.currentUserName = parsed.name;
                 this.syncDropdownToUser(parsed.name);
+                this.setMissing('');
             } else {
+                this.isUserActive = false;
+                this.currentUserName = '';
                 this.selectEl.selectedIndex = parsed.factoryIndex || 0;
+                this.setMissing(parsed.missing || '');
             }
         }
         this.refreshDisplay();
+    }
+
+    setMissing(name) {
+        this.missingName = name || '';
+        if (this.missingNameEl) this.missingNameEl.textContent = this.missingName;
+        if (this.canvasWrap) this.canvasWrap.classList.toggle('table-missing', this.missingName !== '');
     }
 
     async refreshUserList() {
@@ -4201,6 +4255,7 @@ class WavetableSelector {
                     if (parsed.success) {
                         this.isUserActive = true;
                         this.currentUserName = parsed.name;
+                        this.setMissing('');
                         await this.refreshUserList();
                         this.rebuildDropdown();
                         this.syncDropdownToUser(parsed.name);
@@ -4223,16 +4278,20 @@ class WavetableSelector {
                 await this.selectUserWt(this.oscIndex, name);
                 this.isUserActive = true;
                 this.currentUserName = name;
+                this.setMissing('');
                 prevIdx = this.selectEl.selectedIndex;
                 this.refreshDisplay();
                 return;
             }
 
-            // Factory table selected
-            if (this.isUserActive) {
+            // Factory table selected. A missing session table is also an
+            // override to clear: choosing a factory table dismisses it, so the
+            // next save no longer names it (v1.31.0).
+            if (this.isUserActive || this.missingName) {
                 await this.clearUserWt(this.oscIndex);
                 this.isUserActive = false;
                 this.currentUserName = '';
+                this.setMissing('');
             }
             const idx = this.selectEl.selectedIndex;
             this.tableState.sliderDragStarted();
@@ -4275,6 +4334,7 @@ class WavetableSelector {
                     if (parsed.success) {
                         this.isUserActive = true;
                         this.currentUserName = parsed.name;
+                        this.setMissing('');
                         await this.refreshUserList();
                         this.rebuildDropdown();
                         this.syncDropdownToUser(parsed.name);
@@ -4350,6 +4410,15 @@ document.getElementById('wt-modal-backdrop').addEventListener('click', (e) => {
 const wtSelectorA = new WavetableSelector('select-oscATable', 0, 'canvasWrapA', wtDisplayA);
 const wtSelectorB = new WavetableSelector('select-oscBTable', 1, 'canvasWrapB', wtDisplayB);
 window._wtSelectors = [wtSelectorA, wtSelectorB];
+// v1.31.0: pushed by the editor timer after a session restore (user tables
+// rebound, library entries possibly added from the session's embedded copy).
+window.onUserTableStateChanged = async () => {
+    for (const s of window._wtSelectors) {
+        await s.refreshUserList();
+        s.rebuildDropdown();
+        await s.syncActive();
+    }
+};
 
 // ═══════════════════════════════════════════════════════════════════
 // TUNING SYSTEM (Inline O-Lyrica-style implementation)

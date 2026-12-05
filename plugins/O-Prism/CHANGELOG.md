@@ -1,5 +1,50 @@
 # O-Prism Changelog
 
+## [1.31.0] — 2026-12-05
+
+User wavetables now travel with the session. Older sessions load as before.
+
+### Added
+
+- **The session embeds each oscillator's user table.** Next to the existing `oscAUserTable` / `oscBUserTable` names, the `userWavetables` child now carries `osc{A,B}UserTableEncoding` = `wavgz` and `osc{A,B}UserTableData`: the library `.wav` from `~/.ouaricon/wavetables/`, byte for byte, zlib-compressed and base64-encoded with `juce::Base64`.
+  - Why the file bytes and not O-simpleWavetable's int16 FLAC: O-Prism's library files are 32-bit float, and `WavetableImporter` re-analyses on every import. Int16 would be lossy, and the in-memory table would not rebuild the same table. Only the same file bytes do.
+  - Size: a 16-frame table adds about 130 KB to the session. A 256-frame table adds up to about 2.5 MB per oscillator.
+  - The embedded copy is encoded once, when a table is selected or an edit is saved over it. `getStateInformation` does no file or compression work.
+- **Restore order, per oscillator:**
+  1. If the session has an embedded copy, use the library table with the same bytes (the named one first). If there is none, write the bytes into the library and import them the same way `loadFromDisk` does.
+  2. If there is no embedded copy (a pre-1.31.0 session) or it cannot be read, use the local library table by name, as before. The next save embeds it.
+  3. If neither works, the table is missing (below).
+- **The embedded copy wins a name clash.** If the target machine has a different table under the same name (likely with `Imported`, the drag-and-drop default), the session's table is added as `Imported 2` and the oscillator uses it. The local table is not touched. Reopening the session reuses `Imported 2` and does not add `Imported 3`.
+- **Missing-table notice.** If a session names a table that neither the library nor the session can supply, the oscillator plays its factory table, as before. A "Wavetable not found" strip with the table name now shows at the bottom of the oscillator display (en/fr/zh-Hans; fr and zh drafts are unreviewed). The name stays in the session through any number of saves. Embedded data that cannot be read is re-saved unchanged. Choosing a factory table clears the notice and drops the name.
+- After a session restore, the oscillator table menus re-read their state from the plugin, because a restore can add library entries and change bindings. Before this, an open editor kept showing the previous session's selection.
+
+### Fixed
+
+- **A moved project lost its user tables for good.** Root cause: the session stored only the table name. `selectUserWavetable` returned silently when the name was not in the local library, so the name was never set, and the next `getStateInformation` wrote it as empty.
+- **A cleared override no longer keeps a stale embedded copy.** `copyState()` carries the last restored `userWavetables` child, so its properties are now cleared before they are rewritten.
+
+### Compatibility
+
+- No parameter, range or preset change. A session with names only restores exactly as in 1.30.6, and its render is bit-identical to the same session with the table embedded.
+- 1.30.x ignores the new properties and reads only the names. If 1.30.x re-saves such a session, the embedded copy survives, because the older code only sets the name properties on the carried child. Each copy also records the name it belongs to (`osc{A,B}UserTableDataName`). If the user picked a different table in 1.30.x, the names no longer match, so the stale copy is ignored and the table resolves by name, as an old session would.
+
+### Testing
+
+- New `O-Prism-session-wavetable-check` (`tests/session_wavetable_check.cpp`, `-DOUARICON_BUILD_TESTS=ON`): ALL PASS, 37 checks. Each processor runs in its own child process with its own `CFFIXED_USER_HOME`, one temp home per simulated machine. Bit-identity is only valid across fresh processes because of the in-process render drift (NOTES.md). The real library is never touched: the file count was the same before and after.
+  - [A] Save embeds the library `.wav` byte for byte.
+  - [B] Opened on an empty machine, the render is bit-identical, the library gains A's exact bytes, and the re-save carries the same string.
+  - [C] Name clash: the render matches A, the table binds as `Imported 2`, the local file is untouched, and a second open adds no `Imported 3`.
+  - [D] An old-format session renders the same as an embedded one, and its re-save embeds the table.
+  - [E] An old session on an empty machine: the table is missing, the factory render matches a session with no user table, the name survives two save/reopen cycles, a clear drops it, and nothing is written to the library.
+  - [F] Unreadable data is missing on an empty machine and re-saved unchanged. With the table in the library, it falls back to the table by name.
+  - [G] A clear drops the name, data and encoding.
+  - [H] Saving an edit re-embeds the new file.
+  - [I] Embedded data recorded for a different name is neither restored nor re-saved.
+  - [N] The user-table render differs from the factory render, so [B], [C] and [D] cannot pass with both sides playing factory.
+- Negative control: with embedding switched off in `getStateInformation`, 11 checks fail ([A], [B], [C], [F], [H]).
+- UI: `check-ui-labels` ALL CHECKS PASSED, with a new last probe state `osc-table-missing` that measures the notice in all three languages. `check-i18n` has no O-Prism failure (the 5 repo failures are in other plugins). fr and zh lints: 0.
+- Regression: `bend-state-check` (incl. WR-03 user-table clear), `edit-rotation-check` (REG-02), `wavetable-cow-check`, `rt-steal-check`, `lfo-subblock-check`, `dsp-quality-check`, `fx-mod-nan-check` all pass. pluginval strictness 10 SUCCESS, auval SUCCEEDED.
+
 ## [1.30.6] — 2026-11-26
 
 Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.

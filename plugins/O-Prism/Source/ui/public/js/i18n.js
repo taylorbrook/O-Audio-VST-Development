@@ -2339,6 +2339,12 @@ export const LABELS = Object.freeze({
     'label.delete':          { en: { t: 'Delete' },        fr: { t: 'Supprimer',     reviewed: true }, 'zh-Hans': { t: '删除', reviewed: 'bt' } },
     'label.importWav':       { en: { t: 'Import WAV...' }, fr: { t: 'Importer WAV…', reviewed: true }, 'zh-Hans': { t: '导入 WAV…', reviewed: 'bt' } },
     'label.manage':          { en: { t: 'Manage...' },     fr: { t: 'Gérer…',        reviewed: true }, 'zh-Hans': { t: '管理…', reviewed: 'bt' } },
+    // v1.31.0: over the oscillator canvas when a session's user table is in
+    // neither this machine's library nor the session. The table name follows
+    // on its own line as user data (not localized). "table" alone is the
+    // established fr term for a wavetable on this page (label.noUserWavetables).
+    'label.wavetableNotFound': { en: { t: 'Wavetable not found' },
+                               fr: { t: 'Table introuvable', reviewed: false }, 'zh-Hans': { t: '找不到波表', reviewed: 'mt' } },
     'label.noUserWavetables': { en: { t: 'No user wavetables imported yet.' },
                                fr: { t: 'Aucune table utilisateur importée pour l’instant.', reviewed: true }, 'zh-Hans': { t: '尚未导入任何用户波表。', reviewed: 'bt' } },
     'aria.wavetableName':    { en: { t: 'Wavetable name...' }, fr: { t: 'Nom de la table…', reviewed: true }, 'zh-Hans': { t: '波表名称…', reviewed: 'bt' } },

@@ -75,6 +75,59 @@ namespace
 /** "major.minor.patch" -> (major << 16) | (minor << 8) | patch; anything
     unparseable (empty, "1.0.0" from the pre-1.25.0 preset writer) sorts as
     older than every real release. Same packing as JucePlugin_VersionCode. */
+// v1.31.0: a user table travels inside the session as the library .wav it
+// was loaded from, byte for byte: zlib-compressed, then standard base64.
+// NOT the in-memory table — WavetableImporter re-analyses on every import, so
+// only the same file bytes rebuild the same table — and NOT int16: the
+// library files are 32-bit float.
+namespace UserTableBlob
+{
+    constexpr const char* kEncoding = "wavgz";
+    // A 256-frame table is 2 MiB of float samples plus a header. The cap only
+    // stops a hostile or broken session from inflating without bound.
+    constexpr size_t kMaxWavBytes = 8u * 1024u * 1024u;
+
+    juce::String encode (const juce::MemoryBlock& wav)
+    {
+        juce::MemoryOutputStream z;
+        {
+            juce::GZIPCompressorOutputStream gz (z);
+            gz.write (wav.getData(), wav.getSize());
+        }   // flushes on destruction
+        return juce::Base64::toBase64 (z.getData(), z.getDataSize());
+    }
+
+    bool decode (const juce::String& base64, juce::MemoryBlock& wav)
+    {
+        wav.reset();
+        if (base64.getNumBytesAsUTF8() > kMaxWavBytes * 2)
+            return false;
+
+        juce::MemoryOutputStream z;
+        if (! juce::Base64::convertFromBase64 (z, base64) || z.getDataSize() == 0)
+            return false;
+
+        juce::MemoryInputStream zin (z.getData(), z.getDataSize(), false);
+        juce::GZIPDecompressorInputStream gz (zin);
+        juce::MemoryOutputStream out;
+        char chunk[16384];
+        for (;;)
+        {
+            const int n = gz.read (chunk, (int) sizeof (chunk));
+            if (n <= 0)
+                break;
+            out.write (chunk, (size_t) n);
+            if (out.getDataSize() > kMaxWavBytes)
+                return false;
+        }
+        if (out.getDataSize() < 44)   // not even a WAV header
+            return false;
+
+        wav = out.getMemoryBlock();
+        return true;
+    }
+}
+
 static int versionCode (const juce::String& version)
 {
     auto parts = juce::StringArray::fromTokens (version, ".", "");
@@ -1227,30 +1280,108 @@ void OPrismAudioProcessor::selectUserWavetable (int oscIndex, const juce::String
     if (table == nullptr)
         return;
 
-    if (oscIndex == 0)
-    {
-        userTableNameA = name;
-        userTablePtrA.store (table, std::memory_order_release);
-    }
-    else
-    {
-        userTableNameB = name;
-        userTablePtrB.store (table, std::memory_order_release);
-    }
+    bindUserTable (oscIndex, name, table, {});
+    refreshEmbeddedFromLibrary (oscIndex);
 }
 
 void OPrismAudioProcessor::clearUserWavetableOverride (int oscIndex)
 {
-    if (oscIndex == 0)
+    bindUserTable (oscIndex, {}, nullptr, {});
+}
+
+// One writer for name + pointer + embedded copy. `table` may be nullptr with
+// a non-empty name only for a missing table (embedded.missing).
+void OPrismAudioProcessor::bindUserTable (int oscIndex, const juce::String& name,
+                                          const WavetableData* table, EmbeddedUserTable embedded)
+{
+    const juce::ScopedLock sl (userTableBlobLock);
+    userTableNameFor (oscIndex) = name;
+    embeddedFor (oscIndex) = std::move (embedded);
+    (oscIndex == 0 ? userTablePtrA : userTablePtrB).store (table, std::memory_order_release);
+}
+
+// Re-read the bound table's library .wav into the embedded copy (select, and
+// after the editor rewrites the file). An unreadable file leaves no embedded
+// copy: the session then still names the table, as before v1.31.0.
+void OPrismAudioProcessor::refreshEmbeddedFromLibrary (int oscIndex)
+{
+    juce::String name;
     {
-        userTableNameA = {};
-        userTablePtrA.store (nullptr, std::memory_order_release);
+        const juce::ScopedLock sl (userTableBlobLock);
+        if (embeddedFor (oscIndex).missing)
+            return;
+        name = userTableNameFor (oscIndex);
     }
-    else
+    if (name.isEmpty())
+        return;
+
+    EmbeddedUserTable fresh;
+    juce::MemoryBlock wav;
+    if (userWavetableManager.readLibraryBytes (name, wav) && wav.getSize() <= UserTableBlob::kMaxWavBytes)
     {
-        userTableNameB = {};
-        userTablePtrB.store (nullptr, std::memory_order_release);
+        fresh.encoding = UserTableBlob::kEncoding;
+        fresh.data = UserTableBlob::encode (wav);
     }
+
+    const juce::ScopedLock sl (userTableBlobLock);
+    if (userTableNameFor (oscIndex) == name)   // still bound to the same table
+        embeddedFor (oscIndex) = std::move (fresh);
+}
+
+// Session restore for one oscillator (v1.31.0):
+//   1. embedded copy readable -> a library table with the SAME bytes (the
+//      named one first), else write the bytes into the library under a
+//      unique name. The embedded copy wins over a same-named local table
+//      with different bytes: the session plays what it was saved with.
+//   2. no embedded copy (pre-1.31.0 session) or unreadable -> local by name,
+//      as before; the next save embeds it.
+//   3. neither -> MISSING: the name (and any unreadable data, verbatim) is
+//      kept so the next save carries it on, the factory table plays, and the
+//      UI shows a notice.
+void OPrismAudioProcessor::restoreUserTable (int oscIndex, const juce::String& name,
+                                             const juce::String& encoding, const juce::String& data)
+{
+    if (name.isEmpty())
+        return;
+
+    juce::MemoryBlock wav;
+    const bool embeddedOk = encoding == UserTableBlob::kEncoding && data.isNotEmpty()
+                            && UserTableBlob::decode (data, wav);
+
+    if (embeddedOk)
+    {
+        auto resolved = userWavetableManager.findEntryWithBytes (wav, name);
+        if (resolved.isEmpty())
+            resolved = userWavetableManager.insertFromWavBytes (name, wav);
+
+        if (auto* table = userWavetableManager.getTable (resolved))
+        {
+            // The incoming string verbatim: save-after-load is byte-identical.
+            bindUserTable (oscIndex, resolved, table, { encoding, data, false });
+            return;
+        }
+
+        // Valid copy that could not be installed (library not writable):
+        // never fall back to a same-named local table with other bytes.
+        bindUserTable (oscIndex, name, nullptr, { encoding, data, true });
+        return;
+    }
+
+    if (auto* table = userWavetableManager.getTable (name))
+    {
+        bindUserTable (oscIndex, name, table, {});
+        refreshEmbeddedFromLibrary (oscIndex);
+        return;
+    }
+
+    bindUserTable (oscIndex, name, nullptr, { encoding, data, true });
+}
+
+juce::String OPrismAudioProcessor::getMissingUserTableName (int oscIndex) const
+{
+    const juce::ScopedLock sl (userTableBlobLock);
+    const auto& e = oscIndex == 0 ? embeddedA : embeddedB;
+    return e.missing ? (oscIndex == 0 ? userTableNameA : userTableNameB) : juce::String();
 }
 
 const WavetableData* OPrismAudioProcessor::getActiveOscTable (int oscIndex) const
@@ -1365,8 +1496,14 @@ void OPrismAudioProcessor::stopEditing (int oscIndex)
     if (editingOscIndex != oscIndex)
         return;
 
-    // Revert oscillator to its original source
-    if (oscIndex == 0)
+    // Revert oscillator to its original source. A MISSING table stays
+    // unresolved: a library table that has since taken its name is a
+    // different table (v1.31.0).
+    if (getMissingUserTableName (oscIndex).isNotEmpty())
+    {
+        (oscIndex == 0 ? userTablePtrA : userTablePtrB).store (nullptr, std::memory_order_release);
+    }
+    else if (oscIndex == 0)
     {
         if (userTableNameA.isNotEmpty())
         {
@@ -1426,15 +1563,21 @@ bool OPrismAudioProcessor::saveEditedWavetable (const juce::String& name)
     // working-table preview — stopEditing re-resolves it by name later.
     for (int osc = 0; osc < 2; ++osc)
     {
+        const auto& boundName = (osc == 0) ? userTableNameA : userTableNameB;
+        if (boundName.isEmpty() || getMissingUserTableName (osc).isNotEmpty())
+            continue;
+
+        // v1.31.0: the library .wav behind this name may have just been
+        // rewritten — re-embed, the editing osc included (its binding is by
+        // name even while it previews the working table).
+        if (boundName == name)
+            refreshEmbeddedFromLibrary (osc);
+
         if (osc == editingOscIndex)
             continue;
 
-        const auto& boundName = (osc == 0) ? userTableNameA : userTableNameB;
-        if (boundName.isNotEmpty())
-        {
-            auto* fresh = userWavetableManager.getTable (boundName);
-            (osc == 0 ? userTablePtrA : userTablePtrB).store (fresh, std::memory_order_release);
-        }
+        auto* fresh = userWavetableManager.getTable (boundName);
+        (osc == 0 ? userTablePtrA : userTablePtrB).store (fresh, std::memory_order_release);
     }
 
     retireTable (std::move (replaced));
@@ -1460,10 +1603,34 @@ void OPrismAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("uiLanguage",
                        languageCode (uiLanguage.load (std::memory_order_acquire)), nullptr);
 
-    // Save user wavetable selections
+    // Save user wavetable selections. copyState() carries the child of the
+    // LAST restored session, so start from no properties: a table cleared
+    // since then must not keep its old embedded copy (v1.31.0).
     auto userWtState = state.getOrCreateChildWithName ("userWavetables", nullptr);
-    userWtState.setProperty ("oscAUserTable", userTableNameA, nullptr);
-    userWtState.setProperty ("oscBUserTable", userTableNameB, nullptr);
+    userWtState.removeAllProperties (nullptr);
+    {
+        const juce::ScopedLock sl (userTableBlobLock);
+        userWtState.setProperty ("oscAUserTable", userTableNameA, nullptr);
+        userWtState.setProperty ("oscBUserTable", userTableNameB, nullptr);
+
+        // v1.31.0: the table itself, so the session survives a move to a
+        // machine without it. Absent when there is nothing to embed; older
+        // builds ignore these properties and read only the names.
+        const std::pair<const char*, const EmbeddedUserTable*> slots[] = { { "oscA", &embeddedA }, { "oscB", &embeddedB } };
+        for (const auto& [prefix, e] : slots)
+        {
+            if (e->data.isEmpty())
+                continue;
+            userWtState.setProperty (juce::String (prefix) + "UserTableEncoding", e->encoding, nullptr);
+            userWtState.setProperty (juce::String (prefix) + "UserTableData", e->data, nullptr);
+            // The name this copy belongs to. A 1.30.x build re-saving this
+            // session carries the data along but rewrites only the name; if
+            // the user picked another table there, the names no longer agree
+            // and the stale copy is ignored on restore.
+            userWtState.setProperty (juce::String (prefix) + "UserTableDataName",
+                                     e == &embeddedA ? userTableNameA : userTableNameB, nullptr);
+        }
+    }
 
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
@@ -1541,14 +1708,26 @@ void OPrismAudioProcessor::setStateInformation (const void* data, int sizeInByte
         auto userWtState = state.getChildWithName ("userWavetables");
         if (userWtState.isValid())
         {
-            juce::String nameA = userWtState.getProperty ("oscAUserTable", "").toString();
-            juce::String nameB = userWtState.getProperty ("oscBUserTable", "").toString();
+            // v1.31.0: embedded copy first, then the local library by name,
+            // else keep the name as MISSING (restoreUserTable). A pre-1.31.0
+            // session has names only and resolves exactly as before.
+            for (int osc = 0; osc < 2; ++osc)
+            {
+                const juce::String prefix = osc == 0 ? "oscA" : "oscB";
+                const auto name = userWtState.getProperty (prefix + "UserTable", "").toString();
 
-            if (nameA.isNotEmpty())
-                selectUserWavetable (0, nameA);
-            if (nameB.isNotEmpty())
-                selectUserWavetable (1, nameB);
+                // Embedded data saved for a DIFFERENT name is stale (a 1.30.x
+                // re-save after choosing another table): drop it and resolve
+                // by name, as an old session would.
+                const bool dataIsForName = userWtState.getProperty (prefix + "UserTableDataName", "").toString() == name;
+                restoreUserTable (osc, name,
+                                  dataIsForName ? userWtState.getProperty (prefix + "UserTableEncoding", "").toString() : juce::String(),
+                                  dataIsForName ? userWtState.getProperty (prefix + "UserTableData", "").toString() : juce::String());
+            }
         }
+
+        // The UI caches the selection and the library list; tell it.
+        userTableStateGen.fetch_add (1, std::memory_order_acq_rel);
     }
 }
 

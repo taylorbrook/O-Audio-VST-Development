@@ -9,7 +9,7 @@ juce_add_plugin(O-Prism
     PLUGIN_CODE OuPr
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Prism${OUARICON_DEV_SUFFIX}"
-    VERSION 1.30.6
+    VERSION 1.31.0
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -248,5 +248,18 @@ if(OUARICON_BUILD_TESTS)
     if(APPLE)
         ouaricon_add_processor_console(O-Prism ${CMAKE_CURRENT_SOURCE_DIR}/Source
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/rt_steal_check.cpp rt-steal-check)
+
+    # v1.31.0 — session-embedded user wavetable gate. A session now carries the
+    # library .wav of each oscillator's user table (zlib + base64, "wavgz").
+    # Every processor runs in a child process under its own CFFIXED_USER_HOME
+    # (one temp home per simulated machine; renders drift in-process by
+    # instance order): move to an empty machine renders bit-identically, a
+    # same-named different table loses to the embedded copy, old name-only
+    # sessions load as before, an unresolvable table stays named and flagged
+    # MISSING across saves.
+    #     ninja O-Prism-session-wavetable-check && ./build/plugins/O-Prism/O-Prism-session-wavetable-check_artefacts/Release/O-Prism-session-wavetable-check
+    # Exit code = number of failed checks.
+    ouaricon_add_processor_console(O-Prism ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/session_wavetable_check.cpp session-wavetable-check)
     endif()
 endif()
