@@ -504,6 +504,23 @@ private:
     juce::MemoryBlock userSourceBytes;
     juce::String      userSourceBytesIdentity;   // which user identity the bytes belong to
 
+    // v2.0.3: fingerprint (byte size + FNV-1a 64 hash, SampleLibrary::hashOf) of
+    // the FILE a path identity (picker / library) was read from, taken when the
+    // file is read. Saved with the session so a restore only re-reads the path
+    // when the same bytes are still there — a different file at that path (other
+    // computer, replaced file) yields to the embedded copy. sourceFileHashIdentity
+    // names the identity it belongs to; empty = no fingerprint (a pre-2.0.3
+    // session), which keeps the old path-first restore. Guarded by sourceStateLock.
+    juce::int64  sourceFileSize = 0;
+    juce::String sourceFileHash;
+    juce::String sourceFileHashIdentity;
+
+    // v2.0.3: read the picker/library file at a path identity and publish it —
+    // only when its size + hash match the saved fingerprint (or there is none).
+    // False for non-path identities, a missing file, a fingerprint mismatch, or a
+    // decode failure. OFF the audio thread.
+    bool loadSourceFromSavedPath (const juce::String& identity, double engineRate);
+
     // v1.5.6: name of a user source a restore could not realise (see
     // takeRestoreFailedName). Guarded by sourceStateLock.
     juce::String restoreFailedName;
@@ -661,6 +678,10 @@ private:
     // v1.5.6 — base64 (standard alphabet) of userSourceBytes, present only while
     // a user source is loaded. Absent in older sessions.
     static constexpr const char* kSourceDataProp = "data";
+    // v2.0.3 — fingerprint of the file behind a path identity (see
+    // sourceFileHash). Absent in older sessions and for dropped / built-in sources.
+    static constexpr const char* kSourceSizeProp = "fileSize";
+    static constexpr const char* kSourceHashProp = "fileHash";
     // v1.3.0 — a ROOT property, not a child of the SOURCE node: the interface
     // language has nothing to do with which sound is loaded.
     static constexpr const char* kUiLanguageProp = "uiLanguage";

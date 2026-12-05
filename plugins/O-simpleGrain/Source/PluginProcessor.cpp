@@ -445,21 +445,11 @@ void OSimpleGrainAudioProcessor::prepareToPlay (double sampleRate, int samplesPe
             }
         }
 
-        // No retained copy: a picker file can still be re-read from its path.
-        // The isAbsolutePath guard keeps juce::File away from a non-path string
-        // (jasserts in debug hosts).
-        if (! loadedUserFile && ! identity.startsWith ("dropped:")
-            && juce::File::isAbsolutePath (identity))
-        {
-            const juce::File f (identity);
-            if (f.existsAsFile())
-            {
-                juce::MemoryBlock mb;
-                if (f.loadFileAsData (mb)
-                    && decodeAndPublish (mb.getData(), mb.getSize(), sampleRate, identity))
-                    loadedUserFile = true;
-            }
-        }
+        // No retained copy: a picker file can still be re-read from its path —
+        // v2.0.3: only if it is still the same file (size + hash), else the live
+        // buffer below is kept rather than a different sound swapped in.
+        if (! loadedUserFile)
+            loadedUserFile = loadSourceFromSavedPath (identity, sampleRate);
 
         if (! loadedUserFile)
         {
@@ -660,6 +650,45 @@ juce::String OSimpleGrainAudioProcessor::takeRestoreFailedName()
     return name;
 }
 
+bool OSimpleGrainAudioProcessor::loadSourceFromSavedPath (const juce::String& identity,
+                                                          double engineRate)
+{
+    // The isAbsolutePath guard keeps juce::File() away from a non-path string
+    // ("dropped:<name>"), which jasserts in debug hosts (CR-01).
+    if (identity.startsWith ("dropped:") || identity.startsWith ("embedded:")
+        || ! juce::File::isAbsolutePath (identity))
+        return false;
+
+    const juce::File f (identity);
+    if (! f.existsAsFile())
+        return false;
+
+    juce::int64  wantSize = 0;
+    juce::String wantHash;
+    {
+        const juce::ScopedLock sl (sourceStateLock);
+        if (sourceFileHashIdentity == identity)
+        {
+            wantSize = sourceFileSize;
+            wantHash = sourceFileHash;
+        }
+    }
+
+    // Size first: a different-size file is rejected without reading it.
+    if (wantHash.isNotEmpty() && f.getSize() != wantSize)
+        return false;
+
+    juce::MemoryBlock mb;
+    if (! f.loadFileAsData (mb))
+        return false;
+    if (wantHash.isNotEmpty()
+        && ((juce::int64) mb.getSize() != wantSize
+            || SampleLibrary::hashOf (mb.getData(), mb.getSize()) != wantHash))
+        return false;
+
+    return decodeAndPublish (mb.getData(), mb.getSize(), engineRate, identity);
+}
+
 void OSimpleGrainAudioProcessor::fallBackToDefaultSource (const juce::String& lostIdentity,
                                                           double engineRate)
 {
@@ -736,6 +765,16 @@ bool OSimpleGrainAudioProcessor::decodeAndPublish (const void* data, size_t numB
             sessionCopy.append (data, numBytes);          // encoder refused: keep the raw file
     }
 
+    // v2.0.3: these bytes ARE the file behind a path identity (picker, library,
+    // or a restore re-reading the path) — fingerprint them, so a later restore
+    // can tell whether the file at that path is still this sound. Not when the
+    // retained copy is being re-decoded (needsCopy false): the fingerprint of the
+    // ORIGINAL file stays, so a re-saved session keeps preferring its copy.
+    const bool fromPathFile = needsCopy && ! identity.startsWith ("dropped:")
+                              && juce::File::isAbsolutePath (identity);
+    const juce::String fileHash = fromPathFile ? SampleLibrary::hashOf (data, numBytes)
+                                               : juce::String();
+
     {
         const juce::ScopedLock sl (sourceStateLock);
         publishSource (std::move (resampled));
@@ -761,12 +800,21 @@ bool OSimpleGrainAudioProcessor::decodeAndPublish (const void* data, size_t numB
                     userSourceBytes.reset();
                     userSourceBytesIdentity.clear();
                 }
+
+                // v2.0.3: a fresh file read — its fingerprint (path identity) or
+                // none (a drop: no path to re-read, so nothing to check).
+                sourceFileSize         = fromPathFile ? (juce::int64) numBytes : 0;
+                sourceFileHash         = fileHash;
+                sourceFileHashIdentity = fromPathFile ? identity : juce::String();
             }
         }
         else
         {
             userSourceBytes.reset();
             userSourceBytesIdentity.clear();
+            sourceFileSize = 0;
+            sourceFileHash.clear();
+            sourceFileHashIdentity.clear();
         }
     }
 
@@ -1865,11 +1913,18 @@ void OSimpleGrainAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
     // back. Copy under the lock, base64 outside it.
     juce::String identity;
     juce::MemoryBlock sourceCopy;
+    juce::String fileHash;
+    juce::int64  fileSize = 0;
     {
         const juce::ScopedLock sl (sourceStateLock);
         identity = currentSourceIdentity;
         if (! identity.startsWith ("embedded:") && userSourceBytesIdentity == identity)
             sourceCopy = userSourceBytes;
+        if (sourceFileHashIdentity == identity && sourceFileHash.isNotEmpty())
+        {
+            fileHash = sourceFileHash;
+            fileSize = sourceFileSize;
+        }
     }
 
     auto sourceChild = state.getOrCreateChildWithName (
@@ -1881,6 +1936,17 @@ void OSimpleGrainAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
                                  nullptr);   // standard alphabet, never MemoryBlock::toBase64Encoding
     else
         sourceChild.removeProperty (juce::Identifier (kSourceDataProp), nullptr);
+    // v2.0.3: the path file's fingerprint (see loadSourceFromSavedPath).
+    if (fileHash.isNotEmpty())
+    {
+        sourceChild.setProperty (juce::Identifier (kSourceSizeProp), juce::String (fileSize), nullptr);
+        sourceChild.setProperty (juce::Identifier (kSourceHashProp), fileHash, nullptr);
+    }
+    else
+    {
+        sourceChild.removeProperty (juce::Identifier (kSourceSizeProp), nullptr);
+        sourceChild.removeProperty (juce::Identifier (kSourceHashProp), nullptr);
+    }
 
     // v1.3.0: the interface LANGUAGE rides the same tree as a plain property on
     // the ROOT, not a parameter and not a child of the source node — it has
@@ -1935,6 +2001,19 @@ void OSimpleGrainAudioProcessor::setStateInformation (const void* data, int size
         // (where the restore ladder below and prepareToPlay look), then stripped
         // from the tree so apvts.state doesn't hold a second multi-MB string —
         // getStateInformation re-embeds from userSourceBytes.
+        // v2.0.3: the saved file's fingerprint. Absent (pre-2.0.3 session, or a
+        // non-path source) -> cleared, which keeps the old path-first restore.
+        // Both props read as STRINGS (XML round-trip); size via getLargeIntValue.
+        {
+            const juce::String hash = sourceChild.getProperty (juce::Identifier (kSourceHashProp)).toString();
+            const juce::int64  size = sourceChild.getProperty (juce::Identifier (kSourceSizeProp)).toString().getLargeIntValue();
+            const juce::ScopedLock sl (sourceStateLock);
+            const bool have = hash.isNotEmpty() && size > 0;
+            sourceFileSize         = have ? size : 0;
+            sourceFileHash         = have ? hash : juce::String();
+            sourceFileHashIdentity = have ? identity : juce::String();
+        }
+
         const juce::String b64 = sourceChild.getProperty (juce::Identifier (kSourceDataProp)).toString();
         sourceChild.removeProperty (juce::Identifier (kSourceDataProp), nullptr);
         if (b64.isNotEmpty() && ! identity.startsWith ("embedded:"))
@@ -2023,20 +2102,12 @@ void OSimpleGrainAudioProcessor::setStateInformation (const void* data, int size
         }
         else
         {
-            bool ok = false;
-            // Picker file: its path first, so a session follows the file on disk.
-            // The isAbsolutePath guard keeps juce::File() away from a non-path
-            // string ("dropped:<name>"), which jasserts in debug hosts (CR-01).
-            if (! identity.startsWith ("dropped:") && juce::File::isAbsolutePath (identity))
-            {
-                const juce::File f (identity);
-                if (f.existsAsFile())
-                {
-                    juce::MemoryBlock mb;
-                    ok = f.loadFileAsData (mb)
-                       && decodeAndPublish (mb.getData(), mb.getSize(), engineRate, identity);
-                }
-            }
+            // Picker / library file: its path first, so a session follows the
+            // file on disk — v2.0.3: only while it is the SAME file (size + hash
+            // saved with the session). A different file at that path (another
+            // computer, a replaced file) is skipped and the embedded copy plays.
+            // Pre-2.0.3 sessions carry no fingerprint and keep path-first.
+            bool ok = loadSourceFromSavedPath (identity, engineRate);
             if (! ok)
             {
                 // The retained copy: embedded in the session (v1.5.6), or still in

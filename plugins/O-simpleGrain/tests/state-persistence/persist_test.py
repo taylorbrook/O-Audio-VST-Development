@@ -1,5 +1,6 @@
 """O-simpleGrain v1.5.6 source-persistence round trip, against the INSTALLED VST3.
 (v2.0.0: case 8 round-trips the 7 Pulsar parameters at non-default values.)
+(v2.0.3: cases 5c-5g — the picker path is used only while its size + hash match.)
 
 Each case builds a session by editing the plugin's own state XML, loads it into a
 FRESH instance (= a project reopened after a DAW restart), plays a note, and
@@ -175,10 +176,56 @@ p = fresh(); p.raw_state = saved; y = render(p)
 ok, info = is_tone(y, 330); check(ok, f"case 5b: picker file deleted -> embedded copy restores ({info})")
 check(source_attrs(p.raw_state).get("identity") == path, "case 5b: identity keeps the original path")
 
-# 5c. Path wins over copy when the file exists (file content changed to 550 Hz).
+# v2.0.3: the plugin's saved picker session carries the file's fingerprint.
+a5 = source_attrs(saved)
+check(a5.get("fileSize") == str(len(sine_wav(330))) and len(a5.get("fileHash", "")) == 16,
+      f"case 5a: saved session carries the file fingerprint (size {a5.get('fileSize')}, hash {a5.get('fileHash')})")
+
+# 5c (GATE, v2.0.3). A DIFFERENT file swapped in at the same path (550 Hz, same byte
+# size as the 330 Hz original, so only the hash tells them apart) -> the embedded copy
+# plays, not the file. Before 2.0.3 the file won.
 open(path, "wb").write(sine_wav(550))
+check(os.path.getsize(path) == int(a5.get("fileSize", -1)), "case 5c: swapped file has the SAME size (hash decides)")
 p = fresh(); p.raw_state = saved; y = render(p)
-ok, info = is_tone(y, 550); check(ok, f"case 5c: existing picker file takes precedence over the copy ({info})")
+ok, info = is_tone(y, 330); check(ok, f"case 5c GATE: swapped file at the same path -> embedded copy plays ({info})")
+ok, info = is_tone(y, 550); check(not ok, f"case 5c GATE: the swapped-in file does not play ({info})")
+a = source_attrs(p.raw_state)
+check(a.get("identity") == path and a.get("fileHash") == a5.get("fileHash"),
+      f"case 5c: re-saved state keeps the path and the ORIGINAL fingerprint ({a.get('fileHash')})")
+# 5c2. Second generation of that re-saved state still prefers its copy.
+p2 = fresh(); p2.raw_state = p.raw_state
+ok, info = is_tone(render(p2), 330); check(ok, f"case 5c2: generation 2 still plays the embedded copy ({info})")
+
+# 5d. Different-size file at the path -> copy (rejected on size, unread).
+open(path, "wb").write(sine_wav(550, secs=3.0))
+p = fresh(); p.raw_state = saved
+ok, info = is_tone(render(p), 330); check(ok, f"case 5d: different-size file at the path -> embedded copy ({info})")
+
+# 5e. Same file back at the path -> the path is used (hash matches) and the session follows it.
+open(path, "wb").write(sine_wav(330))
+p = fresh(); p.raw_state = saved
+ok, info = is_tone(render(p), 330); check(ok, f"case 5e: unchanged file at the path restores ({info})")
+check(source_attrs(p.raw_state).get("fileHash") == a5.get("fileHash"), "case 5e: fingerprint unchanged")
+
+# 5f. Pre-2.0.3 session (no fingerprint, with copy): today's path-first behaviour is kept.
+open(path, "wb").write(sine_wav(550))
+_, xs, _ = split_state(saved)
+legacy = join_state(pre, re.sub(r' (fileSize|fileHash)="[^"]*"', "", xs), post)
+check("fileHash" not in source_attrs(legacy), "case 5f: legacy session has no fingerprint")
+p = fresh(); p.raw_state = legacy; y = render(p)
+ok, info = is_tone(y, 550); check(ok, f"case 5f: legacy session -> existing picker file takes precedence over the copy ({info})")
+hf = source_attrs(p.raw_state).get("fileHash", "")
+check(len(hf) == 16 and hf != a5.get("fileHash"),
+      f"case 5f: re-saved legacy session gains the fingerprint of the file it read ({hf})")
+
+# 5g. Fingerprint present, NO embedded copy, mismatched file -> fallback to Fire (with
+# the editor notice), never the different file.
+xg = re.sub(r' data="[^"]*"', "", xs)
+p = fresh(); p.raw_state = join_state(pre, xg, post); y = render(p)
+ok, info = is_tone(y, 550); check(not ok, f"case 5g: mismatched file without a copy is not played ({info})")
+check(source_attrs(p.raw_state).get("identity") == "embedded:fire",
+      f"case 5g: falls back to embedded:fire ({source_attrs(p.raw_state).get('identity')})")
+os.remove(path)
 
 # 6. Back to a built-in: state carries no data.
 st = join_state(pre, set_source(xml0, "embedded:water"), post)

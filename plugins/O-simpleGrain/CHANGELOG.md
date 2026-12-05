@@ -3,6 +3,18 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.3] — 2026-12-05
+
+### Fixed
+
+- **A different file at a saved sound's path no longer replaces the sound saved in the session.** When a project was reopened, a picker or library sound was always read from its path first, and the copy stored in the session was used only if that file was missing. If you opened the project on another computer, or had replaced the file, whatever file now sat at that path played instead, with no warning. The session now also stores the file's size and a content hash (FNV-1a 64, the same hash the sample library uses), written next to the source identity as `fileSize` and `fileHash`. On restore the path is used only while the file there has that size and hash. Otherwise the copy stored in the session plays. If a session has no stored copy, the plugin falls back to Fire and shows the usual "could not restore" notice. `prepareToPlay` uses the same check when it re-reads a path. A re-saved session keeps the original fingerprint, so the original sound keeps playing in later saves.
+- Sessions saved before 2.0.3 have no fingerprint and restore as before, path first. After one save they gain the fingerprint of the file that was read.
+
+### Validation
+
+- `tests/state-persistence/persist_test.py` cases 5a–5g. Gate 5c: save a picker session, put a different file at the same path (550 Hz, the **same byte size** as the 330 Hz original, so only the hash can tell them apart), and restore in a fresh instance. The embedded 330 Hz sound plays and the 550 Hz file does not. It still plays on a second save. Also covered: a file of a different size is rejected on size alone, the unchanged file is read from the path, a pre-2.0.3 session still reads the path first, and a fingerprinted session with no stored copy falls back to Fire instead of playing the other file. Full suite: 0 FAIL against the installed VST3. In 2.0.2 the same 5c assertion, inverted, passed: the swapped file won.
+- render-harness: Pulsar ALL PASS. Core has the same 2 failures as before (`window-rect-clicks`, `tukey-between-rect-hann`, ratio 1.01), with the same figures as in 2.0.2. pluginval strictness 10 SUCCESS, auval SUCCEEDED.
+
 ## [2.0.2] — 2026-11-26
 
 ### Fixed
