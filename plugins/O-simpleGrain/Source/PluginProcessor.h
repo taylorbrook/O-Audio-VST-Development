@@ -301,6 +301,17 @@ public:
     juce::var  stepUserPreset   (int direction);               // { ok, name, missing }
     bool       deleteUserPreset (const juce::String& name);
 
+    // v2.1.0 — sharing a preset WITH its sound (opt-in; ordinary saves stay
+    // reference-only). An exported file is an ordinary preset whose
+    // customState.sample also carries "data": the library file's bytes, standard
+    // base64. Loading or importing such a file first adds those bytes to the
+    // library (de-duplicated by content, only when they match the stored size +
+    // hash), then resolves the reference as usual. Adding to the library never
+    // changes the sound, so it happens even under Sample Lock; the Lock still
+    // keeps the sound itself. Message thread only (file I/O).
+    juce::var  exportPresetWithSample (const juce::File& target);   // { ok, file, embedded, error }
+    juce::var  importPresetFile       (const juce::File& source);   // { ok, name, missing, imported, rejected, error }
+
     juce::var  getLibraryInfo();                         // { entries: [...], current }
     bool       loadLibrarySample   (const juce::String& entryName);
     bool       removeLibrarySample (const juce::String& entryName);
@@ -438,6 +449,10 @@ private:
     juce::String addCurrentSourceToLibrary();          // copy the live user source in; entry name or ""
     juce::var    captureSampleReference();             // preset customState
     void         applySampleReference (const juce::var& customState);
+    // v2.1.0: add a preset's embedded "data" to the library. Returns the entry
+    // name, or "" (no data, or bytes that do not match size + hash: *rejected).
+    juce::String importEmbeddedSample (const juce::DynamicObject& sample, bool* rejected = nullptr);
+    static constexpr size_t kMaxEmbeddedSampleBytes = 64u * 1024u * 1024u;
     juce::String presetSampleMissing;                  // set by applySampleReference (message thread)
 
     static juce::File defaultLibraryFolder();

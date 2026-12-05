@@ -3,6 +3,38 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.1.0] — 2026-12-05
+
+### Added
+
+- **Share a preset with its sound.** A user preset stores only a reference to its library sample (name, hash and size), so a preset sent to another computer reported the sample as missing. The new **⋯** button at the end of the preset row opens a small menu with two actions:
+  - **Export with sample…** writes the current preset to a file you choose, with the library sample embedded as `customState.sample.data` (base64 of the library's FLAC or float-WAV copy, ≤ 10 s). The `hash` and `size` are taken from the embedded bytes. Your Presets folder and the current preset name are not changed. A built-in sound exports as a plain reference.
+  - **Import preset…** reads an O-simpleGrain preset file. When the embedded bytes match the stored size and hash, they are added to the sample library, de-duplicated by content: importing the same file again adds nothing, and a different sound with the same name gets " 2". The copy kept in `Presets/User/` is **reference-only** (no audio), and that copy is loaded. Re-importing the same file reuses its copy. A different preset with the same name gets " 2". Damaged data is not added and the sample is reported missing. A file from another plugin is refused.
+- An embedded preset placed in `Presets/User/` by hand also imports its sample when you load it from the list. The file is left as it is.
+- English, French and Simplified Chinese strings and hover help for the menu and its notices.
+
+### Unchanged
+
+- Ordinary **Save** still writes a reference only (about 800 bytes), so the Presets folder stays small.
+- **Sample Lock** still keeps a preset load from changing the sound. The embedded sample is still added to the library, because that never changes what plays.
+- Presets without `data` (every preset before 2.1.0) load through the same path as before. Older versions ignore `data` in an exported file and report the sample missing, as they do today.
+
+### Validation
+
+- `tests/preset-library-gate` section G, 20 checks, in a throwaway `CFFIXED_USER_HOME`:
+  - the export embeds bytes identical to the library file, and leaves the Presets folder and the current preset name unchanged; an ordinary save of the same state stays reference-only
+  - on a library without the sample, import restores it byte-identical and plays it with the preset's controls, and the kept copy has no `data`
+  - a second import adds no sample and no preset
+  - a damaged embed is rejected, reported missing, and the sound is kept
+  - under Sample Lock the controls apply, the sound is kept, and the sample still joins the library
+  - an embedded preset loaded from the list imports its sample
+  - name clashes give "Share Me 2" and "share 2.flac"
+  - notPreset and noFile are refused
+  - a built-in export has no data
+- Gate total: 0 FAIL. Sections A–F are unchanged. Negative control: with the embedded import disabled, G fails 7.
+- UI: check-i18n has no O-simpleGrain findings; the fr and zh lints report 0 findings. check-ui-labels: ALL CHECKS PASSED, with a new state for the open share menu, and the menu pinned at its French width (170 px) and a fixed 23 px item height. A first design used a visible share row; it made the scrolling side rail 31 px taller and failed [8b] in French, so the actions moved into the floating menu. Trade-off: the preset select is 29 px narrower, and the French placeholder now shows as "Aucun prér…".
+- `tests/state-persistence/persist_test.py` 0 FAIL against the installed VST3. render-harness: Pulsar ALL PASS. Core still has the same 2 failures as in 2.0.3 (`window-rect-clicks`, `tukey-between-rect-hann`, ratio 1.01), with the same figures. pluginval strictness 10 SUCCESS, auval SUCCEEDED.
+
 ## [2.0.3] — 2026-12-05
 
 ### Fixed

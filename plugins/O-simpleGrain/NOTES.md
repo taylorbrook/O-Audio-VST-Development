@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 2.0.3
+- **Version:** 2.1.0
 - **Type:** Synth (Pedagogical Granular)
 
 ## Lifecycle Timeline
@@ -28,6 +28,7 @@
 - **2026-08-28 (v1.3.0):** EN/FR page-level i18n — see CHANGELOG.
 - **2026-08-28 (v1.4.0):** Grain Size ceiling 500 ms; Tukey window + Taper knob (`windowTaper`, 20th param); envelope inset moved beside the Shape combo; rectangular window rounded with a 1 ms guard fade (root cause of the clicks: flat-1.0 LUT = full-scale step at every grain edge). Three new render gates, 15/15 PASS, negative-control verified. Installed (VST3 + AU) — see CHANGELOG.
 - **2026-08-31 (v1.4.1):** French copy QA pass (Stage N of the repo-wide i18n rollout) — see CHANGELOG. 59 of 115 French entries revised against `scripts/i18n-fr-glossary.js` and `scripts/i18n-fr-lint.js` (92 lint findings -> 0, `--strict` exit 0); Scatter re-termed *Dispersion*; ten tooltip bodies now name the French control faces instead of the English ones; `<html lang>` follows the selector (canon change, all plugins). Geometry unchanged (0 non-label elements moved in either language, 4 states); hover-help probed 372/372 with 0 out-of-frame; auval SUCCEEDED, installed (VST3 + AU).
+- **2026-12-05 (v2.1.0):** Share a preset WITH its sound. The ⋯ menu in the preset row has Export with sample… (writes a chosen file with `customState.sample.data`, the library file in base64) and Import preset… (adds the hash-checked bytes to the library, de-duplicated, then saves a reference-only copy in `Presets/User/` and loads it). `applySampleReference` imports any embedded `data` before resolving, even under Sample Lock (the library only; the sound is still locked). Ordinary saves remain reference-only. preset-library-gate G 0 FAIL (negative control 7 FAIL); check-ui-labels ALL PASS — see CHANGELOG.
 - **2026-12-05 (v2.0.3):** Session restore checks that the file at a saved path is still the same audio (size + FNV-1a 64 hash, `fileSize`/`fileHash` on `<SOURCE>`) before using it. If it is not, the embedded copy plays. Pre-2.0.3 sessions keep path-first. state-persistence 5c–5g PASS; installed (VST3 + AU) — see CHANGELOG.
 
 ## Known Issues

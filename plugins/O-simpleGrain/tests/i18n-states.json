@@ -30,5 +30,9 @@
   {
     "name": "the Subharmonic Mask lesson picked (label.captionSubharmonicMask — the longest v2.0.0 caption in French)",
     "click": ".tour-btn[data-preset=\"Subharmonic Mask\"]"
+  },
+  {
+    "name": "preset share menu OPEN (v2.1.0 — label.presetExport and label.presetImport sit in a floating panel that is hidden at rest)",
+    "eval": "document.getElementById('presetSaveRow').hidden || document.getElementById('presetSaveCancel').click(); document.getElementById('presetMore').click()"
   }
 ]

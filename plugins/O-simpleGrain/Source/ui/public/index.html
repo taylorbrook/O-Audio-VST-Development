@@ -191,6 +191,9 @@
                     data-i18n="label.presetSave">Save</button>
             <button type="button" class="btn-icon" id="presetDelete"
                     data-i18n-aria="presetDelete" aria-label="Delete preset">&#215;</button>
+            <button type="button" class="btn-icon" id="presetMore"
+                    aria-haspopup="menu" aria-expanded="false" aria-controls="presetMenu"
+                    data-i18n-aria="presetMore" aria-label="Share preset">&#8943;</button>
           </div>
           <div class="preset-row preset-save-row" id="presetSaveRow" hidden>
             <input type="text" class="preset-name-input" id="presetNameInput" maxlength="64"
@@ -201,6 +204,17 @@
                     data-i18n="label.presetSave">Save</button>
             <button type="button" class="btn-load btn-small" id="presetSaveCancel"
                     data-i18n="label.presetSaveCancel">Cancel</button>
+          </div>
+          <!-- v2.1.0 — share a preset WITH its sound, from the "⋯" menu (a floating
+               panel, so the rail keeps its height). Export writes a file of your
+               choosing with the library sample embedded (the Presets folder is
+               untouched); Import adds that sample to the library and keeps a
+               reference-only copy in the Presets folder. -->
+          <div class="preset-menu" id="presetMenu" role="menu" hidden>
+            <button type="button" class="preset-menu-item" id="presetExport" role="menuitem"
+                    data-i18n="label.presetExport">Export with sample&#8230;</button>
+            <button type="button" class="preset-menu-item" id="presetImport" role="menuitem"
+                    data-i18n="label.presetImport">Import preset&#8230;</button>
           </div>
         </section>
 

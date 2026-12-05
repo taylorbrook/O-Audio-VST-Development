@@ -1742,9 +1742,94 @@ async function commitSave() {
   refreshLibrary();               // a save can add the live sound to the library
 }
 
+// v2.1.0 — the "⋯" share menu: a floating panel (the rail keeps its height).
+// Dismissed like the settings popover: a pointerdown anywhere else, or Escape.
+// Picking an item closes the menu BEFORE its native dialog opens.
+function setupPresetMenu() {
+  const btn = document.getElementById("presetMore");
+  const menu = document.getElementById("presetMenu");
+  if (!btn || !menu) return;
+  const setOpen = (open) => {
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(menu.hidden);
+    if (!menu.hidden) { const first = menu.querySelector("button"); if (first) first.focus(); }
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (menu.hidden) return;
+    if (menu.contains(e.target) || btn.contains(e.target)) return;
+    setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.hidden) { setOpen(false); btn.focus(); }
+  });
+  const pick = (fn) => () => { setOpen(false); fn(); };
+  const exp = document.getElementById("presetExport");
+  if (exp) exp.addEventListener("click", pick(exportWithSample));
+  const imp = document.getElementById("presetImport");
+  if (imp) imp.addEventListener("click", pick(importPreset));
+  const save = document.getElementById("presetSave");
+  if (save) save.addEventListener("click", () => setOpen(false));
+}
+
+// v2.1.0 — share a preset WITH its sound. Both native functions open a dialog
+// and settle when it closes; a dismissed dialog settles { error: "cancelled" }.
+async function exportWithSample() {
+  const fn = nativeFn("exportPresetWithSample");
+  if (!fn) return;
+  try {
+    const r = await fn(presetInfo.current || "");
+    if (!r || r.error === "cancelled") return;
+    if (r.ok && r.embedded) setLabel(toastEl(), "toast.presetExported", { name: String(r.file) });
+    else if (r.ok)          setLabel(toastEl(), "toast.presetExportedNoSample", { name: String(r.file) });
+    else                    setLabel(toastEl(), "toast.presetExportFailed");
+    flashToast();
+  } catch (e) {
+    console.error("[O-simpleGrain] exportPresetWithSample failed:", e);
+    setLabel(toastEl(), "toast.presetExportFailed");
+    flashToast();
+  }
+  refreshLibrary();               // an export can add the live sound to the library
+}
+
+async function importPreset() {
+  const fn = nativeFn("importPresetFile");
+  if (!fn) return;
+  try {
+    const r = await fn();
+    if (!r || r.error === "cancelled") return;
+    if (!r.ok) {
+      if (r.error === "notPreset") setLabel(toastEl(), "toast.presetImportNotPreset");
+      else                         setLabel(toastEl(), "toast.presetImportFailed");
+      flashToast();
+    } else if (r.rejected) {
+      setLabel(toastEl(), "toast.presetImportRejected", { name: String(r.name) });
+      flashToast();
+      clearLessonHighlight();
+    } else if (r.missing) {
+      reportPresetLoad(r);
+      clearLessonHighlight();
+    } else {
+      setLabel(toastEl(), "toast.presetImported", { name: String(r.name) });
+      flashToast();
+      clearLessonHighlight();
+    }
+  } catch (e) {
+    console.error("[O-simpleGrain] importPresetFile failed:", e);
+    setLabel(toastEl(), "toast.presetImportFailed");
+    flashToast();
+  }
+  await refreshPresets();
+  refreshLibrary();
+}
+
 function setupUserPresets() {
   const sel = document.getElementById("presetSelect");
   if (!sel) return;
+  setupPresetMenu();
   const del = document.getElementById("presetDelete");
   const armed = del ? makeArmed(del) : null;
 

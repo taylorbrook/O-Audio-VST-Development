@@ -45,6 +45,15 @@
 // (a bare path has none, which would collapse every lookup to an empty string).
 namespace
 {
+    // v2.1.0: what a share dialog's completion reports when it is dismissed.
+    juce::var cancelledResult()
+    {
+        auto* r = new juce::DynamicObject();
+        r->setProperty ("ok", false);
+        r->setProperty ("error", "cancelled");
+        return juce::var (r);
+    }
+
     auto makeBinaryResource (const char* data, int size, const char* mimeType)
         -> std::optional<juce::WebBrowserComponent::Resource>
     {
@@ -253,6 +262,47 @@ OSimpleGrainAudioProcessorEditor::OSimpleGrainAudioProcessorEditor (OSimpleGrain
         })
         .withNativeFunction ("deleteUserPreset", [this] (const juce::Array<juce::var>& args, auto complete) {
             complete (juce::var (args.size() > 0 && processorRef.deleteUserPreset (args[0].toString())));
+        })
+        // v2.1.0 — share a preset WITH its sound. Each opens a native dialog and
+        // completes when it closes ({ ok:false, error:"cancelled" } on cancel).
+        // The editor can be torn down while a dialog is open: the SafePointer bails
+        // WITHOUT calling complete (the completion holds a pointer into the dead
+        // WebView — pattern_webview_launchasync_safepointer_no_complete).
+        .withNativeFunction ("exportPresetWithSample", [this] (const juce::Array<juce::var>& args, auto complete) {
+            auto stem = juce::File::createLegalFileName (args.size() > 0 ? args[0].toString().trim() : juce::String());
+            if (stem.isEmpty())
+                stem = "O-simpleGrain preset";
+            auto chooser = std::make_shared<juce::FileChooser> (
+                "Export preset with sample",
+                juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile (stem + ".json"),
+                "*.json");
+            chooser->launchAsync (juce::FileBrowserComponent::saveMode
+                                    | juce::FileBrowserComponent::canSelectFiles
+                                    | juce::FileBrowserComponent::warnAboutOverwriting,
+                [safeThis = juce::Component::SafePointer<OSimpleGrainAudioProcessorEditor> (this),
+                 chooser, complete] (const juce::FileChooser& fc)
+                {
+                    if (safeThis == nullptr)
+                        return;
+                    const auto f = fc.getResult();
+                    complete (f == juce::File{} ? cancelledResult()
+                                                : safeThis->processorRef.exportPresetWithSample (f));
+                });
+        })
+        .withNativeFunction ("importPresetFile", [this] (auto&, auto complete) {
+            auto chooser = std::make_shared<juce::FileChooser> (
+                "Import preset", juce::File::getSpecialLocation (juce::File::userDesktopDirectory), "*.json");
+            chooser->launchAsync (juce::FileBrowserComponent::openMode
+                                    | juce::FileBrowserComponent::canSelectFiles,
+                [safeThis = juce::Component::SafePointer<OSimpleGrainAudioProcessorEditor> (this),
+                 chooser, complete] (const juce::FileChooser& fc)
+                {
+                    if (safeThis == nullptr)
+                        return;
+                    const auto f = fc.getResult();
+                    complete (f == juce::File{} ? cancelledResult()
+                                                : safeThis->processorRef.importPresetFile (f));
+                });
         })
         .withNativeFunction ("getLibraryInfo", [this] (auto&, auto complete) {
             complete (processorRef.getLibraryInfo());

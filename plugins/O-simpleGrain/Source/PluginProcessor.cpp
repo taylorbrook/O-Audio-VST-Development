@@ -1701,7 +1701,16 @@ void OSimpleGrainAudioProcessor::applySampleReference (const juce::var& customSt
     if (custom == nullptr)
         return;                                    // no reference (void var): keep the sound
     auto* sample = custom->getProperty ("sample").getDynamicObject();
-    if (sample == nullptr || getSampleLock())
+    if (sample == nullptr)
+        return;
+
+    // v2.1.0: a preset shared WITH its sound carries the library file's bytes.
+    // They join the library first (never changes the sound, so even under Sample
+    // Lock), and the reference below then finds them by content.
+    if (sample->hasProperty ("data"))
+        importEmbeddedSample (*sample);
+
+    if (getSampleLock())
         return;                                    // Sample Lock: presets never change the sound
 
     const juce::String kind = sample->getProperty ("kind").toString();
@@ -1852,6 +1861,171 @@ bool OSimpleGrainAudioProcessor::deleteUserPreset (const juce::String& name)
     if (ok && presetManager.getCurrentPresetName() == "Default")
         presetManager.setCurrentPresetName ({});   // the module's fallback name is not a preset here
     return ok;
+}
+
+//==============================================================================
+// v2.1.0 — share a preset WITH its sound (see the header note).
+//==============================================================================
+juce::String OSimpleGrainAudioProcessor::importEmbeddedSample (const juce::DynamicObject& sample,
+                                                             bool* rejected)
+{
+    if (rejected != nullptr)
+        *rejected = false;
+
+    const juce::String data = sample.getProperty ("data").toString();
+    if (data.isEmpty())
+        return {};
+
+    const juce::String hash = sample.getProperty ("hash").toString();
+    const juce::int64  size = sample.getProperty ("size").toString().getLargeIntValue();
+
+    // Bytes that are not exactly the referenced file never reach the library.
+    juce::MemoryOutputStream out;
+    const bool decoded = (size_t) data.length() <= (kMaxEmbeddedSampleBytes / 3) * 4 + 4
+                      && juce::Base64::convertFromBase64 (out, data);
+    if (! decoded || size <= 0 || (juce::int64) out.getDataSize() != size
+        || SampleLibrary::hashOf (out.getData(), out.getDataSize()) != hash)
+    {
+        if (rejected != nullptr)
+            *rejected = true;
+        return {};
+    }
+
+    const juce::MemoryBlock bytes (out.getData(), out.getDataSize());
+    return sampleLibrary.add (bytes, sample.getProperty ("name").toString(),
+                              extensionForAudioBytes (bytes));
+}
+
+juce::var OSimpleGrainAudioProcessor::exportPresetWithSample (const juce::File& chosen)
+{
+    auto* r = new juce::DynamicObject();
+    juce::var result (r);
+    r->setProperty ("ok", false);
+    r->setProperty ("embedded", false);
+
+    if (chosen == juce::File{})
+    {
+        r->setProperty ("error", "noFile");
+        return result;
+    }
+
+    // The same object an ordinary save writes (capture adds a user sound to the
+    // library if it is not there yet). No file in the Presets folder, and the
+    // current preset name is untouched.
+    juce::var preset;
+    {
+        const juce::ScopedLock pl (presetLock);
+        preset = presetManager.capturePresetData();
+    }
+
+    bool embedded = false;
+    auto* custom = preset.getProperty ("customState", {}).getDynamicObject();
+    auto* sample = custom != nullptr ? custom->getProperty ("sample").getDynamicObject() : nullptr;
+    if (sample != nullptr && sample->getProperty ("kind").toString() == "library")
+    {
+        const auto file = sampleLibrary.fileFor (sample->getProperty ("name").toString());
+        juce::MemoryBlock mb;
+        if (file == juce::File{} || ! file.loadFileAsData (mb)
+            || mb.getSize() == 0 || mb.getSize() > kMaxEmbeddedSampleBytes)
+        {
+            r->setProperty ("error", "sampleUnreadable");
+            return result;
+        }
+        // Re-stamp from the bytes actually embedded, so data, size and hash agree.
+        sample->setProperty ("hash", SampleLibrary::hashOf (mb.getData(), mb.getSize()));
+        sample->setProperty ("size", juce::String ((juce::int64) mb.getSize()));
+        sample->setProperty ("data", juce::Base64::toBase64 (mb.getData(), mb.getSize()));
+        embedded = true;
+    }
+
+    const auto target = chosen.hasFileExtension ("json") ? chosen : chosen.withFileExtension ("json");
+    target.getParentDirectory().createDirectory();
+    if (! target.replaceWithText (juce::JSON::toString (preset, true), false, false, "\n"))
+    {
+        r->setProperty ("error", "writeFailed");
+        return result;
+    }
+
+    r->setProperty ("ok", true);
+    r->setProperty ("embedded", embedded);
+    r->setProperty ("file", target.getFileName());
+    return result;
+}
+
+juce::var OSimpleGrainAudioProcessor::importPresetFile (const juce::File& source)
+{
+    auto fail = [] (const char* why)
+    {
+        auto* f = new juce::DynamicObject();
+        f->setProperty ("ok", false);
+        f->setProperty ("name", juce::String());
+        f->setProperty ("missing", juce::String());
+        f->setProperty ("error", why);
+        return juce::var (f);
+    };
+
+    if (! source.existsAsFile())
+        return fail ("noFile");
+
+    auto preset = juce::JSON::parse (source.loadFileAsString());
+    auto* obj = preset.getDynamicObject();
+    if (obj == nullptr || obj->getProperty ("plugin").toString() != "O-simpleGrain"
+        || obj->getProperty ("parameters").getDynamicObject() == nullptr)
+        return fail ("notPreset");
+
+    // 1. The embedded sound joins the library (hash-checked, de-duplicated).
+    // 2. The copy kept in the Presets folder is reference-only: no audio in it.
+    juce::String imported;
+    bool rejected = false;
+    auto* custom = obj->getProperty ("customState").getDynamicObject();
+    if (auto* sample = custom != nullptr ? custom->getProperty ("sample").getDynamicObject() : nullptr)
+    {
+        if (sample->hasProperty ("data"))
+        {
+            imported = importEmbeddedSample (*sample, &rejected);
+            sample->removeProperty ("data");
+        }
+    }
+
+    // Name from the file, cleaned the way the preset manager cleans names.
+    auto stem = source.getFileNameWithoutExtension().replaceCharacters ("/\\:", "___").trim()
+                    .substring (0, 64).trim();
+    while (stem.startsWithChar ('.'))
+        stem = stem.substring (1);
+    if (stem.isEmpty())
+        stem = "Imported preset";
+
+    const juce::String text = juce::JSON::toString (preset, true);
+    juce::String name;
+    {
+        const juce::ScopedLock pl (presetLock);
+        const auto dir = presetManager.getUserPresetsDirectory();
+        if (! dir.createDirectory())
+            return fail ("writeFailed");
+
+        // Importing the same file again reuses its copy; a different preset that
+        // already has the name gets " 2", " 3", ...
+        name = stem;
+        for (int n = 2; n < 1000; ++n)
+        {
+            const auto f = dir.getChildFile (name + ".json");
+            if (! f.exists() || f.loadFileAsString() == text)
+                break;
+            name = stem + " " + juce::String (n);
+        }
+        const auto target = dir.getChildFile (name + ".json");
+        if (! (target.existsAsFile() && target.loadFileAsString() == text)
+            && ! target.replaceWithText (text, false, false, "\n"))
+            return fail ("writeFailed");
+    }
+
+    auto loaded = loadUserPreset (name);
+    if (auto* l = loaded.getDynamicObject())
+    {
+        l->setProperty ("imported", imported);
+        l->setProperty ("rejected", rejected);
+    }
+    return loaded;
 }
 
 juce::var OSimpleGrainAudioProcessor::getLibraryInfo()

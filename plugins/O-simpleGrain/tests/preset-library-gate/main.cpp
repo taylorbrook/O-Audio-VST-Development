@@ -48,6 +48,14 @@
          defaults the new state; a library sound restores from the library and,
          with the entry gone, from the session's embedded copy.
       F  a lesson clears the preset name; delete removes the file.
+      G  v2.1.0 share WITH the sound: export embeds the library file (Presets
+         folder and preset name untouched; an ordinary save still has no audio);
+         import on a library without the sample adds it (same hash), keeps a
+         reference-only copy, and plays it; a second import adds nothing; a
+         damaged embed is rejected and reported missing; Sample Lock keeps the
+         sound but the sample still joins the library; an embedded file loaded
+         from the list imports too and is left as it is; name clashes in the
+         presets and in the library; not-a-preset; a built-in export.
 
   ==============================================================================
 */
@@ -379,6 +387,169 @@ int main()
     verdict (p.removeLibrarySample ("tone 2.flac") && ! entries (p).contains ("tone 2.flac"), "F remove a library entry");
     verdict (! p.removeLibrarySample ("../Presets/User/Alpha.json") && alphaFile.existsAsFile(),
              "F a path-like library name is refused");
+
+    // ── G: share a preset WITH its sound (v2.1.0) ──────────────────────────
+    {
+        const auto exportDir = lib.getParentDirectory().getChildFile ("Exports");   // inside the throwaway home
+        exportDir.createDirectory();
+        auto hasData = [] (const juce::File& f) {
+            auto v = juce::JSON::parse (f.loadFileAsString());
+            return v.getProperty ("customState", {}).getProperty ("sample", {}).getDynamicObject() != nullptr
+                && v.getProperty ("customState", {}).getProperty ("sample", {}).getDynamicObject()->hasProperty ("data");
+        };
+        auto presetList = [&p]() {
+            juce::StringArray out;
+            const auto info = p.getPresetInfo();
+            if (auto* arr = info.getProperty ("presets", {}).getArray())
+                for (auto& v : *arr) out.add (v.toString());
+            return out;
+        };
+        auto thumb = [&p]() { return p.getSourceThumbnail (256); };
+
+        const auto toneC = makeWav (523.25, 1.0);
+        verdict (drop (p, "share.wav", toneC) && libCurrent (p) == "share.flac", "G drop share.wav -> library share.flac");
+        const auto shareFile = lib.getChildFile ("share.flac");
+        const auto shareHash = SampleLibrary::hashOf (shareFile);
+        const auto shareSize = shareFile.getSize();
+        const auto shareThumb = thumb();
+        setReal (p, PID::grainSize, 120.0f);
+        p.loadUserPreset ("Alpha");                     // a current preset name, to check export leaves it
+        setReal (p, PID::grainSize, 120.0f);
+        p.loadLibrarySample ("share.flac");
+        const auto presetsBefore = presetList();
+        const auto nameBefore = p.getPresetInfo().getProperty ("current", {}).toString();
+
+        // Export.
+        auto x = p.exportPresetWithSample (exportDir.getChildFile ("Share Me"));
+        const auto exported = exportDir.getChildFile ("Share Me.json");
+        verdict ((bool) x.getProperty ("ok", false) && (bool) x.getProperty ("embedded", false)
+                     && x.getProperty ("file", {}).toString() == "Share Me.json" && exported.existsAsFile(),
+                 "G export ok, embedded, .json added: " + juce::JSON::toString (x, true));
+        {
+            auto v = juce::JSON::parse (exported.loadFileAsString());
+            auto smp = v.getProperty ("customState", {}).getProperty ("sample", {});
+            juce::MemoryOutputStream dec;
+            juce::Base64::convertFromBase64 (dec, smp.getProperty ("data", {}).toString());
+            verdict (smp.getProperty ("kind", {}).toString() == "library" && smp.getProperty ("name", {}).toString() == "share.flac"
+                         && smp.getProperty ("hash", {}).toString() == shareHash
+                         && (juce::int64) dec.getDataSize() == shareSize
+                         && SampleLibrary::hashOf (dec.getData(), dec.getDataSize()) == shareHash,
+                     "G the embedded bytes ARE the library file (" + juce::String ((juce::int64) dec.getDataSize()) + " bytes, hash " + shareHash + ")");
+        }
+        verdict (presetList() == presetsBefore && p.getPresetInfo().getProperty ("current", {}).toString() == nameBefore,
+                 "G export leaves the Presets folder and the preset name (" + nameBefore + ") as they were");
+        p.saveUserPreset ("Gamma");
+        verdict (! hasData (presetsDir.getChildFile ("Gamma.json")) && presetsDir.getChildFile ("Gamma.json").getSize() < 4096,
+                 "G an ordinary save of the same state stays reference-only (" + juce::String (presetsDir.getChildFile ("Gamma.json").getSize()) + " bytes)");
+        p.deleteUserPreset ("Gamma");
+
+        // "Another computer": the sample is not in the library.
+        shareFile.deleteFile();
+        setReal (p, PID::sourceSample, 2.0f);           // water
+        pump();
+        setReal (p, PID::grainSize, 30.0f);
+        verdict (p.getSourceIdentity() == "embedded:water" && ! entries (p).contains ("share.flac"), "G setup: share.flac gone, water playing");
+        auto im = p.importPresetFile (exported);
+        pump();
+        verdict ((bool) im.getProperty ("ok", false) && im.getProperty ("name", {}).toString() == "Share Me"
+                     && im.getProperty ("imported", {}).toString() == "share.flac"
+                     && im.getProperty ("missing", {}).toString().isEmpty() && ! (bool) im.getProperty ("rejected", true),
+                 "G import ok, sample imported, nothing missing: " + juce::JSON::toString (im, true));
+        verdict (shareFile.existsAsFile() && SampleLibrary::hashOf (shareFile) == shareHash && shareFile.getSize() == shareSize,
+                 "G the library holds share.flac again, byte-identical (hash " + SampleLibrary::hashOf (shareFile) + ")");
+        verdict (p.getSourceIdentity() == shareFile.getFullPathName() && thumb() == shareThumb
+                     && std::abs (getReal (p, PID::grainSize) - 120.0f) < 0.05f,
+                 "G the imported sound plays (same source envelope) with the preset's size 120");
+        const auto keptCopy = presetsDir.getChildFile ("Share Me.json");
+        verdict (keptCopy.existsAsFile() && ! hasData (keptCopy) && keptCopy.getSize() < 4096,
+                 "G the Presets-folder copy is reference-only (" + juce::String (keptCopy.getSize()) + " bytes)");
+
+        // Again: nothing new.
+        const auto libBefore = entries (p);
+        const auto listBefore = presetList();
+        im = p.importPresetFile (exported);
+        pump();
+        verdict ((bool) im.getProperty ("ok", false) && im.getProperty ("name", {}).toString() == "Share Me"
+                     && entries (p) == libBefore && presetList() == listBefore,
+                 "G a second import adds no sample and no preset: [" + entries (p).joinIntoString (", ") + "]");
+
+        // Damaged embed.
+        {
+            auto text = exported.loadFileAsString();
+            const int at = text.indexOf ("\"data\"") + 200;
+            const auto ch = text[at];
+            text = text.substring (0, at) + juce::String::charToString (ch == 'A' ? 'B' : 'A') + text.substring (at + 1);
+            exportDir.getChildFile ("Bad.json").replaceWithText (text, false, false, "\n");
+        }
+        shareFile.deleteFile();
+        setReal (p, PID::sourceSample, 0.0f);           // the choice already reads water: move it so it reloads
+        pump();
+        setReal (p, PID::sourceSample, 2.0f);
+        pump();
+        const auto libNoShare = entries (p);
+        im = p.importPresetFile (exportDir.getChildFile ("Bad.json"));
+        pump();
+        verdict ((bool) im.getProperty ("ok", false) && (bool) im.getProperty ("rejected", false)
+                     && im.getProperty ("missing", {}).toString() == "share.flac"
+                     && entries (p) == libNoShare && p.getSourceIdentity() == "embedded:water",
+                 "G a damaged embed is rejected: not in the library, reported missing, sound kept (" + p.getSourceIdentity()
+                     + ", [" + entries (p).joinIntoString (", ") + "]): " + juce::JSON::toString (im, true));
+        p.deleteUserPreset ("Bad");
+
+        // Sample Lock: the sound stays, the sample still joins the library.
+        setReal (p, PID::sourceSample, 1.0f);           // voice
+        pump();
+        p.setSampleLock (true);
+        im = p.importPresetFile (exported);
+        pump();
+        verdict ((bool) im.getProperty ("ok", false) && shareFile.existsAsFile() && SampleLibrary::hashOf (shareFile) == shareHash
+                     && p.getSourceIdentity() == "embedded:voice" && std::abs (getReal (p, PID::grainSize) - 120.0f) < 0.05f,
+                 "G Sample Lock: controls apply, sound stays voice, share.flac joins the library (" + p.getSourceIdentity() + ")");
+        p.setSampleLock (false);
+
+        // An embedded file placed in the Presets folder by hand, loaded from the list.
+        exported.copyFileTo (presetsDir.getChildFile ("Dropped.json"));
+        const auto droppedText = presetsDir.getChildFile ("Dropped.json").loadFileAsString();
+        shareFile.deleteFile();
+        auto ld = p.loadUserPreset ("Dropped");
+        pump();
+        verdict ((bool) ld.getProperty ("ok", false) && ld.getProperty ("missing", {}).toString().isEmpty()
+                     && shareFile.existsAsFile() && p.getSourceIdentity() == shareFile.getFullPathName()
+                     && presetsDir.getChildFile ("Dropped.json").loadFileAsString() == droppedText,
+                 "G an embedded preset loaded from the list imports its sample and plays it; the file is left as it is");
+        p.deleteUserPreset ("Dropped");
+
+        // Name clashes: a different preset already called "Share Me"; a different sound already called share.flac.
+        setReal (p, PID::density, 7.0f);
+        p.saveUserPreset ("Share Me");                  // now differs from the import's copy
+        shareFile.deleteFile();
+        shareFile.replaceWithData (toneA.getData(), toneA.getSize());   // other content under the same name
+        im = p.importPresetFile (exported);
+        pump();
+        verdict ((bool) im.getProperty ("ok", false) && im.getProperty ("name", {}).toString() == "Share Me 2"
+                     && im.getProperty ("imported", {}).toString() == "share 2.flac"
+                     && p.getSourceIdentity() == lib.getChildFile ("share 2.flac").getFullPathName()
+                     && SampleLibrary::hashOf (lib.getChildFile ("share 2.flac")) == shareHash,
+                 "G clashes: preset becomes 'Share Me 2', sample becomes 'share 2.flac' and plays: " + juce::JSON::toString (im, true));
+        p.deleteUserPreset ("Share Me 2");
+
+        // Not a preset / no file.
+        exportDir.getChildFile ("junk.json").replaceWithText ("{\"plugin\":\"O-Other\",\"parameters\":{}}", false, false, "\n");
+        const auto listNow = presetList();
+        im = p.importPresetFile (exportDir.getChildFile ("junk.json"));
+        verdict (! (bool) im.getProperty ("ok", true) && im.getProperty ("error", {}).toString() == "notPreset" && presetList() == listNow,
+                 "G another plugin's preset is refused (notPreset), nothing written");
+        im = p.importPresetFile (exportDir.getChildFile ("nope.json"));
+        verdict (! (bool) im.getProperty ("ok", true) && im.getProperty ("error", {}).toString() == "noFile", "G a missing file is refused (noFile)");
+
+        // A built-in sound exports without audio.
+        setReal (p, PID::sourceSample, 3.0f);           // piano
+        pump();
+        x = p.exportPresetWithSample (exportDir.getChildFile ("Piano.json"));
+        verdict ((bool) x.getProperty ("ok", false) && ! (bool) x.getProperty ("embedded", true)
+                     && ! hasData (exportDir.getChildFile ("Piano.json")),
+                 "G a built-in sound exports as a plain reference (no data)");
+    }
 
     std::printf ("\n%d FAIL\n", fails);
     return fails;
