@@ -113,16 +113,25 @@ TextureForgeEditor::TextureForgeEditor(TextureForgeProcessor& p)
                     return;
                 }
 
+                // v1.9.0: the page now also pulls this when it opens on a corpus
+                // that is already loaded; by then UMAP may have finished, and its
+                // layout is the one the page would have transitioned to.
+                const bool umap = corpus->umapReady.load(std::memory_order_acquire)
+                                  && corpus->umapX.size() == corpus->pcaX.size()
+                                  && corpus->umapY.size() == corpus->pcaY.size();
+                const auto& xs = umap ? corpus->umapX : corpus->pcaX;
+                const auto& ys = umap ? corpus->umapY : corpus->pcaY;
+
                 // Build JSON array: [[x, y, pitchNorm, energyNorm], ...]
                 juce::String json = "[";
                 const auto& grains = corpus->grains;
-                for (size_t i = 0; i < corpus->pcaX.size(); ++i)
+                for (size_t i = 0; i < xs.size(); ++i)
                 {
                     if (i > 0) json += ",";
                     float pitchNorm = (i < grains.size()) ? grains[i].descriptors[13] : 0.0f;
                     float energyNorm = (i < grains.size()) ? grains[i].descriptors[17] : 0.0f;
-                    json += "[" + juce::String(corpus->pcaX[i], 4)
-                          + "," + juce::String(corpus->pcaY[i], 4)
+                    json += "[" + juce::String(xs[i], 4)
+                          + "," + juce::String(ys[i], 4)
                           + "," + juce::String(pitchNorm, 3)
                           + "," + juce::String(energyNorm, 3) + "]";
                 }
@@ -202,6 +211,27 @@ TextureForgeEditor::TextureForgeEditor(TextureForgeProcessor& p)
                         }
                     });
                 complete({});
+            })
+            // ── v1.9.0: the corpus reference ───────────────────────────────
+            // PULLED once at page init (so a reopened editor shows a missing or
+            // embedded corpus), and pushed by timerCallback on every revision.
+            .withNativeFunction("getCorpusStatus", [this](const juce::Array<juce::var>& /*args*/,
+                                                           juce::WebBrowserComponent::NativeFunctionCompletion complete)
+            {
+                complete(processorRef.getCorpusStatusJson());
+            })
+            .withNativeFunction("locateCorpus", [this](const juce::Array<juce::var>& /*args*/,
+                                                        juce::WebBrowserComponent::NativeFunctionCompletion complete)
+            {
+                launchLocateChooser();
+                complete({});
+            })
+            .withNativeFunction("setCorpusEmbed", [this](const juce::Array<juce::var>& args,
+                                                          juce::WebBrowserComponent::NativeFunctionCompletion complete)
+            {
+                if (args.size() > 0)
+                    processorRef.setCorpusEmbed(static_cast<bool>(args[0]));
+                complete(processorRef.getCorpusStatusJson());
             })
             // ── v1.1.0: the UI LANGUAGE pair ───────────────────────────────
             //
@@ -317,6 +347,15 @@ void TextureForgeEditor::timerCallback()
 {
     if (webView == nullptr) return;
 
+    // v1.9.0: push the corpus status when it changed. The page also pulls it
+    // at init, so a push lost before the page listens costs nothing.
+    const auto rev = processorRef.getCorpusStatusRevision();
+    if (rev != lastCorpusStatusRev)
+    {
+        lastCorpusStatusRev = rev;
+        webView->emitEventIfBrowserIsVisible("corpusStatus", processorRef.getCorpusStatusJson());
+    }
+
     const auto& snap = processorRef.getVizSnapshot();
 
     // Reuse pre-allocated string buffer to reduce 30Hz allocation pressure
@@ -365,11 +404,34 @@ void TextureForgeEditor::onCorpusLoadFailed(const juce::String& reason)
     webView->emitEventIfBrowserIsVisible("loadFailed", json);
 }
 
-void TextureForgeEditor::onCorpusMissing(const juce::String& savedPath)
+// v1.9.0: Locate — opens where the missing file used to be, with its name.
+void TextureForgeEditor::launchLocateChooser()
 {
-    juce::String escaped = savedPath.replace("\\", "\\\\").replace("\"", "\\\"");
-    juce::String json = "{\"path\":\"" + escaped + "\"}";
-    webView->emitEventIfBrowserIsVisible("corpusMissing", json);
+    const auto ref = processorRef.getCorpusRef();
+    juce::File start;
+    if (ref.path.isNotEmpty() && juce::File::isAbsolutePath(ref.path))
+    {
+        const juce::File old(ref.path);
+        start = old.getParentDirectory().isDirectory() ? old.getParentDirectory().getChildFile(old.getFileName())
+                                                       : juce::File{};
+    }
+
+    fileChooser = std::make_unique<juce::FileChooser>(
+        "Locate Corpus File",
+        start,
+        "*.wav;*.aif;*.aiff;*.mp3;*.flac;*.ogg");
+
+    juce::Component::SafePointer<TextureForgeEditor> safe(this);
+    fileChooser->launchAsync(juce::FileBrowserComponent::openMode
+                           | juce::FileBrowserComponent::canSelectFiles,
+        [safe](const juce::FileChooser& fc)
+        {
+            if (safe == nullptr)
+                return;
+            const auto result = fc.getResult();
+            if (result.existsAsFile())
+                safe->processorRef.locateCorpus(result);
+        });
 }
 
 std::optional<juce::WebBrowserComponent::Resource>

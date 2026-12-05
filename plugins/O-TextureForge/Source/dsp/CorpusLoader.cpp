@@ -27,6 +27,7 @@
 */
 
 #include "CorpusLoader.h"
+#include "CorpusHash.h"
 #include "KDTreeSearch.h"
 #include <cmath>
 
@@ -45,6 +46,20 @@ void CorpusLoader::loadFile(const juce::File& file, double targetSR,
                             ProgressCallback umapProgress,
                             FailureCallback onFailure)
 {
+    CorpusRequest request;
+    request.path = file.getFullPathName();
+    loadRequest(request, targetSR, std::move(callback), std::move(umapProgress), std::move(onFailure),
+                nullptr, nullptr, nullptr);
+}
+
+void CorpusLoader::loadRequest(const CorpusRequest& request, double targetSR,
+                               CompletionCallback callback,
+                               ProgressCallback umapProgress,
+                               FailureCallback onFailure,
+                               SourceCallback onSource,
+                               MissingCallback onMissing,
+                               EmbedCallback onEmbed)
+{
     cancelLoad();
 
     // Guard against startThread assertion if thread didn't exit in time
@@ -60,11 +75,14 @@ void CorpusLoader::loadFile(const juce::File& file, double targetSR,
         return;
     }
 
-    pendingFile = file;
+    pendingRequest = request;
     targetSampleRate = targetSR;
-    completionCallback = callback;
-    umapProgressCallback = umapProgress;
-    failureCallback = onFailure;
+    completionCallback = std::move(callback);
+    umapProgressCallback = std::move(umapProgress);
+    failureCallback = std::move(onFailure);
+    sourceCallback = std::move(onSource);
+    missingCallback = std::move(onMissing);
+    embedCallback = std::move(onEmbed);
     umapCancelRequested.store(false, std::memory_order_relaxed);
 
     startThread();
@@ -86,17 +104,34 @@ void CorpusLoader::run()
 {
     auto corpus = std::make_shared<SharedCorpus>();
 
-    // Step 1: Load audio file
+    // Step 1: Load audio file. v1.9.0: resolve the reference — the file at the
+    // path (size + hash checked when the request stores them), then the
+    // embedded copy, else missing.
     if (threadShouldExit())
         return;
 
     double sourceSR = 44100.0;
     juce::AudioBuffer<float> buffer;
-    if (!loadAudioFile(pendingFile, buffer, sourceSR))
+    CorpusSource source;
+    CorpusMissingReason missingReason = CorpusMissingReason::notFound;
+    if (!resolveSource(buffer, sourceSR, source, missingReason))
     {
-        juce::Logger::writeToLog("Failed to load audio file: " + pendingFile.getFullPathName());
+        if (threadShouldExit())
+            return;
+
+        // A session restore (or a rate reload of a restored reference) reports
+        // it missing, and the processor latches it. A user load of an
+        // unreadable file is the 1.8.1 failure toast, unchanged.
+        if (pendingRequest.isRestore && missingCallback != nullptr)
+        {
+            auto onMissing = missingCallback;
+            juce::MessageManager::callAsync([onMissing, missingReason]() { onMissing(missingReason); });
+            return;
+        }
+
+        juce::Logger::writeToLog("Failed to load audio file: " + pendingRequest.path);
         auto onFailure = failureCallback;
-        auto fileName = pendingFile.getFileName();
+        auto fileName = juce::File::createFileWithoutCheckingPath(pendingRequest.path).getFileName();
         juce::MessageManager::callAsync([onFailure, fileName]() {
             if (onFailure)
                 onFailure("Unsupported format: " + fileName);
@@ -104,7 +139,19 @@ void CorpusLoader::run()
         return;
     }
 
-    corpus->filePath = pendingFile.getFullPathName();
+    corpus->filePath = pendingRequest.path;
+
+    // v1.9.0: the source PCM is kept for the embed encode only when one follows.
+    juce::AudioBuffer<float> nativeForEmbed;
+    const double nativeRate = sourceSR;
+    if (source.embedPending)
+        nativeForEmbed.makeCopyOf(buffer);
+
+    if (sourceCallback != nullptr)
+    {
+        auto onSource = sourceCallback;
+        juce::MessageManager::callAsync([onSource, source]() { onSource(source); });
+    }
 
     // Step 2: Downmix to mono
     if (threadShouldExit())
@@ -154,6 +201,21 @@ void CorpusLoader::run()
             completionCB(corpus);
     });
 
+    // Step 7b (v1.9.0): the embedded copy, after the corpus is playing and
+    // before UMAP. The processor drops it if the reference moved on meanwhile.
+    if (source.embedPending)
+    {
+        auto result = encodeEmbed(nativeForEmbed, nativeRate, source.hash, [this]() { return threadShouldExit(); });
+        nativeForEmbed.setSize(0, 0);
+        if (threadShouldExit())
+            return;
+        if (embedCallback != nullptr)
+        {
+            auto onEmbed = embedCallback;
+            juce::MessageManager::callAsync([onEmbed, result]() { onEmbed(result); });
+        }
+    }
+
     // Step 8: Compute UMAP (slower, with progress reporting)
     if (threadShouldExit() || umapCancelRequested.load(std::memory_order_relaxed))
         return;
@@ -188,6 +250,102 @@ void CorpusLoader::run()
 
         corpus->umapReady.store(true, std::memory_order_release);
     }
+}
+
+// v1.9.0: the rungs (loader thread).
+bool CorpusLoader::resolveSource(juce::AudioBuffer<float>& native, double& sourceSR, CorpusSource& src,
+                                 CorpusMissingReason& reason)
+{
+    const auto& want = pendingRequest;
+    reason = CorpusMissingReason::notFound;
+
+    src = {};
+    src.path     = want.path;
+    src.fileSize = want.fileSize;
+    src.embed    = want.embed;
+
+    const auto finish = [&](int resolvedBy, uint64_t hash, bool keepBlob)
+    {
+        src.resolvedBy = resolvedBy;
+        src.hash = hash;
+        src.blob = keepBlob ? want.blob : juce::String();
+        src.embedPending = src.embed && src.blob.isEmpty();
+        return true;
+    };
+
+    // Rung 1: the file at the path. A stored size that differs, or a stored
+    // hash that differs, means another file now lives there: rejected, unless
+    // the user picked it themselves (Locate), which loads it and flags it.
+    if (want.path.isNotEmpty() && juce::File::isAbsolutePath(want.path))
+    {
+        const juce::File f(want.path);
+        if (f.existsAsFile())
+        {
+            const bool sizeOk = want.fileSize <= 0 || f.getSize() == want.fileSize || want.acceptAnyHash;
+            if (!sizeOk)
+            {
+                reason = CorpusMissingReason::differentFile;
+            }
+            else if (loadAudioFile(f, native, sourceSR))
+            {
+                if (threadShouldExit())
+                    return false;
+                const uint64_t h = tfhash::contentHash(native, sourceSR);
+                const bool match = !want.hasHash || h == want.hash;
+                if (match || want.acceptAnyHash)
+                {
+                    src.fileSize = f.getSize();
+                    src.hashMismatch = !match;
+                    // The carry rule: a blob is kept only for the audio it encodes.
+                    return finish(1, h, match && want.hasHash && want.blob.isNotEmpty());
+                }
+                reason = CorpusMissingReason::differentFile;
+            }
+            else
+            {
+                reason = CorpusMissingReason::unreadable;
+            }
+        }
+    }
+    if (threadShouldExit())
+        return false;
+
+    // Rung 2: the embedded copy, verified against the stored hash.
+    if (want.blob.isNotEmpty())
+    {
+        juce::AudioBuffer<float> decoded;
+        double rate = 0.0;
+        if (tfhash::decodeFlacBlob(want.blob, decoded, rate) && rate > 0.0)
+        {
+            const uint64_t h = tfhash::contentHash(decoded, rate);
+            if (!want.hasHash || h == want.hash)
+            {
+                native = std::move(decoded);
+                sourceSR = rate;
+                src.embed = true;   // it came from the session, so it stays in it
+                return finish(2, h, true);
+            }
+        }
+    }
+
+    native.setSize(0, 0);
+    return false;
+}
+
+CorpusEmbedResult CorpusLoader::encodeEmbed(const juce::AudioBuffer<float>& native, double rate, uint64_t hash,
+                                            const std::function<bool()>& cancelled)
+{
+    CorpusEmbedResult r;
+    r.hash = hash;
+    juce::MemoryBlock mb;
+    switch (tfhash::encodeFlac24(native, rate, mb, tfhash::kEmbedMaxBytes, cancelled))
+    {
+        case tfhash::EmbedOutcome::ok:        r.blob = tfhash::toBase64(mb); break;
+        case tfhash::EmbedOutcome::tooLarge:  r.tooLarge = true; break;
+        case tfhash::EmbedOutcome::failed:
+        case tfhash::EmbedOutcome::cancelled: r.failed = true; break;
+    }
+    return r;
 }
 
 bool CorpusLoader::loadAudioFile(const juce::File& file, juce::AudioBuffer<float>& buffer, double& sampleRate)

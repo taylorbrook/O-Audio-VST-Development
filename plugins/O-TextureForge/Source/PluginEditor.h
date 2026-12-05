@@ -53,7 +53,9 @@ public:
     void onUmapComplete(const juce::String& pointsJson);
     void onUmapCancelled();
     void onCorpusLoadFailed(const juce::String& reason);
-    void onCorpusMissing(const juce::String& savedPath);
+    // v1.9.0: onCorpusMissing is gone. The processor latches the reference's
+    // status; the page pulls it at init (getCorpusStatus) and the timer pushes
+    // a corpusStatus event whenever its revision moves.
 
 private:
     void timerCallback() override;
@@ -64,6 +66,8 @@ private:
     juce::String pendingLargeFilePath;
     juce::String vizJsonBuffer;
     std::unique_ptr<juce::FileChooser> fileChooser;
+    uint32_t lastCorpusStatusRev = 0;   // v1.9.0: last revision pushed to the page
+    void launchLocateChooser();
 
     // ========================================================================
     // CRITICAL MEMBER DECLARATION ORDER: Relays -> WebView -> Attachments

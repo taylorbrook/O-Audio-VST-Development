@@ -1,5 +1,56 @@
 # O-TextureForge Changelog
 
+## [1.9.0] — 2026-12-05
+
+A session now keeps its corpus when it moves to another computer, and a corpus that cannot be found is shown with a way to find it. Until now the session stored only the corpus file's absolute path. If the file was not there, the plugin told whichever editor happened to be open at that moment, then forgot. The next save dropped the reference for good. MINOR: new state fields and new UI. Nothing changes for a session saved before 1.9.0: it loads from its path exactly as before, and renders byte-identical to the v1.8.1 build.
+
+### Added
+
+- **Content hash.** A session now stores the corpus file's size and a content hash. The hash is XXH64 over the whole decoded source (channels, frames, rate, and every sample quantised to 24 bits); see `dsp/CorpusHash.h`, ported from O-GranulatorInstrument's GiHash. Unlike Granulator, which hashes only the first 131,072 frames, it covers the whole file, because two long takes can share an opening. A file and its embedded FLAC copy hash identically.
+- **Restore order: file at the path, then embedded copy, then missing.** The file at the saved path is accepted only if both its size and its hash match. A different file now at that path is rejected, even at the same size. The embedded copy is checked against the hash too. If neither resolves, the corpus is **missing**: silence, with the reference kept and re-saved. A session with no hash (pre-1.9.0) takes the file as 1.8.1 did.
+- **Embed toggle (per corpus, off by default, as Granulator's file slots).** On: a lossless FLAC-24 copy of the source, at its own rate and channel count, is saved in the session. The limit is 16 MiB of FLAC, after which the encode stops and the status reads **Too large to embed (> 16 MB)**. The encode runs on a worker after the corpus is already playing. Turning Embed off keeps the copy in memory but stops saving it, so turning it back on is instant. Turning it on later re-reads the file and refuses it if the file no longer hashes the same ("File changed: cannot embed").
+- **Missing state latched in the processor.** The editor pulls it when it opens (`getCorpusStatus`) and a timer pushes it whenever its revision moves (`corpusStatus`), so a corpus that went missing while the editor was closed is shown the next time it opens. The scatter placeholder names the path and the reason (not found, a different file at the path, unreadable), with a **Locate…** button. Locate loads the file you pick. The same audio somewhere else keeps the embedded copy. Different audio still loads, with a notice.
+- **Status line** beside the Embed toggle: *In project · 3.2 MB*, *Playing project copy · 3.2 MB* (the file is gone and the embedded copy is playing), *Not saved in project*, *Embedding…*, *Too large…*, *Corpus missing*. All new text is in EN, FR and zh-Hans: FR is a machine draft (`reviewed: false`) and zh-Hans is at `'mt'`. The FR colon spacing follows the lint rules (U+00A0).
+
+### Fixed
+
+- **After a reopen, a later corpus, language or seed change was lost on the next reopen.** `setStateInformation` built the parameter tree from the whole state, so `CORPUS`, `UILANG` and `RNG` were copied into the APVTS tree. The next save wrote them again ahead of the current ones, and restore read the *first* match. A session saved after one restore therefore reopened with the corpus, language and seed it had *before* that session's changes. The tree is now built from the parameters only, a save strips any stale copies, and restore reads the *last* match. That last part repairs sessions 1.8.1 already wrote this way. Control: the v1.8.1 build restores the stale corpus from such a session, and 1.9.0 restores the current one.
+- **Reopening the editor over a playing corpus showed "Drop an audio file to begin".** The scatter was drawn only on the `corpusLoaded` event. The page now draws the current corpus when it opens, in its UMAP layout if that has finished (`getCorpusData` returns UMAP when it is ready).
+- A state saved straight after a restore (before the load finished) now re-emits the restored reference; 1.8.1 saved the previous corpus or none.
+
+### Changed
+
+- A restore whose corpus cannot be resolved on an instance already playing another corpus now **clears to silence**. In 1.8.1 that other corpus kept playing while the session pointed at the missing one. A rate-change reload that cannot find its source keeps playing what it has, as before.
+- A load superseded by a later one is dropped when it completes, instead of being published and then replaced.
+- `getStateInformation` writes the corpus from the latched reference, not from the playing corpus. A missing or still-resolving reference is saved too.
+- `initScatterPlot` tears down the previous scatterplot before creating one, rather than leaving its WebGL context behind.
+
+### State format
+
+`<CORPUS filePath="…" fileSize="…" hash="<16 hex>" embed="0|1"><EMBED>base64 FLAC-24</EMBED></CORPUS>`. `filePath` keeps its 1.8.1 meaning, and 1.8.1 ignores the rest. Parameters are unchanged.
+
+### Testing
+
+- New `tests/scheduler-harness/reaper/state_gate.cpp` and `gate_state.sh`: **27/27 PASS + X PASS**.
+  - **O. Old sessions.** A filePath-only state resolves from the file, with the same corpus and a render bit-identical to a user load (max |d| 0, RMS 0.031). With the file gone it is MISSING, latched with no editor open, and re-saved.
+  - **X. Cross-version.** The v1.8.1 backup build and this build restore the same 1.8.1-format session and render byte-identical (491,520 bytes).
+  - **S. Save.** A new state carries fileSize, hash and embed=0. Embed on writes a 1.41 MB FLAC copy in 222 ms (6 s stereo, 24-bit). Off writes no copy; on again is instant.
+  - **E. Embedded copy.** With the file gone, the corpus restores from the copy, renders bit-identical to the file (24-bit source), and re-saves the copy. A rate change reloads it from the copy at 48 kHz.
+  - **D. Different file.** A different file of the same size at the path is rejected and the copy is used. With no copy, the corpus is MISSING (differentFile). A different size is MISSING without a decode.
+  - **L. Locate.** Locating the original elsewhere rewrites the path, with no flag. A different recording loads and is flagged. Locating the same audio keeps the copy.
+  - **C. Clear to silence.** A missing session restored over a playing corpus gives silence. getState straight after setState re-emits the new reference.
+  - **R. Duplicate children.** A restored-then-saved state holds one CORPUS/UILANG/RNG. A reopen gets the corpus and language current at save time. A 1.8.1 session with duplicates restores the last one.
+  - **T. Too large.** 80 s of stereo noise (20 MiB WAV) stops at the 16 MiB cap: no copy, embed flag kept.
+  - **H. Hash.** A one-LSB change to the last sample changes the hash; a FLAC copy hashes equal to its source.
+- Regression: prepare_stress A/B/C, reaper_stress and index_stress PASS.
+- UI gates:
+  - check-i18n: ALL PASS.
+  - fr lint: CLEAN.
+  - zh lint: 0 findings.
+  - check-ui-labels: PASS, 12 states including 9 new corpus-status states driven through `__stubEmit`, 508 assertions. The first run failed [7] on zh: the Locate button's `line-height: normal` made the placeholder 2 px taller. Now pinned to 1.25.
+  - ui_tip_render_check: 636 PASS (tip.embed, plus tip.locate revealed through a missing-status event).
+- pluginval strictness 10 (VST3 with GUI, AU) and auval PASS.
+
 ## [1.8.1] — 2026-11-03
 
 ### Changed

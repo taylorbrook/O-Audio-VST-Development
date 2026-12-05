@@ -3,7 +3,8 @@
 # the working-tree processor, or SRC=<a backup's Source dir> with SUFFIX=_old for a control.
 #   v1.6.1 (c): $OUT/reaper_stress new ; $OUT/reaper_stress old (must show poisoned blocks)
 #   v1.6.2:     $OUT/prepare_stress <scratchDir> ; the v1.6.1 control must fail A or C
-# usage: [OUT=..] [SRC=..] [SUFFIX=..] [TARGETS="reaper_stress prepare_stress"] build.sh
+#   v1.9.0:     $OUT/state_gate <scratchDir> ; cross-version null: gate_state.sh
+# usage: [OUT=..] [SRC=..] [SUFFIX=..] [EXTRA_FLAGS=..] [TARGETS="reaper_stress prepare_stress"] build.sh
 set -e
 H="$(cd "$(dirname "$0")" && pwd)"
 R="$(cd "$H/../../../../.." && pwd)"
@@ -13,6 +14,7 @@ FL=(-std=c++17 -O2 -g -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
     -DJUCE_STANDALONE_APPLICATION=1 -DJUCE_WEB_BROWSER=0 -DJUCE_USE_CURL=0 -DJUCE_PLUGINHOST_VST3=0 -DJUCE_PLUGINHOST_AU=0
     -DJUCE_MODAL_LOOPS_PERMITTED=1
     -I "$H/shim" -I "${JUCE_DIR:-$HOME/JUCE}/modules" -I "$R/build/_deps/nanoflann-src/include" -I "$S" -I "$S/dsp"
+    ${EXTRA_FLAGS:-}
     -idirafter "$R/modules/synthesis/grain-engine/cpp")   # v1.7.0 BandlimitedReader.h; after -I so it cannot shadow dsp/
 FW=(-framework Foundation -framework Accelerate -framework CoreAudio -framework CoreMIDI -framework AudioToolbox
     -framework IOKit -framework Security -framework AppKit -framework QuartzCore -framework Metal -framework WebKit

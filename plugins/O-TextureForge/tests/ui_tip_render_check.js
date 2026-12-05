@@ -465,6 +465,17 @@ const READ_TIP = `() => {
     // hoverable until the gear is clicked. Everything else is reachable at rest.
     const NEEDS_POPOVER = new Set(['#lang-select']);
 
+    // v1.9.0: #locate-btn exists only while the corpus is MISSING. Revealed
+    // through the page's own path (a corpusStatus event on the stub backend),
+    // not by unhiding the node, so the gate also proves the status handler
+    // shows it.
+    const NEEDS_MISSING = new Set(['#locate-btn']);
+    const revealMissing = () => page.evaluate(() => window.__stubEmit('corpusStatus', JSON.stringify({
+        state: 'missing', reason: 'notFound', rev: 99, embed: false, embedded: false, bytes: 0,
+        path: '/Users/someone/Music/Projects/Field Recordings 2026/rain_on_tin_roof_long_take_03_final.wav',
+        name: 'rain_on_tin_roof_long_take_03_final.wav', tooLarge: false, embedding: false,
+        embedFailed: false, source: 'file', hashMismatch: false, fileExists: false })));
+
     const sweep = async (lang) => {
         console.log(`\n-- ${lang.toUpperCase()}: hover every anchor, byte-compare, measure the rect`);
         let popoverOpen = false;
@@ -477,6 +488,10 @@ const READ_TIP = `() => {
                 await page.click('#gear-btn', { force: true });
                 await page.waitForSelector('#settings-popover:not([hidden])', { timeout: 2000 });
                 popoverOpen = true;
+            }
+            if (NEEDS_MISSING.has(sel)) {
+                await revealMissing();
+                await page.waitForSelector('#locate-btn:not([hidden])', { timeout: 2000 });
             }
 
             const st = await hoverAndRead(sel);

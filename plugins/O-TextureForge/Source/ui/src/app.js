@@ -387,6 +387,11 @@ function initScatterPlot(data) {
 
     corpusPoints = data;
 
+    // v1.9.0: the page can now draw a corpus twice (the status pull at init and
+    // the corpusLoaded event), so a previous plot is torn down first rather
+    // than left holding the canvas's WebGL context.
+    disposeScatterPlot();
+
     try {
         scatterplot = createScatterplot({
             canvas,
@@ -448,6 +453,12 @@ function initScatterPlot(data) {
             window.__setLabel(placeholderText(), 'placeholder.webglUnavailable');
         }
     }
+}
+
+function disposeScatterPlot() {
+    if (!scatterplot) return;
+    try { scatterplot.destroy(); } catch (e) {}
+    scatterplot = null;
 }
 
 // ===== Active Grain Visualization =====
@@ -750,43 +761,139 @@ function listenForEvents() {
         } catch (e) {}
     });
 
-    // Corpus missing on session restore
-    window.__JUCE__.backend.addEventListener('corpusMissing', (event) => {
+    // v1.9.0: the corpus reference. Pushed whenever the processor's status
+    // revision moves; the same payload is PULLED once at init
+    // (initCorpusStatus), so a reopened editor shows a corpus that went
+    // missing while it was closed. Replaces 1.8.1's one-shot corpusMissing.
+    window.__JUCE__.backend.addEventListener('corpusStatus', (event) => {
         try {
-            const data = typeof event === 'string' ? JSON.parse(event) : event;
-            const placeholder = document.querySelector('.scatter-placeholder');
-            if (placeholder) {
-                placeholder.style.display = 'block';
-                // COMPOSED, and ONE string with no branch in it. The <br> is
-                // gone: the line break is \n in the table with
-                // white-space: pre-line on the span, because a markup tag in a
-                // localized string needs innerHTML and check-i18n assertion 9
-                // rejects an angle bracket in i18n.js for exactly that reason.
-                //
-                // v1.1.0 first wrote `data.path || 'placeholder.unknownPath'`
-                // HERE, inside the argument, carried over from v1.0.2's
-                // `(data.path || 'unknown')`. That is the shape contract §6
-                // forbids — copy selected by a condition rather than authored
-                // around one — and the condition cannot even fire: C++ reaches
-                // onCorpusMissing only inside `else if (savedPath.isNotEmpty())`
-                // (PluginProcessor.cpp:294) and its emitter always writes a
-                // path field (PluginEditor.cpp:345-347). So the fallback guarded
-                // a case its only producer cannot produce, and its alternate
-                // branch was a LABELS key nothing else referenced.
-                //
-                // The path is normalised to a string at the PAYLOAD BOUNDARY
-                // below — JSON hygiene over a value that crossed a process
-                // boundary, not a choice between two wordings — and the
-                // sentence is authored so it reads correctly whether the path
-                // is long, short or empty: it sits on its own line rather than
-                // inside the sentence, which is also what makes a 200-character
-                // path legible against the 320 px box.
-                const missingPath = String(data.path || '');
-                window.__setLabel(placeholderText(), 'placeholder.fileNotFound',
-                         { path: missingPath });
-            }
+            const st = typeof event === 'string' ? JSON.parse(event) : event;
+            renderCorpusStatus(st, true);
         } catch (e) {}
     });
+}
+
+// ===== Corpus reference: missing / Locate / Embed (v1.9.0) =====
+let lastCorpusStatus = null;
+
+function showMissingPlaceholder(st) {
+    const placeholder = document.querySelector('.scatter-placeholder');
+    if (!placeholder) return;
+    disposeScatterPlot();
+    corpusPoints = null;
+    placeholder.style.display = 'block';
+    // The path is normalised at the payload boundary (JSON hygiene over a
+    // value that crossed a process boundary). One literal key per reason: the
+    // sentence is authored around each case, never selected inside an argument.
+    const missingPath = String(st.path || '');
+    if (st.reason === 'differentFile') {
+        window.__setLabel(placeholderText(), 'placeholder.fileChanged', { path: missingPath });
+    } else if (st.reason === 'unreadable') {
+        window.__setLabel(placeholderText(), 'placeholder.fileUnreadable', { path: missingPath });
+    } else {
+        window.__setLabel(placeholderText(), 'placeholder.fileNotFound', { path: missingPath });
+    }
+}
+
+function renderEmbedStatus(st) {
+    const toggle = document.getElementById('embed-toggle');
+    const status = document.getElementById('embed-status');
+    if (!toggle || !status) return;
+
+    const loaded = st.state === 'loaded';
+    toggle.disabled = !loaded;
+    toggle.setAttribute('aria-pressed', loaded && st.embed ? 'true' : 'false');
+
+    // {size} is a readout: the embedded FLAC in MB, one decimal.
+    const size = ((Number(st.bytes) || 0) / (1024 * 1024)).toFixed(1);
+    let warn = false;
+    if (st.state === 'missing') {
+        warn = true;
+        window.__setLabel(status, 'embed.missing');
+    } else if (st.state === 'resolving') {
+        window.__setLabel(status, 'embed.resolving');
+    } else if (!loaded) {
+        window.__setLabel(status, 'embed.noCorpus');
+    } else if (st.embedding) {
+        window.__setLabel(status, 'embed.working');
+    } else if (!st.embed) {
+        // Not saved: a warning only when nothing else holds the audio.
+        warn = !st.fileExists;
+        window.__setLabel(status, 'embed.off');
+    } else if (st.tooLarge) {
+        warn = true;
+        window.__setLabel(status, 'embed.tooLarge');
+    } else if (st.embedFailed) {
+        warn = true;
+        window.__setLabel(status, 'embed.failed');
+    } else if (st.embedded && st.source === 'embedded' && !st.fileExists) {
+        window.__setLabel(status, 'embed.fromCopy', { size });
+    } else if (st.embedded) {
+        window.__setLabel(status, 'embed.saved', { size });
+    } else {
+        window.__setLabel(status, 'embed.working');
+    }
+    status.classList.toggle('warn', warn);
+}
+
+function renderCorpusStatus(st, fromPush) {
+    if (!st || typeof st !== 'object') return;
+    const prev = lastCorpusStatus;
+    lastCorpusStatus = st;
+
+    const locate = document.getElementById('locate-btn');
+    if (locate) locate.hidden = st.state !== 'missing';
+
+    if (st.state === 'missing') {
+        showMissingPlaceholder(st);
+    } else if (st.state === 'loaded' && !fromPush && !scatterplot) {
+        // Opened on a corpus that is already playing: draw it now (1.8.1 drew
+        // only on the corpusLoaded event, so a reopened editor showed the
+        // drop-to-begin invitation over a playing corpus).
+        getNativeFunction('getCorpusData')().then((data) => {
+            if (!data) return;
+            const points = JSON.parse(data);
+            if (points.length > 0) initScatterPlot(points);
+        });
+    }
+
+    // Locate loaded different audio: said once, on the push that reports it.
+    if (fromPush && st.state === 'loaded' && st.hashMismatch
+        && !(prev && prev.hashMismatch && prev.path === st.path)) {
+        showToastNode(6000, (el) => window.__setLabel(el, 'toast.relinkMismatch'));
+    }
+
+    renderEmbedStatus(st);
+}
+
+function initCorpusStatus() {
+    getNativeFunction('getCorpusStatus')().then((json) => {
+        if (!json) return;
+        try { renderCorpusStatus(typeof json === 'string' ? JSON.parse(json) : json, false); } catch (e) {}
+    });
+
+    const toggle = document.getElementById('embed-toggle');
+    if (toggle) {
+        toggle.addEventListener('click', () => {
+            if (toggle.disabled) return;
+            const on = toggle.getAttribute('aria-pressed') !== 'true';
+            toggle.setAttribute('aria-pressed', on ? 'true' : 'false');   // optimistic; the push confirms
+            getNativeFunction('setCorpusEmbed')(on).then((json) => {
+                if (!json) return;
+                try { renderCorpusStatus(typeof json === 'string' ? JSON.parse(json) : json, true); } catch (e) {}
+            });
+        });
+    }
+
+    const locate = document.getElementById('locate-btn');
+    if (locate) {
+        // The placeholder's own click browses for a NEW file; Locate must not
+        // fall through to it.
+        locate.addEventListener('click', (e) => {
+            e.stopPropagation();
+            getNativeFunction('locateCorpus')();
+        });
+    }
 }
 
 // ===== Formatters =====
@@ -924,6 +1031,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Listen for C++ events
         listenForEvents();
+
+        // v1.9.0: the corpus reference (pull once; pushes follow)
+        initCorpusStatus();
 
     }, 50);
 });

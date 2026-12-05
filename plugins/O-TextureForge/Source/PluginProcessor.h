@@ -93,6 +93,54 @@ public:
     void loadCorpusFile(const juce::File& file);
     void cancelUmap() { corpusLoader.cancelUmap(); }
 
+    // =========================================================================
+    // v1.9.0: the corpus REFERENCE — what the session asks for, latched here so
+    // the editor can show it whenever it opens (1.8.1 pushed corpusMissing to
+    // whatever editor was open at restore time, then forgot it).
+    //
+    // Saved in <CORPUS>: filePath (as 1.8.1), fileSize, hash (16 hex, the
+    // whole-source tfhash::contentHash), embed, and — when embed is on and a
+    // copy exists — an <EMBED> child holding base64 FLAC-24 (<= 16 MiB).
+    // Restore order: the file at the path (size + hash must match) -> the
+    // embedded copy (hash-verified) -> MISSING (silence, reference kept).
+    // A pre-1.9.0 session has only filePath and loads exactly as before.
+    //
+    // corpusRef is guarded by refLock (host threads read and write it in
+    // get/setStateInformation); every other access is on the message thread.
+    // =========================================================================
+    struct CorpusRef
+    {
+        enum class State { none = 0, resolving, loaded, missing };
+        State         state      = State::none;
+        juce::String  path;
+        juce::int64   fileSize   = 0;
+        bool          hasHash    = false;
+        uint64_t      hash       = 0;
+        bool          embed      = false;
+        juce::String  blob;               // base64 FLAC-24; cached even while embed is off
+        bool          tooLarge   = false; // the FLAC passed 16 MiB: not embedded
+        bool          embedding  = false; // an encode is running
+        bool          embedFailed = false;   // the encode could not run (file gone / changed)
+        int           resolvedBy = 0;     // 1 = file, 2 = embedded copy
+        CorpusMissingReason missingReason = CorpusMissingReason::notFound;
+        bool          hashMismatch = false;  // Locate loaded a file with different audio
+        uint64_t      generation = 0;     // bumped whenever the reference itself changes
+    };
+
+    CorpusRef getCorpusRef() const
+    {
+        const juce::ScopedLock sl(refLock);
+        return corpusRef;
+    }
+    /** Bumped on every status change; the editor polls it and pushes. */
+    uint32_t getCorpusStatusRevision() const { return corpusStatusRevision.load(std::memory_order_acquire); }
+    /** JSON for the page (getCorpusStatus / the corpusStatus event). */
+    juce::String getCorpusStatusJson() const;
+    /** Message thread: relink a missing (or any) reference to `file`. */
+    void locateCorpus(const juce::File& file);
+    /** Message thread: the per-corpus Embed toggle. */
+    void setCorpusEmbed(bool on);
+
     // UI interaction. v1.6.2: a copy taken under corpusLock — safe from any
     // thread except the audio thread.
     std::shared_ptr<SharedCorpus> getCurrentCorpus() const
@@ -221,6 +269,21 @@ private:
     std::atomic<SharedCorpus*> corpusForAudio { nullptr };  // Audio thread (read-only)
     std::atomic<uint64_t> blocksEntered { 0 };    // first statement of processBlock
     std::atomic<uint64_t> blocksRendered { 0 };   // every exit from processBlock
+
+    // v1.9.0: the reference (see the public block above).
+    enum class LoadKind { user, locate, restore, rateReload };
+    void startLoad(const CorpusRequest& request, LoadKind kind);
+    void applyEmbedResult(const CorpusEmbedResult& result, uint64_t refGeneration);
+    void bumpCorpusStatus() { corpusStatusRevision.fetch_add(1, std::memory_order_acq_rel); }
+
+    juce::CriticalSection refLock;
+    CorpusRef corpusRef;                               // refLock
+    std::atomic<uint32_t> corpusStatusRevision { 1 };
+    uint64_t latestLoadId = 0;                         // message thread
+    CorpusSource pendingSource;                        // message thread: the source of latestLoadId
+    uint64_t pendingSourceId = 0;
+    std::atomic<bool> shuttingDown { false };
+    juce::ThreadPool embedPool { juce::ThreadPoolOptions{}.withThreadName("TF corpus embed").withNumberOfThreads(1) };
 
     // v1.6.2: the load the loader is working on (message thread; rate 0 = none),
     // so repeated prepareToPlay calls queue one reload, not one each.

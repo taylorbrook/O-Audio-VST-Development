@@ -361,6 +361,27 @@ export const I18N = Object.freeze({
               b: '设定每个颗粒的整体音色（没有宏控引导的那些特性）在搜索中所占的分量。调低可让三个宏控单独决定；调高则贴近语料库的典型声音。0 到 400%。',
               reviewed: 'mt' },
     },
+    // v1.9.0
+    'tip.embed': {
+        en: { t: 'Embed',
+              b: 'Saves a lossless copy (FLAC) of the corpus inside the project, so it still opens on another computer or after the file moves. Up to 16 MB of FLAC, roughly two to three minutes of stereo audio; a larger corpus is not embedded. Off: only the file’s location is saved.' },
+        fr: { t: 'Intégrer',
+              b: 'Enregistre une copie sans perte (FLAC) du corpus dans le projet, pour qu’il s’ouvre encore sur un autre ordinateur ou après un déplacement du fichier. Jusqu’à 16 Mo de FLAC, soit environ deux à trois minutes d’audio stéréo ; un corpus plus volumineux n’est pas intégré. Désactivé : seul l’emplacement du fichier est enregistré.',
+              reviewed: false },
+        'zh-Hans': { t: '嵌入',
+              b: '在工程内保存语料的无损副本（FLAC），这样换一台电脑或文件被移动后仍能打开。FLAC 最多 16 MB，约两到三分钟的立体声音频；更大的语料不会嵌入。关闭时只保存文件位置。',
+              reviewed: 'mt' },
+    },
+    'tip.locate': {
+        en: { t: 'Locate',
+              b: 'Find the missing corpus file. The project remembers the audio itself, so the original is recognised wherever it now lives; choosing a different file loads it and says so.' },
+        fr: { t: 'Localiser',
+              b: 'Retrouvez le fichier du corpus manquant. Le projet mémorise l’audio lui-même : l’original est reconnu où qu’il se trouve désormais ; un autre fichier est chargé, avec un avertissement.',
+              reviewed: false },
+        'zh-Hans': { t: '定位',
+              b: '找到缺失的语料文件。工程会记住音频本身，因此无论原文件现在在哪里都能识别；选择其他文件也会载入，并给出提示。',
+              reviewed: 'mt' },
+    },
     'tip.pickSpread': {
         en: { t: 'Pick Spread',
               b: 'Instead of always taking the single nearest grain, picks at random among the 16 nearest, favouring the closest. At 0 the nearest always wins; raise it to loosen a texture that keeps hammering one grain. 0 to 100%.' },
@@ -567,10 +588,24 @@ export const LABELS = Object.freeze({
     // <br>, which assertion 9 would reject and which would need innerHTML to
     // render. Its own line is also what makes a long path legible inside the
     // 320 px box, with overflow-wrap: anywhere to break it.
+    // v1.9.0: the three MISSING-corpus messages, one per reason the processor
+    // latches. Each now points at the Locate button below it (action.locate).
     'placeholder.fileNotFound': {
-        en: { t: 'File not found:\n{path}\nDrop a new file to continue.' },
-        fr: { t: 'Fichier introuvable :\n{path}\nDéposez un nouveau fichier pour continuer.', reviewed: true },
-     'zh-Hans': { t: '找不到文件：\n{path}\n拖入一个新文件以继续。', reviewed: 'bt' }},
+        en: { t: 'File not found:\n{path}\nLocate it, or drop a new file.' },
+        fr: { t: 'Fichier introuvable :\n{path}\nLocalisez-le ou déposez un nouveau fichier.', reviewed: false },
+     'zh-Hans': { t: '找不到文件：\n{path}\n请定位该文件，或拖入一个新文件。', reviewed: 'mt' }},
+    'placeholder.fileChanged': {
+        en: { t: 'A different file is now at:\n{path}\nLocate the original, or drop a new file.' },
+        fr: { t: 'Un autre fichier se trouve désormais à :\n{path}\nLocalisez l’original ou déposez un nouveau fichier.', reviewed: false },
+     'zh-Hans': { t: '该位置现在是另一个文件：\n{path}\n请定位原文件，或拖入一个新文件。', reviewed: 'mt' }},
+    'placeholder.fileUnreadable': {
+        en: { t: 'Could not read:\n{path}\nLocate it, or drop a new file.' },
+        fr: { t: 'Lecture impossible :\n{path}\nLocalisez-le ou déposez un nouveau fichier.', reviewed: false },
+     'zh-Hans': { t: '无法读取：\n{path}\n请定位该文件，或拖入一个新文件。', reviewed: 'mt' }},
+    'action.locate': {
+        en: { t: 'Locate…' },
+        fr: { t: 'Localiser…', reviewed: false },
+     'zh-Hans': { t: '定位…', reviewed: 'mt' }},
 
     // ── Macro panel section captions ────────────────────────────────────────
     'section.timbralMacros': {
@@ -693,6 +728,54 @@ export const LABELS = Object.freeze({
      'zh-Hans': { t: '取消', reviewed: 'bt' }},
 
     // ── The settings popover (v1.1.0) ───────────────────────────────────────
+    // ── v1.9.0: the corpus Embed toggle and its status line ────────────────
+    // {size} is a READOUT (the embedded FLAC in MB, one decimal); the unit is
+    // authored per language (Mo in French, as dialog.largeFile).
+    'label.embed': {
+        en: { t: 'Embed' },
+        fr: { t: 'Intégrer', reviewed: false },
+     'zh-Hans': { t: '嵌入', reviewed: 'mt' }},
+    'embed.noCorpus': {
+        en: { t: 'No corpus loaded' },
+        fr: { t: 'Aucun corpus chargé', reviewed: false },
+     'zh-Hans': { t: '未载入语料', reviewed: 'mt' }},
+    'embed.resolving': {
+        en: { t: 'Loading…' },
+        fr: { t: 'Chargement…', reviewed: false },
+     'zh-Hans': { t: '载入中…', reviewed: 'mt' }},
+    'embed.off': {
+        en: { t: 'Not saved in project' },
+        fr: { t: 'Non enregistré dans le projet', reviewed: false },
+     'zh-Hans': { t: '未存入工程', reviewed: 'mt' }},
+    'embed.saved': {
+        en: { t: 'In project · {size} MB' },
+        fr: { t: 'Dans le projet · {size} Mo', reviewed: false },
+     'zh-Hans': { t: '已存入工程 · {size} MB', reviewed: 'mt' }},
+    'embed.fromCopy': {
+        en: { t: 'Playing project copy · {size} MB' },
+        fr: { t: 'Copie du projet · {size} Mo', reviewed: false },
+     'zh-Hans': { t: '正在播放工程副本 · {size} MB', reviewed: 'mt' }},
+    'embed.working': {
+        en: { t: 'Embedding…' },
+        fr: { t: 'Intégration…', reviewed: false },
+     'zh-Hans': { t: '正在嵌入…', reviewed: 'mt' }},
+    'embed.tooLarge': {
+        en: { t: 'Too large to embed (> 16 MB)' },
+        fr: { t: 'Trop volumineux (> 16 Mo)', reviewed: false },
+     'zh-Hans': { t: '过大，无法嵌入（> 16 MB）', reviewed: 'mt' }},
+    'embed.failed': {
+        en: { t: 'File changed: cannot embed' },
+        fr: { t: 'Fichier modifié : intégration impossible', reviewed: false },
+     'zh-Hans': { t: '文件已更改，无法嵌入', reviewed: 'mt' }},
+    'embed.missing': {
+        en: { t: 'Corpus missing' },
+        fr: { t: 'Corpus introuvable', reviewed: false },
+     'zh-Hans': { t: '语料缺失', reviewed: 'mt' }},
+    'toast.relinkMismatch': {
+        en: { t: 'The located file is different audio from the one this project saved' },
+        fr: { t: 'Le fichier localisé ne contient pas le même audio que celui enregistré dans le projet', reviewed: false },
+     'zh-Hans': { t: '所定位的文件与工程保存的音频不同', reviewed: 'mt' }},
+
     'label.language': { en: { t: 'Language' }, fr: { t: 'Langue', reviewed: true } , 'zh-Hans': { t: '语言', reviewed: 'bt' }},
 
     // v1.3.0. All four renderings below are settled glossary ROOTS, copied
@@ -849,6 +932,8 @@ export const TIP_BINDINGS = [
     ['#gear-btn',                        'tip.settings'],
     ['#lang-select',                     'tip.language'],
     ['#tips-toggle',                     'tip.tipsToggle'],
+    ['#embed-toggle',                    'tip.embed'],      // v1.9.0
+    ['#locate-btn',                      'tip.locate'],     // v1.9.0
 ];
 
 // The tooltip lookup. Returns {t, b} — never null, never a bare key without a

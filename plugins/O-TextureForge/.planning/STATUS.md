@@ -1,10 +1,10 @@
 ---
-version: 1.8.1
+version: 1.9.0
 plugin: O-TextureForge
 stage: 4
 gsd_phase: verified
 status: complete
-last_updated: 2026-02-14
+last_updated: 2026-12-05
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

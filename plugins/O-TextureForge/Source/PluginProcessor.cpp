@@ -28,6 +28,7 @@
 */
 
 #include "PluginProcessor.h"
+#include "dsp/CorpusHash.h"
 #include <algorithm>
 #include <iterator>
 
@@ -82,6 +83,10 @@ TextureForgeProcessor::~TextureForgeProcessor()
     // v1.8.0: no index build may outlive the processor.
     stopTimer();
     indexPool.removeAllJobs(true, 10000);
+
+    // v1.9.0: nor an embed encode (it polls shuttingDown between chunks).
+    shuttingDown.store(true);
+    embedPool.removeAllJobs(true, 10000);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout TextureForgeProcessor::createParameterLayout()
@@ -230,9 +235,24 @@ void TextureForgeProcessor::reloadCorpusIfRateChanged()
         && inFlightLoadPath == corpus->filePath)
         return;
 
-    juce::File corpusFile(corpus->filePath);
-    if (corpusFile.existsAsFile())
-        loadCorpusFile(corpusFile);
+    // v1.9.0: reloaded from the reference, so a corpus that came from its
+    // embedded copy (file absent) reloads from that copy. 1.8.1 reloaded only
+    // when the file existed; the same gate stands for a file-only reference.
+    const auto ref = getCorpusRef();
+    if (ref.state != CorpusRef::State::loaded || ref.path != corpus->filePath)
+        return;
+    if (!juce::File(ref.path).existsAsFile() && ref.blob.isEmpty())
+        return;
+
+    CorpusRequest request;
+    request.path = ref.path;
+    request.fileSize = ref.fileSize;
+    request.hasHash = ref.hasHash;
+    request.hash = ref.hash;
+    request.blob = ref.blob;
+    request.embed = ref.embed;
+    request.isRestore = true;
+    startLoad(request, LoadKind::rateReload);
 }
 
 void TextureForgeProcessor::releaseResources() {}
@@ -326,17 +346,52 @@ juce::AudioProcessorEditor* TextureForgeProcessor::createEditor()
 #endif
 }
 
+// v1.9.0: this processor's non-parameter children of the state XML.
+static constexpr const char* kStateChildTags[] = { "CORPUS", "UILANG", "RNG" };
+
+// The LAST child with this tag. A session saved by 1.8.1 after it had been
+// restored once carries each of these twice or more: fromXml() had copied the
+// restored ones into the APVTS tree, and getStateInformation appended the
+// current ones after them. The last is the one that was current at save time;
+// 1.8.1's getChildByName() read the first, i.e. the oldest.
+static juce::XmlElement* lastChildNamed(const juce::XmlElement& xml, const char* tag)
+{
+    juce::XmlElement* found = nullptr;
+    for (auto* e : xml.getChildWithTagNameIterator(tag))
+        found = e;
+    return found;
+}
+
 void TextureForgeProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     auto state = parameters.copyState();
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
 
-    // Save corpus file path for session restore
-    const auto corpus = getCurrentCorpus();
-    if (corpus != nullptr && corpus->filePath.isNotEmpty())
+    // v1.9.0: the APVTS tree must not carry stale copies of the children
+    // written below (see lastChildNamed). setStateInformation no longer lets
+    // them in; this also cleans a tree that holds them from before.
+    for (const char* tag : kStateChildTags)
+        xml->deleteAllChildElementsWithTagName(tag);
+
+    // Save the corpus reference for session restore. v1.9.0: written from the
+    // latched reference, so a reference that is still resolving or is MISSING
+    // is saved too (1.8.1 wrote only a loaded corpus, so re-saving a moved
+    // project erased its corpus for good). filePath keeps its 1.8.1 meaning;
+    // the rest is new and ignored by 1.8.1.
     {
-        auto* corpusXml = xml->createNewChildElement("CORPUS");
-        corpusXml->setAttribute("filePath", corpus->filePath);
+        const auto ref = getCorpusRef();
+        if (ref.state != CorpusRef::State::none && ref.path.isNotEmpty())
+        {
+            auto* corpusXml = xml->createNewChildElement("CORPUS");
+            corpusXml->setAttribute("filePath", ref.path);
+            if (ref.fileSize > 0)
+                corpusXml->setAttribute("fileSize", juce::String(ref.fileSize));
+            if (ref.hasHash)
+                corpusXml->setAttribute("hash", tfhash::toHex(ref.hash));
+            corpusXml->setAttribute("embed", ref.embed ? 1 : 0);
+            if (ref.embed && ref.blob.isNotEmpty())
+                corpusXml->createNewChildElement("EMBED")->addTextElement(ref.blob);
+        }
     }
 
     // v1.1.0: the UI language, saved as one more plain XML child beside CORPUS
@@ -371,7 +426,14 @@ void TextureForgeProcessor::setStateInformation(const void* data, int sizeInByte
         // parameters, and replaceState() would leave them where this instance
         // had them. They are added at their defaults, so an old session plays
         // the v1.7.0 search.
-        auto tree = juce::ValueTree::fromXml(*xml);
+        // v1.9.0: the parameters only. 1.8.1 built the tree from the whole
+        // state, so CORPUS / UILANG / RNG rode into the APVTS state and were
+        // saved again ahead of the current ones (and the embedded copy is a
+        // text element, which a ValueTree cannot hold).
+        juce::XmlElement paramsXml(*xml);
+        for (const char* tag : kStateChildTags)
+            paramsXml.deleteAllChildElementsWithTagName(tag);
+        auto tree = juce::ValueTree::fromXml(paramsXml);
         for (const char* id : { "WEIGHT_TIMBRE", "WEIGHT_BRIGHTNESS", "WEIGHT_TEXTURE", "WEIGHT_ENERGY",
                                 "PICK_SPREAD", "REPEAT_AVOID" })
         {
@@ -395,68 +457,144 @@ void TextureForgeProcessor::setStateInformation(const void* data, int sizeInByte
         // The editor PULLS this through the getUiLanguage native function at
         // page init rather than being pushed from here — a push would race the
         // WebView's load.
-        if (auto* langXml = xml->getChildByName("UILANG"))
+        if (auto* langXml = lastChildNamed(*xml, "UILANG"))
             uiLanguage.store(languageIndex(langXml->getStringAttribute("code")),
                              std::memory_order_release);
 
         // v1.6.0: the seed. A pre-1.6.0 session has none and keeps this
         // instance's random seed.
-        if (auto* rngXml = xml->getChildByName("RNG"))
+        if (auto* rngXml = lastChildNamed(*xml, "RNG"))
         {
             const auto hex = rngXml->getStringAttribute("seed");
             if (hex.containsOnly("0123456789abcdefABCDEF") && hex.isNotEmpty() && hex.length() <= 16)
                 rngSeed.store(static_cast<uint64_t>(hex.getHexValue64()), std::memory_order_relaxed);
         }
 
-        // Restore corpus from saved path — defer to message thread to avoid
-        // blocking the audio thread (setStateInformation can be called from any thread)
-        auto* corpusXml = xml->getChildByName("CORPUS");
-        if (corpusXml != nullptr)
+        // Restore the corpus reference. v1.9.0: the reference is latched here,
+        // at once, so a save straight after re-emits it (1.8.1 lost it until
+        // the load finished). The resolve runs on the loader thread, started
+        // from the message thread (setStateInformation can be called from any
+        // thread). A state without <CORPUS> leaves the current corpus alone,
+        // as 1.8.1 did.
+        if (auto* corpusXml = lastChildNamed(*xml, "CORPUS"))
         {
-            juce::String savedPath = corpusXml->getStringAttribute("filePath");
-            std::weak_ptr<int> guard(lifetimeGuard);
+            CorpusRequest request;
+            request.path = corpusXml->getStringAttribute("filePath");
+            request.fileSize = corpusXml->getStringAttribute("fileSize").getLargeIntValue();   // bytes < 2^63
+            if (request.fileSize < 0)
+                request.fileSize = 0;
+            request.hasHash = tfhash::fromHex(corpusXml->getStringAttribute("hash"), request.hash);
+            request.embed = corpusXml->getIntAttribute("embed", 0) != 0;
+            if (auto* embedXml = corpusXml->getChildByName("EMBED"))
+                request.blob = embedXml->getAllSubText().removeCharacters(" \t\r\n");
+            request.isRestore = true;
 
-            juce::MessageManager::callAsync([this, guard, savedPath]()
+            if (request.path.isNotEmpty() || request.blob.isNotEmpty())
             {
-                if (guard.expired())
-                    return;
+                uint64_t generation = 0;
+                {
+                    const juce::ScopedLock sl(refLock);
+                    CorpusRef ref;
+                    ref.state = CorpusRef::State::resolving;
+                    ref.path = request.path;
+                    ref.fileSize = request.fileSize;
+                    ref.hasHash = request.hasHash;
+                    ref.hash = request.hash;
+                    ref.embed = request.embed;
+                    ref.blob = request.blob;
+                    ref.generation = generation = corpusRef.generation + 1;
+                    corpusRef = std::move(ref);
+                }
+                bumpCorpusStatus();
 
-                juce::File file(savedPath);
-                if (file.existsAsFile())
+                std::weak_ptr<int> guard(lifetimeGuard);
+                juce::MessageManager::callAsync([this, guard, request, generation]()
                 {
-                    loadCorpusFile(file);
-                }
-                else if (savedPath.isNotEmpty())
-                {
-#if JUCE_WEB_BROWSER
-                    if (auto* editor = dynamic_cast<TextureForgeEditor*>(getActiveEditor()))
-                        editor->onCorpusMissing(savedPath);
-#endif
-                }
-            });
+                    if (guard.expired())
+                        return;
+                    if (getCorpusRef().generation != generation)
+                        return;   // a later setStateInformation superseded this one
+                    startLoad(request, LoadKind::restore);
+                });
+            }
         }
     }
 }
 
 void TextureForgeProcessor::loadCorpusFile(const juce::File& file)
 {
+    CorpusRequest request;
+    request.path = file.getFullPathName();
+    startLoad(request, LoadKind::user);
+}
+
+void TextureForgeProcessor::locateCorpus(const juce::File& file)
+{
+    // The stored hash and embedded copy travel along: the copy is kept only if
+    // the located file is the same audio; a different file still loads (the
+    // user chose it) and is flagged.
+    const auto ref = getCorpusRef();
+    CorpusRequest request;
+    request.path = file.getFullPathName();
+    request.hasHash = ref.hasHash;
+    request.hash = ref.hash;
+    request.blob = ref.blob;
+    request.embed = ref.embed;
+    request.acceptAnyHash = true;
+    startLoad(request, LoadKind::locate);
+}
+
+void TextureForgeProcessor::startLoad(const CorpusRequest& request, LoadKind kind)
+{
     std::weak_ptr<int> guard(lifetimeGuard);
 
     const double sampleRate = currentSampleRate.load();
-    inFlightLoadPath = file.getFullPathName();
+    inFlightLoadPath = request.path;
     inFlightLoadRate = sampleRate;
+    const uint64_t loadId = ++latestLoadId;
 
-    corpusLoader.loadFile(file, sampleRate,
+    corpusLoader.loadRequest(request, sampleRate,
         // Completion callback (PCA done, deliver corpus)
-        [this, guard](std::shared_ptr<SharedCorpus> newCorpus)
+        [this, guard, loadId](std::shared_ptr<SharedCorpus> newCorpus)
         {
             if (guard.expired())
+                return;
+
+            // v1.9.0: a load that a later one superseded is dropped (its
+            // reference no longer describes what the session asks for), and
+            // leaves the in-flight marker to the load that superseded it.
+            if (loadId != latestLoadId)
                 return;
 
             inFlightLoadRate = 0.0;
 
             if (newCorpus != nullptr && !newCorpus->grains.empty())
             {
+                // v1.9.0: the reference, installed together with the publish.
+                if (pendingSourceId == loadId)
+                {
+                    const auto& src = pendingSource;
+                    {
+                        const juce::ScopedLock sl(refLock);
+                        const bool sameSource = corpusRef.hasHash && corpusRef.hash == src.hash
+                                                && corpusRef.path == src.path;
+                        CorpusRef ref;
+                        ref.state = CorpusRef::State::loaded;
+                        ref.path = src.path;
+                        ref.fileSize = src.fileSize;
+                        ref.hasHash = true;
+                        ref.hash = src.hash;
+                        ref.embed = src.embed;
+                        ref.blob = src.blob;
+                        ref.embedding = src.embedPending;
+                        ref.resolvedBy = src.resolvedBy;
+                        ref.hashMismatch = src.hashMismatch;
+                        ref.generation = sameSource ? corpusRef.generation : corpusRef.generation + 1;
+                        corpusRef = std::move(ref);
+                    }
+                    bumpCorpusStatus();
+                }
+
                 publishCorpus(newCorpus);
 
                 juce::Logger::writeToLog("Corpus loaded: " + juce::String(newCorpus->grains.size()) + " grains");
@@ -533,8 +671,134 @@ void TextureForgeProcessor::loadCorpusFile(const juce::File& file)
 #else
             juce::ignoreUnused(reason);
 #endif
-        }
-    );
+        },
+        // v1.9.0: the resolved source (queued just before the completion)
+        [this, guard, loadId](const CorpusSource& src)
+        {
+            if (guard.expired() || loadId != latestLoadId)
+                return;
+            pendingSource = src;
+            pendingSourceId = loadId;
+        },
+        // v1.9.0: nothing resolved
+        [this, guard, loadId, kind](CorpusMissingReason reason)
+        {
+            if (guard.expired() || loadId != latestLoadId)
+                return;
+            inFlightLoadRate = 0.0;
+            // A rate reload that cannot find its source keeps playing what it has.
+            if (kind == LoadKind::rateReload)
+                return;
+            {
+                const juce::ScopedLock sl(refLock);
+                corpusRef.state = CorpusRef::State::missing;
+                corpusRef.missingReason = reason;
+                corpusRef.embedding = false;
+            }
+            // Silence: nothing stale plays under a reference that is missing.
+            publishCorpus(nullptr);
+            bumpCorpusStatus();
+        },
+        // v1.9.0: the embed encode finished
+        [this, guard, loadId](const CorpusEmbedResult& result)
+        {
+            if (guard.expired() || loadId != latestLoadId)
+                return;
+            applyEmbedResult(result, getCorpusRef().generation);
+        });
+}
+
+void TextureForgeProcessor::applyEmbedResult(const CorpusEmbedResult& result, uint64_t refGeneration)
+{
+    {
+        const juce::ScopedLock sl(refLock);
+        if (corpusRef.generation != refGeneration || corpusRef.state != CorpusRef::State::loaded
+            || !corpusRef.hasHash || corpusRef.hash != result.hash)
+            return;
+        corpusRef.embedding = false;
+        corpusRef.tooLarge = result.tooLarge;
+        corpusRef.embedFailed = result.failed;
+        if (result.blob.isNotEmpty())
+            corpusRef.blob = result.blob;
+    }
+    bumpCorpusStatus();
+}
+
+void TextureForgeProcessor::setCorpusEmbed(bool on)
+{
+    CorpusRef ref;
+    {
+        const juce::ScopedLock sl(refLock);
+        if (corpusRef.state == CorpusRef::State::none)
+            return;
+        corpusRef.embed = on;
+        corpusRef.embedFailed = false;
+        ref = corpusRef;
+        // A copy is made only for a loaded source that has none, fits, and is
+        // not already being made. Off keeps the cached copy (not saved), so
+        // turning it back on is instant.
+        const bool needEncode = on && ref.state == CorpusRef::State::loaded && ref.hasHash
+                                && ref.blob.isEmpty() && !ref.tooLarge && !ref.embedding;
+        if (needEncode)
+            corpusRef.embedding = true;
+        ref.embedding = needEncode;
+    }
+    bumpCorpusStatus();
+
+    if (!ref.embedding)
+        return;
+
+    // Off the message thread: re-read the file and encode it, but only if it
+    // is still the audio the reference hashes (it may have changed on disk).
+    std::weak_ptr<int> guard(lifetimeGuard);
+    const auto path = ref.path;
+    const auto hash = ref.hash;
+    const auto generation = ref.generation;
+    embedPool.addJob([this, guard, path, hash, generation]()
+    {
+        CorpusEmbedResult result;
+        result.hash = hash;
+        juce::AudioBuffer<float> native;
+        double rate = 0.0;
+        const juce::File f(path);
+        if (f.existsAsFile() && CorpusLoader::loadAudioFile(f, native, rate)
+            && tfhash::contentHash(native, rate) == hash)
+            result = CorpusLoader::encodeEmbed(native, rate, hash, [this]() { return shuttingDown.load(); });
+        else
+            result.failed = true;
+
+        juce::MessageManager::callAsync([this, guard, result, generation]()
+        {
+            if (!guard.expired())
+                applyEmbedResult(result, generation);
+        });
+    });
+}
+
+juce::String TextureForgeProcessor::getCorpusStatusJson() const
+{
+    const auto ref = getCorpusRef();
+    auto* o = new juce::DynamicObject();
+    const char* state = ref.state == CorpusRef::State::loaded    ? "loaded"
+                      : ref.state == CorpusRef::State::missing   ? "missing"
+                      : ref.state == CorpusRef::State::resolving ? "resolving" : "none";
+    o->setProperty("state", state);
+    o->setProperty("rev", static_cast<int>(getCorpusStatusRevision()));
+    o->setProperty("path", ref.path);
+    o->setProperty("name", juce::File::createFileWithoutCheckingPath(ref.path).getFileName());
+    o->setProperty("reason", ref.missingReason == CorpusMissingReason::differentFile ? "differentFile"
+                           : ref.missingReason == CorpusMissingReason::unreadable    ? "unreadable" : "notFound");
+    o->setProperty("embed", ref.embed);
+    o->setProperty("embedded", ref.blob.isNotEmpty());
+    o->setProperty("bytes", static_cast<juce::int64>(tfhash::blobBytes(ref.blob)));
+    o->setProperty("tooLarge", ref.tooLarge);
+    o->setProperty("embedding", ref.embedding);
+    o->setProperty("embedFailed", ref.embedFailed);
+    o->setProperty("source", ref.resolvedBy == 2 ? "embedded" : "file");
+    o->setProperty("hashMismatch", ref.hashMismatch);
+    o->setProperty("fileExists", ref.path.isNotEmpty() && juce::File::isAbsolutePath(ref.path)
+                                     && juce::File(ref.path).existsAsFile());
+    return juce::JSON::toString(juce::var(o), true);
 }
 
 // Message thread only. The outgoing corpus is parked, not freed: an in-flight
@@ -549,7 +813,9 @@ void TextureForgeProcessor::publishCorpus(std::shared_ptr<SharedCorpus> newCorpu
         retiredCorpora.push_back({ currentCorpus, blocksRendered.load(std::memory_order_seq_cst), nullptr });
 
     // v1.8.0: before the audio thread can see it (keys the scheduler's cache).
-    newCorpus->generation = ++corpusGenerationCounter;
+    // v1.9.0: nullptr = silence (a missing reference).
+    if (newCorpus != nullptr)
+        newCorpus->generation = ++corpusGenerationCounter;
 
     currentCorpus = std::move(newCorpus);
     // seq_cst pairs with processBlock's blocksEntered increment + pointer load for

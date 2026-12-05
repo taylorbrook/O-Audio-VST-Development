@@ -511,6 +511,89 @@ body::after {
     transition: border-color 0.2s, background 0.2s;
 }
 
+/* v1.9.0: the Embed toggle + status. GEOMETRY PIN: width AND height fixed,
+   so the drop zone (flex: 1) beside it keeps one rectangle in every language
+   and in every status. The status may wrap to a second line inside the box
+   (2 x 11 px < 28 px) instead of growing it. */
+.corpus-embed {
+    position: relative;
+    flex: 0 0 214px;
+    width: 214px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.embed-toggle {
+    line-height: 1.1111;   /* 16.00 - 4 pad - 2 border = 10.00 / 9px — as .settings-toggle */
+    font-family: var(--font-primary);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-primary);
+    background: rgba(255,248,220,0.6);
+    border: 1px solid var(--knob-border);
+    border-radius: 3px;
+    padding: 2px 6px;
+    outline: none;
+    flex: 0 0 auto;
+    min-width: 62px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.embed-toggle[aria-pressed="true"] {
+    background: var(--sage-deep);
+    border-color: var(--sage-deep);
+    color: var(--paper-bg);
+}
+
+.embed-toggle:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.embed-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 9px;
+    line-height: 1.2222;   /* 11.00 / 9px: two lines fit the 28 px box */
+    font-style: italic;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.embed-status.warn {
+    color: var(--amber);
+}
+
+/* v1.9.0: Locate, inside the scatter placeholder (missing corpus only). */
+.scatter-placeholder .locate-btn {
+    /* display: block + a PINNED line-height (a 15.00 px line box / 12px = 1.25;
+       box 15 + 8 pad + 2 border = 25 px in every language). With `normal`, the
+       resolved CJK face made the button, and so the centred placeholder box,
+       2 px taller in zh-Hans (check-ui-labels [7], dy -1 / dh +2). */
+    display: block;
+    line-height: 1.25;
+    margin: 10px auto 0;
+    font-family: var(--font-primary);
+    font-size: 12px;
+    font-style: normal;
+    letter-spacing: 1px;
+    color: var(--paper-bg);
+    background: var(--sage-deep);
+    border: 1px solid var(--sage-deep);
+    border-radius: 3px;
+    padding: 4px 14px;
+    cursor: pointer;
+}
+
+.scatter-placeholder .locate-btn[hidden] {
+    display: none;
+}
+
 .drop-zone.drag-over {
     border-color: var(--active-green);
     background: rgba(107,142,78,0.1);

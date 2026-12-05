@@ -121,6 +121,11 @@
              three JS writes became setLabel calls carrying no markup. -->
         <div class="scatter-placeholder">
             <span class="fleuron" aria-hidden="true">&#10087;</span><span class="placeholder-text" data-i18n="placeholder.dropToBegin">Drop an audio file to begin</span>
+            <!-- v1.9.0: shown only while the session's corpus is MISSING. Its
+                 click stops at the button, so it opens the Locate chooser and
+                 not the placeholder's own browse-for-a-new-file. -->
+            <button type="button" class="locate-btn" id="locate-btn" hidden
+                    data-i18n="action.locate">Locate&hellip;</button>
         </div>
     </div>
 
@@ -246,6 +251,17 @@
             <option value="2" selected>Generative Drone</option>
         </select>
         <div class="drop-zone" id="drop-zone" data-i18n="label.dropZone">Drop audio file here</div>
+        <!-- v1.9.0: the per-corpus Embed toggle and its status. A FIXED box
+             (width and height pinned in the stylesheet), so a status that
+             changes, or a longer French one that wraps to a second line, moves
+             nothing beside it. The status text is written by src/app.js from
+             the corpus status (setLabel), never authored here. -->
+        <div class="corpus-embed" id="corpus-embed">
+            <button type="button" class="embed-toggle" id="embed-toggle"
+                    aria-pressed="false" disabled
+                    data-i18n="label.embed">Embed</button>
+            <span class="embed-status" id="embed-status" data-i18n="embed.noCorpus">No corpus loaded</span>
+        </div>
     </div>
 </div>
 
