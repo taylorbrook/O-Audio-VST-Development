@@ -198,6 +198,7 @@ public:
     // folder history, the tuning state and the technique tables.
     // ------------------------------------------------------------------------
     std::atomic<int> uiLanguage { 0 };
+    std::atomic<bool> userKbmLoaded { false };   // v1.29.1 — see setUserKbmLoaded
 
     /** The codec. languageIndex() maps anything it does not recognise to 0, so
         a hand-edited session or an unexpected argument from the page degrades
@@ -214,6 +215,15 @@ public:
 
     // Public access to tuning engine (forward-compat for Phase 2.1+)
     TuningEngine* getTuningEngine() { return &tuningEngine; }
+
+    // v1.29.1: whether the user loaded a .kbm. The shared engine keeps this
+    // (kbmLoaded) private, yet it decides the pitch reference: unloaded =
+    // linear map anchored at 12-TET C4 (+ tonic), loaded = the file's
+    // reference note/frequency. The state must carry it, or a restore that
+    // reloads the always-present <TuningState kbm=…> text flips every session
+    // into "loaded" and shifts the whole tuning. Set by the editor's
+    // loadKBMFile native fn and by restore; the engine has no other KBM writer.
+    void setUserKbmLoaded (bool loaded) noexcept { userKbmLoaded.store (loaded, std::memory_order_release); }
 
     // v1.23.4 (WR-01): the same persistenceLock that guards loadOpHistory /
     // lastSkippedFiles against Reaper's off-message-thread getStateInformation

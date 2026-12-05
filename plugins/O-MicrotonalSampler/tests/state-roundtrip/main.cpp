@@ -56,6 +56,10 @@
       R6  missing picker file: restore surfaces kind="file" with the path,
           the rest of the map restores; relocateMissingCellFile(copy) → == A
       R7  second save's <SampleFolders> == first save's (stable round-trip)
+      R8  (v1.29.1) restored <TuningState> re-saves identical + same frequency
+          table: 12-TET, 442 Hz, built-in preset, edited preset, custom +
+          tonic, .scl file, user .kbm; restore onto a non-fresh engine both
+          ways; a no-KBM state over a user .kbm; pre-1.29.1 states (no flag)
   ==============================================================================
 */
 
@@ -69,6 +73,7 @@
 #include <map>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace
 {
@@ -241,6 +246,178 @@ namespace
         return mb;
     }
 
+
+    // ------------------------------------------------------- R8: tuning re-save
+    // v1.29.1: a restored <TuningState> must re-save identical and play the
+    // same frequency table. Before the fix every restore re-saved mode 0 -> 1
+    // (setCustomIntervals forces Scala) and an edited built-in preset re-saved
+    // as Custom (the SCL reload stamps currentPreset = Custom).
+    juce::String describeTuning (const juce::ValueTree& t)
+    {
+        return "mode=" + t.getProperty ("mode").toString()
+             + " preset=" + t.getProperty ("preset").toString()
+             + " tonic=" + t.getProperty ("tonic").toString()
+             + " name='" + t.getProperty ("name").toString() + "'";
+    }
+
+    std::string tuningDiff (const juce::ValueTree& a, const juce::ValueTree& b)
+    {
+        if (! a.isValid() || ! b.isValid()) return "missing <TuningState>";
+        for (int i = 0; i < a.getNumProperties(); ++i)
+        {
+            const auto id = a.getPropertyName (i);
+            if (a.getProperty (id) != b.getProperty (id))
+                return id.toString().toStdString() + ": " + a.getProperty (id).toString().toStdString()
+                     + " -> " + b.getProperty (id).toString().toStdString();
+        }
+        if (a.getNumProperties() != b.getNumProperties()) return "property count differs";
+        return "";
+    }
+
+    void runTuningResave (const juce::File& scratch)
+    {
+        std::cout << "== R8: restored tuning re-saves identical ==\n";
+
+        const auto scl = scratch.getChildFile ("seven.scl");
+        scl.replaceWithText ("! seven.scl\n!\nSeven test\n7\n171.428571\n342.857143\n514.285714\n"
+                             "685.714286\n857.142857\n1028.571429\n2/1\n");
+
+        struct Case { const char* name; std::function<void (TuningEngine&)> setup; };
+        const std::vector<Case> cases {
+            { "default 12-TET",              [] (TuningEngine&) {} },
+            { "12-TET preset @ 442 Hz",      [] (TuningEngine& e) { e.setMasterTune (442.0); } },
+            { "Pythagorean preset",          [] (TuningEngine& e) { e.setBuiltInPreset (TuningEngine::BuiltInPreset::Pythagorean); } },
+            { "Pythagorean, degree edited",  [] (TuningEngine& e) { e.setBuiltInPreset (TuningEngine::BuiltInPreset::Pythagorean);
+                                                                    e.setSingleInterval (3, 290.0); } },
+            { "custom intervals + tonic 2",  [] (TuningEngine& e) { std::vector<double> c { 0.0 };
+                                                                    for (int i = 1; i <= 19; ++i) c.push_back (i * 1200.0 / 19.0);
+                                                                    e.setCustomIntervals (c, "19-EDO");
+                                                                    e.setTonicNote (2); } },
+            { ".scl file loaded",            [&scl] (TuningEngine& e) { e.loadScalaFile (scl); } },
+        };
+
+        auto freqDiff = [] (Instance& x, Instance& y)
+        {
+            std::string out;
+            onMsg ([&]
+            {
+                auto* ex = x.p->getTuningEngine();
+                auto* ey = y.p->getTuningEngine();
+                for (int n = 0; n < 128 && out.empty(); ++n)
+                    if (std::abs (ex->getFrequency (n) - ey->getFrequency (n)) > 1e-9 * ex->getFrequency (n))
+                        out = "note " + std::to_string (n) + ": " + std::to_string (ex->getFrequency (n))
+                            + " vs " + std::to_string (ey->getFrequency (n));
+            });
+            return out;
+        };
+
+        juce::MemoryBlock sclSession;
+        for (const auto& c : cases)
+        {
+            Instance a;
+            onMsg ([&] { c.setup (*a.p->getTuningEngine()); });
+            const auto s1 = a.save();
+            if (std::string (c.name) == ".scl file loaded") sclSession = s1;
+
+            Instance b;
+            b.restore (s1);
+            const auto s2 = b.save();
+            const auto t1 = stateTree (s1).getChildWithName ("TuningState");
+            const auto t2 = stateTree (s2).getChildWithName ("TuningState");
+            if (std::getenv ("O_MTS_VERBOSE") != nullptr)
+                std::cout << "    " << c.name << ": " << describeTuning (t1) << "  ->  " << describeTuning (t2) << "\n";
+            const auto d = tuningDiff (t1, t2);
+            check (d.empty(), std::string (c.name) + ": re-saved <TuningState> identical" + (d.empty() ? "" : " (" + d + ")"));
+            const auto f = freqDiff (a, b);
+            check (f.empty(), std::string (c.name) + ": restored frequency table == saved" + (f.empty() ? "" : " (" + f + ")"));
+        }
+
+        // A user .kbm (editor path = loadKBMFile + setUserKbmLoaded) must
+        // survive; a non-KBM state restored over it must drop it; a pre-1.29.1
+        // state (no kbmLoaded flag) must read as unloaded.
+        const auto kbmFile = scratch.getChildFile ("seven.kbm");
+        kbmFile.replaceWithText ("! seven.kbm\n7\n0\n127\n60\n60\n261.625565\n7\n0\n1\n2\n3\n4\n5\n6\n");
+        auto loadUserKbm = [&kbmFile] (Instance& x)
+        {
+            onMsg ([&]
+            {
+                x.p->getTuningEngine()->loadScalaFile (kbmFile.getSiblingFile ("seven.scl"));
+                const bool ok = x.p->getTuningEngine()->loadKBMFile (kbmFile);
+                x.p->setUserKbmLoaded (ok);
+            });
+        };
+        {
+            Instance a;
+            loadUserKbm (a);
+            const auto s1 = a.save();
+            check (static_cast<int> (stateTree (s1).getChildWithName ("TuningState").getProperty ("kbmLoaded")) == 1,
+                   "user .kbm: saved kbmLoaded=1");
+            Instance b;
+            b.restore (s1);
+            const auto d = tuningDiff (stateTree (s1).getChildWithName ("TuningState"),
+                                       stateTree (b.save()).getChildWithName ("TuningState"));
+            check (d.empty(), "user .kbm: re-saved <TuningState> identical" + (d.empty() ? std::string() : " (" + d + ")"));
+            const auto f = freqDiff (a, b);
+            check (f.empty(), "user .kbm: restored frequency table == saved" + (f.empty() ? std::string() : " (" + f + ")"));
+
+            // Non-KBM state over it.
+            Instance plain;
+            onMsg ([&] { plain.p->getTuningEngine()->loadScalaFile (scl); });
+            const auto sp = plain.save();
+            Instance c;
+            loadUserKbm (c);
+            c.restore (sp);
+            const auto dc = stateTree (c.save()).getChildWithName ("TuningState");
+            check (static_cast<int> (dc.getProperty ("kbmLoaded")) == 0, "no-KBM state over a user .kbm: kbmLoaded=0 after");
+            const auto fc = freqDiff (plain, c);
+            check (fc.empty(), "no-KBM state over a user .kbm: frequency table == saved" + (fc.empty() ? std::string() : " (" + fc + ")"));
+
+            // Pre-1.29.1 state: no kbmLoaded property.
+            auto legacy = stateTree (sp).createCopy();
+            legacy.getChildWithName ("TuningState").removeProperty ("kbmLoaded", nullptr);
+            Instance l;
+            l.restore (blobFromTree (legacy));
+            const auto fl = freqDiff (plain, l);
+            check (fl.empty(), "pre-1.29.1 state (no flag): identity kbm read as unloaded, frequency table == saved"
+                               + (fl.empty() ? std::string() : " (" + fl + ")"));
+            auto legacyKbm = stateTree (s1).createCopy();
+            legacyKbm.getChildWithName ("TuningState").removeProperty ("kbmLoaded", nullptr);
+            Instance lk;
+            lk.restore (blobFromTree (legacyKbm));
+            const auto flk = freqDiff (a, lk);
+            check (flk.empty(), "pre-1.29.1 state (no flag): a real .kbm still applies"
+                                + (flk.empty() ? std::string() : " (" + flk + ")"));
+        }
+
+        // Restore onto a NON-fresh engine (preset load in a running instance):
+        // stale scale name / intervals must not leak through.
+        {
+            Instance a;
+            onMsg ([&] { a.p->getTuningEngine()->loadScalaFile (scl); });
+            Instance b;
+            onMsg ([&] { b.p->getTuningEngine()->setBuiltInPreset (TuningEngine::BuiltInPreset::Pythagorean); });
+            b.restore (sclSession);
+            const auto d = tuningDiff (stateTree (sclSession).getChildWithName ("TuningState"),
+                                       stateTree (b.save()).getChildWithName ("TuningState"));
+            check (d.empty(), ".scl state onto a Pythagorean instance re-saves identical" + (d.empty() ? std::string() : " (" + d + ")"));
+            const auto f = freqDiff (a, b);
+            check (f.empty(), ".scl state onto a Pythagorean instance: frequency table == saved" + (f.empty() ? std::string() : " (" + f + ")"));
+        }
+        {
+            // ...and the reverse: a default (12-TET) session loaded over a .scl one.
+            Instance fresh;
+            const auto s1 = fresh.save();
+            Instance b;
+            onMsg ([&] { b.p->getTuningEngine()->loadScalaFile (scl); });
+            b.restore (s1);
+            const auto d = tuningDiff (stateTree (s1).getChildWithName ("TuningState"),
+                                       stateTree (b.save()).getChildWithName ("TuningState"));
+            check (d.empty(), "12-TET state onto a .scl instance re-saves identical" + (d.empty() ? std::string() : " (" + d + ")"));
+            const auto f = freqDiff (fresh, b);
+            check (f.empty(), "12-TET state onto a .scl instance: frequency table == saved" + (f.empty() ? std::string() : " (" + f + ")"));
+        }
+    }
+
     // ------------------------------------------------------------- the scenario
     void runScenario()
     {
@@ -383,9 +560,7 @@ namespace
 
         std::cout << "== R7: re-save is stable ==\n";
         {
-            // Scope: the sample-op list. (TuningState's `mode` re-saves 0 -> 1
-            // after any restore — restoreTuningFromValueTree's setCustomIntervals,
-            // pre-existing and unrelated to sample persistence.)
+            // Scope: the sample-op list. <TuningState> re-save stability is R8.
             const auto fa = stateTree (sessionA).getChildWithName ("SampleFolders");
             const auto fb = stateTree (sessionB).getChildWithName ("SampleFolders");
             check (fa.isValid() && fa.isEquivalentTo (fb),
@@ -462,6 +637,8 @@ namespace
             const auto d = diffMaps (mapA.get(), f.map().get());
             check (d.empty(), "after Locate, map + audio == A" + (d.empty() ? std::string() : " (" + d + ")"));
         }
+
+        runTuningResave (scratch);
 
         scratch.deleteRecursively();
     }

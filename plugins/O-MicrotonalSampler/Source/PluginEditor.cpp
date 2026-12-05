@@ -1754,6 +1754,8 @@ OMicrotonalSamplerAudioProcessorEditor::buildNativeFunctionRegistry()
                             const juce::ScopedLock persistLock (safeThis->processorRef.getPersistenceLock());   // v1.23.4 (WR-01)
                             const bool ok = (engine != nullptr && file.existsAsFile()
                                              && engine->loadKBMFile (file));
+                            if (ok)
+                                safeThis->processorRef.setUserKbmLoaded (true);   // v1.29.1 — persisted
                             complete (juce::var (ok));
                         });
                 }

@@ -3008,7 +3008,7 @@ namespace
     // round-trip without modifying the module itself: settings come from
     // direct getters; intervals come from getIntervals(); SCL/KBM round-trip
     // via the engine's own generate*FileContent helpers.
-    juce::ValueTree captureTuningValueTree (TuningEngine& engine)
+    juce::ValueTree captureTuningValueTree (TuningEngine& engine, bool kbmLoaded)
     {
         juce::ValueTree t (kTuningStateTag);
         t.setProperty ("masterTune",     engine.getMasterTune(),                       nullptr);
@@ -3034,12 +3034,61 @@ namespace
         // mapping, scaleName, scaleDegrees, etc.) without forking the module.
         t.setProperty ("scl", engine.generateScalaFileContent(), nullptr);
         t.setProperty ("kbm", engine.generateKBMFileContent(),   nullptr);
+        // v1.29.1: the kbm text is written whether or not a .kbm was loaded;
+        // this flag says whether restore should apply it.
+        t.setProperty ("kbmLoaded", kbmLoaded ? 1 : 0, nullptr);
         return t;
     }
 
-    void restoreTuningFromValueTree (TuningEngine& engine, const juce::ValueTree& t)
+    // v1.29.1: pre-1.29.1 states have no kbmLoaded flag. An unloaded engine
+    // writes a recognisable identity mapping: 0..127, middle 60, reference 69
+    // at the master tune, degrees 0..n-1. Treat that as "not loaded" (the
+    // sound the session had before it was saved). A user .kbm that is exactly
+    // this identity map at the master tune is the one case read wrongly.
+    bool kbmTextIsUnloadedDefault (const juce::String& kbm, double masterTune)
     {
-        if (! t.isValid()) return;
+        juce::StringArray data;
+        for (const auto& line : juce::StringArray::fromLines (kbm))
+        {
+            const auto l = line.trim();
+            if (l.isNotEmpty() && ! l.startsWith ("!"))
+                data.add (l);
+        }
+        if (data.size() < 7) return false;
+        const int mapSize = data[0].getIntValue();
+        if (data[1].getIntValue() != 0 || data[2].getIntValue() != 127
+            || data[3].getIntValue() != 60 || data[4].getIntValue() != 69
+            || std::abs (data[5].getDoubleValue() - masterTune) > 1e-4
+            || data.size() != 7 + mapSize)
+            return false;
+        for (int i = 0; i < mapSize; ++i)
+            if (data[7 + i] != juce::String (i))
+                return false;
+        return true;
+    }
+
+    // Returns whether a .kbm mapping is active after the restore.
+    //
+    // v1.29.1: the restored engine must re-save the same <TuningState> and play
+    // the same frequency table. Three engine side effects used to break that:
+    //   - setCustomIntervals forces Mode::Scala, so a 12-TET session re-saved
+    //     mode 0 -> 1;
+    //   - the SCL reload (loadScalaFile) stamps preset = Custom, so a built-in
+    //     preset re-saved as 10;
+    //   - the kbm text is ALWAYS saved, and loadKBMFile sets kbmLoaded, which
+    //     moves the pitch reference from 12-TET C4 to the file's A4 — every
+    //     non-12-TET session came back at a different pitch.
+    // Now: intervals apply only when they differ from what the preset step
+    // left; the SCL text is a fallback for states without `intervals`; the kbm
+    // applies only when it was loaded; the saved mode is re-asserted last.
+    bool restoreTuningFromValueTree (TuningEngine& engine, const juce::ValueTree& t,
+                                     bool engineHasUserKbm)
+    {
+        if (! t.isValid()) return false;
+
+        const auto savedMode = t.hasProperty ("mode")
+            ? static_cast<TuningEngine::Mode> (juce::jlimit (0, 2, static_cast<int> (t.getProperty ("mode"))))
+            : engine.getMode();
 
         // Apply settings first — setMasterTune et al. recompute the
         // frequency table internally.
@@ -3051,9 +3100,10 @@ namespace
             engine.setBuiltInPreset (static_cast<TuningEngine::BuiltInPreset> (
                                          static_cast<int> (t.getProperty ("preset"))));
 
-        // Restore intervals via setCustomIntervals (the engine's standard
-        // entry point used by every UI write path — same code path as
-        // applyGeneratedScale / loadEmbeddedTuning).
+        // Intervals via setCustomIntervals (the engine's standard entry point
+        // used by every UI write path) — skipped when the preset step already
+        // left exactly these intervals under this name, so the engine's own
+        // scale name and mode stay what the preset set.
         if (t.hasProperty ("intervals"))
         {
             const auto csv  = t.getProperty ("intervals").toString();
@@ -3071,36 +3121,38 @@ namespace
                     start = i + 1;
                 }
             }
-            if (! cents.empty())
-                engine.setCustomIntervals (cents, name);
-        }
 
-        // KBM mapping — write to a temp .kbm file and load. The engine's
-        // KBM parser is the only path to repopulate kbmMapping[], kbmFirstNote,
-        // etc. (no public setters), and the round-trip is lossless because
-        // we serialised via the engine's own generateKBMFileContent.
-        if (t.hasProperty ("kbm"))
-        {
-            const auto kbm = t.getProperty ("kbm").toString();
-            if (kbm.isNotEmpty())
+            // `name` is getActiveTuningName(), which in 12-TET mode is the fixed
+            // "12-TET Standard", not the engine's scale name. The scl text's
+            // description line is the real one, and the whole scl text (name,
+            // degree count, intervals) is the cheapest exact "already there".
+            const auto scl = t.getProperty ("scl").toString();
+            juce::String scaleName = name;
+            bool same = false;
+            if (scl.isNotEmpty())
             {
-                auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                               .getChildFile ("o-microtonalsampler-restore-" +
-                                              juce::String (juce::Time::currentTimeMillis()) + ".kbm");
-                if (tmp.replaceWithText (kbm))
-                {
-                    engine.loadKBMFile (tmp);
-                    tmp.deleteFile();
-                }
+                for (const auto& line : juce::StringArray::fromLines (scl))
+                    if (! line.trim().startsWith ("!"))
+                    {
+                        scaleName = line.trim();
+                        break;
+                    }
+                same = (engine.generateScalaFileContent() == scl);
             }
-        }
+            else
+            {
+                const auto current = engine.getIntervals();
+                same = (current.size() == cents.size()) && engine.getActiveTuningName() == name;
+                for (size_t i = 0; same && i < cents.size(); ++i)
+                    same = std::abs (current[i] - cents[i]) < 1e-5;   // csv carries 6 decimals
+            }
 
-        // SCL — only reload if Mode was Scala at save time. setBuiltInPreset
-        // above already applied the active intervals for non-Scala modes.
-        if (t.hasProperty ("mode")
-            && static_cast<TuningEngine::Mode> (static_cast<int> (t.getProperty ("mode")))
-                   == TuningEngine::Mode::Scala
-            && t.hasProperty ("scl"))
+            if (! cents.empty() && ! same)
+                engine.setCustomIntervals (cents, scaleName);
+        }
+        // SCL — pre-`intervals` states only. With `intervals` present it
+        // carried the same data, and loadScalaFile re-stamps preset = Custom.
+        else if (savedMode == TuningEngine::Mode::Scala && t.hasProperty ("scl"))
         {
             const auto scl = t.getProperty ("scl").toString();
             if (scl.isNotEmpty())
@@ -3116,10 +3168,47 @@ namespace
             }
         }
 
+        // KBM mapping — only when the user had loaded one. Written to a temp
+        // .kbm file and loaded: the engine's parser is the only path to
+        // kbmMapping[] / kbmFirstNote / … (no public setters).
+        const auto kbm = t.getProperty ("kbm").toString();
+        const bool kbmWanted = t.hasProperty ("kbmLoaded")
+            ? static_cast<int> (t.getProperty ("kbmLoaded")) != 0
+            : (kbm.isNotEmpty() && ! kbmTextIsUnloadedDefault (kbm, engine.getMasterTune()));
+
+        bool kbmActive = false;
+        if (kbmWanted && kbm.isNotEmpty())
+        {
+            auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                           .getChildFile ("o-microtonalsampler-restore-" +
+                                          juce::String (juce::Time::currentTimeMillis()) + ".kbm");
+            if (tmp.replaceWithText (kbm))
+            {
+                kbmActive = engine.loadKBMFile (tmp);
+                tmp.deleteFile();
+            }
+        }
+        // A mapping the user loaded in the PREVIOUS state (restore onto a
+        // running instance) must not survive. Reset only then: an engine that
+        // never loaded one keeps its construction-time identity map, whose
+        // size is part of the saved kbm text. resetKeyboardMapping does not
+        // rebuild the table; setKbmReferenceFrequency (0 = the reset value)
+        // does, unconditionally.
+        if (! kbmActive && engineHasUserKbm)
+        {
+            engine.resetKeyboardMapping();
+            engine.setKbmReferenceFrequency (0.0);
+        }
+
+        // Mode last among the table inputs: every step above may force Scala.
+        engine.setMode (savedMode);
+
         // Tonic last — affects the rotated cache, which depends on intervals
         // already being in place.
         if (t.hasProperty ("tonic"))
             engine.setTonicNote (static_cast<int> (t.getProperty ("tonic")));
+
+        return kbmActive;
     }
 }
 
@@ -3254,7 +3343,9 @@ juce::ValueTree OMicrotonalSamplerAudioProcessor::captureStateValueTree()
     // queries stay lock-free (read+read can't tear).
     {
         const juce::ScopedLock persistLock (persistenceLock);
-        root.appendChild (captureTuningValueTree (tuningEngine), nullptr);
+        root.appendChild (captureTuningValueTree (tuningEngine,
+                                                  userKbmLoaded.load (std::memory_order_acquire)),
+                          nullptr);
     }
 
     // v1.14.0 — technique vocabulary. Only the names need persistence — the
@@ -3383,7 +3474,8 @@ void OMicrotonalSamplerAudioProcessor::restoreStateValueTree (const juce::ValueT
     // 2. Tuning — restore synchronously. In-memory operation, fast.
     auto tuningTree = root.getChildWithName (kTuningStateTag);
     if (tuningTree.isValid())
-        restoreTuningFromValueTree (tuningEngine, tuningTree);
+        setUserKbmLoaded (restoreTuningFromValueTree (tuningEngine, tuningTree,
+                                                      userKbmLoaded.load (std::memory_order_acquire)));
 
     // 2b. v1.14.0 / v1.23.4 (WR-02) — technique vocabulary. Reset to the curated
     // default FIRST (mirrors the trims pattern in 2e), THEN override only the

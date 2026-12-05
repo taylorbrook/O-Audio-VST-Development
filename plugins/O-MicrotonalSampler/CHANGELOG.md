@@ -1,5 +1,25 @@
 # O-MicrotonalSampler Changelog
 
+## [1.29.1] - 2026-12-05
+
+A restored session now plays at the tuning it was saved with, and saving it again writes the same tuning state. Before this, every non-12-TET session reopened at a different pitch.
+
+### Fixed
+
+- **Restored tunings played at the wrong pitch.** The `kbm` text is saved in every session, whether or not a `.kbm` was ever loaded. On restore it was always loaded back, and `loadKBMFile` sets the engine's `kbmLoaded`. That moves the pitch reference from the unloaded linear map (anchored at 12-TET C4, rotated by the tonic) to the file's reference note and frequency (A4 = master tune). A Pythagorean session reopened with every note shifted (C-1 8.1758 Hz → 8.1481 Hz); a 19-EDO session with tonic 2 and a loaded `.scl` moved much further. The state now carries `kbmLoaded`, and the kbm is applied only when the user loaded one. The editor's **Load KBM** sets it.
+- **Tuning mode re-saved 0 → 1.** `setCustomIntervals` forces Scala mode, so a 12-TET session came back in Scala mode. The saved mode is now set again after the intervals and kbm are applied. Intervals are applied only when they differ from what the preset step already set.
+- **A built-in preset re-saved as Custom.** With Scala mode, restore also reloaded the `scl` text through `loadScalaFile`, which sets the preset to Custom. The `scl` text carries the same data as `intervals`, so it is now used only for states without `intervals`.
+- Restoring a state without a `.kbm` onto an instance that had one loaded (preset load in a running instance) now drops the old mapping.
+
+### Compatibility
+
+- Sessions saved before 1.29.1 have no `kbmLoaded` flag. A saved kbm that is the engine's unloaded identity map (keys 0–127, middle 60, reference 69 at the master tune, degrees 0…n−1) is read as not loaded, so these sessions get back the pitch they had before they were first saved. Any other kbm is applied as before. The one case read wrongly is a user `.kbm` that is exactly that identity map at the master tune.
+- Sessions saved by 1.29.1 and opened in an older version restore as they did in that version; the older build ignores `kbmLoaded`.
+
+### Testing
+
+- `O-MicrotonalSampler-state-roundtrip` adds R8 (restored tuning re-saves identical and plays the same frequency table, all 128 notes). Cases: default 12-TET, 442 Hz, Pythagorean, Pythagorean with an edited degree, 19-EDO with tonic 2, a loaded `.scl`, a user `.kbm`; a `.scl` state onto a Pythagorean instance and a 12-TET state onto a `.scl` instance; a no-KBM state over a user `.kbm`; pre-1.29.1 states without the flag, with an identity kbm and with a real one. **62/62 pass.** On the 1.29.0 processor R8 fails 11 checks (mode 0 → 1, preset → 10, frequency tables off in 5 cases).
+
 ## [1.29.0] - 2026-12-05
 
 Samples loaded into single cells now save with the session and with `.omspreset` files. Before this, a cell you filled with the file picker or by dropping a file was gone when you reopened the project.

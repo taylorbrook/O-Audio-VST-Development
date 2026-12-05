@@ -1,15 +1,31 @@
 ---
 plugin: O-MicrotonalSampler
 stage: improve
-phase: v1.29.0 MINOR — single-cell loads persisted (cell LoadOps in <SampleFolders>; picker = path, drop = embedded; missing-file prompt + Locate file)
-status: v1_29_0_cell_persistence_built_installed_daw_check_pending
+phase: v1.29.1 PATCH — restored tuning: kbm applied only when user-loaded (kbmLoaded flag), saved mode re-asserted, preset no longer re-stamped Custom
+status: v1_29_1_tuning_restore_built_installed_daw_check_pending
 last_updated: 2026-12-05
-version: 1.29.0
+version: 1.29.1
 next_brief: (none — two known follow-ups: FilenameParser maps trem→slot 8 / flaut→slot 9 outside the 8-slot KS range; load-modal target-technique dropdown is a no-op unless "Force" is checked)
-previous_versions: 1.0.0, 1.0.1, 1.0.2, 1.0.4, 1.1.0, 1.2.0, 1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.3.0, 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.7.0, 1.7.1, 1.8.0, 1.9.0, 1.9.1, 1.10.0, 1.11.0, 1.12.0, 1.12.1, 1.12.2, 1.12.3, 1.12.4, 1.13.0, 1.14.0, 1.15.0, 1.16.0, 1.16.1, 1.16.2, 1.16.3, 1.16.4, 1.16.5, 1.16.6, 1.16.7, 1.16.8, 1.16.9, 1.16.10, 1.16.11, 1.17.0, 1.17.1, 1.17.2, 1.18.0, 1.18.1, 1.18.2, 1.18.3, …, 1.27.0
+previous_versions: 1.0.0, 1.0.1, 1.0.2, 1.0.4, 1.1.0, 1.2.0, 1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.3.0, 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.7.0, 1.7.1, 1.8.0, 1.9.0, 1.9.1, 1.10.0, 1.11.0, 1.12.0, 1.12.1, 1.12.2, 1.12.3, 1.12.4, 1.13.0, 1.14.0, 1.15.0, 1.16.0, 1.16.1, 1.16.2, 1.16.3, 1.16.4, 1.16.5, 1.16.6, 1.16.7, 1.16.8, 1.16.9, 1.16.10, 1.16.11, 1.17.0, 1.17.1, 1.17.2, 1.18.0, 1.18.1, 1.18.2, 1.18.3, …, 1.27.0, 1.29.0
 ---
 
 # Resume Point
+
+## v1.29.1 (2026-12-05) — restored tuning re-saves identical, plays the saved pitch
+
+restoreTuningFromValueTree always reloaded the saved kbm text → engine kbmLoaded=true →
+pitch reference moved from 12-TET C4 (linear map) to A4; every non-12-TET session
+reopened detuned. Plus setCustomIntervals forced mode 0→1 and the SCL reload stamped
+preset=Custom. Now: <TuningState kbmLoaded=0|1> (processor userKbmLoaded, set by the
+editor's loadKBMFile and by restore); pre-1.29.1 states: identity kbm at master tune =
+unloaded; intervals applied only when the scl text differs; SCL reload only without
+`intervals`; setMode(saved) last. Backup: backups/O-MicrotonalSampler/v1.29.0/.
+
+- Gate: state-roundtrip 62/62 (R8 tuning, 23 new checks); 1.29.0 processor fails R8 ×11
+- Pending: DAW hands-on — Pythagorean / .scl session saved in 1.29.0, reopen in 1.29.1:
+  pitch now matches what was saved before the FIRST reopen
+- Open follow-ups (pre-existing): removeCell / loop overrides not persisted;
+  drop-on-cell ignores active technique
 
 ## v1.29.0 (2026-12-05) — single-cell loads persisted
 
