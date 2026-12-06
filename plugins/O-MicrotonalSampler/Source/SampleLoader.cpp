@@ -422,7 +422,10 @@ void SampleLoader::run()
         // technique" UI). Otherwise the parser token wins; missing token
         // (techniqueIndex == -1) defaults to slot 0 ("ord") so pre-1.14.0
         // libraries land on the back-compat default.
-        const int parsedTech = (parsed->techniqueIndex < 0) ? 0 : parsed->techniqueIndex;
+        // v1.29.4: untokenedToTarget sends a token-less file to the modal's
+        // technique (targetTechnique) rather than slot 0.
+        const int untokenedTech = folderOptions.untokenedToTarget ? folderOptions.targetTechnique : 0;
+        const int parsedTech = (parsed->techniqueIndex < 0) ? untokenedTech : parsed->techniqueIndex;
         const int effectiveTechnique = folderOptions.overrideTechnique
             ? juce::jlimit (0, kMaxTechniques - 1, folderOptions.targetTechnique)
             : juce::jlimit (0, kMaxTechniques - 1, parsedTech);

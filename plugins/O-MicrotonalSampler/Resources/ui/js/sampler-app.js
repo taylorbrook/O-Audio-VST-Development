@@ -2451,12 +2451,13 @@ async function showFolderLoadOptionsModal (sizeBytes) {
             };
             const pair = EXPLAIN[mode];
             let txt = pair ? trComposed(pair[overrideOn ? 0 : 1], { layer: layerStr }) : '';
-            // Technique line — appended only when the user is forcing a
-            // technique. Filename-token routing is the default path and
-            // doesn't need a callout.
-            if (overrideTechOn) {
-                txt += ' ' + trComposed('msg.floTechniqueForced', { name: techName });
-            }
+            // Technique line. Forced: every file goes to the dropdown's
+            // technique. v1.29.4, not forced: tokens decide, and files with
+            // no technique token go to the dropdown's technique (was slot 0,
+            // so the dropdown looked dead without Force).
+            txt += ' ' + trComposed(overrideTechOn ? 'msg.floTechniqueForced'
+                                                   : 'msg.floTechniqueUntokened',
+                                    { name: techName });
             explainEl.textContent = txt;
         };
         updateExplain();
@@ -3442,6 +3443,45 @@ async function showMissingFolderDialog (info) {
     }
 }
 
+// v1.29.3: a folder dropped on the folder zone through the path fast path
+// (hosts that expose absolute paths) used to load straight away: Replace All,
+// technique 0, no options. C++ now emits folderDropNeedsOptions {path, name}
+// instead, and this opens the same options modal as the streamed drop and the
+// Load Folder button. The modal pre-selects the active technique tab.
+function subscribeFolderDropNeedsOptions () {
+    if (!window.__JUCE__ || !window.__JUCE__.backend) return;
+    try {
+        window.__JUCE__.backend.addEventListener('folderDropNeedsOptions', async (payload) => {
+            const path = payload && typeof payload === 'object' ? payload.path : '';
+            if (!path) return;
+            try {
+                let sizeBytes = 0;
+                try {
+                    sizeBytes = Number(await Juce.getNativeFunction(
+                        'estimateFolderAudioSize')(path)) || 0;
+                } catch (sizeErr) {
+                    console.warn('[sampler-app] estimateFolderAudioSize failed:', sizeErr);
+                }
+                const opts = await showFolderLoadOptionsModal(sizeBytes);
+                if (!opts) return;
+                const ok = await Juce.getNativeFunction('loadSampleFolderByPath')(
+                    path,
+                    opts.layer,
+                    opts.mode,
+                    opts.override          ? 1 : 0,
+                    opts.embedAudio        ? 1 : 0,
+                    opts.technique         ?? 0,
+                    opts.overrideTechnique ? 1 : 0);
+                if (!ok) showToastKey('toast.folderLoadFailed');
+            } catch (e) {
+                console.error('[sampler-app] folder drop load failed:', e);
+            }
+        });
+    } catch (e) {
+        console.warn('[sampler-app] folderDropNeedsOptions subscribe failed:', e);
+    }
+}
+
 function subscribeFolderMissingEvent () {
     if (!window.__JUCE__ || !window.__JUCE__.backend) return;
     try {
@@ -4371,6 +4411,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     subscribeSampleMapUpdates();
     subscribeFolderMissingEvent();   // v1.3.0 — register before pull
+    subscribeFolderDropNeedsOptions();   // v1.29.3
     subscribeAmbiguousDuplicatesEvent();   // v1.8.0
     subscribeTechniqueStateUpdates();      // v1.14.0
     subscribeTriggerStateUpdates();        // v1.15.0

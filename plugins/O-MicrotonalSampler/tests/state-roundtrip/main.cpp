@@ -65,6 +65,11 @@
           session + .omspreset == edited map, stable re-save, drags coalesce,
           variant resolved by filename, supersede-pruning; NEGATIVE CONTROL =
           the state with <Edit> stripped (1.29.1) loses the edits
+      R10 (v1.29.4) load-modal technique without Force: token-less files land
+          on the chosen technique, tokened files keep their token; Force
+          still sends every file there; saved op carries untokenedTech and
+          round-trips; an op without it (pre-1.29.4 session) replays onto
+          slot 0 as before; technique 0 / forced ops write no attribute
   ==============================================================================
 */
 
@@ -420,6 +425,108 @@ namespace
             check (d.empty(), "12-TET state onto a .scl instance re-saves identical" + (d.empty() ? std::string() : " (" + d + ")"));
             const auto f = freqDiff (fresh, b);
             check (f.empty(), "12-TET state onto a .scl instance: frequency table == saved" + (f.empty() ? std::string() : " (" + f + ")"));
+        }
+    }
+
+    // ------------------------- R10: load-modal technique without Force (v1.29.4)
+    void runUntokenedTechnique (const juce::File& scratch, const juce::File& fixtures)
+    {
+        std::cout << "== R10: load-modal technique honoured without Force ==\n";
+
+        auto folder = scratch.getChildFile ("R10Library");
+        folder.createDirectory();
+        fixtures.getChildFile ("C4_v1.wav").copyFileTo (folder.getChildFile ("C4_v1.wav"));
+        fixtures.getChildFile ("C4_v2.wav").copyFileTo (folder.getChildFile ("C4_v2.wav"));
+        fixtures.getChildFile ("C4_v3.wav").copyFileTo (folder.getChildFile ("D4_v1_pizz.wav"));   // pizz → slot 5
+
+        constexpr int kTarget = 2, kPizz = 5;
+
+        auto techniques = [] (const SampleMap* m, const juce::String& namePart)
+        {
+            std::vector<int> out;
+            if (m != nullptr)
+                for (const auto& c : m->cells)
+                    if (c.variants.front().filename.containsIgnoreCase (namePart))
+                        out.push_back (c.technique);
+            return out;
+        };
+        auto allEqual = [] (const std::vector<int>& v, int want)
+        {
+            if (v.empty()) return false;
+            for (int t : v) if (t != want) return false;
+            return true;
+        };
+        auto folderOp = [] (const juce::MemoryBlock& mb)
+        {
+            const auto ops = stateTree (mb).getChildWithName ("SampleFolders");
+            return ops.getNumChildren() > 0 ? ops.getChild (0) : juce::ValueTree();
+        };
+
+        // Not forced, technique 2.
+        juce::MemoryBlock session;
+        std::shared_ptr<const SampleMap> mapA;
+        {
+            Instance a;
+            int v = a.version();
+            onMsg ([&] { a.p->loadSampleFolder (folder, 0, LoadMode::ReplaceAll, false,
+                                                "filesystem", "", false, kTarget, false); });
+            check (a.waitVersionPast (v), "R10 unforced load completed");
+            mapA = a.map();
+            check (mapA && mapA->cells.size() == 3, "R10 3 cells loaded");
+            check (allEqual (techniques (mapA.get(), "C4_"), kTarget),
+                   "R10 token-less C4 files land on the chosen technique (2), not slot 0");
+            check (allEqual (techniques (mapA.get(), "pizz"), kPizz),
+                   "R10 tokened pizz file keeps its token (slot 5)");
+            session = a.save();
+        }
+        const auto op = folderOp (session);
+        check ((int) op.getProperty ("untokenedTech", 0) == 1 && (int) op.getProperty ("technique", 0) == kTarget
+                   && ! op.hasProperty ("overrideTechnique"),
+               "R10 saved op: technique=2, untokenedTech=1, no overrideTechnique");
+        {
+            Instance f;
+            f.restore (session);
+            const auto d = diffMaps (mapA.get(), f.map().get());
+            check (d.empty(), "R10 session restore == loaded map" + (d.empty() ? std::string() : " (" + d + ")"));
+            const auto op2 = folderOp (f.save());
+            check (op2.isEquivalentTo (op), "R10 re-save writes the same op");
+        }
+        // Pre-1.29.4 session: same op without the attribute → slot 0, as before.
+        {
+            auto tree = stateTree (session);
+            tree.getChildWithName ("SampleFolders").getChild (0).removeProperty ("untokenedTech", nullptr);
+            Instance f;
+            f.restore (blobFromTree (tree));
+            const auto m = f.map();
+            check (allEqual (techniques (m.get(), "C4_"), 0),
+                   "R10 OLD SESSION (no untokenedTech): token-less files replay onto slot 0 unchanged");
+            check (allEqual (techniques (m.get(), "pizz"), kPizz), "R10 OLD SESSION: pizz file still slot 5");
+        }
+        // Forced: every file on the target, no untokenedTech written.
+        {
+            Instance a;
+            int v = a.version();
+            onMsg ([&] { a.p->loadSampleFolder (folder, 0, LoadMode::ReplaceAll, false,
+                                                "filesystem", "", false, kTarget, true); });
+            check (a.waitVersionPast (v), "R10 forced load completed");
+            const auto m = a.map();
+            check (allEqual (techniques (m.get(), "C4_"), kTarget) && allEqual (techniques (m.get(), "pizz"), kTarget),
+                   "R10 Force sends every file (pizz too) to the chosen technique");
+            const auto fop = folderOp (a.save());
+            check ((int) fop.getProperty ("overrideTechnique", 0) == 1 && ! fop.hasProperty ("untokenedTech"),
+                   "R10 forced op saves overrideTechnique, no untokenedTech");
+        }
+        // Technique 0, not forced: identical to the old result, no attribute.
+        {
+            Instance a;
+            int v = a.version();
+            onMsg ([&] { a.p->loadSampleFolder (folder, 0, LoadMode::ReplaceAll, false,
+                                                "filesystem", "", false, 0, false); });
+            check (a.waitVersionPast (v), "R10 technique-0 load completed");
+            check (allEqual (techniques (a.map().get(), "C4_"), 0), "R10 technique 0: token-less files on slot 0");
+            const auto zop = folderOp (a.save());
+            check (! zop.hasProperty ("untokenedTech") && ! zop.hasProperty ("technique"),
+                   "R10 technique-0 op writes no technique / untokenedTech");
         }
     }
 
@@ -808,6 +915,7 @@ namespace
 
         runTuningResave (scratch);
         runEditPersistence (scratch, fixtures);
+        runUntokenedTechnique (scratch, fixtures);
 
         scratch.deleteRecursively();
     }

@@ -639,6 +639,13 @@ export const I18N = Object.freeze({
         fr: { t: 'Technique forcée sur « {name} ».', b: '', reviewed: true },
         'zh-Hans': { t: '技法已强制为“{name}”。', b: '', reviewed: 'bt' }
     },
+    // v1.29.4: the not-forced face. The dropdown now decides where files
+    // with no technique token land, so the line says so.
+    'msg.floTechniqueUntokened': {
+        en: { t: 'Files without a technique token go to "{name}".', b: '' },
+        fr: { t: 'Les fichiers sans jeton de technique vont sur « {name} ».', b: '', reviewed: false },
+        'zh-Hans': { t: '没有技法标记的文件进入“{name}”。', b: '', reviewed: 'mt' }
+    },
 
     // ── composed ACCESSIBLE NAMES ─────────────────────────────────────────
     //

@@ -124,6 +124,11 @@ struct LoadOptions
     bool overrideTokens    = false;
     int  targetTechnique   = 0;     // v1.14.0
     bool overrideTechnique = false; // v1.14.0
+    // v1.29.4: a file with NO technique token lands on targetTechnique
+    // instead of slot 0. Set for every load made by 1.29.4+ (the load modal's
+    // technique dropdown is then honoured without "Force"); false for ops
+    // restored from older sessions, which keep their slot-0 result.
+    bool untokenedToTarget = false;
 };
 
 // v1.8.0: a single audio "take" within a cell. A cell holds one variant in the

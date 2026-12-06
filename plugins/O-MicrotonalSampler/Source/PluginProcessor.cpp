@@ -1020,6 +1020,7 @@ void OMicrotonalSamplerAudioProcessor::loadSampleFolder (const juce::File& folde
     op.embedAudio        = embedAudio;
     op.targetTechnique   = clampedTech;          // v1.17.0
     op.overrideTechnique = overrideTechnique;    // v1.17.0
+    op.untokenedToTarget = true;                 // v1.29.4
 
     // Track the most recent loaded folder for any single-path UI display.
     // Cleared on failure to keep stale paths out of the missing-folder modal.
@@ -1036,7 +1037,8 @@ void OMicrotonalSamplerAudioProcessor::loadSampleFolder (const juce::File& folde
         folder,
         getSampleRate() > 0.0 ? getSampleRate() : 48000.0,
         LoadOptions { clampedLayer, overrideTokens,
-                      op.targetTechnique, op.overrideTechnique },   // v1.14.0
+                      op.targetTechnique, op.overrideTechnique,     // v1.14.0
+                      op.untokenedToTarget },                       // v1.29.4
 
         // Completion callback — runs on the message thread.
         [safeThis, op](std::shared_ptr<SampleMap> newMap,
@@ -1450,7 +1452,8 @@ void OMicrotonalSamplerAudioProcessor::kickNextReplayOp()
             f,
             getSampleRate() > 0.0 ? getSampleRate() : 48000.0,
             LoadOptions { op.targetLayer, op.overrideTokens,
-                          op.targetTechnique, op.overrideTechnique },   // v1.14.0
+                          op.targetTechnique, op.overrideTechnique,     // v1.14.0
+                          op.untokenedToTarget },                       // v1.29.4
             [safeThis, op, kickGeneration] (std::shared_ptr<SampleMap> newMap,
                         juce::StringArray skipped,
                         std::vector<SampleLoader::AmbiguousDuplicate> ambig)
@@ -3610,6 +3613,11 @@ juce::ValueTree OMicrotonalSamplerAudioProcessor::captureStateValueTree()
                 opTree.setProperty ("technique", op.targetTechnique, nullptr);
             if (op.overrideTechnique)
                 opTree.setProperty ("overrideTechnique", 1, nullptr);
+            // v1.29.4: only meaningful when it changes the result (a non-zero
+            // technique without Force). Older builds ignore it and send
+            // token-less files to slot 0, as they always did.
+            if (op.untokenedToTarget && op.targetTechnique != 0 && ! op.overrideTechnique)
+                opTree.setProperty ("untokenedTech", 1, nullptr);
 
             // v1.29.0: single-cell op. `path` is the file; `layer`,
             // `technique` and `mode` (append | merge_rr) are written as for a
@@ -4000,6 +4008,7 @@ void OMicrotonalSamplerAudioProcessor::restoreStateValueTree (const juce::ValueT
             op.targetTechnique   = juce::jlimit (0, kMaxTechniques - 1,
                                                  static_cast<int> (opTree.getProperty ("technique", 0)));
             op.overrideTechnique = static_cast<int> (opTree.getProperty ("overrideTechnique", 0)) != 0;
+            op.untokenedToTarget = static_cast<int> (opTree.getProperty ("untokenedTech", 0)) != 0;   // v1.29.4
 
             // v1.29.0: single-cell op. Absent `target` (every pre-1.29 save)
             // = folder op, decoded exactly as before.

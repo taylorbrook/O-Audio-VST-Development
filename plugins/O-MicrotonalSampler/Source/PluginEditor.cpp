@@ -172,7 +172,10 @@ OMicrotonalSamplerAudioProcessorEditor::OMicrotonalSamplerAudioProcessorEditor (
         {
             // v1.29.0: the streamed copy lives in a session temp dir — origin
             // "drag-drop" makes the processor embed its audio in the state.
-            processorRef.loadSingleSample (midi, vel, file, false, 0, "drag-drop");
+            // v1.29.3: lands in the technique whose tab is showing (was 0).
+            processorRef.loadSingleSample (midi, vel, file, false,
+                                           processorRef.getActiveTechnique(),
+                                           "drag-drop");
         };
         dropSessions = std::make_unique<
             Ouaricon::WebViewDropStreaming::SessionManager> (std::move (cfg));
@@ -716,8 +719,11 @@ void OMicrotonalSamplerAudioProcessorEditor::filesDropped (
         // v1.29.0: a drop is recorded as drag-drop (audio embedded in the
         // state) on every route, so a dropped cell restores the same way
         // whether the host exposed a real path or streamed a temp copy.
+        // v1.29.3: the grid shows the active technique, so the drop lands
+        // there (was always technique 0, i.e. hidden behind another tab).
         processorRef.loadSingleSample (c.midiNote, c.velocityLayer, file,
-                                       false, 0, "drag-drop");
+                                       false, processorRef.getActiveTechnique(),
+                                       "drag-drop");
         return;
     }
 
@@ -727,7 +733,19 @@ void OMicrotonalSamplerAudioProcessorEditor::filesDropped (
         if (fileIsDirectory)
         {
             DBG ("filesDropped: folder-zone hit folder=" << file.getFullPathName());
-            processorRef.loadSampleFolder (file);
+            // v1.29.3: no direct load. The old call loaded Replace All into
+            // technique 0 with no options modal. Hand the path to the UI,
+            // which opens the same options modal as the streamed drop and the
+            // Load Folder button (technique pre-set to the active tab), then
+            // loads through loadSampleFolderByPath.
+            if (webView != nullptr)
+            {
+                auto payload = new juce::DynamicObject();
+                payload->setProperty ("path", file.getFullPathName());
+                payload->setProperty ("name", file.getFileName());
+                webView->emitEventIfBrowserIsVisible ("folderDropNeedsOptions",
+                                                      juce::var (payload));
+            }
         }
         else
         {

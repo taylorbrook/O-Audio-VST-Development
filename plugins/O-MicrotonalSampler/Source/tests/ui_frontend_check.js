@@ -61,7 +61,11 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const root = path.resolve(__dirname, '..', '..');
+// OMS_UI_CHECK_ROOT points the gate at another tree (negative control against
+// a backup): node ui_frontend_check.js with OMS_UI_CHECK_ROOT=backups/.../v1.29.2
+const root = process.env.OMS_UI_CHECK_ROOT
+    ? path.resolve(process.env.OMS_UI_CHECK_ROOT)
+    : path.resolve(__dirname, '..', '..');
 const appJsPath = path.join(root, 'Resources', 'ui', 'js', 'sampler-app.js');
 const editorCppPath = path.join(root, 'Source', 'PluginEditor.cpp');
 
@@ -223,6 +227,71 @@ console.log('== ui_frontend_check ==');
     const code = appJs.replace(/\/\/[^\n]*/g, '');
     check(!/window\.confirm\s*\(/.test(code),
         'IN-05: no window.confirm calls remain in sampler-app.js (dead in WKWebView)');
+}
+
+// ------------------- 9. v1.29.3: drops land in the active technique's tab
+{
+    // Argument lists of every call `name (` in the C++ source, comments
+    // stripped, split on top-level commas.
+    const cpp = editorCpp.replace(/\/\/[^\n]*/g, '');
+    const callArgs = (name) => {
+        const out = [];
+        const re = new RegExp(`\\b${name}\\s*\\(`, 'g');
+        let m;
+        while ((m = re.exec(cpp)) !== null) {
+            // skip declarations / definitions (preceded by `::` or a type)
+            const before = cpp.slice(Math.max(0, m.index - 2), m.index);
+            if (before === '::') continue;
+            let depth = 1, i = re.lastIndex, cur = '', args = [];
+            for (; i < cpp.length && depth > 0; ++i) {
+                const ch = cpp[i];
+                if (ch === '(') ++depth;
+                if (ch === ')') { if (--depth === 0) break; }
+                if (ch === ',' && depth === 1) { args.push(cur.trim()); cur = ''; continue; }
+                cur += ch;
+            }
+            if (cur.trim()) args.push(cur.trim());
+            // Name of the native fn whose lambda holds this call, if any.
+            const fnHits = [...cpp.slice(0, m.index).matchAll(/\{\s*"([A-Za-z0-9_]+)"\s*,/g)];
+            args.owner = fnHits.length ? fnHits[fnHits.length - 1][1] : '';
+            out.push(args);
+        }
+        return out;
+    };
+
+    const single = callArgs('processorRef\\.loadSingleSample');
+    check(single.length >= 3,
+        `found the loadSingleSample call sites (dialog, path drop, streamed drop): ${single.length}`);
+    const badSingle = single.filter(a => a.length < 5 || /^0$/.test(a[4]));
+    check(badSingle.length === 0,
+        'every editor loadSingleSample call passes a technique, none a literal 0 '
+        + '(a cell drop must land in the tab the grid shows)'
+        + (badSingle.length ? ` — ${badSingle.length} bad: ` + badSingle.map(a => a.join(', ')).join(' | ') : ''));
+    const drops = single.filter(a => a.includes('"drag-drop"'));
+    check(drops.length >= 2 && drops.every(a => /getActiveTechnique\s*\(\s*\)/.test(a[4])),
+        `both cell-drop routes (path + streamed) use getActiveTechnique(): ${drops.length} drop call(s)`);
+
+    // locateMissingFolder is exempt: it relocates a saved session's missing
+    // folder (fresh Replace All, a known limitation in the 1.29.2 notes),
+    // not a user load, so the active tab has no say in it.
+    const folder = callArgs('processorRef\\.loadSampleFolder')
+        .filter(a => a.owner !== 'locateMissingFolder');
+    const badFolder = folder.filter(a => a.length < 8);
+    check(folder.length >= 2 && badFolder.length === 0,
+        `every editor loadSampleFolder call passes a technique (no defaulted Replace All into technique 0): `
+        + `${folder.length} call(s)` + (badFolder.length ? ` — bad: ` + badFolder.map(a => a.join(', ')).join(' | ') : ''));
+
+    const fd = cpp.match(/::filesDropped\s*\([\s\S]*?\n\}/);
+    check(!!fd && /emitEventIfBrowserIsVisible\s*\(\s*"folderDropNeedsOptions"/.test(fd[0]),
+        'filesDropped: a folder-zone folder hit emits folderDropNeedsOptions (options modal) instead of loading');
+
+    const sub = appJs.match(/function subscribeFolderDropNeedsOptions[\s\S]*?\n\}/);
+    check(!!sub && /addEventListener\('folderDropNeedsOptions'/.test(sub[0])
+            && /showFolderLoadOptionsModal\(/.test(sub[0])
+            && /loadSampleFolderByPath'\)\([\s\S]*?opts\.technique/.test(sub[0]),
+        'JS: folderDropNeedsOptions opens the options modal and loads with its technique');
+    check(/\n\s*subscribeFolderDropNeedsOptions\(\);/.test(appJs),
+        'JS: subscribeFolderDropNeedsOptions() is called at boot');
 }
 
 console.log(failed === 0

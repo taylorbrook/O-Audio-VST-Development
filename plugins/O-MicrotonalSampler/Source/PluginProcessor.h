@@ -118,6 +118,10 @@ struct LoadOp
     // slot 0 ("ord") for back-compat with v1.13.0 single-technique libraries.
     int          targetTechnique   { 0 };
     bool         overrideTechnique { false };
+    // v1.29.4: token-less files land on targetTechnique (not slot 0). True
+    // for every load made by 1.29.4+; false for ops restored from older
+    // sessions (no `untokenedTech` attribute) so they replay unchanged.
+    bool         untokenedToTarget { false };
 
     // v1.29.0 — single-cell load ops. A folder op (target=Folder) walks a
     // directory; a cell op (target=Cell) is one loadSingleSample() call: one

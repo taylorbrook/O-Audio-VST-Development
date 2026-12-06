@@ -1,5 +1,53 @@
 # O-MicrotonalSampler Changelog
 
+## [1.29.4] - 2026-12-05
+
+The **Technique** dropdown in the folder load options now works without **Force**. Files whose names carry no technique token go to the technique you pick. Before this, they always went to the first technique (ord), so the dropdown seemed to do nothing unless Force was checked.
+
+### Fixed
+
+- **Technique dropdown ignored without Force.** `SampleLoader` sent every file with no technique token (`_pizz`, `_harm`, …) to slot 0 and used the dropdown's technique only when Force was on. Most libraries have no technique tokens, so without Force every file landed on ord. Files with no token now go to the dropdown's technique (`LoadOptions::untokenedToTarget`). A file that does have a token still goes to that token's slot. **Force** still sends every file to the chosen technique, tokens included.
+- The explain line under the options now says where files without a token go ("Files without a technique token go to "{name}".") when Force is off (en / fr / zh).
+
+### Compatibility
+
+- Each folder load made by 1.29.4 saves `untokenedTech="1"` on its `<Op>`, written only when it changes the result: a technique other than 0, without Force. Ops saved before 1.29.4 have no such flag and replay as before, so token-less files go back to slot 0. Old sessions load unchanged.
+- A 1.29.4 session opened in an older build: the flag is ignored and token-less files load onto slot 0. That is the result older builds always gave.
+- Technique 0 and forced loads save exactly as before.
+
+### Not changed
+
+- The **Layer** dropdown has the same split: without "Force all samples onto this layer", files with no velocity token go to L0, not the chosen layer. `FilenameParser` does not report a missing velocity token (it defaults to 0), so fixing that needs a parser change. Left open.
+- **Replace this layer** clears that velocity layer across every technique, not only the chosen one (unchanged since 1.14.0).
+
+### Testing
+
+- state-roundtrip **R10** (new): an unforced load at technique 2 puts the token-less files on 2 and keeps the pizz file on 5; the saved op carries `technique=2 untokenedTech=1`; a session restore matches the loaded map and re-saves the same op; the same state with the flag stripped (a pre-1.29.4 session) replays the token-less files onto slot 0; Force puts every file on 2 and writes no flag; technique 0 writes neither attribute.
+- state-roundtrip ALL PASS, 99/99 (84 before, plus R10's 15). Negative control (the loader line reverted to slot 0): R10 fails its core check, "token-less files land on the chosen technique".
+- `ui_frontend_check.js` ALL PASS; fr / zh lint clean; auval PASS; pluginval 10 (VST3) SUCCESS.
+- check-ui-labels: 4 FAIL, all `[8][fr] label.savePreset x label.pcHint`. They fail the same way with this version's UI edits reverted, so they predate it and are left open here.
+- The modal was not tried by hand in a DAW. To check: load a folder with no technique tokens, pick a non-ord technique, leave Force off.
+
+## [1.29.3] - 2026-12-05
+
+A sample dropped on a cell now loads into the technique whose tab is showing. Before this, every cell drop went into the first technique (ord), so with another tab open the drop seemed to do nothing and silently replaced an ord cell instead. A folder dropped on the folder zone now always opens the load options first, with the technique set to the active tab.
+
+### Fixed
+
+- **Cell drops ignored the technique tab.** Both drop routes, the path drop (`filesDropped`, hosts that expose file paths) and the streamed drop (`onCommitFile`, the usual macOS route), passed technique `0` to `loadSingleSample`. They now pass `getActiveTechnique()`, which is what the tab strip shows. Clicking an empty cell to pick a file already did this.
+- **Folder drop on the fast path skipped the options.** On hosts that expose file paths, a folder dropped on the folder zone loaded at once as Replace All into technique 0: it cleared the whole map and ignored the tab. `filesDropped` now emits `folderDropNeedsOptions {path, name}`. The UI opens the same options modal as the streamed drop and the Load Folder button (technique pre-set to the active tab, embed size shown), then loads through `loadSampleFolderByPath`. Cancel loads nothing.
+
+### Not changed
+
+- **Locate folder…** in the missing-folder modal still reloads as a fresh Replace All (known limitation, see 1.29.2). It relocates a saved folder rather than loading a new one, so the tab does not apply.
+- No parameter or state-format changes. Sessions and presets load as before.
+- Open follow-up, not changed here: the modal's technique dropdown is reported to have no effect unless **Force** is checked. A folder drop now offers the active tab, but that dropdown issue still applies to it.
+
+### Testing
+
+- `ui_frontend_check.js` section 9 (new): every editor `loadSingleSample` call passes a technique (none a literal 0); both drop routes use `getActiveTechnique()`; every `loadSampleFolder` call except Locate passes a technique; `filesDropped` emits `folderDropNeedsOptions`; the JS handler opens the modal, loads with its technique and is subscribed at boot. ALL PASS. Negative control (`OMS_UI_CHECK_ROOT` = the 1.29.2 backup): 6 FAIL.
+- The gate checks the source statically. Dropping into a non-ord tab in a DAW has not been checked yet.
+
 ## [1.29.2] - 2026-12-05
 
 Removing a cell, clearing a velocity layer and editing loop points now save with the session and with `.omspreset` files. Before this, a removed cell came back on reopen and every loop edit went back to the loop it was loaded with.
