@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.8.0
+- **Version:** 1.9.0
 - **Type:** Audio Effect (Saturation)
 
 ## Lifecycle Timeline
@@ -14,6 +14,7 @@
 - **2026-01-24 (v1.1.0):** Renamed from OuariconSaturationModeling to O-AnalogSaturation
 - **2026-09-30 (v1.7.0):** Code review pass — oversize-block overrun fixed, HIGH dry/wet half-sample alignment, INTENSITY smoothing, MODEL crossfade, QUALITY duck, VU scale registration, host gestures, knob keyboard/ARIA
 - **2026-09-30 (v1.8.0):** INTENSITY pushes harder — 0–50% unchanged, drive curve bends up above 50% to 2× the old extra drive at 100%
+- **2026-12-08 (v1.9.0):** DRIVE dial (0 to +36 dB into the model); wet-path DC blocker (TUBE offset, MAGNETIC remanence); AUTOGAIN linked across channels; DIODE ceiling at 1.5; render harness with v1.8.3 baseline
 
 ## Features
 
@@ -25,9 +26,10 @@
 
 ### Controls
 - **Intensity** (0-100%) - Dry/wet mix with drive scaling (20 ms ramp; double-click = 50%, Shift = fine, wheel, arrow/Page/Home/End keys)
+- **Drive** (0 to +36 dB) - Extra gain into the model, wet path only; same gestures as Intensity
 - **Model** - Select saturation type (4 options)
 - **Quality** - Oversampling: LOW (1x), MID (2x), HIGH (4x)
-- **Autogain** - Automatic output level compensation
+- **Autogain** - Automatic output level compensation (one gain for all channels since v1.9.0)
 
 ### UI
 - Vintage botanical WebView interface
@@ -37,7 +39,9 @@
 
 ## Known Issues
 
-None
+- MAGNETIC's Jiles-Atherton integrator is forward Euler behind clamps and its equation is incomplete; TRANSFORMER, TUBE and DIODE are static curves. Circuit-level replacements are planned for v2.0.0.
+- No 8x QUALITY tier (deferred to v2.0.0: a fourth choice would remap QUALITY automation).
+- The two Chinese DRIVE strings are machine draft (`reviewed: 'mt'`), not yet back-translated.
 
 ## Installation Locations
 

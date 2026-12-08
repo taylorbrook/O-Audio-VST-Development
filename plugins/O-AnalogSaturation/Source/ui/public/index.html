@@ -320,6 +320,54 @@
       z-index: 20;
     }
 
+    /* ===== DRIVE DIAL (v1.9.0) =====
+       A small dial in the bottom row, centred in the gap between the QUALITY
+       buttons (right edge 295) and AUTOGAIN (left edge 450): centre x = 372,
+       its centre (y = 411) on the 28 px buttons' (y = 409). Its caption sits on
+       the QUALITY heading's line (y = 375) and in the same 9 px face.
+       Same knob as INTENSITY at 40 px, with the insets scaled to suit. */
+    .knob-container.drive-container {
+      left: 352px;
+      top: 391px;
+      width: 40px;
+      height: 40px;
+    }
+
+    .knob.knob--small {
+      border-width: 1.5px;
+      box-shadow:
+        inset 0 -2px 3px rgba(var(--black-rgb), 0.3),
+        inset 0 2px 3px rgba(var(--white-rgb), 0.2),
+        0 2px 4px rgba(var(--black-rgb), 0.4);
+    }
+    .knob.knob--small::before { inset: 3px; }
+    .knob.knob--small .knob-segments { inset: 6px; }
+    .knob.knob--small .knob-indicator {
+      top: 2px;
+      width: 4px;
+      height: 4px;
+    }
+
+    .drive-label {
+      position: absolute;
+      left: 312px;
+      top: 374px;   /* 12 px line box: puts the baseline on QUALITY's (label at 375, line-height normal) */
+      width: 120px;
+      /* A fixed 12 px line box: the CJK fallback face has a taller natural line
+         than EB Garamond, and at `normal` the Chinese caption's box reached the
+         dial below it. */
+      height: 12px;
+      line-height: 12px;
+      font-size: 9px;
+      color: var(--ink);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      text-align: center;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 20;
+    }
+
     /* ===== VU METERS (TOP-ORIENTED scales) ===== */
     /* V4 REFINEMENT: GREEN COLOR SCHEME */
     .vu-meter {
@@ -958,12 +1006,24 @@
       <button class="quality-button" data-quality="2">HIGH</button>
     </div>
 
+    <!-- Drive dial (v1.9.0). No numeric readout, like INTENSITY: the indicator
+         dot shows the setting and a double-click opens the value field. -->
+    <div class="drive-label" data-i18n="label.drive" data-label="DRIVE">DRIVE</div>
+    <div class="knob-container drive-container">
+      <div class="knob knob--small" id="driveKnob" tabindex="0" role="slider"
+           aria-valuemin="0" aria-valuemax="36" aria-valuenow="0"
+           data-i18n-aria="label.drive" aria-label="DRIVE">
+        <div class="knob-segments"></div>
+        <div class="knob-indicator"></div>
+      </div>
+    </div>
+
     <!-- Autogain toggle -->
     <button class="autogain-toggle" id="autogainToggle"
             data-i18n="label.autogain" data-label="AUTOGAIN">AUTOGAIN</button>
 
     <!-- Version -->
-    <div class="version-label">v1.8.0</div>
+    <div class="version-label">v1.9.0</div>
   </div>
 
   <!-- The floating hover-help surface (v1.3.0). EMPTY in the markup and never
@@ -1233,6 +1293,80 @@
 
     intensityState.valueChangedEvent.addListener(() => updateKnobVisual(intensityState.getNormalisedValue()));
     updateKnobVisual(intensityState.getNormalisedValue());
+
+    // ─── DRIVE dial (v1.9.0) ───
+    // The same gestures as INTENSITY: drag (Shift = fine), wheel, arrow / Page /
+    // Home / End keys, double-click to type a value, Alt/Option-click for the
+    // default (0 dB). Every edit is one sliderDragStarted/Ended pair. Its own
+    // drag flag and handlers, so nothing in the INTENSITY code above changed.
+    const driveState = getSliderState("DRIVE");
+    const driveKnob = document.getElementById('driveKnob');
+    const driveHost = driveKnob.parentElement;   // .drive-container (does not rotate)
+    // dB from the LIVE range the relay pushes up; 36 only until it arrives.
+    const driveDb = (n) => n * ((driveState.properties && driveState.properties.end) || 36);
+    const driveFmt = (n) => '+' + driveDb(n).toFixed(1) + ' dB';
+    driveFmt.parse = parseDirect;
+
+    const setDrive = (v) => driveState.setNormalisedValue(Math.max(0, Math.min(1, v)));
+    const driveGesture = (v) => {
+      driveState.sliderDragStarted();
+      setDrive(v);
+      driveState.sliderDragEnded();
+    };
+    function updateDriveVisual(value) {
+      driveKnob.style.transform = `rotate(${-135 + value * 270}deg)`;
+      driveKnob.setAttribute('aria-valuenow', driveDb(value).toFixed(1));
+      driveKnob.setAttribute('aria-valuetext', driveFmt(value));
+    }
+
+    let driveDragging = false;
+    let driveLastY = 0;
+
+    driveHost.addEventListener('mousedown', (e) => {
+      if (!e.altKey || e.button !== 0) return;
+      if (e.target.closest('.knob-value-input')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      driveGesture(0);
+    }, true);
+    driveKnob.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      driveDragging = true; driveLastY = e.clientY; e.preventDefault();
+      driveKnob.focus({ preventScroll: true });
+      driveState.sliderDragStarted();
+    });
+    document.addEventListener('mouseup', () => {
+      if (!driveDragging) return;
+      driveDragging = false;
+      driveState.sliderDragEnded();
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!driveDragging) return;
+      setDrive(driveState.getNormalisedValue() + (driveLastY - e.clientY) * (e.shiftKey ? 0.001 : 0.005));
+      driveLastY = e.clientY;
+    });
+    driveKnob.addEventListener('dblclick', (e) => {
+      if (e.altKey) return;
+      attachValueEntry(driveHost, driveState, driveFmt, { dial: true });
+    });
+    driveKnob.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      driveGesture(driveState.getNormalisedValue() + (e.shiftKey ? 0.002 : 0.01) * (e.deltaY < 0 ? 1 : -1));
+    }, { passive: false });
+    driveKnob.addEventListener('keydown', (e) => {
+      const fine = e.shiftKey ? 0.1 : 1;
+      const v = driveState.getNormalisedValue();
+      const next = { ArrowUp: v + 0.01 * fine, ArrowRight: v + 0.01 * fine,
+                     ArrowDown: v - 0.01 * fine, ArrowLeft: v - 0.01 * fine,
+                     PageUp: v + 0.1, PageDown: v - 0.1, Home: 0, End: 1 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      driveGesture(next);
+    });
+
+    driveState.valueChangedEvent.addListener(() => updateDriveVisual(driveState.getNormalisedValue()));
+    driveState.propertiesChangedEvent.addListener(() => updateDriveVisual(driveState.getNormalisedValue()));
+    updateDriveVisual(driveState.getNormalisedValue());
 
     // Model buttons (also updates snake image)
     const updateModelButtons = setupButtonGroup(modelButtons, modelState, 3);

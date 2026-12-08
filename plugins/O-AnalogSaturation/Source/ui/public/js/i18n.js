@@ -343,6 +343,22 @@ export const I18N = Object.freeze({
               reviewed: 'bt' },
     },
 
+    // DRIVE (v1.9.0) — AudioParameterFloat, 0..36, label "dB", default 0. Extra
+    // gain into the model only: the dry path and the dry/wet balance never see
+    // it, which is why the body says INTENSITY still sets the balance.
+    'tip.drive': {
+        en: { t: 'Drive',
+              b: 'Adds up to 36 dB of extra gain into the selected model, pushing it past saturation into distortion. Intensity still sets the balance between the clean and the saturated signal; turn Autogain on to hold the level steady. 0 to +36 dB.' },
+        fr: { t: 'Saturation',
+              b: 'Ajoute jusqu’à 36 dB de gain supplémentaire à l’entrée du modèle choisi, pour le pousser au-delà de la saturation, jusqu’à la distorsion. L’intensité règle toujours l’équilibre entre le signal direct et le signal saturé ; activez le gain automatique pour garder un niveau constant. 0 à +36 dB.',
+              reviewed: false },
+        'zh-Hans': { t: '驱动',
+              b: '为所选模型额外加入最多 36 dB 的输入增益，把它从饱和推向失真。'
+               + '强度仍然决定干净信号与饱和信号的比例；打开自动增益可保持电平稳定。'
+               + '0 到 +36 dB。',
+              reviewed: 'mt' },
+    },
+
     // MODEL — AudioParameterChoice, 4 options (PluginProcessor.cpp:50).
     // The four option words appear VERBATIM in both bodies; see the header.
     // The descriptions are read off the implementations rather than invented:
@@ -461,6 +477,10 @@ export const LABELS = Object.freeze({
     // is shown by the indicator dot and by the snake's opacity — so there is no
     // readout/label node to split (contract §5).
     'label.intensity': { en: { t: 'INTENSITY' }, fr: { t: 'INTENSITÉ', reviewed: true }, 'zh-Hans': { t: '强度', reviewed: 'bt' } },
+
+    // ── The drive dial (v1.9.0) ─────────────────────────────────────────────
+    // The caption above the small dial; like INTENSITY it is never a readout.
+    'label.drive': { en: { t: 'DRIVE' }, fr: { t: 'SATURATION', reviewed: false }, 'zh-Hans': { t: '驱动', reviewed: 'mt' } },
 
     // ── The quality section heading ─────────────────────────────────────────
     // The heading localizes; the three BUTTONS under it do not. The heading is
@@ -587,6 +607,7 @@ export const TIP_BINDINGS = [
     ['#tips-toggle',    'tip.tipsToggle'],
 
     ['#intensityKnob',  'tip.intensity', '.knob-container'],
+    ['#driveKnob',      'tip.drive',     '.knob-container'],
     ['.model-button',   'tip.model',     '.model-buttons'],
     ['.quality-button', 'tip.quality',   '.quality-buttons'],
     ['#autogainToggle', 'tip.autogain'],

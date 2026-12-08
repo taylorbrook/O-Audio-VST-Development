@@ -38,6 +38,7 @@ OAnalogSaturationAudioProcessorEditor::OAnalogSaturationAudioProcessorEditor(OAn
     modelRelay = std::make_unique<juce::WebSliderRelay>("MODEL");
     qualityRelay = std::make_unique<juce::WebSliderRelay>("QUALITY");
     autogainRelay = std::make_unique<juce::WebToggleButtonRelay>("AUTOGAIN");
+    driveRelay = std::make_unique<juce::WebSliderRelay>("DRIVE");
 
     // v1.8.3 — WebView2 user-data folder in the per-user app-data tree (was bare
     // %TEMP%, which cleaners wipe and other processes can lock), created before
@@ -64,7 +65,8 @@ OAnalogSaturationAudioProcessorEditor::OAnalogSaturationAudioProcessorEditor(OAn
             .withOptionsFrom(*intensityRelay)
             .withOptionsFrom(*modelRelay)
             .withOptionsFrom(*qualityRelay)
-            .withOptionsFrom(*autogainRelay);
+            .withOptionsFrom(*autogainRelay)
+            .withOptionsFrom(*driveRelay);
 
     // ── v1.2.0: the UI LANGUAGE pair ───────────────────────────────────────
     //
@@ -117,6 +119,8 @@ OAnalogSaturationAudioProcessorEditor::OAnalogSaturationAudioProcessorEditor(OAn
         *processorRef.parameters.getParameter("QUALITY"), *qualityRelay, nullptr);
     autogainAttachment = std::make_unique<juce::WebToggleButtonParameterAttachment>(
         *processorRef.parameters.getParameter("AUTOGAIN"), *autogainRelay, nullptr);
+    driveAttachment = std::make_unique<juce::WebSliderParameterAttachment>(
+        *processorRef.parameters.getParameter("DRIVE"), *driveRelay, nullptr);
 
     // v1.8.3 — attachments stay valid without a WebView: the relays drop their
     // events while no browser is registered.

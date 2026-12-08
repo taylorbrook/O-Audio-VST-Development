@@ -69,6 +69,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout OAnalogSaturationAudioProces
         false  // Default: Off
     ));
 
+    // DRIVE (v1.9.0) - extra gain into the saturation stage, 0 to +36 dB.
+    // Default 0 dB = no extra gain, so a session saved before the parameter
+    // existed loads with the drive it had.
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID { "DRIVE", 1 },
+        "Drive",
+        juce::NormalisableRange<float>(0.0f, DRIVE_MAX_DB, 0.1f, 1.0f),
+        0.0f,
+        "dB"
+    ));
+
     return layout;
 }
 
@@ -82,6 +93,7 @@ OAnalogSaturationAudioProcessor::OAnalogSaturationAudioProcessor()
     modelParam     = parameters.getRawParameterValue("MODEL");
     qualityParam   = parameters.getRawParameterValue("QUALITY");
     autogainParam  = parameters.getRawParameterValue("AUTOGAIN");
+    driveParam     = parameters.getRawParameterValue("DRIVE");
 }
 
 OAnalogSaturationAudioProcessor::~OAnalogSaturationAudioProcessor()
@@ -167,12 +179,13 @@ void OAnalogSaturationAudioProcessor::prepareToPlay(double sampleRate, int sampl
 
     // WR-03: per-channel smoothers so the auto-gain compensation ramps instead of stepping
     // at block boundaries. Start at unity so an enable never jumps.
-    autoGainSmoothed.assign(static_cast<size_t>(numChannels), {});
-    for (auto& sm : autoGainSmoothed)
-    {
-        sm.reset(sampleRate, AUTOGAIN_SMOOTHING_SECONDS);
-        sm.setCurrentAndTargetValue(1.0f);
-    }
+    autoGainSmoothed.reset(sampleRate, AUTOGAIN_SMOOTHING_SECONDS);
+    autoGainSmoothed.setCurrentAndTargetValue(1.0f);
+
+    // v1.9.0: wet-path DC blocker (base rate).
+    dcBlockR = 1.0 - juce::MathConstants<double>::twoPi * DC_BLOCK_HZ / sampleRate;
+    dcBlockX1.assign(static_cast<size_t>(numChannels), 0.0);
+    dcBlockY1.assign(static_cast<size_t>(numChannels), 0.0);
 
     // WR-02: dry copy + latency-matched delay line. Size the delay for the largest latency
     // any Quality can request so switching never needs a (non-RT-safe) reallocation.
@@ -220,6 +233,10 @@ void OAnalogSaturationAudioProcessor::prepareToPlay(double sampleRate, int sampl
     intensitySmoothed.reset(sampleRate, INTENSITY_SMOOTHING_SECONDS);
     intensitySmoothed.setCurrentAndTargetValue(intensityParam->load());
     intensityRamp.assign(static_cast<size_t>(preparedBlockSize), 0.0f);
+
+    driveSmoothedDb.reset(sampleRate, DRIVE_SMOOTHING_SECONDS);
+    driveSmoothedDb.setCurrentAndTargetValue(driveParam->load());
+    driveRamp.assign(static_cast<size_t>(preparedBlockSize), 1.0f);
 
     currentModel = fadeFromModel = static_cast<int>(modelParam->load());
     modelFadeTotal = juce::jmax(1.0f, MODEL_FADE_SECONDS * static_cast<float>(sampleRate));
@@ -319,6 +336,9 @@ void OAnalogSaturationAudioProcessor::releaseResources()
     // Reset Auto-Gain envelopes
     std::fill(inputRMSEnvelope.begin(), inputRMSEnvelope.end(), 0.0f);
     std::fill(outputRMSEnvelope.begin(), outputRMSEnvelope.end(), 0.0f);
+
+    std::fill(dcBlockX1.begin(), dcBlockX1.end(), 0.0);
+    std::fill(dcBlockY1.begin(), dcBlockY1.end(), 0.0);
 }
 
 void OAnalogSaturationAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
@@ -334,6 +354,7 @@ void OAnalogSaturationAudioProcessor::processBlock(juce::AudioBuffer<float>& buf
 
     // Read parameters (atomic, real-time safe)
     intensitySmoothed.setTargetValue(intensityParam->load());
+    driveSmoothedDb.setTargetValue(driveParam->load());
     const int requestedModel = static_cast<int>(modelParam->load());
     const int requestedQuality = static_cast<int>(qualityParam->load());
     const bool autoGainEnabled = autogainParam->load() > 0.5f;
@@ -543,6 +564,18 @@ void OAnalogSaturationAudioProcessor::processChunk(juce::dsp::AudioBlock<float> 
     for (int i = 0; i < n; ++i)
         intensityRamp[static_cast<size_t>(i)] = intensitySmoothed.getNextValue();
 
+    // v1.9.0: DRIVE as a gain per base-rate sample. Settled (the usual case) it is
+    // one conversion for the chunk; decibelsToGain(0) is exactly 1.0f.
+    if (driveSmoothedDb.isSmoothing())
+    {
+        for (int i = 0; i < n; ++i)
+            driveRamp[static_cast<size_t>(i)] = juce::Decibels::decibelsToGain(driveSmoothedDb.getNextValue());
+    }
+    else
+    {
+        std::fill_n(driveRamp.begin(), n, juce::Decibels::decibelsToGain(driveSmoothedDb.getCurrentValue()));
+    }
+
     // WR-02: snapshot a clean, base-rate dry copy BEFORE the oversampled nonlinear path so
     // the dry component is mixed back in later without the oversampler's FIR coloration.
     for (int ch = 0; ch < numCh; ++ch)
@@ -565,6 +598,23 @@ void OAnalogSaturationAudioProcessor::processChunk(juce::dsp::AudioBlock<float> 
         oversampler->processSamplesDown(chunk);
     }
 
+    // v1.9.0: take DC out of the wet signal (see DC_BLOCK_HZ in the header).
+    for (int ch = 0; ch < numCh; ++ch)
+    {
+        float* wet = chunk.getChannelPointer(static_cast<size_t>(ch));
+        double x1 = dcBlockX1[static_cast<size_t>(ch)];
+        double y1 = dcBlockY1[static_cast<size_t>(ch)];
+        for (int i = 0; i < n; ++i)
+        {
+            const double x = wet[i];
+            y1 = x - x1 + dcBlockR * y1;
+            x1 = x;
+            wet[i] = static_cast<float>(y1);
+        }
+        dcBlockX1[static_cast<size_t>(ch)] = x1;
+        dcBlockY1[static_cast<size_t>(ch)] = std::abs(y1) < 1.0e-30 ? 0.0 : y1;
+    }
+
     // WR-02: mix the clean dry (delayed to match oversampler latency) with the wet result.
     mixDryWet(chunk);
 
@@ -585,13 +635,14 @@ void OAnalogSaturationAudioProcessor::processWet(juce::dsp::AudioBlock<float>& b
         for (int sample = 0; sample < numSamples; ++sample)
         {
             const float intensity = intensityRamp[static_cast<size_t>(sample / osFactor)];
+            const float driveGain = driveRamp[static_cast<size_t>(sample / osFactor)];
             const float x = channelData[sample];
-            float y = processSample(x, currentModel, intensity, channel);
+            float y = processSample(x, currentModel, intensity, driveGain, channel);
 
             if (fading)
             {
                 const float t = juce::jmin(1.0f, (modelFadeDone + static_cast<float>(sample) * invOs) / modelFadeTotal);
-                const float yOld = processSample(x, fadeFromModel, intensity, channel);
+                const float yOld = processSample(x, fadeFromModel, intensity, driveGain, channel);
                 y = yOld + t * (y - yOld);
             }
 
@@ -624,6 +675,8 @@ void OAnalogSaturationAudioProcessor::switchQuality(int quality)
     dryDelay.reset();
     for (int m = 0; m < 4; ++m)
         resetModelState(m);
+    std::fill(dcBlockX1.begin(), dcBlockX1.end(), 0.0);
+    std::fill(dcBlockY1.begin(), dcBlockY1.end(), 0.0);
 }
 
 void OAnalogSaturationAudioProcessor::resetModelState(int model)
@@ -650,14 +703,14 @@ void OAnalogSaturationAudioProcessor::resetModelState(int model)
 }
 
 float OAnalogSaturationAudioProcessor::processSample(
-    float input, int model, float intensity, int channel)
+    float input, int model, float intensity, float driveGain, int channel)
 {
     switch (model)
     {
-        case 0: return processMagneticSample(input, intensity, channel);
-        case 1: return processTubeSample(input, intensity, channel);
-        case 2: return processTransformerSample(input, intensity, channel);
-        case 3: return processDiodeSample(input, intensity);
+        case 0: return processMagneticSample(input, intensity, driveGain, channel);
+        case 1: return processTubeSample(input, intensity, driveGain, channel);
+        case 2: return processTransformerSample(input, intensity, driveGain, channel);
+        case 3: return processDiodeSample(input, intensity, driveGain);
         default: return input;
     }
 }
@@ -724,9 +777,11 @@ void OAnalogSaturationAudioProcessor::applyAutoGain(juce::AudioBuffer<float>& bu
 
     const float coeff = autoGainBlockCoeff(numSamples);  // CR-02: per-block time constant
 
+    float inPower = 0.0f, outPower = 0.0f;
+
     for (int channel = 0; channel < numChannels; ++channel)
     {
-        float* channelData = buffer.getWritePointer(channel);
+        const float* channelData = buffer.getReadPointer(channel);
 
         // Capture output RMS
         float rmsSum = 0.0f;
@@ -741,23 +796,30 @@ void OAnalogSaturationAudioProcessor::applyAutoGain(juce::AudioBuffer<float>& bu
         if (! std::isfinite(outputRMSEnvelope[channel]) || outputRMSEnvelope[channel] < 1e-8f)
             outputRMSEnvelope[channel] = 0.0f;
 
-        // WR-03: ramp the compensation gain per sample toward the block target instead of a
-        // flat per-block multiply, so a changing gain doesn't step (zipper) at boundaries.
-        auto& smoothed = autoGainSmoothed[static_cast<size_t>(channel)];
-        if (enabled && outputRMSEnvelope[channel] > 1e-6f)
-        {
-            float compensationGain = inputRMSEnvelope[channel] / outputRMSEnvelope[channel];
-            compensationGain = juce::jlimit(0.1f, 10.0f, compensationGain);
-            smoothed.setTargetValue(compensationGain);
+        inPower  += inputRMSEnvelope[channel] * inputRMSEnvelope[channel];
+        outPower += outputRMSEnvelope[channel] * outputRMSEnvelope[channel];
+    }
 
-            for (int sample = 0; sample < numSamples; ++sample)
-                channelData[sample] *= smoothed.getNextValue();
-        }
-        else
+    // v1.9.0: one compensation gain for all channels, from the summed power, so the
+    // balance between channels is left as the saturation made it.
+    // WR-03: ramped per sample toward the block target instead of a flat per-block
+    // multiply, so a changing gain doesn't step (zipper) at boundaries.
+    const float outLevel = std::sqrt(outPower);
+    if (enabled && outLevel > 1e-6f)
+    {
+        autoGainSmoothed.setTargetValue(juce::jlimit(0.1f, 10.0f, std::sqrt(inPower) / outLevel));
+
+        for (int sample = 0; sample < numSamples; ++sample)
         {
-            // Disabled/silent: hold at unity so the next enable ramps cleanly from 1.0.
-            smoothed.setCurrentAndTargetValue(1.0f);
+            const float g = autoGainSmoothed.getNextValue();
+            for (int channel = 0; channel < numChannels; ++channel)
+                buffer.getWritePointer(channel)[sample] *= g;
         }
+    }
+    else
+    {
+        // Disabled/silent: hold at unity so the next enable ramps cleanly from 1.0.
+        autoGainSmoothed.setCurrentAndTargetValue(1.0f);
     }
 }
 
@@ -765,7 +827,7 @@ void OAnalogSaturationAudioProcessor::applyAutoGain(juce::AudioBuffer<float>& bu
 // DIODE Model Implementation (Symmetric Soft Clipping)
 // ============================================================================
 
-float OAnalogSaturationAudioProcessor::processDiodeSample(float input, float intensity)
+float OAnalogSaturationAudioProcessor::processDiodeSample(float input, float intensity, float driveGain)
 {
     // At 0% intensity there is nothing to saturate; the dry/wet mix (applied downstream in
     // mixDryWet) weights the wet path to ~0 anyway, so returning the input is transparent.
@@ -774,7 +836,7 @@ float OAnalogSaturationAudioProcessor::processDiodeSample(float input, float int
 
     // INTENSITY sets the input drive; the dry/wet balance is applied later in mixDryWet.
     const float wetMix = intensity / 100.0f;  // 0.0 to 1.0
-    const float drive = 1.0f + driveCurve(wetMix) * DIODE_DRIVE_RANGE;
+    const float drive = (1.0f + driveCurve(wetMix) * DIODE_DRIVE_RANGE) * driveGain;
 
     // Apply input drive
     float x = input * drive;
@@ -790,6 +852,16 @@ float OAnalogSaturationAudioProcessor::processDiodeSample(float input, float int
     const float x3 = wetSignal * wetSignal * wetSignal;
     wetSignal = wetSignal * 0.9f + x3 * 0.1f;  // Subtle 3rd harmonic
 
+    // v1.9.0: ceiling. Untouched below the knee; above it, a tanh that lands on
+    // DIODE_CEILING with slope 1 at the join.
+    const float mag = std::abs(wetSignal);
+    if (mag > DIODE_CEILING_KNEE)
+    {
+        constexpr float span = DIODE_CEILING - DIODE_CEILING_KNEE;
+        const float bent = DIODE_CEILING_KNEE + span * std::tanh((mag - DIODE_CEILING_KNEE) / span);
+        wetSignal = std::copysign(bent, wetSignal);
+    }
+
     return wetSignal;  // pure wet; dry mixed in by mixDryWet at base rate
 }
 
@@ -797,7 +869,7 @@ float OAnalogSaturationAudioProcessor::processDiodeSample(float input, float int
 // TRANSFORMER Model Implementation (Soft Tanh Saturation)
 // ============================================================================
 
-float OAnalogSaturationAudioProcessor::processTransformerSample(float input, float intensity, int channel)
+float OAnalogSaturationAudioProcessor::processTransformerSample(float input, float intensity, float driveGain, int channel)
 {
     // At 0% intensity there is nothing to saturate (mixDryWet weights wet to ~0 anyway).
     if (intensity < 0.1f)
@@ -805,7 +877,7 @@ float OAnalogSaturationAudioProcessor::processTransformerSample(float input, flo
 
     // INTENSITY sets the input drive; the dry/wet balance is applied later in mixDryWet.
     const float wetMix = intensity / 100.0f;  // 0.0 to 1.0
-    const float intensityGain = 1.0f + driveCurve(wetMix) * TRANSFORMER_DRIVE_RANGE;
+    const float intensityGain = (1.0f + driveCurve(wetMix) * TRANSFORMER_DRIVE_RANGE) * driveGain;
 
     // Apply input gain
     float driven = input * intensityGain;
@@ -831,7 +903,7 @@ float OAnalogSaturationAudioProcessor::processTransformerSample(float input, flo
 // TUBE Model Implementation (Asymmetric Soft Saturation)
 // ============================================================================
 
-float OAnalogSaturationAudioProcessor::processTubeSample(float input, float intensity, int channel)
+float OAnalogSaturationAudioProcessor::processTubeSample(float input, float intensity, float driveGain, int channel)
 {
     // At 0% intensity there is nothing to saturate (mixDryWet weights wet to ~0 anyway).
     if (intensity < 0.1f)
@@ -839,7 +911,7 @@ float OAnalogSaturationAudioProcessor::processTubeSample(float input, float inte
 
     // INTENSITY sets the input drive; the dry/wet balance is applied later in mixDryWet.
     const float wetMix = intensity / 100.0f;  // 0.0 to 1.0
-    const float drive = 1.0f + driveCurve(wetMix) * TUBE_DRIVE_RANGE;
+    const float drive = (1.0f + driveCurve(wetMix) * TUBE_DRIVE_RANGE) * driveGain;
 
     // Apply input drive
     float x = input * drive;
@@ -903,7 +975,7 @@ float OAnalogSaturationAudioProcessor::langevinFunction(float x)
     }
 }
 
-float OAnalogSaturationAudioProcessor::processMagneticSample(float input, float intensity, int channel)
+float OAnalogSaturationAudioProcessor::processMagneticSample(float input, float intensity, float driveGain, int channel)
 {
     // At 0% intensity there is nothing to saturate (mixDryWet weights wet to ~0 anyway).
     if (intensity < 0.1f)
@@ -911,7 +983,7 @@ float OAnalogSaturationAudioProcessor::processMagneticSample(float input, float 
 
     // INTENSITY sets the input drive; the dry/wet balance is applied later in mixDryWet.
     const float wetMix = intensity / 100.0f;  // 0.0 to 1.0
-    const float drive = 1.0f + driveCurve(wetMix) * MAGNETIC_DRIVE_RANGE;
+    const float drive = (1.0f + driveCurve(wetMix) * MAGNETIC_DRIVE_RANGE) * driveGain;
 
     // Apply input drive
     float H = input * drive;  // Magnetic field (input signal)

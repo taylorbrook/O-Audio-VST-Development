@@ -69,6 +69,7 @@ Parameters MUST be added to AudioProcessorValueTreeState in this exact order dur
 2. MODEL (choice)
 3. QUALITY (choice)
 4. AUTOGAIN (bool)
+5. DRIVE (float, 0 to +36 dB, step 0.1, default 0; v1.9.0) - extra gain into the model, wet path only
 
 ## UI Bindings (Stage 3 - GUI)
 

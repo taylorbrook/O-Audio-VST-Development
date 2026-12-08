@@ -2,6 +2,70 @@
 
 All notable changes to O-AnalogSaturation will be documented in this file.
 
+## [1.9.0] - 2026-12-08
+
+**DRIVE, and three fixes found reviewing the saturation stage.** MINOR: one new
+parameter (default = no change); no existing parameter ID, range or state field
+changed. Existing sessions load with the settings they had. They do not render
+sample-identical to v1.8.3: the wet signal now passes a DC blocker, DIODE has a
+ceiling, and stereo AUTOGAIN applies one gain to both channels.
+
+### Added
+
+- **DRIVE (0 to +36 dB, default 0).** Extra gain into the selected model, on top
+  of the drive INTENSITY already applies. It touches the wet path only: the dry
+  signal and the dry/wet balance still follow INTENSITY alone. At full INTENSITY
+  a 1 kHz sine peaking at -24 dBFS used to reach 6 to 10 % THD; with DRIVE at
+  +36 dB it reaches 39 % (MAGNETIC), 45 % (TUBE), 43 % (TRANSFORMER) and 42 %
+  (DIODE). Ramped over 20 ms. A small dial in the bottom row, with the same
+  gestures as INTENSITY (drag, Shift = fine, wheel, keys, double-click to type,
+  Alt/Option-click = 0 dB), a tooltip, and French and Chinese copy.
+- **Render harness** (`tests/render-harness/`, built with
+  `-DOUARICON_BUILD_TESTS=ON`). Renders the real processor offline, writes a
+  metric table (RMS, peak, DC, THD per model / quality / level / intensity /
+  drive) and gates DC, the DIODE ceiling, DRIVE, linked AUTOGAIN and oversized
+  host blocks. `baseline-v1.8.3.tsv` is the table from the v1.8.3 source.
+
+### Fixed
+
+- **TUBE left DC in the output.** The asymmetric curve produced an offset of up
+  to 0.112 (about -19 dBFS) on a full-scale sine, changing sign with level, and
+  nothing removed it. **MAGNETIC held DC on silence:** when the input stopped
+  dead at a peak, the model's remanence stayed on the output indefinitely (0.092
+  measured). Root cause for both: no stage after the nonlinearity blocked DC.
+  The wet signal now passes a one-pole 5 Hz high-pass at base rate before the
+  dry mix. Both read 0.00000 in the harness. Wet only, so 0 % INTENSITY is still
+  sample-transparent; in a 50/50 mix the cost is about -0.2 dB at 20 Hz.
+- **AUTOGAIN moved the stereo image.** Each channel had its own compensation
+  gain, which undid the level difference the saturation left between them: with
+  L 12 dB above R, TUBE came out 2.0 dB apart with AUTOGAIN off and 12.0 dB
+  apart with it on. One gain is now computed from the summed power of all
+  channels. Mono, and stereo with equal channels, are unchanged.
+- **DIODE had no ceiling.** `x / (1 + |x|)^0.7` grows as x^0.3 without limit, so
+  driving it harder mostly made it louder (peak 2.70 at full INTENSITY on a
+  full-scale sine, THD stuck at 13.5 %). The shaped signal is untouched up to
+  1.0 and bends into a tanh that lands on 1.5 above it (slope 1 at the join).
+  The same case now peaks at 1.50 with 32 % THD. A driven peak below 2.3 is
+  sample-identical before the DC blocker: that covers a -12 dBFS peak at the
+  50 % default and a -24 dBFS peak at 100 %.
+- The version label on the panel read v1.8.0.
+
+### Testing
+
+- Render harness: ALL PASS (19 gates). The same driver on the v1.8.3 source
+  fails 6 (TUBE DC, MAGNETIC residual, AUTOGAIN link x4).
+- Unchanged-case check against the v1.8.3 table, 63 cases (every non-DIODE case
+  and DIODE below its knee): worst difference 0.004 dB RMS, 0.005 point THD.
+- check-i18n, French lint, Chinese lint, check-ui-labels (en / fr / zh-Hans) and
+  ui_tip_render_check: all pass. The two new Chinese strings are at
+  `reviewed: 'mt'` (machine draft, not yet back-translated) and the two new
+  French strings at `reviewed: false`.
+
+### Not in this version
+
+- An 8x QUALITY tier. A fourth choice would remap existing QUALITY automation
+  (MID would play as HIGH); deferred to v2.0.0 with the model rewrite.
+
 ## [1.8.3] - 2026-10-26
 
 Windows WebView2 hardening (ui-hardening-phase0). No DSP, parameter, preset or state change; macOS behaviour and look unchanged.

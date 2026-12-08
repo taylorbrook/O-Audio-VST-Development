@@ -3,7 +3,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 
 # Plugin formats: VST3, AU, Standalone
 juce_add_plugin(O-AnalogSaturation
-    VERSION 1.8.3
+    VERSION 1.9.0
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OaSa
@@ -96,4 +96,9 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-AnalogSaturation ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # v1.9.0: offline render harness — metric table + DC / ceiling / DRIVE /
+    # linked-AUTOGAIN / oversized-block gates. See tests/render-harness/main.cpp.
+    ouaricon_add_processor_console(O-AnalogSaturation ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/render-harness/main.cpp render-harness)
 endif()

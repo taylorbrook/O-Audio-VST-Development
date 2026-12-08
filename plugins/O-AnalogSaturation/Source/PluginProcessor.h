@@ -134,6 +134,19 @@ private:
     std::atomic<float>* modelParam     = nullptr;
     std::atomic<float>* qualityParam   = nullptr;
     std::atomic<float>* autogainParam  = nullptr;
+    std::atomic<float>* driveParam     = nullptr;
+
+    // v1.9.0: DRIVE — extra gain into the saturation stage, in dB, on top of the
+    // drive INTENSITY already applies. It multiplies each model's input gain and
+    // nothing else (the dry path and the dry/wet balance never see it), so at the
+    // 0 dB default the factor is exactly 1.0f and the wet path computes what it
+    // did before the parameter existed. Ramped in dB over 20 ms and converted to
+    // a gain once per base-rate sample; the oversampled path reads driveRamp at
+    // i / osFactor, like the intensity ramp.
+    static constexpr float DRIVE_MAX_DB = 36.0f;
+    static constexpr float DRIVE_SMOOTHING_SECONDS = 0.02f;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> driveSmoothedDb;
+    std::vector<float> driveRamp;
 
     // v1.7.0: the oversamplers, the dry buffer and the intensity ramp are sized for
     // the block length prepareToPlay() announced. A host that then sends a LONGER
@@ -181,6 +194,14 @@ private:
     // amount added to unity input gain as intensity sweeps 0→100% (drive = 1 + driveCurve(wetMix)*range).
     static constexpr float DIODE_DRIVE_RANGE        = 6.0f;
     static constexpr float DIODE_HARDNESS           = 0.7f;   // waveshaper knee exponent
+    // v1.9.0: the DIODE curve x / (1 + |x|)^0.7 has no ceiling — it grows as x^0.3
+    // forever, so more drive only made it louder (2.7 peak at full INTENSITY, and it
+    // would reach ~50 at +36 dB of DRIVE). Up to DIODE_CEILING_KNEE the shaped
+    // signal is passed untouched (sample-identical to v1.8.3: that covers a driven
+    // peak below 2.3); above it, it bends into a tanh that lands on DIODE_CEILING.
+    // Slope 1 at the knee, so the join has no corner.
+    static constexpr float DIODE_CEILING_KNEE       = 1.0f;
+    static constexpr float DIODE_CEILING            = 1.5f;
     static constexpr float TRANSFORMER_DRIVE_RANGE  = 7.5f;
     static constexpr float TUBE_DRIVE_RANGE         = 4.5f;
     static constexpr float TUBE_OUTPUT_NORMALIZATION = 1.2f;  // recover level lost to asymmetric clip
@@ -256,7 +277,23 @@ private:
     // it steps at block boundaries (zipper/click on transients). Ramp it per sample toward
     // the block's target with a short smoothing time instead.
     static constexpr float AUTOGAIN_SMOOTHING_SECONDS = 0.02f;  // 20 ms per-sample ramp
-    std::vector<juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>> autoGainSmoothed;
+    // v1.9.0: ONE gain for every channel. Per-channel compensation gave each side
+    // its own gain, which undid whatever level difference the saturation left
+    // between them and moved the stereo image (L 12 dB above R came out of TUBE
+    // 2 dB apart with AUTOGAIN off and 12 dB apart with it on). The gain is now
+    // the ratio of the summed input power to the summed output power. Mono, and
+    // stereo with equal channels, are unchanged.
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> autoGainSmoothed;
+
+    // v1.9.0: DC blocker on the WET signal, at base rate, after downsampling and
+    // before the dry mix. TUBE's asymmetric curve leaves an offset (0.11 on a
+    // full-scale sine) and MAGNETIC holds its remanence as DC when the input stops
+    // dead (0.09 measured); nothing removed either. One-pole at 5 Hz: -0.2 dB at
+    // 20 Hz in the 50/50 mix, inaudible above. Wet only, so 0 % INTENSITY stays
+    // sample-transparent.
+    static constexpr double DC_BLOCK_HZ = 5.0;
+    double dcBlockR = 0.999;
+    std::vector<double> dcBlockX1, dcBlockY1;
 
     // WR-02: keep a clean, base-rate dry copy and mix it in AFTER downsampling so the dry
     // path is not colored by the oversampler's anti-imaging/anti-aliasing FIRs. The dry
@@ -296,15 +333,15 @@ private:
     void captureInputRMS(const juce::AudioBuffer<float>& buffer);
     void processChunk(juce::dsp::AudioBlock<float> chunk);
     void processWet(juce::dsp::AudioBlock<float>& block, int osFactor);
-    float processSample(float input, int model, float intensity, int channel);
+    float processSample(float input, int model, float intensity, float driveGain, int channel);
     void mixDryWet(juce::dsp::AudioBlock<float>& wet);
     void applyAutoGain(juce::AudioBuffer<float>& buffer, bool enabled);
 
     // Saturation model implementations
-    float processDiodeSample(float input, float intensity);
-    float processTransformerSample(float input, float intensity, int channel);
-    float processTubeSample(float input, float intensity, int channel);
-    float processMagneticSample(float input, float intensity, int channel);
+    float processDiodeSample(float input, float intensity, float driveGain);
+    float processTransformerSample(float input, float intensity, float driveGain, int channel);
+    float processTubeSample(float input, float intensity, float driveGain, int channel);
+    float processMagneticSample(float input, float intensity, float driveGain, int channel);
     float langevinFunction(float x);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OAnalogSaturationAudioProcessor)

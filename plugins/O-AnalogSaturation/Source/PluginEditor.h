@@ -52,6 +52,7 @@ private:
     std::unique_ptr<juce::WebSliderRelay> modelRelay;
     std::unique_ptr<juce::WebSliderRelay> qualityRelay;
     std::unique_ptr<juce::WebToggleButtonRelay> autogainRelay;
+    std::unique_ptr<juce::WebSliderRelay> driveRelay;   // v1.9.0
 
     std::unique_ptr<juce::WebBrowserComponent> webView;
 
@@ -59,6 +60,7 @@ private:
     std::unique_ptr<juce::WebSliderParameterAttachment> modelAttachment;
     std::unique_ptr<juce::WebSliderParameterAttachment> qualityAttachment;
     std::unique_ptr<juce::WebToggleButtonParameterAttachment> autogainAttachment;
+    std::unique_ptr<juce::WebSliderParameterAttachment> driveAttachment;
 
     std::optional<juce::WebBrowserComponent::Resource> getResource(const juce::String& url);
     // v1.8.3 — Windows only: shown instead of the WebView when WebView2 cannot
