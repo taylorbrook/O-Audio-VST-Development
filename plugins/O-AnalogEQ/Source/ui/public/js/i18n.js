@@ -612,9 +612,11 @@ export const LABELS = Object.freeze({
     // ── The VU meter caption ────────────────────────────────────────────────
     //
     // `text-transform: uppercase` on `.vu-meter-label`, so this renders LEVEL /
-    // NIVEAU. The box is the meter's full 108 px content width and the text is
-    // centred in it, so NIVEAU (41.33) has 66.67 px spare — the roomiest string
-    // on the page by a wide margin.
+    // NIVEAU. Since v1.5.8 (fan-window meter, no border) the box is the
+    // meter's full 112 px width (110.8 px content after the 1.2 px padding
+    // that balances the letter-spacing) and the text is centred in it, so
+    // NIVEAU (46.66, bold, 1.2 px letter-spacing; re-measured v1.5.8) has
+    // 64.14 px spare — the roomiest string on the page by a wide margin.
     'label.level': { en: { t: 'Level' }, fr: { t: 'Niveau', reviewed: true } , 'zh-Hans': { t: '电平', reviewed: 'bt' }},
 
     // ── The two preset buttons ──────────────────────────────────────────────

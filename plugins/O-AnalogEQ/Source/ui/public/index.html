@@ -213,39 +213,49 @@
       touch-action: none;
     }
 
-    /* Outer ring - frequency control with green gradient */
+    /* v1.5.8: fluted dual knob (port of O-AnalogSaturation 2.0.1). The bodies
+       and their lighting no longer rotate: updateKnobRotation() sets --knob-rot
+       on .knob-outer / .knob-inner, and only the two marker layers inherit it
+       and turn (.knob-outer-indicator on the ring, .knob-pointer on the cap). */
+
+    /* Outer ring - frequency control: sage-fluted rim. #A9B182 is the ring's
+       green #6B8E4E at its old 0.5 alpha over #E8D5B7, so the frequency ring
+       stays green next to the wheat gain cap. */
     .knob-outer {
       position: absolute;
       width: 65px;
       height: 65px;
       border-radius: 50%;
-      background: radial-gradient(circle,
-        transparent 65%,
-        rgba(107, 142, 78, 0.3) 65%,
-        rgba(107, 142, 78, 0.5) 75%,
-        rgba(139, 115, 85, 0.8) 85%,
-        #8B7355 90%
-      );
-      border: 2px solid #6B8E4E;
-      transform-origin: center center;
+      background: repeating-conic-gradient(#E8D5B7 0deg 7.5deg, #A9B182 7.5deg 15deg);
+      border: 1.5px solid #6B8E4E;
+      box-shadow:
+        0 3px 5px rgba(0, 0, 0, 0.35),
+        inset 0 0 2px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+    }
+
+    /* Outer ring rotating layer; its ::before is the green frequency marker,
+       crossing the flute band between the cap edge and the border. */
+    .knob-outer-indicator {
+      position: absolute;
+      inset: 0;
+      transform: rotate(var(--knob-rot, 0deg));
       transition: transform 50ms;
       pointer-events: none;
     }
-
-    /* Outer ring indicator */
-    .knob-outer-indicator {
+    .knob-outer-indicator::before {
+      content: "";
       position: absolute;
-      top: 2px;
+      top: 1.5px;
       left: 50%;
-      transform: translateX(-50%);
-      width: 4px;
-      height: 10px;
+      width: 3px;
+      margin-left: -1.5px;
+      height: 8px;
       background: #3C5C1A;
-      border-radius: 2px;
-      pointer-events: none;
+      border-radius: 1.5px;
     }
 
-    /* Inner dial - gain control */
+    /* Inner dial - gain control: smooth wheat cap (O-AnalogSaturation cap) */
     .knob-inner {
       position: absolute;
       top: 12px;
@@ -253,35 +263,32 @@
       width: 41px;
       height: 41px;
       border-radius: 50%;
-      background:
-        radial-gradient(circle, #FFF8DC 0%, #FFF8DC 20%, transparent 20%),
-        conic-gradient(from 0deg,
-          #F5DEB3 0deg, #F5DEB3 35deg, #8B7355 35deg, #8B7355 36deg,
-          #E8D5B7 36deg, #E8D5B7 71deg, #8B7355 71deg, #8B7355 72deg,
-          #F5DEB3 72deg, #F5DEB3 107deg, #8B7355 107deg, #8B7355 108deg,
-          #E8D5B7 108deg, #E8D5B7 143deg, #8B7355 143deg, #8B7355 144deg,
-          #F5DEB3 144deg, #F5DEB3 179deg, #8B7355 179deg, #8B7355 180deg,
-          #E8D5B7 180deg, #E8D5B7 215deg, #8B7355 215deg, #8B7355 216deg,
-          #F5DEB3 216deg, #F5DEB3 251deg, #8B7355 251deg, #8B7355 252deg,
-          #E8D5B7 252deg, #E8D5B7 287deg, #8B7355 287deg, #8B7355 288deg,
-          #F5DEB3 288deg, #F5DEB3 323deg, #8B7355 323deg, #8B7355 324deg,
-          #E8D5B7 324deg, #E8D5B7 359deg, #8B7355 359deg, #8B7355 360deg
-        );
-      border: 2px solid #8B7355;
-      transform-origin: center center;
-      transition: transform 50ms;
+      background: radial-gradient(circle at 38% 32%, #FBEBCB, #F5DEB3 45%, #D8C5A7 100%);
+      border: 1px solid rgba(139, 115, 85, 0.7);
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.3),
+        inset 0 1px 1px rgba(255, 255, 255, 0.5);
       pointer-events: none;
     }
 
+    /* Cap rotating layer; its ::before is the ink index line */
     .knob-pointer {
       position: absolute;
-      top: 4px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 2px;
-      height: 10px;
-      background: #3C2F2F;
+      inset: 0;
+      transform: rotate(var(--knob-rot, 0deg));
+      transition: transform 50ms;
       pointer-events: none;
+    }
+    .knob-pointer::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 50%;
+      width: 2.5px;
+      margin-left: -1.25px;
+      height: 11px;
+      background: #3C2F2F;
+      border-radius: 1.25px;
     }
 
     /* Toggle switches */
@@ -342,56 +349,80 @@
       background: #6B8E4E;
     }
 
-    /* VU Meter - 80% of 2x size (112px) */
+    /* VU Meter - 112px slot. v1.5.8: fan window (port of O-AnalogSaturation
+       2.0.2). No plate: a cream fan window on the paper under a green outline,
+       a dot scale, rust above 0 dB, one dark-green hairline needle and a
+       dial-cap hub. The face is redrawn for this meter's own linear
+       -60..+3 dB law (see mapDBToAngle); viewBox 0 0 90 90 drawn at 112 px. */
     .vu-meter {
       position: absolute;
       width: 112px;
       height: 112px;
-      background: rgba(139, 168, 112, 0.2);
-      border: 2px solid #3C5C1A;
-      border-radius: 50%;
-      overflow: hidden;
     }
 
-    .vu-meter-scale {
-      position: absolute;
-      width: 100%;
-      height: 50%;
-      top: 5%;
+    .vu-fan {
+      display: block;
+      width: 112px;
+      height: 112px;
+      overflow: visible;
     }
 
-    .vu-meter-needle {
-      position: absolute;
-      width: 2px;
-      height: 45px;
-      background: #3C5C1A;
-      bottom: 50%;
-      left: 50%;
-      transform-origin: bottom center;
-      transform: translateX(-50%) rotate(-30deg);
-      border-radius: 1px;
+    .vu-dots circle { fill: #3C2F2F; }
+    .vu-dots circle.over { fill: #A23B22; }
+
+    /* 7.25 viewBox units = 9.0 px at 112/90, the 9 px floor. Named stack,
+       never a bare generic. */
+    .vu-nums text {
+      font-family: Garamond, 'Times New Roman', serif;
+      font-size: 7.25px;
+      text-anchor: middle;
+      fill: #3C2F2F;
+    }
+    .vu-nums text.zero { font-weight: bold; }
+
+    /* The needle <g> is rotated by animateVUMeter() through a CSS transform
+       about the pivot (45, 70), so the 0.15 s ease-out transition is kept.
+       Rest = -37 deg, on the -60 dB dot. One colour: the scale says "over". */
+    .vu-needle {
+      transform-box: view-box;
+      transform-origin: 45px 70px;
+      transform: rotate(-37deg);
       transition: transform 0.15s ease-out;
     }
 
-    .vu-meter-pivot {
-      position: absolute;
-      width: 11px;
-      height: 11px;
-      background: #3C2F2F;
-      border-radius: 50%;
-      bottom: calc(50% - 5.5px);
-      left: calc(50% - 5.5px);
+    .vu-needle line {
+      stroke: #2C3E10;
+      stroke-width: 1.3;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .vu-rim {
+      fill: none;
+      stroke: #3C5C1A;
+      stroke-width: 1.5;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .vu-hub {
+      stroke: #8B7355;
+      stroke-width: 1;
+      vector-effect: non-scaling-stroke;
     }
 
     .vu-meter-label {
       position: absolute;
-      bottom: 12px;
+      bottom: 0;
       width: 100%;
       text-align: center;
       font-size: 10px;
+      font-weight: bold;
       color: #3C2F2F;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 1.2px;
+      padding-left: 1.2px;   /* balances the trailing letter-space */
+      white-space: nowrap;
     }
 
     /* Value tooltip */
@@ -940,19 +971,7 @@
            data-i18n="label.band.lf" data-label="LF SHELF">LF SHELF</div>
       <div class="dual-knob-wrapper" style="top: 75px; left: 90px;">
         <svg class="freq-notches" viewBox="0 0 85 85">
-          <g stroke="#5C4033" stroke-width="1.5" fill="none">
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(-135, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-108, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-81, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-54, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-27, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(0, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(27, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(54, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(81, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(108, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(135, 42.5, 42.5)"/>
-          </g>
+          <g class="knob-dots" fill="#5C4033"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
           <text x="12.8" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">30</text>
           <text x="1" y="35.9" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">124</text>
           <text x="23.4" y="5.1" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">218</text>
@@ -976,19 +995,7 @@
            data-i18n="label.band.lmf" data-label="LMF">LMF</div>
       <div class="dual-knob-wrapper" style="top: 75px; left: 225px;">
         <svg class="freq-notches" viewBox="0 0 85 85">
-          <g stroke="#5C4033" stroke-width="1.5" fill="none">
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(-135, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-108, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-81, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-54, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-27, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(0, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(27, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(54, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(81, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(108, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(135, 42.5, 42.5)"/>
-          </g>
+          <g class="knob-dots" fill="#5C4033"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
           <text x="12.8" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">100</text>
           <text x="1" y="35.9" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">480</text>
           <text x="23.4" y="5.1" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">860</text>
@@ -1017,19 +1024,7 @@
            data-i18n="label.band.hmf" data-label="HMF">HMF</div>
       <div class="dual-knob-wrapper" style="top: 75px; left: 360px;">
         <svg class="freq-notches" viewBox="0 0 85 85">
-          <g stroke="#5C4033" stroke-width="1.5" fill="none">
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(-135, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-108, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-81, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-54, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-27, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(0, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(27, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(54, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(81, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(108, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(135, 42.5, 42.5)"/>
-          </g>
+          <g class="knob-dots" fill="#5C4033"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
           <text x="12.8" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">500</text>
           <text x="1" y="35.9" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">2k</text>
           <text x="23.4" y="5.1" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">3.5k</text>
@@ -1058,19 +1053,7 @@
            data-i18n="label.band.hf" data-label="HF SHELF">HF SHELF</div>
       <div class="dual-knob-wrapper" style="top: 75px; left: 495px;">
         <svg class="freq-notches" viewBox="0 0 85 85">
-          <g stroke="#5C4033" stroke-width="1.5" fill="none">
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(-135, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-108, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-81, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-54, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(-27, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(0, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(27, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(54, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(81, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="8" transform="rotate(108, 42.5, 42.5)"/>
-            <line x1="42.5" y1="5" x2="42.5" y2="10" transform="rotate(135, 42.5, 42.5)"/>
-          </g>
+          <g class="knob-dots" fill="#5C4033"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
           <text x="12.8" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">2k</text>
           <text x="1" y="35.9" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">5.6k</text>
           <text x="23.4" y="5.1" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">9.2k</text>
@@ -1101,16 +1084,10 @@
 
       <!-- VU METER - Right side, 112px -->
       <div class="vu-meter" style="top: 54px; left: 758px;">
-        <svg class="vu-meter-scale" viewBox="0 0 112 56">
-          <path d="M 8 48 A 48 48 0 0 1 104 48" fill="none" stroke="#8B7355" stroke-width="1.5"/>
-          <text x="13" y="43" font-size="7" fill="#3C2F2F" text-anchor="middle">-60</text>
-          <text x="35" y="14" font-size="7" fill="#3C2F2F" text-anchor="middle">-40</text>
-          <text x="72" y="11" font-size="7" fill="#3C2F2F" text-anchor="middle">-20</text>
-          <text x="93" y="38" font-size="8" fill="#3C2F2F" text-anchor="middle">0</text>
-          <text x="99" y="43" font-size="7" fill="#3C2F2F" text-anchor="middle">+3</text>
-        </svg>
-        <div class="vu-meter-needle" id="vu_needle"></div>
-        <div class="vu-meter-pivot"></div>
+        <!-- v1.5.8: fan window (O-AnalogSaturation 2.0.2), face redrawn for the
+             linear -60..+3 dB law: angle(dB) = -37 + (dB + 60) * 74 / 63 about
+             the pivot 45,70; dots on r 54, numerals on r 43.15. -->
+        <svg class="vu-fan" viewBox="0 0 90 90" aria-hidden="true"><defs><radialGradient id="vuFace" gradientUnits="userSpaceOnUse" cx="45" cy="70" r="62"><stop offset="0.2" stop-color="#EADCBD"/><stop offset="0.75" stop-color="#F6ECD6"/><stop offset="1" stop-color="#DCCBA6"/></radialGradient><radialGradient id="vuHub" cx="0.38" cy="0.32" r="0.8"><stop offset="0" stop-color="#FBEBCB"/><stop offset="1" stop-color="#D8C5A7"/></radialGradient><clipPath id="vuClip"><path d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z"/></clipPath></defs><path d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z" fill="url(#vuFace)"/><g clip-path="url(#vuClip)"><g class="vu-dots"><circle data-db="-60" cx="12.50" cy="26.87" r="1.61"/><circle data-db="-50" cx="21.96" cy="21.16" r="0.64"/><circle data-db="-40" cx="32.39" cy="17.49" r="1.12"/><circle data-db="-30" cx="43.34" cy="16.03" r="0.64"/><circle data-db="-20" cx="54.36" cy="16.82" r="1.12"/><circle data-db="-15" cx="59.75" cy="18.05" r="0.64"/><circle data-db="-10" cx="64.99" cy="19.84" r="1.12"/><circle data-db="-7" cx="68.04" cy="21.16" r="0.64"/><circle data-db="-5" cx="70.02" cy="22.15" r="0.64"/><circle data-db="-3" cx="71.96" cy="23.21" r="0.64"/><circle data-db="0" cx="74.79" cy="24.96" r="1.61"/><circle data-db="3" cx="77.50" cy="26.87" r="0.96" class="over"/></g><g class="vu-nums"><text x="24.08" y="34.80">60</text><text x="34.92" y="30.58">40</text><text x="52.48" y="30.04">20</text><text x="60.98" y="32.45">10</text><text x="68.80" y="36.55" class="zero">0</text></g><g class="vu-needle" id="vu_needle"><line x1="45" y1="70" x2="45" y2="12"/></g></g><path class="vu-rim" d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z"/><circle class="vu-hub" cx="45" cy="70" r="6" fill="url(#vuHub)"/></svg>
         <div class="vu-meter-label" data-i18n="label.level" data-label="Level">Level</div>
       </div>
 
@@ -1370,9 +1347,11 @@
     for (const [name, r] of Object.entries(paramRanges))
       r.format.parse = (r.unit === 'Hz') ? parseFreq : parseDirect;   // "1.2k" = 1200 Hz; dB direct
 
+    // v1.5.8: the knob body stays put; --knob-rot is inherited only by the
+    // marker layer inside it (.knob-outer-indicator / .knob-pointer).
     function updateKnobRotation(element, normalizedValue) {
       const degrees = -135 + (normalizedValue * 270);
-      element.style.transform = `rotate(${degrees}deg)`;
+      element.style.setProperty('--knob-rot', degrees + 'deg');
     }
 
     // ========================================================================
@@ -1523,15 +1502,20 @@
     // ========================================================================
     // VU METER
     // ========================================================================
-    const vuNeedle = document.getElementById('vu_needle');
-    let currentVUAngle = -90;
-    let targetVUAngle = -90;
-
+    // v1.5.8: the fan window spans +/-46 deg, so the sweep is +/-37 deg (was
+    // +/-90). mapDBToAngle is unchanged: every level sits at the same fraction
+    // of the sweep as before; -60 dB rests on the left-end dot, +3 dB pins on
+    // the right-end dot. The face's dots are placed on this same law.
     const VU_ATTACK_SPEED = 0.5;
     const VU_DECAY_SPEED = 0.08;
-    const VU_MIN_ANGLE = -90;
-    const VU_MAX_ANGLE = 90;
-    const VU_SNAP_THRESHOLD = 2.0;
+    const VU_MIN_ANGLE = -37;
+    const VU_MAX_ANGLE = 37;
+    // The same 1.1 % of the sweep as the old 2.0 deg of 180 (about 0.7 dB).
+    const VU_SNAP_THRESHOLD = 2.0 * (VU_MAX_ANGLE - VU_MIN_ANGLE) / 180;
+
+    const vuNeedle = document.getElementById('vu_needle');
+    let currentVUAngle = VU_MIN_ANGLE;
+    let targetVUAngle = VU_MIN_ANGLE;
 
     function mapDBToAngle(dbLevel) {
       const minDB = -60;
@@ -1539,14 +1523,6 @@
       const clampedDB = Math.max(minDB, Math.min(maxDB, dbLevel));
       const normalized = (clampedDB - minDB) / (maxDB - minDB);
       return VU_MIN_ANGLE + (normalized * (VU_MAX_ANGLE - VU_MIN_ANGLE));
-    }
-
-    function updateNeedleColor(angle) {
-      const normalized = (angle - VU_MIN_ANGLE) / (VU_MAX_ANGLE - VU_MIN_ANGLE);
-      const r = Math.round(34 + normalized * (255 - 34));
-      const g = Math.round(139 - normalized * (139 - 50));
-      const b = Math.round(34 + normalized * (50 - 34));
-      vuNeedle.style.background = `rgb(${r}, ${g}, ${b})`;
     }
 
     if (window.__JUCE__ && window.__JUCE__.backend) {
@@ -1563,8 +1539,8 @@
         currentVUAngle = VU_MIN_ANGLE;
       }
 
-      vuNeedle.style.transform = `translateX(-50%) rotate(${currentVUAngle}deg)`;
-      updateNeedleColor(currentVUAngle);
+      // The SVG needle group rotates about its CSS transform-origin (45, 70).
+      vuNeedle.style.transform = 'rotate(' + currentVUAngle.toFixed(2) + 'deg)';
 
       requestAnimationFrame(animateVUMeter);
     }

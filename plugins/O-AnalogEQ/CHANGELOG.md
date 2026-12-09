@@ -1,5 +1,34 @@
 # O-AnalogEQ Changelog
 
+## [1.5.8] - 2026-12-09
+
+**New look for the VU meter and the four dials.** Looks only: no parameter,
+DSP or state change. The meter reads the same levels over the same -60 to
++3 dB range with the same ballistics; only its face is new. Drag, double-click
+value entry and Alt/Option-click reset behave as before.
+
+### Changed
+
+- **Fan-window meter.** The round green plate is gone. The meter is a
+  fan-shaped cream window on the paper under a green outline, in the same
+  112 px slot, with a dot scale from -60 to +3 dB (numerals 60, 40, 20, 10
+  and 0) and a rust dot at +3. The needle is one dark-green hairline and no
+  longer shifts from green to red; the hub is a miniature of the dial cap.
+  The printed scale now lines up with the needle, which the old -20 and 0
+  marks did not.
+- **Fluted dual knobs.** The frequency ring is a sage-fluted rim with a green
+  marker, the gain dial a smooth wheat cap with an ink index line. The knob
+  bodies and their lighting stay put; only the two markers turn. Dots replace
+  the frequency ticks (larger at both ends and the centre); the frequency
+  numerals are unchanged.
+
+### Testing
+
+- check-ui-labels (en, fr, zh-Hans), check-i18n --strict-v2 and
+  `tests/ui_tip_render_check.js` pass. Page rendered at 920 x 220 and checked
+  by eye. With the level forced to 0, -20 and -60 dB the needle sits on its
+  dot (within 0.002 deg), and -100 dB rests it on the -60 dot.
+
 ## [1.5.7] - 2026-10-26
 
 Windows WebView2 hardening (ui-hardening-phase0). No DSP, parameter, preset or state change; macOS behaviour and look unchanged.
