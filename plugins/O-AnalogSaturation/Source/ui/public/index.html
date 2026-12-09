@@ -43,14 +43,14 @@
          3. engaged states take cream on --leaf, the fill the hover-help
             switch has used since v1.4.0, instead of ink on a 0.6 olive.
 
-       --walnut stays for borders, rules and the knob's segment lines; as text
+       --walnut stays for borders and rules; as text
        it would read under 3:1 on this ground. */
     :root {
       --ink:           #3C2F2F;   /* all text on paper and plates */
       --leaf:          #3C5C1A;   /* borders, focus rings, engaged fill */
       --leaf-dark:     #2C3E10;   /* engaged border, tooltip title */
       --cream:         #F5EBD7;   /* text on --leaf; popover + tooltip fill */
-      --walnut:        #8B7355;   /* frame, dividers, knob segment lines */
+      --walnut:        #8B7355;   /* frame, dividers, knob rim */
       --paper:         #F5E6D3;   /* the wash over paper1.jpg */
       --paper-ground:  #D8B78B;   /* the washed JPG's median: frame fallback */
       --sage-plate:    #C1B283;   /* idle button / VU face (sage 0.3 over the washed ground, opaque) */
@@ -59,6 +59,8 @@
       --wheat:         #F5DEB3;   /* knob body */
       --wheat-2:       #E8D5B7;
       --wheat-3:       #D8C5A7;
+      --wheat-hi:      #FBEBCB;   /* knob cap highlight (v2.0.1) */
+      --flute:         #B79D78;   /* knob rim, dark flute (v2.0.1) */
       --needle-a:      #D4A574;   /* VU needle rest colour (JS repaints it live) */
       --needle-b:      #C49564;
 
@@ -201,7 +203,7 @@
       font-weight: bold;
     }
 
-    /* ===== INTENSITY KNOB (Enhanced 3D texture, positioned LEFT) ===== */
+    /* ===== INTENSITY KNOB (fluted wheat + dot scale since v2.0.1, positioned LEFT) ===== */
     .knob-container {
       position: absolute;
       left: 175px;
@@ -218,92 +220,64 @@
       position: relative;
       cursor: ns-resize;
 
-      /* ENHANCED 3D TEXTURE */
-      background: radial-gradient(circle at 35% 35%, var(--wheat), var(--wheat-2) 50%, var(--wheat-3) 100%);
-      border: 2px solid var(--walnut);
-
-      /* Multiple layered inset shadows for depth */
+      /* v2.0.1: the body does NOT rotate. The fluted rim, the cap and their
+         lighting stay put; only .knob-pointer turns (--knob-rot, set by the
+         two update*Display functions). Until v2.0.0 the whole element turned
+         and carried its highlight and drop shadow round with it. */
+      background: repeating-conic-gradient(var(--wheat-2) 0deg 6deg, var(--flute) 6deg 12deg);
+      border: 1.5px solid var(--walnut);
       box-shadow:
-        inset 0 -3px 6px rgba(var(--black-rgb), 0.3),
-        inset 0 3px 6px rgba(var(--white-rgb), 0.2),
-        inset -2px -2px 4px rgba(var(--black-rgb), 0.2),
-        inset 2px 2px 4px rgba(var(--white-rgb), 0.15),
-        /* Pronounced drop shadow for lift */
-        0 4px 8px rgba(var(--black-rgb), 0.4);
+        0 4px 7px rgba(var(--black-rgb), 0.35),
+        inset 0 0 3px rgba(var(--black-rgb), 0.3);
+    }
 
-      transform-origin: center center;
+    /* Smooth cap inside the fluted rim */
+    .knob-cap {
+      position: absolute;
+      inset: 7.5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 32%, var(--wheat-hi), var(--wheat) 45%, var(--wheat-3) 100%);
+      border: 1px solid rgba(var(--walnut-rgb), 0.7);
+      box-shadow:
+        0 1px 2px rgba(var(--black-rgb), 0.3),
+        inset 0 1px 1px rgba(var(--white-rgb), 0.5);
+      pointer-events: none;
+    }
+
+    /* The only part that turns */
+    .knob-pointer {
+      position: absolute;
+      inset: 0;
+      transform: rotate(var(--knob-rot, 0deg));
       transition: transform 0.05s ease-out;
-    }
-
-    /* Cross-hatch texture overlay */
-    .knob::before {
-      content: '';
-      position: absolute;
-      inset: 5px;
-      border-radius: 50%;
-      background:
-        repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(var(--black-rgb), 0.08) 2px, rgba(var(--black-rgb), 0.08) 4px),
-        repeating-linear-gradient(-45deg, transparent, transparent 2px, rgba(var(--black-rgb), 0.08) 2px, rgba(var(--black-rgb), 0.08) 4px);
-      opacity: 0.15;
       pointer-events: none;
     }
 
-    /* Bevel highlight */
-    .knob::after {
-      content: '';
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      right: 40%;
-      bottom: 40%;
-      border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, rgba(var(--white-rgb), 0.3), transparent 60%);
-      pointer-events: none;
-    }
-
-    /* Knob segments (10 radial sections) */
-    .knob-segments {
-      position: absolute;
-      inset: 10px;
-      border-radius: 50%;
-      background:
-        conic-gradient(
-          var(--wheat) 0deg 36deg,
-          var(--walnut) 36deg 38deg,
-          var(--wheat-2) 38deg 72deg,
-          var(--walnut) 72deg 74deg,
-          var(--wheat) 74deg 108deg,
-          var(--walnut) 108deg 110deg,
-          var(--wheat-2) 110deg 144deg,
-          var(--walnut) 144deg 146deg,
-          var(--wheat) 146deg 180deg,
-          var(--walnut) 180deg 182deg,
-          var(--wheat-2) 182deg 216deg,
-          var(--walnut) 216deg 218deg,
-          var(--wheat) 218deg 252deg,
-          var(--walnut) 252deg 254deg,
-          var(--wheat-2) 254deg 288deg,
-          var(--walnut) 288deg 290deg,
-          var(--wheat) 290deg 324deg,
-          var(--walnut) 324deg 326deg,
-          var(--wheat-2) 326deg 360deg
-        );
-      pointer-events: none;
-    }
-
-    /* V4 REFINEMENT: Indicator dot at EDGE (~92% radius) */
+    /* Ink index line on the cap */
     .knob-indicator {
       position: absolute;
-      top: 4px;  /* V4: Moved from 12px to 4px (closer to edge) */
+      top: 11.5px;
       left: 50%;
       transform: translateX(-50%);
-      width: 6px;
-      height: 6px;
+      width: 3px;
+      height: 18px;
       background: var(--ink);
-      border-radius: 50%;
-      box-shadow: 0 1px 2px rgba(var(--black-rgb), 0.4);
+      border-radius: 1.5px;
       pointer-events: none;
     }
+
+    /* Dot scale around the dial (v2.0.1): 270 deg, larger dots at 0 / 50 /
+       100 %. Lives in the non-rotating container, outside the knob's box. */
+    .knob-scale {
+      position: absolute;
+      left: -14px;
+      top: -14px;
+      width: 118px;
+      height: 118px;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .knob-scale circle { fill: var(--ink); }
 
     /* INTENSITY LABEL CENTERED BENEATH KNOB */
     .knob-label {
@@ -320,32 +294,41 @@
       z-index: 20;
     }
 
-    /* ===== DRIVE DIAL (v1.9.0) =====
+    /* ===== DRIVE DIAL (v1.9.0; restyled v2.0.1) =====
        A small dial in the bottom row, centred in the gap between the QUALITY
        buttons (right edge 295) and AUTOGAIN (left edge 450): centre x = 372,
        its centre (y = 411) on the 28 px buttons' (y = 409). Its caption sits on
        the QUALITY heading's line (y = 375) and in the same 9 px face.
-       Same knob as INTENSITY at 40 px, with the insets scaled to suit. */
+       v2.0.1: the cap is 34 px (was 40) so the dot scale (r = 22.5, top at
+       y = 386.7) clears the caption's 374-386 line box. Same centre. */
     .knob-container.drive-container {
-      left: 352px;
-      top: 391px;
-      width: 40px;
-      height: 40px;
+      left: 355px;
+      top: 394px;
+      width: 34px;
+      height: 34px;
+    }
+
+    .knob-scale.knob-scale--small {
+      left: -8px;
+      top: -8px;
+      width: 50px;
+      height: 50px;
     }
 
     .knob.knob--small {
-      border-width: 1.5px;
+      /* 20 flutes instead of 30: at 34 px a 6 deg flute is under 1 px wide. */
+      background: repeating-conic-gradient(var(--wheat-2) 0deg 9deg, var(--flute) 9deg 18deg);
       box-shadow:
-        inset 0 -2px 3px rgba(var(--black-rgb), 0.3),
-        inset 0 2px 3px rgba(var(--white-rgb), 0.2),
-        0 2px 4px rgba(var(--black-rgb), 0.4);
+        0 2px 4px rgba(var(--black-rgb), 0.35),
+        inset 0 0 2px rgba(var(--black-rgb), 0.3);
     }
-    .knob.knob--small::before { inset: 3px; }
-    .knob.knob--small .knob-segments { inset: 6px; }
+    .knob.knob--small:focus-visible { outline-offset: 1.5px; }
+    .knob.knob--small .knob-cap { inset: 3.5px; }
     .knob.knob--small .knob-indicator {
-      top: 2px;
-      width: 4px;
-      height: 4px;
+      top: 5.5px;
+      width: 2px;
+      height: 8px;
+      border-radius: 1px;
     }
 
     .drive-label {
@@ -651,7 +634,7 @@
     }
     /* The intensity knob has no readout, so the field opens centred over the
        knob's (non-rotating) container instead — on a cream chip so it reads
-       against the wheat segments. */
+       against the wheat cap. */
     .knob-value-input--dial {
       left: 50%;
       top: 50%;
@@ -958,13 +941,14 @@
       </div>
     </div>
 
-    <!-- Intensity knob (V4: Indicator at EDGE) -->
+    <!-- Intensity knob (v2.0.1: fluted rim, index line, dot scale) -->
     <div class="knob-container">
+      <svg class="knob-scale" viewBox="-59 -59 118 118" aria-hidden="true"><circle cx="-38.18" cy="38.18" r="2.75"/><circle cx="-51.36" cy="16.69" r="1.5"/><circle cx="-53.34" cy="-8.45" r="1.5"/><circle cx="-43.69" cy="-31.74" r="1.5"/><circle cx="-24.52" cy="-48.11" r="1.5"/><circle cx="0" cy="-54" r="2.75"/><circle cx="24.52" cy="-48.11" r="1.5"/><circle cx="43.69" cy="-31.74" r="1.5"/><circle cx="53.34" cy="-8.45" r="1.5"/><circle cx="51.36" cy="16.69" r="1.5"/><circle cx="38.18" cy="38.18" r="2.75"/></svg>
       <div class="knob" id="intensityKnob" tabindex="0" role="slider"
            aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
            data-i18n-aria="label.intensity" aria-label="INTENSITY">
-        <div class="knob-segments"></div>
-        <div class="knob-indicator"></div>
+        <div class="knob-cap"></div>
+        <div class="knob-pointer"><div class="knob-indicator"></div></div>
       </div>
     </div>
 
@@ -1010,15 +994,16 @@
       <button class="quality-button" data-quality="3">ULTRA</button>
     </div>
 
-    <!-- Drive dial (v1.9.0). No numeric readout, like INTENSITY: the indicator
-         dot shows the setting and a double-click opens the value field. -->
+    <!-- Drive dial (v1.9.0). No numeric readout, like INTENSITY: the index
+         line shows the setting and a double-click opens the value field. -->
     <div class="drive-label" data-i18n="label.drive" data-label="DRIVE">DRIVE</div>
     <div class="knob-container drive-container">
+      <svg class="knob-scale knob-scale--small" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.91" cy="15.91" r="1.8"/><circle cx="-22.5" cy="0" r="1"/><circle cx="-15.91" cy="-15.91" r="1"/><circle cx="0" cy="-22.5" r="1.8"/><circle cx="15.91" cy="-15.91" r="1"/><circle cx="22.5" cy="0" r="1"/><circle cx="15.91" cy="15.91" r="1.8"/></svg>
       <div class="knob knob--small" id="driveKnob" tabindex="0" role="slider"
            aria-valuemin="0" aria-valuemax="36" aria-valuenow="0"
            data-i18n-aria="label.drive" aria-label="DRIVE">
-        <div class="knob-segments"></div>
-        <div class="knob-indicator"></div>
+        <div class="knob-cap"></div>
+        <div class="knob-pointer"><div class="knob-indicator"></div></div>
       </div>
     </div>
 
@@ -1027,7 +1012,7 @@
             data-i18n="label.autogain" data-label="AUTOGAIN">AUTOGAIN</button>
 
     <!-- Version -->
-    <div class="version-label">v2.0.0</div>
+    <div class="version-label">v2.0.1</div>
   </div>
 
   <!-- The floating hover-help surface (v1.3.0). EMPTY in the markup and never
@@ -1111,7 +1096,7 @@
     let lastY = 0;
 
     function updateKnobVisual(value) {
-      intensityKnob.style.transform = `rotate(${-135 + value * 270}deg)`;
+      intensityKnob.style.setProperty('--knob-rot', `${-135 + value * 270}deg`);
       snakeImage.style.opacity = 0.2 + value * 0.8;
       intensityKnob.setAttribute('aria-valuenow', (value * 100).toFixed(1));
     }
@@ -1318,7 +1303,7 @@
       driveState.sliderDragEnded();
     };
     function updateDriveVisual(value) {
-      driveKnob.style.transform = `rotate(${-135 + value * 270}deg)`;
+      driveKnob.style.setProperty('--knob-rot', `${-135 + value * 270}deg`);
       driveKnob.setAttribute('aria-valuenow', driveDb(value).toFixed(1));
       driveKnob.setAttribute('aria-valuetext', driveFmt(value));
     }

@@ -2,6 +2,30 @@
 
 All notable changes to O-AnalogSaturation will be documented in this file.
 
+## [2.0.1] - 2026-12-09
+
+**New look for the two dials.** Looks only: no parameter, DSP or state change,
+and drag, wheel, keyboard and double-click value entry behave as before.
+
+### Changed
+
+- **Fluted wheat dials.** INTENSITY and DRIVE keep the wheat colour but lose
+  the ten walnut segments and the cross-hatch: a fluted rim, a smooth cap and
+  an ink index line replace them (the edge dot is gone).
+- **Dot scale.** Each dial has a printed scale over its 270 degree travel, with
+  larger dots at 0, 50 and 100 %: eleven dots on INTENSITY, seven on DRIVE.
+- **Fixed lighting.** The dial body no longer rotates; only the index line
+  turns. Until v2.0.0 the highlight and drop shadow travelled round with the
+  knob.
+- **DRIVE cap is 34 px (was 40 px)**, same centre, so its scale clears the
+  DRIVE caption.
+
+### Testing
+
+- check-ui-labels, check-i18n, check-ui-canon and
+  `tests/ui_tip_render_check.js` pass. Page rendered at 600 x 450 and checked
+  by eye: both scales clear the snake, the VU meters and the DRIVE caption.
+
 ## [2.0.0] - 2026-12-08
 
 **The four models are now solved circuits, and QUALITY gains an 8x tier.**

@@ -598,7 +598,7 @@ export const I18N_EXEMPT = [
 //   flex gaps between the buttons, and closest() finds it from any child.
 //
 //   INTENSITY does have an id, #intensityKnob, but its two visible children
-//   (.knob-segments, .knob-indicator) are pointer-events: none and the caption
+//   (.knob-cap, .knob-pointer) are pointer-events: none and the caption
 //   .knob-label is a SEPARATE absolutely-positioned box outside the container.
 //   .knob-container is the 90x90 cell the user actually points at.
 //

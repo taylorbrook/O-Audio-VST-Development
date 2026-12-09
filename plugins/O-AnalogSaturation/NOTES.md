@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 2.0.0
+- **Version:** 2.0.1
 - **Type:** Audio Effect (Saturation)
 
 ## Lifecycle Timeline
@@ -16,6 +16,7 @@
 - **2026-09-30 (v1.8.0):** INTENSITY pushes harder — 0–50% unchanged, drive curve bends up above 50% to 2× the old extra drive at 100%
 - **2026-12-08 (v1.9.0):** DRIVE dial (0 to +36 dB into the model); wet-path DC blocker (TUBE offset, MAGNETIC remanence); AUTOGAIN linked across channels; DIODE ceiling at 1.5; render harness with v1.8.3 baseline
 - **2026-12-08 (v2.0.0):** Circuit-level models (complete Jiles-Atherton MAGNETIC, Koren 12AX7 TUBE, flux-domain TRANSFORMER, Shockley DIODE clipper); ULTRA 8x QUALITY tier; render harness at 70 gates with v1.9.0 baselines. Built and installed; listening pass passed 2026-12-08, no voicing changes
+- **2026-12-09 (v2.0.1):** Dial restyle, looks only: fluted wheat rim, smooth cap, ink index line, dot scale on both dials; body no longer rotates (fixed lighting); DRIVE cap 34 px
 
 ## Features
 
