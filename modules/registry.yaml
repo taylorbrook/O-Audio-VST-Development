@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.4.0
+version: 1.4.1
 last_updated: 2026-12-08
 schema_version: 1.0.0
 
@@ -164,6 +164,8 @@ modules:
     tags: [presets, persistence, json, factory, user]
     reuse_score: 9
     used_by:
+      - plugin: O-AmbiComp
+        version: 0.1.0
       - plugin: O-AnalogEQ
         version: 1.5.7
       - plugin: O-Bass
@@ -812,7 +814,9 @@ modules:
     dependencies: []
     tags: [spatial, ambisonics, ambix, spherical-harmonics, rotation, bus-layout, multichannel]
     reuse_score: 9
-    used_by: []
+    used_by:
+      - plugin: O-AmbiComp
+        version: 0.1.0
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY

@@ -1,13 +1,13 @@
 ---
 plugin: O-AmbiComp
 stage: 1
-phase: plan
-status: stage_1_plan_complete
+phase: execute
+status: stage_1_execute_complete_host_checks_pending
 last_updated: 2026-12-08
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_execute_1_foundation
+next_action: plugin_verify_1_foundation
 next_stage: 1
 ready_for_implementation: true
 contract_checksums:
@@ -53,14 +53,16 @@ Progress: [##..................] 10%
 | discuss | ✓ | 2026-12-08 | |
 | research | ✓ | 2026-12-08 | |
 | plan | ✓ | 2026-12-08 | |
-| execute | → | | |
-| verify | | | |
+| execute | ✓ | 2026-12-08 | |
+| verify | → | | |
 
 ## Next Steps
 
-1. `/plugin-execute O-AmbiComp 1-foundation` — 13 tasks, two commits (A: `ambi-core` v1.0.0; B: plugin shell 0.1.0). Deviations D1–D5 adopted in PLAN.md (P1–P5). Host checks 2–6 are human gates after execute
-2. The three user decisions are closed (2026-12-08): module category `spatial`; latency fixed at the maximum lookahead (FUNC-03 reworded); limiter detector = per-order norm. Stage 1 parameter contract = ARCHITECTURE.md → Parameter Mapping
+1. **Host checks 2–6 (user, before or during verify):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure and tick list in `stages/1-foundation/SUMMARY.md` → Host checklist; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.1.0 (VST3 + AU)
+2. `/plugin-verify O-AmbiComp 1-foundation`
 3. UI mockup (`/start O-AmbiComp` → option 3) before Stage 3; it produces the final `parameter-spec.md`
+
+**Stage 1 execute (2026-12-08):** commit A `5af29f0c` = `ambi-core` v1.0.0 (AC-1…AC-8 pass, 8 controls fail; AC-4 at 6.0e-7 of 1e-6). Commit B = plugin shell 0.1.0 (harness 85/85, fault controls F2 / F4 fail as required, auval `[4,4] [9,9] [16,16]`, pluginval 10 VST3 + AU). Gate 0→1 bypassed with `--force` (structural; logged)
 
 ## Context to Preserve
 
@@ -89,6 +91,7 @@ Progress: [##..................] 10%
 - plugins/O-AmbiComp/.planning/stages/1-foundation/CONTEXT.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/RESEARCH.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/PLAN.md
+- plugins/O-AmbiComp/.planning/stages/1-foundation/SUMMARY.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 

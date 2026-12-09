@@ -1,0 +1,23 @@
+# plugin	O-AmbiComp
+# params	19
+# note	defaultNorm is NORMALISED 0..1; numSteps 2147483647 means continuous
+#id	name	label	numSteps	textAtMin	textAtMax	defaultNorm	defaultText	flags
+threshold	Threshold	dB	2147483647	-60.0	0.0	0.700000	-18.0	automatable
+ratio	Ratio	:1	2147483647	1.0	20.0	0.105263	3.0	automatable
+attack_time	Attack	ms	2147483647	0.1	100.0	0.099099	10.0	automatable
+release_time	Release	ms	2147483647	10	1000	0.111111	120	automatable
+knee	Knee	dB	2147483647	0.0	20.0	0.300000	6.0	automatable
+output_gain	Makeup	dB	2147483647	-12.0	24.0	0.333333	0.0	automatable
+auto_gain	Auto Makeup		2	Off	On	0.000000	Off	automatable,discrete,boolean
+mix	Mix	%	2147483647	0.0	100.0	1.000000	100.0	automatable
+detector_source	Detector		2	Field energy	Omni (W)	0.000000	Field energy	automatable,discrete
+detector_mode	Detector Mode		2	RMS	Peak	0.000000	RMS	automatable,discrete
+detector_order	Detector Order		8	Auto	7	0.000000	Auto	automatable,discrete
+sc_hpf	SC HPF	Hz	2147483647	0.0	2000.0	0.000000	0.0	automatable
+sc_lpf	SC LPF	Hz	2147483647	0.0	20000.0	0.000000	0.0	automatable
+sc_listen	SC Listen		2	Off	On	0.000000	Off	automatable,discrete,boolean
+limiter_enabled	Limiter On		2	Off	On	1.000000	On	automatable,discrete,boolean
+ceiling	Ceiling	dB	2147483647	-24.0	0.0	0.958333	-1.0	automatable
+limiter_release	Limiter Release	ms	2147483647	10	1000	0.090909	100	automatable
+lookahead	Lookahead	ms	2147483647	1.5	5.0	0.428571	3.0	automatable
+bypass	Bypass		2	Off	On	0.000000	Off	automatable,discrete,boolean

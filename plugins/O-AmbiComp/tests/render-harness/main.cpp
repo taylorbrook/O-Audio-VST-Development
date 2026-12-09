@@ -1,0 +1,1396 @@
+/*
+   This file is part of O-AmbiComp, an Ouaricon Audio plugin.
+   Copyright (C) 2026  Ouaricon Audio
+
+   SPDX-License-Identifier: AGPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU Affero General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU Affero General Public License for more details.
+
+   You should have received a copy of the GNU Affero General Public License
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+/*
+  ==============================================================================
+
+    O-AmbiComp - render harness (Stage 1)
+    Ouaricon Audio
+    Developer: Taylor Brook
+
+    Rows (each prints the measured value and PASS / FAIL; the exit code is the
+    number of failures):
+
+      P1      19 parameters, IDs in table order
+      P2      type split 12 / 3 / 4, every range, default and choice string
+      P3      getBypassParameter() is `bypass`; version hints all 1
+      P4      state round trip, uiLanguage, order is not state
+      L1      latency at 44.1 / 48 / 88.2 / 96 / 192 kHz
+      G-BUS   isBusesLayoutSupported on the real processor
+      G-SKEW  impulse on each channel in turn: the same integer delay on all
+      G-NULL  output == input delayed by Lmax, compared as BIT PATTERNS
+      M1      buffer narrower / wider than the prepared bus
+
+    THE EXPECTATIONS OF P1 AND P2 ARE A LITERAL LIST, transcribed below from
+    .planning/research/ARCHITECTURE.md -> Parameter Mapping. They are NOT
+    derived from Source/AmbiCompParamIds.h: a harness that read the plugin's
+    own table would agree with any mistake in it.
+
+    Renders (G-SKEW, G-NULL, M1) run in a CHILD PROCESS: this binary re-executes
+    itself with --render, the child writes its output to a file and the parent
+    does every comparison. A crash in a render is then one failed row, and
+    Stage 2 inherits the mechanism for bit-identity rows.
+
+    Negative controls:  --fault 2   swap output channels 1 and 3
+                        --fault 4   one extra sample of delay on channel 5
+    The fault is injected into the G-SKEW and G-NULL renders only (M1 renders
+    without it). Under a fault those two gates must FAIL, on exactly the
+    channels the fault touches, and are then reported "control FAILS as
+    required"; every other row must still pass. --fault 4 is a no-op at order 1
+    (4 channels), where both gates must still pass.
+
+    No file is written outside $TMPDIR. The processor constructs no preset
+    file (no factory presets at Stage 1), so no home redirection is needed.
+
+  ==============================================================================
+*/
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_events/juce_events.h>
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <set>
+#include <string>
+#include <vector>
+
+#include <unistd.h>
+
+#include "PluginProcessor.h"
+#include "AmbiTestKit.h"
+
+#if ! OAMBICOMP_TEST_FAULTS
+ #error "The render harness must be built with OAMBICOMP_TEST_FAULTS=1"
+#endif
+
+namespace
+{
+
+using ouaricon::ambi::testkit::SplitMix64;
+
+//==============================================================================
+// Fixed test conditions.
+constexpr double kFs            = 48000.0;
+constexpr int    kPreparedBlock = 512;       // 4096-sample calls exercise slicing
+constexpr int    kLmax48k       = 240;       // ceil (5 ms * 48000), literal
+
+constexpr int    kOrders[]      = { 1, 3, 5, 7 };
+
+enum BlockMode { kBlock32 = 0, kBlock512, kBlock4096, kBlockVariable, kNumBlockModes };
+const char* const kBlockNames[] = { "32", "512", "4096", "var" };
+
+enum NullMode { kProcess = 0, kProcessBypassOn, kProcessBlockBypassed, kNumNullModes };
+const char* const kNullModeNames[] = { "processBlock", "processBlock+bypass", "processBlockBypassed" };
+
+constexpr int   kSkewSpacing   = 1000;       // > Lmax + 1, not a multiple of any block size
+constexpr int   kSkewOffset    = 7;
+constexpr int   kSkewTail      = 2000;
+constexpr float kSkewAmplitude = 0.75f;
+
+constexpr int   kNullSamples   = 16384;
+constexpr int   kM1Samples     = 4096;
+
+constexpr std::uint64_t kSeed  = 0x0A3B1C0DE5EEDull;
+
+constexpr std::int32_t kMagic  = 0x4F416343;  // "OAcC"
+
+//==============================================================================
+int failures = 0;
+
+void row (const std::string& name, bool pass, const std::string& measured)
+{
+    std::printf ("  %-44s %s   %s\n", name.c_str(), pass ? "PASS" : "FAIL", measured.c_str());
+
+    if (! pass)
+        ++failures;
+}
+
+// A gate under a fault control. expectFail: the fault applies to this row.
+// statedReason: the failure is exactly the one the fault must produce.
+void gateRow (const std::string& name, bool pass, bool expectFail, bool statedReason, const std::string& measured)
+{
+    if (! expectFail)
+    {
+        row (name, pass, measured);
+        return;
+    }
+
+    if (! pass && statedReason)
+    {
+        std::printf ("  %-44s control FAILS as required   %s\n", name.c_str(), measured.c_str());
+        return;
+    }
+
+    std::printf ("  %-44s FAIL   %s   [%s]\n", name.c_str(), measured.c_str(),
+                 pass ? "control did NOT fail: the gate is blind to the fault"
+                      : "failed, but not for the stated reason");
+    ++failures;
+}
+
+std::string fmt (const char* format, ...)
+{
+    char buf[1024];
+    va_list args;
+    va_start (args, format);
+    std::vsnprintf (buf, sizeof (buf), format, args);
+    va_end (args);
+    return buf;
+}
+
+std::uint32_t bitsOf (float v) noexcept
+{
+    std::uint32_t u;
+    std::memcpy (&u, &v, sizeof (u));
+    return u;
+}
+
+float floatOf (std::uint32_t u) noexcept
+{
+    float v;
+    std::memcpy (&v, &u, sizeof (v));
+    return v;
+}
+
+bool isDenormalBits (std::uint32_t u) noexcept
+{
+    return (u & 0x7F800000u) == 0 && (u & 0x007FFFFFu) != 0;
+}
+
+std::string channelList (const std::set<int>& s)
+{
+    if (s.empty())
+        return "none";
+
+    std::string out;
+    int shown = 0;
+
+    for (int c : s)
+    {
+        if (shown++ == 8) { out += ",..."; break; }
+        out += (out.empty() ? "" : ",") + std::to_string (c);
+    }
+
+    return out;
+}
+
+//==============================================================================
+// THE CONTRACT, transcribed from ARCHITECTURE.md -> Parameter Mapping.
+// 'f' float, 'c' choice, 'b' bool.
+struct Spec
+{
+    const char* id;
+    char type;
+    float lo, hi, step, skew, def;          // float: range + engineering default
+    std::vector<const char*> choices;       // choice
+    int defIndex;                           // choice
+    bool defOn;                             // bool
+};
+
+const std::vector<Spec>& contract()
+{
+    static const std::vector<Spec> specs
+    {
+        { "threshold",       'f', -60.0f,     0.0f, 0.1f, 1.0f, -18.0f, {}, 0, false },
+        { "ratio",           'f',   1.0f,    20.0f, 0.1f, 1.0f,   3.0f, {}, 0, false },
+        { "attack_time",     'f',   0.1f,   100.0f, 0.1f, 1.0f,  10.0f, {}, 0, false },
+        { "release_time",    'f',  10.0f,  1000.0f, 1.0f, 1.0f, 120.0f, {}, 0, false },
+        { "knee",            'f',   0.0f,    20.0f, 0.1f, 1.0f,   6.0f, {}, 0, false },
+        { "output_gain",     'f', -12.0f,    24.0f, 0.1f, 1.0f,   0.0f, {}, 0, false },
+        { "auto_gain",       'b',   0, 0, 0, 0, 0,                      {}, 0, false },
+        { "mix",             'f',   0.0f,   100.0f, 0.1f, 1.0f, 100.0f, {}, 0, false },
+        { "detector_source", 'c',   0, 0, 0, 0, 0, { "Field energy", "Omni (W)" }, 0, false },
+        { "detector_mode",   'c',   0, 0, 0, 0, 0, { "RMS", "Peak" },              0, false },
+        { "detector_order",  'c',   0, 0, 0, 0, 0, { "Auto", "1", "2", "3", "4", "5", "6", "7" }, 0, false },
+        { "sc_hpf",          'f',   0.0f,  2000.0f, 0.1f, 0.3f,   0.0f, {}, 0, false },
+        { "sc_lpf",          'f',   0.0f, 20000.0f, 0.1f, 0.3f,   0.0f, {}, 0, false },
+        { "sc_listen",       'b',   0, 0, 0, 0, 0,                      {}, 0, false },
+        { "limiter_enabled", 'b',   0, 0, 0, 0, 0,                      {}, 0, true  },
+        { "ceiling",         'f', -24.0f,     0.0f, 0.1f, 1.0f,  -1.0f, {}, 0, false },
+        { "limiter_release", 'f',  10.0f,  1000.0f, 1.0f, 1.0f, 100.0f, {}, 0, false },
+        { "lookahead",       'f',   1.5f,     5.0f, 0.1f, 1.0f,   3.0f, {}, 0, false },
+        { "bypass",          'b',   0, 0, 0, 0, 0,                      {}, 0, false },
+    };
+
+    return specs;
+}
+
+juce::String idOf (juce::AudioProcessorParameter* p)
+{
+    if (auto* withId = dynamic_cast<juce::AudioProcessorParameterWithID*> (p))
+        return withId->paramID;
+
+    return "<no-id>";
+}
+
+//==============================================================================
+// Signals. Deterministic: the child renders them and the parent rebuilds them.
+
+using Channels = std::vector<std::vector<float>>;
+
+int skewImpulsePos (int channel) noexcept   { return channel * kSkewSpacing + kSkewOffset; }
+int skewNumSamples (int q) noexcept         { return q * kSkewSpacing + kSkewTail; }
+
+Channels makeSkewInput (int q)
+{
+    Channels x (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (skewNumSamples (q)), 0.0f));
+
+    for (int c = 0; c < q; ++c)
+        x[static_cast<size_t> (c)][static_cast<size_t> (skewImpulsePos (c))] = kSkewAmplitude;
+
+    return x;
+}
+
+// Noise on every channel, with a denormal segment, a -0.0 segment and a +0.0
+// segment. The segment positions differ per channel so they never line up
+// with a block boundary on all channels at once.
+Channels makeNoiseInput (int q, int numSamples, std::uint64_t seed)
+{
+    Channels x (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (numSamples), 0.0f));
+    SplitMix64 rng (seed);
+
+    for (int c = 0; c < q; ++c)
+    {
+        auto& ch = x[static_cast<size_t> (c)];
+
+        for (auto& v : ch)
+            v = static_cast<float> (rng.uniform (-1.0, 1.0));
+
+        const int denStart  = numSamples / 8 + 13 * c;
+        const int negStart  = numSamples / 2 + 7 * c;
+        const int zeroStart = (numSamples * 3) / 4 + 5 * c;
+
+        for (int i = denStart; i < denStart + 300 && i < numSamples; ++i)
+        {
+            const auto r = rng.next();
+            std::uint32_t u = static_cast<std::uint32_t> (r) & 0x007FFFFFu;     // exponent 0
+
+            if (u == 0)
+                u = 1;
+
+            if ((r >> 40) & 1u)
+                u |= 0x80000000u;
+
+            ch[static_cast<size_t> (i)] = floatOf (u);
+        }
+
+        for (int i = negStart; i < negStart + 200 && i < numSamples; ++i)
+            ch[static_cast<size_t> (i)] = floatOf (0x80000000u);                // -0.0
+
+        for (int i = zeroStart; i < zeroStart + 100 && i < numSamples; ++i)
+            ch[static_cast<size_t> (i)] = 0.0f;
+    }
+
+    return x;
+}
+
+std::vector<int> makeBlockSizes (int mode, int numSamples, std::uint64_t seed)
+{
+    std::vector<int> sizes;
+    SplitMix64 rng (seed ^ 0xB10C5ull);
+    int left = numSamples;
+
+    while (left > 0)
+    {
+        int n = 32;
+
+        switch (mode)
+        {
+            case kBlock32:       n = 32;   break;
+            case kBlock512:      n = 512;  break;
+            case kBlock4096:     n = 4096; break;
+            default:             n = 1 + static_cast<int> (rng.next() % 768u); break;   // 1..768, above and below 512
+        }
+
+        n = std::min (n, left);
+        sizes.push_back (n);
+        left -= n;
+    }
+
+    return sizes;
+}
+
+std::uint64_t seedFor (int a, int b, int c) noexcept
+{
+    return kSeed + static_cast<std::uint64_t> (a) * 1000003ull
+                 + static_cast<std::uint64_t> (b) * 10007ull
+                 + static_cast<std::uint64_t> (c) * 101ull;
+}
+
+juce::AudioProcessor::BusesLayout layoutOf (const juce::AudioChannelSet& in, const juce::AudioChannelSet& out)
+{
+    juce::AudioProcessor::BusesLayout l;
+    l.inputBuses.add (in);
+    l.outputBuses.add (out);
+    return l;
+}
+
+//==============================================================================
+// CHILD: one render.
+//   --render skew <order> <blockMode> <fault> <file>
+//   --render null <order> <blockMode> <nullMode> <fault> <file>
+//   --render m1   <bufferChannels> <file>
+// File: int32 magic, latency, order readout, channels, samples; then
+// channel-major float32.
+
+void runBlocks (AmbiCompProcessor& p, Channels& data, const std::vector<int>& sizes, bool bypassedEntry)
+{
+    const int q = static_cast<int> (data.size());
+    std::vector<float*> ptrs (static_cast<size_t> (q));
+    juce::MidiBuffer midi;
+    int pos = 0;
+
+    for (int n : sizes)
+    {
+        for (int c = 0; c < q; ++c)
+            ptrs[static_cast<size_t> (c)] = data[static_cast<size_t> (c)].data() + pos;
+
+        juce::AudioBuffer<float> view (ptrs.data(), q, n);
+
+        if (bypassedEntry)
+            p.processBlockBypassed (view, midi);
+        else
+            p.processBlock (view, midi);
+
+        pos += n;
+    }
+}
+
+bool writeResult (const juce::File& file, const AmbiCompProcessor& p, const Channels& data)
+{
+    juce::FileOutputStream out (file);
+
+    if (! out.openedOk())
+        return false;
+
+    out.setPosition (0);
+    out.truncate();
+
+    const std::int32_t header[5] = { kMagic,
+                                     static_cast<std::int32_t> (p.getLatencySamples()),
+                                     static_cast<std::int32_t> (p.getCurrentOrder()),
+                                     static_cast<std::int32_t> (data.size()),
+                                     static_cast<std::int32_t> (data.empty() ? 0 : data[0].size()) };
+    out.write (header, sizeof (header));
+
+    for (const auto& ch : data)
+        out.write (ch.data(), ch.size() * sizeof (float));
+
+    out.flush();
+    return out.getStatus().wasOk();
+}
+
+int childRender (const juce::StringArray& args)
+{
+    const auto kind = args[0];
+
+    AmbiCompProcessor p;
+
+    if (kind == "m1")
+    {
+        const int channels = args[1].getIntValue();
+        const juce::File file (args[2]);
+
+        const auto set = juce::AudioChannelSet::ambisonic (3);
+
+        if (! p.setBusesLayout (layoutOf (set, set)))
+            return 10;
+
+        p.setRateAndBufferSizeDetails (kFs, kPreparedBlock);
+        p.prepareToPlay (kFs, kPreparedBlock);
+
+        auto data = makeNoiseInput (channels, kM1Samples, seedFor (99, channels, 0));
+        runBlocks (p, data, makeBlockSizes (kBlock512, kM1Samples, 0), false);
+
+        return writeResult (file, p, data) ? 0 : 11;
+    }
+
+    const bool isSkew   = (kind == "skew");
+    const int order     = args[1].getIntValue();
+    const int blockMode = args[2].getIntValue();
+    const int nullMode  = isSkew ? 0 : args[3].getIntValue();
+    const int fault     = args[isSkew ? 3 : 4].getIntValue();
+    const juce::File file (args[isSkew ? 4 : 5]);
+
+    const int q   = (order + 1) * (order + 1);
+    const auto set = juce::AudioChannelSet::ambisonic (order);
+
+    p.setTestFault (fault);
+
+    if (! p.setBusesLayout (layoutOf (set, set)))
+        return 10;
+
+    p.setRateAndBufferSizeDetails (kFs, kPreparedBlock);
+    p.prepareToPlay (kFs, kPreparedBlock);
+
+    if (! isSkew && nullMode == kProcessBypassOn)
+        p.parameters.getParameter ("bypass")->setValueNotifyingHost (1.0f);
+
+    auto data = isSkew ? makeSkewInput (q)
+                       : makeNoiseInput (q, kNullSamples, seedFor (order, blockMode, nullMode));
+
+    const int numSamples = static_cast<int> (data[0].size());
+
+    runBlocks (p, data, makeBlockSizes (blockMode, numSamples, seedFor (order, blockMode, 7)),
+               ! isSkew && nullMode == kProcessBlockBypassed);
+
+    return writeResult (file, p, data) ? 0 : 11;
+}
+
+//==============================================================================
+// PARENT side of a render.
+
+struct RenderResult
+{
+    bool ok = false;
+    std::string error;
+    int latency = -1, order = -1;
+    Channels data;
+};
+
+juce::File selfExe, tmpDir;
+int renderCounter = 0;
+
+RenderResult renderInChild (juce::StringArray args)
+{
+    RenderResult r;
+
+    const auto file = tmpDir.getChildFile ("render-" + juce::String (renderCounter++) + ".f32");
+    file.deleteFile();
+
+    juce::StringArray cmd { selfExe.getFullPathName(), "--render" };
+    cmd.addArray (args);
+    cmd.add (file.getFullPathName());
+
+    juce::ChildProcess cp;
+
+    if (! cp.start (cmd, 0) || ! cp.waitForProcessToFinish (300000))
+    {
+        r.error = "child did not run or timed out";
+        return r;
+    }
+
+    const auto code = cp.getExitCode();
+
+    if (code != 0)
+    {
+        r.error = "child exit " + std::to_string (code);
+        file.deleteFile();
+        return r;
+    }
+
+    // ChildProcess::getExitCode() reports 0 for a signal death, so a crashed
+    // child shows up as a missing or short file.
+    juce::MemoryBlock mb;
+    const bool loaded = file.loadFileAsData (mb);
+    file.deleteFile();
+
+    std::int32_t header[5] = {};
+
+    if (! loaded || mb.getSize() < sizeof (header))
+    {
+        r.error = "no output file (child crashed)";
+        return r;
+    }
+
+    std::memcpy (header, mb.getData(), sizeof (header));
+
+    const auto q = static_cast<size_t> (header[3]);
+    const auto n = static_cast<size_t> (header[4]);
+
+    if (header[0] != kMagic || mb.getSize() != sizeof (header) + q * n * sizeof (float))
+    {
+        r.error = "short or malformed output file (child crashed)";
+        return r;
+    }
+
+    r.latency = header[1];
+    r.order   = header[2];
+    r.data.assign (q, std::vector<float> (n));
+
+    const auto* src = static_cast<const char*> (mb.getData()) + sizeof (header);
+
+    for (size_t c = 0; c < q; ++c)
+        std::memcpy (r.data[c].data(), src + c * n * sizeof (float), n * sizeof (float));
+
+    r.ok = true;
+    return r;
+}
+
+// Channels the fault touches at this order; empty = the fault does not apply.
+std::set<int> faultChannels (int fault, int order)
+{
+    const int q = (order + 1) * (order + 1);
+
+    if (fault == 2 && q >= 4)  return { 1, 3 };
+    if (fault == 4 && q >= 6)  return { 5 };
+
+    return {};
+}
+
+//==============================================================================
+// Parameter rows (parent).
+
+void rowP1 (AmbiCompProcessor& p)
+{
+    const auto& specs  = contract();
+    const auto& params = p.getParameters();
+
+    int mismatches = 0;
+    std::string firstBad;
+
+    for (int i = 0; i < juce::jmin (params.size(), static_cast<int> (specs.size())); ++i)
+    {
+        const auto id = idOf (params[i]);
+
+        if (id != specs[static_cast<size_t> (i)].id)
+        {
+            if (mismatches++ == 0)
+                firstBad = fmt (" first mismatch at #%d: got '%s', contract '%s'", i + 1,
+                                id.toRawUTF8(), specs[static_cast<size_t> (i)].id);
+        }
+    }
+
+    const bool pass = params.size() == 19 && specs.size() == 19 && mismatches == 0;
+    row ("P1  parameter count and ID order", pass,
+         fmt ("count=%d (contract 19), IDs out of order=%d%s", params.size(), mismatches, firstBad.c_str()));
+}
+
+void rowP2 (AmbiCompProcessor& p)
+{
+    const auto& specs  = contract();
+    const auto& params = p.getParameters();
+
+    int nFloat = 0, nChoice = 0, nBool = 0;
+
+    for (auto* param : params)
+    {
+        if (dynamic_cast<juce::AudioParameterFloat*> (param) != nullptr)        ++nFloat;
+        else if (dynamic_cast<juce::AudioParameterChoice*> (param) != nullptr)  ++nChoice;
+        else if (dynamic_cast<juce::AudioParameterBool*> (param) != nullptr)    ++nBool;
+    }
+
+    // 12 / 3 / 4 is the split of the ARCHITECTURE.md table (float rows 1-6, 8,
+    // 12, 13, 16-18; choice rows 9-11; bool rows 7, 14, 15, 19). PLAN.md T7 and
+    // row P2 say "11 / 3 / 5", which matches no reading of that table; the
+    // contract wins. The literals are written out, not counted from contract().
+    row ("P2a type split float / choice / bool", nFloat == 12 && nChoice == 3 && nBool == 4,
+         fmt ("%d / %d / %d (contract table 12 / 3 / 4; PLAN.md text says 11 / 3 / 5)", nFloat, nChoice, nBool));
+
+    int rangeBad = 0, defaultNormBad = 0, defaultEngBad = 0, choiceBad = 0, typeBad = 0, lambdaBad = 0;
+    double worstEng = 0.0;      // in units of the span
+    std::string notes;
+
+    auto note = [&notes] (const std::string& s) { if (notes.size() < 400) notes += " [" + s + "]"; };
+
+    for (const auto& s : specs)
+    {
+        auto* base = p.parameters.getParameter (s.id);
+
+        if (base == nullptr)
+        {
+            ++typeBad;
+            note (std::string (s.id) + ": missing");
+            continue;
+        }
+
+        if (s.type == 'f')
+        {
+            auto* fp = dynamic_cast<juce::AudioParameterFloat*> (base);
+
+            if (fp == nullptr) { ++typeBad; note (std::string (s.id) + ": not float"); continue; }
+
+            const auto& r = fp->getNormalisableRange();
+
+            if (! (bitsOf (r.start) == bitsOf (s.lo) && bitsOf (r.end) == bitsOf (s.hi) && bitsOf (r.interval) == bitsOf (s.step)
+                   && bitsOf (r.skew) == bitsOf (s.skew) && ! r.symmetricSkew))
+            {
+                ++rangeBad;
+                note (fmt ("%s: range %g..%g step %g skew %g", s.id, (double) r.start, (double) r.end,
+                           (double) r.interval, (double) r.skew));
+            }
+
+            // A lambda range would make the skew factor above meaningless.
+            // Probe: the mid-point must be what the skew formula gives.
+            const juce::NormalisableRange<float> expected (s.lo, s.hi, s.step, s.skew);
+
+            for (float t : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+                if (bitsOf (r.convertFrom0to1 (t)) != bitsOf (expected.convertFrom0to1 (t)))
+                {
+                    ++lambdaBad;
+                    note (fmt ("%s: mapping differs from the skew formula at %g", s.id, (double) t));
+                    break;
+                }
+
+            // Normalised default, exact: what JUCE computes for the contract's
+            // range and default (RangedAudioParameter::convertTo0to1 snaps first).
+            const float expectedNorm = expected.convertTo0to1 (expected.snapToLegalValue (s.def));
+
+            if (bitsOf (base->getDefaultValue()) != bitsOf (expectedNorm))
+            {
+                ++defaultNormBad;
+                note (fmt ("%s: default norm %.9g, contract %.9g", s.id, (double) base->getDefaultValue(), (double) expectedNorm));
+            }
+
+            // Engineering default: the live value and the denormalised default.
+            const double span = (double) s.hi - (double) s.lo;
+            const double e1 = std::abs ((double) fp->get() - (double) s.def) / span;
+            const double e2 = std::abs ((double) fp->convertFrom0to1 (base->getDefaultValue()) - (double) s.def) / span;
+            worstEng = std::max (worstEng, std::max (e1, e2));
+
+            if (std::max (e1, e2) > 1.0e-6)
+            {
+                ++defaultEngBad;
+                note (fmt ("%s: default %.9g, contract %g", s.id, (double) fp->get(), (double) s.def));
+            }
+        }
+        else if (s.type == 'c')
+        {
+            auto* cp = dynamic_cast<juce::AudioParameterChoice*> (base);
+
+            if (cp == nullptr) { ++typeBad; note (std::string (s.id) + ": not choice"); continue; }
+
+            bool same = cp->choices.size() == static_cast<int> (s.choices.size());
+
+            for (int i = 0; same && i < cp->choices.size(); ++i)
+                same = cp->choices[i] == juce::String (s.choices[static_cast<size_t> (i)]);
+
+            if (! same)
+            {
+                ++choiceBad;
+                note (std::string (s.id) + ": choices '" + cp->choices.joinIntoString ("|").toStdString() + "'");
+            }
+
+            const float expectedNorm = s.choices.size() > 1
+                                         ? static_cast<float> (s.defIndex) / static_cast<float> (s.choices.size() - 1)
+                                         : 0.0f;
+
+            if (bitsOf (base->getDefaultValue()) != bitsOf (expectedNorm))
+                ++defaultNormBad;
+
+            if (cp->getIndex() != s.defIndex)
+            {
+                ++defaultEngBad;
+                note (fmt ("%s: default index %d, contract %d", s.id, cp->getIndex(), s.defIndex));
+            }
+        }
+        else
+        {
+            auto* bp = dynamic_cast<juce::AudioParameterBool*> (base);
+
+            if (bp == nullptr) { ++typeBad; note (std::string (s.id) + ": not bool"); continue; }
+
+            if (bitsOf (base->getDefaultValue()) != bitsOf (s.defOn ? 1.0f : 0.0f))
+                ++defaultNormBad;
+
+            if (bp->get() != s.defOn)
+            {
+                ++defaultEngBad;
+                note (fmt ("%s: default %d, contract %d", s.id, (int) bp->get(), (int) s.defOn));
+            }
+        }
+    }
+
+    row ("P2b per-parameter type", typeBad == 0, fmt ("wrong=%d of 19", typeBad));
+    row ("P2c ranges: start, end, interval, skew", rangeBad == 0 && lambdaBad == 0,
+         fmt ("wrong=%d of 12, non-skew mappings=%d", rangeBad, lambdaBad));
+    row ("P2d defaults, normalised (exact)", defaultNormBad == 0, fmt ("wrong=%d of 19", defaultNormBad));
+    row ("P2e defaults, engineering (<= 1e-6 span)", defaultEngBad == 0,
+         fmt ("wrong=%d of 19, worst float error %.3g span", defaultEngBad, worstEng));
+    row ("P2f choice strings", choiceBad == 0, fmt ("wrong=%d of 3", choiceBad));
+
+    auto* order = dynamic_cast<juce::AudioParameterChoice*> (p.parameters.getParameter ("detector_order"));
+    const bool orderOk = order != nullptr && order->choices.size() == 8 && order->getCurrentChoiceName() == "Auto"
+                         && order->getIndex() == 0;
+    row ("P2g detector_order: 8 entries, default Auto", orderOk,
+         fmt ("entries=%d, default='%s' (index %d)", order != nullptr ? order->choices.size() : -1,
+              order != nullptr ? order->getCurrentChoiceName().toRawUTF8() : "?",
+              order != nullptr ? order->getIndex() : -1));
+
+    if (! notes.empty())
+        std::printf ("      notes:%s\n", notes.c_str());
+}
+
+void rowP3 (AmbiCompProcessor& p)
+{
+    auto* bypass = p.getBypassParameter();
+    const bool isBypass = bypass != nullptr && bypass == p.parameters.getParameter ("bypass")
+                          && dynamic_cast<juce::AudioParameterBool*> (bypass) != nullptr;
+
+    row ("P3a getBypassParameter() is `bypass`", isBypass,
+         fmt ("id='%s'", bypass != nullptr ? idOf (bypass).toRawUTF8() : "<null>"));
+
+    int wrongHint = 0;
+
+    for (auto* param : p.getParameters())
+        if (param->getVersionHint() != 1)
+            ++wrongHint;
+
+    row ("P3b version hints all 1", wrongHint == 0, fmt ("wrong=%d of %d", wrongHint, p.getParameters().size()));
+}
+
+//==============================================================================
+// State rows (parent).
+
+std::vector<float> rawValues (AmbiCompProcessor& p)
+{
+    std::vector<float> v;
+
+    for (const auto& s : contract())
+        v.push_back (p.parameters.getRawParameterValue (s.id)->load());
+
+    return v;
+}
+
+int countDifferent (const std::vector<float>& a, const std::vector<float>& b)
+{
+    int d = 0;
+
+    for (size_t i = 0; i < a.size(); ++i)
+        if (bitsOf (a[i]) != bitsOf (b[i]))
+            ++d;
+
+    return d;
+}
+
+// Seeded, and every parameter ends on a DENORMALISED value other than the one
+// it had: a draw that snaps back to the current value (certain for half the
+// bools, whose normalised value moves while the bool does not) is redrawn, so
+// "N of 19 moved" is 19 and no parameter rides through a round trip on its
+// default.
+void randomise (AmbiCompProcessor& p, SplitMix64& rng)
+{
+    for (const auto& s : contract())
+    {
+        auto* param = p.parameters.getParameter (s.id);
+        auto* raw   = p.parameters.getRawParameterValue (s.id);
+
+        if (param == nullptr || raw == nullptr)
+            continue;
+
+        const auto before = bitsOf (raw->load());
+
+        for (int attempt = 0; attempt < 64; ++attempt)
+        {
+            param->setValueNotifyingHost (static_cast<float> (rng.uniform()));
+
+            if (bitsOf (raw->load()) != before)
+                break;
+        }
+    }
+}
+
+juce::MemoryBlock saveState (AmbiCompProcessor& p)
+{
+    juce::MemoryBlock mb;
+    p.getStateInformation (mb);
+    return mb;
+}
+
+void loadState (AmbiCompProcessor& p, const juce::MemoryBlock& mb)
+{
+    p.setStateInformation (mb.getData(), static_cast<int> (mb.getSize()));
+}
+
+void prepareAtOrder (AmbiCompProcessor& p, int order)
+{
+    const auto set = juce::AudioChannelSet::ambisonic (order);
+    const bool ok = p.setBusesLayout (layoutOf (set, set));
+    jassertquiet (ok);
+    p.setRateAndBufferSizeDetails (kFs, kPreparedBlock);
+    p.prepareToPlay (kFs, kPreparedBlock);
+}
+
+void rowP4()
+{
+    SplitMix64 rng (kSeed ^ 0x57A7Eull);
+
+    // (a) randomise all 19 -> save -> fresh instance -> load.
+    AmbiCompProcessor a;
+    prepareAtOrder (a, 3);
+    const auto defaults = rawValues (a);
+    randomise (a, rng);
+    a.uiLanguage.store (1);
+    const auto valuesA = rawValues (a);
+    const auto stateA  = saveState (a);
+
+    AmbiCompProcessor b;
+    loadState (b, stateA);
+    const auto valuesB = rawValues (b);
+
+    const int moved = countDifferent (defaults, valuesA);
+    const int diffB = countDifferent (valuesA, valuesB);
+
+    row ("P4a state round trip, 19 randomised values", diffB == 0 && moved == 19,
+         fmt ("differing after load=%d of 19 (moved off default by the randomiser: %d)", diffB, moved));
+
+    // (b) uiLanguage: survives, and an absent property leaves the default.
+    const int langB = b.uiLanguage.load();
+
+    AmbiCompProcessor noLang;
+    noLang.uiLanguage.store (2);
+    {
+        // A blob without the property: the APVTS tree alone.
+        AmbiCompProcessor src;
+        juce::MemoryBlock mb;
+
+        if (auto xml = src.parameters.copyState().createXml())
+        {
+            xml->removeAttribute ("uiLanguage");
+            juce::AudioProcessor::copyXmlToBinary (*xml, mb);
+        }
+
+        loadState (noLang, mb);
+    }
+
+    row ("P4b uiLanguage survives; absent leaves it alone", langB == 1 && noLang.uiLanguage.load() == 2,
+         fmt ("saved 1 -> loaded %d; absent property: 2 -> %d", langB, noLang.uiLanguage.load()));
+
+    // (c) the order is not state: saved at order 3, loaded at order 1.
+    AmbiCompProcessor c;
+    prepareAtOrder (c, 1);
+    loadState (c, stateA);
+    const int diffC = countDifferent (valuesA, rawValues (c));
+
+    std::string attrs;
+    int foreignAttrs = 0, foreignChildren = 0, paramChildren = 0;
+
+    if (auto xml = juce::AudioProcessor::getXmlFromBinary (stateA.getData(), static_cast<int> (stateA.getSize())))
+    {
+        for (int i = 0; i < xml->getNumAttributes(); ++i)
+        {
+            const auto name = xml->getAttributeName (i);
+            attrs += (attrs.empty() ? "" : ",") + name.toStdString();
+
+            if (name != "uiLanguage" && name != "currentPreset")
+                ++foreignAttrs;
+        }
+
+        for (auto* child : xml->getChildIterator())
+        {
+            if (child->hasTagName ("PARAM"))  ++paramChildren;
+            else                              ++foreignChildren;
+        }
+    }
+    else
+    {
+        foreignAttrs = -1;
+    }
+
+    row ("P4c order-3 state into an order-1 instance", diffC == 0 && c.getCurrentOrder() == 1 && c.getCurrentNumChannels() == 4
+                                                           && c.getTotalNumInputChannels() == 4,
+         fmt ("differing=%d of 19; order readout after load=%d, channels=%d", diffC, c.getCurrentOrder(),
+              c.getCurrentNumChannels()));
+
+    row ("P4d state holds parameters only", foreignAttrs == 0 && foreignChildren == 0 && paramChildren == 19,
+         fmt ("root attributes={%s}, PARAM children=%d, other children=%d", attrs.c_str(), paramChildren, foreignChildren));
+
+    // (d) two reopens: restore -> change -> save -> restore reads the change.
+    randomise (b, rng);
+    b.uiLanguage.store (2);
+    const auto valuesB2 = rawValues (b);
+    const auto stateB2  = saveState (b);
+
+    AmbiCompProcessor d;
+    loadState (d, stateA);
+    loadState (d, stateB2);
+    const int diffD = countDifferent (valuesB2, rawValues (d));
+
+    row ("P4e second reopen reads the newer state", diffD == 0 && d.uiLanguage.load() == 2
+                                                        && countDifferent (valuesA, valuesB2) == 19,
+         fmt ("differing=%d of 19, uiLanguage=%d (saved 2); changed between the two saves: %d", diffD,
+              d.uiLanguage.load(), countDifferent (valuesA, valuesB2)));
+}
+
+//==============================================================================
+void rowL1()
+{
+    const double rates[]  = { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 };
+    const int    expect[] = { 221, 240, 441, 480, 960 };
+
+    std::string measured;
+    bool pass = true;
+
+    for (int i = 0; i < 5; ++i)
+    {
+        AmbiCompProcessor p;
+        p.setRateAndBufferSizeDetails (rates[i], kPreparedBlock);
+        p.prepareToPlay (rates[i], kPreparedBlock);
+
+        const int got = p.getLatencySamples();
+        pass = pass && got == expect[i] && p.getCurrentLatency() == expect[i];
+        measured += (i ? " / " : "") + std::to_string (got);
+    }
+
+    row ("L1  latency at 44.1/48/88.2/96/192 kHz", pass, measured + "  (contract 221 / 240 / 441 / 480 / 960)");
+}
+
+//==============================================================================
+void rowGBus()
+{
+    using Set = juce::AudioChannelSet;
+
+    AmbiCompProcessor p;
+
+    auto bottomBits = [] (int q)
+    {
+        Set s;
+
+        for (int i = 1; i <= q; ++i)
+            s.addChannel (static_cast<Set::ChannelType> (i));
+
+        return s;
+    };
+
+    auto isSquareOrder = [] (int q) { return q == 4 || q == 9 || q == 16 || q == 25 || q == 36 || q == 49 || q == 64; };
+
+    int acceptTried = 0, acceptWrong = 0, rejectTried = 0, rejectWrong = 0;
+    std::string notes;
+
+    auto mustAccept = [&] (const Set& in, const Set& out, const std::string& what)
+    {
+        ++acceptTried;
+
+        if (! p.checkBusesLayoutSupported (layoutOf (in, out)))
+        {
+            ++acceptWrong;
+            notes += " [rejected: " + what + "]";
+        }
+    };
+
+    auto mustReject = [&] (const Set& in, const Set& out, const std::string& what)
+    {
+        ++rejectTried;
+
+        if (p.checkBusesLayoutSupported (layoutOf (in, out)))
+        {
+            ++rejectWrong;
+            notes += " [accepted: " + what + "]";
+        }
+    };
+
+    for (int n = 1; n <= 7; ++n)
+    {
+        const int q = (n + 1) * (n + 1);
+        mustAccept (Set::ambisonic (n), Set::ambisonic (n), "ambisonic(" + std::to_string (n) + ")");
+        mustAccept (Set::discreteChannels (q), Set::discreteChannels (q), "discrete(" + std::to_string (q) + ")");
+    }
+
+    mustAccept (Set::quadraphonic(), Set::quadraphonic(), "quadraphonic");
+    mustAccept (Set::createLCRS(), Set::createLCRS(), "LCRS");
+
+    for (int q : { 4, 9, 16, 25 })
+    {
+        const auto s = bottomBits (q);
+
+        if (s.size() != q)
+        {
+            ++acceptWrong;
+            notes += " [bottom-bit set of " + std::to_string (q) + " has size " + std::to_string (s.size()) + "]";
+        }
+
+        mustAccept (s, s, "bottom-" + std::to_string (q) + "-bit set");
+    }
+
+    mustReject (Set::ambisonic (1), Set::ambisonic (2), "4 -> 9");
+    mustReject (Set::ambisonic (3), Set::ambisonic (1), "16 -> 4");
+    mustReject (Set::discreteChannels (4), Set::discreteChannels (9), "discrete 4 -> 9");
+    mustReject (Set::mono(), Set::mono(), "1 -> 1");
+    mustReject (Set::stereo(), Set::stereo(), "2 -> 2");
+    mustReject (Set::discreteChannels (1), Set::discreteChannels (1), "discrete 1");
+    mustReject (Set::discreteChannels (2), Set::discreteChannels (2), "discrete 2");
+
+    for (int q = 3; q <= 63; ++q)
+        if (! isSquareOrder (q))
+            mustReject (Set::discreteChannels (q), Set::discreteChannels (q), "discrete(" + std::to_string (q) + ")");
+
+    mustReject (Set::create5point1(), Set::create5point1(), "5.1");
+    mustReject (Set::create7point1(), Set::create7point1(), "7.1");
+    mustReject (Set::discreteChannels (81), Set::discreteChannels (81), "discrete(81)");
+    mustReject (Set::disabled(), Set::ambisonic (3), "input disabled");
+    mustReject (Set::ambisonic (3), Set::disabled(), "output disabled");
+    mustReject (Set::disabled(), Set::disabled(), "both disabled");
+
+    row ("G-BUS a  layouts that must be accepted", acceptWrong == 0, fmt ("wrong=%d of %d", acceptWrong, acceptTried));
+    row ("G-BUS b  layouts that must be rejected", rejectWrong == 0, fmt ("wrong=%d of %d", rejectWrong, rejectTried));
+
+    // setBusesLayout + prepareToPlay at each accepted count: the order readout.
+    int prepTried = 0, prepWrong = 0;
+    std::string readouts;
+
+    auto prepareAndCheck = [&] (const Set& set, int expectedOrder, const std::string& what)
+    {
+        ++prepTried;
+
+        AmbiCompProcessor q;
+        const bool set_ok = q.setBusesLayout (layoutOf (set, set));
+        q.setRateAndBufferSizeDetails (kFs, kPreparedBlock);
+        q.prepareToPlay (kFs, kPreparedBlock);
+
+        const int channels = (expectedOrder + 1) * (expectedOrder + 1);
+
+        if (! set_ok || q.getCurrentOrder() != expectedOrder || q.getCurrentNumChannels() != channels
+            || q.getTotalNumInputChannels() != channels || q.getTotalNumOutputChannels() != channels
+            || q.getLatencySamples() != kLmax48k)
+        {
+            ++prepWrong;
+            notes += fmt (" [%s: set=%d order=%d ch=%d]", what.c_str(), (int) set_ok, q.getCurrentOrder(),
+                          q.getCurrentNumChannels());
+        }
+    };
+
+    for (int n = 1; n <= 7; ++n)
+    {
+        const int q = (n + 1) * (n + 1);
+        prepareAndCheck (Set::ambisonic (n), n, "ambisonic(" + std::to_string (n) + ")");
+        prepareAndCheck (Set::discreteChannels (q), n, "discrete(" + std::to_string (q) + ")");
+        readouts += (n > 1 ? " " : "") + std::to_string (q) + "->" + std::to_string (n);
+    }
+
+    prepareAndCheck (Set::quadraphonic(), 1, "quadraphonic");
+    prepareAndCheck (Set::createLCRS(), 1, "LCRS");
+    prepareAndCheck (bottomBits (16), 3, "bottom-16-bit set");
+
+    {
+        AmbiCompProcessor fresh;
+        fresh.setRateAndBufferSizeDetails (kFs, kPreparedBlock);
+        fresh.prepareToPlay (kFs, kPreparedBlock);
+        ++prepTried;
+
+        if (fresh.getCurrentOrder() != 3 || fresh.getCurrentNumChannels() != 16)
+        {
+            ++prepWrong;
+            notes += fmt (" [default bus: order=%d ch=%d]", fresh.getCurrentOrder(), fresh.getCurrentNumChannels());
+        }
+    }
+
+    row ("G-BUS c  setBusesLayout + prepare: order readout", prepWrong == 0,
+         fmt ("wrong=%d of %d (%s; default bus 16->3)", prepWrong, prepTried, readouts.c_str()));
+
+    if (! notes.empty())
+        std::printf ("      notes:%s\n", notes.c_str());
+}
+
+//==============================================================================
+void rowsGSkew (int fault)
+{
+    for (int order : kOrders)
+    {
+        const int q = (order + 1) * (order + 1);
+
+        for (int mode = 0; mode < kNumBlockModes; ++mode)
+        {
+            const auto name = fmt ("G-SKEW order %d (%2d ch) block %-4s", order, q, kBlockNames[mode]);
+            const auto touched = faultChannels (fault, order);
+            const bool expectFail = ! touched.empty();
+
+            const auto r = renderInChild ({ "skew", juce::String (order), juce::String (mode), juce::String (fault) });
+
+            if (! r.ok || static_cast<int> (r.data.size()) != q)
+            {
+                row (name, false, r.ok ? "wrong channel count" : r.error);
+                continue;
+            }
+
+            // Per channel: the output must be ONE sample, bit-equal to the
+            // impulse; skew = its index minus the impulse position.
+            std::set<int> bad;
+            std::set<int> skews;
+            int ch5Skew = 0;
+
+            for (int c = 0; c < q; ++c)
+            {
+                const auto& y = r.data[static_cast<size_t> (c)];
+                int nonZero = 0, peakIndex = -1;
+                float peak = 0.0f;
+
+                for (int i = 0; i < static_cast<int> (y.size()); ++i)
+                {
+                    if (bitsOf (y[static_cast<size_t> (i)]) != 0u)
+                        ++nonZero;
+
+                    if (std::abs (y[static_cast<size_t> (i)]) > peak)
+                    {
+                        peak = std::abs (y[static_cast<size_t> (i)]);
+                        peakIndex = i;
+                    }
+                }
+
+                const int skew = peakIndex < 0 ? -1 : peakIndex - skewImpulsePos (c);
+                skews.insert (skew);
+
+                if (c == 5)
+                    ch5Skew = skew;
+
+                if (nonZero != 1 || bitsOf (peak) != bitsOf (kSkewAmplitude) || skew != kLmax48k || skew != r.latency)
+                    bad.insert (c);
+            }
+
+            const bool pass = bad.empty() && skews.size() == 1 && r.latency == kLmax48k && r.order == order;
+
+            bool stated = (bad == touched) && r.latency == kLmax48k && r.order == order;
+
+            if (fault == 4 && expectFail)
+                stated = stated && ch5Skew == kLmax48k + 1;
+
+            std::string measured;
+
+            if (skews.size() == 1)
+                measured = fmt ("skew=%d on %d/%d ch", *skews.begin(), q - (int) bad.size(), q);
+            else
+                measured = fmt ("skew differs: %d distinct values, wrong ch={%s}", (int) skews.size(), channelList (bad).c_str());
+
+            measured += fmt (", getLatencySamples()=%d, Lmax=%d", r.latency, kLmax48k);
+
+            if (fault == 4 && expectFail)
+                measured += fmt (", ch 5 reads %d", ch5Skew);
+
+            gateRow (name, pass, expectFail, stated, measured);
+        }
+    }
+}
+
+void rowsGNull (int fault)
+{
+    for (int order : kOrders)
+    {
+        const int q = (order + 1) * (order + 1);
+
+        for (int mode = 0; mode < kNumBlockModes; ++mode)
+        {
+            for (int nullMode = 0; nullMode < kNumNullModes; ++nullMode)
+            {
+                const auto name = fmt ("G-NULL o%d b%-4s %s", order, kBlockNames[mode], kNullModeNames[nullMode]);
+                const auto touched = faultChannels (fault, order);
+                const bool expectFail = ! touched.empty();
+
+                const auto r = renderInChild ({ "null", juce::String (order), juce::String (mode),
+                                                juce::String (nullMode), juce::String (fault) });
+
+                if (! r.ok || static_cast<int> (r.data.size()) != q
+                    || static_cast<int> (r.data[0].size()) != kNullSamples)
+                {
+                    row (name, false, r.ok ? "wrong output shape" : r.error);
+                    continue;
+                }
+
+                const auto x = makeNoiseInput (q, kNullSamples, seedFor (order, mode, nullMode));
+                const int lmax = kLmax48k;
+
+                long long differing = 0, leadNotPlusZero = 0, denormalsOut = 0, negZerosOut = 0;
+                std::set<int> bad;
+
+                for (int c = 0; c < q; ++c)
+                {
+                    const auto& in  = x[static_cast<size_t> (c)];
+                    const auto& out = r.data[static_cast<size_t> (c)];
+
+                    for (int i = 0; i < kNullSamples; ++i)
+                    {
+                        const auto got = bitsOf (out[static_cast<size_t> (i)]);
+
+                        if (i < lmax)
+                        {
+                            if (got != 0u)       // +0.0 exactly
+                            {
+                                ++leadNotPlusZero;
+                                bad.insert (c);
+                            }
+
+                            continue;
+                        }
+
+                        const auto want = bitsOf (in[static_cast<size_t> (i - lmax)]);
+
+                        if (got != want)
+                        {
+                            ++differing;
+                            bad.insert (c);
+                        }
+
+                        if (isDenormalBits (got))   ++denormalsOut;
+                        if (got == 0x80000000u)     ++negZerosOut;
+                    }
+                }
+
+                // Not vacuous: denormals and -0.0 really came out the far end.
+                const bool exercised = denormalsOut >= 250LL * q && negZerosOut >= 150LL * q;
+
+                const bool pass = differing == 0 && leadNotPlusZero == 0 && exercised
+                                  && r.latency == lmax && r.order == order;
+
+                const bool stated = differing > 0 && bad == touched && leadNotPlusZero == 0
+                                    && r.latency == lmax && r.order == order;
+
+                gateRow (name, pass, expectFail, stated,
+                         fmt ("differing=%lld of %lld, lead not +0.0=%lld of %d, wrong ch={%s}, denormals out=%lld, -0.0 out=%lld",
+                              differing, (long long) q * (kNullSamples - lmax), leadNotPlusZero, q * lmax,
+                              channelList (bad).c_str(), denormalsOut, negZerosOut));
+            }
+        }
+    }
+}
+
+void rowsM1()
+{
+    for (int channels : { 4, 64 })
+    {
+        const auto name = fmt ("M1  prepared 16 ch, handed %d ch", channels);
+        const auto r = renderInChild ({ "m1", juce::String (channels) });
+
+        if (! r.ok || static_cast<int> (r.data.size()) != channels)
+        {
+            row (name, false, r.ok ? "wrong channel count" : r.error);
+            continue;
+        }
+
+        const auto x = makeNoiseInput (channels, kM1Samples, seedFor (99, channels, 0));
+        const int common = std::min (channels, 16);
+
+        long long differing = 0, nonFinite = 0, restNonZero = 0;
+
+        for (int c = 0; c < channels; ++c)
+        {
+            const auto& in  = x[static_cast<size_t> (c)];
+            const auto& out = r.data[static_cast<size_t> (c)];
+
+            for (int i = 0; i < kM1Samples; ++i)
+            {
+                const float v = out[static_cast<size_t> (i)];
+
+                if (! std::isfinite (v))
+                    ++nonFinite;
+
+                if (c < common)
+                {
+                    const auto want = i < kLmax48k ? 0u : bitsOf (in[static_cast<size_t> (i - kLmax48k)]);
+
+                    if (bitsOf (v) != want)
+                        ++differing;
+                }
+                else if (bitsOf (v) != 0u)
+                {
+                    ++restNonZero;
+                }
+            }
+        }
+
+        row (name, differing == 0 && nonFinite == 0 && restNonZero == 0 && r.order == 3 && r.latency == kLmax48k,
+             fmt ("no crash; first %d ch differing=%lld; non-finite=%lld; ch >= 16 non-zero=%lld", common, differing,
+                  nonFinite, restNonZero));
+    }
+}
+
+} // namespace
+
+//==============================================================================
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI juceInit;
+
+    juce::StringArray args;
+
+    for (int i = 1; i < argc; ++i)
+        args.add (juce::String::fromUTF8 (argv[i]));
+
+    if (args.size() >= 1 && args[0] == "--render")
+    {
+        args.remove (0);
+
+        if (args.size() < 3)
+            return 12;
+
+        return childRender (args);
+    }
+
+    int fault = 0;
+
+    if (args.size() == 2 && args[0] == "--fault")
+        fault = args[1].getIntValue();
+
+    if (! (args.isEmpty() || (args.size() == 2 && args[0] == "--fault" && (fault == 2 || fault == 4))))
+    {
+        std::printf ("usage: O-AmbiComp-render-test [--fault 2|4]\n");
+        return 100;
+    }
+
+    // Scratch under $TMPDIR, never under the home directory.
+    {
+        const char* const base = std::getenv ("TMPDIR");
+        std::string tmpl = std::string (base != nullptr && *base != 0 ? base : "/tmp");
+
+        if (tmpl.back() != '/')
+            tmpl += '/';
+
+        tmpl += "o-ambicomp-harness-XXXXXX";
+
+        if (mkdtemp (tmpl.data()) == nullptr)
+        {
+            std::printf ("cannot create a scratch directory under %s\n", tmpl.c_str());
+            return 101;
+        }
+
+        tmpDir = juce::File (juce::String::fromUTF8 (tmpl.c_str()));
+    }
+
+    selfExe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+
+    std::printf ("O-AmbiComp render harness (Stage 1) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d\n",
+                 JucePlugin_VersionString, kFs, kPreparedBlock, (unsigned long long) kSeed, fault);
+
+    if (fault != 0)
+        std::printf ("NEGATIVE CONTROL: fault %d injected into the G-SKEW and G-NULL renders. Those gates must fail\n"
+                     "on exactly %s; every other row must pass.\n",
+                     fault, fault == 2 ? "channels 1 and 3" : "channel 5 (orders >= 2; a no-op at order 1)");
+
+    std::printf ("\nParameters and state\n");
+    {
+        AmbiCompProcessor p;
+        rowP1 (p);
+        rowP2 (p);
+        rowP3 (p);
+    }
+    rowP4();
+
+    std::printf ("\nLatency and bus\n");
+    rowL1();
+    rowGBus();
+
+    std::printf ("\nG-SKEW (impulse on each channel in turn; index of the output sample minus the impulse position)\n");
+    rowsGSkew (fault);
+
+    std::printf ("\nG-NULL (output vs input delayed by Lmax, bit patterns; first Lmax samples +0.0)\n");
+    rowsGNull (fault);
+
+    std::printf ("\nRuntime channel mismatch\n");
+    rowsM1();
+
+    tmpDir.deleteRecursively();
+
+    if (fault != 0)
+        std::printf ("\n%s: %d unexpected result(s) under fault %d\n", failures == 0 ? "CONTROL OK" : "CONTROL BROKEN",
+                     failures, fault);
+    else
+        std::printf ("\n%s: %d failure(s)\n", failures == 0 ? "ALL PASS" : "FAILED", failures);
+
+    return failures;
+}
