@@ -41,7 +41,8 @@
       result streams            audio: the Stage 1 record (5 x int32 header,
                                 channel-major float32), one per render;
                                 tap: int32 magic, int32 count, 4 x float32
-                                meters, float32 gain tap, one per render
+                                meters, 2 x float32 effective sidechain
+                                corners, float32 gain tap, one per render
       expectFor                 which rows each fault must fail. A fault is
                                 injected ONLY into the renders of rows listed
                                 for it; every other row renders clean and must
@@ -399,7 +400,19 @@ struct RenderSpec
     int taps  = 0;                          // 1: gain tap wanted
     int audio = 1;                          // 0: the audio record carries no samples
 
+    double freq       = 1000.0;             // Hz, the "sine" stimulus
+    int    fixedBlock = 0;                  // > 0 (engine tier): every block this long, instead of blockMode
+
     std::vector<std::pair<std::string, double>> overrides;      // parameter id -> engineering value
+
+    // Automation (engine tier only). A block boundary is placed on every
+    // event sample; a sweep writes a new value at the first block that starts
+    // on each multiple of `every` inside [start, end].
+    struct Event { int sample = 0; std::string id; double value = 0.0; };
+    struct Sweep { std::string id; double from = 0.0, to = 0.0; int start = 0, end = 0, every = 64; };
+
+    std::vector<Event> events;
+    std::vector<Sweep> sweeps;
 };
 
 inline ParamSet paramsFor (const RenderSpec& s)
@@ -425,6 +438,7 @@ struct RenderResult
     Channels data;
     std::vector<float> tap;
     float meters[4] = { 0.0f, 0.0f, 0.0f, 0.0f };      // level in, level out, comp GR, lim GR
+    float aux[2]    = { 0.0f, 0.0f };                  // effective SC corners: HPF, LPF (Hz, 0 = off)
 };
 
 //==============================================================================
@@ -435,8 +449,10 @@ struct RenderResult
 //   render                starts one render; the keys below until `end`
 //   tier / stim / setting / order / channels / rate / prepared / block /
 //   blockseed / entry / roundtrip / samples / seed / rot / dir / level /
-//   fault / taps / audio
+//   fault / taps / audio / freq / fixedblock
 //   p.<parameter id> <value>      override on top of the setting
+//   ev <sample> <parameter id> <value>                       automation step
+//   sw <parameter id> <from> <to> <start> <end> <every>      automation sweep
 //   end
 
 struct Job
@@ -474,9 +490,17 @@ inline std::string jobText (const Job& job)
         t += fmt ("fault %d\n", s.fault);
         t += fmt ("taps %d\n", s.taps);
         t += fmt ("audio %d\n", s.audio);
+        t += fmt ("freq %.17g\n", s.freq);
+        t += fmt ("fixedblock %d\n", s.fixedBlock);
 
         for (const auto& o : s.overrides)
             t += fmt ("p.%s %.17g\n", o.first.c_str(), o.second);
+
+        for (const auto& ev : s.events)
+            t += fmt ("ev %d %s %.17g\n", ev.sample, ev.id.c_str(), ev.value);
+
+        for (const auto& sw : s.sweeps)
+            t += fmt ("sw %s %.17g %.17g %d %d %d\n", sw.id.c_str(), sw.from, sw.to, sw.start, sw.end, sw.every);
 
         t += "end\n";
     }
@@ -539,6 +563,31 @@ inline bool parseJob (const juce::File& file, Job& job)
         else if (key == "fault")        current.fault = asInt();
         else if (key == "taps")         current.taps = asInt();
         else if (key == "audio")        current.audio = asInt();
+        else if (key == "freq")         current.freq = asDouble();
+        else if (key == "fixedblock")   current.fixedBlock = asInt();
+        else if (key == "ev")
+        {
+            char id[64] = {};
+            RenderSpec::Event ev;
+
+            if (std::sscanf (value.c_str(), "%d %63s %lf", &ev.sample, id, &ev.value) != 3 || ParamSet::indexOf (id) < 0)
+                return false;
+
+            ev.id = id;
+            current.events.push_back (ev);
+        }
+        else if (key == "sw")
+        {
+            char id[64] = {};
+            RenderSpec::Sweep sw;
+
+            if (std::sscanf (value.c_str(), "%63s %lf %lf %d %d %d", id, &sw.from, &sw.to, &sw.start, &sw.end, &sw.every) != 6
+                || ParamSet::indexOf (id) < 0 || sw.every < 1 || sw.end <= sw.start)
+                return false;
+
+            sw.id = id;
+            current.sweeps.push_back (sw);
+        }
         else if (key.rfind ("p.", 0) == 0)
         {
             if (ParamSet::indexOf (key.substr (2)) < 0)
@@ -672,7 +721,7 @@ inline std::vector<RenderResult> runJob (const std::vector<RenderSpec>& specs)
         }
 
         std::int32_t tapHeader[2] = {};
-        const size_t tapFixed = sizeof (tapHeader) + sizeof (r.meters);
+        const size_t tapFixed = sizeof (tapHeader) + sizeof (r.meters) + sizeof (r.aux);
 
         if (taps.getSize() < tapPos + tapFixed)
         {
@@ -682,6 +731,7 @@ inline std::vector<RenderResult> runJob (const std::vector<RenderSpec>& specs)
 
         std::memcpy (tapHeader, tapPtr + tapPos, sizeof (tapHeader));
         std::memcpy (r.meters, tapPtr + tapPos + sizeof (tapHeader), sizeof (r.meters));
+        std::memcpy (r.aux, tapPtr + tapPos + sizeof (tapHeader) + sizeof (r.meters), sizeof (r.aux));
         tapPos += tapFixed;
 
         const auto tn = static_cast<size_t> (std::max (0, tapHeader[1]));
@@ -770,6 +820,18 @@ inline Expect expectFor (int fault, const std::string& gate)
 
         { 5, "G-CAL",          Expect::MustFail },          // reads s / sqrt (N + 1)
         { 5, "G-ROT",          Expect::PassDocumented },    // still invariant
+
+        // Phase 2.2 (gates_22.h). F7: every ramp of length 0. F8: the
+        // sidechain corner clamp removed.
+        //
+        // NOT listed for F7, on purpose: the G-CLICK sweep rows (a 2 s sweep
+        // in 64-sample steps moves a parameter by well under 1 % per step, so
+        // a ramp of length 0 changes little; their F7 reading is printed as
+        // information), and the tap rows for sc_hpf / sc_lpf / attack /
+        // release (none of the four has a ramp, so F7 changes nothing).
+        { 7, "G-CLICK.step",   Expect::MustFail },          // kappa ratio >= the row's stated minimum
+        { 7, "G-CLICK.tap",    Expect::MustFail },          // the event render IS the F7 render
+        { 8, "G-NAN.corner",   Expect::MustFail },          // effective corner reads 18 kHz, not 14.4 kHz
     };
 
     for (const auto& e : table)

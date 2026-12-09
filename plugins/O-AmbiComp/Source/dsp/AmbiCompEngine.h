@@ -28,28 +28,39 @@
     type in any signature. The processor is a thin adapter around it and the
     render harness drives it directly.
 
-    PHASE 2.1 (0.2.0): the linked compressor core.
+    PHASE 2.2 (0.3.0): the linked compressor with its detector options.
 
         x[Q] --+----------------------------> delay ring (Q ch, Lmax) --> x_d[Q]
                |
-               +--> per-order powers --> e (full order, all d_n = 1)
-                        --> sqrt (e) --> dB, floor min (-60, T - k/2)
+               +--> SC copy --> HPF --> LPF --> x_sc     (only when a filter or
+               |                                          SC Listen needs it)
+               +--> per-order powers --> e = sum d_n (2n+1) P_n / sum d_n (2n+1)
+                        --> peak: sqrt (e)   rms: sqrt (10 ms one-pole of e)
+                        --> dB, blended by the mode ramp m, floor min (-60, T - k/2)
                         --> attack / release envelope (dB)
                         --> knee / slope --> g_c
                         --> G_m = (1 - mix) + mix * g_c * M
                         --> scalar delay Lmax --> G
                G_out = 1 + b * (G - 1)                  (b = bypass ramp)
                out[Q] = x_d[Q] * G_out                  (one buffer, every channel)
+               SC Listen: out = (1 - w b) out + w b x_sc   (x_sc is NOT delayed)
+
+    Detector gains d_n (d_0 = 1 always): detector_source = Omni (W) sends
+    every d_n, n >= 1, to 0 and wins over detector_order; otherwise d_n = 1
+    for n <= N_det, N_det = Auto ? N : min (choice, N). Each d_n, the mode
+    weight m and the listen weight w are smooth ramps (20 / 20 / 10 ms; cubic
+    Hermite segments, see Ramp.h - a recorded deviation from the contract's
+    "linear").
 
     Not implemented yet and therefore INERT, not approximated (plan P11):
-    detector_mode (peak always), detector_source, detector_order, sc_hpf,
-    sc_lpf, sc_listen, and the four limiter parameters (limiter amount 0).
+    the four limiter parameters (limiter amount 0).
 
     EXACTNESS. With ratio 1, makeup 0 dB and mix 1 every factor is exactly
-    1.0f, and with bypass on G_out is exactly 1.0f. A chunk whose G_out is
-    1.0f throughout skips the multiply (the unity fast path): the output is
-    then the delay ring's pure copy, so denormals and -0.0 come out bit for
-    bit even with flush-to-zero set on the calling thread.
+    1.0f, and with bypass on G_out is exactly 1.0f and the listen weight
+    w * b exactly 0. A chunk whose G_out is 1.0f throughout and whose listen
+    weight is 0 throughout skips the multiply (the unity fast path): the
+    output is then the delay ring's pure copy, so denormals and -0.0 come out
+    bit for bit even with flush-to-zero set on the calling thread.
 
     CALL ORDER. prepare() allocates everything. process() and
     processDelayOnly() allocate nothing and take no lock. The ramps and the
@@ -69,6 +80,7 @@
 #include "AlignedDelay.h"
 #include "EngineParams.h"
 #include "Ramp.h"
+#include "ScFilterBank.h"
 
 namespace AmbiComp
 {
@@ -124,13 +136,23 @@ public:
     //   3  output * sqrt (2n + 1) per order (N3D scaling)
     //   4  one further sample of delay on channel 5 (ACN 5)
     //   5  detector without the (2n + 1) weights: e = sum x^2 / Q
-    //   7  every ramp of length 0 (Phase 2.2 control; inert in the 2.1 CLI)
+    //   7  every ramp of length 0 (parameters, d_n, mode, listen, bypass)
+    //   8  sidechain corner clamp removed
     // 2 and 4 are no-ops when the bus is too narrow. Set BEFORE prepare().
     void setTestFault (int fault) noexcept              { testFault = fault; }
 
     // G_out of every processed chunk is appended while the pointer is set.
     // The append allocates: reserve in the harness, never used in the plugin.
     void setGainTap (std::vector<float>* tap) noexcept  { gainTap = tap; }
+
+    // The corners the sidechain filters ran at in the last chunk, AFTER the
+    // 0.45 fs clamp; 0 = that filter is off.
+    struct ScCorners { float hpfHz = 0.0f, lpfHz = 0.0f; };
+
+    ScCorners effectiveScCorners() const noexcept
+    {
+        return { scFilter.effectiveHpfHz(), scFilter.effectiveLpfHz() };
+    }
    #endif
 
 private:
@@ -145,26 +167,37 @@ private:
 
     AlignedDelay delay;
 
-    // The linear ramps of Phase 2.1 (limiter amount and ceiling join in 2.3,
-    // the detector gains and the two crossfades in 2.2).
-    LinearRamp thresholdRamp;           // dB, 20 ms
-    LinearRamp slopeRamp;               // 1 - 1/R, 20 ms
-    LinearRamp kneeRamp;                // dB, 20 ms
-    LinearRamp makeupRamp;              // linear gain M, 20 ms
-    LinearRamp mixRamp;                 // 0..1, 20 ms
-    LinearRamp bypassRamp;              // b: 1 = active, 0 = bypassed, 10 ms
+    // The parameter ramps (limiter amount and ceiling join in Phase 2.3).
+    ParamRamp thresholdRamp;           // dB, 20 ms
+    ParamRamp slopeRamp;               // 1 - 1/R, 20 ms
+    ParamRamp kneeRamp;                // dB, 20 ms
+    ParamRamp makeupRamp;              // linear gain M, 20 ms
+    ParamRamp mixRamp;                 // 0..1, 20 ms
+    ParamRamp bypassRamp;              // b: 1 = active, 0 = bypassed, 10 ms
+    ParamRamp modeRamp;                // m: 0 = RMS, 1 = peak, 20 ms
+    ParamRamp listenRamp;              // w: SC Listen weight, 10 ms
+    std::array<ParamRamp, kMaxEngineOrder + 1> orderRamp;      // d_n, 20 ms; [0] is unused (d_0 = 1)
     bool       rampsPlaced = false;
 
     float envDb      = 0.0f;
     bool  envPrimed  = false;
+    float meanEnergy = 0.0f;            // e-bar: the 10 ms one-pole of e, always running
+    float rmsCoeff   = 0.0f;            // 1 - exp (-1 / (0.010 fs))
+
+    ScFilterBank scFilter;
 
     std::vector<float> gmRing;          // G_m history, Lmax entries
     int                gmPos = 0;
 
     std::vector<float> gOut;            // maxBlock
     std::vector<float> energy;          // maxBlock
+    std::vector<float> listenWeight;    // maxBlock: w * b per sample
     std::vector<float> pnStore;         // 8 rows of maxBlock
     std::array<float*, kMaxEngineOrder + 1> pnRows {};
+    std::vector<float> dStore;          // 8 rows of maxBlock: d_n per sample; row 0 stays 1.0f
+    std::array<float*, kMaxEngineOrder + 1> dRows {};
+    std::vector<float> scStore;         // Q rows of maxBlock: x_sc, channel-major
+    std::array<float*, kMaxEngineChannels> scRows {};
 
     // Meter accumulators (powers and dB), cleared by resetMeters().
     float peakEnergyIn  = 0.0f;

@@ -42,6 +42,11 @@
         G-NULL, G-SKEW, G-BLK (processor tier); G-ROT, G-DIR, G-PROF, G-CAL,
         G-GAIN, G-FLOOR, M-METER (engine tier)
 
+      Stage 2, Phase 2.2 (gates_22.h)
+        G-ROT / G-NULL / G-CAL / G-PROF / G-GAIN i with each detector option,
+        G-CAL-RMS, G-ORD, G-SCF, G-CLICK (audio steps, sweeps, gain-tap rows),
+        G-NAN, G-RT
+
     THE EXPECTATIONS OF P1 AND P2 ARE A LITERAL LIST, transcribed below from
     .planning/research/ARCHITECTURE.md -> Parameter Mapping. They are NOT
     derived from Source/AmbiCompParamIds.h: a harness that read the plugin's
@@ -60,10 +65,11 @@
     constructed and prepared processor or engine) and the parent does every
     comparison. A crash in a render is then one failed row.
 
-    Negative controls:  --fault N, N = 1..5 (harness_common.h -> expectFor)
+    Negative controls:  --fault N, N = 1..5, 7, 8 (harness_common.h -> expectFor)
         1  per-channel compressor          2  swap output channels 1 and 3
         3  N3D scaling at the output       4  one extra sample on channel 5
         5  detector without the (2n + 1) weights
+        7  every ramp of length 0          8  sidechain corner clamp removed
     A fault is injected only into the renders of the rows listed for it.
     Those rows must FAIL for the stated reason and are then reported
     "control FAILS as required"; rows documented as passing under a fault say
@@ -80,6 +86,7 @@
 #include "stimuli.h"
 #include "ref_models.h"
 #include "gates_21.h"
+#include "gates_22.h"
 
 using namespace oac;
 
@@ -140,7 +147,8 @@ juce::String idOf (juce::AudioProcessorParameter* p)
 //
 // Audio stream, per render: int32 magic, latency, order readout, channels,
 // samples; then channel-major float32 (the Stage 1 record). Tap stream, per
-// render: int32 magic, count; float32 meters[4]; float32 gain tap.
+// render: int32 magic, count; float32 meters[4]; float32 aux[2] (effective
+// sidechain corners); float32 gain tap.
 
 struct RenderOutput
 {
@@ -148,6 +156,7 @@ struct RenderOutput
     Channels data;
     std::vector<float> tap;
     float meters[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    float aux[2]    = { 0.0f, 0.0f };
 };
 
 void runBlocks (AmbiCompProcessor& p, Channels& data, const std::vector<int>& sizes, bool bypassedEntry)
@@ -235,6 +244,10 @@ int renderProcessorTier (const RenderSpec& s, RenderOutput& ro)
 
     p->getEngineForTest().setGainTap (nullptr);
 
+    const auto corners = p->getEngineForTest().effectiveScCorners();
+
+    ro.aux[0]    = corners.hpfHz;
+    ro.aux[1]    = corners.lpfHz;
     ro.latency   = p->getLatencySamples();
     ro.order     = p->getCurrentOrder();
     ro.meters[0] = p->getMeterLevelInDb();
@@ -255,7 +268,7 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
     engine.setTestFault (s.fault);
     engine.prepare (s.rate, s.prepared, s.order);
 
-    const AmbiComp::Params params = toEngineParams (paramsFor (s));
+    ParamSet current = paramsFor (s);
 
     auto data = makeStimulus (s);
     const int q          = static_cast<int> (data.size());
@@ -270,15 +283,59 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
         engine.setGainTap (&ro.tap);
     }
 
+    // Automation: events in sample order; a block boundary on every event.
+    auto events = s.events;
+    std::stable_sort (events.begin(), events.end(),
+                      [] (const RenderSpec::Event& a, const RenderSpec::Event& b) { return a.sample < b.sample; });
+
+    std::vector<int> sizes;
+
+    if (s.fixedBlock > 0)
+    {
+        std::set<int> cuts;
+
+        for (const auto& ev : events)
+            if (ev.sample > 0 && ev.sample < numSamples)
+                cuts.insert (ev.sample);
+
+        for (int pos = 0; pos < numSamples;)
+        {
+            int next = std::min (numSamples, (pos / s.fixedBlock + 1) * s.fixedBlock);
+            const auto cut = cuts.upper_bound (pos);
+
+            if (cut != cuts.end() && *cut < next)
+                next = *cut;
+
+            sizes.push_back (next - pos);
+            pos = next;
+        }
+    }
+    else
+    {
+        sizes = makeBlockSizes (s.blockMode, numSamples, s.blockSeed);
+    }
+
     std::vector<float*> ptrs (static_cast<size_t> (q));
+    size_t nextEvent = 0;
 
     {
         // The plugin sets flush-to-zero around the engine; so does this tier.
         juce::ScopedNoDenormals noDenormals;
         int pos = 0;
 
-        for (int blockSize : makeBlockSizes (s.blockMode, numSamples, s.blockSeed))
+        for (int blockSize : sizes)
         {
+            // Parameters are read once per host block, as in the plugin.
+            for (; nextEvent < events.size() && events[nextEvent].sample <= pos; ++nextEvent)
+                current.set (events[nextEvent].id, events[nextEvent].value);
+
+            for (const auto& sw : s.sweeps)
+                if (pos >= sw.start && pos <= sw.end && (pos - sw.start) % sw.every == 0)
+                    current.set (sw.id, sw.from + (sw.to - sw.from) * static_cast<double> (pos - sw.start)
+                                                      / static_cast<double> (sw.end - sw.start));
+
+            const AmbiComp::Params params = toEngineParams (current);
+
             // The adapter's slicing: the engine takes at most `prepared`.
             for (int off = 0; off < blockSize; off += s.prepared)
             {
@@ -297,8 +354,11 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
     engine.setGainTap (nullptr);
 
     // Never reset in this tier: the maxima over the whole render.
-    const auto meters = engine.getMeters();
+    const auto meters  = engine.getMeters();
+    const auto corners = engine.effectiveScCorners();
 
+    ro.aux[0]    = corners.hpfHz;
+    ro.aux[1]    = corners.lpfHz;
     ro.latency   = engine.latency();
     ro.order     = engine.getOrder();
     ro.meters[0] = meters.levelInDb;
@@ -328,6 +388,7 @@ bool writeRecord (juce::FileOutputStream& audio, juce::FileOutputStream& taps, c
     const std::int32_t tapHeader[2] = { kTapMagic, static_cast<std::int32_t> (ro.tap.size()) };
     taps.write (tapHeader, sizeof (tapHeader));
     taps.write (ro.meters, sizeof (ro.meters));
+    taps.write (ro.aux, sizeof (ro.aux));
 
     if (! ro.tap.empty())
         taps.write (ro.tap.data(), ro.tap.size() * sizeof (float));
@@ -363,6 +424,7 @@ int childJob (const juce::File& jobFile)
 
         if (s.tier == "processor")      code = renderProcessorTier (s, ro);
         else if (s.tier == "engine")    code = renderEngineTier (s, ro);
+        else if (s.tier == "rt")        { runRtChild (ro.meters); code = 0; }      // G-RT: results in the meters
 
         if (code != 0)
             return code;
@@ -1185,6 +1247,11 @@ const char* faultDescription (int fault)
         case 4:  return "F4 one extra sample on channel 5 (orders >= 2; a no-op at order 1). Must fail: G-SKEW, G-ROT, G-NULL.";
         case 5:  return "F5 detector without the (2n + 1) weights. Must fail: G-CAL (reads s / sqrt (N + 1)). "
                         "Passes as documented: G-ROT.";
+        case 7:  return "F7 every ramp of length 0. Must fail: the G-CLICK step rows (kappa ratio at or above each row's stated "
+                        "minimum) and the G-CLICK gain-tap rows for mode / order / source (the event is no longer below F7). "
+                        "Not listed: the sweep rows and the sc_hpf / sc_lpf / attack / release tap rows (no ramp to remove).";
+        case 8:  return "F8 sidechain corner clamp removed. Must fail: G-NAN at 32 kHz with SC LPF 18 kHz "
+                        "(effective corner reads 18000 Hz, not 14400 Hz).";
         default: break;
     }
 
@@ -1216,9 +1283,11 @@ int main (int argc, char** argv)
     if (args.size() == 2 && args[0] == "--fault")
         fault = args[1].getIntValue();
 
-    if (! (args.isEmpty() || (args.size() == 2 && args[0] == "--fault" && fault >= 1 && fault <= 5)))
+    const bool knownFault = (fault >= 1 && fault <= 5) || fault == 7 || fault == 8;
+
+    if (! (args.isEmpty() || (args.size() == 2 && args[0] == "--fault" && knownFault)))
     {
-        std::printf ("usage: O-AmbiComp-render-test [--fault 1|2|3|4|5]\n");
+        std::printf ("usage: O-AmbiComp-render-test [--fault 1|2|3|4|5|7|8]\n");
         return 100;
     }
 
@@ -1243,7 +1312,7 @@ int main (int argc, char** argv)
 
     selfExe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
 
-    std::printf ("O-AmbiComp render harness (Stage 2, Phase 2.1) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d\n",
+    std::printf ("O-AmbiComp render harness (Stage 2, Phase 2.2) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d\n",
                  JucePlugin_VersionString, kFs, kPreparedBlock, (unsigned long long) kSeed, fault);
 
     if (fault != 0)
@@ -1278,9 +1347,17 @@ int main (int argc, char** argv)
 
     runGates21 (fault);
 
+    const int phase21Rows = rowsPrinted - stage1Rows;
+    std::printf ("\nPhase 2.1 rows: %d (must be 210)\n", phase21Rows);
+
+    runGates22 (fault);
+
+    const int phase22Rows = rowsPrinted - stage1Rows - phase21Rows;
+    std::printf ("\nPhase 2.2 rows: %d (must be 168)\n", phase22Rows);
+
     tmpDir.deleteRecursively();
 
-    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d)\n", rowsPrinted, stage1Rows, rowsPrinted - stage1Rows);
+    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d, Phase 2.2: %d)\n", rowsPrinted, stage1Rows, phase21Rows, phase22Rows);
 
     if (fault != 0)
         std::printf ("%s: %d unexpected result(s) under fault %d\n", failures == 0 ? "CONTROL OK" : "CONTROL BROKEN",

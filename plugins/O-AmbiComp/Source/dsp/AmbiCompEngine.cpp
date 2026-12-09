@@ -20,7 +20,8 @@
 /*
   ==============================================================================
 
-    O-AmbiComp - Engine implementation (Phase 2.1: linked compressor core)
+    O-AmbiComp - Engine implementation (Phase 2.2: linked compressor core
+    with sidechain filters, SC Listen, RMS / peak and per-order detector gains)
     Ouaricon Audio
     Developer: Taylor Brook
 
@@ -54,14 +55,26 @@ namespace AmbiComp
 
 namespace
 {
-    constexpr double kParamRampMs  = 20.0;      // threshold, slope, knee, makeup, mix
-    constexpr double kBypassRampMs = 10.0;
+    constexpr double kParamRampMs    = 20.0;    // threshold, slope, knee, makeup, mix
+    constexpr double kBypassRampMs   = 10.0;
+    constexpr double kDetectorRampMs = 20.0;    // d_n and the RMS / peak weight
+    constexpr double kListenRampMs   = 10.0;
+    constexpr double kRmsWindowSec   = 0.010;
 
-    // Phase 2.1: the detector runs at the full track order, every d_n = 1.
+    // The output meter always reads the full track order, every d_n = 1.
     constexpr float kAllOrders[Engine::kMaxEngineOrder + 1] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
     static_assert (Engine::kMaxEngineChannels == ouaricon::ambi::kMaxChannels);
     static_assert (Engine::kMaxEngineOrder == ouaricon::ambi::kMaxOrder);
+
+    // 10 log10 (e) = 20 log10 (sqrt e), with a deep floor so that neither side
+    // of the RMS / peak blend is ever -inf (0 * inf would be NaN). The
+    // detector floor proper is applied after the blend. NaN stays NaN and
+    // then reads the detector floor.
+    inline float energyDb (float e) noexcept
+    {
+        return 10.0f * std::log10 (std::max (e, 1.0e-30f));
+    }
 }
 
 int Engine::latencyForSampleRate (double sampleRate) noexcept
@@ -100,10 +113,27 @@ void Engine::prepare (double sampleRate, int maxBlock, int order)
     gmRing.assign (ring, 1.0f);
     gOut.assign (block, 1.0f);
     energy.assign (block, 0.0f);
+    listenWeight.assign (block, 0.0f);
     pnStore.assign (block * static_cast<size_t> (kMaxEngineOrder + 1), 0.0f);
+    dStore.assign (block * static_cast<size_t> (kMaxEngineOrder + 1), 1.0f);       // row 0 is never rewritten
+    scStore.assign (block * static_cast<size_t> (numCh), 0.0f);
 
     for (int n = 0; n <= kMaxEngineOrder; ++n)
+    {
         pnRows[static_cast<size_t> (n)] = pnStore.data() + static_cast<size_t> (n) * block;
+        dRows[static_cast<size_t> (n)]  = dStore.data() + static_cast<size_t> (n) * block;
+    }
+
+    for (int q = 0; q < kMaxEngineChannels; ++q)
+        scRows[static_cast<size_t> (q)] = q < numCh ? scStore.data() + static_cast<size_t> (q) * block : nullptr;
+
+   #if OAMBICOMP_TEST_FAULTS
+    scFilter.setClampEnabled (testFault != 8);
+   #endif
+
+    scFilter.prepare (sampleRateHz, maxBlockSize, numCh);
+
+    rmsCoeff = static_cast<float> (1.0 - std::exp (-1.0 / (kRmsWindowSec * sampleRateHz)));
 
     thresholdRamp.prepare (sampleRateHz, rampMs (kParamRampMs));
     slopeRamp.prepare (sampleRateHz, rampMs (kParamRampMs));
@@ -111,6 +141,11 @@ void Engine::prepare (double sampleRate, int maxBlock, int order)
     makeupRamp.prepare (sampleRateHz, rampMs (kParamRampMs));
     mixRamp.prepare (sampleRateHz, rampMs (kParamRampMs));
     bypassRamp.prepare (sampleRateHz, rampMs (kBypassRampMs));
+    modeRamp.prepare (sampleRateHz, rampMs (kDetectorRampMs));
+    listenRamp.prepare (sampleRateHz, rampMs (kListenRampMs));
+
+    for (auto& r : orderRamp)
+        r.prepare (sampleRateHz, rampMs (kDetectorRampMs));
 
    #if OAMBICOMP_TEST_FAULTS
     f1Env.assign (static_cast<size_t> (kMaxEngineChannels), 0.0f);
@@ -136,10 +171,19 @@ void Engine::reset() noexcept
     makeupRamp.snap (1.0f);
     mixRamp.snap (1.0f);
     bypassRamp.snap (1.0f);
+    modeRamp.snap (0.0f);
+    listenRamp.snap (0.0f);
+
+    for (auto& r : orderRamp)
+        r.snap (1.0f);
+
     rampsPlaced = false;
 
-    envDb     = 0.0f;
-    envPrimed = false;
+    envDb      = 0.0f;
+    envPrimed  = false;
+    meanEnergy = 0.0f;
+
+    scFilter.reset();
 
     resetMeters();
 
@@ -254,6 +298,13 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
     const float targetM    = isExactly (mDb, 0.0f) ? 1.0f : dbToGain (mDb);     // no pow at 0 dB
     const float targetMix  = std::clamp (params.mix, 0.0f, 1.0f);
     const float targetB    = params.bypass ? 0.0f : 1.0f;
+    const float targetMode = params.detectorMode == 1 ? 1.0f : 0.0f;       // 1 = peak, 0 = RMS
+    const float targetW    = params.scListen ? 1.0f : 0.0f;
+
+    // Detector gains. Omni (W) wins over the order; a choice above the track
+    // order clamps to it; Auto (0) is the track order.
+    const bool omni = params.detectorSource == 1;
+    const int  nDet = params.detectorOrder <= 0 ? ambiOrder : std::min (params.detectorOrder, ambiOrder);
 
     if (! rampsPlaced)
     {
@@ -263,6 +314,12 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
         makeupRamp.snap (targetM);
         mixRamp.snap (targetMix);
         bypassRamp.snap (targetB);
+        modeRamp.snap (targetMode);
+        listenRamp.snap (targetW);
+
+        for (int k = 1; k <= kMaxEngineOrder; ++k)
+            orderRamp[static_cast<size_t> (k)].snap ((! omni && k <= nDet) ? 1.0f : 0.0f);
+
         rampsPlaced = true;
     }
     else
@@ -273,17 +330,66 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
         makeupRamp.setTarget (targetM);
         mixRamp.setTarget (targetMix);
         bypassRamp.setTarget (targetB);
+        modeRamp.setTarget (targetMode);
+        listenRamp.setTarget (targetW);
+
+        for (int k = 1; k <= kMaxEngineOrder; ++k)
+            orderRamp[static_cast<size_t> (k)].setTarget ((! omni && k <= nDet) ? 1.0f : 0.0f);
     }
 
     const float aAtt = ballisticsCoeff (params.attackMs, sampleRateHz);
     const float aRel = ballisticsCoeff (params.releaseMs, sampleRateHz);
+    const float aRms = rmsCoeff;
 
     //==========================================================================
-    // 2. Detector: per-order powers of the UNDELAYED input, then the field
-    //    energy at the full track order.
+    // 2. Detector feed.
+    //
+    // detOrder is the highest order whose gain is not exactly 0 at both ends
+    // of this chunk. Orders above it contribute an exact 0 to the numerator
+    // and to the normaliser, so they are neither filtered nor summed.
+    int  detOrder = 0;
+    bool dRamping = false;
+
+    for (int k = 1; k <= ambiOrder; ++k)
+    {
+        const auto& r = orderRamp[static_cast<size_t> (k)];
+
+        dRamping = dRamping || r.isRamping();
+
+        if (r.getCurrent() > 0.0f || r.getTarget() > 0.0f)
+            detOrder = k;
+    }
+
+   #if OAMBICOMP_TEST_FAULTS
+    if (testFault == 5)
+        detOrder = ambiOrder;       // F5 sums every channel
+   #endif
+
+    // SC Listen can be audible in this chunk only if its weight is not 0 at
+    // both ends. It needs x_sc on EVERY channel, kept aside because the delay
+    // below overwrites `in` when it aliases `out`.
+    const bool listenPossible = listenRamp.getCurrent() > 0.0f || listenRamp.getTarget() > 0.0f;
+
+    scFilter.setCorners (params.scHpfHz, params.scLpfHz);
+
+    const float* const* det = in;
+
+    if (scFilter.anyOn())
+    {
+        scFilter.process (in, scRows.data(), listenPossible ? numCh : ouaricon::ambi::channelsForOrder (detOrder), n);
+        det = scRows.data();
+    }
+    else if (listenPossible)
+    {
+        // Filters off: x_sc is the input itself. No copy at all otherwise.
+        for (int q = 0; q < numCh; ++q)
+            std::copy (in[q], in[q] + n, scRows[static_cast<size_t> (q)]);
+    }
+
+    // Per-order powers of the UNDELAYED detector feed, then the field energy.
     float* const e = energy.data();
 
-    ouaricon::ambi::accumulateOrderPowers (in, ambiOrder, n, pnRows.data());
+    ouaricon::ambi::accumulateOrderPowers (det, detOrder, n, pnRows.data());
 
    #if OAMBICOMP_TEST_FAULTS
     if (testFault == 5)
@@ -303,19 +409,48 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
     }
     else
    #endif
+    if (dRamping)
     {
-        ouaricon::ambi::fieldEnergy (pnRows.data(), kAllOrders, ambiOrder, n, e);
+        // A detector gain is in flight: per-sample gains, per-sample normaliser.
+        for (int k = 1; k <= detOrder; ++k)
+        {
+            auto&        r   = orderRamp[static_cast<size_t> (k)];
+            float* const row = dRows[static_cast<size_t> (k)];
+
+            for (int i = 0; i < n; ++i)
+                row[i] = r.next();
+        }
+
+        const float* const* const dPerSample = dRows.data();
+
+        ouaricon::ambi::fieldEnergy (pnRows.data(), dPerSample, detOrder, n, e);
+    }
+    else
+    {
+        float d[kMaxEngineOrder + 1];
+
+        d[0] = 1.0f;
+
+        for (int k = 1; k <= kMaxEngineOrder; ++k)
+            d[k] = orderRamp[static_cast<size_t> (k)].getCurrent();
+
+        const float* const dConstant = d;
+
+        ouaricon::ambi::fieldEnergy (pnRows.data(), dConstant, detOrder, n, e);
     }
 
     //==========================================================================
     // 2-4. Level -> floor -> envelope -> g_c -> G_m -> scalar delay -> G_out.
     float* const g    = gOut.data();
+    float* const lw   = listenWeight.data();
     float* const ring = gmRing.data();
 
     float env     = envDb;
+    float eBar    = meanEnergy;
     bool  primed  = envPrimed;
     int   pos     = gmPos;
     bool  unity   = true;
+    bool  listen  = false;
     float peakIn  = peakEnergyIn;
     float maxGr   = maxCompGrDb;
 
@@ -327,6 +462,8 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
         const float M   = makeupRamp.next();
         const float mix = mixRamp.next();
         const float b   = bypassRamp.next();
+        const float m   = modeRamp.next();
+        const float w   = listenRamp.next();
 
         const float floorDb = detectorFloorDb (T, k);
         const float ei      = e[i];
@@ -334,8 +471,33 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
         if (ei > peakIn)
             peakIn = ei;
 
-        // Peak level sqrt (e) in dB, floored (NaN reads the floor).
-        const float levelDb = gainToDb (std::sqrt (ei), floorDb);
+        // e-bar runs always, so a switch to RMS finds it settled.
+        eBar += (ei - eBar) * aRms;
+
+        // Level in dB, floored AFTER the blend (NaN reads the floor). m is
+        // exactly 0 or 1 outside a mode change: one log, no blend.
+        float levelDb;
+
+        if (isExactly (m, 1.0f))
+        {
+            levelDb = gainToDb (std::sqrt (ei), floorDb);               // peak
+        }
+        else if (isExactly (m, 0.0f))
+        {
+            levelDb = gainToDb (std::sqrt (eBar), floorDb);             // RMS
+        }
+        else
+        {
+            const float blend = (1.0f - m) * energyDb (eBar) + m * energyDb (ei);
+
+            levelDb = blend > floorDb ? blend : floorDb;                // false for NaN: the floor
+        }
+
+        // SC Listen weight; the bypass ramp overrides it.
+        const float wb = w * b;
+
+        lw[i]  = wb;
+        listen = listen || wb > 0.0f;
 
         if (! primed)
         {
@@ -399,6 +561,7 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
     }
 
     envDb        = env;
+    meanEnergy   = eBar;
     envPrimed    = primed;
     gmPos        = pos;
     peakEnergyIn = peakIn;
@@ -438,6 +601,21 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
 
             for (int i = 0; i < n; ++i)
                 y[i] *= g[i];
+        }
+    }
+
+    // SC Listen, last: out = (1 - w b) x_d G_out + w b x_sc. x_sc is the
+    // UNDELAYED detector feed (an audition, not a processed signal). Skipped
+    // entirely while w b is exactly 0, so the fast path above stays a copy.
+    if (listen)
+    {
+        for (int q = 0; q < numCh; ++q)
+        {
+            float* const       y  = out[q];
+            const float* const sc = scRows[static_cast<size_t> (q)];
+
+            for (int i = 0; i < n; ++i)
+                y[i] = (1.0f - lw[i]) * y[i] + lw[i] * sc[i];
         }
     }
 
@@ -483,6 +661,9 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
 
     if (! std::isfinite (envDb))
         envPrimed = false;          // re-primed to the floor on the next sample
+
+    if (! std::isfinite (meanEnergy))
+        meanEnergy = 0.0f;
 }
 
 } // namespace AmbiComp

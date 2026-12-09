@@ -35,6 +35,10 @@
       detectorLevelFromHardKnee   the same curve inverted above the threshold
       fieldEnergy                 "Field-energy detector" with every d_n = 1:
                                   e = sum_n (2n+1) P_n / sum_n (2n+1)
+      fieldEnergyDet              the same with detector gains d_n (Omni (W),
+                                  detector order)
+      scLowpassDb / scHighpassDb  "Sidechain Filter Bank": the 12 dB/oct
+                                  Butterworth TPT filter's magnitude
       onsetTimeMs                 the dB-domain branching envelope stepped
                                   from silence, with a chosen floor
       lmaxFor                     "Sample Rate Handling": max (ceil (5 ms fs), D + 8)
@@ -99,6 +103,61 @@ inline double fieldEnergy (const double* frame, int order) noexcept
     }
 
     return num / den;
+}
+
+// Field energy with detector gains, "Field-energy detector":
+//   e = sum_n d_n (2n+1) P_n / sum_n d_n (2n+1),  d_0 = 1,
+//   d_n = 1 for 1 <= n <= nDet, else 0; Omni (W) is nDet = 0.
+// A plane wave of amplitude s reads s^2 for every nDet.
+inline double fieldEnergyDet (const double* frame, int order, int nDet) noexcept
+{
+    double num = 0.0, den = 0.0;
+
+    for (int n = 0; n <= order && n <= nDet; ++n)
+    {
+        double pn = 0.0;
+
+        for (int m = -n; m <= n; ++m)
+        {
+            const double v = frame[n * n + n + m];
+            pn += v * v;
+        }
+
+        num += (2.0 * n + 1.0) * pn;
+        den += 2.0 * n + 1.0;
+    }
+
+    return num / den;
+}
+
+// "Sidechain Filter Bank": 12 dB/oct Butterworth as a TPT (trapezoidal)
+// state-variable filter with g = tan (pi fc / fs). A trapezoidal integrator
+// is the bilinear transform, so the digital magnitude is the analogue
+// Butterworth magnitude at the warped frequency ratio
+//   W = tan (pi f / fs) / tan (pi fc / fs):
+//   |H_lp|^2 = 1 / (1 + W^4),   |H_hp|^2 = W^4 / (1 + W^4).
+// The corner is clamped to 0.45 fs, as the contract says.
+inline double scWarpedRatio (double f, double fc, double sampleRate) noexcept
+{
+    const double pi = 3.14159265358979323846;
+    const double c  = std::min (fc, 0.45 * sampleRate);
+
+    return std::tan (pi * f / sampleRate) / std::tan (pi * c / sampleRate);
+}
+
+inline double scLowpassDb (double f, double fc, double sampleRate) noexcept
+{
+    const double w = scWarpedRatio (f, fc, sampleRate);
+
+    return -10.0 * std::log10 (1.0 + w * w * w * w);
+}
+
+inline double scHighpassDb (double f, double fc, double sampleRate) noexcept
+{
+    const double w  = scWarpedRatio (f, fc, sampleRate);
+    const double w4 = w * w * w * w;
+
+    return 10.0 * std::log10 (w4 / (1.0 + w4));
 }
 
 // Time in ms until the reduction first reaches `targetGrDb`, for a step from

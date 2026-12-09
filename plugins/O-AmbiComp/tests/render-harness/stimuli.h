@@ -46,6 +46,9 @@
       stairs    s5 stepping -80 ... 0 dB in 4 dB steps, 2400 samples each
       onset     2400 samples of silence, then s5
       silence   digital silence
+      tones     two plane-wave tones (220 / 330 Hz) from two off-axis
+                directions, amplitude `level` each, phase 0 (G-CLICK)
+      sine      one plane-wave sine of `freq` Hz, amplitude `level`
 
     Levels are set by the gates so that P-typical reaches well over 6 dB of
     reduction; every non-neutral row asserts it from the gain tap.
@@ -139,6 +142,10 @@ inline constexpr int kStairLevels   = 21;           // -80 ... 0 dB in 4 dB step
 inline constexpr int kStairSamples  = kStairStep * kStairLevels;
 inline constexpr int kOnsetSilence  = 2400;
 inline constexpr int kNumDirections = 10;
+
+// The click stimulus (RESEARCH section 8): two tones.
+inline constexpr double kToneA = 220.0;
+inline constexpr double kToneB = 330.0;
 
 inline constexpr int           kNumRotations = 20;
 inline constexpr std::uint64_t kRotSeed      = 0x0A3B1C0DE0707ull;
@@ -350,6 +357,32 @@ inline Channels makeAmbiStimulus (const RenderSpec& s)
                 addFrame (y, i, amp);
         }
     }
+    else if (s.stim == "tones")
+    {
+        // Two plane-wave tones from two off-axis directions, amplitude
+        // `level` each, both starting at phase 0 (as in the research model,
+        // click.py). Every channel carries a tone; no channel carries noise.
+        constexpr double deg = tk::kTkPi / 180.0;
+
+        const auto ya = tk::sh (order, stimDirection (0), tk::Norm::SN3D);
+        const auto yb = tk::sh (order, tk::dirFromAzEl (-110.0 * deg, -35.0 * deg), tk::Norm::SN3D);
+
+        for (int i = 0; i < n; ++i)
+        {
+            const double t = static_cast<double> (i) / s.rate;
+
+            addFrame (ya, i, s.level * std::sin (2.0 * tk::kTkPi * kToneA * t));
+            addFrame (yb, i, s.level * std::sin (2.0 * tk::kTkPi * kToneB * t));
+        }
+    }
+    else if (s.stim == "sine")
+    {
+        // One plane-wave sine of `freq` Hz, amplitude `level`, phase 0.
+        const auto y = tk::sh (order, stimDirection (s.dir), tk::Norm::SN3D);
+
+        for (int i = 0; i < n; ++i)
+            addFrame (y, i, s.level * std::sin (2.0 * tk::kTkPi * s.freq * static_cast<double> (i) / s.rate));
+    }
     else if (s.stim == "front")
     {
         const auto y = tk::sh (order, tk::Vec3 { 1.0, 0.0, 0.0 }, tk::Norm::SN3D);
@@ -377,7 +410,8 @@ inline Channels makeAmbiStimulus (const RenderSpec& s)
 // True for the stimulus names this file knows (the child rejects the rest).
 inline bool isKnownStimulus (const std::string& stim)
 {
-    for (const char* name : { "skew", "noise", "s1", "s2", "s3", "s4", "s5", "front", "stairs", "onset", "silence" })
+    for (const char* name : { "skew", "noise", "s1", "s2", "s3", "s4", "s5", "front", "stairs", "onset", "silence",
+                              "tones", "sine" })
         if (stim == name)
             return true;
 
