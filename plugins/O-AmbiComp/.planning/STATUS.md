@@ -1,13 +1,13 @@
 ---
 plugin: O-AmbiComp
 stage: 1
-phase: research
-status: stage_1_research_complete
+phase: plan
+status: stage_1_plan_complete
 last_updated: 2026-12-08
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_plan_1_foundation
+next_action: plugin_execute_1_foundation
 next_stage: 1
 ready_for_implementation: true
 contract_checksums:
@@ -52,13 +52,13 @@ Progress: [##..................] 10%
 |-------|--------|------|---------|
 | discuss | ✓ | 2026-12-08 | |
 | research | ✓ | 2026-12-08 | |
-| plan | → | | |
-| execute | | | |
+| plan | ✓ | 2026-12-08 | |
+| execute | → | | |
 | verify | | | |
 
 ## Next Steps
 
-1. `/plugin-plan O-AmbiComp` — Stage 1 plan (adopt or reject deviations D1–D5 in stages/1-foundation/RESEARCH.md)
+1. `/plugin-execute O-AmbiComp 1-foundation` — 13 tasks, two commits (A: `ambi-core` v1.0.0; B: plugin shell 0.1.0). Deviations D1–D5 adopted in PLAN.md (P1–P5). Host checks 2–6 are human gates after execute
 2. The three user decisions are closed (2026-12-08): module category `spatial`; latency fixed at the maximum lookahead (FUNC-03 reworded); limiter detector = per-order norm. Stage 1 parameter contract = ARCHITECTURE.md → Parameter Mapping
 3. UI mockup (`/start O-AmbiComp` → option 3) before Stage 3; it produces the final `parameter-spec.md`
 
@@ -88,6 +88,7 @@ Progress: [##..................] 10%
 - plugins/O-AmbiComp/.planning/stages/0-ideation/CONTEXT.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/CONTEXT.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/RESEARCH.md
+- plugins/O-AmbiComp/.planning/stages/1-foundation/PLAN.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
@@ -102,3 +103,4 @@ Progress: [##..................] 10%
 - plugins/O-AmbiComp/.planning/stages/0-ideation/CONTEXT.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/CONTEXT.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/RESEARCH.md
+- plugins/O-AmbiComp/.planning/stages/1-foundation/PLAN.md
