@@ -7,6 +7,32 @@ All notable changes to O-AnalogSaturation will be documented in this file.
 **New look for the two dials.** Looks only: no parameter, DSP or state change,
 and drag, wheel, keyboard and double-click value entry behave as before.
 
+### Also in this download (since the v1.8.0 release)
+
+This is the first published build since v1.8.0, so it also ships v1.8.1 to
+v2.0.0. The full entries are in `CHANGELOG.md`.
+
+- **v2.0.0: the four models are now solved circuits.** Complete Jiles-Atherton
+  hysteresis (MAGNETIC), a Koren 12AX7 stage (TUBE), a flux-domain core
+  (TRANSFORMER) and a Shockley diode clipper (DIODE). **Every model sounds
+  different from v1.9.0** and there is no legacy switch; sessions load with
+  the settings they had.
+- **v2.0.0: ULTRA quality tier (8x oversampling).** QUALITY now has four
+  choices. Saved state and presets keep their tier, but a QUALITY automation
+  lane lands on a different tier (the old HIGH is now ULTRA): redraw QUALITY
+  lanes after updating.
+- **v2.0.0: costs more CPU.** At HIGH, 1.5x to 4.3x the v1.9.0 cost per frame
+  depending on model and settings; ULTRA is about twice HIGH.
+- **v1.9.0: DRIVE dial**, 0 to +36 dB into the selected model, wet path only.
+- **v1.9.0: fixes.** TUBE no longer leaves DC in the output and MAGNETIC no
+  longer holds DC on silence (wet-path 5 Hz DC blocker); AUTOGAIN no longer
+  moves the stereo image (one gain for all channels).
+- **v1.8.3 (Windows):** the WebView2 data folder moved to `%APPDATA%`, and a
+  notice with a download link appears when WebView2 cannot start.
+- **v1.8.1, v1.8.2:** double-click a dial to type a value; Alt/Option-click
+  resets it (this was double-click). Clicking another dial applies a typed
+  value.
+
 ### Changed
 
 - **Fluted wheat dials.** INTENSITY and DRIVE keep the wheat colour but lose
