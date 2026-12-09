@@ -6,6 +6,16 @@ All notable changes to O-AnalogSaturation will be documented in this file.
 
 **Larger bottom row.** Looks only: no parameter, DSP or state change.
 
+### Also in this download (since the v2.0.1 release)
+
+v2.0.2 was not published on its own, so this build also ships it. The full
+entry is in `CHANGELOG.md`.
+
+- **v2.0.2: new look for the two VU meters.** Each meter is a fan-shaped cream
+  window under a leaf outline, with the dials' dot scale (rust above 0 dB), a
+  single dark-leaf hairline needle and a dial-cap hub. The meters read the
+  same levels with the same ballistics.
+
 ### Changed
 
 - **DRIVE dial is 50 px (was 34 px)**, with a larger dot scale and index line.
