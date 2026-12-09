@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.16.6] - 2026-12-09
+
+**New look for the VU meter and the Sound and Tuning knobs.** Looks only: no
+parameter, DSP or state change. The meter reads the same levels over the same
+-60 to +3 dB range with the same ballistics; only its face is new. Drag,
+double-click value entry, Alt/Option-click reset and hover help behave as
+before.
+
+### Changed
+
+- **Fan-window meter.** The round green plate is gone. The meter is a
+  fan-shaped cream window on the paper under a green outline, in the same
+  80 px slot, with a dot scale from -60 to +3 dB (numerals 60, 20 and 0) and
+  a rust dot at +3. The needle is one dark-green hairline and no longer shifts
+  from green to red; the hub is a miniature of the knob cap.
+- **Fluted knobs.** Each knob has a fluted rim in Marimba's ring colour, a
+  smooth cap and an ink index line. The knob body and its lighting stay put;
+  only the index line turns. A 7-dot scale around each knob prints its travel,
+  larger at both ends and the centre.
+- **The eight smaller knobs are 48 px (was 55 px)** at the same centres, so
+  their dot scales clear the readouts above them: MALLET, MATERIAL, RESONANCE,
+  STRIKE, OVERTONE DAMPING, TONE, VELOCITY and A4 REF. OUTPUT stays 60 px.
+  Captions and readouts do not move.
+- The EFFECTS tab is unchanged.
+
+### Testing
+
+- check-ui-labels (en, fr, zh-Hans) and check-i18n --strict-v2 pass. Page
+  rendered at 600 x 400 and checked by eye on the SOUND and TUNING tabs: no
+  dot touches a caption, readout or neighbouring control in any language.
+  With the level forced to 0, -20 and -60 dB the needle sits on its dot
+  (within 0.002 deg), and -100 dB rests it on the -60 dot. The EFFECTS tab
+  renders byte-identical to 1.16.5 in all three languages.
+
 ## [1.16.5] - 2026-11-25
 
 Real-time safety, compressor. No parameter, preset or state change; the compressor's output is bit-identical to 1.16.4.

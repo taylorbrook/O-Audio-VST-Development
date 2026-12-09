@@ -42,7 +42,7 @@
             --bg-paper: #F5E6D3;          /* fallback under paper1.jpg; popover, active tab */
             --bg-paper-mid: #EBD9C7;      /* interval list, the base the sage fills are composited over */
             --bg-accent: #D4C4B0;         /* gear button rest */
-            --bg-cream: #FFF8DC;          /* knob hub, white-key hover */
+            --bg-cream: #FFF8DC;          /* knob cap highlight, white-key hover */
             --bg-linen: #FAF0E6;          /* keyboard */
             --bg-white: #FFFFFF;          /* focused interval input */
             --chip-paper: rgba(245, 230, 211, 0.7);   /* backing where even --ink fails on the stain */
@@ -56,11 +56,12 @@
             --knob-ring: #C9A27B;
             --knob-wheat: #F5DEB3;
             --knob-tan: #E8D5B7;
+            --knob-shade: #D8C5A7;        /* knob cap edge, VU hub edge */
 
             --green-mid: #6B8E4E;         /* strokes, focus borders, MTS connected */
             --green-olive: #6B8E23;       /* focus outlines */
-            --green-dark: #3C5C1A;        /* button borders, VU needle */
-            --green-darkest: #2C3E10;     /* active borders; tonic arrows (7.50 on --fill-tonic) */
+            --green-dark: #3C5C1A;        /* button borders, VU outline */
+            --green-darkest: #2C3E10;     /* active borders; tonic arrows (7.50 on --fill-tonic); VU needle */
             --text-sage-mid: #4E6839;     /* sage text on --bg-paper-mid (4.54) */
             --tooltip-title: #A8C08A;     /* on the tooltip ground (6.45) */
 
@@ -78,6 +79,8 @@
             --key-hover-black: #5A3A3A;
             --key-mapped-hover-black: #5A8B3A;
             --key-playing: #8BC34A;
+
+            --rust: #A23B22;              /* VU scale above 0 dB */
 
             /* EB Garamond first (bundled, so every host resolves one face);
                Georgia before Times; the CJK tail BEFORE the trailing generic. */
@@ -395,71 +398,98 @@
             gap: 6px;
         }
 
+        /* v1.16.6: fluted knob (port of O-AnalogSaturation 2.0.1). The body,
+           its smooth cap (::before) and their lighting do NOT rotate; only
+           .knob-indicator turns (app.js updateKnobIndicator sets its
+           transform). 30 flutes, Marimba's own ring colour as the dark flute. */
         .knob {
             width: 60px;
             height: 60px;
             border-radius: 50%;
-            border: 2px solid var(--brown-border);
+            border: 1.5px solid var(--brown-border);
             position: relative;
             cursor: pointer;
-            background:
-                radial-gradient(circle, transparent 88%, var(--knob-ring) 88%, var(--knob-ring) 92%, var(--brown-border) 92%, var(--brown-border) 94%, transparent 94%),
-                conic-gradient(from 0deg,
-                    var(--knob-wheat) 0deg, var(--knob-wheat) 17deg, var(--brown-border) 17deg, var(--brown-border) 19deg,
-                    var(--knob-tan) 19deg, var(--knob-tan) 35deg, var(--brown-border) 35deg, var(--brown-border) 37deg,
-                    var(--knob-wheat) 37deg, var(--knob-wheat) 53deg, var(--brown-border) 53deg, var(--brown-border) 55deg,
-                    var(--knob-tan) 55deg, var(--knob-tan) 71deg, var(--brown-border) 71deg, var(--brown-border) 73deg,
-                    var(--knob-wheat) 73deg, var(--knob-wheat) 89deg, var(--brown-border) 89deg, var(--brown-border) 91deg,
-                    var(--knob-tan) 91deg, var(--knob-tan) 107deg, var(--brown-border) 107deg, var(--brown-border) 109deg,
-                    var(--knob-wheat) 109deg, var(--knob-wheat) 125deg, var(--brown-border) 125deg, var(--brown-border) 127deg,
-                    var(--knob-tan) 127deg, var(--knob-tan) 143deg, var(--brown-border) 143deg, var(--brown-border) 145deg,
-                    var(--knob-wheat) 145deg, var(--knob-wheat) 161deg, var(--brown-border) 161deg, var(--brown-border) 163deg,
-                    var(--knob-tan) 163deg, var(--knob-tan) 179deg, var(--brown-border) 179deg, var(--brown-border) 181deg,
-                    var(--knob-wheat) 181deg, var(--knob-wheat) 197deg, var(--brown-border) 197deg, var(--brown-border) 199deg,
-                    var(--knob-tan) 199deg, var(--knob-tan) 215deg, var(--brown-border) 215deg, var(--brown-border) 217deg,
-                    var(--knob-wheat) 217deg, var(--knob-wheat) 233deg, var(--brown-border) 233deg, var(--brown-border) 235deg,
-                    var(--knob-tan) 235deg, var(--knob-tan) 251deg, var(--brown-border) 251deg, var(--brown-border) 253deg,
-                    var(--knob-wheat) 253deg, var(--knob-wheat) 269deg, var(--brown-border) 269deg, var(--brown-border) 271deg,
-                    var(--knob-tan) 271deg, var(--knob-tan) 287deg, var(--brown-border) 287deg, var(--brown-border) 289deg,
-                    var(--knob-wheat) 289deg, var(--knob-wheat) 305deg, var(--brown-border) 305deg, var(--brown-border) 307deg,
-                    var(--knob-tan) 307deg, var(--knob-tan) 323deg, var(--brown-border) 323deg, var(--brown-border) 325deg,
-                    var(--knob-wheat) 325deg, var(--knob-wheat) 341deg, var(--brown-border) 341deg, var(--brown-border) 343deg,
-                    var(--knob-tan) 343deg, var(--knob-tan) 359deg, var(--brown-border) 359deg, var(--brown-border) 360deg
-                ),
-                radial-gradient(circle, var(--bg-cream) 0%, var(--bg-cream) 20%, transparent 20%);
+            background: repeating-conic-gradient(var(--knob-tan) 0deg 6deg, var(--knob-ring) 6deg 12deg);
             box-shadow:
-                inset 1px 1px 3px rgba(0,0,0,0.3),
-                inset -1px -1px 2px rgba(255,248,220,0.5),
-                2px 2px 6px rgba(0,0,0,0.25);
+                0 3px 5px rgba(0,0,0,0.35),
+                inset 0 0 2px rgba(0,0,0,0.3);
         }
 
+        /* Smooth cap inside the fluted rim */
+        .knob::before {
+            content: "";
+            position: absolute;
+            inset: 5.5px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 38% 32%, var(--bg-cream), var(--knob-wheat) 45%, var(--knob-shade) 100%);
+            border: 1px solid rgba(139,115,85,0.7);
+            box-shadow:
+                0 1px 2px rgba(0,0,0,0.3),
+                inset 0 1px 1px rgba(255,255,255,0.5);
+            pointer-events: none;
+        }
+
+        /* v1.16.6 (D-05): the eight smaller knobs draw at 48 px (was 55) about
+           the same centre, so their dot scales clear the readouts above. The
+           3.5 px margin keeps the 55 px flex footprint: captions, readouts,
+           column widths and every fr / zh pin stay where they were. 24 flutes:
+           at 48 px a 6 deg flute is ~1.3 px wide. */
         .knob.small {
-            width: 55px;
-            height: 55px;
+            width: 48px;
+            height: 48px;
+            margin: 3.5px;
+            background: repeating-conic-gradient(var(--knob-tan) 0deg 7.5deg, var(--knob-ring) 7.5deg 15deg);
         }
+        .knob.small::before { inset: 4.5px; }
 
-        /* Fixed knob indicator positioning for rotation */
+        /* The rotating layer: full size, turned about the knob centre. Its
+           ::before is the ink index line on the cap. */
         .knob-indicator {
             position: absolute;
-            width: 6px;
-            height: 6px;
-            background: var(--brown-text);
-            border-radius: 50%;
-            /* Position at top center, with rotation point at knob center */
-            top: 5px;
-            left: 50%;
-            margin-left: -3px; /* Center the 6px dot */
-            /* Transform origin is relative to the indicator - point to knob center */
-            transform-origin: 3px 25px; /* center of dot, distance to knob center */
+            inset: 0;
+            transform-origin: 50% 50%;
             transform: rotate(-135deg); /* Default position */
+            pointer-events: none;
         }
-
-        .knob.small .knob-indicator {
-            transform-origin: 3px 22px; /* Slightly smaller for 55px knob */
+        .knob-indicator::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 8px;
+            width: 2.5px;
+            margin-left: -1.25px;
+            height: 13px;
+            background: var(--brown-text);
+            border-radius: 1.25px;
+        }
+        .knob.small .knob-indicator::before {
+            top: 7px;
+            height: 10px;
         }
 
         .knob:hover {
             transform: scale(1.02);
+        }
+
+        /* Dot scale around each knob (v1.16.6): 270 deg, 7 dots, larger at
+           0 / 50 / 100 %. Absolutely positioned first child of .knob-container
+           (not a flex item), centred on the knob: small 3.5 + 24 = 27.5 =
+           -4.5 + 32; large 30 = -9 + 39. */
+        .knob-scale {
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            left: calc(50% - 32px);
+            top: -4.5px;
+            overflow: visible;
+            pointer-events: none;
+        }
+        .knob-scale circle { fill: var(--brown-text); }
+        .knob-scale--large {
+            width: 78px;
+            height: 78px;
+            left: calc(50% - 39px);
+            top: -9px;
         }
 
         /* v1.13.0 — FRENCH GEOMETRY PINS.
@@ -654,56 +684,81 @@
             letter-spacing: 0.5px;
         }
 
-        /* VU Meter */
+        /* VU Meter. v1.16.6: fan window (port of O-AnalogSaturation 2.0.2).
+           No plate: a cream fan window on the paper under a --green-dark
+           outline, a dot scale, --rust above 0 dB, one --green-darkest
+           hairline needle and a dial-cap hub. Face redrawn for this meter's
+           own linear -60..+3 dB law (app.js mapDBToAngle); viewBox 0 0 90 90
+           drawn in the same 80 px slot. Stays hoverable: the tip row
+           ['#vu-needle', 'level-meter', '.vu-meter'] in js/i18n.js. */
         .vu-meter {
             width: 80px;
             height: 80px;
-            background: rgba(139, 168, 112, 0.2);
-            border: 2px solid var(--green-dark);
-            border-radius: 50%;
             position: relative;
-            overflow: hidden;
         }
 
-        .vu-meter-scale {
-            position: absolute;
-            width: 100%;
-            height: 50%;
-            top: 5%;
+        .vu-fan {
+            display: block;
+            width: 80px;
+            height: 80px;
+            overflow: visible;
         }
 
-        .vu-meter-needle {
-            position: absolute;
-            width: 2px;
-            height: 32px;
-            background: var(--green-dark);
-            bottom: 50%;
-            left: 50%;
-            transform-origin: bottom center;
-            transform: translateX(-50%) rotate(-30deg);
-            border-radius: 1px;
+        .vu-dots circle { fill: var(--brown-text); }
+        .vu-dots circle.over { fill: var(--rust); }
+
+        /* 10.125 viewBox units = exactly 9 px at 80/90, the page's 9 px floor. */
+        .vu-nums text {
+            font-family: var(--font-serif);
+            font-size: 10.125px;
+            text-anchor: middle;
+            fill: var(--brown-text);
+        }
+        .vu-nums text.zero { font-weight: bold; }
+
+        /* The needle <g> is rotated by animateVUMeter() through a CSS transform
+           about the pivot (45, 70), so the 0.15 s ease-out transition is kept.
+           Rest = -37 deg, on the -60 dB dot. One colour: the scale says "over". */
+        .vu-needle {
+            transform-box: view-box;
+            transform-origin: 45px 70px;
+            transform: rotate(-37deg);
             transition: transform 0.15s ease-out;
         }
 
-        .vu-meter-pivot {
-            position: absolute;
-            width: 10px;
-            height: 10px;
-            background: var(--brown-text);
-            border-radius: 50%;
-            bottom: calc(50% - 5px);
-            left: calc(50% - 5px);
+        .vu-needle line {
+            stroke: var(--green-darkest);
+            stroke-width: 1.3;
+            stroke-linecap: round;
+            vector-effect: non-scaling-stroke;
+        }
+
+        .vu-rim {
+            fill: none;
+            stroke: var(--green-dark);
+            stroke-width: 1.5;
+            stroke-linejoin: round;
+            vector-effect: non-scaling-stroke;
+        }
+
+        .vu-hub {
+            stroke: var(--brown-border);
+            stroke-width: 1;
+            vector-effect: non-scaling-stroke;
         }
 
         .vu-meter-label {
             position: absolute;
-            bottom: 10px;
+            bottom: 0;
             width: 100%;
             text-align: center;
             font-size: 9px;
+            font-weight: bold;
             color: var(--ink);
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 1.2px;
+            padding-left: 1.2px;   /* balances the trailing letter-space */
+            white-space: nowrap;
         }
 
         /* Output Section */
@@ -1492,6 +1547,7 @@
         <div id="main-tab" class="tab-content active">
             <!-- TOP LEFT: Sound Shaping Knobs (Row 1) -->
             <div class="knob-container knob-col-mallet" style="left: 40px; top: 15px;">
+                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
                 <div class="knob small" id="mallet-knob">
                     <div class="knob-indicator" id="mallet-indicator"></div>
                 </div>
@@ -1500,6 +1556,7 @@
             </div>
 
             <div class="knob-container knob-col-material" style="left: 120px; top: 15px;">
+                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
                 <div class="knob small" id="material-knob">
                     <div class="knob-indicator" id="material-indicator"></div>
                 </div>
@@ -1508,6 +1565,7 @@
             </div>
 
             <div class="knob-container knob-col-resonance" style="left: 200px; top: 15px;">
+                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
                 <div class="knob small" id="resonance-knob">
                     <div class="knob-indicator" id="resonance-indicator"></div>
                 </div>
@@ -1517,6 +1575,7 @@
 
             <!-- v1.6.0: Second Row - Timbre Refinement Knobs -->
             <div class="knob-container" style="left: 40px; top: 115px;">
+                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
                 <div class="knob small" id="strike-knob">
                     <div class="knob-indicator" id="strike-indicator"></div>
                 </div>
@@ -1525,6 +1584,7 @@
             </div>
 
             <div class="knob-container knob-col-damping" style="left: 120px; top: 115px;">
+                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
                 <div class="knob small" id="damping-knob">
                     <div class="knob-indicator" id="damping-indicator"></div>
                 </div>
@@ -1533,6 +1593,7 @@
             </div>
 
             <div class="knob-container" style="left: 200px; top: 115px;">
+                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
                 <div class="knob small" id="tone-knob">
                     <div class="knob-indicator" id="tone-indicator"></div>
                 </div>
@@ -1553,6 +1614,7 @@
             <!-- BOTTOM LEFT: Velocity Section -->
             <div class="velocity-section">
                 <div class="knob-container knob-col-velocity" style="position: relative;">
+                    <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
                     <div class="knob small" id="velocity-knob">
                         <div class="knob-indicator" id="velocity-indicator"></div>
                     </div>
@@ -1579,6 +1641,7 @@
             <!-- BOTTOM RIGHT: Output Section -->
             <div class="output-section">
                 <div class="knob-container" style="position: relative;">
+                    <svg class="knob-scale knob-scale--large" viewBox="-39 -39 78 78" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg>
                     <div class="knob" id="output-knob">
                         <div class="knob-indicator" id="output-indicator"></div>
                     </div>
@@ -1587,26 +1650,13 @@
                 </div>
 
                 <div class="vu-meter">
-                    <!-- v1.15.0: the viewBox is the meter's CONTENT box (80 px less a
-                         2 px border each side = 76 x 38), so one user unit is one
-                         CSS pixel and font-size="9" renders at the 9 px floor. The
-                         arc is the v1.14.0 arc scaled by 76/70. Three numerals,
-                         not five: at 9 px, -40 and +3 collide with -60 / -20 and
-                         0. -20 and 0 sit on their arc angle,
-                         angle = -90 + ((dB + 60) / 63) * 180, 23 units in; -60
-                         is lifted above the needle's rest line (y = 34), where
-                         the silent needle and the pivot would otherwise cover it. -->
-                    <svg class="vu-meter-scale" viewBox="0 0 76 38">
-                        <path d="M 5.43 32.57 A 32.57 32.57 0 0 1 70.57 32.57" fill="none" style="stroke: var(--brown-border)" stroke-width="1.09"/>
-                        <!-- -60 dB at -90 deg -->
-                        <text x="15" y="28" font-size="9" style="fill: var(--ink)" text-anchor="middle">-60</text>
-                        <!-- -20 dB at +24.3 deg -->
-                        <text x="47.5" y="14.6" font-size="9" style="fill: var(--ink)" text-anchor="middle">-20</text>
-                        <!-- 0 dB at +81.4 deg -->
-                        <text x="60.7" y="32.1" font-size="9" style="fill: var(--ink)" text-anchor="middle">0</text>
-                    </svg>
-                    <div class="vu-meter-needle" id="vu-needle"></div>
-                    <div class="vu-meter-pivot"></div>
+                    <!-- v1.16.6: fan window (O-AnalogSaturation 2.0.2), viewBox 0 0 90 90
+                         drawn at 80 px. Face laid out on the linear -60..+3 dB law:
+                         angle(dB) = -37 + (dB + 60) * 74 / 63 about the pivot 45,70; dots
+                         on r 54, numerals on r 43.15. At 80 px one dB is under 1 px, so
+                         the face keeps three numerals (60, 20, 0) and drops the -7 / -3 dots;
+                         "60" sits right of the resting needle, which lies on the -60 dot. -->
+                    <svg class="vu-fan" viewBox="0 0 90 90" aria-hidden="true"><defs><radialGradient id="vuFace" gradientUnits="userSpaceOnUse" cx="45" cy="70" r="62"><stop offset="0.2" stop-color="#EADCBD"/><stop offset="0.75" stop-color="#F6ECD6"/><stop offset="1" stop-color="#DCCBA6"/></radialGradient><radialGradient id="vuHub" cx="0.38" cy="0.32" r="0.8"><stop offset="0" stop-color="#FFF8DC"/><stop offset="1" stop-color="#D8C5A7"/></radialGradient><clipPath id="vuClip"><path d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z"/></clipPath></defs><path d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z" fill="url(#vuFace)"/><g clip-path="url(#vuClip)"><g class="vu-dots"><circle data-db="-60" cx="12.50" cy="26.87" r="1.57"/><circle data-db="-50" cx="21.96" cy="21.16" r="0.68"/><circle data-db="-40" cx="32.39" cy="17.49" r="1.24"/><circle data-db="-30" cx="43.34" cy="16.03" r="0.68"/><circle data-db="-20" cx="54.36" cy="16.82" r="1.24"/><circle data-db="-15" cx="59.75" cy="18.05" r="0.68"/><circle data-db="-10" cx="64.99" cy="19.84" r="1.24"/><circle data-db="-5" cx="70.02" cy="22.15" r="0.68"/><circle data-db="0" cx="74.79" cy="24.96" r="1.57"/><circle data-db="3" cx="77.50" cy="26.87" r="0.79" class="over"/></g><g class="vu-nums"><text x="26.08" y="34.76">60</text><text x="52.48" y="31.05">20</text><text x="68.80" y="37.55" class="zero">0</text></g><g class="vu-needle" id="vu-needle"><line x1="45" y1="70" x2="45" y2="12"/></g></g><path class="vu-rim" d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z"/><circle class="vu-hub" cx="45" cy="70" r="6" fill="url(#vuHub)"/></svg>
                     <div class="vu-meter-label" data-i18n="label.level">Level</div>
                 </div>
             </div>
@@ -1654,6 +1704,7 @@
                 <!-- Reference Pitch -->
                 <div class="tuning-ref-section">
                     <div class="knob-container" style="position: relative; left: auto; top: auto;">
+                        <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
                         <div class="knob small" id="ref-pitch-knob">
                             <div class="knob-indicator" id="ref-pitch-indicator"></div>
                         </div>

@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.16.5
+- **Version:** 1.16.6
 - **Type:** Synth (Physical Model)
 - **Complexity:** 5.0 (VERY HIGH - maximum complexity)
 
@@ -153,6 +153,13 @@
   (9/9 PASS incl. negative controls).
 - **2026-11-25 (v1.16.5):** `compressor-unit` 1.4.1: `bind()` + `process(buffer)`, 1110 -> 0
   allocations over 180 moving blocks, bit-identical to 1.4.0. rt-gate 13/13.
+- **2026-12-09 (v1.16.6):** Looks only (quick 261209-mey). Fan-window VU meter (O-AnalogSaturation
+  2.0.2) in the 80 px slot, face redrawn for the existing linear -60..+3 dB law: sweep +/-37 deg
+  (was +/-90), snap 0.822 deg (same 1.1 % of the sweep), attack/decay/0.15 s transition kept;
+  needle on its dot at 0 / -20 / -60 dB within 0.002 deg. Fluted knobs (::before cap, full-size
+  rotating .knob-indicator, 7-dot .knob-scale SVGs); eight small knobs 48 px (was 55) with a
+  3.5 px margin so centres, captions and pins do not move; OUTPUT 60 px. EFFECTS tab (module
+  knobs) byte-identical in en/fr/zh-Hans renders.
 
 ## Known Issues
 

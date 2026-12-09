@@ -1416,18 +1416,24 @@ updateWaveform();
 
 // ===== VU METER ANIMATION =====
 // v1.2.5: Live VU meter driven by C++ backend events
-const vuNeedle = document.getElementById('vu-needle');
-let currentVUAngle = -90;
-let targetVUAngle = -90;
-
+// v1.16.6: fan-window face (port of O-AnalogSaturation 2.0.2). The fan spans
+// +/-46 deg, so the sweep is +/-37 deg (was +/-90). mapDBToAngle is unchanged:
+// every level sits at the same fraction of the sweep as before. The face's dots
+// in index.html are placed on this same law.
 const VU_ATTACK_SPEED = 0.5;   // Fast attack
 const VU_DECAY_SPEED = 0.08;   // Smooth decay
-const VU_MIN_ANGLE = -90;      // -60dB position (fully left)
-const VU_MAX_ANGLE = 90;       // +3dB position (fully right)
-const VU_SNAP_THRESHOLD = 2.0; // Snap to rest when within 2 degrees
+const VU_MIN_ANGLE = -37;      // -60dB position (rest, on the left-end dot)
+const VU_MAX_ANGLE = 37;       // +3dB position (pin, on the right-end rust dot)
+// Snap to rest when within the same 1.1 % of the sweep as the old 2.0 deg of
+// 180 (0.822 deg, about 0.7 dB).
+const VU_SNAP_THRESHOLD = 2.0 * (VU_MAX_ANGLE - VU_MIN_ANGLE) / 180;
+
+const vuNeedle = document.getElementById('vu-needle');   // the SVG needle <g>
+let currentVUAngle = VU_MIN_ANGLE;
+let targetVUAngle = VU_MIN_ANGLE;
 
 // Map dB to needle angle
-// Full sweep: -60dB at -90° to +3dB at +90°
+// Full sweep: -60dB at -37° to +3dB at +37°
 function mapDBToAngle(dbLevel) {
     const minDB = -60;
     const maxDB = 3;
@@ -1435,28 +1441,13 @@ function mapDBToAngle(dbLevel) {
     // Clamp to range
     const clampedDB = Math.max(minDB, Math.min(maxDB, dbLevel));
 
-    // Linear mapping: -60dB → -90°, +3dB → +90°
+    // Linear mapping: -60dB → -37°, +3dB → +37°
     const normalized = (clampedDB - minDB) / (maxDB - minDB);
     return VU_MIN_ANGLE + (normalized * (VU_MAX_ANGLE - VU_MIN_ANGLE));
 }
 
-// Update needle color: dark green (quiet) to bright red (loud)
-function updateNeedleColor(angle) {
-    // Normalize angle from -90..+90 to 0..1
-    const normalized = (angle - VU_MIN_ANGLE) / (VU_MAX_ANGLE - VU_MIN_ANGLE);
-
-    // Interpolate from dark green to bright red
-    // Dark green: rgb(34, 139, 34)
-    // Bright red: rgb(255, 50, 50)
-    const r = Math.round(34 + normalized * (255 - 34));
-    const g = Math.round(139 - normalized * (139 - 50));
-    const b = Math.round(34 + normalized * (50 - 34));
-
-    const color = `rgb(${r}, ${g}, ${b})`;
-    const colorDark = `rgb(${Math.round(r * 0.8)}, ${Math.round(g * 0.8)}, ${Math.round(b * 0.8)})`;
-
-    vuNeedle.style.background = `linear-gradient(180deg, ${color} 0%, ${colorDark} 100%)`;
-}
+// The needle is one colour (--green-darkest); the rust dot above 0 dB on the
+// face says "over".
 
 // Listen for output level from C++ via JUCE backend events
 if (window.__JUCE__ && window.__JUCE__.backend) {
@@ -1475,8 +1466,8 @@ function animateVUMeter() {
         currentVUAngle = VU_MIN_ANGLE;
     }
 
-    vuNeedle.style.transform = `translateX(-50%) rotate(${currentVUAngle}deg)`;
-    updateNeedleColor(currentVUAngle);
+    // The SVG needle group rotates about its CSS transform-origin (45, 70).
+    vuNeedle.style.transform = 'rotate(' + currentVUAngle.toFixed(2) + 'deg)';
 
     requestAnimationFrame(animateVUMeter);
 }
