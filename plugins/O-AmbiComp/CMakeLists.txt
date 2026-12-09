@@ -15,7 +15,7 @@ juce_add_plugin(O-AmbiComp
     PLUGIN_CODE OuAc
     FORMATS VST3 AU
     PRODUCT_NAME "O-AmbiComp${OUARICON_DEV_SUFFIX}"
-    VERSION 0.1.0
+    VERSION 0.2.0
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
@@ -33,6 +33,7 @@ target_sources(O-AmbiComp
     PRIVATE
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
+        Source/dsp/AmbiCompEngine.cpp
 )
 
 # Include paths

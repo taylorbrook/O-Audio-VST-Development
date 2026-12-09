@@ -35,6 +35,21 @@
 
 #include <algorithm>
 
+namespace
+{
+    // Rows of AmbiComp::kParams (ARCHITECTURE.md -> Parameter Mapping order).
+    enum ParamIndex : size_t
+    {
+        kThreshold = 0, kRatio, kAttackTime, kReleaseTime, kKnee, kOutputGain, kAutoGain, kMix,
+        kDetectorSource, kDetectorMode, kDetectorOrder, kScHpf, kScLpf, kScListen,
+        kLimiterEnabled, kCeiling, kLimiterRelease, kLookahead, kBypass,
+        kParamIndexCount
+    };
+
+    static_assert (kParamIndexCount == static_cast<size_t> (AmbiComp::kNumParams),
+                   "ParamIndex must list the 19 rows of AmbiComp::kParams in order");
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout AmbiCompProcessor::createParameterLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
@@ -102,33 +117,80 @@ void AmbiCompProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     const int lmax  = latencyForSampleRate (sampleRate);
 
     preparedChannels = juce::jlimit (0, ouaricon::ambi::kMaxChannels, q);
+    preparedOrder    = order;
     preparedMaxBlock = juce::jmax (1, samplesPerBlock);
 
-    // Always 64 rings: a host that hands a wider or narrower buffer than the
-    // negotiated bus is served without touching the allocation.
-    delay.prepare (ouaricon::ambi::kMaxChannels, lmax);
-    delay.setActiveChannels (preparedChannels);
+    // The engine owns the delay (always 64 rings: a host that hands a wider
+    // or narrower buffer than the negotiated bus is served without touching
+    // the allocation), every scratch buffer and every ramp. All allocation
+    // happens in this call. Its ramps and envelope are placed from the
+    // parameters of the first block.
+    engine.prepare (sampleRate, preparedMaxBlock, order);
+    engine.setActiveChannels (preparedChannels);
 
     // JUCE 8: getLatencySamples() is non-virtual, so the latency is reported
     // here. It depends on the sample rate only, never on a parameter.
-    setLatencySamples (lmax);
+    jassert (engine.latency() == lmax);
+    juce::ignoreUnused (lmax);
+    setLatencySamples (engine.latency());
 
     currentOrder.store (order, std::memory_order_relaxed);
     currentNumChannels.store (q, std::memory_order_relaxed);
-    currentLatency.store (lmax, std::memory_order_relaxed);
+    currentLatency.store (engine.latency(), std::memory_order_relaxed);
     currentSampleRate.store (sampleRate, std::memory_order_relaxed);
+
+    meterLevelInDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
+    meterLevelOutDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
+    meterCompGrDb.store (0.0f, std::memory_order_relaxed);
+    meterLimGrDb.store (0.0f, std::memory_order_relaxed);
 
     pingClock = 0;
     resetPing();
-
-   #if OAMBICOMP_TEST_FAULTS
-    faultHold = 0.0f;
-   #endif
 }
 
 void AmbiCompProcessor::releaseResources()
 {
-    delay.reset();
+    engine.reset();
+}
+
+AmbiComp::Params AmbiCompProcessor::snapshotParams() const noexcept
+{
+    const auto raw = [this] (ParamIndex i) noexcept
+    {
+        return rawParams[i]->load (std::memory_order_relaxed);
+    };
+
+    AmbiComp::Params p;
+
+    p.thresholdDb      = raw (kThreshold);
+    p.ratio            = raw (kRatio);
+    p.attackMs         = raw (kAttackTime);
+    p.releaseMs        = raw (kReleaseTime);
+    p.kneeDb           = raw (kKnee);
+
+    // Snap to the parameter's own 0.1 dB grid: after a state load the default
+    // sits a few 1e-7 dB off zero, and 10^(5e-7 / 20) is not 1.0f. The engine
+    // makes the makeup factor exactly 1 only for exactly 0 dB.
+    p.outputGainDb     = std::round (raw (kOutputGain) * 10.0f) / 10.0f;
+
+    p.autoGain         = raw (kAutoGain) >= 0.5f;
+
+    // percent / 100.0f, not * 0.01f: exact at 0 and at 100.
+    p.mix              = raw (kMix) / 100.0f;
+
+    p.detectorSource   = static_cast<int> (std::round (raw (kDetectorSource)));
+    p.detectorMode     = static_cast<int> (std::round (raw (kDetectorMode)));
+    p.detectorOrder    = static_cast<int> (std::round (raw (kDetectorOrder)));
+    p.scHpfHz          = raw (kScHpf);
+    p.scLpfHz          = raw (kScLpf);
+    p.scListen         = raw (kScListen) >= 0.5f;
+    p.limiterEnabled   = raw (kLimiterEnabled) >= 0.5f;
+    p.ceilingDb        = raw (kCeiling);
+    p.limiterReleaseMs = raw (kLimiterRelease);
+    p.lookaheadMs      = raw (kLookahead);
+    p.bypass           = raw (kBypass) >= 0.5f;
+
+    return p;
 }
 
 void AmbiCompProcessor::capturePing (const juce::AudioBuffer<float>& buffer, int numChannels) noexcept
@@ -158,7 +220,7 @@ void AmbiCompProcessor::capturePing (const juce::AudioBuffer<float>& buffer, int
     pingClock += n;
 }
 
-void AmbiCompProcessor::runDelay (juce::AudioBuffer<float>& buffer) noexcept
+void AmbiCompProcessor::runEngine (juce::AudioBuffer<float>& buffer, bool forceBypass) noexcept
 {
     const int numSamples  = buffer.getNumSamples();
     const int numChannels = buffer.getNumChannels();
@@ -172,11 +234,24 @@ void AmbiCompProcessor::runDelay (juce::AudioBuffer<float>& buffer) noexcept
 
     capturePing (buffer, active);
 
+    // One snapshot per host block: every slice below sees the same targets.
+    AmbiComp::Params params = snapshotParams();
+
+    if (forceBypass)
+        params.bypass = true;
+
+    // The detector runs only on the bus that was prepared. Any other width,
+    // or a count that is not ambisonic, is delayed with unity gain: no
+    // detector, no out-of-range read.
+    const bool fullWidth = preparedOrder >= 1 && numChannels == preparedChannels;
+
     float* const* const channelData = buffer.getArrayOfWritePointers();
     float* chunk[ouaricon::ambi::kMaxChannels];
 
+    engine.resetMeters();
+
     // Oversized host blocks are sliced to the prepared maximum, so every
-    // stage that owns maxBlock-sized scratch (Stage 2) sees legal sizes.
+    // maxBlock-sized scratch buffer of the engine sees a legal size.
     for (int pos = 0; pos < numSamples; pos += preparedMaxBlock)
     {
         const int n = juce::jmin (preparedMaxBlock, numSamples - pos);
@@ -184,34 +259,29 @@ void AmbiCompProcessor::runDelay (juce::AudioBuffer<float>& buffer) noexcept
         for (int c = 0; c < active; ++c)
             chunk[c] = channelData[c] + pos;
 
-        delay.process (chunk, chunk, active, n);
-
-       #if OAMBICOMP_TEST_FAULTS
-        if (testFault == 2 && active >= 4)
-        {
-            std::swap_ranges (chunk[1], chunk[1] + n, chunk[3]);
-        }
-        else if (testFault == 4 && active >= 6)
-        {
-            float* const x = chunk[5];
-
-            for (int i = 0; i < n; ++i)
-                std::swap (x[i], faultHold);
-        }
-       #endif
+        if (fullWidth)
+            engine.process (chunk, chunk, active, n, params);
+        else
+            engine.processDelayOnly (chunk, chunk, active, n);
     }
 
     for (int c = active; c < numChannels; ++c)
         buffer.clear (c, 0, numSamples);
+
+    const auto meters = engine.getMeters();
+
+    meterLevelInDb.store (meters.levelInDb, std::memory_order_relaxed);
+    meterLevelOutDb.store (meters.levelOutDb, std::memory_order_relaxed);
+    meterCompGrDb.store (meters.compGrDb, std::memory_order_relaxed);
+    meterLimGrDb.store (meters.limGrDb, std::memory_order_relaxed);
 }
 
 void AmbiCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
-    // Stage 1: unity gain. `bypass` is already equivalent to this path, so it
-    // is not read here; Stage 2 ramps it inside the engine.
-    runDelay (buffer);
+    // `bypass` is read in the snapshot and ramped inside the engine.
+    runEngine (buffer, false);
 }
 
 void AmbiCompProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -219,8 +289,9 @@ void AmbiCompProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, 
     juce::ScopedNoDenormals noDenormals;
 
     // JUCE's base implementation does not delay, which would break the host's
-    // latency compensation the moment the plugin is bypassed. Same delay line.
-    runDelay (buffer);
+    // latency compensation the moment the plugin is bypassed. Same engine,
+    // same delay line, with the bypass ramp forced to 0.
+    runEngine (buffer, true);
 }
 
 //==============================================================================

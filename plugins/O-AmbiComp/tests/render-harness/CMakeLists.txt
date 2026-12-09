@@ -20,6 +20,10 @@ target_sources(O-AmbiComp-render-test PRIVATE
     # PluginProcessor.cpp sits inside a #if JUCE_WEB_BROWSER guard so this
     # target keeps compiling when Stage 3 adds the WebView editor.
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Source/PluginProcessor.cpp
+
+    # The headless engine (Stage 2). Compiled here WITH OAMBICOMP_TEST_FAULTS,
+    # so the faults and the gain tap exist in this binary only.
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Source/dsp/AmbiCompEngine.cpp
 )
 
 target_include_directories(O-AmbiComp-render-test PRIVATE
@@ -75,8 +79,8 @@ target_compile_definitions(O-AmbiComp-render-test PRIVATE
     JucePlugin_Build_Standalone=1
     OUARICON_RENDER_HARNESS=1
 
-    # Negative controls F2 / F4. Defined for THIS target only: T11 step 4
-    # checks that the macro appears on no plugin target.
+    # Negative controls F1-F5 and the gain tap. Defined for THIS target only:
+    # the build check asserts that the macro appears on no plugin target.
     OAMBICOMP_TEST_FAULTS=1
 
     # Minimal JucePlugin_* macros the processor references at compile time

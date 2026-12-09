@@ -20,178 +20,71 @@
 /*
   ==============================================================================
 
-    O-AmbiComp - render harness (Stage 1)
+    O-AmbiComp - render harness: CLI, child dispatch and the Stage 1 rows
     Ouaricon Audio
     Developer: Taylor Brook
 
     Rows (each prints the measured value and PASS / FAIL; the exit code is the
     number of failures):
 
-      P1      19 parameters, IDs in table order
-      P2      type split 12 / 3 / 4, every range, default and choice string
-      P3      getBypassParameter() is `bypass`; version hints all 1
-      P4      state round trip, uiLanguage, order is not state
-      L1      latency at 44.1 / 48 / 88.2 / 96 / 192 kHz
-      G-BUS   isBusesLayoutSupported on the real processor
-      G-SKEW  impulse on each channel in turn: the same integer delay on all
-      G-NULL  output == input delayed by Lmax, compared as BIT PATTERNS
-      M1      buffer narrower / wider than the prepared bus
+      Stage 1 (85 rows, this file)
+        P1      19 parameters, IDs in table order
+        P2      type split 12 / 3 / 4, every range, default and choice string
+        P3      getBypassParameter() is `bypass`; version hints all 1
+        P4      state round trip, uiLanguage, order is not state
+        L1      latency at 44.1 / 48 / 88.2 / 96 / 192 kHz
+        G-BUS   isBusesLayoutSupported on the real processor
+        G-SKEW  impulse on each channel in turn: the same integer delay on all
+        G-NULL  output == input delayed by Lmax, compared as BIT PATTERNS
+        M1      buffer narrower / wider than the prepared bus
+
+      Stage 2, Phase 2.1 (gates_21.h)
+        G-NULL, G-SKEW, G-BLK (processor tier); G-ROT, G-DIR, G-PROF, G-CAL,
+        G-GAIN, G-FLOOR, M-METER (engine tier)
 
     THE EXPECTATIONS OF P1 AND P2 ARE A LITERAL LIST, transcribed below from
     .planning/research/ARCHITECTURE.md -> Parameter Mapping. They are NOT
     derived from Source/AmbiCompParamIds.h: a harness that read the plugin's
     own table would agree with any mistake in it.
 
-    Renders (G-SKEW, G-NULL, M1) run in a CHILD PROCESS: this binary re-executes
-    itself with --render, the child writes its output to a file and the parent
-    does every comparison. A crash in a render is then one failed row, and
-    Stage 2 inherits the mechanism for bit-identity rows.
+    THE STAGE 1 ROWS ASSERT WHAT THEY ASSERTED AT 0.1.0. Two things moved
+    under them: the renders travel as a job file instead of positional
+    arguments, and the audio path now runs through the engine. Since the
+    engine compresses at the default settings, the G-NULL renders name their
+    setting: processBlock renders at P-neutral, both bypass entries at
+    P-heavy (bypass must null whatever the compressor is doing). G-SKEW and
+    M1 write no parameter, as before.
 
-    Negative controls:  --fault 2   swap output channels 1 and 3
-                        --fault 4   one extra sample of delay on channel 5
-    The fault is injected into the G-SKEW and G-NULL renders only (M1 renders
-    without it). Under a fault those two gates must FAIL, on exactly the
-    channels the fault touches, and are then reported "control FAILS as
-    required"; every other row must still pass. --fault 4 is a no-op at order 1
-    (4 channels), where both gates must still pass.
+    Renders run in a CHILD PROCESS: this binary re-executes itself with
+    --job <file>, the child runs every render of the job (each on a freshly
+    constructed and prepared processor or engine) and the parent does every
+    comparison. A crash in a render is then one failed row.
+
+    Negative controls:  --fault N, N = 1..5 (harness_common.h -> expectFor)
+        1  per-channel compressor          2  swap output channels 1 and 3
+        3  N3D scaling at the output       4  one extra sample on channel 5
+        5  detector without the (2n + 1) weights
+    A fault is injected only into the renders of the rows listed for it.
+    Those rows must FAIL for the stated reason and are then reported
+    "control FAILS as required"; rows documented as passing under a fault say
+    so; every other row must pass. The exit code is 0 when exactly the
+    expected rows fail.
 
     No file is written outside $TMPDIR. The processor constructs no preset
-    file (no factory presets at Stage 1), so no home redirection is needed.
+    file (no factory presets yet), so no home redirection is needed.
 
   ==============================================================================
 */
 
-#include <juce_audio_processors/juce_audio_processors.h>
-#include <juce_events/juce_events.h>
+#include "harness_common.h"
+#include "stimuli.h"
+#include "ref_models.h"
+#include "gates_21.h"
 
-#include <cmath>
-#include <cstdarg>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <set>
-#include <string>
-#include <vector>
-
-#include <unistd.h>
-
-#include "PluginProcessor.h"
-#include "AmbiTestKit.h"
-
-#if ! OAMBICOMP_TEST_FAULTS
- #error "The render harness must be built with OAMBICOMP_TEST_FAULTS=1"
-#endif
+using namespace oac;
 
 namespace
 {
-
-using ouaricon::ambi::testkit::SplitMix64;
-
-//==============================================================================
-// Fixed test conditions.
-constexpr double kFs            = 48000.0;
-constexpr int    kPreparedBlock = 512;       // 4096-sample calls exercise slicing
-constexpr int    kLmax48k       = 240;       // ceil (5 ms * 48000), literal
-
-constexpr int    kOrders[]      = { 1, 3, 5, 7 };
-
-enum BlockMode { kBlock32 = 0, kBlock512, kBlock4096, kBlockVariable, kNumBlockModes };
-const char* const kBlockNames[] = { "32", "512", "4096", "var" };
-
-enum NullMode { kProcess = 0, kProcessBypassOn, kProcessBlockBypassed, kNumNullModes };
-const char* const kNullModeNames[] = { "processBlock", "processBlock+bypass", "processBlockBypassed" };
-
-constexpr int   kSkewSpacing   = 1000;       // > Lmax + 1, not a multiple of any block size
-constexpr int   kSkewOffset    = 7;
-constexpr int   kSkewTail      = 2000;
-constexpr float kSkewAmplitude = 0.75f;
-
-constexpr int   kNullSamples   = 16384;
-constexpr int   kM1Samples     = 4096;
-
-constexpr std::uint64_t kSeed  = 0x0A3B1C0DE5EEDull;
-
-constexpr std::int32_t kMagic  = 0x4F416343;  // "OAcC"
-
-//==============================================================================
-int failures = 0;
-
-void row (const std::string& name, bool pass, const std::string& measured)
-{
-    std::printf ("  %-44s %s   %s\n", name.c_str(), pass ? "PASS" : "FAIL", measured.c_str());
-
-    if (! pass)
-        ++failures;
-}
-
-// A gate under a fault control. expectFail: the fault applies to this row.
-// statedReason: the failure is exactly the one the fault must produce.
-void gateRow (const std::string& name, bool pass, bool expectFail, bool statedReason, const std::string& measured)
-{
-    if (! expectFail)
-    {
-        row (name, pass, measured);
-        return;
-    }
-
-    if (! pass && statedReason)
-    {
-        std::printf ("  %-44s control FAILS as required   %s\n", name.c_str(), measured.c_str());
-        return;
-    }
-
-    std::printf ("  %-44s FAIL   %s   [%s]\n", name.c_str(), measured.c_str(),
-                 pass ? "control did NOT fail: the gate is blind to the fault"
-                      : "failed, but not for the stated reason");
-    ++failures;
-}
-
-std::string fmt (const char* format, ...)
-{
-    char buf[1024];
-    va_list args;
-    va_start (args, format);
-    std::vsnprintf (buf, sizeof (buf), format, args);
-    va_end (args);
-    return buf;
-}
-
-std::uint32_t bitsOf (float v) noexcept
-{
-    std::uint32_t u;
-    std::memcpy (&u, &v, sizeof (u));
-    return u;
-}
-
-float floatOf (std::uint32_t u) noexcept
-{
-    float v;
-    std::memcpy (&v, &u, sizeof (v));
-    return v;
-}
-
-bool isDenormalBits (std::uint32_t u) noexcept
-{
-    return (u & 0x7F800000u) == 0 && (u & 0x007FFFFFu) != 0;
-}
-
-std::string channelList (const std::set<int>& s)
-{
-    if (s.empty())
-        return "none";
-
-    std::string out;
-    int shown = 0;
-
-    for (int c : s)
-    {
-        if (shown++ == 8) { out += ",..."; break; }
-        out += (out.empty() ? "" : ",") + std::to_string (c);
-    }
-
-    return out;
-}
 
 //==============================================================================
 // THE CONTRACT, transcribed from ARCHITECTURE.md -> Parameter Mapping.
@@ -243,114 +136,19 @@ juce::String idOf (juce::AudioProcessorParameter* p)
 }
 
 //==============================================================================
-// Signals. Deterministic: the child renders them and the parent rebuilds them.
+// CHILD: every render of one job file.
+//
+// Audio stream, per render: int32 magic, latency, order readout, channels,
+// samples; then channel-major float32 (the Stage 1 record). Tap stream, per
+// render: int32 magic, count; float32 meters[4]; float32 gain tap.
 
-using Channels = std::vector<std::vector<float>>;
-
-int skewImpulsePos (int channel) noexcept   { return channel * kSkewSpacing + kSkewOffset; }
-int skewNumSamples (int q) noexcept         { return q * kSkewSpacing + kSkewTail; }
-
-Channels makeSkewInput (int q)
+struct RenderOutput
 {
-    Channels x (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (skewNumSamples (q)), 0.0f));
-
-    for (int c = 0; c < q; ++c)
-        x[static_cast<size_t> (c)][static_cast<size_t> (skewImpulsePos (c))] = kSkewAmplitude;
-
-    return x;
-}
-
-// Noise on every channel, with a denormal segment, a -0.0 segment and a +0.0
-// segment. The segment positions differ per channel so they never line up
-// with a block boundary on all channels at once.
-Channels makeNoiseInput (int q, int numSamples, std::uint64_t seed)
-{
-    Channels x (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (numSamples), 0.0f));
-    SplitMix64 rng (seed);
-
-    for (int c = 0; c < q; ++c)
-    {
-        auto& ch = x[static_cast<size_t> (c)];
-
-        for (auto& v : ch)
-            v = static_cast<float> (rng.uniform (-1.0, 1.0));
-
-        const int denStart  = numSamples / 8 + 13 * c;
-        const int negStart  = numSamples / 2 + 7 * c;
-        const int zeroStart = (numSamples * 3) / 4 + 5 * c;
-
-        for (int i = denStart; i < denStart + 300 && i < numSamples; ++i)
-        {
-            const auto r = rng.next();
-            std::uint32_t u = static_cast<std::uint32_t> (r) & 0x007FFFFFu;     // exponent 0
-
-            if (u == 0)
-                u = 1;
-
-            if ((r >> 40) & 1u)
-                u |= 0x80000000u;
-
-            ch[static_cast<size_t> (i)] = floatOf (u);
-        }
-
-        for (int i = negStart; i < negStart + 200 && i < numSamples; ++i)
-            ch[static_cast<size_t> (i)] = floatOf (0x80000000u);                // -0.0
-
-        for (int i = zeroStart; i < zeroStart + 100 && i < numSamples; ++i)
-            ch[static_cast<size_t> (i)] = 0.0f;
-    }
-
-    return x;
-}
-
-std::vector<int> makeBlockSizes (int mode, int numSamples, std::uint64_t seed)
-{
-    std::vector<int> sizes;
-    SplitMix64 rng (seed ^ 0xB10C5ull);
-    int left = numSamples;
-
-    while (left > 0)
-    {
-        int n = 32;
-
-        switch (mode)
-        {
-            case kBlock32:       n = 32;   break;
-            case kBlock512:      n = 512;  break;
-            case kBlock4096:     n = 4096; break;
-            default:             n = 1 + static_cast<int> (rng.next() % 768u); break;   // 1..768, above and below 512
-        }
-
-        n = std::min (n, left);
-        sizes.push_back (n);
-        left -= n;
-    }
-
-    return sizes;
-}
-
-std::uint64_t seedFor (int a, int b, int c) noexcept
-{
-    return kSeed + static_cast<std::uint64_t> (a) * 1000003ull
-                 + static_cast<std::uint64_t> (b) * 10007ull
-                 + static_cast<std::uint64_t> (c) * 101ull;
-}
-
-juce::AudioProcessor::BusesLayout layoutOf (const juce::AudioChannelSet& in, const juce::AudioChannelSet& out)
-{
-    juce::AudioProcessor::BusesLayout l;
-    l.inputBuses.add (in);
-    l.outputBuses.add (out);
-    return l;
-}
-
-//==============================================================================
-// CHILD: one render.
-//   --render skew <order> <blockMode> <fault> <file>
-//   --render null <order> <blockMode> <nullMode> <fault> <file>
-//   --render m1   <bufferChannels> <file>
-// File: int32 magic, latency, order readout, channels, samples; then
-// channel-major float32.
+    int latency = -1, order = -1;
+    Channels data;
+    std::vector<float> tap;
+    float meters[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+};
 
 void runBlocks (AmbiCompProcessor& p, Channels& data, const std::vector<int>& sizes, bool bypassedEntry)
 {
@@ -375,176 +173,208 @@ void runBlocks (AmbiCompProcessor& p, Channels& data, const std::vector<int>& si
     }
 }
 
-bool writeResult (const juce::File& file, const AmbiCompProcessor& p, const Channels& data)
+// A fresh processor on the bus of the spec, fault set, not yet prepared.
+std::unique_ptr<AmbiCompProcessor> makeProcessor (const RenderSpec& s)
 {
-    juce::FileOutputStream out (file);
+    auto p = std::make_unique<AmbiCompProcessor>();
+    const auto set = juce::AudioChannelSet::ambisonic (s.order);
 
-    if (! out.openedOk())
-        return false;
+    p->setTestFault (s.fault);
 
-    out.setPosition (0);
-    out.truncate();
+    if (! p->setBusesLayout (layoutOf (set, set)))
+        return nullptr;
 
-    const std::int32_t header[5] = { kMagic,
-                                     static_cast<std::int32_t> (p.getLatencySamples()),
-                                     static_cast<std::int32_t> (p.getCurrentOrder()),
-                                     static_cast<std::int32_t> (data.size()),
-                                     static_cast<std::int32_t> (data.empty() ? 0 : data[0].size()) };
-    out.write (header, sizeof (header));
-
-    for (const auto& ch : data)
-        out.write (ch.data(), ch.size() * sizeof (float));
-
-    out.flush();
-    return out.getStatus().wasOk();
+    return p;
 }
 
-int childRender (const juce::StringArray& args)
+int renderProcessorTier (const RenderSpec& s, RenderOutput& ro)
 {
-    const auto kind = args[0];
+    auto p = makeProcessor (s);
 
-    AmbiCompProcessor p;
-
-    if (kind == "m1")
-    {
-        const int channels = args[1].getIntValue();
-        const juce::File file (args[2]);
-
-        const auto set = juce::AudioChannelSet::ambisonic (3);
-
-        if (! p.setBusesLayout (layoutOf (set, set)))
-            return 10;
-
-        p.setRateAndBufferSizeDetails (kFs, kPreparedBlock);
-        p.prepareToPlay (kFs, kPreparedBlock);
-
-        auto data = makeNoiseInput (channels, kM1Samples, seedFor (99, channels, 0));
-        runBlocks (p, data, makeBlockSizes (kBlock512, kM1Samples, 0), false);
-
-        return writeResult (file, p, data) ? 0 : 11;
-    }
-
-    const bool isSkew   = (kind == "skew");
-    const int order     = args[1].getIntValue();
-    const int blockMode = args[2].getIntValue();
-    const int nullMode  = isSkew ? 0 : args[3].getIntValue();
-    const int fault     = args[isSkew ? 3 : 4].getIntValue();
-    const juce::File file (args[isSkew ? 4 : 5]);
-
-    const int q   = (order + 1) * (order + 1);
-    const auto set = juce::AudioChannelSet::ambisonic (order);
-
-    p.setTestFault (fault);
-
-    if (! p.setBusesLayout (layoutOf (set, set)))
+    if (p == nullptr)
         return 10;
 
-    p.setRateAndBufferSizeDetails (kFs, kPreparedBlock);
-    p.prepareToPlay (kFs, kPreparedBlock);
+    p->setRateAndBufferSizeDetails (s.rate, s.prepared);
+    p->prepareToPlay (s.rate, s.prepared);
 
-    if (! isSkew && nullMode == kProcessBypassOn)
-        p.parameters.getParameter ("bypass")->setValueNotifyingHost (1.0f);
+    // "asis" writes no parameter at all (the Stage 1 G-SKEW and M1 renders).
+    if (s.setting != "asis" && ! applyToProcessor (*p, paramsFor (s)))
+        return 14;
 
-    auto data = isSkew ? makeSkewInput (q)
-                       : makeNoiseInput (q, kNullSamples, seedFor (order, blockMode, nullMode));
+    if (s.roundTrip != 0)
+    {
+        // Save, then load into a FRESH instance and render that one.
+        juce::MemoryBlock state;
+        p->getStateInformation (state);
 
-    const int numSamples = static_cast<int> (data[0].size());
+        auto fresh = makeProcessor (s);
 
-    runBlocks (p, data, makeBlockSizes (blockMode, numSamples, seedFor (order, blockMode, 7)),
-               ! isSkew && nullMode == kProcessBlockBypassed);
+        if (fresh == nullptr)
+            return 10;
 
-    return writeResult (file, p, data) ? 0 : 11;
+        fresh->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+        fresh->setRateAndBufferSizeDetails (s.rate, s.prepared);
+        fresh->prepareToPlay (s.rate, s.prepared);
+
+        p = std::move (fresh);
+    }
+
+    if (s.entry == 1)
+        p->parameters.getParameter ("bypass")->setValueNotifyingHost (1.0f);
+
+    auto data = makeStimulus (s);
+    const int numSamples = data.empty() ? 0 : static_cast<int> (data[0].size());
+
+    if (s.taps != 0)
+    {
+        ro.tap.reserve (static_cast<size_t> (numSamples));
+        p->getEngineForTest().setGainTap (&ro.tap);
+    }
+
+    runBlocks (*p, data, makeBlockSizes (s.blockMode, numSamples, s.blockSeed), s.entry == 2);
+
+    p->getEngineForTest().setGainTap (nullptr);
+
+    ro.latency   = p->getLatencySamples();
+    ro.order     = p->getCurrentOrder();
+    ro.meters[0] = p->getMeterLevelInDb();
+    ro.meters[1] = p->getMeterLevelOutDb();
+    ro.meters[2] = p->getMeterCompGrDb();
+    ro.meters[3] = p->getMeterLimGrDb();
+    ro.data      = std::move (data);
+
+    return 0;
 }
 
-//==============================================================================
-// PARENT side of a render.
-
-struct RenderResult
+int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
 {
-    bool ok = false;
-    std::string error;
-    int latency = -1, order = -1;
-    Channels data;
-};
+    if (s.order < 1 || s.order > 7 || s.prepared < 1)
+        return 13;
 
-juce::File selfExe, tmpDir;
-int renderCounter = 0;
+    AmbiComp::Engine engine;
+    engine.setTestFault (s.fault);
+    engine.prepare (s.rate, s.prepared, s.order);
 
-RenderResult renderInChild (juce::StringArray args)
-{
-    RenderResult r;
+    const AmbiComp::Params params = toEngineParams (paramsFor (s));
 
-    const auto file = tmpDir.getChildFile ("render-" + juce::String (renderCounter++) + ".f32");
-    file.deleteFile();
+    auto data = makeStimulus (s);
+    const int q          = static_cast<int> (data.size());
+    const int numSamples = data.empty() ? 0 : static_cast<int> (data[0].size());
 
-    juce::StringArray cmd { selfExe.getFullPathName(), "--render" };
-    cmd.addArray (args);
-    cmd.add (file.getFullPathName());
+    if (q != engine.getNumChannels())
+        return 13;
 
-    juce::ChildProcess cp;
-
-    if (! cp.start (cmd, 0) || ! cp.waitForProcessToFinish (300000))
+    if (s.taps != 0)
     {
-        r.error = "child did not run or timed out";
-        return r;
+        ro.tap.reserve (static_cast<size_t> (numSamples));
+        engine.setGainTap (&ro.tap);
     }
 
-    const auto code = cp.getExitCode();
+    std::vector<float*> ptrs (static_cast<size_t> (q));
 
-    if (code != 0)
     {
-        r.error = "child exit " + std::to_string (code);
-        file.deleteFile();
-        return r;
+        // The plugin sets flush-to-zero around the engine; so does this tier.
+        juce::ScopedNoDenormals noDenormals;
+        int pos = 0;
+
+        for (int blockSize : makeBlockSizes (s.blockMode, numSamples, s.blockSeed))
+        {
+            // The adapter's slicing: the engine takes at most `prepared`.
+            for (int off = 0; off < blockSize; off += s.prepared)
+            {
+                const int n = std::min (s.prepared, blockSize - off);
+
+                for (int c = 0; c < q; ++c)
+                    ptrs[static_cast<size_t> (c)] = data[static_cast<size_t> (c)].data() + pos + off;
+
+                engine.process (ptrs.data(), ptrs.data(), q, n, params);
+            }
+
+            pos += blockSize;
+        }
     }
 
-    // ChildProcess::getExitCode() reports 0 for a signal death, so a crashed
-    // child shows up as a missing or short file.
-    juce::MemoryBlock mb;
-    const bool loaded = file.loadFileAsData (mb);
-    file.deleteFile();
+    engine.setGainTap (nullptr);
 
-    std::int32_t header[5] = {};
+    // Never reset in this tier: the maxima over the whole render.
+    const auto meters = engine.getMeters();
 
-    if (! loaded || mb.getSize() < sizeof (header))
-    {
-        r.error = "no output file (child crashed)";
-        return r;
-    }
+    ro.latency   = engine.latency();
+    ro.order     = engine.getOrder();
+    ro.meters[0] = meters.levelInDb;
+    ro.meters[1] = meters.levelOutDb;
+    ro.meters[2] = meters.compGrDb;
+    ro.meters[3] = meters.limGrDb;
+    ro.data      = std::move (data);
 
-    std::memcpy (header, mb.getData(), sizeof (header));
-
-    const auto q = static_cast<size_t> (header[3]);
-    const auto n = static_cast<size_t> (header[4]);
-
-    if (header[0] != kMagic || mb.getSize() != sizeof (header) + q * n * sizeof (float))
-    {
-        r.error = "short or malformed output file (child crashed)";
-        return r;
-    }
-
-    r.latency = header[1];
-    r.order   = header[2];
-    r.data.assign (q, std::vector<float> (n));
-
-    const auto* src = static_cast<const char*> (mb.getData()) + sizeof (header);
-
-    for (size_t c = 0; c < q; ++c)
-        std::memcpy (r.data[c].data(), src + c * n * sizeof (float), n * sizeof (float));
-
-    r.ok = true;
-    return r;
+    return 0;
 }
 
-// Channels the fault touches at this order; empty = the fault does not apply.
-std::set<int> faultChannels (int fault, int order)
+bool writeRecord (juce::FileOutputStream& audio, juce::FileOutputStream& taps, const RenderSpec& s, const RenderOutput& ro)
 {
-    const int q = (order + 1) * (order + 1);
+    const bool withAudio = s.audio != 0;
 
-    if (fault == 2 && q >= 4)  return { 1, 3 };
-    if (fault == 4 && q >= 6)  return { 5 };
+    const std::int32_t header[5] = { kMagic,
+                                     static_cast<std::int32_t> (ro.latency),
+                                     static_cast<std::int32_t> (ro.order),
+                                     static_cast<std::int32_t> (ro.data.size()),
+                                     static_cast<std::int32_t> (withAudio && ! ro.data.empty() ? ro.data[0].size() : 0) };
+    audio.write (header, sizeof (header));
 
-    return {};
+    if (withAudio)
+        for (const auto& ch : ro.data)
+            audio.write (ch.data(), ch.size() * sizeof (float));
+
+    const std::int32_t tapHeader[2] = { kTapMagic, static_cast<std::int32_t> (ro.tap.size()) };
+    taps.write (tapHeader, sizeof (tapHeader));
+    taps.write (ro.meters, sizeof (ro.meters));
+
+    if (! ro.tap.empty())
+        taps.write (ro.tap.data(), ro.tap.size() * sizeof (float));
+
+    return audio.getStatus().wasOk() && taps.getStatus().wasOk();
+}
+
+int childJob (const juce::File& jobFile)
+{
+    Job job;
+
+    if (! parseJob (jobFile, job))
+        return 12;
+
+    juce::FileOutputStream audio (juce::File (juce::String::fromUTF8 (job.outPath.c_str())));
+    juce::FileOutputStream taps  (juce::File (juce::String::fromUTF8 (job.tapPath.c_str())));
+
+    if (! audio.openedOk() || ! taps.openedOk())
+        return 11;
+
+    audio.setPosition (0);
+    audio.truncate();
+    taps.setPosition (0);
+    taps.truncate();
+
+    for (const auto& s : job.specs)
+    {
+        if (! isKnownStimulus (s.stim))
+            return 13;
+
+        RenderOutput ro;
+        int code = 13;
+
+        if (s.tier == "processor")      code = renderProcessorTier (s, ro);
+        else if (s.tier == "engine")    code = renderEngineTier (s, ro);
+
+        if (code != 0)
+            return code;
+
+        if (! writeRecord (audio, taps, s, ro))
+            return 11;
+    }
+
+    audio.flush();
+    taps.flush();
+
+    return audio.getStatus().wasOk() && taps.getStatus().wasOk() ? 0 : 11;
 }
 
 //==============================================================================
@@ -1091,8 +921,29 @@ void rowGBus()
 }
 
 //==============================================================================
+// The Stage 1 render rows, ported onto the job file. What they assert is
+// unchanged.
+
+RenderSpec stage1Spec (const char* stim, const char* setting, int order, int blockMode, int fault)
+{
+    RenderSpec s;
+    s.tier      = "processor";
+    s.stim      = stim;
+    s.setting   = setting;
+    s.order     = order;
+    s.rate      = kFs;
+    s.prepared  = kPreparedBlock;
+    s.blockMode = blockMode;
+    s.blockSeed = seedFor (order, blockMode, 7);
+    s.fault     = fault;
+    return s;
+}
+
 void rowsGSkew (int fault)
 {
+    // Injected only when G-SKEW is listed for the fault (F2, F4).
+    const int injected = injectedFault (fault, "G-SKEW");
+
     for (int order : kOrders)
     {
         const int q = (order + 1) * (order + 1);
@@ -1100,10 +951,11 @@ void rowsGSkew (int fault)
         for (int mode = 0; mode < kNumBlockModes; ++mode)
         {
             const auto name = fmt ("G-SKEW order %d (%2d ch) block %-4s", order, q, kBlockNames[mode]);
-            const auto touched = faultChannels (fault, order);
+            const auto touched = faultChannels (injected, order);
             const bool expectFail = ! touched.empty();
 
-            const auto r = renderInChild ({ "skew", juce::String (order), juce::String (mode), juce::String (fault) });
+            // No parameter is written: the defaults, as at Stage 1.
+            const auto r = renderInChild (stage1Spec ("skew", "asis", order, mode, injected));
 
             if (! r.ok || static_cast<int> (r.data.size()) != q)
             {
@@ -1149,7 +1001,7 @@ void rowsGSkew (int fault)
 
             bool stated = (bad == touched) && r.latency == kLmax48k && r.order == order;
 
-            if (fault == 4 && expectFail)
+            if (injected == 4 && expectFail)
                 stated = stated && ch5Skew == kLmax48k + 1;
 
             std::string measured;
@@ -1161,7 +1013,7 @@ void rowsGSkew (int fault)
 
             measured += fmt (", getLatencySamples()=%d, Lmax=%d", r.latency, kLmax48k);
 
-            if (fault == 4 && expectFail)
+            if (injected == 4 && expectFail)
                 measured += fmt (", ch 5 reads %d", ch5Skew);
 
             gateRow (name, pass, expectFail, stated, measured);
@@ -1171,6 +1023,9 @@ void rowsGSkew (int fault)
 
 void rowsGNull (int fault)
 {
+    // Injected only when G-NULL is listed for the fault (F2, F3, F4).
+    const int injected = injectedFault (fault, "G-NULL");
+
     for (int order : kOrders)
     {
         const int q = (order + 1) * (order + 1);
@@ -1180,11 +1035,16 @@ void rowsGNull (int fault)
             for (int nullMode = 0; nullMode < kNumNullModes; ++nullMode)
             {
                 const auto name = fmt ("G-NULL o%d b%-4s %s", order, kBlockNames[mode], kNullModeNames[nullMode]);
-                const auto touched = faultChannels (fault, order);
+                const auto touched = faultChannels (injected, order);
                 const bool expectFail = ! touched.empty();
 
-                const auto r = renderInChild ({ "null", juce::String (order), juce::String (mode),
-                                                juce::String (nullMode), juce::String (fault) });
+                // processBlock at P-neutral; both bypass entries at P-heavy.
+                auto spec = stage1Spec ("noise", nullMode == kProcess ? "neutral" : "heavy", order, mode, injected);
+                spec.samples = kNullSamples;
+                spec.seed    = seedFor (order, mode, nullMode);
+                spec.entry   = nullMode;
+
+                const auto r = renderInChild (spec);
 
                 if (! r.ok || static_cast<int> (r.data.size()) != q
                     || static_cast<int> (r.data[0].size()) != kNullSamples)
@@ -1255,7 +1115,20 @@ void rowsM1()
     for (int channels : { 4, 64 })
     {
         const auto name = fmt ("M1  prepared 16 ch, handed %d ch", channels);
-        const auto r = renderInChild ({ "m1", juce::String (channels) });
+
+        // Never under a fault, no parameter written, 512-sample blocks.
+        RenderSpec spec;
+        spec.tier      = "processor";
+        spec.stim      = "noise";
+        spec.setting   = "asis";
+        spec.order     = 3;
+        spec.channels  = channels;
+        spec.samples   = kM1Samples;
+        spec.seed      = seedFor (99, channels, 0);
+        spec.blockMode = kBlock512;
+        spec.blockSeed = 0;
+
+        const auto r = renderInChild (spec);
 
         if (! r.ok || static_cast<int> (r.data.size()) != channels)
         {
@@ -1300,6 +1173,24 @@ void rowsM1()
     }
 }
 
+const char* faultDescription (int fault)
+{
+    switch (fault)
+    {
+        case 1:  return "F1 per-channel compressor. Must fail: G-ROT (>= 1e-3; the plan predicted >= 1e-2), G-DIR a and b, G-PROF profile, G-GAIN i.";
+        case 2:  return "F2 swap of output channels 1 and 3. Must fail: G-DIR a and b, G-ROT, G-NULL, G-SKEW (on channels 1 and 3). "
+                        "Passes as documented: G-PROF profile.";
+        case 3:  return "F3 N3D scaling at the output. Must fail: G-PROF profile and front (ACN3 / W = sqrt 3), G-NULL (channels >= 1). "
+                        "Passes as documented: G-ROT.";
+        case 4:  return "F4 one extra sample on channel 5 (orders >= 2; a no-op at order 1). Must fail: G-SKEW, G-ROT, G-NULL.";
+        case 5:  return "F5 detector without the (2n + 1) weights. Must fail: G-CAL (reads s / sqrt (N + 1)). "
+                        "Passes as documented: G-ROT.";
+        default: break;
+    }
+
+    return "";
+}
+
 } // namespace
 
 //==============================================================================
@@ -1312,14 +1203,12 @@ int main (int argc, char** argv)
     for (int i = 1; i < argc; ++i)
         args.add (juce::String::fromUTF8 (argv[i]));
 
-    if (args.size() >= 1 && args[0] == "--render")
+    if (args.size() >= 1 && args[0] == "--job")
     {
-        args.remove (0);
-
-        if (args.size() < 3)
+        if (args.size() != 2)
             return 12;
 
-        return childRender (args);
+        return childJob (juce::File (args[1]));
     }
 
     int fault = 0;
@@ -1327,9 +1216,9 @@ int main (int argc, char** argv)
     if (args.size() == 2 && args[0] == "--fault")
         fault = args[1].getIntValue();
 
-    if (! (args.isEmpty() || (args.size() == 2 && args[0] == "--fault" && (fault == 2 || fault == 4))))
+    if (! (args.isEmpty() || (args.size() == 2 && args[0] == "--fault" && fault >= 1 && fault <= 5)))
     {
-        std::printf ("usage: O-AmbiComp-render-test [--fault 2|4]\n");
+        std::printf ("usage: O-AmbiComp-render-test [--fault 1|2|3|4|5]\n");
         return 100;
     }
 
@@ -1354,13 +1243,13 @@ int main (int argc, char** argv)
 
     selfExe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
 
-    std::printf ("O-AmbiComp render harness (Stage 1) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d\n",
+    std::printf ("O-AmbiComp render harness (Stage 2, Phase 2.1) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d\n",
                  JucePlugin_VersionString, kFs, kPreparedBlock, (unsigned long long) kSeed, fault);
 
     if (fault != 0)
-        std::printf ("NEGATIVE CONTROL: fault %d injected into the G-SKEW and G-NULL renders. Those gates must fail\n"
-                     "on exactly %s; every other row must pass.\n",
-                     fault, fault == 2 ? "channels 1 and 3" : "channel 5 (orders >= 2; a no-op at order 1)");
+        std::printf ("NEGATIVE CONTROL: %s\n"
+                     "The fault is injected only into the renders of those rows; every other row renders clean and must pass.\n",
+                     faultDescription (fault));
 
     std::printf ("\nParameters and state\n");
     {
@@ -1384,13 +1273,20 @@ int main (int argc, char** argv)
     std::printf ("\nRuntime channel mismatch\n");
     rowsM1();
 
+    const int stage1Rows = rowsPrinted;
+    std::printf ("\nStage 1 rows: %d (must be 85)\n", stage1Rows);
+
+    runGates21 (fault);
+
     tmpDir.deleteRecursively();
 
+    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d)\n", rowsPrinted, stage1Rows, rowsPrinted - stage1Rows);
+
     if (fault != 0)
-        std::printf ("\n%s: %d unexpected result(s) under fault %d\n", failures == 0 ? "CONTROL OK" : "CONTROL BROKEN",
+        std::printf ("%s: %d unexpected result(s) under fault %d\n", failures == 0 ? "CONTROL OK" : "CONTROL BROKEN",
                      failures, fault);
     else
-        std::printf ("\n%s: %d failure(s)\n", failures == 0 ? "ALL PASS" : "FAILED", failures);
+        std::printf ("%s: %d failure(s)\n", failures == 0 ? "ALL PASS" : "FAILED", failures);
 
     return failures;
 }

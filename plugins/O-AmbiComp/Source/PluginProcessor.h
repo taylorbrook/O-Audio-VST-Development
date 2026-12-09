@@ -24,11 +24,18 @@
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Stage 1 shell (0.1.0): an in == out insert on 4 / 9 / 16 / 25 / 36 / 49 /
-    64 channels, the 19 parameters of the contract, a fixed reported latency
-    Lmax = ceil (5 ms * fs) and a bit-exact delayed pass-through in both
-    processBlock() and processBlockBypassed(). No detector, gain computer or
-    limiter yet: the parameters exist and round-trip but drive nothing.
+    An in == out insert on 4 / 9 / 16 / 25 / 36 / 49 / 64 channels with the 19
+    parameters of the contract and a fixed reported latency
+    Lmax = ceil (5 ms * fs).
+
+    The processor is a thin adapter around AmbiComp::Engine (Source/dsp): it
+    takes one parameter snapshot per host block, slices oversized blocks to
+    the prepared maximum, guards against a buffer of another width than the
+    prepared bus, and publishes the meters. All audio work is in the engine.
+
+    0.2.0 (Stage 2, Phase 2.1): the linked compressor core. detector_mode,
+    detector_source, detector_order, the sidechain filters, SC Listen and the
+    limiter parameters exist and round-trip but drive nothing yet.
 
   ==============================================================================
 */
@@ -46,7 +53,7 @@
 #include "OuariconPresetManager.h"
 
 #include "AmbiCompParamIds.h"
-#include "dsp/AlignedDelay.h"
+#include "dsp/AmbiCompEngine.h"
 
 class AmbiCompProcessor : public juce::AudioProcessor
 {
@@ -99,6 +106,8 @@ public:
     // and ceil to 241, whereas fs * 5 / 1000 is exact at every standard rate.
     // The floor 20 is the limiter's D + 8 with D = 12.
     //   221 @ 44.1 k, 240 @ 48 k, 441 @ 88.2 k, 480 @ 96 k, 960 @ 192 k.
+    // The engine owns the delay and reports the same number (asserted in
+    // prepareToPlay(); the harness checks the five rates).
     static int latencyForSampleRate (double sampleRate) noexcept
     {
         return juce::jmax (static_cast<int> (std::ceil (sampleRate * 5.0 / 1000.0)), 20);
@@ -112,6 +121,18 @@ public:
     int    getCurrentNumChannels() const noexcept  { return currentNumChannels.load (std::memory_order_relaxed); }
     int    getCurrentLatency() const noexcept      { return currentLatency.load (std::memory_order_relaxed); }
     double getCurrentSampleRate() const noexcept   { return currentSampleRate.load (std::memory_order_relaxed); }
+
+    // ------------------------------------------------------------------------
+    // Meters, written once per host block on the audio thread (Stage 3 reads
+    // them from a message-thread timer).
+    //   level in / out   block peak of sqrt (e) at the full track order, dB
+    //                    (0 dB = one full-scale plane wave), floor -120 dB
+    //   compressor GR    block maximum, dB, positive
+    //   limiter GR       block maximum, dB, positive (0 until Phase 2.3)
+    float getMeterLevelInDb() const noexcept       { return meterLevelInDb.load (std::memory_order_relaxed); }
+    float getMeterLevelOutDb() const noexcept      { return meterLevelOutDb.load (std::memory_order_relaxed); }
+    float getMeterCompGrDb() const noexcept        { return meterCompGrDb.load (std::memory_order_relaxed); }
+    float getMeterLimGrDb() const noexcept         { return meterLimGrDb.load (std::memory_order_relaxed); }
 
     // Ping capture (host checks 3-5): for each of the first min (Q, 16)
     // channels, the running sample index of the first INPUT sample with
@@ -134,28 +155,33 @@ public:
     }
 
    #if OAMBICOMP_TEST_FAULTS
-    // Negative controls, compiled into the render harness only.
-    //   0  none
-    //   2  swap output channels 1 and 3 (ACN 1 <-> 3) after the delay
-    //   4  one further sample of delay on channel 5 (ACN 5)
-    // Both are no-ops when the buffer is too narrow. Set before prepareToPlay().
-    void setTestFault (int fault) noexcept { testFault = fault; }
+    // Negative controls, compiled into the render harness only. The fault
+    // lives in the engine (AmbiCompEngine.h lists them); this forwards.
+    // Set before prepareToPlay().
+    void setTestFault (int fault) noexcept          { engine.setTestFault (fault); }
+
+    // The harness reaches the engine's taps through this.
+    AmbiComp::Engine& getEngineForTest() noexcept   { return engine; }
    #endif
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    // The one audio path of Stage 1, shared by both process entry points.
-    void runDelay (juce::AudioBuffer<float>& buffer) noexcept;
+    // The one audio path, shared by both process entry points.
+    void runEngine (juce::AudioBuffer<float>& buffer, bool forceBypass) noexcept;
     void capturePing (const juce::AudioBuffer<float>& buffer, int numChannels) noexcept;
+
+    // One denormalised snapshot of the 19 parameters (audio thread).
+    AmbiComp::Params snapshotParams() const noexcept;
 
     // Raw parameter values, cached once in the constructor, in table order.
     std::array<std::atomic<float>*, AmbiComp::kNumParams> rawParams {};
     juce::AudioProcessorParameter* bypassParameter = nullptr;
 
-    AmbiComp::AlignedDelay delay;
+    AmbiComp::Engine engine;
 
     int preparedChannels = 0;     // min (bus channels, 64)
+    int preparedOrder    = -1;    // -1: not an ambisonic count, delay only
     int preparedMaxBlock = 0;     // 0 = not prepared
 
     std::atomic<int>    currentOrder { -1 };
@@ -163,13 +189,13 @@ private:
     std::atomic<int>    currentLatency { 0 };
     std::atomic<double> currentSampleRate { 0.0 };
 
+    std::atomic<float> meterLevelInDb  { AmbiComp::kMeterFloorDb };
+    std::atomic<float> meterLevelOutDb { AmbiComp::kMeterFloorDb };
+    std::atomic<float> meterCompGrDb   { 0.0f };
+    std::atomic<float> meterLimGrDb    { 0.0f };
+
     std::array<std::atomic<juce::int64>, kMaxPingChannels> pingArrival;
     juce::int64 pingClock = 0;    // audio thread only
-
-   #if OAMBICOMP_TEST_FAULTS
-    int   testFault = 0;
-    float faultHold = 0.0f;       // F4: the one-sample state
-   #endif
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AmbiCompProcessor)
 };
