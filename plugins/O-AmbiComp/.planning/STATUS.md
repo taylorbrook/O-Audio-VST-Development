@@ -1,15 +1,29 @@
 ---
 plugin: O-AmbiComp
-stage: ideation
-status: creative_brief_complete
-last_updated: 2026-12-08
+stage: 0
+status: complete
+last_updated: 2026-12-08 19:38:54
+complexity_score: 5.0
+staged_implementation: true
+orchestration_mode: true
+next_action: invoke_foundation_shell_agent
+next_stage: 1
+ready_for_implementation: true
+contract_checksums:
+  brief: sha256:3934ae5557bd79b7a66e8e73081c517b6e505584a66210dc3dfa2ec08e1e5f48
+  parameter_spec: sha256:b20782cd8f6705b03e48c533f245048f58dc41b54b56774e17f21ee00f16da89
+  requirements: sha256:53d03ea0046fe388f414cffa4dae684ff17b7675c52cb2d3342fa44f8834640b
+  architecture: sha256:af999843043bad094b6c3ac06e66443e729296807fb440224101798240e02a4d
+  roadmap: sha256:612188a03571a0718781308e4bcabfd6fea99ede065180c303686575ebab782e
 ---
 
-# Resume Point
+# O-AmbiComp Status
 
-## Current State: Creative Brief Complete
+## Current Position
 
-Creative brief, requirements and draft parameters are finalized for O-AmbiComp. Ready for Stage 0 planning (`/plan O-AmbiComp`) or a UI mockup.
+Stage: 0 of 4 (Ideation / Research & Planning) — complete
+Status: Research & Planning complete, ready for implementation
+Progress: [##..................] 10%
 
 ## Completed So Far
 
@@ -19,10 +33,22 @@ Creative brief, requirements and draft parameters are finalized for O-AmbiComp. 
 - Use cases identified
 - Requirements extracted with acceptance criteria
 
+**Stage 0:** ✓ Complete
+- Plugin type defined: ambisonic insert effect (compressor + true-peak limiter), AmbiX orders 1–7, in == out
+- Professional examples referenced: 4 (IEM OmniCompressor / DirectionalCompressor, Blue Ripple O3A Compressor and Brickwall, Noise Makers Ambi Limiter HD, O-Comp) — from the existing deep-dive, not re-researched
+- JUCE modules identified: juce_audio_processors, juce_audio_basics, juce_dsp (StateVariableTPTFilter), juce_gui_extra (WebView, Stage 3)
+- DSP feasibility verified: Stage 0 numerics (rotation recursion to order 7, limiter bounds, interpolator, gain-law alignment)
+- Parameter ranges fixed: ARCHITECTURE.md → Parameter Mapping (19 parameters)
+- Complexity score: 5.0 (capped; raw 10.0)
+- Strategy: Staged implementation (`ambi-core` first)
+- ROADMAP documented
+- **Stage 0:** Research & Planning complete - ARCHITECTURE.md and ROADMAP.md documented (Complexity 5.0)
+
 ## Next Steps
 
-1. `/plan O-AmbiComp` — Stage 0 architecture and roadmap (includes the `ambi-core` module)
-2. Create UI mockup (`/start O-AmbiComp` → option 3)
+1. `/implement O-AmbiComp` — Stage 1: Foundation (foundation-shell-agent). Phase 1.1 builds and tests `ambi-core` v1.0.0; Phase 1.2 builds the plugin shell and runs the seven host checks
+2. Review ARCHITECTURE.md → Notes → Conflicts: three items need a user decision (limiter detector definition, FUNC-03 latency wording, module category). Stage 1 can start without them; Phase 2.3 cannot
+3. UI mockup (`/start O-AmbiComp` → option 3) before Stage 3; it produces the final `parameter-spec.md`
 
 ## Context to Preserve
 
@@ -34,9 +60,29 @@ Creative brief, requirements and draft parameters are finalized for O-AmbiComp. 
 - New shared module `ambi-core` is built FIRST and kept minimal (weights + field-energy detector, rotation matrices orders 1–7, bus-layout helper, rotation test harness); t-design builders, lock-free matrix handoff and covariance analyser are added by later plugins
 - O-simpleAmbisonics is a reference/oracle only — do not modify it
 
-**Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`)
+**Stage 0 decisions (2026-12-08, recommendations of the research-planning agent):**
+- `detector_order`: 8-entry choice, Auto (track order) at index 0 and default; numeric entries clamp
+- `lookahead`: fixed reported latency `Lmax = ceil(5 ms · fs)`; the knob does not change latency
+- Rotation orders 1–7: Ivanic–Ruedenberg in double, generalised from `ShRotator.h`; 679-element layout; three independent validations
+- True-peak detector: custom 4-phase polyphase interpolator per channel, detector only, D = 12, zero latency contribution; no `juce::dsp::Oversampling`
+- Mix/bypass: one shared delay line + one scalar gain; bit-exact null; no `DryWetMixer`
+- Default bus `ambisonic(3)`, formats VST3 + AU (no Standalone); seven host checks in Stage 1
+- Limiter detector: per-order norm `max_n √P_n` (pending user confirmation; √e alone bounds basic beams only)
+- Gain law ported from O-Comp; `compressor-unit` is reference only, not linked
 
-**Files Created:**
+**Architecture files:**
+- plugins/O-AmbiComp/.planning/research/ARCHITECTURE.md (contract; includes the `ambi-core` v1 spec and the verification gates)
+- plugins/O-AmbiComp/.planning/ROADMAP.md (complexity 5.0, phased)
+- plugins/O-AmbiComp/.planning/stages/0-ideation/CONTEXT.md
+
+**Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
+
+## Files Created
 - plugins/O-AmbiComp/.planning/BRIEF.md
 - plugins/O-AmbiComp/.planning/REQUIREMENTS.md
 - plugins/O-AmbiComp/.planning/parameter-spec-draft.md
+- plugins/O-AmbiComp/.planning/research/ARCHITECTURE.md
+- plugins/O-AmbiComp/.planning/research/stage0-numerics/stage0_checks.py
+- plugins/O-AmbiComp/.planning/research/stage0-numerics/output.txt
+- plugins/O-AmbiComp/.planning/ROADMAP.md
+- plugins/O-AmbiComp/.planning/stages/0-ideation/CONTEXT.md

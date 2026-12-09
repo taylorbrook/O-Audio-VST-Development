@@ -1,0 +1,44 @@
+== A. Ivanic-Ruedenberg to order 7 (double)
+  max |R y(d) - y(R3 d)|   : 1.90e-13  per order: 0.0e+00 1.6e-14 3.6e-14 6.0e-14 8.8e-14 1.2e-13 1.5e-13 1.9e-13
+  max |R R^T - I|          : 6.00e-15
+  max |R - projection|     : 1.94e-09 (limited by the float32 t-design table)
+  max |R(ab) - R(a)R(b)|   : 1.36e-15
+  identity exact           : True
+  negative control (R^T)   : 2.98 (must be O(1))
+== B. Limiter detector bounds, dB relative to max sqrt(e); G = max_n sqrt(P_n^SN3D)
+  N  M | W     chMax | basic maxrE inph  card  omni | G     | all beams <= G ?
+  1       1 |   0.0   0.0 |  -0.0  -0.0  -0.0  -0.0   0.0 |   0.0 | True
+  1       2 |   1.1   1.1 |  -0.0   0.1   0.3   0.3   1.1 |   1.1 | True
+  1       8 |   1.5   1.5 |  -0.1   0.2   0.5   0.5   1.5 |   1.5 | True
+  1      64 |   4.9   4.9 |  -0.3   0.3   1.0   1.0   4.9 |   4.9 | True
+  1    anti | -600.0   0.7 |  -1.3  -2.8  -4.8  -4.8 -600.0 |   1.2 | True
+  1 diffuse |   5.5   5.5 |  -0.6  -0.1   1.2   1.2   5.5 |   5.5 | True
+  3       1 |   0.0   0.0 |  -0.1  -0.1  -0.0  -0.0   0.0 |   0.0 | True
+  3       2 |   2.6   2.6 |  -0.6  -0.2   0.8   1.9   2.6 |   2.6 | True
+  3       8 |   3.8   3.8 |  -0.4   0.3   1.0   2.0   3.8 |   3.8 | True
+  3      64 |   6.3   6.3 |  -3.1  -1.3   1.1   3.1   6.3 |   6.3 | True
+  3    anti | -600.0   1.5 |  -2.2  -3.5  -4.0  -4.0 -600.0 |   2.0 | True
+  3 diffuse |   7.0   7.0 |  -2.5  -2.4   0.6   3.6   7.0 |   7.0 | True
+  5       1 |   0.0   0.0 |  -0.1  -0.1  -0.0  -0.0   0.0 |   0.0 | True
+  5       2 |   0.4   0.4 |  -0.4  -0.2   0.2   0.4   0.4 |   0.4 | True
+  5       8 |   5.4   5.4 |  -1.7  -1.3  -0.3   2.3   5.4 |   5.4 | True
+  5      64 |   7.1   7.1 |  -3.4  -2.4   0.2   3.6   7.1 |   7.1 | True
+  5    anti | -600.0   1.8 |  -2.8  -3.7  -3.8  -3.7 -600.0 |   2.3 | True
+  5 diffuse |   9.1   9.1 |  -4.4  -3.1  -0.1   5.2   9.1 |   9.1 | True
+  7       1 |   0.0   0.0 |  -0.8  -0.6  -0.2  -0.0   0.0 |   0.0 | True
+  7       2 |   2.1   2.1 |  -1.2  -1.1   0.4   1.8   2.1 |   2.1 | True
+  7       8 |   5.8   5.8 |  -2.3  -1.8  -0.8   3.1   5.8 |   5.8 | True
+  7      64 |   8.3   8.3 |  -3.6  -2.7   0.7   5.3   8.3 |   8.3 | True
+  7    anti | -600.0   1.9 |  -3.3  -3.9  -3.7  -3.6 -600.0 |   2.5 | True
+  7 diffuse |  10.3  10.3 |  -6.5  -4.7  -0.3   6.2  10.3 |  10.3 | True
+== C. 4x polyphase true-peak interpolator (Kaiser windowed sinc, length 8D+1, phase 0 = pure delay D)
+  D= 6 taps/phase=12 beta=8.0: passband min 15k -0.018 dB, 20k -1.234 dB, 22k -2.993 dB; under-read white noise -0.351 dB, sines<=0.45fs -0.470 dB; MAC/ch/sample 36
+  D= 8 taps/phase=16 beta=9.0: passband min 15k -0.000 dB, 20k -0.707 dB, 22k -2.432 dB; under-read white noise -0.206 dB, sines<=0.45fs -0.229 dB; MAC/ch/sample 48
+  D=12 taps/phase=24 beta=10.0: passband min 15k -0.000 dB, 20k -0.165 dB, 22k -1.517 dB; under-read white noise -0.120 dB, sines<=0.45fs -0.108 dB; MAC/ch/sample 72
+== D. Lookahead gain law: hold/release -> sliding min (L-D+1) -> boxcar (L-D); audio delay L; detector delay D = 12 absorbed
+  N=1 L=1.5 ms: input peak  25.0 dB, max GR 26.0 dB, output 4x detector -1.000 dB, 16x reference -0.914 dB (ceiling -1.000)
+  N=1 L=3.0 ms: input peak  25.0 dB, max GR 26.0 dB, output 4x detector -1.000 dB, 16x reference -0.914 dB (ceiling -1.000)
+  N=1 L=5.0 ms: input peak  25.0 dB, max GR 26.0 dB, output 4x detector -1.000 dB, 16x reference -0.914 dB (ceiling -1.000)
+  N=7 L=1.5 ms: input peak  27.1 dB, max GR 28.1 dB, output 4x detector -0.999 dB, 16x reference -0.785 dB (ceiling -1.000)
+  N=7 L=3.0 ms: input peak  27.1 dB, max GR 28.1 dB, output 4x detector -1.000 dB, 16x reference -0.785 dB (ceiling -1.000)
+  N=7 L=5.0 ms: input peak  27.1 dB, max GR 28.1 dB, output 4x detector -1.000 dB, 16x reference -0.841 dB (ceiling -1.000)
