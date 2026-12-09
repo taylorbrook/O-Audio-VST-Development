@@ -19,7 +19,7 @@ lastUpdated: 2026-12-08
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| FUNC-01 | Insert effect on an AmbiX (ACN/SN3D) stream with identical channel count in and out, orders 1–7 (4/9/16/25/36/49/64 channels) | must | pending | stage-1 |
+| FUNC-01 | Insert effect on an AmbiX (ACN/SN3D) stream with identical channel count in and out, orders 1–7 (4/9/16/25/36/49/64 channels) | must | complete | stage-1 |
 | FUNC-02 | Linked compressor: one gain applied to every channel (threshold, ratio, attack, release, knee, makeup, auto makeup) | must | pending | stage-2 |
 | FUNC-03 | True-peak limiter after the compressor with ceiling, release and lookahead | must | pending | stage-2 |
 | FUNC-04 | Sidechain HPF/LPF and sidechain listen | should | pending | stage-2 |
@@ -38,7 +38,7 @@ lastUpdated: 2026-12-08
 | DSP-04 | Identical latency, filters, smoothing and oversampling on every channel | must | pending | stage-2 |
 | DSP-05 | Spatial image preserved: direction and spread of sources unchanged by gain reduction | must | pending | stage-2 |
 | DSP-06 | Neutral settings null against the (latency-delayed) input | must | pending | stage-2 |
-| DSP-07 | Shared module `ambi-core` (weights + detector, rotation matrices orders 1–7, bus-layout helper, rotation test harness) built with the plugin and registered in modules/registry.yaml | must | pending | stage-2 |
+| DSP-07 | Shared module `ambi-core` (weights + detector, rotation matrices orders 1–7, bus-layout helper, rotation test harness) built with the plugin and registered in modules/registry.yaml | must | complete | stage-1 |
 
 ### UI (UI)
 
@@ -59,8 +59,8 @@ lastUpdated: 2026-12-08
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| COMPAT-01 | Passes pluginval validation (VST3 and AU) | must | pending | stage-1 |
-| COMPAT-02 | Bus layouts accepted by channel count (any of 4…64, in == out); Quad accepted as first order | must | pending | stage-1 |
+| COMPAT-01 | Passes pluginval validation (VST3 and AU) | must | complete | stage-1 |
+| COMPAT-02 | Bus layouts accepted by channel count (any of 4…64, in == out); Quad accepted as first order | must | complete | stage-1 |
 | COMPAT-03 | Loads on a 64-channel Reaper track (VST3) at orders 1–7; first order on a Logic Quad track (AU) | must | pending | stage-4 |
 
 ### Quality (QUAL)
@@ -74,8 +74,8 @@ lastUpdated: 2026-12-08
 ### FUNC-01: Ambisonic insert, orders 1–7
 
 **Acceptance Criteria:**
-- [ ] Plugin instantiates and processes at 4, 9, 16, 25, 36, 49 and 64 channels with in == out
-- [ ] Reported order matches the channel count
+- [x] Plugin instantiates and processes at 4, 9, 16, 25, 36, 49 and 64 channels with in == out
+- [x] Reported order matches the channel count
 
 ### FUNC-02: Linked compressor
 
@@ -128,9 +128,9 @@ lastUpdated: 2026-12-08
 ### DSP-07: ambi-core module
 
 **Acceptance Criteria:**
-- [ ] Rotation matrices at order 3 agree with O-simpleAmbisonics ShRotator.h (used as oracle, not modified)
-- [ ] Rotation matrices at orders 1–7 are orthogonal and agree with re-encoding at the rotated direction
-- [ ] Module registered in modules/registry.yaml with O-AmbiComp in used_by
+- [x] Rotation matrices at order 3 agree with O-simpleAmbisonics ShRotator.h (used as oracle, not modified)
+- [x] Rotation matrices at orders 1–7 are orthogonal and agree with re-encoding at the rotated direction
+- [x] Module registered in modules/registry.yaml with O-AmbiComp in used_by
 
 ### PERF-01: Real-time safety
 
@@ -140,13 +140,13 @@ lastUpdated: 2026-12-08
 ### COMPAT-01: pluginval
 
 **Acceptance Criteria:**
-- [ ] pluginval strictness 10 passes for VST3 and AU
+- [x] pluginval strictness 10 passes for VST3 and AU
 
 ### COMPAT-02: Bus layouts
 
 **Acceptance Criteria:**
-- [ ] isBusesLayoutSupported accepts discrete/ambisonic layouts of 4, 9, 16, 25, 36, 49, 64 channels with in == out, and quadraphonic
-- [ ] Mismatched in/out counts and non-square counts are rejected
+- [x] isBusesLayoutSupported accepts discrete/ambisonic layouts of 4, 9, 16, 25, 36, 49, 64 channels with in == out, and quadraphonic
+- [x] Mismatched in/out counts and non-square counts are rejected
 
 ### COMPAT-03: Hosts
 
@@ -166,8 +166,8 @@ lastUpdated: 2026-12-08
 
 | Stage | Requirements Verified |
 |-------|----------------------|
-| stage-1 | FUNC-01, COMPAT-01, COMPAT-02 |
-| stage-2 | FUNC-02…07, DSP-*, PERF-*, QUAL-01 |
+| stage-1 | FUNC-01, COMPAT-01, COMPAT-02, DSP-07 (moved forward 2026-12-08) |
+| stage-2 | FUNC-02…07, DSP-01…06, PERF-*, QUAL-01 |
 | stage-3 | UI-* |
 | stage-4 | FUNC-08, COMPAT-03, all remaining |
 

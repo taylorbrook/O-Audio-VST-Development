@@ -1,19 +1,19 @@
 ---
 plugin: O-AmbiComp
 stage: 1
-phase: execute
-status: stage_1_execute_complete_host_checks_pending
+phase: verify
+status: stage_1_verify_partial_host_checks_pending
 last_updated: 2026-12-08
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_verify_1_foundation
-next_stage: 1
+next_action: plugin_discuss_2_dsp
+next_stage: 2
 ready_for_implementation: true
 contract_checksums:
   brief: sha256:3934ae5557bd79b7a66e8e73081c517b6e505584a66210dc3dfa2ec08e1e5f48
   parameter_spec: sha256:b20782cd8f6705b03e48c533f245048f58dc41b54b56774e17f21ee00f16da89
-  requirements: sha256:0d335ccfa81e7ccd74634dfd897eee832b01b9259c18b0c670d587b59da3e242
+  requirements: sha256:f91778e0d9c3438fd1b0fbb66b454cfc56d5858a6e7e0e120165e80d890eff64
   architecture: sha256:af999843043bad094b6c3ac06e66443e729296807fb440224101798240e02a4d
   roadmap: sha256:612188a03571a0718781308e4bcabfd6fea99ede065180c303686575ebab782e
 ---
@@ -22,9 +22,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 0 of 4 (Ideation / Research & Planning) — complete
-Status: Research & Planning complete, ready for implementation
-Progress: [##..................] 10%
+Stage: 1 of 4 (Foundation) — verified, host checks 2–6 pending (human)
+Status: Ready for Stage 2 (DSP)
+Progress: [######..............] 30%
 
 ## Completed So Far
 
@@ -54,13 +54,15 @@ Progress: [##..................] 10%
 | research | ✓ | 2026-12-08 | |
 | plan | ✓ | 2026-12-08 | |
 | execute | ✓ | 2026-12-08 | |
-| verify | → | | |
+| verify | ⚠ partial | 2026-12-08 | host checks 2–6 pending |
 
 ## Next Steps
 
-1. **Host checks 2–6 (user, before or during verify):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure and tick list in `stages/1-foundation/SUMMARY.md` → Host checklist; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.1.0 (VST3 + AU)
-2. `/plugin-verify O-AmbiComp 1-foundation`
+1. `/plugin-discuss O-AmbiComp 2-dsp`
+2. **Host checks 2–6 (user, any time before Stage 4):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist, tick list in `VERIFICATION.md`; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.1.0 (VST3 + AU). A failed check 2 or 4 changes `kDefaultOrder` (+ VERSION bump); check 3 with W off channel 0 adds a Quad remap to Stage 2
 3. UI mockup (`/start O-AmbiComp` → option 3) before Stage 3; it produces the final `parameter-spec.md`
+
+**Stage 1 verify (2026-12-08):** PARTIAL. Everything automated re-measured on a forced recompile (installed bundles byte-identical to the build): `ambi-core` 8/8 with 8 controls failing, harness 85/85, F2 / F4 fail as required, auval `[4,4] [9,9] [16,16]`, pluginval 10 on VST3 + AU **with GUI tests** (first editor open), even orders 2 / 4 / 6 rendered by hand at latency 240. FUNC-01, COMPAT-01, COMPAT-02, DSP-07 complete. Carried to Stage 2: add even orders to the harness; the neutral-null gate must not assume the `output_gain` default is bit-exact 0 dB (P2e: 1.5e-08 of span)
 
 **Stage 1 execute (2026-12-08):** commit A `5af29f0c` = `ambi-core` v1.0.0 (AC-1…AC-8 pass, 8 controls fail; AC-4 at 6.0e-7 of 1e-6). Commit B = plugin shell 0.1.0 (harness 85/85, fault controls F2 / F4 fail as required, auval `[4,4] [9,9] [16,16]`, pluginval 10 VST3 + AU). Gate 0→1 bypassed with `--force` (structural; logged)
 
@@ -92,6 +94,7 @@ Progress: [##..................] 10%
 - plugins/O-AmbiComp/.planning/stages/1-foundation/RESEARCH.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/PLAN.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/SUMMARY.md
+- plugins/O-AmbiComp/.planning/stages/1-foundation/VERIFICATION.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
