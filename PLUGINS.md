@@ -68,7 +68,7 @@ Ouaricon Plugins:
 | O-simpleDrumMachine | 📦 Installed | 1.0.0 | Synth (Pedagogical Sample-Pad Drum Machine) | 2026-11-21 |
 | O-simplePhysicalModelSynth | 📦 Installed | 1.5.1 | Synth (Pedagogical Physical Modeling) | 2026-11-26 |
 | O-simpleAmbisonics | 📦 Installed | 1.0.2 | Audio Effect (Pedagogical Ambisonic Spatializer) | 2026-10-19 |
-| O-AmbiComp | 🚧 Stage 0 (Planned, Draft Params) | - | Audio Effect (Ambisonic Compressor + Limiter) | 2026-12-08 |
+| O-AmbiComp | 🚧 Stage 1 (Foundation, discuss done) | - | Audio Effect (Ambisonic Compressor + Limiter) | 2026-12-08 |
 | O-ReverseDelay | 📦 Installed | 1.23.0 | Audio Effect (Granular Reverse Delay) | 2026-12-05 |
 | O-Octagon | 📦 Installed | 1.17.1 | Audio Effect (8-Channel DBAP Spatializer) | 2026-11-17 |
 | O-Bitrot | 📦 Installed | 1.17.3 | Audio Effect (Broken-Media Degradation) | 2026-10-19 |

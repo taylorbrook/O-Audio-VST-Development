@@ -87,7 +87,7 @@ lastUpdated: 2026-12-08
 
 **Acceptance Criteria:**
 - [ ] With the limiter on, output √e never exceeds the ceiling (within 0.1 dB) on plane-wave, multi-source and diffuse test signals
-- [ ] Reported latency equals the lookahead and is identical on every channel
+- [ ] Reported latency equals the maximum lookahead (5 ms, `ceil(0.005 · fs)` samples), does not change with the lookahead setting, and is identical on every channel
 
 ### DSP-01: Rotation equivariance
 

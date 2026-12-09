@@ -1,18 +1,19 @@
 ---
 plugin: O-AmbiComp
-stage: 0
-status: complete
-last_updated: 2026-12-08 19:38:54
+stage: 1
+phase: discuss
+status: stage_1_discuss_complete
+last_updated: 2026-12-08
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: invoke_foundation_shell_agent
+next_action: plugin_research_1_foundation
 next_stage: 1
 ready_for_implementation: true
 contract_checksums:
   brief: sha256:3934ae5557bd79b7a66e8e73081c517b6e505584a66210dc3dfa2ec08e1e5f48
   parameter_spec: sha256:b20782cd8f6705b03e48c533f245048f58dc41b54b56774e17f21ee00f16da89
-  requirements: sha256:53d03ea0046fe388f414cffa4dae684ff17b7675c52cb2d3342fa44f8834640b
+  requirements: sha256:0d335ccfa81e7ccd74634dfd897eee832b01b9259c18b0c670d587b59da3e242
   architecture: sha256:af999843043bad094b6c3ac06e66443e729296807fb440224101798240e02a4d
   roadmap: sha256:612188a03571a0718781308e4bcabfd6fea99ede065180c303686575ebab782e
 ---
@@ -44,10 +45,21 @@ Progress: [##..................] 10%
 - ROADMAP documented
 - **Stage 0:** Research & Planning complete - ARCHITECTURE.md and ROADMAP.md documented (Complexity 5.0)
 
+## Phase Progress
+
+### Stage 1: Foundation
+| Phase | Status | Date | Skipped |
+|-------|--------|------|---------|
+| discuss | ✓ | 2026-12-08 | |
+| research | → | | |
+| plan | | | |
+| execute | | | |
+| verify | | | |
+
 ## Next Steps
 
-1. `/implement O-AmbiComp` — Stage 1: Foundation (foundation-shell-agent). Phase 1.1 builds and tests `ambi-core` v1.0.0; Phase 1.2 builds the plugin shell and runs the seven host checks
-2. Review ARCHITECTURE.md → Notes → Conflicts: three items need a user decision (limiter detector definition, FUNC-03 latency wording, module category). Stage 1 can start without them; Phase 2.3 cannot
+1. `/plugin-research O-AmbiComp` — Stage 1 research (open questions in stages/1-foundation/CONTEXT.md)
+2. The three user decisions are closed (2026-12-08): module category `spatial`; latency fixed at the maximum lookahead (FUNC-03 reworded); limiter detector = per-order norm. Stage 1 parameter contract = ARCHITECTURE.md → Parameter Mapping
 3. UI mockup (`/start O-AmbiComp` → option 3) before Stage 3; it produces the final `parameter-spec.md`
 
 ## Context to Preserve
@@ -67,13 +79,14 @@ Progress: [##..................] 10%
 - True-peak detector: custom 4-phase polyphase interpolator per channel, detector only, D = 12, zero latency contribution; no `juce::dsp::Oversampling`
 - Mix/bypass: one shared delay line + one scalar gain; bit-exact null; no `DryWetMixer`
 - Default bus `ambisonic(3)`, formats VST3 + AU (no Standalone); seven host checks in Stage 1
-- Limiter detector: per-order norm `max_n √P_n` (pending user confirmation; √e alone bounds basic beams only)
+- Limiter detector: per-order norm `max_n √P_n` (confirmed by the user 2026-12-08; √e alone bounds basic beams only)
 - Gain law ported from O-Comp; `compressor-unit` is reference only, not linked
 
 **Architecture files:**
 - plugins/O-AmbiComp/.planning/research/ARCHITECTURE.md (contract; includes the `ambi-core` v1 spec and the verification gates)
 - plugins/O-AmbiComp/.planning/ROADMAP.md (complexity 5.0, phased)
 - plugins/O-AmbiComp/.planning/stages/0-ideation/CONTEXT.md
+- plugins/O-AmbiComp/.planning/stages/1-foundation/CONTEXT.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
@@ -86,3 +99,4 @@ Progress: [##..................] 10%
 - plugins/O-AmbiComp/.planning/research/stage0-numerics/output.txt
 - plugins/O-AmbiComp/.planning/ROADMAP.md
 - plugins/O-AmbiComp/.planning/stages/0-ideation/CONTEXT.md
+- plugins/O-AmbiComp/.planning/stages/1-foundation/CONTEXT.md
