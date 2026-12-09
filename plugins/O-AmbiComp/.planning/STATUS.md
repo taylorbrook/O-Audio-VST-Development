@@ -1,13 +1,13 @@
 ---
 plugin: O-AmbiComp
-stage: 1
-phase: verify
-status: stage_1_verify_partial_host_checks_pending
+stage: 2
+phase: discuss
+status: stage_2_discuss_complete
 last_updated: 2026-12-08
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_discuss_2_dsp
+next_action: plugin_research_2_dsp
 next_stage: 2
 ready_for_implementation: true
 contract_checksums:
@@ -22,8 +22,8 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 1 of 4 (Foundation) — verified, host checks 2–6 pending (human)
-Status: Ready for Stage 2 (DSP)
+Stage: 2 of 4 (DSP) — discuss complete (Stage 1 host checks 2–6 still pending, human)
+Status: Ready for Stage 2 research
 Progress: [######..............] 30%
 
 ## Completed So Far
@@ -56,11 +56,22 @@ Progress: [######..............] 30%
 | execute | ✓ | 2026-12-08 | |
 | verify | ⚠ partial | 2026-12-08 | host checks 2–6 pending |
 
+### Stage 2: DSP
+| Phase | Status | Date | Skipped |
+|-------|--------|------|---------|
+| discuss | ✓ | 2026-12-08 | |
+| research | | | |
+| plan | | | |
+| execute | | | |
+| verify | | | |
+
 ## Next Steps
 
-1. `/plugin-discuss O-AmbiComp 2-dsp`
+1. `/plugin-research O-AmbiComp 2-dsp`
 2. **Host checks 2–6 (user, any time before Stage 4):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist, tick list in `VERIFICATION.md`; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.1.0 (VST3 + AU). A failed check 2 or 4 changes `kDefaultOrder` (+ VERSION bump); check 3 with W off channel 0 adds a Quad remap to Stage 2
 3. UI mockup (`/start O-AmbiComp` → option 3) before Stage 3; it produces the final `parameter-spec.md`
+
+**Stage 2 discuss (2026-12-08, user):** host checks not run, proceed (Quad remap conditional on check 3); detector level floor −120 dB instead of O-Comp's −60 dB; one cycle with three commits (0.2.0 / 0.3.0 / 0.4.0, each phase's gates pass before the next), one installed build at the end; if G-CPU misses, optimise first and keep D = 12
 
 **Stage 1 verify (2026-12-08):** PARTIAL. Everything automated re-measured on a forced recompile (installed bundles byte-identical to the build): `ambi-core` 8/8 with 8 controls failing, harness 85/85, F2 / F4 fail as required, auval `[4,4] [9,9] [16,16]`, pluginval 10 on VST3 + AU **with GUI tests** (first editor open), even orders 2 / 4 / 6 rendered by hand at latency 240. FUNC-01, COMPAT-01, COMPAT-02, DSP-07 complete. Carried to Stage 2: add even orders to the harness; the neutral-null gate must not assume the `output_gain` default is bit-exact 0 dB (P2e: 1.5e-08 of span)
 
@@ -95,6 +106,7 @@ Progress: [######..............] 30%
 - plugins/O-AmbiComp/.planning/stages/1-foundation/PLAN.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/SUMMARY.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/VERIFICATION.md
+- plugins/O-AmbiComp/.planning/stages/2-dsp/CONTEXT.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
