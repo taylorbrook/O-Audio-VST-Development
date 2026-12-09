@@ -54,11 +54,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout OAnalogSaturationAudioProces
         0  // Default: MAGNETIC
     ));
 
-    // QUALITY - Oversampling rate (0=LOW, 1=MID, 2=HIGH)
+    // QUALITY - Oversampling rate (0=LOW, 1=MID, 2=HIGH, 3=ULTRA).
+    // v2.0.0 appended ULTRA. The state stores the choice INDEX, so a session
+    // saved with three choices reopens at the same tier.
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID { "QUALITY", 1 },
         "Quality",
-        juce::StringArray { "LOW", "MID", "HIGH" },
+        juce::StringArray { "LOW", "MID", "HIGH", "ULTRA" },
         1  // Default: MID
     ));
 
@@ -122,56 +124,63 @@ void OAnalogSaturationAudioProcessor::prepareToPlay(double sampleRate, int sampl
     );
     oversamplingHigh->initProcessing(static_cast<size_t>(samplesPerBlock));
 
+    // ULTRA quality (v2.0.0): 8x oversampling, same filter type and flags
+    oversamplingUltra = std::make_unique<juce::dsp::Oversampling<float>>(
+        getTotalNumOutputChannels(),
+        3,  // 2^3 = 8x oversampling
+        juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple,
+        true,  // Use steep filter
+        false  // Don't normalize gain
+    );
+    oversamplingUltra->initProcessing(static_cast<size_t>(samplesPerBlock));
+
     // Store sample rate for the per-block auto-gain coefficient (CR-02)
     sampleRateHz = sampleRate;
     preparedBlockSize = juce::jmax(1, samplesPerBlock);
 
     const int numChannels = getTotalNumOutputChannels();
 
-    // Resize all model tone-filter banks (state is per-channel; coefficients are shared)
-    transformerLFBumpFilters.resize(numChannels);
-    transformerHFSheenFilters.resize(numChannels);
-    tubePresenceFilters.resize(numChannels);
-    magneticHeadBumpFilters.resize(numChannels);
-    magneticHFRolloffFilters.resize(numChannels);
-    magneticM.assign(numChannels, 0.0f);      // Initialize magnetization to zero
-    magneticHPrev.assign(numChannels, 0.0f);  // Initialize previous field to zero
+    // Resize the model tone-filter banks (state is per-channel; coefficients are shared)
+    // and the per-channel circuit solvers.
+    transformerHFSheenFilters.resize(static_cast<size_t>(numChannels));
+    magneticHeadBumpFilters.resize(static_cast<size_t>(numChannels));
+    magneticHFRolloffFilters.resize(static_cast<size_t>(numChannels));
+    magneticCores.resize(static_cast<size_t>(numChannels));
+    tubeStages.resize(static_cast<size_t>(numChannels));
+    transformerCores.resize(static_cast<size_t>(numChannels));
+    diodeClippers.resize(static_cast<size_t>(numChannels));
 
     // CR-01: These tone filters execute INSIDE the oversampled nonlinear path, so a
-    // filter designed for `sampleRate` has its corners halved at 2x / quartered at 4x.
+    // filter designed for `sampleRate` has its corners halved at 2x / quartered at 4x
+    // (and an eighth at 8x).
     // Design one coefficient set per Quality at the rate that path actually runs at
     // (base * osFactor), then select the active set below and on Quality change.
-    for (int q = 0; q < 3; ++q)
+    for (int q = 0; q < NUM_QUALITIES; ++q)
     {
-        const double osRate = sampleRate * (q == 2 ? 4.0 : q == 1 ? 2.0 : 1.0);
+        const double osRate = sampleRate * static_cast<double>(osFactorForQuality(q));
 
-        // TRANSFORMER: LF bump 60Hz Q=0.7 +2.0dB, HF sheen 8kHz high shelf +1.0dB
-        transformerLFBumpCoeffs[q] = juce::dsp::IIR::Coefficients<float>::makePeakFilter(
-            osRate, 60.0f, 0.7f, juce::Decibels::decibelsToGain(2.0f));
-        transformerHFSheenCoeffs[q] = juce::dsp::IIR::Coefficients<float>::makeHighShelf(
+        // TRANSFORMER: HF sheen 8kHz high shelf +1.0dB
+        transformerHFSheenCoeffs[static_cast<size_t>(q)] = juce::dsp::IIR::Coefficients<float>::makeHighShelf(
             osRate, 8000.0f, 0.7f, juce::Decibels::decibelsToGain(1.0f));
 
-        // TUBE: presence boost 3kHz Q=0.7 +1.5dB
-        tubePresenceCoeffs[q] = juce::dsp::IIR::Coefficients<float>::makePeakFilter(
-            osRate, 3000.0f, 0.7f, juce::Decibels::decibelsToGain(1.5f));
-
         // MAGNETIC: head bump 80Hz Q=0.7 +2.5dB, HF rolloff 12kHz lowpass Q=0.707
-        magneticHeadBumpCoeffs[q] = juce::dsp::IIR::Coefficients<float>::makePeakFilter(
+        magneticHeadBumpCoeffs[static_cast<size_t>(q)] = juce::dsp::IIR::Coefficients<float>::makePeakFilter(
             osRate, 80.0f, 0.7f, juce::Decibels::decibelsToGain(2.5f));
-        magneticHFRolloffCoeffs[q] = juce::dsp::IIR::Coefficients<float>::makeLowPass(
+        magneticHFRolloffCoeffs[static_cast<size_t>(q)] = juce::dsp::IIR::Coefficients<float>::makeLowPass(
             osRate, 12000.0f, 0.707f);
     }
 
     // Get initial quality setting BEFORE selecting the active coefficient set
-    currentQuality = static_cast<int>(qualityParam->load());
+    currentQuality = juce::jlimit(0, NUM_QUALITIES - 1, static_cast<int>(qualityParam->load()));
 
     // Point every filter at its current-quality coefficients, then clear state
     applyQualityToneCoeffs(currentQuality);
-    for (auto& f : transformerLFBumpFilters)  f.reset();
     for (auto& f : transformerHFSheenFilters) f.reset();
-    for (auto& f : tubePresenceFilters)       f.reset();
     for (auto& f : magneticHeadBumpFilters)   f.reset();
     for (auto& f : magneticHFRolloffFilters)  f.reset();
+
+    // v2.0.0: circuit solvers, at the rate the wet path runs at for this Quality.
+    prepareCircuitModels(currentQuality);
 
     // Initialize Auto-Gain system
     inputRMSEnvelope.assign(numChannels, 0.0f);
@@ -189,7 +198,9 @@ void OAnalogSaturationAudioProcessor::prepareToPlay(double sampleRate, int sampl
 
     // WR-02: dry copy + latency-matched delay line. Size the delay for the largest latency
     // any Quality can request so switching never needs a (non-RT-safe) reallocation.
-    const int maxLatency = juce::jmax(computeLatencyForQuality(1), computeLatencyForQuality(2));
+    int maxLatency = 0;
+    for (int q = 0; q < NUM_QUALITIES; ++q)
+        maxLatency = juce::jmax(maxLatency, computeLatencyForQuality(q));
     dryDelay.setMaximumDelayInSamples(maxLatency + 4);
     juce::dsp::ProcessSpec spec {
         sampleRate,
@@ -198,30 +209,10 @@ void OAnalogSaturationAudioProcessor::prepareToPlay(double sampleRate, int sampl
     };
     dryDelay.prepare(spec);
 
-    // v1.7.0: half-sample FIR for the 4x dry path (see PluginProcessor.h):
-    // Kaiser-windowed sinc centred on 15.5, normalised to unity DC gain.
-    {
-        const auto besselI0 = [](double x)
-        {
-            double sum = 1.0, term = 1.0;
-            for (int k = 1; k < 30; ++k) { term *= (x / (2 * k)) * (x / (2 * k)); sum += term; }
-            return sum;
-        };
-        constexpr double beta = 6.0;
-        const double centre = (HALF_FIR_TAPS - 1) * 0.5;
-        const double pi = juce::MathConstants<double>::pi;
-        double sum = 0.0;
-        for (int k = 0; k < HALF_FIR_TAPS; ++k)
-        {
-            const double d = k - centre;               // never 0: centre is a half-integer
-            const double r = d / centre;
-            const double w = besselI0(beta * std::sqrt(juce::jmax(0.0, 1.0 - r * r))) / besselI0(beta);
-            halfFirCoeffs[static_cast<size_t>(k)] = static_cast<float>(std::sin(pi * d) / (pi * d) * w);
-            sum += halfFirCoeffs[static_cast<size_t>(k)];
-        }
-        for (auto& c : halfFirCoeffs) c = static_cast<float>(c / sum);
-    }
-    halfFirHistory.assign(static_cast<size_t>(numChannels), {});
+    // v1.7.0 / v2.0.0: one fractional-delay FIR per tier (see PluginProcessor.h).
+    for (int q = 0; q < NUM_QUALITIES; ++q)
+        designDryTier(q);
+    dryFirHistory.assign(static_cast<size_t>(numChannels), {});
 
     configureDryPath(currentQuality);
     dryDelay.reset();
@@ -267,44 +258,79 @@ void OAnalogSaturationAudioProcessor::handleAsyncUpdate()
 
 float OAnalogSaturationAudioProcessor::oversamplerLatency(int quality) const
 {
-    if (quality == 1 && oversamplingMid)
-        return oversamplingMid->getLatencyInSamples();
-    if (quality == 2 && oversamplingHigh)
-        return oversamplingHigh->getLatencyInSamples();
+    if (auto* os = oversamplerFor(quality))
+        return os->getLatencyInSamples();
     return 0.0f;  // LOW quality: no oversampling, no added latency
 }
 
 int OAnalogSaturationAudioProcessor::computeLatencyForQuality(int quality) const
 {
-    // Host-reported latency: the exact figure rounded (59.5 -> 60 at 4x). The dry
+    // Host-reported latency: the exact figure rounded (59.5 -> 60 at 4x, 64.25 -> 64
+    // at 8x). The dry
     // path is aligned to the exact figure internally; only PDC sees the rounding.
     return static_cast<int>(std::lround(oversamplerLatency(quality)));
 }
 
-void OAnalogSaturationAudioProcessor::configureDryPath(int quality)
+void OAnalogSaturationAudioProcessor::designDryTier(int quality)
 {
-    // RT-safe: integer/flag updates only (called from switchQuality()).
+    // Message thread (prepareToPlay). The dry copy must be delayed by the tier's
+    // exact oversampler latency: a whole-sample delay line plus, where the latency
+    // has a fraction, a Kaiser-windowed sinc centred on 15 + frac, normalised to
+    // unity DC gain.
+    auto& tier = dryTiers[static_cast<size_t>(quality)];
     const float exact = oversamplerLatency(quality);
     const float frac = exact - std::floor(exact);
-    constexpr float firDelay = (HALF_FIR_TAPS - 1) * 0.5f;   // 15.5
+    const float firDelay = static_cast<float>(DRY_FIR_TAPS / 2 - 1) + frac;   // 15.5 at 4x, 15.25 at 8x
 
-    // Only the half-sample case exists (4x steep FIR = 59.5); any other fraction
-    // would need a different FIR, so it falls back to the truncated integer delay.
-    dryUsesHalfFir = std::abs(frac - 0.5f) < 1.0e-3f && exact >= firDelay;
-    jassert(dryUsesHalfFir || frac < 1.0e-3f);
+    tier.usesFir = frac > 1.0e-3f && frac < 1.0f - 1.0e-3f && exact >= firDelay;
+    tier.integerDelay = tier.usesFir ? static_cast<int>(std::lround(exact - firDelay))
+                                     : static_cast<int>(std::lround(exact));
+    tier.hostLatency = computeLatencyForQuality(quality);
+    tier.fir.fill(0.0f);
 
-    dryIntegerDelay = dryUsesHalfFir ? static_cast<int>(std::lround(exact - firDelay))
-                                     : static_cast<int>(exact);
+    if (! tier.usesFir)
+        return;
+
+    const auto besselI0 = [](double x)
+    {
+        double sum = 1.0, term = 1.0;
+        for (int k = 1; k < 30; ++k) { term *= (x / (2 * k)) * (x / (2 * k)); sum += term; }
+        return sum;
+    };
+    constexpr double beta = 6.0;
+    const double halfSpan = (DRY_FIR_TAPS - 1) * 0.5;      // window half-width, 15.5
+    const double centre = static_cast<double>(firDelay);
+    const double pi = juce::MathConstants<double>::pi;
+    double sum = 0.0;
+    for (int k = 0; k < DRY_FIR_TAPS; ++k)
+    {
+        const double d = k - centre;               // never 0: centre is not an integer
+        const double r = d / halfSpan;
+        const double w = besselI0(beta * std::sqrt(juce::jmax(0.0, 1.0 - r * r))) / besselI0(beta);
+        tier.fir[static_cast<size_t>(k)] = static_cast<float>(std::sin(pi * d) / (pi * d) * w);
+        sum += tier.fir[static_cast<size_t>(k)];
+    }
+    for (auto& c : tier.fir) c = static_cast<float>(c / sum);
+}
+
+void OAnalogSaturationAudioProcessor::configureDryPath(int quality)
+{
+    // RT-safe: selects a precomputed tier (called from switchQuality()).
+    const auto& tier = dryTiers[static_cast<size_t>(juce::jlimit(0, NUM_QUALITIES - 1, quality))];
+
+    dryUsesFir = tier.usesFir;
+    dryFirCoeffs = tier.fir.data();
+    dryIntegerDelay = tier.integerDelay;
     dryDelay.setDelay(static_cast<float>(dryIntegerDelay));
-    currentLatencySamples = computeLatencyForQuality(quality);
+    currentLatencySamples = tier.hostLatency;
 
-    for (auto& h : halfFirHistory) h.fill(0.0f);
-    halfFirPos = 0;
+    for (auto& h : dryFirHistory) h.fill(0.0f);
+    dryFirPos = 0;
 }
 
 float OAnalogSaturationAudioProcessor::osFactorForQuality(int quality)
 {
-    return quality == 2 ? 4.0f : quality == 1 ? 2.0f : 1.0f;
+    return quality == 3 ? 8.0f : quality == 2 ? 4.0f : quality == 1 ? 2.0f : 1.0f;
 }
 
 void OAnalogSaturationAudioProcessor::releaseResources()
@@ -314,24 +340,12 @@ void OAnalogSaturationAudioProcessor::releaseResources()
         oversamplingMid->reset();
     if (oversamplingHigh)
         oversamplingHigh->reset();
+    if (oversamplingUltra)
+        oversamplingUltra->reset();
 
-    // Reset TRANSFORMER filters
-    for (auto& filter : transformerLFBumpFilters)
-        filter.reset();
-    for (auto& filter : transformerHFSheenFilters)
-        filter.reset();
-
-    // Reset TUBE filters
-    for (auto& filter : tubePresenceFilters)
-        filter.reset();
-
-    // Reset MAGNETIC model state
-    std::fill(magneticM.begin(), magneticM.end(), 0.0f);
-    std::fill(magneticHPrev.begin(), magneticHPrev.end(), 0.0f);
-    for (auto& filter : magneticHeadBumpFilters)
-        filter.reset();
-    for (auto& filter : magneticHFRolloffFilters)
-        filter.reset();
+    // Reset the models and their tone filters
+    for (int m = 0; m < 4; ++m)
+        resetModelState(m);
 
     // Reset Auto-Gain envelopes
     std::fill(inputRMSEnvelope.begin(), inputRMSEnvelope.end(), 0.0f);
@@ -356,7 +370,7 @@ void OAnalogSaturationAudioProcessor::processBlock(juce::AudioBuffer<float>& buf
     intensitySmoothed.setTargetValue(intensityParam->load());
     driveSmoothedDb.setTargetValue(driveParam->load());
     const int requestedModel = static_cast<int>(modelParam->load());
-    const int requestedQuality = static_cast<int>(qualityParam->load());
+    const int requestedQuality = juce::jlimit(0, NUM_QUALITIES - 1, static_cast<int>(qualityParam->load()));
     const bool autoGainEnabled = autogainParam->load() > 0.5f;
 
     // v1.7.0: QUALITY change = duck out, switch while silent, ramp back in.
@@ -493,16 +507,21 @@ void OAnalogSaturationAudioProcessor::applyQualityToneCoeffs(int quality)
     // CR-01: point every tone filter at the precomputed coefficient set for `quality`.
     // Assigning a Coefficients::Ptr is only a ref-count update (no allocation, no state
     // reset), so this is safe to call from the audio thread on a Quality change.
-    const int q = juce::jlimit(0, 2, quality);
-    for (auto& f : transformerLFBumpFilters)  f.coefficients = transformerLFBumpCoeffs[q];
-    for (auto& f : transformerHFSheenFilters) f.coefficients = transformerHFSheenCoeffs[q];
-    for (auto& f : tubePresenceFilters)       f.coefficients = tubePresenceCoeffs[q];
-    for (auto& f : magneticHeadBumpFilters)   f.coefficients = magneticHeadBumpCoeffs[q];
-    for (auto& f : magneticHFRolloffFilters)  f.coefficients = magneticHFRolloffCoeffs[q];
+    const int q = juce::jlimit(0, NUM_QUALITIES - 1, quality);
+    for (auto& f : transformerHFSheenFilters) f.coefficients = transformerHFSheenCoeffs[static_cast<size_t>(q)];
+    for (auto& f : magneticHeadBumpFilters)   f.coefficients = magneticHeadBumpCoeffs[static_cast<size_t>(q)];
+    for (auto& f : magneticHFRolloffFilters)  f.coefficients = magneticHFRolloffCoeffs[static_cast<size_t>(q)];
+}
 
-    // CR-01 addendum: scale the MAGNETIC per-sample deltaH clamp by the oversampling factor
-    // so the realized field slew limit (per unit time) is the same at LOW/MID/HIGH.
-    magneticDeltaHClamp = MAGNETIC_DELTAH_CLAMP_BASE / osFactorForQuality(q);
+void OAnalogSaturationAudioProcessor::prepareCircuitModels(int quality)
+{
+    // RT-safe (arithmetic only): called from prepareToPlay() and switchQuality().
+    // prepare() ends in reset(), so every solver starts at its quiescent point.
+    const double osRate = sampleRateHz * static_cast<double>(osFactorForQuality(quality));
+    for (auto& m : magneticCores)    m.prepare(osRate);
+    for (auto& m : tubeStages)       m.prepare(osRate);
+    for (auto& m : transformerCores) m.prepare(osRate);
+    for (auto& m : diodeClippers)    m.prepare(osRate);
 }
 
 float OAnalogSaturationAudioProcessor::autoGainBlockCoeff(int numSamples) const
@@ -582,8 +601,7 @@ void OAnalogSaturationAudioProcessor::processChunk(juce::dsp::AudioBlock<float> 
         juce::FloatVectorOperations::copy(dryBuffer.getWritePointer(ch), chunk.getChannelPointer(static_cast<size_t>(ch)), n);
 
     // Generate the pure WET (fully saturated) signal — models no longer mix dry internally.
-    auto* oversampler = currentQuality == 1 ? oversamplingMid.get()
-                      : currentQuality == 2 ? oversamplingHigh.get() : nullptr;
+    auto* oversampler = oversamplerFor(currentQuality);
 
     if (oversampler == nullptr)
     {
@@ -592,7 +610,7 @@ void OAnalogSaturationAudioProcessor::processChunk(juce::dsp::AudioBlock<float> 
     }
     else
     {
-        // MID/HIGH quality: Use oversampling
+        // MID/HIGH/ULTRA quality: Use oversampling
         auto oversampledBlock = oversampler->processSamplesUp(chunk);
         processWet(oversampledBlock, static_cast<int>(oversampler->getOversamplingFactor()));
         oversampler->processSamplesDown(chunk);
@@ -606,7 +624,9 @@ void OAnalogSaturationAudioProcessor::processChunk(juce::dsp::AudioBlock<float> 
         double y1 = dcBlockY1[static_cast<size_t>(ch)];
         for (int i = 0; i < n; ++i)
         {
-            const double x = wet[i];
+            // v2.0.0: below 0.1 % INTENSITY the models return their input unguarded,
+            // so a non-finite host sample would otherwise sit in this state for good.
+            const double x = std::isfinite(wet[i]) ? static_cast<double>(wet[i]) : 0.0;
             y1 = x - x1 + dcBlockR * y1;
             x1 = x;
             wet[i] = static_cast<float>(y1);
@@ -656,9 +676,10 @@ void OAnalogSaturationAudioProcessor::switchQuality(int quality)
     currentQuality = quality;
 
     // CR-01: retarget the tone filters at the coefficient set designed for the
-    // new oversampling rate (RT-safe Ptr swap). Also rescales the MAGNETIC
-    // deltaH clamp for the new oversampling factor.
+    // new oversampling rate (RT-safe Ptr swap), and the circuit solvers at the
+    // new rate.
     applyQualityToneCoeffs(currentQuality);
+    prepareCircuitModels(currentQuality);
 
     // WR-02: match the dry delay to the new oversampler latency (RT-safe int update).
     configureDryPath(currentQuality);
@@ -672,6 +693,8 @@ void OAnalogSaturationAudioProcessor::switchQuality(int quality)
         oversamplingMid->reset();
     if (oversamplingHigh)
         oversamplingHigh->reset();
+    if (oversamplingUltra)
+        oversamplingUltra->reset();
     dryDelay.reset();
     for (int m = 0; m < 4; ++m)
         resetModelState(m);
@@ -681,24 +704,27 @@ void OAnalogSaturationAudioProcessor::switchQuality(int quality)
 
 void OAnalogSaturationAudioProcessor::resetModelState(int model)
 {
-    // RT-safe: biquad reset() only zeroes two state floats.
+    // RT-safe: a biquad reset() zeroes two state floats; a solver reset() restores
+    // its quiescent point.
     switch (model)
     {
         case 0:
-            std::fill(magneticM.begin(), magneticM.end(), 0.0f);
-            std::fill(magneticHPrev.begin(), magneticHPrev.end(), 0.0f);
+            for (auto& m : magneticCores)             m.reset();
             for (auto& f : magneticHeadBumpFilters)   f.reset();
             for (auto& f : magneticHFRolloffFilters)  f.reset();
             break;
         case 1:
-            for (auto& f : tubePresenceFilters)       f.reset();
+            for (auto& m : tubeStages)                m.reset();
             break;
         case 2:
-            for (auto& f : transformerLFBumpFilters)  f.reset();
+            for (auto& m : transformerCores)          m.reset();
             for (auto& f : transformerHFSheenFilters) f.reset();
             break;
+        case 3:
+            for (auto& m : diodeClippers)             m.reset();
+            break;
         default:
-            break;  // DIODE is memoryless
+            break;
     }
 }
 
@@ -710,7 +736,7 @@ float OAnalogSaturationAudioProcessor::processSample(
         case 0: return processMagneticSample(input, intensity, driveGain, channel);
         case 1: return processTubeSample(input, intensity, driveGain, channel);
         case 2: return processTransformerSample(input, intensity, driveGain, channel);
-        case 3: return processDiodeSample(input, intensity, driveGain);
+        case 3: return processDiodeSample(input, intensity, driveGain, channel);
         default: return input;
     }
 }
@@ -723,21 +749,21 @@ void OAnalogSaturationAudioProcessor::mixDryWet(juce::dsp::AudioBlock<float>& we
     const int numCh = juce::jmin(static_cast<int>(wet.getNumChannels()), dryBuffer.getNumChannels());
     const int numSamples = static_cast<int>(wet.getNumSamples());
 
-    int firPos = halfFirPos;
+    int firPos = dryFirPos;
 
     for (int ch = 0; ch < numCh; ++ch)
     {
         const float* dryData = dryBuffer.getReadPointer(ch);
         float* wetData = wet.getChannelPointer(static_cast<size_t>(ch));
-        auto& hist = halfFirHistory[static_cast<size_t>(ch)];
-        firPos = halfFirPos;
+        auto& hist = dryFirHistory[static_cast<size_t>(ch)];
+        firPos = dryFirPos;
 
         for (int n = 0; n < numSamples; ++n)
         {
             const float wetMix = juce::jlimit(0.0f, 1.0f, intensityRamp[static_cast<size_t>(n)] / 100.0f);
             const float dryMix = 1.0f - wetMix;
 
-            // MID/HIGH: delay the clean dry by the oversampler latency so it stays
+            // MID/HIGH/ULTRA: delay the clean dry by the oversampler latency so it stays
             // phase-aligned with the wet path. LOW has no latency: already aligned.
             float drySample = dryData[n];
             if (dryIntegerDelay > 0)
@@ -746,16 +772,16 @@ void OAnalogSaturationAudioProcessor::mixDryWet(juce::dsp::AudioBlock<float>& we
                 drySample = dryDelay.popSample(ch);
             }
 
-            if (dryUsesHalfFir)
+            if (dryUsesFir)
             {
                 // Mirrored ring: the newest sample is written at pos and pos+TAPS,
                 // so hist[pos .. pos+TAPS) is always contiguous, newest first.
-                firPos = (firPos == 0 ? HALF_FIR_TAPS : firPos) - 1;
+                firPos = (firPos == 0 ? DRY_FIR_TAPS : firPos) - 1;
                 hist[static_cast<size_t>(firPos)] = drySample;
-                hist[static_cast<size_t>(firPos + HALF_FIR_TAPS)] = drySample;
+                hist[static_cast<size_t>(firPos + DRY_FIR_TAPS)] = drySample;
                 float acc = 0.0f;
-                for (int k = 0; k < HALF_FIR_TAPS; ++k)
-                    acc += halfFirCoeffs[static_cast<size_t>(k)] * hist[static_cast<size_t>(firPos + k)];
+                for (int k = 0; k < DRY_FIR_TAPS; ++k)
+                    acc += dryFirCoeffs[k] * hist[static_cast<size_t>(firPos + k)];
                 drySample = acc;
             }
 
@@ -763,7 +789,7 @@ void OAnalogSaturationAudioProcessor::mixDryWet(juce::dsp::AudioBlock<float>& we
         }
     }
 
-    halfFirPos = firPos;
+    dryFirPos = firPos;
 }
 
 void OAnalogSaturationAudioProcessor::applyAutoGain(juce::AudioBuffer<float>& buffer, bool enabled)
@@ -824,250 +850,72 @@ void OAnalogSaturationAudioProcessor::applyAutoGain(juce::AudioBuffer<float>& bu
 }
 
 // ============================================================================
-// DIODE Model Implementation (Symmetric Soft Clipping)
+// The four models (v2.0.0): solved circuits, see CircuitModels.h.
+//
+// Each body applies the model's drive (unchanged since v1.9.0) and hands the
+// driven sample to that channel's solver. The result is the pure wet signal;
+// the dry is mixed in by mixDryWet at base rate.
 // ============================================================================
 
-float OAnalogSaturationAudioProcessor::processDiodeSample(float input, float intensity, float driveGain)
+// DIODE: series R, shunt C, antiparallel Shockley pair.
+float OAnalogSaturationAudioProcessor::processDiodeSample(float input, float intensity, float driveGain, int channel)
 {
     // At 0% intensity there is nothing to saturate; the dry/wet mix (applied downstream in
     // mixDryWet) weights the wet path to ~0 anyway, so returning the input is transparent.
     if (intensity < 0.1f)
         return input;
 
-    // INTENSITY sets the input drive; the dry/wet balance is applied later in mixDryWet.
     const float wetMix = intensity / 100.0f;  // 0.0 to 1.0
     const float drive = (1.0f + driveCurve(wetMix) * DIODE_DRIVE_RANGE) * driveGain;
 
-    // Apply input drive
-    float x = input * drive;
-
-    // Anti-parallel diode waveshaper (symmetric soft clipping)
-    // This models the classic TS-style diode clipper sound
-    // Formula: x / (1 + |x|)^n where n controls hardness
-    // n=1.0 is very soft, n=0.5 is harder (more like real diodes)
-    float wetSignal = x / std::pow(1.0f + std::abs(x), DIODE_HARDNESS);
-
-    // Add subtle odd harmonics (characteristic of symmetric clipping)
-    // Diodes produce primarily odd harmonics due to symmetric clipping
-    const float x3 = wetSignal * wetSignal * wetSignal;
-    wetSignal = wetSignal * 0.9f + x3 * 0.1f;  // Subtle 3rd harmonic
-
-    // v1.9.0: ceiling. Untouched below the knee; above it, a tanh that lands on
-    // DIODE_CEILING with slope 1 at the join.
-    const float mag = std::abs(wetSignal);
-    if (mag > DIODE_CEILING_KNEE)
-    {
-        constexpr float span = DIODE_CEILING - DIODE_CEILING_KNEE;
-        const float bent = DIODE_CEILING_KNEE + span * std::tanh((mag - DIODE_CEILING_KNEE) / span);
-        wetSignal = std::copysign(bent, wetSignal);
-    }
-
-    return wetSignal;  // pure wet; dry mixed in by mixDryWet at base rate
+    return static_cast<float>(diodeClippers[static_cast<size_t>(channel)].tick(finiteOrZero(input * drive)));
 }
 
-// ============================================================================
-// TRANSFORMER Model Implementation (Soft Tanh Saturation)
-// ============================================================================
-
+// TRANSFORMER: line driver into a flux-domain core, then the HF sheen shelf.
 float OAnalogSaturationAudioProcessor::processTransformerSample(float input, float intensity, float driveGain, int channel)
 {
-    // At 0% intensity there is nothing to saturate (mixDryWet weights wet to ~0 anyway).
     if (intensity < 0.1f)
         return input;
 
-    // INTENSITY sets the input drive; the dry/wet balance is applied later in mixDryWet.
-    const float wetMix = intensity / 100.0f;  // 0.0 to 1.0
-    const float intensityGain = (1.0f + driveCurve(wetMix) * TRANSFORMER_DRIVE_RANGE) * driveGain;
+    const float wetMix = intensity / 100.0f;
+    const float drive = (1.0f + driveCurve(wetMix) * TRANSFORMER_DRIVE_RANGE) * driveGain;
 
-    // Apply input gain
-    float driven = input * intensityGain;
-
-    // Core saturation: Soft tanh-based saturation
-    // Formula: output = threshold * tanh(input / threshold)
-    // Threshold = 0.8 (from architecture.md)
-    float saturated = TRANSFORMER_CORE_SATURATION * std::tanh(driven / TRANSFORMER_CORE_SATURATION);
-
-    // Apply frequency response filters
-    // Processing order: Saturation → LF bump → HF sheen
-
-    // LF bump filter (60Hz peak, Q=0.7, +2.0dB)
-    float lfProcessed = transformerLFBumpFilters[channel].processSample(saturated);
+    const auto ch = static_cast<size_t>(channel);
+    const float core = static_cast<float>(transformerCores[ch].tick(finiteOrZero(input * drive)));
 
     // HF sheen filter (8kHz high shelf, +1.0dB)
-    float wetSignal = transformerHFSheenFilters[channel].processSample(lfProcessed);
-
-    return wetSignal;  // pure wet; dry mixed in by mixDryWet at base rate
+    return transformerHFSheenFilters[ch].processSample(core);
 }
 
-// ============================================================================
-// TUBE Model Implementation (Asymmetric Soft Saturation)
-// ============================================================================
-
+// TUBE: Koren 12AX7 common-cathode stage.
 float OAnalogSaturationAudioProcessor::processTubeSample(float input, float intensity, float driveGain, int channel)
 {
-    // At 0% intensity there is nothing to saturate (mixDryWet weights wet to ~0 anyway).
     if (intensity < 0.1f)
         return input;
 
-    // INTENSITY sets the input drive; the dry/wet balance is applied later in mixDryWet.
-    const float wetMix = intensity / 100.0f;  // 0.0 to 1.0
+    const float wetMix = intensity / 100.0f;
     const float drive = (1.0f + driveCurve(wetMix) * TUBE_DRIVE_RANGE) * driveGain;
 
-    // Apply input drive
-    float x = input * drive;
-
-    // Tube-style asymmetric soft clipping
-    // Tubes clip harder on negative swings (grid cutoff) than positive (saturation)
-    // This creates even harmonics characteristic of tube sound
-    float wetSignal;
-
-    if (x >= 0.0f)
-    {
-        // Positive half: Soft saturation (tanh-like but gentler)
-        // Formula: x / (1 + |x|) - softer knee than tanh
-        wetSignal = x / (1.0f + std::abs(x));
-    }
-    else
-    {
-        // Negative half: Harder clipping (grid cutoff behavior)
-        // Formula: tanh(x * 1.5) / 1.5 - clips earlier and harder
-        wetSignal = std::tanh(x * 1.5f) / 1.5f;
-    }
-
-    // Add subtle even harmonic content (tube characteristic)
-    // Second harmonic from asymmetry + gentle third harmonic
-    const float x2 = wetSignal * wetSignal;
-    wetSignal = wetSignal + 0.1f * x2 * (wetSignal > 0 ? 1.0f : -1.0f);
-
-    // Normalize output level (asymmetric clipping can reduce average level)
-    wetSignal *= TUBE_OUTPUT_NORMALIZATION;
-
-    // Apply presence filter (3kHz peak, Q=0.7, +1.5dB)
-    wetSignal = tubePresenceFilters[static_cast<size_t>(channel)].processSample(wetSignal);
-
-    return wetSignal;  // pure wet; dry mixed in by mixDryWet at base rate
+    return static_cast<float>(tubeStages[static_cast<size_t>(channel)].tick(finiteOrZero(input * drive)));
 }
 
-// ============================================================================
-// MAGNETIC Model Implementation (Jiles-Atherton Hysteresis)
-// ============================================================================
-
-float OAnalogSaturationAudioProcessor::langevinFunction(float x)
-{
-    // Langevin function: L(x) = coth(x) - 1/x
-    // IN-02: below LANGEVIN_TAYLOR_THRESHOLD use the Taylor series L(x) ≈ x/3 - x³/45. This
-    // both avoids the 1/x singularity and dodges catastrophic cancellation in coth(x)-1/x
-    // for small x — and shares the exact threshold used by the derivative branch below.
-
-    if (std::abs(x) < LANGEVIN_TAYLOR_THRESHOLD)
-    {
-        // Taylor series approximation for small x
-        const float x2 = x * x;
-        return (x / 3.0f) - (x2 * x / 45.0f);
-    }
-    else
-    {
-        // Standard Langevin formula: coth(x) - 1/x
-        // coth(x) = (exp(2x) + 1) / (exp(2x) - 1)
-        const float exp2x = std::exp(juce::jlimit(-30.0f, 30.0f, 2.0f * x));
-        const float coth = (exp2x + 1.0f) / (exp2x - 1.0f);
-        return coth - (1.0f / x);
-    }
-}
-
+// MAGNETIC: complete Jiles-Atherton hysteresis, then head bump and HF roll-off.
 float OAnalogSaturationAudioProcessor::processMagneticSample(float input, float intensity, float driveGain, int channel)
 {
-    // At 0% intensity there is nothing to saturate (mixDryWet weights wet to ~0 anyway).
     if (intensity < 0.1f)
         return input;
 
-    // INTENSITY sets the input drive; the dry/wet balance is applied later in mixDryWet.
-    const float wetMix = intensity / 100.0f;  // 0.0 to 1.0
+    const float wetMix = intensity / 100.0f;
     const float drive = (1.0f + driveCurve(wetMix) * MAGNETIC_DRIVE_RANGE) * driveGain;
 
-    // Apply input drive
-    float H = input * drive;  // Magnetic field (input signal)
+    // The driven input is the magnetic field H; the wet signal is the magnetisation M.
+    const auto ch = static_cast<size_t>(channel);
+    float wetSignal = static_cast<float>(magneticCores[ch].tick(finiteOrZero(input * drive)));
 
-    // Read state variables
-    float& M = magneticM[static_cast<size_t>(channel)];
-    float& H_prev = magneticHPrev[static_cast<size_t>(channel)];
+    wetSignal = magneticHeadBumpFilters[ch].processSample(wetSignal);
+    wetSignal = magneticHFRolloffFilters[ch].processSample(wetSignal);
 
-    // Limit deltaH to prevent initialization transient and reduce noise.
-    // CR-01 addendum: magneticDeltaHClamp is scaled by the oversampling factor so the
-    // realized field slew limit is identical across Quality (see applyQualityToneCoeffs).
-    float deltaH = H - H_prev;
-    deltaH = juce::jlimit(-magneticDeltaHClamp, magneticDeltaHClamp, deltaH);
-
-    // Calculate direction (sign of field change)
-    float delta = (deltaH >= 0.0f) ? 1.0f : -1.0f;
-
-    // Calculate effective field
-    const float He = H + MAGNETIC_ALPHA * M;
-
-    // Calculate anhysteretic magnetization using Langevin function
-    const float arg = He / MAGNETIC_A;
-    const float Man = MAGNETIC_MS * langevinFunction(arg);
-
-    // Calculate derivative of Langevin function
-    // IN-02: same LANGEVIN_TAYLOR_THRESHOLD as langevinFunction so L and L' use matching
-    // approximations across the crossover window.
-    float dLdx = 0.0f;
-    if (std::abs(arg) < LANGEVIN_TAYLOR_THRESHOLD)
-    {
-        dLdx = 1.0f / 3.0f;
-    }
-    else
-    {
-        const float clampedArg = juce::jlimit(-15.0f, 15.0f, arg);
-        const float exp2x = std::exp(2.0f * clampedArg);
-        const float coth = (exp2x + 1.0f) / (exp2x - 1.0f);
-        dLdx = 1.0f - (coth * coth) + (1.0f / (clampedArg * clampedArg));
-    }
-    const float dMan_dH = (MAGNETIC_MS / MAGNETIC_A) * dLdx;
-
-    // Differential hysteresis equation (Jiles-Atherton)
-    const float denominator = MAGNETIC_K * delta - MAGNETIC_ALPHA * (Man - M);
-
-    // Calculate dM/dH with robust handling
-    float dM_dH = 0.0f;
-    if (std::abs(denominator) > 0.01f)
-    {
-        dM_dH = (Man - M) / denominator + MAGNETIC_C * dMan_dH;
-    }
-    else
-    {
-        // Near singularity: use reversible component only (smoother)
-        dM_dH = MAGNETIC_C * dMan_dH;
-    }
-
-    // Limit dM_dH to prevent runaway and reduce noise
-    dM_dH = juce::jlimit(-5.0f, 5.0f, dM_dH);
-
-    // Update magnetization
-    M += dM_dH * deltaH;
-
-    // Clamp magnetization to normalized limits
-    M = juce::jlimit(-MAGNETIC_MS, MAGNETIC_MS, M);
-
-    // NaN/Inf protection
-    if (!std::isfinite(M))
-        M = 0.0f;
-
-    // Denormal protection
-    if (std::abs(M) < 1e-8f)
-        M = 0.0f;
-
-    // Store previous field for next sample
-    H_prev = H;
-
-    // Wet signal is magnetization
-    float wetSignal = M;
-
-    // Apply frequency response filters to wet signal only
-    wetSignal = magneticHeadBumpFilters[static_cast<size_t>(channel)].processSample(wetSignal);
-    wetSignal = magneticHFRolloffFilters[static_cast<size_t>(channel)].processSample(wetSignal);
-
-    return wetSignal;  // pure wet; dry mixed in by mixDryWet at base rate
+    return wetSignal;
 }
 
 // Factory function

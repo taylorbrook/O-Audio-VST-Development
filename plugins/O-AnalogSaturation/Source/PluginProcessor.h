@@ -30,6 +30,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include "CircuitModels.h"
 #include <array>
 #include <cmath>
 #include <atomic>
@@ -53,10 +54,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    // WR-05: the peak/shelf IIR filters ring and the magnetic model retains state, so the
-    // output does not settle instantly — report a small tail so hosts don't truncate the
-    // decay on offline bounce/freeze.
-    double getTailLengthSeconds() const override { return 0.05; }
+    // WR-05: the tone filters ring and the models hold state, so the output does not
+    // settle instantly; report a tail so hosts don't truncate the decay on offline
+    // bounce/freeze. v2.0.0: 0.05 -> 0.3 s. The TUBE stage's cathode bias takes
+    // up to 269 ms to settle 60 dB down after a full-scale signal at +36 dB DRIVE
+    // stops dead (harness TAIL gate); the other models are inside 130 ms.
+    double getTailLengthSeconds() const override { return 0.3; }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -122,11 +125,19 @@ private:
     // Parameter layout creation
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    // Oversampling (MID=2x, HIGH=4x, LOW=none)
+    // Oversampling (LOW=none, MID=2x, HIGH=4x, ULTRA=8x since v2.0.0)
+    static constexpr int NUM_QUALITIES = 4;
     std::unique_ptr<juce::dsp::Oversampling<float>> oversamplingMid;
     std::unique_ptr<juce::dsp::Oversampling<float>> oversamplingHigh;
+    std::unique_ptr<juce::dsp::Oversampling<float>> oversamplingUltra;
+    juce::dsp::Oversampling<float>* oversamplerFor(int quality) const noexcept
+    {
+        return quality == 1 ? oversamplingMid.get()
+             : quality == 2 ? oversamplingHigh.get()
+             : quality == 3 ? oversamplingUltra.get() : nullptr;
+    }
 
-    int currentQuality = 1;  // Track current quality mode (0=LOW, 1=MID, 2=HIGH)
+    int currentQuality = 1;  // Track current quality mode (0=LOW, 1=MID, 2=HIGH, 3=ULTRA)
 
     // v1.7.0: parameter atomics, looked up once in the constructor instead of by
     // string on every block.
@@ -178,7 +189,7 @@ private:
     void resetModelState(int model);
 
     // v1.7.0: a QUALITY change swaps oversamplers with different latencies (0 / 49 /
-    // 59.5 samples) and resets them, which cannot be crossfaded without combing. The
+    // 59.5 / 64.25 samples) and resets them, which cannot be crossfaded without combing. The
     // output is ducked to silence over 5 ms, the switch happens while silent, and
     // the output ramps back in over 5 ms.
     static constexpr float QUALITY_DUCK_SECONDS = 0.005f;
@@ -190,21 +201,14 @@ private:
     int qualityDuckHold = 0;   // samples still held at zero after a switch
     void switchQuality(int quality);
 
-    // IN-03: per-model drive/hardness/normalization tuning constants. Drive range is the
-    // amount added to unity input gain as intensity sweeps 0→100% (drive = 1 + driveCurve(wetMix)*range).
+    // IN-03: per-model drive range: the amount added to unity input gain as intensity
+    // sweeps 0→100% (drive = 1 + driveCurve(wetMix)*range). v2.0.0: the curve
+    // constants that used to sit here (DIODE hardness and ceiling, TUBE output
+    // normalisation) went with the static curves; component values and scalings
+    // are in CircuitModels.h.
     static constexpr float DIODE_DRIVE_RANGE        = 6.0f;
-    static constexpr float DIODE_HARDNESS           = 0.7f;   // waveshaper knee exponent
-    // v1.9.0: the DIODE curve x / (1 + |x|)^0.7 has no ceiling — it grows as x^0.3
-    // forever, so more drive only made it louder (2.7 peak at full INTENSITY, and it
-    // would reach ~50 at +36 dB of DRIVE). Up to DIODE_CEILING_KNEE the shaped
-    // signal is passed untouched (sample-identical to v1.8.3: that covers a driven
-    // peak below 2.3); above it, it bends into a tanh that lands on DIODE_CEILING.
-    // Slope 1 at the knee, so the join has no corner.
-    static constexpr float DIODE_CEILING_KNEE       = 1.0f;
-    static constexpr float DIODE_CEILING            = 1.5f;
     static constexpr float TRANSFORMER_DRIVE_RANGE  = 7.5f;
     static constexpr float TUBE_DRIVE_RANGE         = 4.5f;
-    static constexpr float TUBE_OUTPUT_NORMALIZATION = 1.2f;  // recover level lost to asymmetric clip
     static constexpr float MAGNETIC_DRIVE_RANGE     = 3.0f;
 
     // v1.8.0: drive curve. Linear to 50% (identical to v1.7.0 there, including the
@@ -216,52 +220,46 @@ private:
         return wetMix + 4.0f * over * over;
     }
 
-    // TRANSFORMER model filters and parameters
-    std::vector<juce::dsp::IIR::Filter<float>> transformerLFBumpFilters;
+    // v2.0.0: the four models are solved circuits (CircuitModels.h), one solver per
+    // channel per model. They run at the oversampled rate, so they are prepared
+    // for sampleRate * osFactor in prepareToPlay() and again on a QUALITY switch
+    // (arithmetic only: RT-safe). reset() puts a solver at its quiescent point;
+    // resetModelState() calls it on MODEL crossfade entry and on a QUALITY switch.
+    std::vector<circuit::Magnetic>    magneticCores;
+    std::vector<circuit::Tube>        tubeStages;
+    std::vector<circuit::Transformer> transformerCores;
+    std::vector<circuit::Diode>       diodeClippers;
+    void prepareCircuitModels(int quality);
+
+    /** A non-finite host sample would otherwise sit in a solver's state until the
+        next MODEL or QUALITY change. */
+    static double finiteOrZero(float driven) noexcept
+    {
+        return std::isfinite(driven) ? static_cast<double>(driven) : 0.0;
+    }
+
+    // Tone filters kept after the models. Removed in v2.0.0 because the circuit
+    // now produces the behaviour: TRANSFORMER LF bump (flux saturation) and TUBE
+    // presence (the partly bypassed cathode section).
+    //   TRANSFORMER HF sheen: the core model has no leakage inductance or winding
+    //   capacitance.
+    //   MAGNETIC head bump and HF roll-off: playback-head geometry and gap loss,
+    //   not hysteresis.
     std::vector<juce::dsp::IIR::Filter<float>> transformerHFSheenFilters;
-    static constexpr float TRANSFORMER_CORE_SATURATION = 0.8f;
-
-    // TUBE model filters
-    std::vector<juce::dsp::IIR::Filter<float>> tubePresenceFilters;
-
-    // MAGNETIC model (Jiles-Atherton hysteresis)
     std::vector<juce::dsp::IIR::Filter<float>> magneticHeadBumpFilters;
     std::vector<juce::dsp::IIR::Filter<float>> magneticHFRolloffFilters;
 
     // CR-01: These tone filters run INSIDE the oversampled nonlinear path, so their
     // coefficients must be designed at the rate that path actually executes at
     // (base * osFactor). Precompute one immutable coefficient set per Quality
-    // (index 0=LOW/1x, 1=MID/2x, 2=HIGH/4x) and swap the active set when Quality
+    // (index 0=LOW/1x, 1=MID/2x, 2=HIGH/4x, 3=ULTRA/8x) and swap the active set when Quality
     // changes. Assigning a Coefficients::Ptr is a ref-count op (no allocation), so
     // the swap is real-time safe. Coefficient objects are shared across channels.
-    std::array<juce::dsp::IIR::Coefficients<float>::Ptr, 3> transformerLFBumpCoeffs;
-    std::array<juce::dsp::IIR::Coefficients<float>::Ptr, 3> transformerHFSheenCoeffs;
-    std::array<juce::dsp::IIR::Coefficients<float>::Ptr, 3> tubePresenceCoeffs;
-    std::array<juce::dsp::IIR::Coefficients<float>::Ptr, 3> magneticHeadBumpCoeffs;
-    std::array<juce::dsp::IIR::Coefficients<float>::Ptr, 3> magneticHFRolloffCoeffs;
+    std::array<juce::dsp::IIR::Coefficients<float>::Ptr, NUM_QUALITIES> transformerHFSheenCoeffs;
+    std::array<juce::dsp::IIR::Coefficients<float>::Ptr, NUM_QUALITIES> magneticHeadBumpCoeffs;
+    std::array<juce::dsp::IIR::Coefficients<float>::Ptr, NUM_QUALITIES> magneticHFRolloffCoeffs;
     void applyQualityToneCoeffs(int quality);
-    static float osFactorForQuality(int quality);  // 1 / 2 / 4 for LOW / MID / HIGH
-    std::vector<float> magneticM;
-    std::vector<float> magneticHPrev;
-    static constexpr float MAGNETIC_MS = 1.0f;
-    static constexpr float MAGNETIC_A = 0.4f;
-    static constexpr float MAGNETIC_ALPHA = 0.01f;
-    static constexpr float MAGNETIC_K = 0.2f;
-    static constexpr float MAGNETIC_C = 0.8f;
-
-    // CR-01 addendum: the Jiles-Atherton integrator is per-sample, so an absolute
-    // per-sample deltaH clamp behaves differently at 1x/2x/4x (a transient split across
-    // more oversampled steps is clamped less), making MAGNETIC change character with
-    // Quality. Express the clamp as a fixed max field-change-per-second by scaling the
-    // base per-sample limit down by the oversampling factor, so the realized slew limit
-    // is identical across Quality. Updated in applyQualityToneCoeffs().
-    static constexpr float MAGNETIC_DELTAH_CLAMP_BASE = 0.3f;  // per-sample limit at base rate (LOW)
-    float magneticDeltaHClamp = MAGNETIC_DELTAH_CLAMP_BASE;
-
-    // IN-02: single shared small-argument threshold below which both the Langevin function
-    // and its derivative switch to their series/limit forms (avoids catastrophic
-    // cancellation in coth(x)-1/x and keeps L and L' consistent in the crossover window).
-    static constexpr float LANGEVIN_TAYLOR_THRESHOLD = 1e-4f;
+    static float osFactorForQuality(int quality);  // 1 / 2 / 4 / 8 for LOW / MID / HIGH / ULTRA
 
     // Auto-gain RMS envelopes
     std::vector<float> inputRMSEnvelope;
@@ -286,9 +284,9 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> autoGainSmoothed;
 
     // v1.9.0: DC blocker on the WET signal, at base rate, after downsampling and
-    // before the dry mix. TUBE's asymmetric curve leaves an offset (0.11 on a
-    // full-scale sine) and MAGNETIC holds its remanence as DC when the input stops
-    // dead (0.09 measured); nothing removed either. One-pole at 5 Hz: -0.2 dB at
+    // before the dry mix. MAGNETIC holds its remanence as DC when the input stops
+    // dead, and (v2.0.0) the TUBE stage's own output coupling leaves only what its
+    // 8 Hz corner passes. One-pole at 5 Hz: -0.2 dB at
     // 20 Hz in the 50/50 mix, inaudible above. Wet only, so 0 % INTENSITY stays
     // sample-transparent.
     static constexpr double DC_BLOCK_HZ = 5.0;
@@ -309,14 +307,28 @@ private:
     // dry/wet sum combed (-1.1 dB at 19 kHz, 50% intensity, 48 kHz). JUCE's own
     // integer-latency mode adds a Thiran allpass to the WET path, whose phase is
     // only exact near DC (still -0.8 dB at 19 kHz). Instead the dry path gets the
-    // missing half sample from a linear-phase windowed-sinc FIR (32 taps, Kaiser
-    // beta 6: 15.5 samples of exact delay, flat to +/-0.01 dB below 21 kHz), and
-    // the integer delay line supplies the rest. The host is told the rounded total.
-    static constexpr int HALF_FIR_TAPS = 32;
-    std::array<float, HALF_FIR_TAPS> halfFirCoeffs {};
-    std::vector<std::array<float, 2 * HALF_FIR_TAPS>> halfFirHistory;  // mirrored ring
-    int halfFirPos = 0;
-    bool dryUsesHalfFir = false;
+    // missing fraction from a windowed-sinc FIR (32 taps, Kaiser beta 6), and the
+    // integer delay line supplies the rest. The host is told the rounded total.
+    //
+    // v2.0.0: the 8x cascade's latency is 64.25, so the FIR is no longer the one
+    // half-sample case. Each tier with a fractional latency gets its own
+    // coefficient set, a sinc centred on 15 + frac (15.5 at HIGH, bit-identical to
+    // the v1.7.0 set; 15.25 at ULTRA). All sets are computed in prepareToPlay();
+    // configureDryPath() only selects one, so a QUALITY switch stays RT-safe.
+    static constexpr int DRY_FIR_TAPS = 32;
+    struct DryTier
+    {
+        std::array<float, DRY_FIR_TAPS> fir {};
+        bool usesFir = false;
+        int integerDelay = 0;     // delay-line samples (exact latency minus the FIR's own delay)
+        int hostLatency = 0;      // lround(exact)
+    };
+    std::array<DryTier, NUM_QUALITIES> dryTiers;
+    void designDryTier(int quality);
+    std::vector<std::array<float, 2 * DRY_FIR_TAPS>> dryFirHistory;  // mirrored ring
+    int dryFirPos = 0;
+    bool dryUsesFir = false;
+    const float* dryFirCoeffs = nullptr;   // the active tier's set
     int dryIntegerDelay = 0;
     float oversamplerLatency(int quality) const;   // exact, may be fractional
     void configureDryPath(int quality);
@@ -338,11 +350,10 @@ private:
     void applyAutoGain(juce::AudioBuffer<float>& buffer, bool enabled);
 
     // Saturation model implementations
-    float processDiodeSample(float input, float intensity, float driveGain);
+    float processDiodeSample(float input, float intensity, float driveGain, int channel);
     float processTransformerSample(float input, float intensity, float driveGain, int channel);
     float processTubeSample(float input, float intensity, float driveGain, int channel);
     float processMagneticSample(float input, float intensity, float driveGain, int channel);
-    float langevinFunction(float x);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OAnalogSaturationAudioProcessor)
 };

@@ -40,16 +40,18 @@ This specification is immutable during implementation stages (1-5).
 - **Additional UI Effects:** Changes snake overlay image per model selection
 
 ### QUALITY
-- **Type:** Choice (3 options)
-- **Range:** 0-2 (integer)
+- **Type:** Choice (4 options since v2.0.0; 3 before)
+- **Range:** 0-3 (integer)
 - **Default:** 1 (MID)
 - **Choices:**
-  - 0 = LOW (lower CPU, reduced oversampling)
-  - 1 = MID (balanced CPU and quality)
-  - 2 = HIGH (higher CPU, maximum oversampling)
-- **UI Control:** 3 exclusive buttons, bottom left (y: 395px)
-- **UI Binding:** WebSliderRelay + WebSliderParameterAttachment (normalized 0.0-1.0 mapped to 0-2)
-- **DSP Usage:** Oversampling rate or processing quality mode
+  - 0 = LOW (1x, no oversampling, 0 samples latency)
+  - 1 = MID (2x, 49 samples)
+  - 2 = HIGH (4x, 60 samples reported, 59.5 exact)
+  - 3 = ULTRA (8x, 64 samples reported, 64.25 exact)
+- **UI Control:** 4 exclusive buttons, bottom left (y: 395px), 56 px each in a 245 px row
+- **UI Binding:** WebSliderRelay + WebSliderParameterAttachment (normalized 0.0-1.0 mapped to 0-3)
+- **DSP Usage:** Oversampling factor for the wet path
+- **State:** stored by index, so sessions saved with three choices reopen at the same tier; host automation drawn as a normalised value does not
 - **Additional UI Effects:** None (pure DSP control)
 
 ### AUTOGAIN

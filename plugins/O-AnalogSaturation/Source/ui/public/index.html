@@ -487,17 +487,20 @@
       z-index: 20;
     }
 
+    /* v2.0.0: four tiers in the span three used to fill. The row is still
+       245 px wide (4 x 56 + 3 x 7; was 3 x 75 + 2 x 10), so its left and right
+       edges, and the DRIVE dial beside it, are where they were. */
     .quality-buttons {
       position: absolute;
       left: 50px;
       top: 395px;
       display: flex;
-      gap: 10px;
+      gap: 7px;
       z-index: 30;
     }
 
     .quality-button {
-      width: 75px;
+      width: 56px;
       height: 28px;
       background: var(--sage-plate);
       border: 2px solid var(--leaf);
@@ -996,7 +999,7 @@
 
     <!-- Quality section -->
     <div class="quality-label" data-i18n="label.quality" data-label="QUALITY">QUALITY</div>
-    <!-- The three captions are the QUALITY AudioParameterChoice option
+    <!-- The four captions are the QUALITY AudioParameterChoice option
          strings VERBATIM — EXEMPT under D-01 arm 1, as the model row above.
          The HEADING localizes; "Quality" is the parameter's DISPLAY NAME,
          not one of its options. -->
@@ -1004,6 +1007,7 @@
       <button class="quality-button" data-quality="0">LOW</button>
       <button class="quality-button active" data-quality="1">MID</button>
       <button class="quality-button" data-quality="2">HIGH</button>
+      <button class="quality-button" data-quality="3">ULTRA</button>
     </div>
 
     <!-- Drive dial (v1.9.0). No numeric readout, like INTENSITY: the indicator
@@ -1023,7 +1027,7 @@
             data-i18n="label.autogain" data-label="AUTOGAIN">AUTOGAIN</button>
 
     <!-- Version -->
-    <div class="version-label">v1.9.0</div>
+    <div class="version-label">v2.0.0</div>
   </div>
 
   <!-- The floating hover-help surface (v1.3.0). EMPTY in the markup and never
@@ -1377,8 +1381,8 @@
     updateModelButtons(Math.round(modelState.getNormalisedValue() * 3));
     snakeImage.src = snakeImages[Math.round(modelState.getNormalisedValue() * 3)];
 
-    // Quality buttons
-    setupButtonGroup(qualityButtons, qualityState, 2)(Math.round(qualityState.getNormalisedValue() * 2));
+    // Quality buttons (four tiers since v2.0.0: index / 3)
+    setupButtonGroup(qualityButtons, qualityState, 3)(Math.round(qualityState.getNormalisedValue() * 3));
 
     // Autogain toggle
     function updateAutogainVisual(enabled) { autogainToggle.classList.toggle('active', enabled); }
@@ -1610,7 +1614,7 @@
     //  2. pointerover / pointerout / focusin / focusout, because they BUBBLE.
     //     pointerenter / pointerleave and focus / blur do not.
     //  3. pointerout IGNORES a move between two descendants of the same anchor.
-    //     .model-buttons holds four buttons and .quality-buttons three; without
+    //     .model-buttons and .quality-buttons hold four buttons each; without
     //     this the tip flickers off and on at every child boundary.
     //  4. createElement + textContent, NEVER innerHTML. Localized copy must not
     //     reach a markup path. check-i18n assertion 9 already forbids an angle

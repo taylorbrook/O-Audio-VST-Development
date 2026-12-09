@@ -2,6 +2,97 @@
 
 All notable changes to O-AnalogSaturation will be documented in this file.
 
+## [2.0.0] - 2026-12-08
+
+**The four models are now solved circuits, and QUALITY gains an 8x tier.**
+MAJOR: every model sounds different from v1.9.0. Parameter IDs, ranges, MODEL
+order and the saved QUALITY tier are unchanged, so existing sessions load with
+the settings they had and render with the new models. At 50 % INTENSITY each
+model sits within 1 dB of its v1.9.0 level (1 kHz, -24 / -12 / 0 dBFS).
+
+### Breaking
+
+- **Sound.** No v1.9.0 curve is kept and there is no legacy switch.
+- **QUALITY automation.** QUALITY has four choices instead of three. Saved
+  state and presets keep their tier (stored by index), but an automation lane a
+  host drew as a normalised value lands on a different tier: the old HIGH
+  (1.0) is now ULTRA, the old MID (0.5) falls between MID and HIGH. Redraw
+  QUALITY lanes after updating.
+
+### Changed
+
+- **MAGNETIC: complete Jiles-Atherton hysteresis.** The full differential
+  equation (anhysteretic and irreversible terms with the reversible fraction),
+  integrated implicitly and sub-stepped along the field. The per-sample deltaH
+  clamp that kept the old forward-Euler integrator stable is gone, along with
+  the magnetisation clamp. The 80 Hz head bump and the 12 kHz roll-off stay as
+  filters.
+- **TUBE: Koren 12AX7 common-cathode stage.** Plate load, bypassed cathode,
+  grid stopper with Miller capacitance, grid conduction, and an output coupling
+  capacitor, solved per sample. The asymmetry and the even harmonics come from
+  grid conduction on one side and cutoff on the other. The added 3 kHz presence
+  filter is removed; the stage's own response replaces it.
+- **TRANSFORMER: flux-domain core.** The core saturates on flux, the integral
+  of the winding voltage, so low frequencies distort first: at -24 dBFS, THD is
+  2.35 % at 40 Hz against 0.93 % at 1 kHz (v1.9.0: 0.90 % and 0.93 %). The
+  `0.8 * tanh` curve stays in front of the core as the driver stage, which
+  holds the 1 kHz level and THD where v1.9.0 had them. The 60 Hz bump filter is
+  removed (the core's magnetising inductance shapes the low end); the 8 kHz
+  sheen shelf stays.
+- **DIODE: solved clipper.** An antiparallel pair of Shockley diodes
+  (germanium-range saturation current) behind a series resistor, across a
+  capacitor. The ceiling is the diode's logarithmic law, so the v1.9.0 tanh
+  ceiling is removed. Output peak at +36 dB DRIVE with a full-scale input:
+  2.30.
+- **Dry path alignment at ULTRA.** The 8x oversampler's delay is 64.25 samples;
+  the plugin reports 64 and delays the dry signal by the exact figure, as HIGH
+  already did for 59.5. Dry/wet comb error under 0.05 dB at 1, 10 and 19 kHz.
+- **Tail length** reported to the host: 50 ms to 300 ms (the models now hold
+  state). After a full-scale signal stops dead, the TUBE stage's cathode bias
+  takes up to 269 ms to settle 60 dB down at +36 dB DRIVE; the other models
+  are inside 130 ms.
+- **A non-finite sample from the host no longer stays in the output.** In
+  v1.9.0 a single NaN or infinity sat in the wet DC blocker until the next
+  QUALITY change or restart, at any INTENSITY. The solvers and the DC blocker
+  now drop it, including at INTENSITY 0 where the models pass their input.
+- **Tooltips.** MODEL and QUALITY copy rewritten for the new models and the
+  fourth tier, in English, French and Chinese. The French strings are new and
+  unreviewed; the Chinese ones are machine draft (`reviewed: 'mt'`).
+
+### Added
+
+- **ULTRA quality tier (8x oversampling).** Fourth QUALITY button. The row
+  keeps its 245 px span (four 56 px buttons), so nothing else on the panel
+  moved. Aliasing folded below 20 kHz from a 5 kHz sine at -6 dBFS, in dB
+  below the signal, LOW / MID / HIGH / ULTRA: MAGNETIC 28 / 53 / 97 / 90,
+  TUBE 18 / 32 / 52 / 71, TRANSFORMER 16 / 30 / 55 / 97, DIODE 30 / 56 / 90 /
+  111.
+- **`Source/CircuitModels.h`**: the four solvers, header-only, no JUCE, state
+  in double precision, no allocation.
+- **Harness gates** (70 checks): solver convergence (no non-converged sample
+  in 78 million solves, iteration caps 3 / 10 / 4 / 11), bounded output at
+  +36 dB, decay inside the reported tail length, recovery from a non-finite
+  host sample, tier consistency (RMS within 0.012 dB and THD within 0.01 points
+  across the four tiers), TRANSFORMER frequency dependence, latency and dry/wet
+  alignment per tier, v1.9.0 state reopening at its tier, click-free QUALITY
+  and MODEL switches, aliasing per tier, calibration against
+  `golden-v1.9.0.tsv`, and CPU against `cpu-v1.9.0.tsv`. A second, JUCE-free
+  driver (`tests/render-harness/circuit-driver.cpp`) checks the solvers alone,
+  including a tolerance test (output moves less than -120 dBFS when the solver
+  tolerances are tightened a million-fold).
+
+### Performance
+
+Cost per frame at HIGH against v1.9.0 (48 kHz stereo; 50 % INTENSITY, 0 dB
+DRIVE | 100 %, +36 dB): MAGNETIC 1.5x | 4.3x, TUBE 4.0x | 4.3x, TRANSFORMER
+2.8x | 2.9x, DIODE 2.7x | 3.1x. ULTRA costs about twice HIGH.
+
+### Removed
+
+- TUBE 3 kHz presence filter, TRANSFORMER 60 Hz bump filter, the DIODE tanh
+  ceiling, the MAGNETIC deltaH and magnetisation clamps, and the static curves
+  of all four models.
+
 ## [1.9.0] - 2026-12-08
 
 **DRIVE, and three fixes found reviewing the saturation stage.** MINOR: one new

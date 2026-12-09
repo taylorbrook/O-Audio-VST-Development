@@ -1,6 +1,6 @@
 ---
 plugin: O-AnalogSaturation
-version: 1.9.0
+version: 2.0.0
 stage: 4
 phase: verify
 status: complete
@@ -13,7 +13,7 @@ next_action: plugin_complete
 
 ## Current Position
 
-Stage: 4 of 4 — PLUGIN COMPLETE at v1.9.0 (📦 Installed 2026-12-08, DAW check pending; last tagged release v1.8.3)
+Stage: 4 of 4 — PLUGIN COMPLETE at v2.0.0 (📦 Installed 2026-12-08, listening pass in the DAW passed 2026-12-08; last tagged release v1.8.3)
 Status: complete and installed. Changes now go through `/improve O-AnalogSaturation`.
 
 Backfilled 2026-10-29 (audit 261029-md9 F-13) from `CMakeLists.txt` VERSION and `CHANGELOG.md`.
@@ -21,6 +21,7 @@ This plugin predates the BRIEF.md / staged layout; its planning docs are the leg
 
 ## Latest Changes
 
+- **2.0.0** (2026-12-08, built, installed and committed): circuit-level models (complete Jiles-Atherton MAGNETIC, Koren 12AX7 TUBE, flux-domain TRANSFORMER, Shockley DIODE) and the ULTRA 8x QUALITY tier. Milestone `circuit-level-models` verify phase complete (PASSED WITH NOTES, 2026-12-08): independent solver references, auval and pluginval 10 all pass. Pre-listening fixes applied the same day: NaN latch at INTENSITY 0 closed (guard on the wet DC blocker) and the reported tail raised to 300 ms (TUBE measures 269 ms at +36 dB DRIVE); harness now 70 gates (TAIL x4, NAN), golden table unchanged, rebuilt and reinstalled, auval and pluginval 10 pass again. Taylor's listening pass passed 2026-12-08 with no voicing changes; milestone closed. Accepted as known notes (see `.planning/improvements/circuit-level-models/VERIFICATION.md`): LOW-tier top octave on TUBE / DIODE is not pre-warped, and the 16 pre-existing compiler warnings stay.
 - **1.9.0** (2026-12-08): DRIVE parameter and dial (0 to +36 dB); wet-path DC blocker; linked AUTOGAIN; DIODE ceiling; render harness. Next planned: v2.0.0 circuit-level models (TRANSFORMER flux-domain, DIODE circuit solve, full Jiles-Atherton MAGNETIC, Koren TUBE) via `/improve-milestone O-AnalogSaturation`.
 - **1.8.3** (2026-10-26): Windows WebView2 hardening — user-data folder moved to `%APPDATA%\Ouaricon\WebView2\O-AnalogSaturation`; native notice when WebView2 cannot start. No DSP/parameter/state change.
 - **1.8.2** (2026-10-19): clicking another dial now applies a typed value.

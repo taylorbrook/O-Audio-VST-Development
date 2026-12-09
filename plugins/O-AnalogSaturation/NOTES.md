@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.9.0
+- **Version:** 2.0.0
 - **Type:** Audio Effect (Saturation)
 
 ## Lifecycle Timeline
@@ -15,20 +15,21 @@
 - **2026-09-30 (v1.7.0):** Code review pass — oversize-block overrun fixed, HIGH dry/wet half-sample alignment, INTENSITY smoothing, MODEL crossfade, QUALITY duck, VU scale registration, host gestures, knob keyboard/ARIA
 - **2026-09-30 (v1.8.0):** INTENSITY pushes harder — 0–50% unchanged, drive curve bends up above 50% to 2× the old extra drive at 100%
 - **2026-12-08 (v1.9.0):** DRIVE dial (0 to +36 dB into the model); wet-path DC blocker (TUBE offset, MAGNETIC remanence); AUTOGAIN linked across channels; DIODE ceiling at 1.5; render harness with v1.8.3 baseline
+- **2026-12-08 (v2.0.0):** Circuit-level models (complete Jiles-Atherton MAGNETIC, Koren 12AX7 TUBE, flux-domain TRANSFORMER, Shockley DIODE clipper); ULTRA 8x QUALITY tier; render harness at 70 gates with v1.9.0 baselines. Built and installed; listening pass passed 2026-12-08, no voicing changes
 
 ## Features
 
 ### Saturation Models
-1. **MAGNETIC** - Jiles-Atherton tape hysteresis simulation
-2. **TUBE** - Asymmetric soft saturation (12AX7 character)
-3. **TRANSFORMER** - Core saturation with 60Hz LF bump and 8kHz HF sheen
-4. **DIODE** - Symmetric soft clipping waveshaper
+1. **MAGNETIC** - Complete Jiles-Atherton tape hysteresis (implicit solve), 80 Hz head bump, 12 kHz roll-off
+2. **TUBE** - Koren 12AX7 common-cathode stage (grid conduction, Miller roll-off, coupled output)
+3. **TRANSFORMER** - tanh driver into a flux-domain core (lows saturate first), 8 kHz HF sheen
+4. **DIODE** - Solved antiparallel diode clipper (series R, shunt C)
 
 ### Controls
 - **Intensity** (0-100%) - Dry/wet mix with drive scaling (20 ms ramp; double-click = 50%, Shift = fine, wheel, arrow/Page/Home/End keys)
 - **Drive** (0 to +36 dB) - Extra gain into the model, wet path only; same gestures as Intensity
 - **Model** - Select saturation type (4 options)
-- **Quality** - Oversampling: LOW (1x), MID (2x), HIGH (4x)
+- **Quality** - Oversampling: LOW (1x), MID (2x), HIGH (4x), ULTRA (8x)
 - **Autogain** - Automatic output level compensation (one gain for all channels since v1.9.0)
 
 ### UI
@@ -39,8 +40,9 @@
 
 ## Known Issues
 
-- MAGNETIC's Jiles-Atherton integrator is forward Euler behind clamps and its equation is incomplete; TRANSFORMER, TUBE and DIODE are static curves. Circuit-level replacements are planned for v2.0.0.
-- No 8x QUALITY tier (deferred to v2.0.0: a fourth choice would remap QUALITY automation).
+- v2.0.0 was confirmed by ear on 2026-12-08 with no voicing changes. The LOW-tier top octave on TUBE / DIODE is not pre-warped (accepted). Voicing values that are one-line changes if a later pass asks for them: TRANSFORMER saturation frequency (120 Hz), DIODE capacitor (4.7 nF), TUBE cathode capacitor (22 uF).
+- Drawn QUALITY automation from v1.9.0 and earlier lands on a different tier (four choices instead of three). Saved state is unaffected.
+- The MODEL and QUALITY tooltips are unreviewed in French (`reviewed: false`) and machine draft in Chinese (`reviewed: 'mt'`).
 - The two Chinese DRIVE strings are machine draft (`reviewed: 'mt'`), not yet back-translated.
 
 ## Installation Locations

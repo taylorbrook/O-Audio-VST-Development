@@ -60,11 +60,11 @@
 //       "MAGNETIC 模拟磁带磁滞", "信号的 RMS". Table-scoped: the MIXTURE is the
 //       finding, not either form, and every boundary here is the spaced one.
 //   Z7  no full-width Latin or digits. Units and option words stay ASCII — ms,
-//       Hz, tanh, RMS, 2x, 4x, MAGNETIC, TUBE, TRANSFORMER, DIODE, LOW, MID,
-//       HIGH.
+//       Hz, tanh, RMS, 2x, 4x, 8x, 12AX7, MAGNETIC, TUBE, TRANSFORMER, DIODE, LOW,
+//       MID, HIGH, ULTRA.
 //   Z8  no plain space between two Han code points.
 //
-// THE SEVEN OPTION WORDS STAY ENGLISH INSIDE THE CHINESE BODIES, for exactly
+// THE EIGHT OPTION WORDS STAY ENGLISH INSIDE THE CHINESE BODIES, for exactly
 // the reason the French entries give: they are AudioParameterChoice option
 // strings (I18N_EXEMPT, D-01 arm 1) and they are what the BUTTONS say in every
 // language. A Chinese body that translated them would send a Chinese reader
@@ -96,7 +96,7 @@
 //
 //   LEFT UNTOUCHED (4), each justified by what it RENDERS
 //     .model-button      MAGNETIC / TUBE / TRANSFORMER / DIODE — option strings,
-//     .quality-button    LOW / MID / HIGH — likewise. ASCII by contract; no Han
+//     .quality-button    LOW / MID / HIGH / ULTRA — likewise. ASCII by contract; no Han
 //                        can ever reach either.
 //     .vu-scale          the dB ticks. Numbers.
 //     .gear-btn          the glyph U+2699. Its Han arrives only through
@@ -223,7 +223,7 @@
 // reads the surface back.
 //
 // THE OPTION WORDS STAY ENGLISH INSIDE THE FRENCH BODIES. MAGNETIC, TUBE,
-// TRANSFORMER, DIODE, LOW, MID and HIGH are AudioParameterChoice option strings
+// TRANSFORMER, DIODE, LOW, MID, HIGH and ULTRA are AudioParameterChoice option strings
 // (I18N_EXEMPT below, D-01 arm 1) and they are what the BUTTONS say in both
 // languages. A French body that translated them would send a French reader
 // looking for a button that is not on the page, and would disagree with the
@@ -294,7 +294,7 @@ export const I18N = Object.freeze({
     },
 
     // The last sentence is not decoration: it is the page telling the user why
-    // seven of its captions stay English when everything around them turns
+    // eight of its captions stay English when everything around them turns
     // French. Without it the model and quality rows read as a missed translation.
     'tip.lang': {
         en: { t: 'Language',
@@ -359,54 +359,64 @@ export const I18N = Object.freeze({
               reviewed: 'mt' },
     },
 
-    // MODEL — AudioParameterChoice, 4 options (PluginProcessor.cpp:50).
-    // The four option words appear VERBATIM in both bodies; see the header.
-    // The descriptions are read off the implementations rather than invented:
-    // MAGNETIC is a Jiles-Atherton hysteresis model with a head-bump peak and an
-    // HF rolloff (processMagneticSample); TUBE clips asymmetrically and lifts
-    // 3 kHz (processTubeSample); TRANSFORMER is a tanh core with a 60 Hz bump
-    // and an 8 kHz shelf (processTransformerSample); DIODE is the symmetric
-    // TS-style x/(1+|x|)^n clipper (processDiodeSample).
+    // MODEL — AudioParameterChoice, 4 options (PluginProcessor.cpp:53).
+    // The four option words appear VERBATIM in every body; see the header.
+    // v2.0.0: the descriptions are read off the circuit models in
+    // Source/CircuitModels.h rather than invented. MAGNETIC is the complete
+    // Jiles-Atherton hysteresis model, followed by the head-bump peak and the HF
+    // roll-off (processMagneticSample); TUBE is a Koren 12AX7 common-cathode
+    // stage, whose asymmetry is grid conduction on one side and cutoff on the
+    // other; TRANSFORMER is a core that saturates on flux, the integral of the
+    // winding voltage, which is why low frequencies saturate first; DIODE is an
+    // antiparallel germanium-range pair across a capacitor, whose ceiling is the
+    // diode's own log law.
+    // The fr and zh-Hans bodies were rewritten with the en one, so they start
+    // again at reviewed: false and reviewed: 'mt'.
     'tip.model': {
         en: { t: 'Model',
-              b: 'Chooses the saturation circuit. MAGNETIC models tape hysteresis, with a low head bump and softened highs; TUBE clips asymmetrically for even harmonics and a presence lift; TRANSFORMER is a soft tanh curve with low-end weight and top-end sheen; DIODE clips symmetrically for a harder, odd-harmonic edge. Four settings: MAGNETIC, TUBE, TRANSFORMER, DIODE.' },
+              b: 'Chooses the saturation circuit; each one is solved as a circuit, sample by sample. MAGNETIC is tape hysteresis, with a low head bump and softened highs; TUBE is a 12AX7 triode stage, asymmetric and rich in even harmonics; TRANSFORMER is a core that saturates on flux, so the low end distorts before the top; DIODE is a germanium clipper, symmetric, with a soft ceiling and odd harmonics. Four settings: MAGNETIC, TUBE, TRANSFORMER, DIODE.' },
         fr: { t: 'Modèle',
-              b: 'Choisit le circuit de saturation. MAGNETIC modélise l’hystérésis de la bande, avec une bosse dans le grave et des aigus adoucis ; TUBE écrête de façon asymétrique, pour des harmoniques paires et un relèvement de présence ; TRANSFORMER est une courbe tanh douce, avec du poids dans le grave et de l’éclat dans l’aigu ; DIODE écrête symétriquement, pour un mordant plus dur, riche en harmoniques impaires. Quatre réglages : MAGNETIC, TUBE, TRANSFORMER, DIODE.',
-              reviewed: true },
+              b: 'Choisit le circuit de saturation ; chacun est résolu comme un circuit, échantillon par échantillon. MAGNETIC est l’hystérésis de la bande, avec une bosse dans le grave et des aigus adoucis ; TUBE est un étage à triode 12AX7, asymétrique et riche en harmoniques paires ; TRANSFORMER est un noyau qui sature en flux, si bien que le grave sature avant l’aigu ; DIODE est un écrêteur au germanium, symétrique, au plafond doux, avec des harmoniques impaires. Quatre réglages : MAGNETIC, TUBE, TRANSFORMER, DIODE.',
+              reviewed: false },
         'zh-Hans': { t: '模型',
-              b: '选择饱和电路。MAGNETIC 模拟磁带磁滞，带有低频磁头凸起与柔化的高频；'
-               + 'TUBE 非对称削波，产生偶次谐波与临场感提升；'
-               + 'TRANSFORMER 是柔和的 tanh 曲线，低频有分量、高频有光泽；'
-               + 'DIODE 对称削波，带来更硬的奇次谐波棱角。'
+              b: '选择饱和电路；每一种都按电路逐个采样求解。'
+               + 'MAGNETIC 是磁带磁滞，带有低频磁头凸起与柔化的高频；'
+               + 'TUBE 是 12AX7 三极管放大级，非对称，偶次谐波丰富；'
+               + 'TRANSFORMER 是按磁通饱和的磁芯，因此低频比高频先失真；'
+               + 'DIODE 是锗二极管削波电路，对称，上限柔和，带有奇次谐波。'
                + '四个设定：MAGNETIC、TUBE、TRANSFORMER、DIODE。',
-              reviewed: 'bt' },
+              reviewed: 'mt' },
     },
 
-    // QUALITY — AudioParameterChoice, 3 options (PluginProcessor.cpp:58).
+    // QUALITY — AudioParameterChoice, 4 options since v2.0.0 (PluginProcessor.cpp:63).
     // The factors are read from osFactorForQuality() and the latency claim from
     // computeLatencyForQuality(), which returns 0 for LOW and the oversampler's
-    // own FIR latency for MID and HIGH. Saying "adds latency" is not padding:
-    // it is the one consequence of this control a user cannot hear until they
-    // are looking for a timing problem.
+    // own FIR latency for MID, HIGH and ULTRA. Saying "adds latency" is not
+    // padding: it is the one consequence of this control a user cannot hear until
+    // they are looking for a timing problem. The processor-cost clause is new in
+    // v2.0.0, when the models became solved circuits and the tiers stopped being
+    // nearly free (tests/render-harness/cpu-v2.0.0.tsv).
+    // The fr and zh-Hans bodies were rewritten with the en one, so they start
+    // again at reviewed: false and reviewed: 'mt'.
     'tip.quality': {
         en: { t: 'Quality',
-              b: 'Sets the internal oversampling that keeps the saturation from folding aliasing back down into the audible band. LOW runs at the host’s own rate and adds no latency; MID oversamples 2x and HIGH 4x, each reporting its filter latency to the host for compensation. LOW, MID or HIGH.' },
+              b: 'Sets the internal oversampling that keeps the saturation from folding aliasing back down into the audible band. LOW runs at the host’s own rate and adds no latency; MID oversamples 2x, HIGH 4x and ULTRA 8x, each reporting its filter latency to the host for compensation and each costing more processor time than the one before. LOW, MID, HIGH or ULTRA.' },
         fr: { t: 'Qualité',
-              b: 'Règle le suréchantillonnage interne qui empêche la saturation de rabattre du repliement de spectre dans la bande audible. LOW travaille à la fréquence d’échantillonnage de l’hôte et n’ajoute aucune latence ; MID suréchantillonne 2x et HIGH 4x, chacun signalant sa latence de filtre à l’hôte pour compensation. LOW, MID ou HIGH.',
-              reviewed: true },
+              b: 'Règle le suréchantillonnage interne qui empêche la saturation de rabattre du repliement de spectre dans la bande audible. LOW travaille à la fréquence d’échantillonnage de l’hôte et n’ajoute aucune latence ; MID suréchantillonne 2x, HIGH 4x et ULTRA 8x, chacun signalant sa latence de filtre à l’hôte pour compensation et chacun demandant plus de calcul que le précédent. LOW, MID, HIGH ou ULTRA.',
+              reviewed: false },
         'zh-Hans': { t: '质量',
               b: '设定内部过采样，防止饱和把混叠折回可听频段。'
                + 'LOW 以宿主自身的采样率运行，不增加延迟；'
-               + 'MID 以 2x 过采样，HIGH 以 4x，'
-               + '两者都会把各自的滤波器延迟报告给宿主以便补偿。'
-               + 'LOW、MID 或 HIGH。',
-              reviewed: 'bt' },
+               + 'MID 以 2x 过采样，HIGH 以 4x，ULTRA 以 8x，'
+               + '三者都会把各自的滤波器延迟报告给宿主以便补偿，档位越高，占用的处理器资源越多。'
+               + 'LOW、MID、HIGH 或 ULTRA。',
+              reviewed: 'mt' },
     },
 
     // AUTOGAIN — AudioParameterBool, default false (PluginProcessor.cpp:63-67).
     // NOT an AudioParameterChoice, so its Off/On is JUCE's default bool text and
     // appears on no button on this page — D-01 arm 1 does not reach it and the
-    // pair is localized as ordinary prose, unlike the seven option words above.
+    // pair is localized as ordinary prose, unlike the eight option words above.
     // The 0.1..10 bound is the jlimit in applyAutoGain().
     'tip.autogain': {
         en: { t: 'Autogain',
@@ -429,9 +439,9 @@ export const I18N = Object.freeze({
 //
 // ── WHAT IS *NOT* HERE, AND WHY (the D-01 test) ─────────────────────────────
 //
-// Seven of the thirteen visible strings on this page are EXEMPT, and every one
+// Eight of the fourteen visible strings on this page are EXEMPT, and every one
 // of them is an I18N_EXEMPT entry with its reason rather than a silent skip.
-// The four model captions and the three quality captions are the
+// The four model captions and the four quality captions are the
 // AudioParameterChoice option strings VERBATIM — see the note in I18N_EXEMPT.
 //
 // ── GEOMETRY ────────────────────────────────────────────────────────────────
@@ -537,30 +547,32 @@ export const I18N_EXEMPT = [
 
     // ── D-01 arm 1: the captions that ARE the option strings ────────────────
     //
-    // The four model buttons and the three quality buttons carry the
+    // The four model buttons and the four quality buttons carry the
     // AudioParameterChoice option strings BYTE FOR BYTE
-    // (PluginProcessor.cpp:47-61). Translating the caption alone would make the
+    // (PluginProcessor.cpp:49-65). Translating the caption alone would make the
     // page and the host automation lane disagree about the same setting: a DAW
     // showing MODEL = "TRANSFORMER" beside a page reading "TRANSFO" is a bug
     // report, not a localization.
     //
-    // Byte-identity is the test, and it is the reason these seven differ from
+    // Byte-identity is the test, and it is the reason these eight differ from
     // O-Gain's LOW/MED/HIGH confidence verdict, which localizes: that node is
     // not backed by a parameter at all.
     ['MAGNETIC',
-     'a MODEL AudioParameterChoice option string VERBATIM (PluginProcessor.cpp:50, StringArray {"MAGNETIC","TUBE","TRANSFORMER","DIODE"}) — D-01 arm 1'],
+     'a MODEL AudioParameterChoice option string VERBATIM (PluginProcessor.cpp:53, StringArray {"MAGNETIC","TUBE","TRANSFORMER","DIODE"}) — D-01 arm 1'],
     ['TUBE',
-     'a MODEL option string VERBATIM (PluginProcessor.cpp:50) — D-01 arm 1'],
+     'a MODEL option string VERBATIM (PluginProcessor.cpp:53) — D-01 arm 1'],
     ['TRANSFORMER',
-     'a MODEL option string VERBATIM (PluginProcessor.cpp:50) — D-01 arm 1'],
+     'a MODEL option string VERBATIM (PluginProcessor.cpp:53) — D-01 arm 1'],
     ['DIODE',
-     'a MODEL option string VERBATIM (PluginProcessor.cpp:50) — D-01 arm 1. Also spelled identically in French'],
+     'a MODEL option string VERBATIM (PluginProcessor.cpp:53) — D-01 arm 1. Also spelled identically in French'],
     ['LOW',
-     'a QUALITY AudioParameterChoice option string VERBATIM (PluginProcessor.cpp:58, StringArray {"LOW","MID","HIGH"}) — D-01 arm 1'],
+     'a QUALITY AudioParameterChoice option string VERBATIM (PluginProcessor.cpp:63, StringArray {"LOW","MID","HIGH","ULTRA"}) — D-01 arm 1'],
     ['MID',
-     'a QUALITY option string VERBATIM (PluginProcessor.cpp:58) — D-01 arm 1'],
+     'a QUALITY option string VERBATIM (PluginProcessor.cpp:63) — D-01 arm 1'],
     ['HIGH',
-     'a QUALITY option string VERBATIM (PluginProcessor.cpp:58) — D-01 arm 1'],
+     'a QUALITY option string VERBATIM (PluginProcessor.cpp:63) — D-01 arm 1'],
+    ['ULTRA',
+     'a QUALITY option string VERBATIM (PluginProcessor.cpp:63), the 8x tier added in v2.0.0 — D-01 arm 1'],
 
     // ── Endonyms ────────────────────────────────────────────────────────────
     ['English',  'endonym — a language name is never translated'],

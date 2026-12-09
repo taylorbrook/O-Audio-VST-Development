@@ -3,7 +3,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 
 # Plugin formats: VST3, AU, Standalone
 juce_add_plugin(O-AnalogSaturation
-    VERSION 1.9.0
+    VERSION 2.0.0
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OaSa
@@ -18,6 +18,8 @@ target_sources(O-AnalogSaturation
     PRIVATE
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
+        # v2.0.0 - the four circuit solvers, header-only (no JUCE dependency).
+        Source/CircuitModels.h
 )
 
 # Include paths
@@ -97,8 +99,11 @@ if(OUARICON_BUILD_TESTS)
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-AnalogSaturation ${CMAKE_CURRENT_SOURCE_DIR}/Source)
 
-    # v1.9.0: offline render harness — metric table + DC / ceiling / DRIVE /
-    # linked-AUTOGAIN / oversized-block gates. See tests/render-harness/main.cpp.
+    # Offline render harness (v1.9.0; v2.0.0 gate set) — metric table plus the
+    # gates listed at the top of tests/render-harness/main.cpp.
     ouaricon_add_processor_console(O-AnalogSaturation ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/render-harness/main.cpp render-harness)
+    # v2.0.0: iteration counters in Source/CircuitModels.h for the CONV gate.
+    # Test target only; the plugin compiles them out.
+    target_compile_definitions(O-AnalogSaturation-render-harness PRIVATE CIRCUIT_MODELS_COUNTERS=1)
 endif()
