@@ -1,13 +1,13 @@
 ---
 plugin: O-AmbiComp
 stage: 2
-phase: discuss
-status: stage_2_discuss_complete
+phase: research
+status: stage_2_research_complete
 last_updated: 2026-12-08
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_research_2_dsp
+next_action: plugin_plan_2_dsp
 next_stage: 2
 ready_for_implementation: true
 contract_checksums:
@@ -22,8 +22,8 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — discuss complete (Stage 1 host checks 2–6 still pending, human)
-Status: Ready for Stage 2 research
+Stage: 2 of 4 (DSP) — research complete (Stage 1 host checks 2–6 still pending, human)
+Status: Ready for Stage 2 plan
 Progress: [######..............] 30%
 
 ## Completed So Far
@@ -60,16 +60,18 @@ Progress: [######..............] 30%
 | Phase | Status | Date | Skipped |
 |-------|--------|------|---------|
 | discuss | ✓ | 2026-12-08 | |
-| research | | | |
+| research | ✓ | 2026-12-08 | |
 | plan | | | |
 | execute | | | |
 | verify | | | |
 
 ## Next Steps
 
-1. `/plugin-research O-AmbiComp 2-dsp`
+1. `/plugin-plan O-AmbiComp 2-dsp` — **decide R1 first** (detector floor: floating `min(−60, T − k/2)` recommended, or fixed −120 dB as decided in discuss)
 2. **Host checks 2–6 (user, any time before Stage 4):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist, tick list in `VERIFICATION.md`; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.1.0 (VST3 + AU). A failed check 2 or 4 changes `kDefaultOrder` (+ VERSION bump); check 3 with W off channel 0 adds a Quad remap to Stage 2
 3. UI mockup (`/start O-AmbiComp` → option 3) before Stage 3; it produces the final `parameter-spec.md`
+
+**Stage 2 research (2026-12-08):** seven experiments, scripts in `stages/2-dsp/research-numerics/`. Fixed −120 dB floor delays every onset from silence by 0.69 × attack against O-Comp (+6.9 ms at 10 ms); floating floor `min(−60, T − k/2)` recommended (R1, user). G-ROT float floor 5e-8…1e-7 (1e-5 has a margin of 100). JUCE's out-of-line SVF costs 2.0 % of a core at 64 channels, a hand-rolled sample-major loop 0.22 %; whole engine ≈ 1.2 % (gate 5 %). Release recursion as written never returns to 1.0f: deficit form (R3) and `req ≥ 2⁻²⁰` (R4). Warm-up `Lmax` confirmed. G-NULL needs a unity fast path (denormal × 1.0f is 0 under FTZ, R6). Ratio smoothed as `1 − 1/R` (R2; a linear ramp of R reads 59× on a 20 → 1 step). G-CLICK thresholds and faults F7 / F8 in RESEARCH.md §8 (R7)
 
 **Stage 2 discuss (2026-12-08, user):** host checks not run, proceed (Quad remap conditional on check 3); detector level floor −120 dB instead of O-Comp's −60 dB; one cycle with three commits (0.2.0 / 0.3.0 / 0.4.0, each phase's gates pass before the next), one installed build at the end; if G-CPU misses, optimise first and keep D = 12
 
@@ -107,6 +109,7 @@ Progress: [######..............] 30%
 - plugins/O-AmbiComp/.planning/stages/1-foundation/SUMMARY.md
 - plugins/O-AmbiComp/.planning/stages/1-foundation/VERIFICATION.md
 - plugins/O-AmbiComp/.planning/stages/2-dsp/CONTEXT.md
+- plugins/O-AmbiComp/.planning/stages/2-dsp/RESEARCH.md (+ `research-numerics/`)
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
