@@ -2,6 +2,50 @@
 
 All notable changes to O-AnalogSaturation will be documented in this file.
 
+## [2.0.3] - 2026-12-09
+
+**Larger bottom row.** Looks only: no parameter, DSP or state change.
+
+### Changed
+
+- **DRIVE dial is 50 px (was 34 px)**, with a larger dot scale and index line.
+- **QUALITY and AUTOGAIN buttons are larger**: 32 px tall (was 28 px) with
+  11 px lettering (was 10 px), the size of the model buttons. The row now runs
+  40 px in from each side of the window.
+- **QUALITY and DRIVE captions are 10 px (was 9 px)**; QUALITY is centred over
+  its buttons.
+- **The lower rule sits 20 px higher** to make room.
+
+### Testing
+
+- check-ui-labels (en, fr, zh-Hans), check-i18n and
+  `tests/ui_tip_render_check.js` pass. Page rendered at 600 x 450 and checked
+  by eye.
+
+## [2.0.2] - 2026-12-09
+
+**New look for the two VU meters.** Looks only: no parameter, DSP or state
+change. The meters read the same levels with the same ballistics.
+
+### Changed
+
+- **Fan-window meters.** The boxed sage plates are gone. Each meter is a
+  fan-shaped cream window on the paper under a leaf outline, in the same
+  90 x 90 px slot.
+- **Dot scale.** The scale is the dials' dot scale: fourteen dots from -20 to
+  +3 dB, larger at -20, 0 and +3, with numerals at 20, 10, 5, 0 and 3. The
+  scale follows a VU law (wide at the top) and the needle is registered to it.
+- **Rust above 0.** Dots and the numeral above 0 dB are rust (`#A23B22`). The
+  needle is one dark-leaf hairline and no longer shifts from green to red.
+- **Hub.** The pivot is a miniature of the dial cap.
+
+### Testing
+
+- check-ui-labels, check-i18n, check-ui-canon and
+  `tests/ui_tip_render_check.js` pass (labels in en, fr and zh-Hans).
+  Page rendered at 600 x 450 and checked by eye with the needles set to 0 and
+  -10 dB: both sit on their dots.
+
 ## [2.0.1] - 2026-12-09
 
 **New look for the two dials.** Looks only: no parameter, DSP or state change,

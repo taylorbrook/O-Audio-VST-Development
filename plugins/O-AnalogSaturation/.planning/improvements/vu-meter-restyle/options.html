@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>O-AnalogSaturation — VU meter options</title>
+<style>
+  @font-face { font-family: 'EB Garamond'; src: url('../../../../../modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'EB Garamond'; src: url('../../../../../modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; }
+  @font-face { font-family: 'EB Garamond'; src: url('../../../../../modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2') format('woff2'); font-weight: 700; }
+
+  :root {
+    --ink: #3C2F2F; --leaf: #3C5C1A; --leaf-dark: #2C3E10; --cream: #F5EBD7;
+    --walnut: #8B7355; --paper: #F5E6D3; --paper-ground: #D8B78B;
+    --sage-plate: #C1B283; --wheat: #F5DEB3; --wheat-2: #E8D5B7; --wheat-3: #D8C5A7;
+    --wheat-hi: #FBEBCB; --flute: #B79D78;
+    --rust: #A23B22;              /* NEW: the over-zero colour, replaces the live rgb(255,50,50) */
+    --face: #F6ECD6; --face-2: #EADCBD;
+    --font-serif: 'EB Garamond', Georgia, 'Times New Roman', serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 60px; background: #2A2522; color: #EDE3D0; font-family: var(--font-serif); }
+  h1 { font-weight: 400; font-size: 26px; letter-spacing: 3px; text-transform: uppercase; margin: 0 0 4px; }
+  .sub { color: #B9AD98; font-size: 16px; margin: 0 0 18px; }
+  .bar { display: flex; gap: 18px; align-items: center; margin-bottom: 26px; font-size: 15px; color: #D9CDB6; position: sticky; top: 0; background: #2A2522; padding: 10px 0; z-index: 500; border-bottom: 1px solid #4A4038; }
+  .bar button { font: inherit; background: #3A332E; color: #EDE3D0; border: 1px solid #6A5C4E; border-radius: 4px; padding: 4px 12px; cursor: pointer; }
+  .bar button.on { background: var(--leaf); border-color: #6C8C4A; }
+  .bar input[type=range] { width: 260px; accent-color: #9DB56B; }
+  .bar output { font-variant-numeric: tabular-nums; min-width: 64px; }
+
+  .card { margin-bottom: 34px; }
+  .card h2 { font-weight: 400; font-size: 21px; letter-spacing: 2px; text-transform: uppercase; margin: 0 0 2px; }
+  .card h2 em { font-size: 14px; letter-spacing: 0; text-transform: none; color: #B7CF86; margin-left: 10px; }
+  .card p { margin: 0 0 12px; max-width: 900px; color: #C9BDA7; font-size: 16px; line-height: 1.35; }
+  .row { display: flex; gap: 20px; align-items: flex-start; }
+
+  /* paper swatches reuse the plugin's exact ground: paper1.jpg under a 0.40 wash */
+  .paper { background-color: var(--paper-ground);
+    background-image: linear-gradient(rgba(245,230,211,.40), rgba(245,230,211,.40)), url('../../../Source/ui/public/img/paper1.jpg');
+    background-size: cover; background-position: center; }
+  .detail { width: 310px; height: 310px; display: flex; align-items: center; justify-content: center; border: 3px solid var(--walnut); flex: none; }
+  .detail .slot { zoom: 3; }
+  .slot { width: 90px; height: 90px; position: relative; color: var(--ink); }
+  .slot svg { display: block; width: 90px; height: 90px; overflow: visible; }
+  .slot text { font-family: var(--font-serif); fill: var(--ink); }
+
+  /* in-context strip: the plugin's 600x450 window, cropped to y 120..310 */
+  .ctx { width: 600px; height: 190px; overflow: hidden; position: relative; border-left: 3px solid var(--walnut); border-right: 3px solid var(--walnut); flex: none; }
+  .ctx .win { position: absolute; left: -3px; top: -120px; width: 600px; height: 450px; }
+  .ctx .slot { position: absolute; top: 193px; z-index: 30; }
+  .ctx .slot.in { left: 55px; } .ctx .slot.out { left: 455px; }
+  .cap { font-size: 13px; color: #9A8F7C; margin-top: 6px; }
+
+  /* props copied from index.html v2.0.1 */
+  .knob-container { position: absolute; left: 175px; top: 180px; width: 90px; height: 90px; z-index: 40; }
+  .knob { width: 100%; height: 100%; border-radius: 50%; position: relative;
+    background: repeating-conic-gradient(var(--wheat-2) 0deg 6deg, var(--flute) 6deg 12deg);
+    border: 1.5px solid var(--walnut); box-shadow: 0 4px 7px rgba(0,0,0,.35), inset 0 0 3px rgba(0,0,0,.3); }
+  .knob-cap { position: absolute; inset: 7.5px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, var(--wheat-hi), var(--wheat) 45%, var(--wheat-3) 100%);
+    border: 1px solid rgba(139,115,85,.7); box-shadow: 0 1px 2px rgba(0,0,0,.3), inset 0 1px 1px rgba(255,255,255,.5); }
+  .knob-indicator { position: absolute; top: 11.5px; left: 50%; transform: translateX(-50%); width: 3px; height: 18px; background: var(--ink); border-radius: 1.5px; }
+  .knob-scale { position: absolute; left: -14px; top: -14px; width: 118px; height: 118px; overflow: visible; }
+  .knob-scale circle { fill: var(--ink); }
+  .knob-label { position: absolute; left: 175px; top: 280px; width: 90px; font-size: 11px; color: var(--ink); text-transform: uppercase; letter-spacing: 1.2px; text-align: center; }
+  .snake { position: absolute; left: 267px; top: 145px; width: 216px; height: 216px; opacity: .2; mix-blend-mode: multiply; filter: sepia(.2); object-fit: contain; }
+
+  /* baseline: the shipping v2.0.1 meter */
+  .vu-face { width: 100%; height: 100%; background: var(--sage-plate); border: 2px solid var(--leaf); border-radius: 5px; position: relative; overflow: hidden; }
+  .vu-scale { position: absolute; top: 8px; left: 0; right: 0; height: 20px; display: flex; justify-content: space-between; padding: 0 4px; font-size: 9px; color: var(--ink); }
+  .vu-needle { position: absolute; bottom: 15px; left: 50%; width: 2px; height: 40px; transform-origin: bottom center; z-index: 5; }
+  .vu-needle::before { content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; background: var(--leaf); border-radius: 50%; }
+  .vu-label { position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: bold; color: var(--ink); }
+</style>
+</head>
+<body>
+<h1>O-AnalogSaturation · VU meter options</h1>
+<p class="sub">Same 90 × 90 slot, same paper, same EB Garamond, 9 px text floor kept. Left: 3× detail. Right: the real window at 1×, cropped to the meter row.</p>
+
+<div class="bar">
+  <button id="bProg" class="on">Programme</button>
+  <button id="bHold">Hold level</button>
+  <input type="range" id="lvl" min="-30" max="6" step="0.1" value="-5">
+  <output id="lvlOut"></output>
+</div>
+
+<div id="cards"></div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const INK = 'var(--ink)', RUST = 'var(--rust)', LEAF = 'var(--leaf)', WALNUT = 'var(--walnut)';
+
+// dB -> position along the scale, 0..1 (a real VU's law: wide at the top)
+const LAW = [[-40, -0.06], [-20, 0], [-10, .27], [-7, .40], [-5, .50], [-3, .62], [0, .80], [3, 1], [6, 1.06]];
+function tOf(db) {
+  if (!(db > LAW[0][0])) return LAW[0][1];
+  for (let i = 1; i < LAW.length; ++i)
+    if (db <= LAW[i][0]) return LAW[i-1][1] + (db - LAW[i-1][0]) / (LAW[i][0] - LAW[i-1][0]) * (LAW[i][1] - LAW[i-1][1]);
+  return LAW[LAW.length-1][1];
+}
+const MAJOR = [-20, -10, -7, -5, -3, 0, 3];
+const MINOR = [-15, -8.5, -6, -4, -2, -1, 1, 2];
+
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function svg(host) { return el('svg', { viewBox: '0 0 90 90' }, host); }
+const polar = (cx, cy, r, deg) => [cx + r * Math.sin(deg * Math.PI / 180), cy - r * Math.cos(deg * Math.PI / 180)];
+function arc(cx, cy, r, a0, a1) {
+  const [x0, y0] = polar(cx, cy, r, a0), [x1, y1] = polar(cx, cy, r, a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+let uid = 0;
+
+/* ───────── baseline ───────── */
+function buildCurrent(host, label) {
+  host.innerHTML = `<div class="vu-face"><div class="vu-scale"><span>-20</span><span>-10</span><span>-7</span><span>-5</span><span>-3</span><span>0</span><span>+3</span></div><div class="vu-needle"></div><div class="vu-label">${label}</div></div>`;
+  const n = host.querySelector('.vu-needle');
+  return (db) => {
+    const t = Math.max(0, Math.min(1, (tOf(db) + .06) / 1.12));
+    n.style.transform = `translateX(-50%) rotate(${-45 + t * 90}deg)`;
+    const r = Math.round(34 + t * 221), g = Math.round(139 - t * 89), b = Math.round(34 + t * 16);
+    n.style.background = `linear-gradient(180deg, rgb(${r},${g},${b}), rgb(${r*.8|0},${g*.8|0},${b*.8|0}))`;
+  };
+}
+
+/* ───────── A · engraved dial ───────── */
+function buildDial(host, label) {
+  const s = svg(host), id = 'a' + (++uid), PX = 45, PY = 88, SW = 32, R = 60;
+  const ang = (db) => -SW + tOf(db) * 2 * SW;
+  const d = el('defs', {}, s);
+  const g = el('linearGradient', { id: id + 'f', x1: 0, y1: 0, x2: 0, y2: 1 }, d);
+  el('stop', { offset: 0, 'stop-color': 'var(--face)' }, g); el('stop', { offset: 1, 'stop-color': 'var(--face-2)' }, g);
+  const cp = el('clipPath', { id: id + 'c' }, d); el('rect', { x: 1, y: 1, width: 88, height: 88, rx: 6 }, cp);
+  const body = el('g', { 'clip-path': `url(#${id}c)` }, s);
+  el('rect', { x: 1, y: 1, width: 88, height: 88, fill: `url(#${id}f)` }, body);
+  // recessed-glass shading along the top edge
+  el('rect', { x: 1, y: 1, width: 88, height: 2.5, fill: 'rgba(60,47,47,.09)' }, body);
+  // scale
+  el('path', { d: arc(PX, PY, R, ang(-20), ang(0)), fill: 'none', stroke: INK, 'stroke-width': .8 }, body);
+  el('path', { d: arc(PX, PY, R + 1.5, ang(0), ang(3)), fill: 'none', stroke: RUST, 'stroke-width': 3.8 }, body);
+  for (const db of MAJOR) { const a = ang(db), [x0, y0] = polar(PX, PY, R, a), [x1, y1] = polar(PX, PY, R + 5.5, a);
+    el('line', { x1: x0, y1: y0, x2: x1, y2: y1, stroke: db > 0 ? RUST : INK, 'stroke-width': db === 0 ? 1.3 : .8 }, body); }
+  for (const db of MINOR) { const a = ang(db), [x0, y0] = polar(PX, PY, R, a), [x1, y1] = polar(PX, PY, R + 3, a);
+    el('line', { x1: x0, y1: y0, x2: x1, y2: y1, stroke: db > 0 ? 'var(--face)' : INK, 'stroke-width': .5 }, body); }
+  for (const db of [-20, -10, -5, 0, 3]) { const [x, y] = polar(PX, PY, R + 11.5, ang(db));
+    el('text', { x, y: y + 3, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': db === 0 ? 700 : 400, style: db > 0 ? 'fill:var(--rust)' : '' }, body, String(Math.abs(db))); }
+  // needle (under the sill)
+  const needle = el('g', {}, body);
+  el('line', { x1: PX + .6, y1: PY + .8, x2: PX + .6, y2: PY - 64.2, stroke: 'rgba(60,47,47,.18)', 'stroke-width': 1.2 }, needle);
+  el('line', { x1: PX, y1: PY, x2: PX, y2: PY - 65, stroke: INK, 'stroke-width': 1.1, 'stroke-linecap': 'round' }, needle);
+  // sill
+  el('rect', { x: 1, y: 71, width: 88, height: 18, fill: 'var(--sage-plate)' }, body);
+  el('line', { x1: 1, y1: 71, x2: 89, y2: 71, stroke: WALNUT, 'stroke-width': .8 }, body);
+  el('path', { d: 'M39.5 71 A5.5 5.5 0 0 1 50.5 71 Z', fill: WALNUT }, body);
+  el('text', { x: 45.6, y: 83.5, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, 'letter-spacing': 1.2 }, body, label);
+  el('rect', { x: 1, y: 1, width: 88, height: 88, rx: 6, fill: 'none', stroke: WALNUT, 'stroke-width': 1.5 }, s);
+  return (db) => needle.setAttribute('transform', `rotate(${ang(db).toFixed(2)} ${PX} ${PY})`);
+}
+
+/* ───────── B · fan window ───────── */
+function buildFan(host, label) {
+  const s = svg(host), id = 'b' + (++uid), PX = 45, PY = 70, WIN = 46, SW = 37, RO = 62, RI = 11;
+  const ang = (db) => -SW + tOf(db) * 2 * SW;
+  const [ax, ay] = polar(PX, PY, RO, -WIN), [bx, by] = polar(PX, PY, RO, WIN), [cx, cy] = polar(PX, PY, RI, WIN), [dx, dy] = polar(PX, PY, RI, -WIN);
+  const shape = `M${ax} ${ay} A${RO} ${RO} 0 0 1 ${bx} ${by} L${cx} ${cy} A${RI} ${RI} 0 0 0 ${dx} ${dy} Z`;
+  const d = el('defs', {}, s);
+  const g = el('radialGradient', { id: id + 'f', gradientUnits: 'userSpaceOnUse', cx: PX, cy: PY, r: RO }, d);
+  el('stop', { offset: .2, 'stop-color': 'var(--face-2)' }, g); el('stop', { offset: .75, 'stop-color': 'var(--face)' }, g); el('stop', { offset: 1, 'stop-color': '#DCCBA6' }, g);
+  const cp = el('clipPath', { id: id + 'c' }, d); el('path', { d: shape }, cp);
+  el('path', { d: shape, fill: `url(#${id}f)`, 'stroke-linejoin': 'round' }, s);
+  const body = el('g', { 'clip-path': `url(#${id}c)` }, s);
+  // dot scale, the knob's own idiom
+  for (const db of [...MAJOR, ...MINOR]) { const big = db === -20 || db === 0 || db === 3, minor = MINOR.includes(db);
+    const [x, y] = polar(PX, PY, 54, ang(db));
+    el('circle', { cx: x, cy: y, r: big ? 1.9 : minor ? .6 : 1.15, fill: db > 0 ? RUST : INK }, body); }
+  for (const db of [-20, -10, -5, 0, 3]) { const [x, y] = polar(PX, PY, 43, ang(db));
+    el('text', { x, y: y + 3, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': db === 0 ? 700 : 400, style: db > 0 ? 'fill:var(--rust)' : '' }, body, String(Math.abs(db))); }
+  const needle = el('g', {}, body);
+  el('line', { x1: PX, y1: PY, x2: PX, y2: PY - 58, stroke: 'var(--leaf-dark)', 'stroke-width': 1.3, 'stroke-linecap': 'round' }, needle);
+  el('path', { d: shape, fill: 'none', stroke: LEAF, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, s);
+  // hub, a miniature of the knob cap
+  const hg = el('radialGradient', { id: id + 'h', cx: .38, cy: .32, r: .8 }, d);
+  el('stop', { offset: 0, 'stop-color': 'var(--wheat-hi)' }, hg); el('stop', { offset: 1, 'stop-color': 'var(--wheat-3)' }, hg);
+  el('circle', { cx: PX, cy: PY, r: 6, fill: `url(#${id}h)`, stroke: WALNUT, 'stroke-width': 1 }, s);
+  el('text', { x: 45.6, y: 88, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, 'letter-spacing': 1.2 }, s, label);
+  return (db) => needle.setAttribute('transform', `rotate(${ang(db).toFixed(2)} ${PX} ${PY})`);
+}
+
+/* ───────── C · dot ring ───────── */
+function buildRing(host, label) {
+  const s = svg(host), CX = 45, CY = 41, R = 35, N = 25, dots = [];
+  const bigAt = new Set([0, Math.round(.8 * (N - 1)), N - 1]);
+  for (let i = 0; i < N; ++i) { const f = i / (N - 1), [x, y] = polar(CX, CY, R, -135 + f * 270);
+    const over = f > .8 + 1e-6;
+    dots.push({ f, over, e: el('circle', { cx: x, cy: y, r: bigAt.has(i) ? 2.5 : 1.55, 'stroke-width': .7 }, s) }); }
+  const num = el('text', { x: 45, y: 48, 'text-anchor': 'middle', 'font-size': 21 }, s, '');
+  el('text', { x: 45, y: 59, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic' }, s, 'dB');
+  el('text', { x: 45.6, y: 86, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, 'letter-spacing': 1.2 }, s, label);
+  let shown = null, last = 0;
+  return (db, peak, now) => {
+    const t = tOf(db), tp = tOf(peak);
+    let pk = -1; dots.forEach((d, i) => { if (d.f <= tp + 1e-6) pk = i; });
+    dots.forEach((d, i) => {
+      const lit = d.f <= t + 1e-6 || i === pk, c = d.over ? RUST : LEAF;
+      d.e.setAttribute('fill', lit ? c : 'rgba(245,235,215,.55)');
+      d.e.setAttribute('stroke', lit ? c : WALNUT);
+    });
+    if (now - last > 110) { last = now;
+      const txt = peak < -39 ? '–∞' : (peak <= -0.5 ? '−' : peak >= 0.5 ? '+' : '') + Math.abs(Math.round(peak));
+      if (txt !== shown) { shown = txt; num.textContent = txt; num.style.fill = peak > 0 ? 'var(--rust)' : ''; } }
+  };
+}
+
+/* ───────── D · column ───────── */
+function buildColumn(host, label) {
+  const s = svg(host), id = 'd' + (++uid), X = 48, W = 11, Y0 = 76, Y1 = 8, H = Y0 - Y1;
+  const yOf = (t) => Y0 - Math.max(0, Math.min(1, t)) * H;
+  const d = el('defs', {}, s);
+  const cp = el('clipPath', { id: id + 'c' }, d); el('rect', { x: X, y: Y1, width: W, height: H, rx: 2.5 }, cp);
+  el('rect', { x: X, y: Y1, width: W, height: H, rx: 2.5, fill: 'var(--face)' }, s);
+  const body = el('g', { 'clip-path': `url(#${id}c)` }, s);
+  el('rect', { x: X, y: Y1, width: 2.5, height: H, fill: 'rgba(60,47,47,.10)' }, body);
+  const fill = el('rect', { x: X, y: Y0, width: W, height: 0, fill: LEAF }, body);
+  const hot = el('rect', { x: X, y: Y0, width: W, height: 0, fill: RUST }, body);
+  // segment gaps, drawn in the face colour over the fill
+  for (let y = Y0 - 3.4; y > Y1; y -= 3.4) el('line', { x1: X, y1: y, x2: X + W, y2: y, stroke: 'var(--face)', 'stroke-width': .8 }, body);
+  const pk = el('rect', { x: X, y: Y0, width: W, height: 1.3, fill: INK }, body);
+  el('rect', { x: X, y: Y1, width: W, height: H, rx: 2.5, fill: 'none', stroke: WALNUT, 'stroke-width': 1.2 }, s);
+  for (const db of MAJOR) { const y = yOf(tOf(db)), big = db === 0;
+    el('line', { x1: X - (big ? 7 : 5), y1: y, x2: X - 2, y2: y, stroke: db > 0 ? RUST : INK, 'stroke-width': big ? 1.3 : .8 }, s); }
+  for (const db of MINOR) { const y = yOf(tOf(db));
+    el('line', { x1: X - 3.5, y1: y, x2: X - 2, y2: y, stroke: db > 0 ? RUST : INK, 'stroke-width': .5 }, s); }
+  for (const db of [-20, -10, -5, 0, 3]) { const y = yOf(tOf(db));
+    el('text', { x: X - 9.5, y: y + 3, 'text-anchor': 'end', 'font-size': 9, 'font-weight': db === 0 ? 700 : 400, style: db > 0 ? 'fill:var(--rust)' : '' }, s, String(Math.abs(db))); }
+  el('text', { x: 45.6, y: 88, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, 'letter-spacing': 1.2 }, s, label);
+  const y0dB = yOf(.8);
+  return (db, peak) => {
+    const y = yOf(tOf(db));
+    fill.setAttribute('y', Math.max(y, y0dB)); fill.setAttribute('height', Math.max(0, Y0 - Math.max(y, y0dB)));
+    hot.setAttribute('y', y); hot.setAttribute('height', Math.max(0, y0dB - y));
+    const yp = yOf(tOf(peak)); pk.setAttribute('y', yp - .65); pk.setAttribute('fill', peak > 0 ? RUST : INK);
+    pk.setAttribute('opacity', tOf(peak) > 0.01 ? 1 : 0);
+  };
+}
+
+/* ───────── page ───────── */
+const OPTIONS = [
+  { name: 'Current (v2.0.1)', tag: '', build: buildCurrent,
+    text: 'For reference. Labels sit in a flat row with no arc or ticks, the plate is the same sage as the buttons so it reads as a seventh button, and the needle is a 2 px bar that shifts green → pure red, a colour that exists nowhere else in the palette.' },
+  { name: 'A · Engraved dial', tag: 'recommended', build: buildDial,
+    text: 'Still a VU, drawn properly: cream instrument face, a true arc with engraved ticks, unsigned numerals, a rust band from 0 to +3, a hairline ink needle with its pivot hidden behind a sage sill that carries IN / OUT. The frame switches from leaf to walnut so it pairs with the knob rim instead of the buttons.' },
+  { name: 'B · Fan window', tag: '', build: buildFan,
+    text: 'No box at all: a fan-shaped window on the paper with a leaf outline. The scale is the knob’s own dot scale (large dots at −20, 0, +3), and the hub is a miniature of the knob cap. Lightest on the page; five numerals instead of seven.' },
+  { name: 'C · Dot ring', tag: '', build: buildRing,
+    text: 'Needle-less. The INTENSITY knob’s 270° dot scale becomes the meter: dots ink in leaf, rust above 0, with a peak-hold dot and a numeric peak in the centre. Most modern and most exact, but it is no longer a VU, and three dot rings in a row can read as three knobs.' },
+  { name: 'D · Column', tag: '', build: buildColumn,
+    text: 'A slim segmented column printed straight on the paper like a figure in a plate: engraved ruler ticks, leaf fill, rust above 0, an ink peak-hold line. Most legible at a glance; uses a third of the slot, so the row gets airier.' },
+];
+
+const meters = [];   // { ch: 'in'|'out', update }
+const cards = document.getElementById('cards');
+const KNOB = `<div class="knob-container"><svg class="knob-scale" viewBox="-59 -59 118 118"><circle cx="-38.18" cy="38.18" r="2.75"/><circle cx="-51.36" cy="16.69" r="1.5"/><circle cx="-53.34" cy="-8.45" r="1.5"/><circle cx="-43.69" cy="-31.74" r="1.5"/><circle cx="-24.52" cy="-48.11" r="1.5"/><circle cx="0" cy="-54" r="2.75"/><circle cx="24.52" cy="-48.11" r="1.5"/><circle cx="43.69" cy="-31.74" r="1.5"/><circle cx="53.34" cy="-8.45" r="1.5"/><circle cx="51.36" cy="16.69" r="1.5"/><circle cx="38.18" cy="38.18" r="2.75"/></svg><div class="knob"><div class="knob-cap"></div><div class="knob-indicator"></div></div></div><div class="knob-label">INTENSITY</div><img class="snake" src="../../../Source/ui/public/img/snake_mobot31753000317195_0068.png" alt="">`;
+
+for (const o of OPTIONS) {
+  const c = document.createElement('section'); c.className = 'card';
+  c.innerHTML = `<h2>${o.name}${o.tag ? `<em>${o.tag}</em>` : ''}</h2><p>${o.text}</p>
+    <div class="row"><div><div class="detail paper"><div class="slot"></div></div><div class="cap">3× detail</div></div>
+    <div><div class="ctx"><div class="win paper">${KNOB}<div class="slot in"></div><div class="slot out"></div></div></div><div class="cap">In the window, 1× (600 px wide, rows y 120–310)</div></div></div>`;
+  cards.appendChild(c);
+  const [dz, si, so] = c.querySelectorAll('.slot');
+  meters.push({ ch: 'in', update: o.build(dz, 'IN') }, { ch: 'in', update: o.build(si, 'IN') }, { ch: 'out', update: o.build(so, 'OUT') });
+}
+
+// signal: a looping programme, or a held level
+let hold = false;
+const lvl = document.getElementById('lvl'), lvlOut = document.getElementById('lvlOut');
+const bProg = document.getElementById('bProg'), bHold = document.getElementById('bHold');
+const setMode = (h) => { hold = h; bHold.classList.toggle('on', h); bProg.classList.toggle('on', !h); };
+bProg.onclick = () => setMode(false); bHold.onclick = () => setMode(true); lvl.oninput = () => setMode(true);
+if (/[?&]hold=(-?[\d.]+)/.test(location.search)) { lvl.value = RegExp.$1; setMode(true); }
+
+function programme(t) {
+  const beat = (t * 1.9) % 1, bar = Math.floor(t * 1.9) % 8;
+  const hit = (bar === 3 || bar === 7 ? 9 : 5) * Math.exp(-beat * 5);
+  const swell = 5 * Math.sin(t * 0.45) + 2 * Math.sin(t * 1.7 + 1);
+  const gap = (t % 14) > 12 ? -40 : 0;
+  return Math.max(-45, -13 + swell + hit + gap);
+}
+const state = { in: { v: -45, p: -45, pt: 0 }, out: { v: -45, p: -45, pt: 0 } };
+let lastT = null;
+function frame(now) {
+  const frames = lastT === null ? 1 : Math.min(10, (now - lastT) / (1000 / 60)); lastT = now;
+  const src = hold ? parseFloat(lvl.value) : programme(now / 1000);
+  const target = { in: src, out: Math.min(4.5, src + 3.5) };
+  lvlOut.textContent = (src > 0 ? '+' : '') + src.toFixed(1) + ' dB';
+  for (const ch of ['in', 'out']) { const s = state[ch], k = s.v < target[ch] ? .4 : .15;
+    s.v += (target[ch] - s.v) * (1 - Math.pow(1 - k, frames));
+    if (s.v >= s.p) { s.p = s.v; s.pt = now; } else if (now - s.pt > 1100) s.p += (s.v - s.p) * (1 - Math.pow(.9, frames)); }
+  for (const m of meters) m.update(state[m.ch].v, state[m.ch].p, now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

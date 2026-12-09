@@ -53,7 +53,7 @@
       --walnut:        #8B7355;   /* frame, dividers, knob rim */
       --paper:         #F5E6D3;   /* the wash over paper1.jpg */
       --paper-ground:  #D8B78B;   /* the washed JPG's median: frame fallback */
-      --sage-plate:    #C1B283;   /* idle button / VU face (sage 0.3 over the washed ground, opaque) */
+      --sage-plate:    #C1B283;   /* idle button (sage 0.3 over the washed ground, opaque) */
       --sage-hover:    #B1AF7D;   /* idle hover (sage 0.5, opaque) */
       --sage-control:  #D5D7B8;   /* select + switch on the cream popover (sage 0.3 over cream, opaque) */
       --wheat:         #F5DEB3;   /* knob body */
@@ -61,8 +61,7 @@
       --wheat-3:       #D8C5A7;
       --wheat-hi:      #FBEBCB;   /* knob cap highlight (v2.0.1) */
       --flute:         #B79D78;   /* knob rim, dark flute (v2.0.1) */
-      --needle-a:      #D4A574;   /* VU needle rest colour (JS repaints it live) */
-      --needle-b:      #C49564;
+      --rust:          #A23B22;   /* VU scale above 0 dB (v2.0.2) */
 
       --walnut-rgb:    139, 115, 85;
       --paper-rgb:     245, 230, 211;
@@ -144,7 +143,7 @@
 
     .divider.top { top: 47px; }
     .divider.middle { top: 115px; }
-    .divider.bottom { top: 360px; }
+    .divider.bottom { top: 340px; }   /* v2.0.3: was 360, the bottom row grew */
 
     /* ===== TITLE ===== */
     .title {
@@ -294,54 +293,54 @@
       z-index: 20;
     }
 
-    /* ===== DRIVE DIAL (v1.9.0; restyled v2.0.1) =====
-       A small dial in the bottom row, centred in the gap between the QUALITY
-       buttons (right edge 295) and AUTOGAIN (left edge 450): centre x = 372,
-       its centre (y = 411) on the 28 px buttons' (y = 409). Its caption sits on
-       the QUALITY heading's line (y = 375) and in the same 9 px face.
-       v2.0.1: the cap is 34 px (was 40) so the dot scale (r = 22.5, top at
-       y = 386.7) clears the caption's 374-386 line box. Same centre. */
+    /* ===== DRIVE DIAL (v1.9.0; restyled v2.0.1; enlarged v2.0.3) =====
+       A dial in the bottom row, centred in the gap between the QUALITY buttons
+       (right edge 312) and AUTOGAIN (left edge 444): centre x = 378, its centre
+       (y = 402) on the 32 px buttons'. Its caption sits on the QUALITY
+       heading's line (y = 353) and in the same 10 px face.
+       v2.0.3: the cap is 50 px (was 34) and the dot scale r = 31.5, so its top
+       (y = 368.3) clears the caption's 353-365 line box. */
     .knob-container.drive-container {
-      left: 355px;
-      top: 394px;
-      width: 34px;
-      height: 34px;
-    }
-
-    .knob-scale.knob-scale--small {
-      left: -8px;
-      top: -8px;
+      left: 353px;
+      top: 377px;
       width: 50px;
       height: 50px;
     }
 
+    .knob-scale.knob-scale--small {
+      left: -10px;
+      top: -10px;
+      width: 70px;
+      height: 70px;
+    }
+
     .knob.knob--small {
-      /* 20 flutes instead of 30: at 34 px a 6 deg flute is under 1 px wide. */
-      background: repeating-conic-gradient(var(--wheat-2) 0deg 9deg, var(--flute) 9deg 18deg);
+      /* 24 flutes instead of 30: at 50 px a 6 deg flute is ~1.3 px wide. */
+      background: repeating-conic-gradient(var(--wheat-2) 0deg 7.5deg, var(--flute) 7.5deg 15deg);
       box-shadow:
-        0 2px 4px rgba(var(--black-rgb), 0.35),
+        0 3px 5px rgba(var(--black-rgb), 0.35),
         inset 0 0 2px rgba(var(--black-rgb), 0.3);
     }
     .knob.knob--small:focus-visible { outline-offset: 1.5px; }
-    .knob.knob--small .knob-cap { inset: 3.5px; }
+    .knob.knob--small .knob-cap { inset: 4.5px; }
     .knob.knob--small .knob-indicator {
-      top: 5.5px;
-      width: 2px;
-      height: 8px;
-      border-radius: 1px;
+      top: 7px;
+      width: 2.5px;
+      height: 11px;
+      border-radius: 1.25px;
     }
 
     .drive-label {
       position: absolute;
-      left: 312px;
-      top: 374px;   /* 12 px line box: puts the baseline on QUALITY's (label at 375, line-height normal) */
+      left: 318px;
+      top: 353px;   /* 12 px line box, on QUALITY's line */
       width: 120px;
       /* A fixed 12 px line box: the CJK fallback face has a taller natural line
          than EB Garamond, and at `normal` the Chinese caption's box reached the
          dial below it. */
       height: 12px;
       line-height: 12px;
-      font-size: 9px;
+      font-size: 10px;
       color: var(--ink);
       text-transform: uppercase;
       letter-spacing: 1px;
@@ -351,92 +350,73 @@
       z-index: 20;
     }
 
-    /* ===== VU METERS (TOP-ORIENTED scales) ===== */
-    /* V4 REFINEMENT: GREEN COLOR SCHEME */
+    /* ===== VU METERS (v2.0.2: fan window) =====
+       No plate: a fan-shaped cream window on the paper under a --leaf outline.
+       The scale is the dials' dot scale (large dots at -20, 0 and +3), the hub
+       a miniature of the dial cap, and everything above 0 is --rust. The
+       drawing is inline SVG in the 90 x 90 slot the boxed meter used. */
     .vu-meter {
       position: absolute;
       width: 90px;
       height: 90px;
       z-index: 30;
+      pointer-events: none;
     }
 
     .vu-meter.input { left: 55px; top: 193px; }
     .vu-meter.output { left: 455px; top: 193px; }
 
-    .vu-face {
-      width: 100%;
-      height: 100%;
-      background: var(--sage-plate);  /* V4: Light green */
-      border: 2px solid var(--leaf);  /* V4: Dark green border */
-      border-radius: 5px;
-      position: relative;
-      overflow: hidden;
+    .vu-fan {
+      display: block;
+      width: 90px;
+      height: 90px;
+      overflow: visible;
     }
 
-    /* Scale labels along TOP arc */
-    .vu-scale {
-      position: absolute;
-      top: 8px;
-      left: 0;
-      right: 0;
-      height: 20px;
-      display: flex;
-      justify-content: space-between;
-      /* v1.6.0: 9 px floor (was 7). Seven ticks now need ~65 px of the
-         face's 86, so the side padding drops 8 -> 4 to keep a gap between
-         them. */
-      padding: 0 4px;
-      font-size: 9px;
-      color: var(--ink);
-      /* The face is NAMED, never left to the generic: Chromium resolves a
-         generic against the document's lang, which once made these ASCII dB
-         ticks render Times under en/fr and Songti SC under zh-Hans and
-         redistributed the whole space-between row (v1.5.0). Since v1.6.0 the
-         bundled EB Garamond answers first in every language, and its figures
-         are tabular. */
+    .vu-dots circle { fill: var(--ink); }
+    .vu-dots circle.over { fill: var(--rust); }
+
+    /* 9 px floor. The face is NAMED, never left to the generic (see v1.5.0);
+       the bundled EB Garamond's figures are tabular. */
+    .vu-nums text {
       font-family: var(--font-serif);
-      pointer-events: none;
+      font-size: 9px;
+      text-anchor: middle;
+      fill: var(--ink);
+    }
+    .vu-nums text.zero { font-weight: bold; }
+    .vu-nums text.over { fill: var(--rust); }
+
+    /* The needle is rotated by animateVUMeters() through its transform
+       attribute, about the pivot (45, 70). One colour: the scale says "over". */
+    .vu-needle line {
+      stroke: var(--leaf-dark);
+      stroke-width: 1.3;
+      stroke-linecap: round;
     }
 
-    .vu-scale span {
-      display: inline-block;
-      text-align: center;
+    .vu-rim {
+      fill: none;
+      stroke: var(--leaf);
+      stroke-width: 1.5;
+      stroke-linejoin: round;
     }
 
-    /* V4: Needle sweeps upward from bottom (GREEN color) */
-    .vu-needle {
-      position: absolute;
-      bottom: 15px;
-      left: 50%;
-      width: 2px;
-      height: 40px;
-      background: linear-gradient(180deg, var(--needle-a) 0%, var(--needle-b) 100%);
-      transform-origin: bottom center;
-      transform: translateX(-50%) rotate(-45deg);
-      /* v1.7.0: no CSS transition - animateVUMeters() eases every frame and a
-         0.1 s transition restarted on each of those frames was a second lag. */
-      pointer-events: none;
-      z-index: 5;
-    }
-
-    .vu-needle::before {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 5px;
-      height: 5px;
-      background: var(--leaf);  /* V4: Dark green pivot */
-      border-radius: 50%;
+    .vu-hub {
+      stroke: var(--walnut);
+      stroke-width: 1;
     }
 
     .vu-label {
       position: absolute;
-      bottom: 5px;
+      bottom: 0;
       left: 50%;
       transform: translateX(-50%);
       font-size: 9px;   /* v1.6.0: 9 px floor (was 8) */
+      line-height: 11px;
+      letter-spacing: 1.2px;
+      padding-left: 1.2px;   /* balances the trailing letter-space */
+      white-space: nowrap;
       color: var(--ink);
       font-weight: bold;
       pointer-events: none;
@@ -461,38 +441,42 @@
     /* ===== QUALITY SECTION ===== */
     .quality-label {
       position: absolute;
-      left: 162px;
-      top: 375px;
-      font-size: 9px;
+      left: 40px;      /* v2.0.3: centred over the button row (40-312) */
+      width: 272px;
+      top: 353px;
+      height: 12px;
+      line-height: 12px;
+      text-align: center;
+      white-space: nowrap;
+      font-size: 10px;
       color: var(--ink);
       text-transform: uppercase;
       letter-spacing: 1px;
       z-index: 20;
     }
 
-    /* v2.0.0: four tiers in the span three used to fill. The row is still
-       245 px wide (4 x 56 + 3 x 7; was 3 x 75 + 2 x 10), so its left and right
-       edges, and the DRIVE dial beside it, are where they were. */
+    /* v2.0.3: the row is 272 px wide (4 x 62 + 3 x 8; was 4 x 56 + 3 x 7) and
+       32 px tall (was 28), margins 40 px each side of the window. */
     .quality-buttons {
       position: absolute;
-      left: 50px;
-      top: 395px;
+      left: 40px;
+      top: 386px;
       display: flex;
-      gap: 7px;
+      gap: 8px;
       z-index: 30;
     }
 
     .quality-button {
-      width: 56px;
-      height: 28px;
+      width: 62px;
+      height: 32px;
       background: var(--sage-plate);
       border: 2px solid var(--leaf);
       border-radius: 4px;
       color: var(--ink);
       font-family: var(--font-serif);
-      font-size: 10px;
+      font-size: 11px;
       text-transform: uppercase;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.8px;
       cursor: pointer;
       transition: all 0.15s ease;
       display: flex;
@@ -514,18 +498,18 @@
     /* ===== AUTOGAIN TOGGLE ===== */
     .autogain-toggle {
       position: absolute;
-      left: 450px;
-      top: 395px;
-      width: 100px;
-      height: 28px;
+      left: 444px;
+      top: 386px;
+      width: 116px;
+      height: 32px;
       background: var(--sage-plate);
       border: 2px solid var(--leaf);
       border-radius: 4px;
       color: var(--ink);
       font-family: var(--font-serif);
-      font-size: 10px;
+      font-size: 11px;
       text-transform: uppercase;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.8px;
       cursor: pointer;
       transition: all 0.15s ease;
       display: flex;
@@ -548,7 +532,7 @@
 
     .autogain-toggle::after {
       content: '❦';
-      font-size: 12px;
+      font-size: 13px;
       opacity: 0.7;
     }
 
@@ -924,21 +908,11 @@
       <button class="model-button" data-model="3">DIODE</button>
     </div>
 
-    <!-- Input VU Meter (V4: GREEN color scheme) -->
+    <!-- Input VU meter (v2.0.2: fan window, dot scale; geometry is generated,
+         pivot 45,70, scale +/-37 deg, see the VU_LAW table in the script) -->
     <div class="vu-meter input">
-      <div class="vu-face">
-        <div class="vu-scale">
-          <span>-20</span>
-          <span>-10</span>
-          <span>-7</span>
-          <span>-5</span>
-          <span>-3</span>
-          <span>0</span>
-          <span>+3</span>
-        </div>
-        <div class="vu-needle" id="inputNeedle"></div>
-        <div class="vu-label" data-i18n="label.in" data-label="IN">IN</div>
-      </div>
+      <svg class="vu-fan" viewBox="0 0 90 90" aria-hidden="true"><defs><radialGradient id="vuFaceIn" gradientUnits="userSpaceOnUse" cx="45" cy="70" r="62"><stop offset="0.2" stop-color="#EADCBD"/><stop offset="0.75" stop-color="#F6ECD6"/><stop offset="1" stop-color="#DCCBA6"/></radialGradient><radialGradient id="vuHubIn" cx="0.38" cy="0.32" r="0.8"><stop offset="0" stop-color="#FBEBCB"/><stop offset="1" stop-color="#D8C5A7"/></radialGradient><clipPath id="vuClipIn"><path d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z"/></clipPath></defs><path d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z" fill="url(#vuFaceIn)"/><g clip-path="url(#vuClipIn)"><g class="vu-dots"><circle cx="12.5" cy="26.87" r="1.9"/><circle cx="20.48" cy="21.89" r="0.6"/><circle cx="29.19" cy="18.37" r="1.15"/><circle cx="33.58" cy="17.22" r="0.6"/><circle cx="38.05" cy="16.45" r="1.15"/><circle cx="41.52" cy="16.11" r="0.6"/><circle cx="45" cy="16" r="1.15"/><circle cx="49.18" cy="16.16" r="0.6"/><circle cx="53.34" cy="16.65" r="1.15"/><circle cx="57.44" cy="17.45" r="0.6"/><circle cx="61.47" cy="18.57" r="0.6"/><circle cx="65.4" cy="20" r="1.9"/><circle cx="69.63" cy="21.94" r="0.6" class="over"/><circle cx="73.67" cy="24.24" r="0.6" class="over"/><circle cx="77.5" cy="26.87" r="1.9" class="over"/></g><g class="vu-nums"><text x="19.12" y="38.66">20</text><text x="32.41" y="31.88">10</text><text x="45" y="30">5</text><text x="61.25" y="33.19" class="zero">0</text><text x="70.88" y="38.66" class="over">3</text></g><g class="vu-needle" id="inputNeedle" transform="rotate(-41.44 45 70)"><line x1="45" y1="70" x2="45" y2="12"/></g></g><path class="vu-rim" d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z"/><circle class="vu-hub" cx="45" cy="70" r="6" fill="url(#vuHubIn)"/></svg>
+      <div class="vu-label" data-i18n="label.in" data-label="IN">IN</div>
     </div>
 
     <!-- Intensity knob (v2.0.1: fluted rim, index line, dot scale) -->
@@ -964,21 +938,11 @@
       alt="Snake illustration"
     />
 
-    <!-- Output VU Meter (V4: GREEN color scheme) -->
+    <!-- Output VU meter (v2.0.2: fan window, dot scale; geometry is generated,
+         pivot 45,70, scale +/-37 deg, see the VU_LAW table in the script) -->
     <div class="vu-meter output">
-      <div class="vu-face">
-        <div class="vu-scale">
-          <span>-20</span>
-          <span>-10</span>
-          <span>-7</span>
-          <span>-5</span>
-          <span>-3</span>
-          <span>0</span>
-          <span>+3</span>
-        </div>
-        <div class="vu-needle" id="outputNeedle"></div>
-        <div class="vu-label" data-i18n="label.out" data-label="OUT">OUT</div>
-      </div>
+      <svg class="vu-fan" viewBox="0 0 90 90" aria-hidden="true"><defs><radialGradient id="vuFaceOut" gradientUnits="userSpaceOnUse" cx="45" cy="70" r="62"><stop offset="0.2" stop-color="#EADCBD"/><stop offset="0.75" stop-color="#F6ECD6"/><stop offset="1" stop-color="#DCCBA6"/></radialGradient><radialGradient id="vuHubOut" cx="0.38" cy="0.32" r="0.8"><stop offset="0" stop-color="#FBEBCB"/><stop offset="1" stop-color="#D8C5A7"/></radialGradient><clipPath id="vuClipOut"><path d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z"/></clipPath></defs><path d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z" fill="url(#vuFaceOut)"/><g clip-path="url(#vuClipOut)"><g class="vu-dots"><circle cx="12.5" cy="26.87" r="1.9"/><circle cx="20.48" cy="21.89" r="0.6"/><circle cx="29.19" cy="18.37" r="1.15"/><circle cx="33.58" cy="17.22" r="0.6"/><circle cx="38.05" cy="16.45" r="1.15"/><circle cx="41.52" cy="16.11" r="0.6"/><circle cx="45" cy="16" r="1.15"/><circle cx="49.18" cy="16.16" r="0.6"/><circle cx="53.34" cy="16.65" r="1.15"/><circle cx="57.44" cy="17.45" r="0.6"/><circle cx="61.47" cy="18.57" r="0.6"/><circle cx="65.4" cy="20" r="1.9"/><circle cx="69.63" cy="21.94" r="0.6" class="over"/><circle cx="73.67" cy="24.24" r="0.6" class="over"/><circle cx="77.5" cy="26.87" r="1.9" class="over"/></g><g class="vu-nums"><text x="19.12" y="38.66">20</text><text x="32.41" y="31.88">10</text><text x="45" y="30">5</text><text x="61.25" y="33.19" class="zero">0</text><text x="70.88" y="38.66" class="over">3</text></g><g class="vu-needle" id="outputNeedle" transform="rotate(-41.44 45 70)"><line x1="45" y1="70" x2="45" y2="12"/></g></g><path class="vu-rim" d="M0.4 26.93A62 62 0 0 1 89.6 26.93L52.91 62.36A11 11 0 0 0 37.09 62.36Z"/><circle class="vu-hub" cx="45" cy="70" r="6" fill="url(#vuHubOut)"/></svg>
+      <div class="vu-label" data-i18n="label.out" data-label="OUT">OUT</div>
     </div>
 
     <!-- Quality section -->
@@ -998,7 +962,7 @@
          line shows the setting and a double-click opens the value field. -->
     <div class="drive-label" data-i18n="label.drive" data-label="DRIVE">DRIVE</div>
     <div class="knob-container drive-container">
-      <svg class="knob-scale knob-scale--small" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.91" cy="15.91" r="1.8"/><circle cx="-22.5" cy="0" r="1"/><circle cx="-15.91" cy="-15.91" r="1"/><circle cx="0" cy="-22.5" r="1.8"/><circle cx="15.91" cy="-15.91" r="1"/><circle cx="22.5" cy="0" r="1"/><circle cx="15.91" cy="15.91" r="1.8"/></svg>
+      <svg class="knob-scale knob-scale--small" viewBox="-35 -35 70 70" aria-hidden="true"><circle cx="-22.27" cy="22.27" r="2.2"/><circle cx="-31.5" cy="0" r="1.3"/><circle cx="-22.27" cy="-22.27" r="1.3"/><circle cx="0" cy="-31.5" r="2.2"/><circle cx="22.27" cy="-22.27" r="1.3"/><circle cx="31.5" cy="0" r="1.3"/><circle cx="22.27" cy="22.27" r="2.2"/></svg>
       <div class="knob knob--small" id="driveKnob" tabindex="0" role="slider"
            aria-valuemin="0" aria-valuemax="36" aria-valuenow="0"
            data-i18n-aria="label.drive" aria-label="DRIVE">
@@ -1012,7 +976,7 @@
             data-i18n="label.autogain" data-label="AUTOGAIN">AUTOGAIN</button>
 
     <!-- Version -->
-    <div class="version-label">v2.0.1</div>
+    <div class="version-label">v2.0.3</div>
   </div>
 
   <!-- The floating hover-help surface (v1.3.0). EMPTY in the markup and never
@@ -1380,30 +1344,16 @@
     updateAutogainVisual(autogainState.getValue());
 
     // VU Meters
-    // v1.7.0: the needle is REGISTERED to the printed scale. The seven labels are
-    // spaced evenly along a flat row while the old mapping was linear in dB over
-    // -20..+3, so the needle read ~5 dB hot mid-scale (-10 dBFS pointed at "-5").
-    // The angle of each label as seen from the needle pivot is measured from the
-    // live layout, and the needle interpolates in dB between those points. -45 deg
-    // (rest) and +45 deg (pinned) sit beyond the printed ends, as on a real meter.
-    const VU_REST = -45, VU_PIN = 45;
-    let vuTable = [{ db: -20, deg: VU_REST }, { db: 3, deg: VU_PIN }];
-
-    function measureVuTable() {
-      const face = document.querySelector('.vu-meter.input .vu-face');
-      const scale = face && face.querySelector('.vu-scale');
-      if (!face || !scale || !inputNeedle.offsetHeight) return;
-      const px = inputNeedle.offsetLeft;
-      const py = inputNeedle.offsetTop + inputNeedle.offsetHeight;
-      const pts = [...scale.children].map((el) => ({
-        db: parseFloat(el.textContent),
-        deg: Math.atan2(scale.offsetLeft + el.offsetLeft + el.offsetWidth / 2 - px,
-                        py - (scale.offsetTop + el.offsetTop + el.offsetHeight / 2)) * 180 / Math.PI
-      })).filter((p) => Number.isFinite(p.db)).sort((a, b) => a.db - b.db);
-      if (pts.length < 2) return;
-      vuTable = [{ db: pts[0].db - 20, deg: VU_REST }, ...pts,
-                 { db: pts[pts.length - 1].db + 3, deg: VU_PIN }];
-    }
+    // v2.0.2: the needle is REGISTERED to the drawn scale by construction. The
+    // dots in the markup were generated from this same table (position t along
+    // a +/-37 deg sweep about the pivot at 45,70), and the needle interpolates
+    // in dB between its rows. Rest (-40 dB) and pin (+6 dB) sit just beyond the
+    // printed ends, inside the +/-46 deg window, as on a real meter.
+    const VU_SWEEP = 37, VU_PIVOT = '45 70';
+    const VU_LAW = [[-40, -0.06], [-20, 0], [-10, 0.27], [-7, 0.40], [-5, 0.50],
+                    [-3, 0.62], [0, 0.80], [3, 1], [6, 1.06]];
+    const vuTable = VU_LAW.map(([db, t]) => ({ db, deg: -VU_SWEEP + t * 2 * VU_SWEEP }));
+    const VU_REST = vuTable[0].deg;
 
     function mapDBToAngle(db) {
       const t = vuTable;
@@ -1414,8 +1364,6 @@
       return t[t.length - 1].deg;
     }
 
-    measureVuTable();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureVuTable);
     window.__vuTable = () => vuTable;   // probe hook (read-only)
 
     let currentInputAngle = VU_REST, targetInputAngle = VU_REST;
@@ -1424,14 +1372,6 @@
     // ballistics are the same on a 120 Hz display.
     const ATTACK_SPEED = 0.4, DECAY_SPEED = 0.15;
     const ease = (k, frames) => 1 - Math.pow(1 - k, frames);
-
-    function updateNeedleColor(needle, angle) {
-      const t = (angle - VU_REST) / (VU_PIN - VU_REST);
-      const r = Math.round(34 + t * 221);
-      const g = Math.round(139 - t * 89);
-      const b = Math.round(34 + t * 16);
-      needle.style.background = `linear-gradient(180deg, rgb(${r},${g},${b}) 0%, rgb(${r*0.8|0},${g*0.8|0},${b*0.8|0}) 100%)`;
-    }
 
     if (window.__JUCE__?.backend) {
       window.__JUCE__.backend.addEventListener("inputLevel", (db) => { targetInputAngle = mapDBToAngle(db); });
@@ -1445,11 +1385,8 @@
       currentInputAngle += (targetInputAngle - currentInputAngle) * ease(currentInputAngle < targetInputAngle ? ATTACK_SPEED : DECAY_SPEED, frames);
       currentOutputAngle += (targetOutputAngle - currentOutputAngle) * ease(currentOutputAngle < targetOutputAngle ? ATTACK_SPEED : DECAY_SPEED, frames);
 
-      inputNeedle.style.transform = `translateX(-50%) rotate(${currentInputAngle}deg)`;
-      outputNeedle.style.transform = `translateX(-50%) rotate(${currentOutputAngle}deg)`;
-
-      updateNeedleColor(inputNeedle, currentInputAngle);
-      updateNeedleColor(outputNeedle, currentOutputAngle);
+      inputNeedle.setAttribute('transform', `rotate(${currentInputAngle.toFixed(2)} ${VU_PIVOT})`);
+      outputNeedle.setAttribute('transform', `rotate(${currentOutputAngle.toFixed(2)} ${VU_PIVOT})`);
 
       requestAnimationFrame(animateVUMeters);
     }
