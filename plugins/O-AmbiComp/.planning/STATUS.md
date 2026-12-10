@@ -1,13 +1,13 @@
 ---
 plugin: O-AmbiComp
-stage: 2
-phase: verify
-status: stage_2_verify_partial_listening_pending
-last_updated: 2026-12-09
+stage: 3
+phase: discuss
+status: stage_3_discuss_complete_mockup_pending
+last_updated: 2026-12-10
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: ui_mockup_then_plugin_discuss_3_gui
+next_action: ui_mockup_then_plugin_research_3_gui
 next_stage: 3
 ready_for_implementation: true
 contract_checksums:
@@ -22,8 +22,8 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — verified (automated), 0.4.0 installed; listening checklist and Stage 1 host checks 2–6 pending (human)
-Status: Ready for Stage 3 (GUI) — UI mockup first
+Stage: 3 of 4 (GUI) — discuss complete; UI mockup not yet made (required before plan / execute)
+Status: Stage 2 verified (automated), 0.4.0 installed; Stage 2 listening checklist and Stage 1 host checks 2–6 still pending (human)
 Progress: [##########..........] 50%
 
 ## Completed So Far
@@ -65,11 +65,22 @@ Progress: [##########..........] 50%
 | execute | ✓ | 2026-12-09 | |
 | verify | ⚠ partial | 2026-12-09 | listening checklist pending |
 
+### Stage 3: GUI
+| Phase | Status | Date | Skipped |
+|-------|--------|------|---------|
+| discuss | ✓ | 2026-12-10 | |
+| research | | | |
+| plan | | | |
+| execute | | | |
+| verify | | | |
+
 ## Next Steps
 
 1. **Listening checklist (user, Reaper):** eight items in `stages/2-dsp/VERIFICATION.md` → Human Verification (procedure in `SUMMARY.md` §7). Thinnest margin: SC Listen on → off (κ 1.93 of 2.0). A failure becomes a 0.4.x fix
 2. **Host checks 2–6 (user, any time before Stage 4):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist, tick list in `VERIFICATION.md`; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.4.0 (VST3 + AU). A failed check 2 or 4 changes `kDefaultOrder` (+ VERSION bump); check 3 with W off channel 0 adds a Quad remap (a 0.4.x change)
-3. UI mockup (`/start O-AmbiComp` → option 3), which produces the final `parameter-spec.md`; then `/plugin-discuss O-AmbiComp` for Stage 3
+3. UI mockup (`/start O-AmbiComp` → option 3) from the brief in `stages/3-gui/CONTEXT.md`; it produces the final `parameter-spec.md`. Then `/plugin-research O-AmbiComp 3-gui`
+
+**Stage 3 discuss (2026-12-10, user):** held before the mockup, as its brief. Three sections side by side (Compressor | Detector / sidechain | Limiter), about 900 × 560, fixed size; transfer curve + GR history canvases (no DSP change, four existing meter atomics); O-Comp LED columns and plain knobs. Claude defaults: ceiling marker on the level-out meter, limiter section dimmed when off, header order readout, SC Listen tooltip says the audition is not limited. Open for the plan: the temporary editor's ping readout goes with it — run host checks 2–6 first or keep it behind a debug flag
 
 **Stage 2 verify (2026-12-09):** PARTIAL — automated side complete, listening pending. Forced recompile; relinked VST3 / AU byte-identical to the installed 0.4.0 bundles. Harness 669/669; controls F1–F9 fail 112 / 204 / 83 / 132 / 7 / 6 / 50 / 1 / 5 rows, 0 unexpected; every thin margin of SUMMARY §4 reproduces to the digit. **G-CPU re-taken unlocked: 2.458 % of one core** (limiter off 0.533 %) — the figure is the engine, not machine load. G-ROT under F3 / F5 / F6 measured (1.14e-07 / 1.82e-07 / 3.45e-07, pass as documented). auval + pluginval 10 (VST3 + AU, editor tests) pass. FUNC-02…07, DSP-01…06, PERF-01, PERF-02, QUAL-01 complete (19 of 24). Notes for later stages: SC Listen is not limited (audition); 16× true peak reads up to +0.446 dB over the set ceiling (4× definition, user decision) — both manual material; no Stage 2 code review on record
 
@@ -119,6 +130,7 @@ Progress: [##########..........] 50%
 - plugins/O-AmbiComp/.planning/stages/2-dsp/PLAN.md
 - plugins/O-AmbiComp/.planning/stages/2-dsp/SUMMARY.md
 - plugins/O-AmbiComp/.planning/stages/2-dsp/VERIFICATION.md
+- plugins/O-AmbiComp/.planning/stages/3-gui/CONTEXT.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
