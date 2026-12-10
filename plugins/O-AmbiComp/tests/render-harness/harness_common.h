@@ -42,8 +42,9 @@
                                 channel-major float32), one per render;
                                 tap: int32 magic, int32 count, int32 limiter
                                 count, 4 x float32 meters, 2 x float32
-                                effective sidechain corners, float32 gain tap,
-                                float32 limiter tap, one per render
+                                effective sidechain corners, 1 x float32
+                                envelope meter, float32 gain tap, float32
+                                limiter tap, one per render
       limiter pin               every RenderSpec built while defaultLimiterPin
                                 is 0 writes limiter_enabled = Off on top of its
                                 setting (the Phase 2.1 and 2.2 rows: their
@@ -398,7 +399,7 @@ inline int defaultLimiterPin = -1;
 // One render.
 struct RenderSpec
 {
-    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu
+    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold
     std::string stim    = "noise";          // see stimuli.h
     std::string setting = "asis";           // neutral | typical | heavy | limit | asis
 
@@ -468,6 +469,7 @@ struct RenderResult
     std::vector<float> limTap;                          // g_l
     float meters[4] = { 0.0f, 0.0f, 0.0f, 0.0f };      // level in, level out, comp GR, lim GR
     float aux[2]    = { 0.0f, 0.0f };                  // effective SC corners: HPF, LPF (Hz, 0 = off)
+    float env       = 0.0f;                            // envelope meter at the end of the render (dB)
 };
 
 // Block sizes with an extra boundary on every cut sample.
@@ -777,7 +779,7 @@ inline std::vector<RenderResult> runJob (const std::vector<RenderSpec>& specs)
         }
 
         std::int32_t tapHeader[3] = {};
-        const size_t tapFixed = sizeof (tapHeader) + sizeof (r.meters) + sizeof (r.aux);
+        const size_t tapFixed = sizeof (tapHeader) + sizeof (r.meters) + sizeof (r.aux) + sizeof (r.env);
 
         if (taps.getSize() < tapPos + tapFixed)
         {
@@ -788,6 +790,7 @@ inline std::vector<RenderResult> runJob (const std::vector<RenderSpec>& specs)
         std::memcpy (tapHeader, tapPtr + tapPos, sizeof (tapHeader));
         std::memcpy (r.meters, tapPtr + tapPos + sizeof (tapHeader), sizeof (r.meters));
         std::memcpy (r.aux, tapPtr + tapPos + sizeof (tapHeader) + sizeof (r.meters), sizeof (r.aux));
+        std::memcpy (&r.env, tapPtr + tapPos + sizeof (tapHeader) + sizeof (r.meters) + sizeof (r.aux), sizeof (r.env));
         tapPos += tapFixed;
 
         const auto tn = static_cast<size_t> (std::max (0, tapHeader[1]));
@@ -915,6 +918,13 @@ inline Expect expectFor (int fault, const std::string& gate)
         { 6, "G-ROT.lim",       Expect::PassDocumented },   // sqrt (e) is rotation-invariant too
         { 7, "G-CLICK.lim",     Expect::MustFail },         // limiter on / off: kappa ratio >= 10
         { 9, "G-CEIL-LA",       Expect::MustFail },         // at least 6 dB over the gate
+
+        // Stage 3, Phase 3.0 (gates_30.h). F10: the level-in meter takes the
+        // detector feed, as it did until 0.4.0. It touches no audio, so no
+        // earlier row is listed for it. With the default detector settings
+        // the feed IS the raw full-order input, so those rows pass under it.
+        { 10, "M-LEVEL.det",     Expect::MustFail },        // reads the detector feed, >= 6 dB off
+        { 10, "M-LEVEL.default", Expect::PassDocumented },  // one pass serves both
     };
 
     for (const auto& e : table)

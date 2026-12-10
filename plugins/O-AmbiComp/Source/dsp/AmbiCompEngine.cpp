@@ -239,6 +239,10 @@ void Engine::resetMeters() noexcept
     peakEnergyOut = 0.0f;
     maxCompGrDb   = 0.0f;
     minLimFactor  = 1.0f;
+
+    // Idle until process() runs again: the adapter resets at the top of a
+    // host block and reads at its end, so it reads that block's last value.
+    meterEnvDb    = kMeterFloorDb;
 }
 
 Meters Engine::getMeters() const noexcept
@@ -257,6 +261,8 @@ Meters Engine::getMeters() const noexcept
     // The limiter's own factor 1 + a (g_l - 1) at its smallest, in dB.
     if (minLimFactor < 1.0f)
         m.limGrDb = minLimFactor > 0.0f ? -20.0f * std::log10 (minLimFactor) : -kMeterFloorDb;
+
+    m.envDb = meterEnvDb;
 
     return m;
 }
@@ -439,9 +445,40 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
             std::copy (in[q], in[q] + n, scRows[static_cast<size_t> (q)]);
     }
 
-    // Per-order powers of the UNDELAYED detector feed, then the field energy.
     float* const e = energy.data();
 
+    // Level-in meter (Stage 3 plan decision P8). The meter reads the RAW
+    // input at the full track order with every d_n = 1. Whenever the detector
+    // feed below is anything else - a sidechain filter on, Omni (W) or a
+    // detector order below the track order (both leave detOrder < ambiOrder
+    // once their ramps have landed), or a d_n ramp in flight - the meter gets
+    // a pass of its own, FIRST: it uses the pnRows / energy scratch, which
+    // the detector pass then overwrites (accumulateOrderPowers and
+    // fieldEnergy clear what they write), and it reads `in` before the delay
+    // can overwrite it. Otherwise the detector pass serves both, as before.
+    // Nothing here reaches the audio.
+    bool meterPass = scFilter.anyOn() || dRamping || detOrder < ambiOrder;
+
+   #if OAMBICOMP_TEST_FAULTS
+    if (testFault == 10)
+        meterPass = false;          // F10: the meter takes the detector feed (0.4.0)
+   #endif
+
+    if (meterPass)
+    {
+        ouaricon::ambi::accumulateOrderPowers (in, ambiOrder, n, pnRows.data());
+        ouaricon::ambi::fieldEnergy (pnRows.data(), kAllOrders, ambiOrder, n, e);
+
+        float peakRaw = peakEnergyIn;
+
+        for (int i = 0; i < n; ++i)
+            if (e[i] > peakRaw)
+                peakRaw = e[i];
+
+        peakEnergyIn = peakRaw;
+    }
+
+    // Per-order powers of the UNDELAYED detector feed, then the field energy.
     ouaricon::ambi::accumulateOrderPowers (det, detOrder, n, pnRows.data());
 
    #if OAMBICOMP_TEST_FAULTS
@@ -616,8 +653,13 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
     meanEnergy   = eBar;
     envPrimed    = primed;
     gmPos        = pos;
-    peakEnergyIn = peakIn;
     maxCompGrDb  = maxGr;
+
+    // peakIn followed the detector feed. It is the level-in meter only when
+    // that feed IS the raw full-order input; otherwise the meter pass above
+    // has already written peakEnergyIn and this maximum is dropped.
+    if (! meterPass)
+        peakEnergyIn = peakIn;
 
     //==========================================================================
     // 3. Limiter: x_m = x * G_m from the UNDELAYED input (the delay below
@@ -823,6 +865,11 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
             peakOut = e[i];
 
     peakEnergyOut = peakOut;
+
+    // Envelope meter (Stage 3 plan decision P9): what the gain computer read
+    // at the last sample of this chunk. A plain store, so after several
+    // chunks it holds the last one's. A non-finite envelope reads idle.
+    meterEnvDb = std::isfinite (envDb) ? std::max (kMeterFloorDb, envDb) : kMeterFloorDb;
 
     if (! std::isfinite (envDb))
         envPrimed = false;          // re-primed to the floor on the next sample

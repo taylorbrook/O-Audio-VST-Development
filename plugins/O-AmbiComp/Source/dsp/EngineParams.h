@@ -83,16 +83,26 @@ struct Params
     bool  bypass           = false;     // 19  bypass
 };
 
-// Accumulated since the last resetMeters().
-//   levelInDb / levelOutDb   peak of sqrt (e) at the full track order, in dB
-//                            (0 dB = one full-scale plane wave)
+// Accumulated since the last resetMeters(), except envDb.
+//   levelInDb    peak of sqrt (e) of the RAW INPUT at the full track order
+//                with every d_n = 1, in dB (0 dB = one full-scale plane
+//                wave). Never the detector feed: the sidechain filters,
+//                Omni (W) and detector_order do not reach it (0.4.1; until
+//                0.4.0 it was the peak of the detector feed).
+//   levelOutDb   peak of sqrt (e) of the output at the full track order, dB
 //   compGrDb / limGrDb       largest reduction in dB, positive
+//   envDb        the level the gain computer read at the LAST sample
+//                processed since resetMeters() (the envelope, after the
+//                detector floor): a last value, not a maximum.
+//                kMeterFloorDb when nothing was processed since the reset,
+//                or the compressor did not run (delay-only path).
 struct Meters
 {
     float levelInDb  = kMeterFloorDb;
     float levelOutDb = kMeterFloorDb;
     float compGrDb   = 0.0f;
     float limGrDb    = 0.0f;
+    float envDb      = kMeterFloorDb;
 };
 
 } // namespace AmbiComp

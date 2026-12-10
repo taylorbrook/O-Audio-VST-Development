@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-10** by [parameter-spec.md](parameter-spec.md) (generated at mockup v1 finalisation from `kParams`); this draft is kept for history only.
+
 # O-AmbiComp — Parameter Specification (DRAFT)
 
 ---

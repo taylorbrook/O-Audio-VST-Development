@@ -123,16 +123,41 @@ public:
     double getCurrentSampleRate() const noexcept   { return currentSampleRate.load (std::memory_order_relaxed); }
 
     // ------------------------------------------------------------------------
-    // Meters, written once per host block on the audio thread (Stage 3 reads
-    // them from a message-thread timer).
-    //   level in / out   block peak of sqrt (e) at the full track order, dB
-    //                    (0 dB = one full-scale plane wave), floor -120 dB
+    // Meters of the LAST host block, written once per block on the audio
+    // thread. The render harness reads these; the editor does not (a 30 Hz
+    // timer would miss most blocks), it uses readAndResetUiMeters() below.
+    //   level in         block peak of sqrt (e) of the RAW input at the full
+    //                    track order, every d_n = 1, dB (0 dB = one full-scale
+    //                    plane wave), floor -120 dB. Not the detector feed:
+    //                    the sidechain filters, Omni (W) and detector_order do
+    //                    not reach it (0.4.1; AmbiCompEngine.cpp, meter pass)
+    //   level out        block peak of sqrt (e) of the output, full order, dB
     //   compressor GR    block maximum, dB, positive
-    //   limiter GR       block maximum, dB, positive (0 until Phase 2.3)
+    //   limiter GR       block maximum, dB, positive
     float getMeterLevelInDb() const noexcept       { return meterLevelInDb.load (std::memory_order_relaxed); }
     float getMeterLevelOutDb() const noexcept      { return meterLevelOutDb.load (std::memory_order_relaxed); }
     float getMeterCompGrDb() const noexcept        { return meterCompGrDb.load (std::memory_order_relaxed); }
     float getMeterLimGrDb() const noexcept         { return meterLimGrDb.load (std::memory_order_relaxed); }
+
+    // Meters for the editor (Stage 3 plan decision P10). The four maxima run
+    // over every host block since the last read, so an event shorter than a
+    // timer period is not lost; envDb is the envelope level at the end of the
+    // last block (a last value: the live dot shows where the compressor is).
+    // Idle values: levels and envDb kMeterFloorDb, both reductions 0.
+    struct UiMeters
+    {
+        float levelInDb  = AmbiComp::kMeterFloorDb;
+        float levelOutDb = AmbiComp::kMeterFloorDb;
+        float compGrDb   = 0.0f;
+        float limGrDb    = 0.0f;
+        float envDb      = AmbiComp::kMeterFloorDb;
+    };
+
+    // MESSAGE THREAD ONLY, one reader. Returns the four maxima and exchanges
+    // them to their idle values; envDb is read and left standing. Lock-free;
+    // the audio thread writes the maxima with a compare-exchange loop, so a
+    // block that lands during the exchange is kept for the next read.
+    UiMeters readAndResetUiMeters() noexcept;
 
     // Ping capture (host checks 3-5): for each of the first min (Q, 16)
     // channels, the running sample index of the first INPUT sample with
@@ -193,6 +218,13 @@ private:
     std::atomic<float> meterLevelOutDb { AmbiComp::kMeterFloorDb };
     std::atomic<float> meterCompGrDb   { 0.0f };
     std::atomic<float> meterLimGrDb    { 0.0f };
+
+    // Read-and-reset set for the editor: running maxima and the envelope.
+    std::atomic<float> uiMaxLevelInDb  { AmbiComp::kMeterFloorDb };
+    std::atomic<float> uiMaxLevelOutDb { AmbiComp::kMeterFloorDb };
+    std::atomic<float> uiMaxCompGrDb   { 0.0f };
+    std::atomic<float> uiMaxLimGrDb    { 0.0f };
+    std::atomic<float> uiEnvDb         { AmbiComp::kMeterFloorDb };
 
     std::array<std::atomic<juce::int64>, kMaxPingChannels> pingArrival;
     juce::int64 pingClock = 0;    // audio thread only

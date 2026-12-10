@@ -42,6 +42,10 @@
       onsetTimeMs                 the dB-domain branching envelope stepped
                                   from silence, with a chosen floor
       lmaxFor                     "Sample Rate Handling": max (ceil (5 ms fs), D + 8)
+      envelopeTraceDb             the envelope the gain computer reads, per
+                                  sample, peak or RMS (Stage 3, M-ENV)
+      scHighpassRun               the sidechain high-pass in the time domain,
+                                  one channel (Stage 3, M-LEVEL)
 
     Phase 2.3 (limiter):
       kaiserSinc                  "True-peak detector": the windowed-sinc
@@ -204,6 +208,70 @@ inline double onsetTimeMs (double thresholdDb, double ratio, double kneeDb, doub
     }
 
     return -1.0;
+}
+
+// The envelope the gain computer reads, sample by sample, for a sequence of
+// field energies e[i] ("Field-energy detector" and "Level, ballistics"):
+//   peak   L = 10 log10 (e)
+//   RMS    ebar += (e - ebar) (1 - exp (-1 / (0.010 fs))), from 0;  L = 10 log10 (ebar)
+//   L = max (L, floor),  floor = min (-60, T - k/2)
+//   env += (L - env) a,  a = 1 - exp (-1 / (tau fs)),  tau = attack while
+//   L > env, release otherwise; env starts on the floor.
+// Returns env after every sample (the Stage 3 envelope meter is env after the
+// last sample of a block).
+inline std::vector<double> envelopeTraceDb (const std::vector<double>& energy, bool rms, double thresholdDb,
+                                            double kneeDb, double attackMs, double releaseMs, double sampleRate)
+{
+    const double aAtt  = 1.0 - std::exp (-1.0 / (attackMs * 1.0e-3 * sampleRate));
+    const double aRel  = 1.0 - std::exp (-1.0 / (releaseMs * 1.0e-3 * sampleRate));
+    const double aRms  = 1.0 - std::exp (-1.0 / (0.010 * sampleRate));
+    const double floorDb = std::min (-60.0, thresholdDb - kneeDb / 2.0);
+
+    std::vector<double> trace (energy.size());
+    double env = floorDb, mean = 0.0;
+
+    for (std::size_t i = 0; i < energy.size(); ++i)
+    {
+        mean += (energy[i] - mean) * aRms;
+
+        const double power = rms ? mean : energy[i];
+        const double level = power > 0.0 ? std::max (10.0 * std::log10 (power), floorDb) : floorDb;
+
+        env += (level - env) * (level > env ? aAtt : aRel);
+        trace[i] = env;
+    }
+
+    return trace;
+}
+
+// "Sidechain Filter Bank", in the time domain: the high-pass output of the
+// 12 dB/oct Butterworth TPT state-variable filter (g = tan (pi fc / fs),
+// damping sqrt 2, corner clamped to 0.45 fs), one channel, from rest.
+// scHighpassDb above is its steady-state magnitude; this also carries the
+// onset transient, which a peak reading of a filtered tone includes.
+inline std::vector<double> scHighpassRun (const std::vector<float>& x, double fc, double sampleRate)
+{
+    const double pi = 3.14159265358979323846;
+    const double g  = std::tan (pi * std::min (fc, 0.45 * sampleRate) / sampleRate);
+    const double r  = std::sqrt (2.0);
+    const double h  = 1.0 / (1.0 + r * g + g * g);
+
+    std::vector<double> y (x.size());
+    double s1 = 0.0, s2 = 0.0;
+
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        const double hp = h * (static_cast<double> (x[i]) - s1 * (g + r) - s2);
+        const double bp = hp * g + s1;
+        const double lp = bp * g + s2;
+
+        s1 = hp * g + bp;
+        s2 = bp * g + lp;
+
+        y[i] = hp;
+    }
+
+    return y;
 }
 
 // Lmax = max (ceil (0.005 fs), D + 8), D = 12. fs * 5 / 1000 is exact at the

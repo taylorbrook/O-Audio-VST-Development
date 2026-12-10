@@ -12,7 +12,7 @@ next_stage: 3
 ready_for_implementation: true
 contract_checksums:
   brief: sha256:3934ae5557bd79b7a66e8e73081c517b6e505584a66210dc3dfa2ec08e1e5f48
-  parameter_spec: sha256:b20782cd8f6705b03e48c533f245048f58dc41b54b56774e17f21ee00f16da89
+  parameter_spec: sha256:1fc357f5ad0ecbc66dba3eda739fb780e78cf7c622d9e11bc5e54e0cfba9ac75
   requirements: sha256:9e19e709c73f6e0233cf9c8405fb6791e74e40efb5e08311ed5d1f2d448547bf
   architecture: sha256:af999843043bad094b6c3ac06e66443e729296807fb440224101798240e02a4d
   roadmap: sha256:612188a03571a0718781308e4bcabfd6fea99ede065180c303686575ebab782e

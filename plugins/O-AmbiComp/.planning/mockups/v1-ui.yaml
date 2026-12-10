@@ -1,0 +1,510 @@
+# v1 UI Design Specification
+# Plugin: O-AmbiComp (ambisonic compressor + true-peak limiter, AmbiX orders 1-7)
+# Generated: 2026-12-10
+# Brief: stages/3-gui/CONTEXT.md (Approach Decisions), RESEARCH.md sections 3, 4, 9, PLAN.md T1 / P5 / P15
+# Visual sibling: O-Comp (LED columns, 52 px knob boxes, toggles, selects, preset bar, gear popover, two canvases)
+#
+# All coordinates are window pixels, origin top-left. `controls` holds the 19
+# parameters and nothing else; meters, canvases and header furniture are listed
+# under `displays` and `chrome`.
+
+window:
+  width: 900
+  height: 560
+  resizable: false
+
+aesthetic: ouaricon-naturalist-001
+
+layout:
+  type: custom
+  header: { x: 0, y: 0, width: 900, height: 43, rule_y: 43 }
+  body: { x: 16, y: 50, width: 868, height: 494 }
+  edge_margin: 16
+  sections:
+    # Signal chain, left to right. 10 px gutters.
+    - id: compressor
+      caption: "Compressor"
+      rect: { x: 66, y: 50, width: 332, height: 240 }
+      grid: { columns: 4, column_width: 66, column_x: [78, 144, 210, 276], row_y: [82, 184] }
+      controls: [threshold, ratio, attack_time, release_time, knee, output_gain, auto_gain, mix]
+      meter: comp_gr
+    - id: detector
+      caption: "Detector / Sidechain"
+      rect: { x: 408, y: 50, width: 212, height: 240 }
+      # Row 1 (selects) spans x 421...607. Row 2 at finalisation: dial pitch 66 px (was 62), so
+      # neighbouring dot scales clear by 8.6 px; caption columns 62 px wide at the x below.
+      grid: { columns: 3, column_width: 62, column_x: [418, 484, 549], row_y: [82, 184], dial_centres_x: [449, 515], dial_pitch: 66 }
+      controls: [detector_source, detector_mode, detector_order, sc_hpf, sc_lpf, sc_listen]
+    - id: limiter
+      caption: "Limiter"
+      rect: { x: 630, y: 50, width: 204, height: 240 }
+      grid: { columns: 2, column_width: 68, column_x: [642, 710], row_y: [82, 184] }
+      controls: [limiter_enabled, ceiling, limiter_release, lookahead]
+      meter: lim_gr
+      dimmed_when: "limiter_enabled == false (graphics at 0.4 opacity, text ink kept, controls stay editable)"
+  centre_band:
+    rect: { x: 66, y: 302, width: 768, height: 242 }
+    controls: [transfer_curve, history]
+  width_split: "Compressor 332 | Detector 212 | Limiter 204 (10 px gutters; 768 px between the In and Out meter blocks)"
+  placement_notes:
+    - "output_gain (Makeup), auto_gain (Auto Makeup) and mix sit in the Compressor section, second row: Knee | Makeup | Auto Makeup | Mix. No output strip."
+    - "Knob caption line and readout line are shared by every control in a row; a toggle is centred on the knob centre line and carries its caption on the same caption line."
+
+controls:
+  # ── Compressor ────────────────────────────────────────────────────────────
+  - id: threshold
+    type: knob
+    relay: slider
+    position: { x: 85, y: 82 }
+    size: { width: 52, height: 52 }
+    range: [-60.0, 0.0]
+    step: 0.1
+    skew: 1.0
+    default: -18.0
+    unit: "dB"
+    decimals: 1
+    label: "Threshold"
+    label_position: { x: 78, y: 136 }
+    value_position: { x: 78, y: 150 }
+    section: compressor
+
+  - id: ratio
+    type: knob
+    relay: slider
+    position: { x: 151, y: 82 }
+    size: { width: 52, height: 52 }
+    range: [1.0, 20.0]
+    step: 0.1
+    skew: 1.0
+    default: 3.0
+    unit: ":1"
+    decimals: 1
+    label: "Ratio"
+    label_position: { x: 144, y: 136 }
+    value_position: { x: 144, y: 150 }
+    section: compressor
+
+  - id: attack_time
+    type: knob
+    relay: slider
+    position: { x: 217, y: 82 }
+    size: { width: 52, height: 52 }
+    range: [0.1, 100.0]
+    step: 0.1
+    skew: 1.0
+    default: 10.0
+    unit: "ms"
+    decimals: 1
+    label: "Attack"
+    label_position: { x: 210, y: 136 }
+    value_position: { x: 210, y: 150 }
+    section: compressor
+
+  - id: release_time
+    type: knob
+    relay: slider
+    position: { x: 283, y: 82 }
+    size: { width: 52, height: 52 }
+    range: [10.0, 1000.0]
+    step: 1.0
+    skew: 1.0
+    default: 120.0
+    unit: "ms"
+    decimals: 0
+    label: "Release"
+    label_position: { x: 276, y: 136 }
+    value_position: { x: 276, y: 150 }
+    section: compressor
+
+  - id: knee
+    type: knob
+    relay: slider
+    position: { x: 85, y: 184 }
+    size: { width: 52, height: 52 }
+    range: [0.0, 20.0]
+    step: 0.1
+    skew: 1.0
+    default: 6.0
+    unit: "dB"
+    decimals: 1
+    label: "Knee"
+    label_position: { x: 78, y: 238 }
+    value_position: { x: 78, y: 252 }
+    section: compressor
+
+  - id: output_gain
+    type: knob
+    relay: slider
+    position: { x: 151, y: 184 }
+    size: { width: 52, height: 52 }
+    range: [-12.0, 24.0]
+    step: 0.1
+    skew: 1.0
+    default: 0.0
+    unit: "dB"
+    decimals: 1
+    signed: true
+    label: "Makeup"
+    label_position: { x: 144, y: 238 }
+    value_position: { x: 144, y: 252 }
+    section: compressor
+
+  - id: auto_gain
+    type: toggle
+    relay: toggle
+    position: { x: 215, y: 198 }
+    size: { width: 56, height: 24 }
+    default: false
+    faces: ["OFF", "ON"]
+    label: "Auto Makeup"
+    label_position: { x: 210, y: 238 }
+    label_width: 66          # the column, no overhang: en 65.1 px, fr "Comp. auto" 56.1 px, zh 47.0 px
+    section: compressor
+
+  - id: mix
+    type: knob
+    relay: slider
+    position: { x: 283, y: 184 }
+    size: { width: 52, height: 52 }
+    range: [0.0, 100.0]
+    step: 0.1
+    skew: 1.0
+    default: 100.0
+    unit: "%"
+    decimals: 0
+    label: "Mix"
+    label_position: { x: 276, y: 238 }
+    value_position: { x: 276, y: 252 }
+    section: compressor
+
+  # ── Detector / Sidechain ──────────────────────────────────────────────────
+  - id: detector_source
+    type: combo
+    relay: combo
+    position: { x: 499, y: 82 }
+    size: { width: 108, height: 22 }
+    choices: ["Field energy", "Omni (W)"]
+    default: 0
+    width_pinned: true
+    label: "Source"
+    label_position: { x: 421, y: 82 }
+    section: detector
+
+  - id: detector_mode
+    type: combo
+    relay: combo
+    position: { x: 499, y: 114 }
+    size: { width: 108, height: 22 }
+    choices: ["RMS", "Peak"]
+    default: 0
+    width_pinned: true
+    label: "Mode"
+    label_position: { x: 421, y: 114 }
+    section: detector
+
+  - id: detector_order
+    type: combo
+    relay: combo
+    position: { x: 499, y: 146 }
+    size: { width: 108, height: 22 }
+    choices: ["Auto", "1", "2", "3", "4", "5", "6", "7"]
+    default: 0
+    width_pinned: true
+    label: "Order"
+    label_position: { x: 421, y: 146 }
+    section: detector
+
+  - id: sc_hpf
+    type: knob
+    relay: slider
+    position: { x: 423, y: 184 }
+    size: { width: 52, height: 52 }
+    range: [0.0, 2000.0]
+    step: 0.1
+    skew: 0.3
+    default: 0.0
+    unit: "Hz"
+    decimals: 0
+    off_readout: "two child spans (number span + Off span); Off when value < 0.05"
+    label: "SC HPF"
+    label_position: { x: 418, y: 238 }
+    value_position: { x: 418, y: 252 }
+    section: detector
+
+  - id: sc_lpf
+    type: knob
+    relay: slider
+    position: { x: 489, y: 184 }
+    size: { width: 52, height: 52 }
+    range: [0.0, 20000.0]
+    step: 0.1
+    skew: 0.3
+    default: 0.0
+    unit: "Hz"
+    decimals: 0
+    off_readout: "two child spans (number span + Off span); Off when value < 0.05 or >= 20000"
+    label: "SC LPF"
+    label_position: { x: 484, y: 238 }
+    value_position: { x: 484, y: 252 }
+    section: detector
+
+  - id: sc_listen
+    type: toggle
+    relay: toggle
+    position: { x: 552, y: 198 }
+    size: { width: 56, height: 24 }
+    default: false
+    faces: ["OFF", "ON"]
+    lit_state: "ochre fill with glow while on"
+    label: "SC Listen"
+    label_position: { x: 549, y: 238 }
+    section: detector
+
+  # ── Limiter ───────────────────────────────────────────────────────────────
+  - id: limiter_enabled
+    type: toggle
+    relay: toggle
+    position: { x: 648, y: 96 }
+    size: { width: 56, height: 24 }
+    default: true
+    faces: ["OFF", "ON"]
+    label: "Active"
+    label_position: { x: 642, y: 136 }
+    section: limiter
+
+  - id: ceiling
+    type: knob
+    relay: slider
+    position: { x: 718, y: 82 }
+    size: { width: 52, height: 52 }
+    range: [-24.0, 0.0]
+    step: 0.1
+    skew: 1.0
+    default: -1.0
+    unit: "dB"
+    decimals: 1
+    label: "Ceiling"
+    label_position: { x: 710, y: 136 }
+    value_position: { x: 710, y: 150 }
+    section: limiter
+
+  - id: limiter_release
+    type: knob
+    relay: slider
+    position: { x: 650, y: 184 }
+    size: { width: 52, height: 52 }
+    range: [10.0, 1000.0]
+    step: 1.0
+    skew: 1.0
+    default: 100.0
+    unit: "ms"
+    decimals: 0
+    label: "Release"
+    label_position: { x: 642, y: 238 }
+    value_position: { x: 642, y: 252 }
+    section: limiter
+
+  - id: lookahead
+    type: knob
+    relay: slider
+    position: { x: 718, y: 184 }
+    size: { width: 52, height: 52 }
+    range: [1.5, 5.0]
+    step: 0.1
+    skew: 1.0
+    default: 3.0
+    unit: "ms"
+    decimals: 1
+    label: "Lookahead"
+    label_position: { x: 710, y: 238 }
+    value_position: { x: 710, y: 252 }
+    section: limiter
+
+  # ── Header ────────────────────────────────────────────────────────────────
+  - id: bypass
+    type: toggle
+    relay: toggle
+    position: { x: 792, y: 15 }
+    size: { width: 60, height: 22 }
+    default: false
+    faces: ["Bypass", "Bypass"]
+    faces_fr_zh: ["Contour.", "旁通"]   # the suite's reviewed face (O-MultiBandCompressor); O-Comp has no bypass toggle
+    lit_state: "ochre fill with glow while on"
+    label: "Bypass"
+    section: header
+
+displays:
+  - id: level_in
+    type: led-meter
+    label: "In"
+    source: "level in, full order (F1 option A)"
+    range_db: [-60.0, 6.0]
+    direction: bottom-up
+    segments: 33            # 2 dB each
+    segment: { height: 12, gap: 2 }
+    column: { x: 16, y: 64, width: 18, height: 466 }
+    ruler: { x: 36, y: 64, width: 22, side: right, marks: [6, 0, -12, -24, -36, -48, -60] }
+    label_position: { x: 16, y: 50 }
+    readout: { x: 16, y: 533, width: 42, class: meter-readout, unclamped: true }
+    led_tiers: "moss below -18 dB, sage to -6 dB, amber to 0 dB, madder above 0 dB"
+
+  - id: level_out
+    type: led-meter
+    label: "Out"
+    source: "level out, full order"
+    range_db: [-60.0, 6.0]
+    direction: bottom-up
+    segments: 33
+    segment: { height: 12, gap: 2 }
+    column: { x: 866, y: 64, width: 18, height: 466 }
+    ruler: { x: 842, y: 64, width: 22, side: left, marks: [6, 0, -12, -24, -36, -48, -60] }
+    label_position: { x: 842, y: 50 }
+    readout: { x: 842, y: 533, width: 42, class: meter-readout, unclamped: true }
+    ceiling_marker: { follows: ceiling, ink: madder, dimmed_when: "limiter_enabled == false" }
+
+  - id: comp_gr
+    type: led-meter
+    label: "GR"
+    source: "compressor gain reduction"
+    range_db: [0.0, 24.0]
+    direction: top-down
+    segments: 24            # 1 dB each
+    segment: { height: 5, gap: 2 }
+    column: { x: 370, y: 88, width: 16, height: 172 }
+    ruler: { x: 346, y: 88, width: 22, side: left, marks: [0, 6, 12, 18, 24] }
+    label_position: { x: 338, y: 74 }
+    readout: { x: 338, y: 263, width: 48, class: meter-readout, unclamped: true }
+    led_ink: ochre
+
+  - id: lim_gr
+    type: led-meter
+    label: "GR"
+    source: "limiter gain reduction"
+    range_db: [0.0, 12.0]
+    direction: top-down
+    segments: 24            # 0.5 dB each
+    segment: { height: 5, gap: 2 }
+    column: { x: 806, y: 88, width: 16, height: 172 }
+    ruler: { x: 782, y: 88, width: 22, side: left, marks: [0, 3, 6, 9, 12] }
+    label_position: { x: 774, y: 74 }
+    readout: { x: 774, y: 263, width: 48, class: meter-readout, unclamped: true }
+    led_ink: madder
+    idle_when: "limiter_enabled == false"
+
+  - id: transfer_curve
+    type: canvas
+    label: "Transfer Curve"
+    rect: { x: 66, y: 302, width: 242, height: 242 }
+    axes_db: [-60.0, 6.0]
+    layers: [grid + unity diagonal + ceiling guide + curve, live dot on a second canvas]
+    curve: "y(x) = x + 20 log10((1 - mix) + mix * 10^((M - GR(x)) / 20)); M = output_gain + (auto_gain ? -T * s * 0.5 : 0)"
+    dot: "(envelope level, y(envelope level))"
+    ceiling_guide: "dashed madder line at the ceiling value; a guide, not a clamp"
+    background_image: shell.png
+
+  - id: history
+    type: canvas
+    label: "History"
+    rect: { x: 318, y: 302, width: 516, height: 242 }
+    span_seconds: 10
+    points: 300             # 30 Hz
+    lanes:
+      - { id: level, range_db: [-60.0, 6.0], trace: envelope level, guide: threshold }
+      - { id: reduction, range_db: [0.0, 24.0], traces: [compressor GR, limiter GR], direction: top-down }
+    inks:
+      envelope: { name: "leaf green", line: "#4E6839", fill: "rgba(107, 142, 78, 0.18)" }
+      compressor_gr: { name: "ochre", line: "#A56A1C", fill: "rgba(185, 122, 43, 0.50)" }
+      limiter_gr: { name: "madder", line: "#8C3B2E", fill: "rgba(140, 59, 46, 0.80)" }
+    legend: "DOM legend, top right of the panel (three swatches)"
+
+chrome:
+  - id: title
+    text: "Ouaricon AmbiComp"
+    position: { x: 16, y: 16 }
+  - id: status_line
+    text: "Order 3 · 16 ch"
+    forms:
+      plain: "Order {n} · {q} ch"                       # status.plain
+      clamped: "Order {n} · {q} ch · detector {d}"      # status.clamped: only when detector_order > track order ({d} = track order), or Omni (W) ({d} = W)
+      not_ambisonic: "Not ambisonic · {q} ch"           # status.notAmbisonic: order < 1
+    rect: { x: 208, y: 18, width: 164, height: 16 }
+    width_pinned: true
+    budget: "151 px content box. Measured widest forms: fr clamped 130.4 px, fr Omni 'détecteur W' 137.4 px, fr not ambisonic 118.9 px"
+    class: status-line
+  - id: preset_bar
+    rect: { x: 532, y: 15, width: 250, height: 22 }
+    parts: [prev, name, next, load, save]
+  - id: gear
+    rect: { x: 862, y: 15, width: 22, height: 22 }
+    popover: { width: 176, opens: down, aligned: right, rows: [language select (en / fr / zh-Hans), hover-help switch] }
+
+styling:
+  colors:
+    ink: "#3C2F2F"
+    ink_soft: "#5C4033"
+    paper: "#F5E6D3"
+    paper_ground: "#E7CFB0"
+    cream: "#FFF8DC"
+    walnut: "#8B7355"
+    moss: "#8BA870"
+    sage: "#6B8E4E"
+    leaf_fill: "#4E6839"
+    amber: "#C9A27B"
+    vine: "#5a7a6a"
+    ochre: "#B97A2B"         # compressor GR ink
+    ochre_fill: "#8A5A1F"    # lit toggles (SC Listen, Bypass) under paper text
+    ochre_led: "#E3A84F"
+    madder: "#8C3B2E"        # limiter ink: GR, ceiling guide, ceiling marker
+    madder_led: "#C9553F"
+  fonts:
+    primary: "'EB Garamond', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif"
+    sizes: { title: 16, caption: 11, section_caption: 11, readout: 9, ruler: 9, status_line: 12 }
+  images:
+    background: "paper-bg.jpg"
+    overlay: "shell.png"
+  knob:
+    render: "fluted dial (modules/ui/fluted-dial 1.0.0), the one and only knob render"
+    hit_box: 52                 # .knob-visual, the drag area; unchanged
+    dial: 46                    # .knob-visual > .fluted-dial, inset 3 px (placement B, as O-Comp 1.11.5)
+    scale: { tool: "dial-scale.js --size 46 --r 27.5", dots: 7, big: 2, small: 1.2, extent_from_centre: 28.7 }
+    markup: "div.knob-visual > div.fluted-dial > svg.fluted-dial-scale + div.fluted-dial-cap + div.fluted-dial-pointer > div.fluted-dial-index"
+    stylesheet: "css/fluted-dial.css, linked from the module (not copied into the page), before the page's own style"
+    rotation: "--fd-rot on .knob-visual = -135deg + 270deg * normalised; only the index turns"
+    tokens: { "--fd-flute-a": "var(--tan-hi)", "--fd-rim": "var(--walnut)", "--fd-ink": "var(--ink)" }
+    clearances_px:              # measured on v1-ui.html, dot edge to nearest neighbour
+      dots_to_dots: { compressor: 8.6, detector: 8.6, limiter: 10.6 }
+      dots_to_toggle: { sc_lpf_sc_listen: 8.3, makeup_auto_makeup: 9.3, auto_makeup_mix: 9.3, active_ceiling: 11.3 }
+      dots_to_gr_ruler: { mix: 8.3, ceiling: 9.3 }
+      detector_section_edges: { left_to_sc_hpf_dots: 12.3, sc_listen_toggle_to_right: 12.0 }
+    removed: "SVG vine arc render, key D, ?dial= switch"
+
+notes: |
+  v1.
+  - 19 controls: 12 knobs, 4 toggles, 3 selects. Knobs are typed `knob` here (WebSliderRelay, see `relay`).
+  - Selects are 108 px wide, pinned; the caption sits left of the select on the same line.
+  - Header status line (v1-ui.html): the detector order is shown only when it is clamped by the
+    track order, or as "detector W" under Omni (W); see chrome.status_line.forms. Same box.
+    (v1-ui-test.html still shows it always.)
+  - The live dot and the "In" column assume F1 option A (envelope level and full-order level in).
+  - Test HTML only: fake signal, keys 1-7 set the mock track order, key D switches the knob render.
+  - Test HTML only: URL hooks for stills and the width probe
+    (?lang= &lim=0 &listen=1 &bypass=1 &auto=1 &dial=fluted &order= &detorder= &source=1 &hpf= &lpf= &pop=1 &notrans=1 &probe=1).
+  - Width probe (en / fr / zh-Hans, order 7): no pinned text box overflows; widest select face 69 px in an 83 px content box.
+  - Test page only: neighbouring dot scales in the Detector row (62 px pitch) cleared each other by 4.6 px.
+    v1-ui.html widens that row's dial pitch to 66 px (sc_hpf 3 px left, sc_lpf 1 px right, the SC Listen
+    toggle 2 px right of its old left edge and 56 px wide): 8.6 px dot to dot, 8.3 px dots to toggle,
+    12 px to both section edges. Nothing leaves the section; the three selects above do not move.
+  - Applied at finalisation (v1-ui.html; the coordinates above are the final ones): fluted dial only;
+    section toggles 56 x 24; Auto Makeup caption inside its 66 px column (fr "Comp. auto"); Bypass
+    fr "Contour." / zh "旁通"; test scaffolding removed (fake signal, parameter monitor, hint bar,
+    keys 1-7 and D, URL hooks).
+
+# Finalization (user approval 2026-12-10, /plugin-execute O-AmbiComp 3-gui, T1)
+finalized: true
+finalized_at: "2026-12-10"
+finalized_by: user
+approval_notes: |
+  - Knob render: FLUTED dial (modules/ui/fluted-dial), not the vine arc. The vine arc is dropped.
+  - Header line: detector order shown only when clamped (plan rule); box budget unchanged.
+  - Provisional fr / zh faces accepted as a start; Bypass takes O-Comp's reviewed face.
+  - At finalisation: section toggles 56 px wide (O-Comp), "Auto Makeup" caption kept inside its column.

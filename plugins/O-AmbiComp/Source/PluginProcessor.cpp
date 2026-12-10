@@ -48,6 +48,23 @@ namespace
 
     static_assert (kParamIndexCount == static_cast<size_t> (AmbiComp::kNumParams),
                    "ParamIndex must list the 19 rows of AmbiComp::kParams in order");
+
+    // Running maximum for the read-and-reset meters (audio thread, the only
+    // writer). A plain load / compare / store could overwrite the reader's
+    // exchange with a stale maximum; the compare-exchange retries against
+    // what the reader left. It retries only when the reader's exchange (or a
+    // spurious failure) falls between the load and the store, so it ends
+    // after a step or two; a NaN never stores.
+    void storeMaximum (std::atomic<float>& meter, float value) noexcept
+    {
+        float seen = meter.load (std::memory_order_relaxed);
+
+        while (value > seen)
+        {
+            if (meter.compare_exchange_weak (seen, value, std::memory_order_relaxed))
+                break;
+        }
+    }
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout AmbiCompProcessor::createParameterLayout()
@@ -143,6 +160,12 @@ void AmbiCompProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     meterLevelOutDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
     meterCompGrDb.store (0.0f, std::memory_order_relaxed);
     meterLimGrDb.store (0.0f, std::memory_order_relaxed);
+
+    uiMaxLevelInDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
+    uiMaxLevelOutDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
+    uiMaxCompGrDb.store (0.0f, std::memory_order_relaxed);
+    uiMaxLimGrDb.store (0.0f, std::memory_order_relaxed);
+    uiEnvDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
 
     pingClock = 0;
     resetPing();
@@ -274,6 +297,27 @@ void AmbiCompProcessor::runEngine (juce::AudioBuffer<float>& buffer, bool forceB
     meterLevelOutDb.store (meters.levelOutDb, std::memory_order_relaxed);
     meterCompGrDb.store (meters.compGrDb, std::memory_order_relaxed);
     meterLimGrDb.store (meters.limGrDb, std::memory_order_relaxed);
+
+    // The editor's set: maxima over every block since its last read, and the
+    // envelope of this block's last sample.
+    storeMaximum (uiMaxLevelInDb, meters.levelInDb);
+    storeMaximum (uiMaxLevelOutDb, meters.levelOutDb);
+    storeMaximum (uiMaxCompGrDb, meters.compGrDb);
+    storeMaximum (uiMaxLimGrDb, meters.limGrDb);
+    uiEnvDb.store (meters.envDb, std::memory_order_relaxed);
+}
+
+AmbiCompProcessor::UiMeters AmbiCompProcessor::readAndResetUiMeters() noexcept
+{
+    UiMeters m;
+
+    m.levelInDb  = uiMaxLevelInDb.exchange (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
+    m.levelOutDb = uiMaxLevelOutDb.exchange (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
+    m.compGrDb   = uiMaxCompGrDb.exchange (0.0f, std::memory_order_relaxed);
+    m.limGrDb    = uiMaxLimGrDb.exchange (0.0f, std::memory_order_relaxed);
+    m.envDb      = uiEnvDb.load (std::memory_order_relaxed);
+
+    return m;
 }
 
 void AmbiCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)

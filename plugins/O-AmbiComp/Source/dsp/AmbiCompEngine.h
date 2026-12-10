@@ -158,6 +158,8 @@ public:
     //      limiter amount, ceiling, and the A/B crossfade)
     //   8  sidechain corner clamp removed
     //   9  lookahead change: the idle chain is warmed up for 1 sample, not Lmax
+    //  10  the level-in meter takes the detector feed (the 0.4.0 behaviour):
+    //      no separate meter pass. The audio is untouched
     // 2 and 4 are no-ops when the bus is too narrow. Set BEFORE prepare().
     void setTestFault (int fault) noexcept              { testFault = fault; }
 
@@ -241,6 +243,7 @@ private:
     float peakEnergyOut = 0.0f;
     float maxCompGrDb   = 0.0f;
     float minLimFactor  = 1.0f;         // smallest 1 + a (g_l - 1)
+    float meterEnvDb    = kMeterFloorDb;    // envelope at the end of the last chunk (a last value)
 
    #if OAMBICOMP_TEST_FAULTS
     int                 testFault  = 0;

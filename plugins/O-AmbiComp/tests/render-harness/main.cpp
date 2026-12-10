@@ -52,10 +52,14 @@
         recovery), G-SKEW / L1, G-BLK, G-CLICK, G-RT, M-METER with the limiter;
         G-CPU, which runs ONLY under --cpu
 
+      Stage 3, Phase 3.0 (gates_30.h): the meter sources of the UI
+        M-LEVEL (level-in meter is the full-order level in every detector
+        setting), M-ENV (envelope meter), M-HOLD (read-and-reset meters)
+
     CLI
         (none)                  every row of every phase except G-CPU
-        --fault N               negative control N (1..9), every phase
-        --phase s1|21|22|23     only that phase's rows (with or without --fault)
+        --fault N               negative control N (1..10), every phase
+        --phase s1|21|22|23|30  only that phase's rows (with or without --fault)
         --cpu                   G-CPU alone: nothing else may share the machine
 
     LIMITER STATE OF THE EARLIER PHASES. The limiter is live from 0.4.0 and
@@ -86,12 +90,13 @@
     constructed and prepared processor or engine) and the parent does every
     comparison. A crash in a render is then one failed row.
 
-    Negative controls:  --fault N, N = 1..9 (harness_common.h -> expectFor)
+    Negative controls:  --fault N, N = 1..10 (harness_common.h -> expectFor)
         1  per-channel compressor          2  swap output channels 1 and 3
         3  N3D scaling at the output       4  one extra sample on channel 5
         5  detector without the (2n + 1) weights
         6  limiter detector = sqrt (e)     7  every ramp of length 0
         8  sidechain corner clamp removed  9  lookahead warm-up of 1 sample
+       10  level-in meter takes the detector feed (the 0.4.0 behaviour)
     A fault is injected only into the renders of the rows listed for it.
     Those rows must FAIL for the stated reason and are then reported
     "control FAILS as required"; rows documented as passing under a fault say
@@ -110,6 +115,7 @@
 #include "gates_21.h"
 #include "gates_22.h"
 #include "gates_23.h"
+#include "gates_30.h"
 
 using namespace oac;
 
@@ -171,8 +177,8 @@ juce::String idOf (juce::AudioProcessorParameter* p)
 // Audio stream, per render: int32 magic, latency, order readout, channels,
 // samples; then channel-major float32 (the Stage 1 record). Tap stream, per
 // render: int32 magic, gain-tap count, limiter-tap count; float32 meters[4];
-// float32 aux[2] (effective sidechain corners); float32 gain tap; float32
-// limiter tap.
+// float32 aux[2] (effective sidechain corners); float32 env (the envelope
+// meter at the end of the render); float32 gain tap; float32 limiter tap.
 
 struct RenderOutput
 {
@@ -181,6 +187,7 @@ struct RenderOutput
     std::vector<float> tap, limTap;
     float meters[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     float aux[2]    = { 0.0f, 0.0f };
+    float env       = 0.0f;
 };
 
 // Events in sample order, and the block boundaries they need.
@@ -305,6 +312,7 @@ int renderProcessorTier (const RenderSpec& s, RenderOutput& ro)
     ro.meters[1] = p->getMeterLevelOutDb();
     ro.meters[2] = p->getMeterCompGrDb();
     ro.meters[3] = p->getMeterLimGrDb();
+    ro.env       = p->readAndResetUiMeters().envDb;     // the last block's; the render is over
     ro.data      = std::move (data);
 
     return 0;
@@ -412,6 +420,7 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
     ro.meters[1] = meters.levelOutDb;
     ro.meters[2] = meters.compGrDb;
     ro.meters[3] = meters.limGrDb;
+    ro.env       = meters.envDb;                        // a last value: the end of the render
     ro.data      = std::move (data);
 
     return 0;
@@ -437,6 +446,7 @@ bool writeRecord (juce::FileOutputStream& audio, juce::FileOutputStream& taps, c
     taps.write (tapHeader, sizeof (tapHeader));
     taps.write (ro.meters, sizeof (ro.meters));
     taps.write (ro.aux, sizeof (ro.aux));
+    taps.write (&ro.env, sizeof (ro.env));
 
     if (! ro.tap.empty())
         taps.write (ro.tap.data(), ro.tap.size() * sizeof (float));
@@ -479,6 +489,7 @@ int childJob (const juce::File& jobFile)
         else if (s.tier == "rt23e")     { runRtEngineChild23 (ro.meters, ro.aux); code = 0; }
         else if (s.tier == "rt23p")     { code = runRtProcessorChild23 (ro.meters, ro.aux); }
         else if (s.tier == "cpu")       { runCpuChild (s.variant, ro.meters, ro.aux); code = 0; }
+        else if (s.tier == "mhold")     { code = runMeterHoldChild (ro.data); }    // M-HOLD: readings as one channel
 
         if (code != 0)
             return code;
@@ -1311,6 +1322,9 @@ const char* faultDescription (int fault)
         case 8:  return "F8 sidechain corner clamp removed. Must fail: G-NAN at 32 kHz with SC LPF 18 kHz "
                         "(effective corner reads 18000 Hz, not 14400 Hz).";
         case 9:  return "F9 lookahead change with a warm-up of 1 sample. Must fail: G-CEIL-LA, at least 6 dB over its gate.";
+        case 10: return "F10 level-in meter takes the detector feed (the 0.4.0 behaviour). Must fail: M-LEVEL with sc_hpf 2 kHz, "
+                        "Omni (W) and detector order 1, at orders 3 and 7 (6 rows; each reads the computed detector-feed level). "
+                        "Passes as documented: the two M-LEVEL default rows.";
         default: break;
     }
 
@@ -1346,12 +1360,12 @@ int main (int argc, char** argv)
         if (args[i] == "--fault" && i + 1 < args.size())
         {
             fault = args[++i].getIntValue();
-            usage = usage || fault < 1 || fault > 9;
+            usage = usage || fault < 1 || fault > 10;
         }
         else if (args[i] == "--phase" && i + 1 < args.size())
         {
             phase = args[++i];
-            usage = usage || ! (phase == "s1" || phase == "21" || phase == "22" || phase == "23");
+            usage = usage || ! (phase == "s1" || phase == "21" || phase == "22" || phase == "23" || phase == "30");
         }
         else if (args[i] == "--cpu")
         {
@@ -1365,7 +1379,7 @@ int main (int argc, char** argv)
 
     if (usage || (cpuOnly && (fault != 0 || phase.isNotEmpty())))
     {
-        std::printf ("usage: O-AmbiComp-render-test [--fault 1..9] [--phase s1|21|22|23]\n"
+        std::printf ("usage: O-AmbiComp-render-test [--fault 1..10] [--phase s1|21|22|23|30]\n"
                      "       O-AmbiComp-render-test --cpu\n");
         return 100;
     }
@@ -1374,6 +1388,7 @@ int main (int argc, char** argv)
     const bool run21 = phase.isEmpty() || phase == "21";
     const bool run22 = phase.isEmpty() || phase == "22";
     const bool run23 = phase.isEmpty() || phase == "23";
+    const bool run30 = phase.isEmpty() || phase == "30";
 
     // Scratch under $TMPDIR, never under the home directory.
     {
@@ -1396,7 +1411,7 @@ int main (int argc, char** argv)
 
     selfExe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
 
-    std::printf ("O-AmbiComp render harness (Stage 2, Phase 2.3) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d, phase=%s\n",
+    std::printf ("O-AmbiComp render harness (Stage 3, Phase 3.0) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d, phase=%s\n",
                  JucePlugin_VersionString, kFs, kPreparedBlock, (unsigned long long) kSeed, fault,
                  cpuOnly ? "G-CPU only" : (phase.isEmpty() ? "all" : phase.toRawUTF8()));
 
@@ -1416,7 +1431,7 @@ int main (int argc, char** argv)
 
     std::printf ("G-CPU is not part of this run: it must not share the machine with other renders. Run it alone with --cpu.\n");
 
-    int stage1Rows = 0, phase21Rows = 0, phase22Rows = 0, phase23Rows = 0;
+    int stage1Rows = 0, phase21Rows = 0, phase22Rows = 0, phase23Rows = 0, phase30Rows = 0;
     bool countsOk = true;
 
     if (runS1)
@@ -1490,10 +1505,23 @@ int main (int argc, char** argv)
         std::printf ("\nPhase 2.3 rows: %d (must be %d)\n", phase23Rows, kPhase23Rows);
     }
 
+    if (run30)
+    {
+        // Stage 3, Phase 3.0 (meters): the limiter state is the setting's.
+        defaultLimiterPin = -1;
+
+        const int before = rowsPrinted;
+        runGates30 (fault);
+
+        phase30Rows = rowsPrinted - before;
+        countsOk    = countsOk && phase30Rows == kPhase30Rows;
+        std::printf ("\nPhase 3.0 rows: %d (must be %d)\n", phase30Rows, kPhase30Rows);
+    }
+
     tmpDir.deleteRecursively();
 
-    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d, Phase 2.2: %d, Phase 2.3: %d)%s\n", rowsPrinted, stage1Rows,
-                 phase21Rows, phase22Rows, phase23Rows, phase.isEmpty() ? "" : "  [one phase only]");
+    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d, Phase 2.2: %d, Phase 2.3: %d, Phase 3.0: %d)%s\n", rowsPrinted,
+                 stage1Rows, phase21Rows, phase22Rows, phase23Rows, phase30Rows, phase.isEmpty() ? "" : "  [one phase only]");
 
     if (! countsOk)
     {

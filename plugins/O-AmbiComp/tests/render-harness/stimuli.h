@@ -54,6 +54,9 @@
                 limiter idle (Phase 2.3 G-NULL)
       burst     diffuse field as s3 at sigma = level for kBurstSamples, then
                 at -30 dB to the end (Phase 2.3 G-NULL recovery)
+      weakw     `sine` with orders 0 and 1 scaled by 0.25: the full-order
+                level and the level through W or a first-order detector
+                differ by about 11 dB (Stage 3 M-LEVEL)
 
     Levels are set by the gates so that P-typical reaches well over 6 dB of
     reduction; every non-neutral row asserts it from the gain tap.
@@ -153,6 +156,9 @@ inline constexpr int kNumDirections = 10;
 // "burst" (Phase 2.3): the loud part, then -30 dB.
 inline constexpr int    kBurstSamples = 12000;
 inline constexpr double kBurstQuiet   = 0.031622776601683794;      // 10^(-30/20)
+
+// "weakw" (Stage 3, M-LEVEL): the gain on orders 0 and 1.
+inline constexpr double kWeakLowOrders = 0.25;
 
 // The click stimulus (RESEARCH section 8): two tones.
 inline constexpr double kToneA = 220.0;
@@ -405,6 +411,23 @@ inline Channels makeAmbiStimulus (const RenderSpec& s)
         for (int i = 0; i < n; ++i)
             addFrame (y, i, s.level * std::sin (2.0 * tk::kTkPi * s.freq * static_cast<double> (i) / s.rate));
     }
+    else if (s.stim == "weakw")
+    {
+        // The "sine" plane wave with its orders 0 and 1 scaled by
+        // kWeakLowOrders (W and the first-order part mostly cancelled, as by
+        // a second source in antiphase that carries no higher orders). Per
+        // sample P_0 = P_1 = (kWeakLowOrders v)^2 and P_n = v^2 for n >= 2,
+        // so Omni (W) and a first-order detector read 12 dB below v while the
+        // full order reads within 1.2 dB of it (orders >= 2 only).
+        auto y = tk::sh (order, stimDirection (s.dir), tk::Norm::SN3D);
+
+        for (int c = 0; c < q; ++c)
+            if (tk::shOrderOfAcn (c) <= 1)
+                y[static_cast<size_t> (c)] *= kWeakLowOrders;
+
+        for (int i = 0; i < n; ++i)
+            addFrame (y, i, s.level * std::sin (2.0 * tk::kTkPi * s.freq * static_cast<double> (i) / s.rate));
+    }
     else if (s.stim == "front")
     {
         const auto y = tk::sh (order, tk::Vec3 { 1.0, 0.0, 0.0 }, tk::Norm::SN3D);
@@ -433,7 +456,7 @@ inline Channels makeAmbiStimulus (const RenderSpec& s)
 inline bool isKnownStimulus (const std::string& stim)
 {
     for (const char* name : { "skew", "noise", "s1", "s2", "s3", "s4", "s5", "front", "stairs", "onset", "silence",
-                              "tones", "sine", "noiseq", "burst" })
+                              "tones", "sine", "noiseq", "burst", "weakw" })
         if (stim == name)
             return true;
 

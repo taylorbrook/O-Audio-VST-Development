@@ -1,0 +1,48 @@
+# O-AmbiComp - WebView UI resources (REFERENCE for Stage 3 T8, mockup v1)
+#
+# A snippet for plugins/O-AmbiComp/CMakeLists.txt, not a standalone file.
+# The plugin target, its JUCE link list (juce_gui_extra included), the
+# NEEDS_WEB_BROWSER / NEEDS_WEBVIEW2 flags and the four compile definitions
+# (JUCE_WEB_BROWSER=1, JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1,
+# JUCE_USE_CURL=0, JUCE_VST3_CAN_REPLACE_VST2=0) are already in that file
+# since Stage 1 and stay as they are.
+#
+# Place this block AFTER the existing preset-manager module line: that call
+# copies preset-manager.js into Source/ui/public/modules/, which this target
+# embeds. ONE binary-data target only; a second one duplicates symbols.
+
+juce_add_binary_data(O-AmbiComp_UIResources
+    HEADER_NAME UIBinaryData.h
+    NAMESPACE UIBinaryData
+    SOURCES
+        Source/ui/public/index.html
+        # The label table: embedded here AND served by a provider branch
+        Source/ui/public/js/i18n.js
+        Source/ui/public/js/juce/index.js
+        Source/ui/public/js/juce/check_native_interop.js
+        Source/ui/public/paper-bg.jpg
+        Source/ui/public/shell.png
+        Source/ui/public/modules/preset-manager.js
+        # Shared EB Garamond face, direct embed from the module
+        ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/css/eb-garamond.css
+        ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
+        ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
+        ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # Shared fluted dial stylesheet, direct embed from the module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
+)
+
+target_link_libraries(O-AmbiComp
+    PRIVATE
+        O-AmbiComp_UIResources
+)
+
+# When the controller is split per plan P12, add to SOURCES above, each with
+# its own provider branch in PluginEditor.cpp:
+#     Source/ui/public/js/app.js
+#     Source/ui/public/js/meters.js
+#     Source/ui/public/js/curve.js
+#
+# Registry: add O-AmbiComp to the used_by lists of eb-garamond and
+# fluted-dial in modules/registry.yaml and to fluted-dial's module.yaml, by
+# hand, own hunk only.

@@ -10,6 +10,9 @@ juce_add_console_app(O-AmbiComp-render-test
 )
 
 target_sources(O-AmbiComp-render-test PRIVATE
+    # One translation unit. The gate headers (harness_common.h, stimuli.h,
+    # ref_models.h, gates_21.h, gates_22.h, gates_23.h, gates_30.h) are
+    # included by main.cpp and need no entry here.
     main.cpp
 
     # Reach into the plugin source tree - share the processor, not a static
@@ -79,7 +82,7 @@ target_compile_definitions(O-AmbiComp-render-test PRIVATE
     JucePlugin_Build_Standalone=1
     OUARICON_RENDER_HARNESS=1
 
-    # Negative controls F1-F5 and the gain tap. Defined for THIS target only:
+    # Negative controls F1-F10 and the gain tap. Defined for THIS target only:
     # the build check asserts that the macro appears on no plugin target.
     OAMBICOMP_TEST_FAULTS=1
 
