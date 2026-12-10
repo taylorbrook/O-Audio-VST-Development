@@ -4,7 +4,7 @@
 version: 1.0.0
 plugin: O-AmbiComp
 created: 2026-12-08
-lastUpdated: 2026-12-08
+lastUpdated: 2026-12-09
 ---
 
 ## Overview
@@ -20,24 +20,24 @@ lastUpdated: 2026-12-08
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
 | FUNC-01 | Insert effect on an AmbiX (ACN/SN3D) stream with identical channel count in and out, orders 1–7 (4/9/16/25/36/49/64 channels) | must | complete | stage-1 |
-| FUNC-02 | Linked compressor: one gain applied to every channel (threshold, ratio, attack, release, knee, makeup, auto makeup) | must | pending | stage-2 |
-| FUNC-03 | True-peak limiter after the compressor with ceiling, release and lookahead | must | pending | stage-2 |
-| FUNC-04 | Sidechain HPF/LPF and sidechain listen | should | pending | stage-2 |
-| FUNC-05 | Detector choice: Field energy (default) or Omni (W); RMS or Peak | should | pending | stage-2 |
-| FUNC-06 | Detector Order ("effective order") limits which orders drive the detector without truncating the audio path | should | pending | stage-2 |
-| FUNC-07 | Latency-aligned dry/wet mix and latency-compensated bypass | should | pending | stage-2 |
+| FUNC-02 | Linked compressor: one gain applied to every channel (threshold, ratio, attack, release, knee, makeup, auto makeup) | must | complete | stage-2 |
+| FUNC-03 | True-peak limiter after the compressor with ceiling, release and lookahead | must | complete | stage-2 |
+| FUNC-04 | Sidechain HPF/LPF and sidechain listen | should | complete | stage-2 |
+| FUNC-05 | Detector choice: Field energy (default) or Omni (W); RMS or Peak | should | complete | stage-2 |
+| FUNC-06 | Detector Order ("effective order") limits which orders drive the detector without truncating the audio path | should | complete | stage-2 |
+| FUNC-07 | Latency-aligned dry/wet mix and latency-compensated bypass | should | complete | stage-2 |
 | FUNC-08 | Factory presets (none set Makeup) | nice | pending | stage-4 |
 
 ### DSP (DSP)
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| DSP-01 | Rotation equivariance: process(rotate(x)) equals rotate(process(x)) | must | pending | stage-2 |
-| DSP-02 | Field-energy detector e = (1/Q)·Σ(2n+1)·x² with correct SN3D per-order weights | must | pending | stage-2 |
-| DSP-03 | Limiter ceiling bounds every unit-gain virtual microphone in every direction | must | pending | stage-2 |
-| DSP-04 | Identical latency, filters, smoothing and oversampling on every channel | must | pending | stage-2 |
-| DSP-05 | Spatial image preserved: direction and spread of sources unchanged by gain reduction | must | pending | stage-2 |
-| DSP-06 | Neutral settings null against the (latency-delayed) input | must | pending | stage-2 |
+| DSP-01 | Rotation equivariance: process(rotate(x)) equals rotate(process(x)) | must | complete | stage-2 |
+| DSP-02 | Field-energy detector e = (1/Q)·Σ(2n+1)·x² with correct SN3D per-order weights | must | complete | stage-2 |
+| DSP-03 | Limiter ceiling bounds every unit-gain virtual microphone in every direction | must | complete | stage-2 |
+| DSP-04 | Identical latency, filters, smoothing and oversampling on every channel | must | complete | stage-2 |
+| DSP-05 | Spatial image preserved: direction and spread of sources unchanged by gain reduction | must | complete | stage-2 |
+| DSP-06 | Neutral settings null against the (latency-delayed) input | must | complete | stage-2 |
 | DSP-07 | Shared module `ambi-core` (weights + detector, rotation matrices orders 1–7, bus-layout helper, rotation test harness) built with the plugin and registered in modules/registry.yaml | must | complete | stage-1 |
 
 ### UI (UI)
@@ -52,8 +52,8 @@ lastUpdated: 2026-12-08
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| PERF-01 | Real-time safe audio processing (no allocations in processBlock) | must | pending | stage-2 |
-| PERF-02 | 64-channel operation at 48 kHz within a small fraction of one core | should | pending | stage-2 |
+| PERF-01 | Real-time safe audio processing (no allocations in processBlock) | must | complete | stage-2 |
+| PERF-02 | 64-channel operation at 48 kHz within a small fraction of one core | should | complete | stage-2 |
 
 ### Compatibility (COMPAT)
 
@@ -67,7 +67,7 @@ lastUpdated: 2026-12-08
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| QUAL-01 | No audio artifacts at normal parameter ranges (clicks, zipper noise, NaN) | must | pending | stage-2 |
+| QUAL-01 | No audio artifacts at normal parameter ranges (clicks, zipper noise, NaN) | must | complete | stage-2 |
 
 ## Acceptance Criteria Details
 
@@ -80,50 +80,50 @@ lastUpdated: 2026-12-08
 ### FUNC-02: Linked compressor
 
 **Acceptance Criteria:**
-- [ ] The gain applied at each sample is bit-identical across all channels
-- [ ] Static curve matches threshold/ratio/knee within 0.1 dB for an encoded plane-wave sine
+- [x] The gain applied at each sample is bit-identical across all channels
+- [x] Static curve matches threshold/ratio/knee within 0.1 dB for an encoded plane-wave sine
 
 ### FUNC-03: True-peak limiter
 
 **Acceptance Criteria:**
-- [ ] With the limiter on, output √e never exceeds the ceiling (within 0.1 dB) on plane-wave, multi-source and diffuse test signals
-- [ ] Reported latency equals the maximum lookahead (5 ms, `ceil(0.005 · fs)` samples), does not change with the lookahead setting, and is identical on every channel
+- [x] With the limiter on, output √e never exceeds the ceiling (within 0.1 dB) on plane-wave, multi-source and diffuse test signals
+- [x] Reported latency equals the maximum lookahead (5 ms, `ceil(0.005 · fs)` samples), does not change with the lookahead setting, and is identical on every channel
 
 ### DSP-01: Rotation equivariance
 
 **Acceptance Criteria:**
-- [ ] ‖T(Rx) − R·T(x)‖ / ‖T(x)‖ below the gate threshold (starting point 1e-5, to be set in Stage 0) for random rotations with a fixed seed, at orders 1, 3, 5 and 7
-- [ ] Test set includes off-axis directions (e.g. 30° azimuth / 20° elevation), not only 0/90/180/270°
-- [ ] Failure checks FAIL the gate: per-channel compressor, channel swap, N3D scaling, one-sample skew on one channel
+- [x] ‖T(Rx) − R·T(x)‖ / ‖T(x)‖ below the gate threshold (starting point 1e-5, to be set in Stage 0) for random rotations with a fixed seed, at orders 1, 3, 5 and 7
+- [x] Test set includes off-axis directions (e.g. 30° azimuth / 20° elevation), not only 0/90/180/270°
+- [x] Failure checks FAIL the gate: per-channel compressor, channel swap, N3D scaling, one-sample skew on one channel
 
 ### DSP-02: Field-energy detector
 
 **Acceptance Criteria:**
-- [ ] A single plane wave of amplitude s from any direction reads e = s² (within float tolerance) at every order
-- [ ] Detector value is unchanged by rotation of the input
+- [x] A single plane wave of amplitude s from any direction reads e = s² (within float tolerance) at every order
+- [x] Detector value is unchanged by rotation of the input
 
 ### DSP-03: Limiter bound
 
 **Acceptance Criteria:**
-- [ ] For a dense set of virtual-microphone directions (≥ 240 points), no unit-gain beam of the output exceeds the ceiling
-- [ ] An antiphase test signal that reads zero on W is still limited
+- [x] For a dense set of virtual-microphone directions (≥ 240 points), no unit-gain beam of the output exceeds the ceiling
+- [x] An antiphase test signal that reads zero on W is still limited
 
 ### DSP-04: Identical processing on every channel
 
 **Acceptance Criteria:**
-- [ ] Impulse on each channel in turn emerges at the same sample index
-- [ ] Sidechain filter coefficients are shared, not per-channel
+- [x] Impulse on each channel in turn emerges at the same sample index
+- [x] Sidechain filter coefficients are shared, not per-channel
 
 ### DSP-05: Spatial image preserved
 
 **Acceptance Criteria:**
-- [ ] Energy-vector direction error below the gate threshold (starting point 1°) under heavy gain reduction
-- [ ] Per-order energy profile of the output equals the input's, scaled by the applied gain
+- [x] Energy-vector direction error below the gate threshold (starting point 1°) under heavy gain reduction
+- [x] Per-order energy profile of the output equals the input's, scaled by the applied gain
 
 ### DSP-06: Neutral null
 
 **Acceptance Criteria:**
-- [ ] Ratio 1:1, limiter off, makeup 0 dB, mix 100 %: output minus delayed input is digital silence
+- [x] Ratio 1:1, limiter off, makeup 0 dB, mix 100 %: output minus delayed input is digital silence
 
 ### DSP-07: ambi-core module
 
@@ -135,7 +135,7 @@ lastUpdated: 2026-12-08
 ### PERF-01: Real-time safety
 
 **Acceptance Criteria:**
-- [ ] Allocation gate reports zero allocations in processBlock at 64 channels
+- [x] Allocation gate reports zero allocations in processBlock at 64 channels
 
 ### COMPAT-01: pluginval
 
@@ -157,8 +157,8 @@ lastUpdated: 2026-12-08
 ### QUAL-01: No artifacts
 
 **Acceptance Criteria:**
-- [ ] Click gate and NaN gate pass per channel under parameter automation
-- [ ] auval passes
+- [x] Click gate and NaN gate pass per channel under parameter automation
+- [x] auval passes
 
 ---
 

@@ -1,19 +1,19 @@
 ---
 plugin: O-AmbiComp
 stage: 2
-phase: execute
-status: stage_2_execute_complete
+phase: verify
+status: stage_2_verify_partial_listening_pending
 last_updated: 2026-12-09
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_verify_2_dsp
-next_stage: 2
+next_action: ui_mockup_then_plugin_discuss_3_gui
+next_stage: 3
 ready_for_implementation: true
 contract_checksums:
   brief: sha256:3934ae5557bd79b7a66e8e73081c517b6e505584a66210dc3dfa2ec08e1e5f48
   parameter_spec: sha256:b20782cd8f6705b03e48c533f245048f58dc41b54b56774e17f21ee00f16da89
-  requirements: sha256:f91778e0d9c3438fd1b0fbb66b454cfc56d5858a6e7e0e120165e80d890eff64
+  requirements: sha256:9e19e709c73f6e0233cf9c8405fb6791e74e40efb5e08311ed5d1f2d448547bf
   architecture: sha256:af999843043bad094b6c3ac06e66443e729296807fb440224101798240e02a4d
   roadmap: sha256:612188a03571a0718781308e4bcabfd6fea99ede065180c303686575ebab782e
 ---
@@ -22,9 +22,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 2 of 4 (DSP) — execute complete, 0.4.0 installed (Stage 1 host checks 2–6 still pending, human)
-Status: Ready for Stage 2 verify
-Progress: [#########...........] 45%
+Stage: 2 of 4 (DSP) — verified (automated), 0.4.0 installed; listening checklist and Stage 1 host checks 2–6 pending (human)
+Status: Ready for Stage 3 (GUI) — UI mockup first
+Progress: [##########..........] 50%
 
 ## Completed So Far
 
@@ -63,13 +63,15 @@ Progress: [#########...........] 45%
 | research | ✓ | 2026-12-08 | |
 | plan | ✓ | 2026-12-09 | |
 | execute | ✓ | 2026-12-09 | |
-| verify | | | |
+| verify | ⚠ partial | 2026-12-09 | listening checklist pending |
 
 ## Next Steps
 
-1. `/plugin-verify O-AmbiComp 2-dsp` — re-measure the 669-row harness and nine controls, **re-take G-CPU with the screen unlocked and the machine idle** (execute read 2.33 % locked, under load), check the thin margins in `stages/2-dsp/SUMMARY.md` §4, run the listening checklist (§7)
-2. **Host checks 2–6 (user, any time before Stage 4):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist, tick list in `VERIFICATION.md`; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.4.0 (VST3 + AU). A failed check 2 or 4 changes `kDefaultOrder` (+ VERSION bump); check 3 with W off channel 0 adds a Quad remap to Stage 2
-3. UI mockup (`/start O-AmbiComp` → option 3) before Stage 3; it produces the final `parameter-spec.md`
+1. **Listening checklist (user, Reaper):** eight items in `stages/2-dsp/VERIFICATION.md` → Human Verification (procedure in `SUMMARY.md` §7). Thinnest margin: SC Listen on → off (κ 1.93 of 2.0). A failure becomes a 0.4.x fix
+2. **Host checks 2–6 (user, any time before Stage 4):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist, tick list in `VERIFICATION.md`; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.4.0 (VST3 + AU). A failed check 2 or 4 changes `kDefaultOrder` (+ VERSION bump); check 3 with W off channel 0 adds a Quad remap (a 0.4.x change)
+3. UI mockup (`/start O-AmbiComp` → option 3), which produces the final `parameter-spec.md`; then `/plugin-discuss O-AmbiComp` for Stage 3
+
+**Stage 2 verify (2026-12-09):** PARTIAL — automated side complete, listening pending. Forced recompile; relinked VST3 / AU byte-identical to the installed 0.4.0 bundles. Harness 669/669; controls F1–F9 fail 112 / 204 / 83 / 132 / 7 / 6 / 50 / 1 / 5 rows, 0 unexpected; every thin margin of SUMMARY §4 reproduces to the digit. **G-CPU re-taken unlocked: 2.458 % of one core** (limiter off 0.533 %) — the figure is the engine, not machine load. G-ROT under F3 / F5 / F6 measured (1.14e-07 / 1.82e-07 / 3.45e-07, pass as documented). auval + pluginval 10 (VST3 + AU, editor tests) pass. FUNC-02…07, DSP-01…06, PERF-01, PERF-02, QUAL-01 complete (19 of 24). Notes for later stages: SC Listen is not limited (audition); 16× true peak reads up to +0.446 dB over the set ceiling (4× definition, user decision) — both manual material; no Stage 2 code review on record
 
 **Stage 2 execute (2026-12-09):** three commits — 0.2.0 `203effe7` (linked compressor core, harness split), 0.3.0 `e3d7b8ff` (detector options), 0.4.0 `f72cdc32` (true-peak limiter, SUMMARY). Harness 669/669 (85 Stage 1 + 210 + 168 + 206); controls F1–F9 fail 112 / 204 / 83 / 132 / 7 / 6 / 50 / 1 / 5 rows, 0 unexpected. G-ROT max 4.57e-07; null bit-exact incl. idle limiter and recovery after a burst; G-CEIL (a) worst −0.0098 dB re the set ceiling; 16× reference +0.446 dB; G-RT 0 allocations (engine and processor); G-CPU 2.33 % of one core at 64 ch (**screen locked, load ≈ 19 — re-take in verify**); auval + pluginval 10 (VST3 + AU) pass. **User decisions during execute:** parameter ramps are a slope-continuous cubic (smoothstep from rest) instead of linear — linear read κ 2.5–5.2 on five step events against 2.0, cubic 1.01–1.93; 0.02 dB detector-side ceiling margin (one row read +0.0102 against +0.01); G-CEIL (b) limit +0.7 dB instead of +0.3 (4× definition kept, figure reported); F1 G-ROT control minimum 1e-3 instead of the predicted 1e-2. Harness finding: full-order rE is blind to an order-1 fault on a single plane wave — G-DIR b now takes the worst truncated decode order. Gate 1→2 passed; its interactive review checkpoint was skipped with a recorded justification. Thin margins: `sc_listen` on → off κ 1.93 of 2.0, threshold −60 → 0 1.74
 
@@ -116,6 +118,7 @@ Progress: [#########...........] 45%
 - plugins/O-AmbiComp/.planning/stages/2-dsp/RESEARCH.md (+ `research-numerics/`)
 - plugins/O-AmbiComp/.planning/stages/2-dsp/PLAN.md
 - plugins/O-AmbiComp/.planning/stages/2-dsp/SUMMARY.md
+- plugins/O-AmbiComp/.planning/stages/2-dsp/VERIFICATION.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
