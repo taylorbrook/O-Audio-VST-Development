@@ -43,7 +43,24 @@
                                   from silence, with a chosen floor
       lmaxFor                     "Sample Rate Handling": max (ceil (5 ms fs), D + 8)
 
-    Phase 2.3 adds the interpolator design and the 16x reference.
+    Phase 2.3 (limiter):
+      kaiserSinc                  "True-peak detector": the windowed-sinc
+                                  prototype h[k] = sinc ((k - fH) / f) *
+                                  kaiser (2fH + 1, beta)[k]. (4, 12, 10) is the
+                                  contract's 4x interpolator; (16, 16, 14) is
+                                  the independent 16x reference (another
+                                  window, another length, another factor)
+      orderNormPeak               largest per-order norm max_n sqrt (P_n) and
+                                  largest single-channel magnitude over every
+                                  interpolated point of a signal
+      beamPeaks                   largest |beam output| per family (basic,
+                                  max-rE, in-phase, cardioid, omni) over a
+                                  grid of look directions and every
+                                  interpolated point
+
+    beamPeaks takes its beam weights and steering vectors from ambi-core's
+    testkit/AmbiTestKit.h, which is the module's own independent reference
+    (it includes nothing from ambi-core/cpp either).
 
   ==============================================================================
 */
@@ -51,7 +68,12 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <vector>
+
+#include "AmbiTestKit.h"
 
 namespace oacref
 {
@@ -189,6 +211,196 @@ inline double onsetTimeMs (double thresholdDb, double ratio, double kneeDb, doub
 inline int lmaxFor (double sampleRate) noexcept
 {
     return std::max (static_cast<int> (std::ceil (sampleRate * 5.0 / 1000.0)), 12 + 8);
+}
+
+//==============================================================================
+// Phase 2.3: interpolation references.
+
+// Modified Bessel function of the first kind, order 0 (power series).
+inline double besselI0 (double x) noexcept
+{
+    const double q = x * x / 4.0;
+    double term = 1.0, sum = 1.0;
+
+    for (int k = 1; k < 500; ++k)
+    {
+        term *= q / (static_cast<double> (k) * static_cast<double> (k));
+        sum  += term;
+
+        if (term < 1.0e-20 * sum)
+            break;
+    }
+
+    return sum;
+}
+
+// h[k] = sinc ((k - f H) / f) * kaiser (2 f H + 1, beta)[k], k = 0 .. 2 f H.
+// kaiser (M, beta)[k] = I0 (beta sqrt (1 - (2k / (M - 1) - 1)^2)) / I0 (beta).
+// h[f H] = 1 and h[f H + f j] = 0 for j != 0: the input samples pass unchanged.
+inline std::vector<double> kaiserSinc (int factor, int halfLength, double beta)
+{
+    const double pi     = 3.14159265358979323846;
+    const int    centre = factor * halfLength;
+    const int    length = 2 * centre + 1;
+
+    std::vector<double> h (static_cast<std::size_t> (length));
+
+    for (int k = 0; k < length; ++k)
+    {
+        const double t      = static_cast<double> (k - centre) / static_cast<double> (factor);
+        const double sinc   = k == centre ? 1.0 : std::sin (pi * t) / (pi * t);
+        const double r      = 2.0 * static_cast<double> (k) / static_cast<double> (length - 1) - 1.0;
+        const double window = besselI0 (beta * std::sqrt (std::max (0.0, 1.0 - r * r))) / besselI0 (beta);
+
+        h[static_cast<std::size_t> (k)] = sinc * window;
+    }
+
+    return h;
+}
+
+// Interpolated point r of step i:
+//   y[f i + r] = sum_k h[f k + r] x[i - k],  k = 0 .. 2H - 1   (r = 1 .. f - 1)
+//   y[f i]     = x[i - H]
+// with x = 0 before index 0. Every step i of [0, n) is evaluated, so the FIR
+// never reads past the end of the signal.
+struct InterpPeaks
+{
+    double norm    = 0.0;       // max over points and orders of sqrt (P_n)
+    double channel = 0.0;       // max over points and channels of |y_q|
+};
+
+// One channel's interpolated values: out[f i + r], i = 0 .. n - 1.
+inline void interpolateChannel (const std::vector<float>& x, const std::vector<double>& h, int factor,
+                                int halfLength, std::vector<double>& out)
+{
+    const int n    = static_cast<int> (x.size());
+    const int taps = 2 * halfLength;
+
+    out.assign (static_cast<std::size_t> (n) * static_cast<std::size_t> (factor), 0.0);
+
+    for (int i = 0; i < n; ++i)
+    {
+        double* const y = out.data() + static_cast<std::size_t> (i) * static_cast<std::size_t> (factor);
+
+        y[0] = i >= halfLength ? static_cast<double> (x[static_cast<std::size_t> (i - halfLength)]) : 0.0;
+
+        const int kMax = std::min (taps - 1, i);
+
+        for (int r = 1; r < factor; ++r)
+        {
+            double acc = 0.0;
+
+            for (int k = 0; k <= kMax; ++k)
+                acc += h[static_cast<std::size_t> (factor * k + r)] * static_cast<double> (x[static_cast<std::size_t> (i - k)]);
+
+            y[r] = acc;
+        }
+    }
+}
+
+// x: (order + 1)^2 channels, ACN, SN3D.
+inline InterpPeaks orderNormPeak (const std::vector<std::vector<float>>& x, int order,
+                                  const std::vector<double>& h, int factor, int halfLength)
+{
+    InterpPeaks p;
+
+    const int q = (order + 1) * (order + 1);
+
+    if (static_cast<int> (x.size()) != q || x[0].empty())
+        return p;
+
+    const std::size_t points = x[0].size() * static_cast<std::size_t> (factor);
+
+    std::vector<double> y, power (points);
+    double worstPower = 0.0;
+
+    for (int n = 0; n <= order; ++n)
+    {
+        std::fill (power.begin(), power.end(), 0.0);
+
+        for (int c = n * n; c < (n + 1) * (n + 1); ++c)
+        {
+            interpolateChannel (x[static_cast<std::size_t> (c)], h, factor, halfLength, y);
+
+            for (std::size_t t = 0; t < points; ++t)
+            {
+                const double v = y[t];
+
+                power[t] += v * v;
+                p.channel = std::max (p.channel, std::abs (v));
+            }
+        }
+
+        for (double v : power)
+            worstPower = std::max (worstPower, v);
+    }
+
+    p.norm = std::sqrt (worstPower);
+    return p;
+}
+
+// Largest |beam output| per family, in the order of testkit::kAllBeams, over
+// the look directions of `grid` and every interpolated point.
+inline std::array<double, 5> beamPeaks (const std::vector<std::vector<float>>& x, int order,
+                                        const std::vector<double>& h, int factor, int halfLength,
+                                        const std::vector<ouaricon::ambi::testkit::Vec3>& grid)
+{
+    namespace kit = ouaricon::ambi::testkit;
+
+    std::array<double, 5> peaks {};
+
+    const int q = (order + 1) * (order + 1);
+
+    if (static_cast<int> (x.size()) != q || x[0].empty())
+        return peaks;
+
+    const std::size_t points = x[0].size() * static_cast<std::size_t> (factor);
+
+    // Frame-major interpolated signal: frames[t * q + c].
+    std::vector<double> frames (points * static_cast<std::size_t> (q)), y;
+
+    for (int c = 0; c < q; ++c)
+    {
+        interpolateChannel (x[static_cast<std::size_t> (c)], h, factor, halfLength, y);
+
+        for (std::size_t t = 0; t < points; ++t)
+            frames[t * static_cast<std::size_t> (q) + static_cast<std::size_t> (c)] = y[t];
+    }
+
+    double w[kit::kTkMaxChannels] = {};
+
+    for (std::size_t b = 0; b < kit::kAllBeams.size(); ++b)
+    {
+        // Cardioid and omni use orders 0..1 and 0 only: the dot product stops there.
+        const auto weights = kit::beamOrderWeights (kit::kAllBeams[b], order);
+        int used = 0;
+
+        for (int n = 0; n <= order; ++n)
+            if (weights[static_cast<std::size_t> (n)] != 0.0)
+                used = (n + 1) * (n + 1);
+
+        double worst = 0.0;
+
+        for (const auto& look : grid)
+        {
+            kit::beamSteeringVector (kit::kAllBeams[b], order, look, kit::Norm::SN3D, w);
+
+            for (std::size_t t = 0; t < points; ++t)
+            {
+                const double* const f = frames.data() + t * static_cast<std::size_t> (q);
+                double acc = 0.0;
+
+                for (int c = 0; c < used; ++c)
+                    acc += w[c] * f[c];
+
+                worst = std::max (worst, std::abs (acc));
+            }
+        }
+
+        peaks[b] = worst;
+    }
+
+    return peaks;
 }
 
 } // namespace oacref

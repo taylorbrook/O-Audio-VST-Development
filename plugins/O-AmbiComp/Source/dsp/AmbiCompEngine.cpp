@@ -20,8 +20,9 @@
 /*
   ==============================================================================
 
-    O-AmbiComp - Engine implementation (Phase 2.2: linked compressor core
-    with sidechain filters, SC Listen, RMS / peak and per-order detector gains)
+    O-AmbiComp - Engine implementation (Phase 2.3: linked compressor core
+    with sidechain filters, SC Listen, RMS / peak and per-order detector
+    gains, and the lookahead true-peak limiter)
     Ouaricon Audio
     Developer: Taylor Brook
 
@@ -59,6 +60,8 @@ namespace
     constexpr double kBypassRampMs   = 10.0;
     constexpr double kDetectorRampMs = 20.0;    // d_n and the RMS / peak weight
     constexpr double kListenRampMs   = 10.0;
+    constexpr double kLimiterRampMs  = 20.0;    // limiter amount a, ceiling c
+    constexpr double kChainFadeMs    = 10.0;    // A/B crossfade on a lookahead change
     constexpr double kRmsWindowSec   = 0.010;
 
     // The output meter always reads the full track order, every d_n = 1.
@@ -111,6 +114,10 @@ void Engine::prepare (double sampleRate, int maxBlock, int order)
     const auto ring  = static_cast<size_t> (lmaxSamples);
 
     gmRing.assign (ring, 1.0f);
+    gmNow.assign (block, 1.0f);
+    bypassRow.assign (block, 1.0f);
+    peakRow.assign (block, 0.0f);
+    limiterFactor.assign (block, 1.0f);
     gOut.assign (block, 1.0f);
     energy.assign (block, 0.0f);
     listenWeight.assign (block, 0.0f);
@@ -134,6 +141,27 @@ void Engine::prepare (double sampleRate, int maxBlock, int order)
     scFilter.prepare (sampleRateHz, maxBlockSize, numCh);
 
     rmsCoeff = static_cast<float> (1.0 - std::exp (-1.0 / (kRmsWindowSec * sampleRateHz)));
+
+    // Limiter: FIR design and history, two gain chains. The A/B crossfade is
+    // a ramp like the others (length 0 under F7); the warm-up is Lmax.
+    {
+        int warm = lmaxSamples;
+
+       #if OAMBICOMP_TEST_FAULTS
+        truePeak.setSqrtEnergyFault (testFault == 6);
+
+        if (testFault == 9)
+            warm = 1;
+       #endif
+
+        truePeak.prepare (maxBlockSize, numCh, ambiOrder);
+        limiter.prepare (lmaxSamples,
+                         static_cast<int> (std::lround (rampMs (kChainFadeMs) * sampleRateHz / 1000.0)),
+                         warm);
+    }
+
+    limiterRamp.prepare (sampleRateHz, rampMs (kLimiterRampMs));
+    ceilingRamp.prepare (sampleRateHz, rampMs (kLimiterRampMs));
 
     thresholdRamp.prepare (sampleRateHz, rampMs (kParamRampMs));
     slopeRamp.prepare (sampleRateHz, rampMs (kParamRampMs));
@@ -173,11 +201,17 @@ void Engine::reset() noexcept
     bypassRamp.snap (1.0f);
     modeRamp.snap (0.0f);
     listenRamp.snap (0.0f);
+    limiterRamp.snap (0.0f);
+    ceilingRamp.snap (1.0f);
 
     for (auto& r : orderRamp)
         r.snap (1.0f);
 
     rampsPlaced = false;
+
+    // The FIR history and the gain chains are cleared on the next process().
+    limiterStale = true;
+    peakBefore   = 0.0f;
 
     envDb      = 0.0f;
     envPrimed  = false;
@@ -204,6 +238,7 @@ void Engine::resetMeters() noexcept
     peakEnergyIn  = 0.0f;
     peakEnergyOut = 0.0f;
     maxCompGrDb   = 0.0f;
+    minLimFactor  = 1.0f;
 }
 
 Meters Engine::getMeters() const noexcept
@@ -218,7 +253,10 @@ Meters Engine::getMeters() const noexcept
         m.levelOutDb = std::max (kMeterFloorDb, 10.0f * std::log10 (peakEnergyOut));
 
     m.compGrDb = maxCompGrDb;
-    m.limGrDb  = 0.0f;              // Phase 2.3
+
+    // The limiter's own factor 1 + a (g_l - 1) at its smallest, in dB.
+    if (minLimFactor < 1.0f)
+        m.limGrDb = minLimFactor > 0.0f ? -20.0f * std::log10 (minLimFactor) : -kMeterFloorDb;
 
     return m;
 }
@@ -270,6 +308,9 @@ void Engine::processDelayOnly (const float* const* in, float* const* out, int nu
 
     delay.process (in, out, numChannels, numSamples);
     feedUnityGain (numSamples);
+
+    // The limiter saw none of this: its history and chains start afresh.
+    limiterStale = true;
 }
 
 void Engine::process (const float* const* in, float* const* out, int numChannels, int numSamples,
@@ -300,6 +341,14 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
     const float targetB    = params.bypass ? 0.0f : 1.0f;
     const float targetMode = params.detectorMode == 1 ? 1.0f : 0.0f;       // 1 = peak, 0 = RMS
     const float targetW    = params.scListen ? 1.0f : 0.0f;
+    const float targetA    = params.limiterEnabled ? 1.0f : 0.0f;
+    // c * m: the set ceiling as a linear gain (one pow per chunk) times the
+    // detector-side margin, one multiply per chunk. The ramp carries c * m.
+    const float targetC    = (isExactly (params.ceilingDb, 0.0f) ? 1.0f : dbToGain (params.ceilingDb)) * kCeilingMarginGain;
+
+    // Fully off before this chunk: a is 0 at both ends (always true on the
+    // first chunk after prepare / reset).
+    const bool limiterWasOff = ! (limiterRamp.getCurrent() > 0.0f || limiterRamp.getTarget() > 0.0f);
 
     // Detector gains. Omni (W) wins over the order; a choice above the track
     // order clamps to it; Auto (0) is the track order.
@@ -316,6 +365,8 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
         bypassRamp.snap (targetB);
         modeRamp.snap (targetMode);
         listenRamp.snap (targetW);
+        limiterRamp.snap (targetA);
+        ceilingRamp.snap (targetC);
 
         for (int k = 1; k <= kMaxEngineOrder; ++k)
             orderRamp[static_cast<size_t> (k)].snap ((! omni && k <= nDet) ? 1.0f : 0.0f);
@@ -332,6 +383,8 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
         bypassRamp.setTarget (targetB);
         modeRamp.setTarget (targetMode);
         listenRamp.setTarget (targetW);
+        limiterRamp.setTarget (targetA);
+        ceilingRamp.setTarget (targetC);
 
         for (int k = 1; k <= kMaxEngineOrder; ++k)
             orderRamp[static_cast<size_t> (k)].setTarget ((! omni && k <= nDet) ? 1.0f : 0.0f);
@@ -442,6 +495,8 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
     //==========================================================================
     // 2-4. Level -> floor -> envelope -> g_c -> G_m -> scalar delay -> G_out.
     float* const g    = gOut.data();
+    float* const gmv  = gmNow.data();
+    float* const bv   = bypassRow.data();
     float* const lw   = listenWeight.data();
     float* const ring = gmRing.data();
 
@@ -449,7 +504,6 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
     float eBar    = meanEnergy;
     bool  primed  = envPrimed;
     int   pos     = gmPos;
-    bool  unity   = true;
     bool  listen  = false;
     float peakIn  = peakEnergyIn;
     float maxGr   = maxCompGrDb;
@@ -523,13 +577,11 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
         const float gd = ring[pos];
         ring[pos] = gm;
 
-        // Limiter amount a is 0 in Phase 2.1, so G = G_m (i - Lmax).
-        // b == 1 is taken by branch: 1 + (G - 1) would round G to a multiple
-        // of 2^-24, which costs relative precision at deep reduction.
-        const float gOutNow = isExactly (b, 1.0f) ? gd : 1.0f + b * (gd - 1.0f);
-
-        g[i]  = gOutNow;
-        unity = unity && isExactly (gOutNow, 1.0f);
+        // G_out is finished after the limiter (below): g holds G_m (i - Lmax)
+        // until then.
+        gmv[i] = gm;
+        g[i]   = gd;
+        bv[i]  = b;
 
        #if OAMBICOMP_TEST_FAULTS
         if (testFault == 1)
@@ -567,9 +619,122 @@ void Engine::process (const float* const* in, float* const* out, int numChannels
     peakEnergyIn = peakIn;
     maxCompGrDb  = maxGr;
 
+    //==========================================================================
+    // 3. Limiter: x_m = x * G_m from the UNDELAYED input (the delay below
+    //    overwrites it), 4-phase per-order norm, gain chain -> g_l.
+    //
+    //    Every index is an arrival time: the FIR output of step i sits at
+    //    input time i - D, pk (i) = max (pk_raw (i), pk_raw (i - 1)) covers
+    //    both sides of that sample, and g_l (i) multiplies the output sample
+    //    of step i, which carries input sample i - Lmax.
+    float* const pk = peakRow.data();
+    float* const lf = limiterFactor.data();
+
+    if (limiterStale)
+        truePeak.reset();
+
+    truePeak.push (in, gmv, n);         // always: the history stays valid while the limiter is off
+
+    const bool limiterInUse = limiterRamp.getCurrent() > 0.0f || limiterRamp.getTarget() > 0.0f;
+
+    if (limiterInUse)
+    {
+        const int targetL = LimiterGain::lookaheadSamples (params.lookaheadMs, sampleRateHz, lmaxSamples);
+
+        // Off -> on (and the first use after prepare / reset / a delay-only
+        // stretch): both chains idle, the hold released.
+        if (limiterWasOff || limiterStale)
+        {
+            limiter.resetIdle (targetL);
+            peakBefore = 0.0f;
+        }
+
+        const float releaseSamples = std::max (params.limiterReleaseMs, 0.001f) * static_cast<float> (sampleRateHz) / 1000.0f;
+        const float rho            = std::exp (-1.0f / releaseSamples);
+
+        truePeak.peakPower (n, pk);
+
+        float before = peakBefore;
+        float minF   = minLimFactor;
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float c = ceilingRamp.next();
+            const float a = limiterRamp.next();
+
+            const float raw  = std::sqrt (pk[i]);
+            const float peak = raw > before ? raw : before;
+
+            before = raw;
+
+            // req = clamp (c m / max (pk, 1e-9), 2^-20, 1); c here already
+            // carries the margin m. A division, never a reciprocal multiply:
+            // it is correctly rounded, so pk <= c m gives a quotient >= 1 and
+            // the clamp returns exactly 1.0f (never 0.99999994). A NaN peak
+            // reads 1e-9 and so req = 1.
+            const float den = peak > 1.0e-9f ? peak : 1.0e-9f;
+            float req = c / den;
+
+            if (! (req < 1.0f))
+                req = 1.0f;
+            else if (req < LimiterGain::kMinRequiredGain)
+                req = LimiterGain::kMinRequiredGain;
+
+            const float gl = limiter.step (req, rho, targetL);
+
+            // 1 + a (g_l - 1): exactly 1 at a == 0 and at g_l == 1.
+            const float f = isExactly (a, 0.0f) ? 1.0f : 1.0f + a * (gl - 1.0f);
+
+            pk[i] = gl;             // the limiter tap
+            lf[i] = f;
+
+            if (f < minF)
+                minF = f;
+        }
+
+        peakBefore   = before;
+        minLimFactor = minF;
+    }
+    else
+    {
+        // Fully off: no FIR, no chain. The ceiling is placed, not ramped, so
+        // switching on later starts from the current value.
+        ceilingRamp.snap (targetC);
+
+        std::fill (pk, pk + n, 1.0f);
+        std::fill (lf, lf + n, 1.0f);
+    }
+
+    limiterStale = false;
+
+    //==========================================================================
+    // 4. G = G_m (i - Lmax) * (1 + a (g_l - 1));  G_out = 1 + b (G - 1).
+    //    Every factor that is exactly 1 is skipped by branch, so the neutral
+    //    and limiter-off paths compute what they computed before the limiter
+    //    existed. b == 1 is taken by branch as well: 1 + (G - 1) would round
+    //    G to a multiple of 2^-24, which costs relative precision at deep
+    //    reduction.
+    bool unity = true;
+
+    for (int i = 0; i < n; ++i)
+    {
+        const float gd = g[i];
+        const float f  = lf[i];
+        const float b  = bv[i];
+
+        const float gFull   = isExactly (f, 1.0f) ? gd : gd * f;
+        const float gOutNow = isExactly (b, 1.0f) ? gFull : 1.0f + b * (gFull - 1.0f);
+
+        g[i]  = gOutNow;
+        unity = unity && isExactly (gOutNow, 1.0f);
+    }
+
    #if OAMBICOMP_TEST_FAULTS
     if (gainTap != nullptr)
         gainTap->insert (gainTap->end(), g, g + n);
+
+    if (limiterTap != nullptr)
+        limiterTap->insert (limiterTap->end(), pk, pk + n);
    #endif
 
     //==========================================================================

@@ -49,6 +49,11 @@
       tones     two plane-wave tones (220 / 330 Hz) from two off-axis
                 directions, amplitude `level` each, phase 0 (G-CLICK)
       sine      one plane-wave sine of `freq` Hz, amplitude `level`
+      noiseq    `noise` with its uniform part scaled by `level` (the denormal,
+                -0.0 and +0.0 segments are kept): quiet enough to leave the
+                limiter idle (Phase 2.3 G-NULL)
+      burst     diffuse field as s3 at sigma = level for kBurstSamples, then
+                at -30 dB to the end (Phase 2.3 G-NULL recovery)
 
     Levels are set by the gates so that P-typical reaches well over 6 dB of
     reduction; every non-neutral row asserts it from the gain tap.
@@ -92,8 +97,10 @@ inline Channels makeSkewInput (int q)
 
 // Noise on every channel, with a denormal segment, a -0.0 segment and a +0.0
 // segment. The segment positions differ per channel so they never line up
-// with a block boundary on all channels at once.
-inline Channels makeNoiseInput (int q, int numSamples, std::uint64_t seed)
+// with a block boundary on all channels at once. `scale` multiplies the
+// uniform part in double before the one rounding to float (1.0 is exact, so
+// the Stage 1 signal is unchanged).
+inline Channels makeNoiseInput (int q, int numSamples, std::uint64_t seed, double scale = 1.0)
 {
     Channels x (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (numSamples), 0.0f));
     SplitMix64 rng (seed);
@@ -103,7 +110,7 @@ inline Channels makeNoiseInput (int q, int numSamples, std::uint64_t seed)
         auto& ch = x[static_cast<size_t> (c)];
 
         for (auto& v : ch)
-            v = static_cast<float> (rng.uniform (-1.0, 1.0));
+            v = static_cast<float> (rng.uniform (-1.0, 1.0) * scale);
 
         const int denStart  = numSamples / 8 + 13 * c;
         const int negStart  = numSamples / 2 + 7 * c;
@@ -142,6 +149,10 @@ inline constexpr int kStairLevels   = 21;           // -80 ... 0 dB in 4 dB step
 inline constexpr int kStairSamples  = kStairStep * kStairLevels;
 inline constexpr int kOnsetSilence  = 2400;
 inline constexpr int kNumDirections = 10;
+
+// "burst" (Phase 2.3): the loud part, then -30 dB.
+inline constexpr int    kBurstSamples = 12000;
+inline constexpr double kBurstQuiet   = 0.031622776601683794;      // 10^(-30/20)
 
 // The click stimulus (RESEARCH section 8): two tones.
 inline constexpr double kToneA = 220.0;
@@ -315,6 +326,17 @@ inline Channels makeAmbiStimulus (const RenderSpec& s)
             }
         }
     }
+    else if (s.stim == "burst")
+    {
+        for (int c = 0; c < q; ++c)
+        {
+            const double norm = 1.0 / tk::n3dFactor (tk::shOrderOfAcn (c));
+            auto& ch = x[static_cast<size_t> (c)];
+
+            for (int i = 0; i < n; ++i)
+                ch[static_cast<size_t> (i)] = (i < kBurstSamples ? s.level : kBurstQuiet) * norm * rng.normal();
+        }
+    }
     else if (s.stim == "s4")
     {
         constexpr double deg = tk::kTkPi / 180.0;
@@ -411,7 +433,7 @@ inline Channels makeAmbiStimulus (const RenderSpec& s)
 inline bool isKnownStimulus (const std::string& stim)
 {
     for (const char* name : { "skew", "noise", "s1", "s2", "s3", "s4", "s5", "front", "stairs", "onset", "silence",
-                              "tones", "sine" })
+                              "tones", "sine", "noiseq", "burst" })
         if (stim == name)
             return true;
 
@@ -427,6 +449,8 @@ inline Channels makeStimulus (const RenderSpec& s)
         x = makeSkewInput (q);
     else if (s.stim == "noise")
         x = makeNoiseInput (q, s.samples, s.seed);
+    else if (s.stim == "noiseq")
+        x = makeNoiseInput (q, s.samples, s.seed, s.level);
     else
         x = makeAmbiStimulus (s);
 

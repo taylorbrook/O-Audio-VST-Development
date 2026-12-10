@@ -47,6 +47,27 @@
         G-CAL-RMS, G-ORD, G-SCF, G-CLICK (audio steps, sweeps, gain-tap rows),
         G-NAN, G-RT
 
+      Stage 2, Phase 2.3 (gates_23.h)
+        G-CEIL (a, beams, b, -MIX, -LA), G-ROT, G-NULL (idle limiter and
+        recovery), G-SKEW / L1, G-BLK, G-CLICK, G-RT, M-METER with the limiter;
+        G-CPU, which runs ONLY under --cpu
+
+    CLI
+        (none)                  every row of every phase except G-CPU
+        --fault N               negative control N (1..9), every phase
+        --phase s1|21|22|23     only that phase's rows (with or without --fault)
+        --cpu                   G-CPU alone: nothing else may share the machine
+
+    LIMITER STATE OF THE EARLIER PHASES. The limiter is live from 0.4.0 and
+    `limiter_enabled` defaults to On. Every Phase 2.1 and 2.2 render that
+    writes its parameters also writes limiter_enabled = Off (harness_common.h
+    -> defaultLimiterPin): those rows assert the compressor, and their
+    stimuli sit far above the default -1 dB ceiling. The Stage 1 rows are not
+    pinned: G-SKEW and M1 write no parameter (the 0.75 impulse is below the
+    ceiling, so the limiter is on and idle there), processBlock G-NULL is
+    P-neutral (limiter off by definition) and the bypass G-NULL rows run
+    P-heavy with the limiter working under the bypass.
+
     THE EXPECTATIONS OF P1 AND P2 ARE A LITERAL LIST, transcribed below from
     .planning/research/ARCHITECTURE.md -> Parameter Mapping. They are NOT
     derived from Source/AmbiCompParamIds.h: a harness that read the plugin's
@@ -65,11 +86,12 @@
     constructed and prepared processor or engine) and the parent does every
     comparison. A crash in a render is then one failed row.
 
-    Negative controls:  --fault N, N = 1..5, 7, 8 (harness_common.h -> expectFor)
+    Negative controls:  --fault N, N = 1..9 (harness_common.h -> expectFor)
         1  per-channel compressor          2  swap output channels 1 and 3
         3  N3D scaling at the output       4  one extra sample on channel 5
         5  detector without the (2n + 1) weights
-        7  every ramp of length 0          8  sidechain corner clamp removed
+        6  limiter detector = sqrt (e)     7  every ramp of length 0
+        8  sidechain corner clamp removed  9  lookahead warm-up of 1 sample
     A fault is injected only into the renders of the rows listed for it.
     Those rows must FAIL for the stated reason and are then reported
     "control FAILS as required"; rows documented as passing under a fault say
@@ -87,6 +109,7 @@
 #include "ref_models.h"
 #include "gates_21.h"
 #include "gates_22.h"
+#include "gates_23.h"
 
 using namespace oac;
 
@@ -147,27 +170,49 @@ juce::String idOf (juce::AudioProcessorParameter* p)
 //
 // Audio stream, per render: int32 magic, latency, order readout, channels,
 // samples; then channel-major float32 (the Stage 1 record). Tap stream, per
-// render: int32 magic, count; float32 meters[4]; float32 aux[2] (effective
-// sidechain corners); float32 gain tap.
+// render: int32 magic, gain-tap count, limiter-tap count; float32 meters[4];
+// float32 aux[2] (effective sidechain corners); float32 gain tap; float32
+// limiter tap.
 
 struct RenderOutput
 {
     int latency = -1, order = -1;
     Channels data;
-    std::vector<float> tap;
+    std::vector<float> tap, limTap;
     float meters[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     float aux[2]    = { 0.0f, 0.0f };
 };
 
-void runBlocks (AmbiCompProcessor& p, Channels& data, const std::vector<int>& sizes, bool bypassedEntry)
+// Events in sample order, and the block boundaries they need.
+std::vector<RenderSpec::Event> sortedEvents (const RenderSpec& s, int numSamples, std::set<int>& cuts)
+{
+    auto events = s.events;
+    std::stable_sort (events.begin(), events.end(),
+                      [] (const RenderSpec::Event& a, const RenderSpec::Event& b) { return a.sample < b.sample; });
+
+    for (const auto& ev : events)
+        if (ev.sample > 0 && ev.sample < numSamples)
+            cuts.insert (ev.sample);
+
+    return events;
+}
+
+void runBlocks (AmbiCompProcessor& p, Channels& data, const std::vector<int>& sizes, bool bypassedEntry,
+                const std::vector<RenderSpec::Event>& events)
 {
     const int q = static_cast<int> (data.size());
     std::vector<float*> ptrs (static_cast<size_t> (q));
     juce::MidiBuffer midi;
     int pos = 0;
+    size_t nextEvent = 0;
 
     for (int n : sizes)
     {
+        // Automation through the host-facing parameter objects, between blocks.
+        for (; nextEvent < events.size() && events[nextEvent].sample <= pos; ++nextEvent)
+            if (auto* param = p.parameters.getParameter (events[nextEvent].id))
+                param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (events[nextEvent].value)));
+
         for (int c = 0; c < q; ++c)
             ptrs[static_cast<size_t> (c)] = data[static_cast<size_t> (c)].data() + pos;
 
@@ -237,12 +282,18 @@ int renderProcessorTier (const RenderSpec& s, RenderOutput& ro)
     if (s.taps != 0)
     {
         ro.tap.reserve (static_cast<size_t> (numSamples));
+        ro.limTap.reserve (static_cast<size_t> (numSamples));
         p->getEngineForTest().setGainTap (&ro.tap);
+        p->getEngineForTest().setLimiterTap (&ro.limTap);
     }
 
-    runBlocks (*p, data, makeBlockSizes (s.blockMode, numSamples, s.blockSeed), s.entry == 2);
+    std::set<int> cuts;
+    const auto events = sortedEvents (s, numSamples, cuts);
+
+    runBlocks (*p, data, splitAtCuts (makeBlockSizes (s.blockMode, numSamples, s.blockSeed), cuts), s.entry == 2, events);
 
     p->getEngineForTest().setGainTap (nullptr);
+    p->getEngineForTest().setLimiterTap (nullptr);
 
     const auto corners = p->getEngineForTest().effectiveScCorners();
 
@@ -280,24 +331,19 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
     if (s.taps != 0)
     {
         ro.tap.reserve (static_cast<size_t> (numSamples));
+        ro.limTap.reserve (static_cast<size_t> (numSamples));
         engine.setGainTap (&ro.tap);
+        engine.setLimiterTap (&ro.limTap);
     }
 
     // Automation: events in sample order; a block boundary on every event.
-    auto events = s.events;
-    std::stable_sort (events.begin(), events.end(),
-                      [] (const RenderSpec::Event& a, const RenderSpec::Event& b) { return a.sample < b.sample; });
+    std::set<int> cuts;
+    const auto events = sortedEvents (s, numSamples, cuts);
 
     std::vector<int> sizes;
 
     if (s.fixedBlock > 0)
     {
-        std::set<int> cuts;
-
-        for (const auto& ev : events)
-            if (ev.sample > 0 && ev.sample < numSamples)
-                cuts.insert (ev.sample);
-
         for (int pos = 0; pos < numSamples;)
         {
             int next = std::min (numSamples, (pos / s.fixedBlock + 1) * s.fixedBlock);
@@ -312,7 +358,7 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
     }
     else
     {
-        sizes = makeBlockSizes (s.blockMode, numSamples, s.blockSeed);
+        sizes = splitAtCuts (makeBlockSizes (s.blockMode, numSamples, s.blockSeed), cuts);
     }
 
     std::vector<float*> ptrs (static_cast<size_t> (q));
@@ -352,6 +398,7 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
     }
 
     engine.setGainTap (nullptr);
+    engine.setLimiterTap (nullptr);
 
     // Never reset in this tier: the maxima over the whole render.
     const auto meters  = engine.getMeters();
@@ -385,13 +432,17 @@ bool writeRecord (juce::FileOutputStream& audio, juce::FileOutputStream& taps, c
         for (const auto& ch : ro.data)
             audio.write (ch.data(), ch.size() * sizeof (float));
 
-    const std::int32_t tapHeader[2] = { kTapMagic, static_cast<std::int32_t> (ro.tap.size()) };
+    const std::int32_t tapHeader[3] = { kTapMagic, static_cast<std::int32_t> (ro.tap.size()),
+                                        static_cast<std::int32_t> (ro.limTap.size()) };
     taps.write (tapHeader, sizeof (tapHeader));
     taps.write (ro.meters, sizeof (ro.meters));
     taps.write (ro.aux, sizeof (ro.aux));
 
     if (! ro.tap.empty())
         taps.write (ro.tap.data(), ro.tap.size() * sizeof (float));
+
+    if (! ro.limTap.empty())
+        taps.write (ro.limTap.data(), ro.limTap.size() * sizeof (float));
 
     return audio.getStatus().wasOk() && taps.getStatus().wasOk();
 }
@@ -425,6 +476,9 @@ int childJob (const juce::File& jobFile)
         if (s.tier == "processor")      code = renderProcessorTier (s, ro);
         else if (s.tier == "engine")    code = renderEngineTier (s, ro);
         else if (s.tier == "rt")        { runRtChild (ro.meters); code = 0; }      // G-RT: results in the meters
+        else if (s.tier == "rt23e")     { runRtEngineChild23 (ro.meters, ro.aux); code = 0; }
+        else if (s.tier == "rt23p")     { code = runRtProcessorChild23 (ro.meters, ro.aux); }
+        else if (s.tier == "cpu")       { runCpuChild (s.variant, ro.meters, ro.aux); code = 0; }
 
         if (code != 0)
             return code;
@@ -1247,11 +1301,16 @@ const char* faultDescription (int fault)
         case 4:  return "F4 one extra sample on channel 5 (orders >= 2; a no-op at order 1). Must fail: G-SKEW, G-ROT, G-NULL.";
         case 5:  return "F5 detector without the (2n + 1) weights. Must fail: G-CAL (reads s / sqrt (N + 1)). "
                         "Passes as documented: G-ROT.";
-        case 7:  return "F7 every ramp of length 0. Must fail: the G-CLICK step rows (kappa ratio at or above each row's stated "
-                        "minimum) and the G-CLICK gain-tap rows for mode / order / source (the event is no longer below F7). "
-                        "Not listed: the sweep rows and the sc_hpf / sc_lpf / attack / release tap rows (no ramp to remove).";
+        case 6:  return "F6 limiter detector = sqrt (e) at four phases. Must fail: G-CEIL beams on S3, both the SH-channel "
+                        "row and the beam-family row. Passes as documented: the Phase 2.3 G-ROT rows.";
+        case 7:  return "F7 every ramp of length 0. Must fail: the G-CLICK step rows of Phase 2.2 (kappa ratio at or above each "
+                        "row's stated minimum), the G-CLICK gain-tap rows for mode / order / source (the event is no longer "
+                        "below F7) and the Phase 2.3 'limiter on -> off' rows (>= 10). Not listed: the sweep rows, the "
+                        "sc_hpf / sc_lpf / attack / release tap rows (no ramp to remove), and the Phase 2.3 ceiling, "
+                        "lookahead and 'limiter off -> on' rows (the gain law itself turns those steps into ramps).";
         case 8:  return "F8 sidechain corner clamp removed. Must fail: G-NAN at 32 kHz with SC LPF 18 kHz "
                         "(effective corner reads 18000 Hz, not 14400 Hz).";
+        case 9:  return "F9 lookahead change with a warm-up of 1 sample. Must fail: G-CEIL-LA, at least 6 dB over its gate.";
         default: break;
     }
 
@@ -1278,18 +1337,43 @@ int main (int argc, char** argv)
         return childJob (juce::File (args[1]));
     }
 
-    int fault = 0;
+    int  fault = 0;
+    bool cpuOnly = false, usage = false;
+    juce::String phase;                 // empty = every phase
 
-    if (args.size() == 2 && args[0] == "--fault")
-        fault = args[1].getIntValue();
-
-    const bool knownFault = (fault >= 1 && fault <= 5) || fault == 7 || fault == 8;
-
-    if (! (args.isEmpty() || (args.size() == 2 && args[0] == "--fault" && knownFault)))
+    for (int i = 0; i < args.size(); ++i)
     {
-        std::printf ("usage: O-AmbiComp-render-test [--fault 1|2|3|4|5|7|8]\n");
+        if (args[i] == "--fault" && i + 1 < args.size())
+        {
+            fault = args[++i].getIntValue();
+            usage = usage || fault < 1 || fault > 9;
+        }
+        else if (args[i] == "--phase" && i + 1 < args.size())
+        {
+            phase = args[++i];
+            usage = usage || ! (phase == "s1" || phase == "21" || phase == "22" || phase == "23");
+        }
+        else if (args[i] == "--cpu")
+        {
+            cpuOnly = true;
+        }
+        else
+        {
+            usage = true;
+        }
+    }
+
+    if (usage || (cpuOnly && (fault != 0 || phase.isNotEmpty())))
+    {
+        std::printf ("usage: O-AmbiComp-render-test [--fault 1..9] [--phase s1|21|22|23]\n"
+                     "       O-AmbiComp-render-test --cpu\n");
         return 100;
     }
+
+    const bool runS1 = phase.isEmpty() || phase == "s1";
+    const bool run21 = phase.isEmpty() || phase == "21";
+    const bool run22 = phase.isEmpty() || phase == "22";
+    const bool run23 = phase.isEmpty() || phase == "23";
 
     // Scratch under $TMPDIR, never under the home directory.
     {
@@ -1312,52 +1396,110 @@ int main (int argc, char** argv)
 
     selfExe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
 
-    std::printf ("O-AmbiComp render harness (Stage 2, Phase 2.2) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d\n",
-                 JucePlugin_VersionString, kFs, kPreparedBlock, (unsigned long long) kSeed, fault);
+    std::printf ("O-AmbiComp render harness (Stage 2, Phase 2.3) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d, phase=%s\n",
+                 JucePlugin_VersionString, kFs, kPreparedBlock, (unsigned long long) kSeed, fault,
+                 cpuOnly ? "G-CPU only" : (phase.isEmpty() ? "all" : phase.toRawUTF8()));
+
+    if (cpuOnly)
+    {
+        runGCpu();
+        tmpDir.deleteRecursively();
+
+        std::printf ("\nrows: %d (G-CPU)\n%s: %d failure(s)\n", rowsPrinted, failures == 0 ? "ALL PASS" : "FAILED", failures);
+        return failures;
+    }
 
     if (fault != 0)
         std::printf ("NEGATIVE CONTROL: %s\n"
                      "The fault is injected only into the renders of those rows; every other row renders clean and must pass.\n",
                      faultDescription (fault));
 
-    std::printf ("\nParameters and state\n");
+    std::printf ("G-CPU is not part of this run: it must not share the machine with other renders. Run it alone with --cpu.\n");
+
+    int stage1Rows = 0, phase21Rows = 0, phase22Rows = 0, phase23Rows = 0;
+    bool countsOk = true;
+
+    if (runS1)
     {
-        AmbiCompProcessor p;
-        rowP1 (p);
-        rowP2 (p);
-        rowP3 (p);
+        // The Stage 1 rows are not pinned: each names its own setting.
+        defaultLimiterPin = -1;
+
+        std::printf ("\nParameters and state\n");
+        {
+            AmbiCompProcessor p;
+            rowP1 (p);
+            rowP2 (p);
+            rowP3 (p);
+        }
+        rowP4();
+
+        std::printf ("\nLatency and bus\n");
+        rowL1();
+        rowGBus();
+
+        std::printf ("\nG-SKEW (impulse on each channel in turn; index of the output sample minus the impulse position)\n");
+        rowsGSkew (fault);
+
+        std::printf ("\nG-NULL (output vs input delayed by Lmax, bit patterns; first Lmax samples +0.0)\n");
+        rowsGNull (fault);
+
+        std::printf ("\nRuntime channel mismatch\n");
+        rowsM1();
+
+        stage1Rows = rowsPrinted;
+        countsOk   = countsOk && stage1Rows == 85;
+        std::printf ("\nStage 1 rows: %d (must be 85)\n", stage1Rows);
     }
-    rowP4();
 
-    std::printf ("\nLatency and bus\n");
-    rowL1();
-    rowGBus();
+    if (run21)
+    {
+        // Phase 2.1 and 2.2 assert the compressor: limiter_enabled = Off is
+        // written by every render that writes parameters.
+        defaultLimiterPin = 0;
 
-    std::printf ("\nG-SKEW (impulse on each channel in turn; index of the output sample minus the impulse position)\n");
-    rowsGSkew (fault);
+        const int before = rowsPrinted;
+        runGates21 (fault);
 
-    std::printf ("\nG-NULL (output vs input delayed by Lmax, bit patterns; first Lmax samples +0.0)\n");
-    rowsGNull (fault);
+        phase21Rows = rowsPrinted - before;
+        countsOk    = countsOk && phase21Rows == 210;
+        std::printf ("\nPhase 2.1 rows: %d (must be 210)\n", phase21Rows);
+    }
 
-    std::printf ("\nRuntime channel mismatch\n");
-    rowsM1();
+    if (run22)
+    {
+        defaultLimiterPin = 0;
 
-    const int stage1Rows = rowsPrinted;
-    std::printf ("\nStage 1 rows: %d (must be 85)\n", stage1Rows);
+        const int before = rowsPrinted;
+        runGates22 (fault);
 
-    runGates21 (fault);
+        phase22Rows = rowsPrinted - before;
+        countsOk    = countsOk && phase22Rows == 168;
+        std::printf ("\nPhase 2.2 rows: %d (must be 168)\n", phase22Rows);
+    }
 
-    const int phase21Rows = rowsPrinted - stage1Rows;
-    std::printf ("\nPhase 2.1 rows: %d (must be 210)\n", phase21Rows);
+    if (run23)
+    {
+        // Phase 2.3: the limiter state is the setting's, or the row's own pin.
+        defaultLimiterPin = -1;
 
-    runGates22 (fault);
+        const int before = rowsPrinted;
+        runGates23 (fault);
 
-    const int phase22Rows = rowsPrinted - stage1Rows - phase21Rows;
-    std::printf ("\nPhase 2.2 rows: %d (must be 168)\n", phase22Rows);
+        phase23Rows = rowsPrinted - before;
+        countsOk    = countsOk && phase23Rows == kPhase23Rows;
+        std::printf ("\nPhase 2.3 rows: %d (must be %d)\n", phase23Rows, kPhase23Rows);
+    }
 
     tmpDir.deleteRecursively();
 
-    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d, Phase 2.2: %d)\n", rowsPrinted, stage1Rows, phase21Rows, phase22Rows);
+    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d, Phase 2.2: %d, Phase 2.3: %d)%s\n", rowsPrinted, stage1Rows,
+                 phase21Rows, phase22Rows, phase23Rows, phase.isEmpty() ? "" : "  [one phase only]");
+
+    if (! countsOk)
+    {
+        std::printf ("ROW COUNT WRONG: a phase printed a number of rows other than the one stated above\n");
+        ++failures;
+    }
 
     if (fault != 0)
         std::printf ("%s: %d unexpected result(s) under fault %d\n", failures == 0 ? "CONTROL OK" : "CONTROL BROKEN",

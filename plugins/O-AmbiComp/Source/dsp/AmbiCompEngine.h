@@ -28,7 +28,8 @@
     type in any signature. The processor is a thin adapter around it and the
     render harness drives it directly.
 
-    PHASE 2.2 (0.3.0): the linked compressor with its detector options.
+    PHASE 2.3 (0.4.0): the linked compressor with its detector options, and
+    the lookahead true-peak limiter on the per-order norm.
 
         x[Q] --+----------------------------> delay ring (Q ch, Lmax) --> x_d[Q]
                |
@@ -40,10 +41,26 @@
                         --> attack / release envelope (dB)
                         --> knee / slope --> g_c
                         --> G_m = (1 - mix) + mix * g_c * M
-                        --> scalar delay Lmax --> G
+                        --> scalar delay Lmax --> G_m (i - Lmax)
+               |
+               +--> x_m = x * G_m (FIR history, written on every chunk)
+                        --> 4-phase interpolation, per channel, shared taps
+                        --> pk = max over phases and orders of sqrt (P_n)
+                        --> req = clamp (c m / pk, 2^-20, 1)   (m: 0.02 dB margin)
+                        --> hold + release --> sliding min --> boxcar
+                        --> delay Lmax - L --> g_l          (LimiterGain.h)
+               G     = G_m (i - Lmax) * (1 + a * (g_l - 1)) (a = limiter ramp)
                G_out = 1 + b * (G - 1)                  (b = bypass ramp)
                out[Q] = x_d[Q] * G_out                  (one buffer, every channel)
                SC Listen: out = (1 - w b) out + w b x_sc   (x_sc is NOT delayed)
+
+    The limiter detector reads the real audio x * G_m at the full track
+    order: none of the detector options above reaches it. Its FIR delay D is
+    spent inside the lookahead, so the latency stays Lmax whatever `lookahead`,
+    `limiter_enabled` and `bypass` do. While the limiter is fully off (a is 0
+    at both ends of a chunk) the FIR is skipped and only the history is
+    written; switching it on resets the gain chains to idle. The ceiling is
+    ramped as the linear gain c (plan decision P18).
 
     Detector gains d_n (d_0 = 1 always): detector_source = Omni (W) sends
     every d_n, n >= 1, to 0 and wins over detector_order; otherwise d_n = 1
@@ -52,12 +69,10 @@
     Hermite segments, see Ramp.h - a recorded deviation from the contract's
     "linear").
 
-    Not implemented yet and therefore INERT, not approximated (plan P11):
-    the four limiter parameters (limiter amount 0).
-
     EXACTNESS. With ratio 1, makeup 0 dB and mix 1 every factor is exactly
-    1.0f, and with bypass on G_out is exactly 1.0f and the listen weight
-    w * b exactly 0. A chunk whose G_out is 1.0f throughout and whose listen
+    1.0f; an idle limiter's g_l is exactly 1.0f (before the first event and
+    again once the hold has released), and so is its factor at a == 0; with
+    bypass on G_out is exactly 1.0f and the listen weight w * b exactly 0. A chunk whose G_out is 1.0f throughout and whose listen
     weight is 0 throughout skips the multiply (the unity fast path): the
     output is then the delay ring's pure copy, so denormals and -0.0 come out
     bit for bit even with flush-to-zero set on the calling thread.
@@ -79,8 +94,10 @@
 
 #include "AlignedDelay.h"
 #include "EngineParams.h"
+#include "LimiterGain.h"
 #include "Ramp.h"
 #include "ScFilterBank.h"
+#include "TruePeakDetector.h"
 
 namespace AmbiComp
 {
@@ -136,14 +153,22 @@ public:
     //   3  output * sqrt (2n + 1) per order (N3D scaling)
     //   4  one further sample of delay on channel 5 (ACN 5)
     //   5  detector without the (2n + 1) weights: e = sum x^2 / Q
-    //   7  every ramp of length 0 (parameters, d_n, mode, listen, bypass)
+    //   6  limiter detector = sqrt (e) at four phases, not the per-order norm
+    //   7  every ramp of length 0 (parameters, d_n, mode, listen, bypass,
+    //      limiter amount, ceiling, and the A/B crossfade)
     //   8  sidechain corner clamp removed
+    //   9  lookahead change: the idle chain is warmed up for 1 sample, not Lmax
     // 2 and 4 are no-ops when the bus is too narrow. Set BEFORE prepare().
     void setTestFault (int fault) noexcept              { testFault = fault; }
 
     // G_out of every processed chunk is appended while the pointer is set.
     // The append allocates: reserve in the harness, never used in the plugin.
     void setGainTap (std::vector<float>* tap) noexcept  { gainTap = tap; }
+
+    // g_l (after the A/B blend, before the limiter ramp a) of every processed
+    // chunk; exactly 1.0f for every sample of a chunk in which the limiter is
+    // fully off. Same allocation note.
+    void setLimiterTap (std::vector<float>* tap) noexcept   { limiterTap = tap; }
 
     // The corners the sidechain filters ran at in the last chunk, AFTER the
     // 0.45 fs clamp; 0 = that filter is off.
@@ -167,7 +192,9 @@ private:
 
     AlignedDelay delay;
 
-    // The parameter ramps (limiter amount and ceiling join in Phase 2.3).
+    // The parameter ramps.
+    ParamRamp limiterRamp;              // a: limiter amount 0..1, 20 ms
+    ParamRamp ceilingRamp;              // c m: ceiling as a linear gain times the 0.02 dB margin, 20 ms
     ParamRamp thresholdRamp;           // dB, 20 ms
     ParamRamp slopeRamp;               // 1 - 1/R, 20 ms
     ParamRamp kneeRamp;                // dB, 20 ms
@@ -186,9 +213,19 @@ private:
 
     ScFilterBank scFilter;
 
+    // Limiter.
+    TruePeakDetector truePeak;
+    LimiterGain      limiter;
+    bool             limiterStale = true;       // history and chains need a reset before use
+    float            peakBefore   = 0.0f;       // pk_raw (i - 1)
+
     std::vector<float> gmRing;          // G_m history, Lmax entries
     int                gmPos = 0;
 
+    std::vector<float> gmNow;           // maxBlock: G_m of this chunk, undelayed
+    std::vector<float> bypassRow;       // maxBlock: b per sample
+    std::vector<float> peakRow;         // maxBlock: detector power, then g_l
+    std::vector<float> limiterFactor;   // maxBlock: 1 + a (g_l - 1)
     std::vector<float> gOut;            // maxBlock
     std::vector<float> energy;          // maxBlock
     std::vector<float> listenWeight;    // maxBlock: w * b per sample
@@ -203,10 +240,12 @@ private:
     float peakEnergyIn  = 0.0f;
     float peakEnergyOut = 0.0f;
     float maxCompGrDb   = 0.0f;
+    float minLimFactor  = 1.0f;         // smallest 1 + a (g_l - 1)
 
    #if OAMBICOMP_TEST_FAULTS
-    int                 testFault = 0;
-    std::vector<float>* gainTap   = nullptr;
+    int                 testFault  = 0;
+    std::vector<float>* gainTap    = nullptr;
+    std::vector<float>* limiterTap = nullptr;
     float               faultHold = 0.0f;       // F4: the one-sample state
 
     // F1 only: one envelope, one gain history and one gain row per channel.

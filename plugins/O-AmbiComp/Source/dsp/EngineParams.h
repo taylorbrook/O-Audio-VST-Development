@@ -48,6 +48,15 @@ namespace AmbiComp
 // It is here from Phase 2.1 because the latency floor is D + 8.
 inline constexpr int kFirHalfLength = 12;
 
+// Detector-side ceiling margin (user decision 2026-12-09). The limiter aims
+// kCeilingMarginDb below the set ceiling:
+//     req = clamp (c * m / max (pk, 1e-9), 2^-20, 1),  m = 10^(-0.02 / 20).
+// It covers the residue of interpolating x * g while g moves inside the 4x
+// kernel (measured up to +0.0102 dB at a 1.5 ms lookahead without it).
+// kCeilingMarginGain is m rounded to float: 0.997700063822...
+inline constexpr float kCeilingMarginDb   = 0.02f;
+inline constexpr float kCeilingMarginGain = 0.99770006f;
+
 // Meter floor in dB. Separate from the detector floor.
 inline constexpr float kMeterFloorDb = -120.0f;
 

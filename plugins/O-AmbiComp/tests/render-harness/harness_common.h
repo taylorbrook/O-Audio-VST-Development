@@ -40,9 +40,15 @@
                                 constructed and prepared processor or engine
       result streams            audio: the Stage 1 record (5 x int32 header,
                                 channel-major float32), one per render;
-                                tap: int32 magic, int32 count, 4 x float32
-                                meters, 2 x float32 effective sidechain
-                                corners, float32 gain tap, one per render
+                                tap: int32 magic, int32 count, int32 limiter
+                                count, 4 x float32 meters, 2 x float32
+                                effective sidechain corners, float32 gain tap,
+                                float32 limiter tap, one per render
+      limiter pin               every RenderSpec built while defaultLimiterPin
+                                is 0 writes limiter_enabled = Off on top of its
+                                setting (the Phase 2.1 and 2.2 rows: their
+                                assertions are about the compressor and were
+                                validated before the limiter existed)
       expectFor                 which rows each fault must fail. A fault is
                                 injected ONLY into the renders of rows listed
                                 for it; every other row renders clean and must
@@ -303,6 +309,7 @@ struct ParamSet
 //             limiter off
 //   typical   the defaults
 //   heavy     T -40 dB, R 10, attack 0.1 ms, ceiling -12 dB
+//   limit     P-limit (plan P15): compressor neutral, limiter on, ceiling -12 dB
 //   asis      the defaults, and the processor tier writes NO parameter
 inline ParamSet settingParams (const std::string& setting)
 {
@@ -315,6 +322,15 @@ inline ParamSet settingParams (const std::string& setting)
         p.set ("auto_gain", 0.0);
         p.set ("mix", 100.0);
         p.set ("limiter_enabled", 0.0);
+    }
+    else if (setting == "limit")
+    {
+        p.set ("ratio", 1.0);
+        p.set ("output_gain", 0.0);
+        p.set ("auto_gain", 0.0);
+        p.set ("mix", 100.0);
+        p.set ("limiter_enabled", 1.0);
+        p.set ("ceiling", -12.0);
     }
     else if (setting == "heavy")
     {
@@ -373,12 +389,18 @@ inline bool applyToProcessor (AmbiCompProcessor& p, const ParamSet& s)
 }
 
 //==============================================================================
+// The limiter pin every RenderSpec is BORN with: -1 = as the setting says,
+// 0 / 1 = limiter_enabled written Off / On on top of the setting (an explicit
+// override still wins; "asis" renders write no parameter and ignore it).
+// main() sets it to 0 around the Phase 2.1 and 2.2 gates and to -1 elsewhere.
+inline int defaultLimiterPin = -1;
+
 // One render.
 struct RenderSpec
 {
-    std::string tier    = "processor";      // processor | engine
+    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu
     std::string stim    = "noise";          // see stimuli.h
-    std::string setting = "asis";           // neutral | typical | heavy | asis
+    std::string setting = "asis";           // neutral | typical | heavy | limit | asis
 
     int    order     = 3;                   // bus / engine order
     int    channels  = 0;                   // > 0: buffer width handed to the processor (M1)
@@ -403,11 +425,14 @@ struct RenderSpec
     double freq       = 1000.0;             // Hz, the "sine" stimulus
     int    fixedBlock = 0;                  // > 0 (engine tier): every block this long, instead of blockMode
 
+    int limiter = defaultLimiterPin;        // see defaultLimiterPin
+    int variant = 0;                        // tier-specific (G-CPU: 0 everything on, 1 limiter off, 2 SC off)
+
     std::vector<std::pair<std::string, double>> overrides;      // parameter id -> engineering value
 
-    // Automation (engine tier only). A block boundary is placed on every
-    // event sample; a sweep writes a new value at the first block that starts
-    // on each multiple of `every` inside [start, end].
+    // Automation. A block boundary is placed on every event sample (both
+    // tiers); a sweep (engine tier only) writes a new value at the first
+    // block that starts on each multiple of `every` inside [start, end].
     struct Event { int sample = 0; std::string id; double value = 0.0; };
     struct Sweep { std::string id; double from = 0.0, to = 0.0; int start = 0, end = 0, every = 64; };
 
@@ -418,6 +443,9 @@ struct RenderSpec
 inline ParamSet paramsFor (const RenderSpec& s)
 {
     ParamSet p = settingParams (s.setting);
+
+    if (s.limiter >= 0)
+        p.set ("limiter_enabled", s.limiter != 0 ? 1.0 : 0.0);
 
     for (const auto& o : s.overrides)
         p.set (o.first, o.second);
@@ -436,10 +464,34 @@ struct RenderResult
     std::string error;
     int latency = -1, order = -1;
     Channels data;
-    std::vector<float> tap;
+    std::vector<float> tap;                             // G_out
+    std::vector<float> limTap;                          // g_l
     float meters[4] = { 0.0f, 0.0f, 0.0f, 0.0f };      // level in, level out, comp GR, lim GR
     float aux[2]    = { 0.0f, 0.0f };                  // effective SC corners: HPF, LPF (Hz, 0 = off)
 };
+
+// Block sizes with an extra boundary on every cut sample.
+inline std::vector<int> splitAtCuts (const std::vector<int>& sizes, const std::set<int>& cuts)
+{
+    std::vector<int> out;
+    int pos = 0;
+
+    for (int n : sizes)
+    {
+        const int end = pos + n;
+
+        for (auto cut = cuts.upper_bound (pos); cut != cuts.end() && *cut < end; ++cut)
+        {
+            out.push_back (*cut - pos);
+            pos = *cut;
+        }
+
+        out.push_back (end - pos);
+        pos = end;
+    }
+
+    return out;
+}
 
 //==============================================================================
 // Job file: plain `key value` lines.
@@ -449,8 +501,8 @@ struct RenderResult
 //   render                starts one render; the keys below until `end`
 //   tier / stim / setting / order / channels / rate / prepared / block /
 //   blockseed / entry / roundtrip / samples / seed / rot / dir / level /
-//   fault / taps / audio / freq / fixedblock
-//   p.<parameter id> <value>      override on top of the setting
+//   fault / taps / audio / freq / fixedblock / limiter / variant
+//   p.<parameter id> <value>      override on top of the setting and the limiter pin
 //   ev <sample> <parameter id> <value>                       automation step
 //   sw <parameter id> <from> <to> <start> <end> <every>      automation sweep
 //   end
@@ -492,6 +544,8 @@ inline std::string jobText (const Job& job)
         t += fmt ("audio %d\n", s.audio);
         t += fmt ("freq %.17g\n", s.freq);
         t += fmt ("fixedblock %d\n", s.fixedBlock);
+        t += fmt ("limiter %d\n", s.limiter);
+        t += fmt ("variant %d\n", s.variant);
 
         for (const auto& o : s.overrides)
             t += fmt ("p.%s %.17g\n", o.first.c_str(), o.second);
@@ -565,6 +619,8 @@ inline bool parseJob (const juce::File& file, Job& job)
         else if (key == "audio")        current.audio = asInt();
         else if (key == "freq")         current.freq = asDouble();
         else if (key == "fixedblock")   current.fixedBlock = asInt();
+        else if (key == "limiter")      current.limiter = asInt();
+        else if (key == "variant")      current.variant = asInt();
         else if (key == "ev")
         {
             char id[64] = {};
@@ -720,7 +776,7 @@ inline std::vector<RenderResult> runJob (const std::vector<RenderSpec>& specs)
             audioPos += n * sizeof (float);
         }
 
-        std::int32_t tapHeader[2] = {};
+        std::int32_t tapHeader[3] = {};
         const size_t tapFixed = sizeof (tapHeader) + sizeof (r.meters) + sizeof (r.aux);
 
         if (taps.getSize() < tapPos + tapFixed)
@@ -735,8 +791,9 @@ inline std::vector<RenderResult> runJob (const std::vector<RenderSpec>& specs)
         tapPos += tapFixed;
 
         const auto tn = static_cast<size_t> (std::max (0, tapHeader[1]));
+        const auto ln = static_cast<size_t> (std::max (0, tapHeader[2]));
 
-        if (tapHeader[0] != kTapMagic || taps.getSize() < tapPos + tn * sizeof (float))
+        if (tapHeader[0] != kTapMagic || taps.getSize() < tapPos + (tn + ln) * sizeof (float))
         {
             r.error = "malformed tap stream (child crashed)";
             tapPos = taps.getSize();
@@ -749,6 +806,13 @@ inline std::vector<RenderResult> runJob (const std::vector<RenderSpec>& specs)
             std::memcpy (r.tap.data(), tapPtr + tapPos, tn * sizeof (float));
 
         tapPos += tn * sizeof (float);
+
+        r.limTap.resize (ln);
+
+        if (ln > 0)
+            std::memcpy (r.limTap.data(), tapPtr + tapPos, ln * sizeof (float));
+
+        tapPos += ln * sizeof (float);
 
         r.ok = true;
     }
@@ -832,6 +896,25 @@ inline Expect expectFor (int fault, const std::string& gate)
         { 7, "G-CLICK.step",   Expect::MustFail },          // kappa ratio >= the row's stated minimum
         { 7, "G-CLICK.tap",    Expect::MustFail },          // the event render IS the F7 render
         { 8, "G-NAN.corner",   Expect::MustFail },          // effective corner reads 18 kHz, not 14.4 kHz
+
+        // Phase 2.3 (gates_23.h). F6: limiter detector = sqrt (e). F9: the
+        // idle chain of a lookahead change warmed up for 1 sample.
+        //
+        // F7 gains the limiter on / off click rows only. NOT listed for F7,
+        // on purpose: the ceiling and lookahead click rows. A ceiling step
+        // reaches the gain through the sliding minimum and the boxcar, which
+        // turn it into a ramp of Le samples with or without the 20 ms ramp of
+        // c; a lookahead switch moves between two valid chain outputs that
+        // are nearly equal on a steady stimulus. Neither would read the
+        // plan's F7 minimum of 10, so their F7 reading is printed as
+        // information instead.
+        //
+        // No Phase 2.3 row is added to F1-F5 or F8: those faults keep the
+        // rows they were validated on.
+        { 6, "G-CEIL.beams.s3", Expect::MustFail },         // W and the low-order beams exceed the ceiling
+        { 6, "G-ROT.lim",       Expect::PassDocumented },   // sqrt (e) is rotation-invariant too
+        { 7, "G-CLICK.lim",     Expect::MustFail },         // limiter on / off: kappa ratio >= 10
+        { 9, "G-CEIL-LA",       Expect::MustFail },         // at least 6 dB over the gate
     };
 
     for (const auto& e : table)

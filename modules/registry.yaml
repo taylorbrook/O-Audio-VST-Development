@@ -165,7 +165,7 @@ modules:
     reuse_score: 9
     used_by:
       - plugin: O-AmbiComp
-        version: 0.1.0
+        version: 0.4.0
       - plugin: O-AnalogEQ
         version: 1.5.7
       - plugin: O-Bass
@@ -816,7 +816,7 @@ modules:
     reuse_score: 9
     used_by:
       - plugin: O-AmbiComp
-        version: 0.1.0
+        version: 0.4.0
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY
