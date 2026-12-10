@@ -1,13 +1,13 @@
 ---
 plugin: O-AmbiComp
 stage: 3
-phase: research
-status: stage_3_research_complete_mockup_pending
+phase: plan
+status: stage_3_plan_complete_mockup_is_task_1
 last_updated: 2026-12-10
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: decide_f1_f2_then_ui_mockup_then_plugin_plan_3_gui
+next_action: plugin_execute_3_gui_starts_with_mockup_approval
 next_stage: 3
 ready_for_implementation: true
 contract_checksums:
@@ -22,7 +22,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — discuss and research complete; UI mockup not yet made (required before plan / execute)
+Stage: 3 of 4 (GUI) — discuss, research and plan complete; the UI mockup is task T1 of the plan (user approval stop)
 Status: Stage 2 verified (automated), 0.4.0 installed; Stage 2 listening checklist and Stage 1 host checks 2–6 still pending (human)
 Progress: [##########..........] 50%
 
@@ -70,7 +70,7 @@ Progress: [##########..........] 50%
 |-------|--------|------|---------|
 | discuss | ✓ | 2026-12-10 | |
 | research | ✓ | 2026-12-10 | |
-| plan | | | |
+| plan | ✓ | 2026-12-10 | |
 | execute | | | |
 | verify | | | |
 
@@ -78,7 +78,9 @@ Progress: [##########..........] 50%
 
 1. **Listening checklist (user, Reaper):** eight items in `stages/2-dsp/VERIFICATION.md` → Human Verification (procedure in `SUMMARY.md` §7). Thinnest margin: SC Listen on → off (κ 1.93 of 2.0). A failure becomes a 0.4.x fix
 2. **Host checks 2–6 (user, any time before Stage 4):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist, tick list in `VERIFICATION.md`; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.4.0 (VST3 + AU). A failed check 2 or 4 changes `kDefaultOrder` (+ VERSION bump); check 3 with W off channel 0 adds a Quad remap (a 0.4.x change)
-3. UI mockup (`/start O-AmbiComp` → option 3) from the brief in `stages/3-gui/CONTEXT.md`; it produces the final `parameter-spec.md`. Decide F1 first (it names the left meter). Then `/plugin-plan O-AmbiComp 3-gui`
+3. `/plugin-execute O-AmbiComp 3-gui`: starts with the UI mockup (T1, user approval stop; it produces the final `parameter-spec.md`) and the meter sources (T2–T4, 0.4.1). The installed 0.4.0 stays until T20 installs 0.7.0; after that, host checks 2–6 need a build with `-DOAMBICOMP_PING_EDITOR=ON`
+
+**Stage 3 plan (2026-12-10):** written before the mockup by user decision; the mockup is T1 with an approval stop. **User decisions:** F1 option A (engine publishes a full-order level in and the envelope level; audio bit-identical), F2 yes (read-and-reset meter atomics in the adapter), Stage 1 editor kept as `PingEditor` behind `OAMBICOMP_PING_EDITOR` (default OFF). Claude defaults, open to change before execute: `RMS` / `Peak` / `Auto` / digits exempt and `Field energy` / `Omni (W)` translated; three languages from the first page commit (check-i18n is repo-wide); versions 0.4.1 / 0.5.0 / 0.6.0 / 0.7.0, only 0.7.0 installed. 20 tasks: Phase 3.0 T1–T4 (mockup, meters, rows M-LEVEL / M-ENV / M-HOLD, fault F10, G-CPU re-take), 3.1 T5–T9 (PingEditor, glossary, page skeleton, WebView editor, gate fixtures), 3.2 T10–T15 (knobs, toggles / selects, transport, LED columns + ballistics gate, curve + dot + history with G-CURVE against `GainComputer.h`, header readout), 3.3 T16–T20 (tooltips, preset bar, sweep, install, auval + pluginval 10). STOP points: mockup approval, a Stage 2 row changing value, G-CPU above 5 %, a control beyond the 19, a shared-module change
 
 **Stage 3 research (2026-12-10):** run before the mockup (user). Read of the sources and gate scripts, nothing built. **F1:** `meterLevelInDb` is the peak of the detector feed (`AmbiCompEngine.cpp:521`), not the full-order input of PLAN-2 P19; it differs with a sidechain filter, Omni (W) or a detector order below the track order, and sits 3 dB off the RMS level the compressor uses. **F2:** the atomics hold the last block only; a 30 Hz timer never reads 68 % of blocks at 512 samples, 96 % at 64. **F3:** `setSize (kWidth, kHeight)` is invisible to the gates (numeric literals only). Recommended: engine publishes a true full-order level in plus the envelope (audio unchanged), four read-and-reset atomics in the adapter, meter events through `emitEventIfBrowserIsVisible` (O-ParametricEQ form). Port list from O-Comp, relay table, gate list and the four missing gate files in `stages/3-gui/RESEARCH.md`. **Open for the user:** F1 option A or B, F2, choice-face translation, ping readout
 
@@ -134,6 +136,7 @@ Progress: [##########..........] 50%
 - plugins/O-AmbiComp/.planning/stages/2-dsp/VERIFICATION.md
 - plugins/O-AmbiComp/.planning/stages/3-gui/CONTEXT.md
 - plugins/O-AmbiComp/.planning/stages/3-gui/RESEARCH.md
+- plugins/O-AmbiComp/.planning/stages/3-gui/PLAN.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
