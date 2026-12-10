@@ -130,6 +130,12 @@ TapestopEditor::getResource (const juce::String& url)
         return makeBinaryResource (UIBinaryData::shell_png, UIBinaryData::shell_pngSize,
                                    "image/png");
 
+    // v1.7.4 — shared fluted dial (modules/ui/fluted-dial). Symbol drops the
+    // hyphen (critical_binary_data_strips_hyphens).
+    if (url == "/css/fluted-dial.css")
+        return makeBinaryResource (UIBinaryData::fluteddial_css, UIBinaryData::fluteddial_cssSize,
+                                   "text/css; charset=utf-8");
+
     return std::nullopt;
 }
 

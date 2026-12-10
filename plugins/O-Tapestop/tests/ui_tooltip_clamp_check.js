@@ -123,10 +123,14 @@ function check(cond, desc) {
     if (!cond) ++failed;
 }
 
-// ── Build the served tree: production page + the bridge stub ────────────────
-// Byte-identical to Source/ui/public except js/juce/index.js, exactly as
-// tests/ui-stub/serve-stub.sh does it. Unlike O-ReverseDelay there is no
-// separate preset-manager copy step — O-Tapestop vendors that module inside
+// ── Build the served tree: production page + the bridge stub + module CSS ──
+// Byte-identical to Source/ui/public except js/juce/index.js, plus the shared
+// fluted-dial stylesheet at css/fluted-dial.css (v1.7.4), exactly as
+// tests/ui-stub/serve-stub.sh does it. The stylesheet lives in
+// modules/ui/fluted-dial, outside the public folder, and the resource
+// provider serves it at /css/fluted-dial.css — a hand-built tree that skips
+// it 404s the dials' look. Unlike O-ReverseDelay there is no separate
+// preset-manager copy step — O-Tapestop vendors that module inside
 // Source/ui/public/modules/, which the resource provider serves at the same
 // path, so the tree copy already covers it.
 function buildRoot() {
@@ -134,6 +138,9 @@ function buildRoot() {
     fs.cpSync(publicDir, root, { recursive: true });
     fs.copyFileSync(path.join(pluginRoot, 'tests', 'ui-stub', 'juce-stub.js'),
                     path.join(root, 'js', 'juce', 'index.js'));
+    const dialCss = path.join(pluginRoot, '..', '..', 'modules', 'ui', 'fluted-dial', 'css', 'fluted-dial.css');
+    if (!fs.existsSync(dialCss)) throw new Error(`fluted-dial stylesheet missing: ${dialCss}`);
+    fs.copyFileSync(dialCss, path.join(root, 'css', 'fluted-dial.css'));
     return root;
 }
 

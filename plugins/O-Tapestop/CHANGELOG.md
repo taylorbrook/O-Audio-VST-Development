@@ -2,6 +2,20 @@
 
 All notable changes to O-Tapestop are documented here.
 
+## [1.7.4] — 2026-12-10
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+- All 11 dials are now the suite's fluted dial, from the shared fluted-dial module 1.0.0: a fluted rim, a smooth cap, an ink index line and a printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. This replaces the segmented seed knob and its rotating stem.
+- Same 56 px dials in the same places. Captions and readouts do not move.
+
+### Testing
+- check-ui-labels 297 PASS, ui_tooltip_clamp_check 153 PASS, check-i18n --strict-v2 all pass (50 plugins), dial-scale selftest 4/4. A negative control (the stylesheet's resource branch removed) fails check-ui-labels on the 404, as it should.
+- Rendered at 860 × 580, 1x and 4x, in English, French and Chinese, in six states (Stop / Scratch / Motion, each with Sync and Free). Every dial, caption and readout box is identical to 1.7.3 (largest difference 0 px).
+- Nearest dot to anything else: 1.8 px (the DEPTH dial's top dot under the MOTION caption). Everywhere else it is 3.8 px or more.
+- Drag, host-side changes (index at -135 / -67.5 / +135 degrees for 0 / 0.25 / 1), double-click value entry, Alt-click reset and the wheel all behave as in 1.7.3.
+
 ## [1.7.3] — 2026-10-19
 
 ### Fixed

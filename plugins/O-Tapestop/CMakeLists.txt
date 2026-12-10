@@ -10,7 +10,7 @@ juce_add_plugin(OuariconTapestop
     PRODUCT_NAME "O-Tapestop${OUARICON_DEV_SUFFIX}"
     # JUCE reads VERSION (never PLUGIN_VERSION — that keyword is silently
     # ignored and the bundle ships as 1.0.0).
-    VERSION 1.7.3
+    VERSION 1.7.4
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -90,6 +90,8 @@ juce_add_binary_data(OuariconTapestop_UIResources
         # (critical_binary_data_strips_hyphens).
         Source/ui/public/modules/preset-manager.js
         Source/ui/public/img/shell.png
+        # v1.7.4 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(OuariconTapestop

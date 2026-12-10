@@ -307,11 +307,8 @@ function updateKnobVisual(id) {
 
   const knob = document.getElementById(`knob-${id}`);
   if (knob) {
-    const stem = knob.querySelector(".knob-stem");
-    if (stem) {
-      stem.style.transform =
-        `translate(-50%, -100%) rotate(${normToDeg(st.getNormalisedValue())}deg)`;
-    }
+    // v1.7.4 — fluted dial: only .fluted-dial-pointer turns; it inherits --fd-rot.
+    knob.style.setProperty("--fd-rot", `${normToDeg(st.getNormalisedValue())}deg`);
     knob.setAttribute("aria-valuetext", (FORMAT[id] || String)(st.getScaledValue()));
   }
 
