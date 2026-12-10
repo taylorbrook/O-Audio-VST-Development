@@ -1,10 +1,10 @@
 ---
 plugin: O-Comp
-version: 1.11.4
+version: 1.11.5
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-11-03
+last_updated: 2026-12-10
 workflow_mode: manual
 next_action: plugin_complete
 ---

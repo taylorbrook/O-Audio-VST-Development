@@ -2,6 +2,22 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [1.11.5] - 2026-12-10
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The suite's fluted dial, from the shared fluted-dial module 1.0.0, replaces the vine arcs on all eight dials. The value arc is gone; the ink index line on the cap shows the setting, and a printed dot scale marks minimum, centre and maximum. The rim and cap stay still; only the index turns, eased as before.
+- The dials draw at 46 px (main row) and 28 px (detector strip) at the same centres, inside the same 52 / 34 px click areas, so their dot scales clear the title, the preset bar and the detector strip's rule. Captions, readouts and the meters do not move.
+
+### Testing
+
+- check-ui-labels 171 PASS, ui_tip_render_check 312 PASS, check-i18n --strict-v2 all pass (50 plugins), dial-scale selftest 4/4.
+- Rendered at 620 x 420, 1x and 4x, in English, French and Chinese. Every control group, caption, readout, meter, select and button box is identical to 1.11.4 (largest difference 0 px), and each dial is centred in its click area to within 0.01 px.
+- Nearest dot to anything else: 1.1 px (detector dials to the strip's rule) and 1.5 px (OUTPUT to the preset bar).
+- Drag, host-side changes (index at -135 / -67.5 / +135 degrees for 0 / 0.25 / 1 after the easing settles), double-click value entry, Alt-click reset to the default and the wheel all behave as in 1.11.4.
+
 ## [1.11.4] - 2026-11-03
 
 O-Comp now uses the shared preset-manager module (1.1.0) instead of its own older copies. No DSP or parameter change. User presets and saved sessions load with the same values as 1.11.3.

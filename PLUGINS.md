@@ -30,7 +30,7 @@ Ouaricon Plugins:
 | O-Tremolo | 📦 Installed | 1.11.2 | Audio Effect (Tremolo) | 2026-10-26 |
 | O-AnalogSaturation | 📦 Installed | 2.0.3 | Audio Effect (Saturation) | 2026-12-09 |
 | O-Marimba | 📦 Installed | 1.16.6 | Synth (Physical Model) | 2026-12-09 |
-| O-Comp | 📦 Installed | 1.11.4 | Audio Effect (Compressor) | 2026-11-03 |
+| O-Comp | 📦 Installed | 1.11.5 | Audio Effect (Compressor) | 2026-12-10 |
 | O-AnalogEQ | 📦 Installed | 1.5.8 | Audio Effect (EQ) | 2026-12-09 |
 | O-DigiDelay | 📦 Installed | 1.9.4 | Audio Effect (Delay) | 2026-11-03 |
 | O-simpleReverb | 📦 Installed | 3.0.1 | Audio Effect (Reverb) | 2026-10-19 |

@@ -68,9 +68,11 @@ dependencies: []
 used_by:
   - plugin: O-Tapestop
     version: 1.7.4
+  - plugin: O-Comp
+    version: 1.11.5
 
 changelog:
   - version: 1.0.0
     date: 2026-12-10
     changes:
-      - "Initial module (quick 261210-h2m): the O-AnalogSaturation 2.0.1 fluted dial as shared CSS (.fluted-dial, svg.fluted-dial-scale, .fluted-dial-cap, .fluted-dial-pointer, .fluted-dial-index) with --fd-* tokens, a dot-scale generator with a selftest against the O-AnalogSaturation and O-Marimba scales, markup and getResource() snippets. Tracers: O-Tapestop 1.7.4 (seed knob family)"
+      - "Initial module (quick 261210-h2m): the O-AnalogSaturation 2.0.1 fluted dial as shared CSS (.fluted-dial, svg.fluted-dial-scale, .fluted-dial-cap, .fluted-dial-pointer, .fluted-dial-index) with --fd-* tokens, a dot-scale generator with a selftest against the O-AnalogSaturation and O-Marimba scales, markup and getResource() snippets. Tracers: O-Tapestop 1.7.4 (seed knob family) and O-Comp 1.11.5 (vine-arc family)"
