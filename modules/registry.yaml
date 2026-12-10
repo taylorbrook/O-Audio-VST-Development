@@ -9,8 +9,8 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.4.1
-last_updated: 2026-12-08
+version: 1.5.0
+last_updated: 2026-12-10
 schema_version: 1.0.0
 
 # Module categories
@@ -817,6 +817,33 @@ modules:
     used_by:
       - plugin: O-AmbiComp
         version: 0.4.0
+
+  - name: fluted-dial
+    path: ui/fluted-dial
+    version: 1.0.0
+    description: |
+      The suite's rotary dial as one stylesheet (from O-AnalogSaturation
+      2.0.1, 2cd66e16): fluted rim and smooth cap that never turn, an ink
+      index line driven by --fd-rot, and a printed 270-degree dot scale with
+      larger dots at minimum, centre and maximum. Namespaced fluted-dial*
+      classes and --fd-* tokens read through var() fallbacks (no custom
+      properties declared). The scale is a static inline SVG from the
+      dev-time generator tools/dial-scale.js (--selftest against the
+      O-AnalogSaturation and O-Marimba scales). Direct-embed: the stylesheet
+      goes into the plugin's existing UIResources target and is served at
+      /css/fluted-dial.css; plugins keep their own drag / entry / ARIA code.
+    category: ui
+    origin: O-AnalogSaturation
+    provides:
+      - css: fluted-dial.css
+      - classes: [fluted-dial, fluted-dial-scale, fluted-dial-cap, fluted-dial-pointer, fluted-dial-index]
+      - tool: dial-scale.js
+    dependencies: []
+    tags: [ui, knob, dial, webview, css]
+    reuse_score: 9
+    used_by:
+      - plugin: O-Tapestop
+        version: 1.7.4
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY

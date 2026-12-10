@@ -1,0 +1,101 @@
+/*
+   This file is part of the Ouaricon Audio fluted-dial module.
+   Copyright (C) 2026  Ouaricon Audio
+
+   SPDX-License-Identifier: AGPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU Affero General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU Affero General Public License for more details.
+
+   You should have received a copy of the GNU Affero General Public License
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+/* ============================================================================
+   fluted-dial 1.0.0 — the suite's rotary dial.
+   Origin: O-AnalogSaturation 2.0.1 (2cd66e16): fluted rim, smooth cap, ink
+   index line, printed dot scale; the body never turns, only the index does.
+
+   CONTRACT
+   - Markup: the element that already has the dial's size gets class
+     .fluted-dial; its children, in order, are the generated
+     svg.fluted-dial-scale (tools/dial-scale.js), div.fluted-dial-cap and
+     div.fluted-dial-pointer > div.fluted-dial-index.
+   - Rotation: write --fd-rot (e.g. "-67.5deg") on the dial or any ancestor;
+     only .fluted-dial-pointer reads it. -135deg = minimum, +135deg = maximum.
+   - The plugin owns size, hit area, cursor, hover / active / focus states and
+     every interaction. This file sets none of them.
+   - This file declares NO custom properties. Every --fd-* token is read
+     through a var() fallback equal to O-AnalogSaturation's small-dial value,
+     so a plugin's own :root tokens always win.
+   - Every class is namespaced fluted-dial*: it can never restyle an existing
+     .knob, .knob-cap or .knob-scale.
+   ========================================================================= */
+
+/* Non-rotating body: fluted rim. */
+.fluted-dial {
+  box-sizing: border-box;
+  position: relative;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    var(--fd-flute-a, #E8D5B7) 0deg var(--fd-flute, 7.5deg),
+    var(--fd-flute-b, #B79D78) var(--fd-flute, 7.5deg) calc(var(--fd-flute, 7.5deg) * 2));
+  border: var(--fd-rim-w, 1.5px) solid var(--fd-rim, #8B7355);
+  box-shadow: var(--fd-shadow, 0 3px 5px rgba(0, 0, 0, 0.35), inset 0 0 2px rgba(0, 0, 0, 0.3));
+}
+
+/* Printed dot scale, centred on its containing block (normally the dial). */
+svg.fluted-dial-scale {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.fluted-dial-scale circle {
+  fill: var(--fd-scale-ink, var(--fd-ink, #3C2F2F));
+}
+
+/* Smooth cap inside the fluted rim. */
+.fluted-dial-cap {
+  position: absolute;
+  inset: var(--fd-cap-inset, 9.5%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%,
+    var(--fd-cap-hi, #FBEBCB), var(--fd-cap, #F5DEB3) 45%, var(--fd-cap-lo, #D8C5A7) 100%);
+  border: 1px solid var(--fd-cap-edge, rgba(139, 115, 85, 0.7));
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+/* The only part that turns. */
+.fluted-dial-pointer {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--fd-rot, 0deg));
+  transition: transform var(--fd-turn, 0.05s) ease-out;
+  pointer-events: none;
+}
+
+/* Ink index line on the cap. */
+.fluted-dial-index {
+  position: absolute;
+  top: var(--fd-index-top, 14.5%);
+  left: 50%;
+  width: var(--fd-index-w, 2.5px);
+  height: var(--fd-index-h, 22.5%);
+  transform: translateX(-50%);
+  background: var(--fd-ink, #3C2F2F);
+  border-radius: calc(var(--fd-index-w, 2.5px) / 2);
+  pointer-events: none;
+}

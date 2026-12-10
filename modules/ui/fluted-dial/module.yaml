@@ -1,0 +1,76 @@
+# fluted-dial module
+# The suite's rotary dial: fluted rim, smooth cap, ink index line, dot scale
+
+name: fluted-dial
+version: 1.0.0
+description: |
+  One CSS stylesheet that draws the suite's rotary dial on a plugin's existing
+  knob element: a fluted rim and a smooth cap that never turn, an ink index
+  line that does (driven by --fd-rot), and a printed 270-degree dot scale with
+  larger dots at minimum, centre and maximum. The scale is a static inline SVG
+  produced at development time by tools/dial-scale.js, so nothing is served as
+  JS. Every colour and dimension is a --fd-* token read through a var()
+  fallback; the module declares no custom properties of its own.
+
+category: ui
+author: Ouaricon Audio
+
+license:
+  code: AGPL-3.0-or-later   # css/, snippets/, tools/
+
+# Where the look comes from
+origin:
+  plugin: O-AnalogSaturation
+  version: 2.0.1
+  commit: 2cd66e16
+
+# What this module provides
+provides:
+  stylesheet: css/fluted-dial.css
+  served-urls:
+    - /css/fluted-dial.css
+  binary-data-symbols:        # hyphen STRIPPED by juce_add_binary_data
+    - fluteddial_css
+  classes:
+    - fluted-dial
+    - fluted-dial-scale
+    - fluted-dial-cap
+    - fluted-dial-pointer
+    - fluted-dial-index
+  tokens:
+    - --fd-flute-a
+    - --fd-flute-b
+    - --fd-flute
+    - --fd-rim
+    - --fd-rim-w
+    - --fd-shadow
+    - --fd-cap-hi
+    - --fd-cap
+    - --fd-cap-lo
+    - --fd-cap-edge
+    - --fd-cap-inset
+    - --fd-ink
+    - --fd-scale-ink
+    - --fd-index-top
+    - --fd-index-h
+    - --fd-index-w
+    - --fd-rot
+    - --fd-turn
+  tool: tools/dial-scale.js   # dev-time dot-scale generator, --selftest
+
+# How a plugin consumes it (see README.md)
+integration: direct-embed
+
+# Dependencies
+dependencies: []
+
+# Tracking
+used_by:
+  - plugin: O-Tapestop
+    version: 1.7.4
+
+changelog:
+  - version: 1.0.0
+    date: 2026-12-10
+    changes:
+      - "Initial module (quick 261210-h2m): the O-AnalogSaturation 2.0.1 fluted dial as shared CSS (.fluted-dial, svg.fluted-dial-scale, .fluted-dial-cap, .fluted-dial-pointer, .fluted-dial-index) with --fd-* tokens, a dot-scale generator with a selftest against the O-AnalogSaturation and O-Marimba scales, markup and getResource() snippets. Tracers: O-Tapestop 1.7.4 (seed knob family)"
