@@ -25,7 +25,7 @@
       "quick_id": "261211-9iy",
       "client_id": null,
       "description": "Fluted-dial rollout A4: convert the plugin-drawn seed knobs of O-Granulator and O-GranulatorInstrument to modules/ui/fluted-dial 1.2.0, leaving the knobs drawn by embedded effect-unit modules for batch M; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
-      "status": "pending",
+      "status": "complete",
       "depends_on": [],
       "planned_files": [],
       "directory": ".planning/quick/261211-9iy-fluted-dial-rollout-a4-granulators",
@@ -34,7 +34,7 @@
       "dispatched_branch": null,
       "dispatched_base": null,
       "wave": 0,
-      "commit": null,
+      "commit": "372ed846",
       "failure_reason": null
     },
     {

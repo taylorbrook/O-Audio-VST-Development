@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "batch_id": "261211-cox",
+  "created_at": "2026-12-11T16:08:19.161Z",
+  "options": {},
+  "base_revision": "9207893d2cb33e5baaccaf476244da0eafa72ef5",
+  "items": [
+    {
+      "quick_id": "261211-coy",
+      "client_id": null,
+      "description": "Fluted-dial rollout C2: convert the conic no-stem knobs of O-Formant, O-GrainScatter and O-TextureForge to modules/ui/fluted-dial 1.2.0 using the C1 recipe; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "pending",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261211-coy-fluted-dial-rollout-c2-conic-knobs",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": null,
+      "failure_reason": null
+    },
+    {
+      "quick_id": "261211-coz",
+      "client_id": null,
+      "description": "Fluted-dial rollout D2: convert the knobs of O-Gain, O-Polystutter and O-Texture (svg track/fill arcs removed, plain .knob styles replaced) to modules/ui/fluted-dial 1.2.0 using the D1 recipe; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "pending",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261211-coz-fluted-dial-rollout-d2-arc-knobs",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": null,
+      "failure_reason": null
+    },
+    {
+      "quick_id": "261211-cp0",
+      "client_id": null,
+      "description": "Fluted-dial rollout M: convert the knobs drawn by shared modules to modules/ui/fluted-dial - modules/effects analog-eq-unit, compressor-unit and reverb-unit, and the tuning panel's A4 REF knob (#ref-pitch-knob, shared tuning module plus the local copies) - with a module version bump each, then re-embed and rebuild every consuming plugin with a patch bump, CHANGELOG, STATUS, PLUGINS.md row, registry rows, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "pending",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261211-cp0-fluted-dial-rollout-m-module-drawn-knobs",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": null,
+      "failure_reason": null
+    },
+    {
+      "quick_id": "261211-cp1",
+      "client_id": null,
+      "description": "Fluted-dial rollout A-arc: convert O-ReverseDelay's arc knobs to modules/ui/fluted-dial, removing the value arc; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump, CHANGELOG, STATUS, PLUGINS.md row, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tag",
+      "status": "pending",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261211-cp1-fluted-dial-rollout-a-arc-reversedelay",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": null,
+      "failure_reason": null
+    }
+  ]
+}
