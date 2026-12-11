@@ -438,6 +438,15 @@ OuariconDigitalDelayAudioProcessorEditor::getResource(const juce::String& url)
         };
     }
 
+    // v1.9.5 - shared fluted dial (modules/ui/fluted-dial). juce_add_binary_data
+    // strips the hyphen: fluted-dial.css -> fluteddial_css.
+    if (url == "/css/fluted-dial.css") {
+        return juce::WebBrowserComponent::Resource {
+            makeVector(BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize),
+            juce::String("text/css; charset=utf-8")
+        };
+    }
+
     // 404 - resource not found
     return std::nullopt;
 }

@@ -5,6 +5,23 @@ All notable changes to this plugin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.5] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 6 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the vine value arcs.
+- The dials draw at 50 px at the same centres inside the unchanged 60 px click areas, so the printed scales clear the caption chips above them.
+- Until the host has sent its first values a dial points at minimum, as the empty arc did.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 130 PASS (unchanged from 1.9.4); ui_tip_render_check 300 passed (unchanged); check-i18n --strict-v2 passes.
+- Renders at the shipping frame (700 x 196), 1x and 4x, in en / fr / zh-Hans, at rest and in all 2 gate states: every box outside the dials moves 0 px; the closest dot sits 1.8 px from the Spread caption chip (top dot).
+- Drag, double-click value entry (readout and dial), Alt-click, the wheel and the arrow keys on Time and Feedback give the same values as 1.9.4; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.9.4] - 2026-11-03
 
 O-DigiDelay now uses the shared preset-manager module (1.1.1) instead of its own older copies. No DSP or parameter change. Factory presets, user presets and saved sessions load with the same values as 1.9.3, and bypass is still never saved in or applied from a preset.

@@ -1,10 +1,10 @@
 ---
 plugin: O-DigiDelay
-version: 1.9.4
+version: 1.9.5
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-11-03
+last_updated: 2026-12-11
 workflow_mode: manual
 next_action: plugin_complete
 ---

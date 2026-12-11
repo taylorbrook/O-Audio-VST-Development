@@ -106,6 +106,8 @@ used_by:
     version: 1.6.1
   - plugin: O-Chorus
     version: 1.10.4
+  - plugin: O-DigiDelay
+    version: 1.9.5
 
 changelog:
   - version: 1.2.0
