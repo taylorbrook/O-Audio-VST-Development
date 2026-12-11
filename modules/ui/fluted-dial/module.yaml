@@ -82,6 +82,8 @@ used_by:
     version: 2.0.4
   - plugin: O-Marimba
     version: 1.16.7
+  - plugin: O-simpleFM
+    version: 1.6.3
 
 changelog:
   - version: 1.1.0

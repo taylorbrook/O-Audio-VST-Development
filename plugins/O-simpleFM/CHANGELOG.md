@@ -3,6 +3,22 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.6.3] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 15 dials are now the suite's fluted dial from the shared fluted-dial module 1.1.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. Replaces the segmented seed knob and its stem.
+- The dials draw at 50 / 44 px at the same centres inside the unchanged 56 / 48 px click areas, so the printed scales clear the dotted group-title rules.
+- Hovering or pressing a dial lifts its body, cap and index only; the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 214 PASS lines (unchanged from 1.6.2); check-i18n --strict-v2 passes; dial-scale selftest passes.
+- Renders at the shipping frame (760 x 980), 1x and 4x, in en / fr / zh-Hans, at rest and in the 4 gate states: every box outside the dials moves 0 px; the closest dot sits 1.5 px from the dotted group-title rules.
+- Drag, host value changes (index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1), double-click, Alt-click and the wheel on ratio and modAttack give the same values as 1.6.2; on hover and press no dot moves (0 px).
+
 ## [1.6.2] - 2026-11-26
 
 ### Fixed

@@ -10,7 +10,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # JucePlugin_VersionString from this. A mismatched harness version rewrites the
 # user's real factory-preset directory (the .factory-version sentinel compares
 # against JucePlugin_VersionString).
-set(OSIMPLEFM_VERSION "1.6.2")
+set(OSIMPLEFM_VERSION "1.6.3")
 
 juce_add_plugin(O-simpleFM
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
@@ -71,6 +71,8 @@ juce_add_binary_data(O-simpleFM_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.6.3 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 # Required JUCE modules

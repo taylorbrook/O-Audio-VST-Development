@@ -202,8 +202,8 @@ function updateKnobVisual(id) {
   const norm = st.getNormalisedValue();
   const knob = document.getElementById(`knob-${id}`);
   if (knob) {
-    const stem = knob.querySelector(".knob-stem");
-    if (stem) stem.style.transform = `translate(-50%, -100%) rotate(${normToDeg(norm)}deg)`;
+    // v1.6.3 fluted dial, A-lift: only .fluted-dial-pointer turns, it inherits --fd-rot.
+    knob.style.setProperty("--fd-rot", `${normToDeg(norm)}deg`);
   }
   const valEl = document.getElementById(`val-${id}`);
   if (valEl) {
