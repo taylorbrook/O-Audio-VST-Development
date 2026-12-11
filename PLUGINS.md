@@ -71,7 +71,7 @@ Ouaricon Plugins:
 | O-AmbiComp | 🚧 Stage 3 | 0.7.0 | Audio Effect (Ambisonic Compressor + Limiter) | 2026-12-10 |
 | O-ReverseDelay | 📦 Installed | 1.23.0 | Audio Effect (Granular Reverse Delay) | 2026-12-05 |
 | O-Octagon | 📦 Installed | 1.17.1 | Audio Effect (8-Channel DBAP Spatializer) | 2026-11-17 |
-| O-Bitrot | 📦 Installed | 1.17.3 | Audio Effect (Broken-Media Degradation) | 2026-10-19 |
+| O-Bitrot | 📦 Installed | 1.17.4 | Audio Effect (Broken-Media Degradation) | 2026-12-11 |
 | O-Tapestop | 📦 Installed | 1.7.5 | Audio Effect (Tapestop/Start + Scratch/Continuous Varispeed) | 2026-12-10 |
 | O-Emulator | 📦 Installed | 1.5.2 | Audio Effect (Retro Console Emulation) | 2026-12-11 |
 | O-Granulator | ✅ Working | 1.2.0 | Audio Effect (Live-Input Granular Engine) | 2026-11-07 |

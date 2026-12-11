@@ -2,6 +2,24 @@
 
 All notable changes to O-Bitrot are documented here.
 
+## [1.17.4] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 30 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the seed knob and its turning green stem.
+- Each size class draws one size at the same centres inside its unchanged click areas: 42 px in the 50 px knobs, 50 px in the 58 px compact-disc knobs, Mix at its full 56 px and the free clock rate at its full 40 px, so the printed scales clear the captions above them.
+- Crush Env Amt keeps its centre tick and leaves out the centre dot of its scale. The tick stays exactly where it was (its offset now counts from the dial edge, as the knob border went).
+- Switched-off panels still dim the whole dial, scale included.
+- Hovering lifts the body, cap and index only (1.05; 0.98 while pressed); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 88 PASS, ui_drag_tooltip_check 6, ui_preset_menu_check 35 and ui_tooltip_clamp_check 220 PASS, all unchanged from 1.17.3 in three runs each side. The drag check now reads the index angle from --fd-rot; the hand-built test trees and tests/ui-stub/serve-stub.sh now serve the module stylesheet; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 740), 1x and 4x, in en / fr / zh-Hans, at rest and in all 3 gate states: every box outside the dials moves 0 px; the closest dot sits 1.0 px from the caption above (Tape Prob, top dot).
+- Drag, double-click value entry, Alt-click and the wheel on Tape Prob, CD Severity, Mix, Crush Env Amt and the free clock rate give the same values as 1.17.3; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.17.3] — 2026-10-19
 
 ### Fixed

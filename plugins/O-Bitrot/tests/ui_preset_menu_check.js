@@ -104,6 +104,8 @@ function buildRoot() {
     fs.mkdirSync(path.join(root, 'css'), { recursive: true });
     fs.mkdirSync(path.join(root, 'fonts'), { recursive: true });
     fs.copyFileSync(path.join(ebg, 'css', 'eb-garamond.css'), path.join(root, 'css', 'eb-garamond.css'));
+    // 1.17.4: the shared fluted dial stylesheet also lives outside publicDir (modules/ui/fluted-dial)
+    fs.copyFileSync(path.join(pluginRoot, '..', '..', 'modules', 'ui', 'fluted-dial', 'css', 'fluted-dial.css'), path.join(root, 'css', 'fluted-dial.css'));
     for (const f of ['EBGaramond-Regular.woff2', 'EBGaramond-Italic.woff2', 'EBGaramond-Bold.woff2'])
         fs.copyFileSync(path.join(ebg, 'fonts', f), path.join(root, 'fonts', f));
     return root;

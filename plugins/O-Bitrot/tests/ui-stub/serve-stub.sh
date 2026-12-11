@@ -25,6 +25,9 @@ EBG="$(cd "$HERE/../../../../modules/ui/eb-garamond" && pwd)"
 mkdir -p "$ROOT/css" "$ROOT/fonts"
 cp "$EBG/css/eb-garamond.css" "$ROOT/css/"
 cp "$EBG"/fonts/EBGaramond-{Regular,Italic,Bold}.woff2 "$ROOT/fonts/"
+# 1.17.4: the shared fluted dial stylesheet (modules/ui/fluted-dial), also outside publicDir
+FD="$(cd "$HERE/../../../../modules/ui/fluted-dial" && pwd)"
+cp "$FD/css/fluted-dial.css" "$ROOT/css/"
 
 echo "Serving $ROOT on http://localhost:$PORT"
 exec python3 -m http.server "$PORT" --directory "$ROOT" --bind 127.0.0.1

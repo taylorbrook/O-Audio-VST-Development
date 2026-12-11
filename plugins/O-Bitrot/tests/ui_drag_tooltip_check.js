@@ -35,7 +35,8 @@ let failed = 0; const check = (ok, d) => { console.log(`  ${ok?'PASS':'FAIL'}: $
   // WR-10: drag 100px up, press Shift mid-drag with no movement → value must not jump; release Shift → no jump.
   const knob = page.locator('.knob[data-param="TAPE_PROB"]'); const bb = await knob.boundingBox();
   const cx = bb.x + bb.width/2, cy = bb.y + bb.height/2;
-  const angle = () => knob.locator('.stem').evaluate(e => e.style.transform);
+  // 1.17.4: the stem went; the index angle is the --fd-rot custom property render() writes on the .knob
+  const angle = () => knob.evaluate(e => e.style.getPropertyValue('--fd-rot'));
   await page.mouse.move(cx, cy); await page.mouse.down();
   for (let i=1;i<=10;i++) await page.mouse.move(cx, cy - 10*i);
   const a0 = await angle();
