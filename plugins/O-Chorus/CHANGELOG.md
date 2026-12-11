@@ -1,5 +1,22 @@
 # O-Chorus Changelog
 
+## [1.10.4] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 8 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the vine value arcs.
+- The dials draw at 36 px at the same centres inside the unchanged 48 px click areas, so the printed scales clear the Load / Save buttons above Mix and Drive.
+- Rate, Depth and Voices sit directly under the plugin title, so each keeps the 36 px size and leaves out the top (centre) dot of its scale, which would touch the title in Chinese.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 88 PASS (unchanged from 1.10.3); ui_tip_render_check 345 passed (unchanged); check-i18n --strict-v2 passes.
+- Renders at the shipping frame (700 x 125), 1x and 4x, in en / fr / zh-Hans, at rest and in the gate state: every box outside the dials moves 0 px; the closest dot sits 1.9 px from the Load button (Mix, top dot).
+- Drag, double-click value entry (readout and dial), Alt-click, the wheel and the arrow keys on Rate and Mix give the same values as 1.10.3; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.10.3] - 2026-10-26
 
 Windows WebView2 hardening (ui-hardening-phase0). No DSP, parameter, preset or state change; macOS behaviour and look unchanged.

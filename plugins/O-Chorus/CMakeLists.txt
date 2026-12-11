@@ -9,7 +9,7 @@ juce_add_plugin(OuariconChorus
     PLUGIN_CODE OuCh
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Chorus${OUARICON_DEV_SUFFIX}"
-    VERSION 1.10.3
+    VERSION 1.10.4
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -72,6 +72,8 @@ juce_add_binary_data(OuariconChorus_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.10.4 - shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(OuariconChorus

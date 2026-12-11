@@ -26,6 +26,7 @@
   <!-- v1.7.0 (R5): the bundled EB Garamond face (modules/ui/eb-garamond),
        ahead of the page's own styles so --font-serif resolves to it -->
   <link rel="stylesheet" href="css/eb-garamond.css">
+  <link rel="stylesheet" href="css/fluted-dial.css">
   <style>
     /* ===== PALETTE (v1.7.0) =====
        Names follow ouaricon-naturalist-001's token vocabulary where the value
@@ -63,6 +64,10 @@
          left ahead of it, an Office-installed Windows Garamond would win.
          Georgia before Times, CJK tail before the one generic (see CJK TAIL). */
       --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+      /* v1.10.4 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: the vine arc had no transition and updateDisplay writes directly; index and dots in --brown-text, the rest keeps the module wheat */
+      --fd-ink:     var(--brown-text);
+      --fd-turn:    0s;
     }
 
     html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
@@ -457,23 +462,12 @@
       position: relative;
     }
 
-    .knob-visual svg {
-      width: 100%;
-      height: 100%;
-      transform: rotate(-135deg);
-    }
-
-    .knob-track {
-      fill: none;
-      stroke: var(--knob-track);
-      stroke-width: 2;
-    }
-
-    .knob-vine {
-      fill: none;
-      stroke: var(--green-arc);
-      stroke-width: 3;
-      stroke-linecap: round;
+    /* v1.10.4 fluted dial from modules/ui/fluted-dial, placement B: drawn 36 px at the
+       same centre inside the unchanged 48 px hit box, inset (48 - 36) / 2. Only
+       .fluted-dial-pointer turns, via --fd-rot set by updateDisplay(). */
+    .knob-visual > .fluted-dial {
+      position: absolute;
+      inset: 6px;
     }
 
     .knob-label {
@@ -975,11 +969,7 @@
         <div class="knob-container">
           <div class="knob" data-param="rate">
             <div class="knob-visual">
-              <svg viewBox="0 0 52 52">
-                <circle class="knob-track" cx="26" cy="26" r="22"/>
-                <circle class="knob-vine" id="vine-rate" cx="26" cy="26" r="22"
-                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
-              </svg>
+              <div class="fluted-dial"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
             </div>
             <span class="knob-label" data-i18n="label.rate" data-label="Rate">Rate</span>
             <span class="knob-value" data-value="rate">1.00 Hz</span>
@@ -988,11 +978,7 @@
         <div class="knob-container">
           <div class="knob" data-param="depth">
             <div class="knob-visual">
-              <svg viewBox="0 0 52 52">
-                <circle class="knob-track" cx="26" cy="26" r="22"/>
-                <circle class="knob-vine" id="vine-depth" cx="26" cy="26" r="22"
-                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
-              </svg>
+              <div class="fluted-dial"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
             </div>
             <span class="knob-label" data-i18n="label.depth" data-label="Depth">Depth</span>
             <span class="knob-value" data-value="depth">50%</span>
@@ -1001,11 +987,7 @@
         <div class="knob-container">
           <div class="knob" data-param="voices">
             <div class="knob-visual">
-              <svg viewBox="0 0 52 52">
-                <circle class="knob-track" cx="26" cy="26" r="22"/>
-                <circle class="knob-vine" id="vine-voices" cx="26" cy="26" r="22"
-                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
-              </svg>
+              <div class="fluted-dial"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
             </div>
             <span class="knob-label" data-i18n="label.voices" data-label="Voices">Voices</span>
             <span class="knob-value" data-value="voices">4</span>
@@ -1014,11 +996,7 @@
         <div class="knob-container">
           <div class="knob" data-param="spread">
             <div class="knob-visual">
-              <svg viewBox="0 0 52 52">
-                <circle class="knob-track" cx="26" cy="26" r="22"/>
-                <circle class="knob-vine" id="vine-spread" cx="26" cy="26" r="22"
-                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
-              </svg>
+              <div class="fluted-dial"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="0" cy="-21.5" r="1.6"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
             </div>
             <span class="knob-label" data-i18n="label.spread" data-label="Spread">Spread</span>
             <span class="knob-value" data-value="spread">0%</span>
@@ -1042,11 +1020,7 @@
         <div class="knob-container">
           <div class="knob" data-param="width">
             <div class="knob-visual">
-              <svg viewBox="0 0 52 52">
-                <circle class="knob-track" cx="26" cy="26" r="22"/>
-                <circle class="knob-vine" id="vine-width" cx="26" cy="26" r="22"
-                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
-              </svg>
+              <div class="fluted-dial"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="0" cy="-21.5" r="1.6"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
             </div>
             <span class="knob-label" data-i18n="label.width" data-label="Width">Width</span>
             <span class="knob-value" data-value="width">70%</span>
@@ -1055,11 +1029,7 @@
         <div class="knob-container">
           <div class="knob" data-param="tone">
             <div class="knob-visual">
-              <svg viewBox="0 0 52 52">
-                <circle class="knob-track" cx="26" cy="26" r="22"/>
-                <circle class="knob-vine" id="vine-tone" cx="26" cy="26" r="22"
-                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
-              </svg>
+              <div class="fluted-dial"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="0" cy="-21.5" r="1.6"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
             </div>
             <span class="knob-label" data-i18n="label.tone" data-label="Tone">Tone</span>
             <span class="knob-value" data-value="tone">0%</span>
@@ -1068,11 +1038,7 @@
         <div class="knob-container">
           <div class="knob" data-param="mix">
             <div class="knob-visual">
-              <svg viewBox="0 0 52 52">
-                <circle class="knob-track" cx="26" cy="26" r="22"/>
-                <circle class="knob-vine" id="vine-mix" cx="26" cy="26" r="22"
-                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
-              </svg>
+              <div class="fluted-dial"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="0" cy="-21.5" r="1.6"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
             </div>
             <span class="knob-label" data-i18n="label.mix" data-label="Mix">Mix</span>
             <span class="knob-value" data-value="mix">50%</span>
@@ -1081,11 +1047,7 @@
         <div class="knob-container">
           <div class="knob" data-param="drive">
             <div class="knob-visual">
-              <svg viewBox="0 0 52 52">
-                <circle class="knob-track" cx="26" cy="26" r="22"/>
-                <circle class="knob-vine" id="vine-drive" cx="26" cy="26" r="22"
-                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
-              </svg>
+              <div class="fluted-dial"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="0" cy="-21.5" r="1.6"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
             </div>
             <span class="knob-label" data-i18n="label.drive" data-label="Drive">Drive</span>
             <span class="knob-value" data-value="drive">30%</span>
@@ -1183,11 +1145,9 @@
     document.addEventListener("contextmenu", (e) => e.preventDefault());
 
     // ════════════════════════════════════════════════════════════════
-    // SVG Vine-Arc Knob system — 270-degree arc
+    // Knob system — fluted dials (v1.10.4, modules/ui/fluted-dial), 270-degree sweep
     // ════════════════════════════════════════════════════════════════
 
-    // Arc geometry: r=22, circumference = 2*PI*22 = 138.23, 270° arc = 103.67
-    const ARC_LENGTH = 103.67;
     const SENSITIVITY = 0.005;
     const FINE_SENSITIVITY = 0.001;
 
@@ -1436,13 +1396,12 @@
         if (p.id === 'rate') rateState = state;
 
         const knobEl = document.querySelector(`.knob[data-param="${p.id}"]`);
-        const vine = document.getElementById(`vine-${p.id}`);
+        const dial = knobEl && knobEl.querySelector('.knob-visual');
         const valueEl = document.querySelector(`[data-value="${p.id}"]`);
-        if (!knobEl || !vine) return;
+        if (!knobEl || !dial) return;
 
         function updateDisplay(norm) {
-          const offset = ARC_LENGTH - (norm * ARC_LENGTH);
-          vine.style.strokeDashoffset = offset;
+          dial.style.setProperty('--fd-rot', (-135 + norm * 270) + 'deg');
           // Skipped while a value field is open in the readout (it would wipe
           // the field); close() repaints from live state.
           if (valueEl && p.fmt && valueEl.dataset.editing !== '1') valueEl.textContent = p.fmt(norm);

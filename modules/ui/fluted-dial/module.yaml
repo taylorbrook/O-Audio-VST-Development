@@ -104,6 +104,8 @@ used_by:
     version: 1.0.1
   - plugin: O-simpleBeatmaker
     version: 1.6.1
+  - plugin: O-Chorus
+    version: 1.10.4
 
 changelog:
   - version: 1.2.0

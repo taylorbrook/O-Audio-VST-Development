@@ -44,7 +44,7 @@ Ouaricon Plugins:
 | O-FreqPulse | 📦 Installed | 1.20.2 | Audio Effect (Spectral Sequencer) | 2026-10-19 |
 | O-SpectralShaper | 📦 Installed | 1.10.3 | Audio Effect (Spectral Transient Shaper) | 2026-11-03 |
 | O-GrainScatter | 📦 Installed | 3.6.0 | Audio Effect (Granular Stutter Engine) | 2026-11-04 |
-| O-Chorus | 📦 Installed | 1.10.3 | Audio Effect (Chorus) | 2026-10-26 |
+| O-Chorus | 📦 Installed | 1.10.4 | Audio Effect (Chorus) | 2026-12-11 |
 | O-Orbit | 📦 Installed | 1.4.6 | Audio Effect (Spatial Orbiter) | 2026-11-25 |
 | O-TextureForge | 📦 Installed | 1.9.0 | Instrument (Concatenative Synth) | 2026-12-05 |
 | O-Texture | 📦 Installed | 0.6.3 | Instrument/Effect (Neural Texture Synth) | 2026-11-25 |
