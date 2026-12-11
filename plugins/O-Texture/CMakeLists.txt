@@ -39,7 +39,7 @@ juce_add_plugin(${PROJECT_NAME}
     PLUGIN_CODE OuTx
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Texture${OUARICON_DEV_SUFFIX}"
-    VERSION 0.6.3
+    VERSION 0.6.4
     IS_SYNTH TRUE
     # MIDI input is required by the AU spec for MusicDevice (aumu) — auval
     # fails without it — even though v0.1.x ignores all MIDI (IN-07).
@@ -136,6 +136,8 @@ juce_add_binary_data(${PROJECT_NAME}_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v0.6.4 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(${PROJECT_NAME}

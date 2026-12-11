@@ -478,7 +478,6 @@ function updateKnob(id) {
     const knob = document.getElementById(`knob-${id}`);
     if (!knob) return;
 
-    const indicator = knob.querySelector('.knob-indicator');
     const valueDisplay = knob.parentElement.querySelector('.knob-value');
     let sliderState;
 
@@ -491,7 +490,7 @@ function updateKnob(id) {
     const normValue = sliderState.getNormalisedValue();
     // Rotation: 0 = -135deg, 1 = +135deg
     const angle = -135 + normValue * 270;
-    indicator.style.transform = `translate(-50%, -100%) rotate(${angle}deg)`;
+    knob.style.setProperty('--fd-rot', angle + 'deg');
 
     // Skipped while the value-entry field is open, or it would be wiped.
     if (valueDisplay && valueDisplay.dataset.editing !== '1') {

@@ -26,6 +26,7 @@
     <!-- v0.6.0 (R5): the bundled house serif, linked AHEAD of the page style so
          --font-serif's first family is defined before the page sheet asks for it. -->
     <link rel="stylesheet" href="css/eb-garamond.css">
+    <link rel="stylesheet" href="css/fluted-dial.css">
     <link rel="stylesheet" href="css/ouaricon-naturalist.css">
 </head>
 <body>
@@ -235,8 +236,8 @@
             <!-- Brightness Knob -->
             <div class="knob-container">
                 <div id="knob-brightness" class="knob">
-                    <div class="knob-bg"></div>
-                    <div class="knob-indicator"></div>
+                    <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
+                    <svg class="fluted-dial-scale" width="84" height="84" viewBox="-42 -42 84 84" aria-hidden="true"><circle cx="-27.22" cy="27.22" r="2.2"/><circle cx="-36.62" cy="11.9" r="1.3"/><circle cx="-38.03" cy="-6.02" r="1.3"/><circle cx="-31.15" cy="-22.63" r="1.3"/><circle cx="-17.48" cy="-34.3" r="1.3"/><circle cx="0" cy="-38.5" r="2.2"/><circle cx="17.48" cy="-34.3" r="1.3"/><circle cx="31.15" cy="-22.63" r="1.3"/><circle cx="38.03" cy="-6.02" r="1.3"/><circle cx="36.62" cy="11.9" r="1.3"/><circle cx="27.22" cy="27.22" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.brightness" data-label="Brightness">Brightness</div>
                 <div class="knob-value">0.00</div>
@@ -245,8 +246,8 @@
             <!-- Mix Knob -->
             <div class="knob-container">
                 <div id="knob-mix" class="knob">
-                    <div class="knob-bg"></div>
-                    <div class="knob-indicator"></div>
+                    <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
+                    <svg class="fluted-dial-scale" width="84" height="84" viewBox="-42 -42 84 84" aria-hidden="true"><circle cx="-27.22" cy="27.22" r="2.2"/><circle cx="-36.62" cy="11.9" r="1.3"/><circle cx="-38.03" cy="-6.02" r="1.3"/><circle cx="-31.15" cy="-22.63" r="1.3"/><circle cx="-17.48" cy="-34.3" r="1.3"/><circle cx="0" cy="-38.5" r="2.2"/><circle cx="17.48" cy="-34.3" r="1.3"/><circle cx="31.15" cy="-22.63" r="1.3"/><circle cx="38.03" cy="-6.02" r="1.3"/><circle cx="36.62" cy="11.9" r="1.3"/><circle cx="27.22" cy="27.22" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.mix" data-label="Mix">Mix</div>
                 <div class="knob-value">1.00</div>
@@ -255,8 +256,8 @@
             <!-- Output Level Knob (v0.6.1): the final dB trim after Mix -->
             <div class="knob-container">
                 <div id="knob-outputLevel" class="knob">
-                    <div class="knob-bg"></div>
-                    <div class="knob-indicator"></div>
+                    <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
+                    <svg class="fluted-dial-scale" width="84" height="84" viewBox="-42 -42 84 84" aria-hidden="true"><circle cx="-27.22" cy="27.22" r="2.2"/><circle cx="-36.62" cy="11.9" r="1.3"/><circle cx="-38.03" cy="-6.02" r="1.3"/><circle cx="-31.15" cy="-22.63" r="1.3"/><circle cx="-17.48" cy="-34.3" r="1.3"/><circle cx="0" cy="-38.5" r="2.2"/><circle cx="17.48" cy="-34.3" r="1.3"/><circle cx="31.15" cy="-22.63" r="1.3"/><circle cx="38.03" cy="-6.02" r="1.3"/><circle cx="36.62" cy="11.9" r="1.3"/><circle cx="27.22" cy="27.22" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.outputLevel" data-label="Output">Output</div>
                 <div class="knob-value">-6.0 dB</div>

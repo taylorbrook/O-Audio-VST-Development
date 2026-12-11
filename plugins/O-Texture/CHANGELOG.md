@@ -5,6 +5,27 @@ All notable changes to O-Texture will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.4] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 3 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- They replace the knob faces and their green indicator bars.
+- They draw at their full 64 px click areas with an 11-dot scale, centred where the knobs were.
+- The index sweeps from 7:30 to 4:30 as before.
+- The index is brown ink instead of green.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 88 PASS and the tooltip render check (335 PASS), unchanged from 0.6.3; check-i18n --strict-v2 passes.
+- Renders at the editor frame (800 x 600), 1x and 4x, in en / fr / zh-Hans across rest, the settings popover, Freeze on and the Mix value field open: every box outside the dials moves 0 px; the closest dot sits 8.8 px from the Brightness caption below it.
+- Drag, double-click value entry and Alt-click on Brightness, Mix and Output give the same values as 0.6.3; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; nothing lifts and no dot moves on hover or while dragging.
+- A same-session pixel pair against the previous version shows 0 changed pixels outside the dials.
+- The tooltip render check's module-ran witness now reads the Brightness dial's `--fd-rot` instead of the removed indicator's transform.
+
 ## [0.6.3] — 2026-11-25
 
 ### Fixed

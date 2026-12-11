@@ -47,7 +47,7 @@
 
     /* Decoration only - never text */
     --walnut: #8B7355;           /* hairlines, disabled borders */
-    --sage: #6B8E4E;             /* slider thumbs, knob pointer, XY trail */
+    --sage: #6B8E4E;             /* slider thumbs, XY trail */
     --sage-rgb: 107, 142, 78;
     --sage-fill: #4E6839;        /* active fills behind cream text; tooltip title (5.10 on paper) */
     --sage-deep: #3C5C1A;        /* active-fill borders, focus rings */
@@ -60,6 +60,12 @@
        this sheet). Georgia before Times so an un-loaded face still converges
        on the suite's fallback; the CJK tail is the v0.5.0 one. */
     --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+    /* v0.6.4 fluted-dial tokens (modules/ui/fluted-dial): rim in --walnut, index and dots in --ink, cap and flutes keep the module wheat; --fd-turn 0.05s ease, as the old indicator turned */
+    --fd-rim: var(--walnut);
+    --fd-ink: var(--ink);
+    --fd-turn: 0.05s;
+    --fd-ease: ease;
 }
 
 * {
@@ -389,27 +395,13 @@ body::after {
     cursor: ns-resize;
 }
 
-.knob-bg {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 30%, var(--paper-mid), var(--knob-ring));
-    border: 2px solid var(--ink);
-    box-shadow:
-        inset 2px 2px 4px rgba(0,0,0,0.2),
-        2px 2px 4px rgba(0,0,0,0.1);
-}
-
-.knob-indicator {
+/* v0.6.4 fluted dial (modules/ui/fluted-dial), placement B: drawn 64 px at the same centre inside the unchanged
+   64 px .knob; the scale is the hit's last child; only .fluted-dial-pointer turns, via --fd-rot set in
+   updateKnob(). The body takes no pointer events, so presses land on the .knob itself. */
+.knob > .fluted-dial {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 3px;
-    height: 28px;
-    background: var(--sage);
-    transform-origin: bottom center;
-    transform: translate(-50%, -100%) rotate(0deg);
-    transition: transform 0.05s;
+    inset: 0;
+    pointer-events: none;
 }
 
 .knob-label {

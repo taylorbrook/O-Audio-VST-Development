@@ -261,6 +261,15 @@ TextureEditor::getResource(const juce::String& url)
             juce::String("font/woff2")};
     }
 
+    // v0.6.4: shared fluted dial stylesheet (modules/ui/fluted-dial)
+    // juce_add_binary_data drops the hyphen: fluteddial_css
+    if (url == "/css/fluted-dial.css")
+    {
+        return juce::WebBrowserComponent::Resource{
+            makeVector(BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize),
+            juce::String("text/css")};
+    }
+
     // Images
     if (url == "/img/fern.png")
     {

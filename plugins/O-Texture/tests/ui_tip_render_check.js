@@ -290,13 +290,13 @@ const READ_TIP = `() => {
 
     // Non-vacuity: js/main.js must have RUN. A TDZ throw out of module
     // evaluation leaves the HTML looking correct and every control dead
-    // (pattern_module_toplevel_init_tdz). The knob indicator's transform is
-    // written ONLY by updateKnob() — the markup carries no inline style — so a
-    // populated transform proves the module reached its bindings.
+    // (pattern_module_toplevel_init_tdz). The dial's --fd-rot is written ONLY
+    // by updateKnob() — the markup carries no inline style — so a populated
+    // --fd-rot proves the module reached its bindings.
     const alive = await page.evaluate(
-        () => (document.querySelector('#knob-brightness .knob-indicator') || {}).style?.transform || '');
-    check(/rotate\(/.test(alive),
-        `[0] js/main.js ran — the brightness indicator carries a JS-written transform "${alive}"`);
+        () => (document.getElementById('knob-brightness') || {}).style?.getPropertyValue('--fd-rot') || '');
+    check(/deg$/.test(alive),
+        `[0] js/main.js ran — the brightness dial carries a JS-written --fd-rot "${alive}"`);
 
     // ── NC-3. the z-index, against the fern that would hide a tip ───────────
     // A hover check that reads only `visibility` cannot see a tip painted UNDER
