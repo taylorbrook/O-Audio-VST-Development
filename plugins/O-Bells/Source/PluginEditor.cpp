@@ -1211,6 +1211,14 @@ OBellsAudioProcessorEditor::getResource(const juce::String& url)
         };
     }
 
+    // v4.9.6: shared fluted dial stylesheet (modules/ui/fluted-dial); juce_add_binary_data strips the hyphen.
+    if (url == "/css/fluted-dial.css") {
+        return juce::WebBrowserComponent::Resource {
+            makeVector(BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize),
+            juce::String("text/css; charset=utf-8")
+        };
+    }
+
     // Resource not found
     juce::Logger::writeToLog("O-Bells: Resource not found: " + url);
     return std::nullopt;

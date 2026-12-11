@@ -8,7 +8,7 @@ juce_add_plugin(O-Bells
     PLUGIN_CODE OBls
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Bells${OUARICON_DEV_SUFFIX}"
-    VERSION 4.9.5
+    VERSION 4.9.6
     # Synthesizer configuration
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
@@ -112,6 +112,8 @@ juce_add_binary_data(O-Bells_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v4.9.6: the shared fluted dial stylesheet (modules/ui/fluted-dial); symbol fluteddial_css
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(O-Bells

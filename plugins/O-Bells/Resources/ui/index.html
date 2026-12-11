@@ -24,6 +24,7 @@
     <meta name="viewport" content="width=800, height=600">
     <title>Ouaricon Bells</title>
     <link rel="stylesheet" href="/css/eb-garamond.css">
+    <link rel="stylesheet" href="/css/fluted-dial.css">
     <link rel="stylesheet" href="/css/tuning-panel.css">
     <style>
         /* ====================================================================
@@ -39,6 +40,8 @@
             --text-walnut-mid: #715D45;   /* 5.11 on #F5E6D3, 4.56 on #EBD9C7 */
             --text-sage-mid: #4E6839;     /* 4.83 on the #EDE1CB hint band */
             --text-secondary: #5C4033;    /* 7.67 on #F5E6D3 */
+            /* v4.9.6 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: the old value arc was written directly, with no transition; rim and ink keep the module fallbacks #8B7355 / #3C2F2F (the page's walnut border and caption ink), cap and flutes keep the module wheat */
+            --fd-turn: 0s;
         }
 
         /* ====================================================================
@@ -338,23 +341,12 @@
             position: relative;
         }
 
-        #effects-tab .knob-visual svg {
-            width: 100%;
-            height: 100%;
-            transform: rotate(-135deg);
-        }
-
-        #effects-tab .knob-track {
-            fill: none;
-            stroke: rgba(139, 115, 85, 0.3);
-            stroke-width: 2;
-        }
-
-        #effects-tab .knob-vine {
-            fill: none;
-            stroke: #6B8E23;
-            stroke-width: 3;
-            stroke-linecap: round;
+        /* v4.9.6 fluted dial, placement B: drawn 38 px at the same centre inside the unchanged 44 px hit box; only the
+           pointer turns (--fd-rot on .knob). The body takes no pointer events, so a press still lands on the hit box. */
+        #effects-tab .knob-visual > .fluted-dial {
+            position: absolute;
+            inset: 3px;
+            pointer-events: none;
         }
 
         #effects-tab .knob-label {
@@ -2134,6 +2126,10 @@
         </div>
     </div>
 
+    <!-- v4.9.6: printed dot scales of the fluted dials (modules/ui/fluted-dial), one per size class;
+         makeFxKnob clones one as each knob's last child. -->
+    <template id="fd-scale-44"><svg class="fluted-dial-scale" width="52" height="52" viewBox="-26 -26 52 52" aria-hidden="true"><circle cx="-16.26" cy="16.26" r="1.6"/><circle cx="-23" cy="0" r="1"/><circle cx="-16.26" cy="-16.26" r="1"/><circle cx="0" cy="-23" r="1.6"/><circle cx="16.26" cy="-16.26" r="1"/><circle cx="23" cy="0" r="1"/><circle cx="16.26" cy="16.26" r="1.6"/></svg></template>
+
     <!-- JUCE WebView Bridge -->
     <script type="module">
         import * as Juce from './js/juce/index.js';
@@ -3180,7 +3176,7 @@ import { LANGUAGES, I18N, LABELS, TIP_BINDINGS, tr } from './js/i18n.js';
         console.log('Ouaricon Bells preset browser initialized');
 
         // ====================================================================
-        // v4.0.0: EFFECTS TAB (SVG vine-arc knobs)
+        // v4.0.0: EFFECTS TAB (fluted dials since v4.9.6, modules/ui/fluted-dial)
         // ====================================================================
 
         // Global knob drag state for effects knobs
@@ -3212,24 +3208,18 @@ import { LANGUAGES, I18N, LABELS, TIP_BINDINGS, tr } from './js/i18n.js';
         // array. A literal fragment per call site satisfies both, and keeps the
         // authored English in the markup as contract §1's fallback.
         function makeFxKnob(id, label) {
-            const vb = 44;
-            const c = 22;
-            const r = 18;
-            const da = (2 * Math.PI * r * 0.75).toFixed(2);
-
             const container = document.createElement('div');
             container.className = 'knob-container';
             container.innerHTML =
                 `<div class="knob" id="${id}Knob">` +
                     `<div class="knob-visual">` +
-                        `<svg viewBox="0 0 ${vb} ${vb}">` +
-                            `<circle class="knob-track" cx="${c}" cy="${c}" r="${r}"/>` +
-                            `<circle class="knob-vine" id="${id}Vine" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${da}" stroke-dashoffset="${da}"/>` +
-                        `</svg>` +
+                        `<div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>` +
                     `</div>` +
                 `</div>` +
                 `<div class="knob-label">${label}</div>` +   // label is a KEYED markup fragment; see populateFxKnobs
                 `<div class="knob-value" id="${id}Value"></div>`;
+            // v4.9.6: the printed dot scale (template fd-scale-44) is the hit box's last child and never turns
+            container.querySelector('.knob-visual').appendChild(document.getElementById('fd-scale-44').content.firstElementChild.cloneNode(true));
             return container;
         }
 
@@ -3246,21 +3236,17 @@ import { LANGUAGES, I18N, LABELS, TIP_BINDINGS, tr } from './js/i18n.js';
             }
 
             const knobEl = document.getElementById(id + 'Knob');
-            const vine = document.getElementById(id + 'Vine');
             const valueDisplay = document.getElementById(id + 'Value');
 
-            if (!knobEl || !vine || !valueDisplay) return;
-
-            const r = parseFloat(vine.getAttribute('r'));
-            const arcLength = 2 * Math.PI * r * 0.75;
+            if (!knobEl || !valueDisplay) return;
 
             function updateVisual() {
                 const normValue = sliderState.getNormalisedValue();
                 const realValue = useScaled ? sliderState.getScaledValue()
                                             : displayMin + (normValue * (displayMax - displayMin));
 
-                const offset = arcLength - (normValue * arcLength);
-                vine.style.strokeDashoffset = offset;
+                // Turn the index (--fd-rot, inherited by .fluted-dial-pointer)
+                knobEl.style.setProperty('--fd-rot', (-135 + normValue * 270) + 'deg');
 
                 // Skipped while the value entry is open over this readout.
                 if (valueDisplay.dataset.editing !== '1') {

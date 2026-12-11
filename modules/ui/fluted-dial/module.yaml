@@ -146,6 +146,8 @@ used_by:
     version: 1.2.1
   - plugin: O-GranulatorInstrument
     version: 1.3.4
+  - plugin: O-Bells
+    version: 4.9.6
 
 changelog:
   - version: 1.2.0

@@ -2,6 +2,24 @@
 
 All notable changes to O-Bells will be documented in this file.
 
+## [4.9.6] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 16 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- It replaces the vine arc and its track ring, and the index sweeps the printed -135..+135 scale.
+- They draw at 38 px at the same centres inside the unchanged 44 px click areas, so the printed scale clears the section borders above the rows.
+- Captions, readouts and click areas do not move.
+- A bypassed section still dims its dials.
+
+### Testing
+
+- check-ui-labels 634 PASS and the tooltip render check 1523 PASS, unchanged from 4.9.5; check-i18n --strict-v2 passes.
+- Renders at the editor frame (800 x 600) with the page scrolled to the top, middle and bottom, 1x and 4x, in en / fr / zh-Hans across all 15 gate states (the Effects tab and a bypassed Chorus section included): every box outside the dials moves 0 px; the closest dot sits 1.4 px from the Chorus section border (Rate, top dot).
+- Drag, readout and dial double-click value entry, Alt-click and the wheel on Chorus Rate and EQ Low Gain give the same values as 4.9.5; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover.
+
 ## [4.9.5] - 2026-11-25
 
 Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
