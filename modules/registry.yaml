@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.21
+version: 1.5.22
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -884,6 +884,8 @@ modules:
         version: 1.9.5
       - plugin: O-Freeze
         version: 2.9.3
+      - plugin: O-Detune
+        version: 1.10.4
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY

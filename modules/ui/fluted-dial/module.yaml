@@ -110,6 +110,8 @@ used_by:
     version: 1.9.5
   - plugin: O-Freeze
     version: 2.9.3
+  - plugin: O-Detune
+    version: 1.10.4
 
 changelog:
   - version: 1.2.0

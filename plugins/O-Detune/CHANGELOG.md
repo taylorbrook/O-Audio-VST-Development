@@ -1,5 +1,23 @@
 # O-Detune Changelog
 
+## [1.10.4] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 9 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the vine value arcs.
+- Every dial draws at its full click area (52 px, Blend and Mix 64 px, Pre-Delay and Feedback 44 px); the printed scales clear everything around them.
+- Blend keeps the 64 px size of Mix and leaves out the centre (top) dot of its scale, which would sit on the Blend caption.
+- The engine dim now fades the whole dial in the receding engine panel (0.22 to 1.0 across Blend, as the arcs did); captions stay at full ink.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 130 PASS (unchanged from 1.10.3); ui_tip_render_check 532 passed (unchanged); check-i18n --strict-v2 passes.
+- Renders at the shipping frame (600 x 480), 1x and 4x, in en / fr / zh-Hans, at rest and in all 4 gate states: every box outside the dials moves 0 px; the closest dot sits 2.4 px from the Blend caption (Blend, upper dots).
+- Drag, double-click value entry (readout and dial), Alt-click and the wheel on Blend, Rate and Feedback give the same values as 1.10.3; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.10.3] - 2026-11-25
 
 Real-time safety and stability for the Focus filters. No parameter, range, preset or state change. At 44.1 kHz and above the output is bit-identical to 1.10.2.
