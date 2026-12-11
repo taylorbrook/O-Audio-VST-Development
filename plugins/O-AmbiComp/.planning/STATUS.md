@@ -1,13 +1,13 @@
 ---
 plugin: O-AmbiComp
-stage: 3
-phase: verify
-status: stage_3_verify_partial_v0_7_1_installed_hands_on_pending
+stage: 4
+phase: discuss
+status: stage_4_discuss_complete_human_gates_deferred_to_verify
 last_updated: 2026-12-11
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: hands_on_checks_then_plugin_discuss_4_polish
+next_action: plugin_research_4_polish
 next_stage: 4
 ready_for_implementation: true
 contract_checksums:
@@ -22,7 +22,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — executed and verified on the automated side; hands-on checks pending
+Stage: 4 of 4 (Polish) — discuss complete; Stage 3 verified on the automated side, hands-on checks deferred to the Stage 4 verify session (user)
 Status: 0.7.1 installed (VST3 + AU, dev branding); Stage 3 hands-on list, Stage 2 listening checklist and Stage 1 host checks 2–6 still pending (human)
 Progress: [###############.....] 75%
 
@@ -74,12 +74,23 @@ Progress: [###############.....] 75%
 | execute | ✓ | 2026-12-10 | |
 | verify | ⚠ partial | 2026-12-11 | hands-on checks pending |
 
+### Stage 4: Polish
+| Phase | Status | Date | Skipped |
+|-------|--------|------|---------|
+| discuss | ✓ | 2026-12-11 | |
+| research | | | |
+| plan | | | |
+| execute | | | |
+| verify | | | |
+
 ## Next Steps
 
+0. `/plugin-research O-AmbiComp 4-polish`. Items 1–3 below run in ONE session at Stage 4 verify (user decision 2026-12-11), from a checklist that execute prepares
 1. **Stage 3 hands-on (user, Reaper unless noted):** eleven items in `stages/3-gui/VERIFICATION.md` → Human Verification, on the installed `O-AmbiComp-dev` 0.7.1. First: a 2048 or 4096 buffer with a steady signal — meters and GR history steady, dot gone about 0.5 s after the transport stops (the one part of 0.7.1 no gate runs through the real editor timer). A failure becomes a 0.7.x fix
 2. **Listening checklist (user, Reaper):** eight items in `stages/2-dsp/VERIFICATION.md` → Human Verification; can be run on 0.7.1 (audio unchanged from 0.4.0). Thinnest margin: SC Listen on → off (κ 1.93 of 2.0)
 3. **Host checks 2–6 (user, before release):** need a build with `-DOAMBICOMP_PING_EDITOR=ON` (the installed 0.7.1 has no ping readout). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist; ping files in `~/Desktop/O-AmbiComp-ping/`
-4. `/plugin-discuss O-AmbiComp 4-polish`: factory presets (FUNC-08), host matrix (COMPAT-03), French / Chinese review, code review
+
+**Stage 4 discuss (2026-12-11, user):** 8–10 factory presets by use case (none sets `makeup` / `output_gain`, each gated on G-ROT and G-CEIL); all open human lists plus COMPAT-03 in one session at Stage 4 verify; target 1.0.0 ready for `/publish` (no tag in this stage); code review to `CODE_REVIEW.md`, Critical and Warning fixed in-stage; user reviews French from a sheet, Chinese stays `mt`; research finds CC BY HOA recordings (kept outside the repo); Windows = source gate + release CI; Ceiling tooltip sentence and CHANGELOG notes for the 4× / 16× figure and the unlimited SC Listen. Details in `stages/4-polish/CONTEXT.md`
 
 **Stage 3 verify (2026-12-11):** PARTIAL — automated side complete, hands-on pending. Pass 1 on 0.7.0: forced recompile byte-identical to the installed bundles; every gate of SUMMARY §2 re-measured and passing (harness 686/686, F1–F10 112 / 204 / 83 / 132 / 7 / 6 / 50 / 1 / 5 / 6, UI gates, validators). **Finding:** with host blocks longer than the 30 Hz timer period (2048 samples and up) the read-and-reset maxima read idle on most ticks — readouts sawtooth (In −10.0 … −11.4 at 4096), a limiter segment flickers, the GR history combs. **0.7.1 (user, same day):** per-meter fresh flags in `readAndResetUiMeters()`, `Source/UiMeterHold.h` in the editor (hold between blocks, idle after 15 ticks, which also hides the stale dot of SUMMARY §5), harness row M-BLOCK. Audio path untouched. On 0.7.1: harness 687/687, controls unchanged, G-RT 0, G-CPU 2.703 % (load ≈ 6 from other sessions), G-CURVE, auval `[4,4] [9,9] [16,16]`, pluginval 10 VST3 + AU with editor tests, binding probe 156, check-i18n 51, check-ui-labels, boot, Windows gate. UI-01…03 complete (22 of 24). Execute had left this file at "plan complete"; corrected
 
@@ -144,6 +155,7 @@ Progress: [###############.....] 75%
 - plugins/O-AmbiComp/.planning/stages/3-gui/PLAN.md
 - plugins/O-AmbiComp/.planning/stages/3-gui/SUMMARY.md
 - plugins/O-AmbiComp/.planning/stages/3-gui/VERIFICATION.md
+- plugins/O-AmbiComp/.planning/stages/4-polish/CONTEXT.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
