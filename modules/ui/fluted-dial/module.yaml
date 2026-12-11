@@ -130,6 +130,8 @@ used_by:
     version: 1.10.4
   - plugin: O-Bassoon
     version: 1.6.3
+  - plugin: O-Reed
+    version: 1.7.4
 
 changelog:
   - version: 1.2.0

@@ -330,15 +330,15 @@ const EXPAND_ALL = () =>
     // (pattern_module_toplevel_init_tdz), and on this plugin the ENTIRE UI is
     // ONE inline module — 27 knobs, six dropdowns, the XY pad, the tab bar and
     // the i18n block would all go together. Two independent witnesses, both
-    // empty in the authored HTML and written only by the module: the knob SVGs
+    // empty in the authored HTML and written only by the module: the fluted dials
     // (createKnobSVG) and the XY markers (populateXYMarkers).
     const alive = await page.evaluate(() => ({
-        svgs: document.querySelectorAll('.knob-wrapper > svg.knob-svg').length,
+        svgs: document.querySelectorAll('.knob-wrapper > .fluted-dial').length,
         markers: document.querySelectorAll('.xy-preset-marker').length,
         expanded: document.querySelectorAll('.section.collapsed').length,
     }));
     check(alive.svgs === KNOB_COUNT,
-        `the inline module ran — createKnobSVG built ${alive.svgs} knob SVGs into markup that `
+        `the inline module ran — createKnobSVG built ${alive.svgs} fluted dials into markup that `
         + `authors none (expected ${KNOB_COUNT})`);
     check(alive.markers === MARKER_COUNT,
         `the inline module ran — populateXYMarkers wrote ${alive.markers} XY markers into an `

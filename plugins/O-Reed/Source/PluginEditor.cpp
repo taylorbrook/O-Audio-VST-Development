@@ -796,6 +796,13 @@ OReedAudioProcessorEditor::getResource(const juce::String& url)
                            BinaryData::EBGaramondBold_woff2Size,
                            "font/woff2");
 
+    // v1.7.4: shared fluted dial stylesheet (modules/ui/fluted-dial)
+    // juce_add_binary_data drops the hyphen: fluteddial_css
+    if (url == "/css/fluted-dial.css")
+        return makeResource(BinaryData::fluteddial_css,
+                           BinaryData::fluteddial_cssSize,
+                           "text/css; charset=utf-8");
+
     DBG("Resource not found: " + url);
     return std::nullopt;
 }

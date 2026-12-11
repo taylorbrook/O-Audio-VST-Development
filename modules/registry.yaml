@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.31
+version: 1.5.32
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -904,6 +904,8 @@ modules:
         version: 1.10.4
       - plugin: O-Bassoon
         version: 1.6.3
+      - plugin: O-Reed
+        version: 1.7.4
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY
