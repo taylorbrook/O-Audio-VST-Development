@@ -120,6 +120,8 @@ used_by:
     version: 1.5.2
   - plugin: O-Tremolo
     version: 1.11.3
+  - plugin: O-Bass
+    version: 1.8.5
 
 changelog:
   - version: 1.2.0

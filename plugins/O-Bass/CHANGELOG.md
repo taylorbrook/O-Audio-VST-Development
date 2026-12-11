@@ -1,5 +1,22 @@
 # O-Bass Changelog
 
+## [1.8.5] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 3 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the seed knob with its engraving texture and ochre indicator.
+- The dials draw at 57 px at the same centres inside the unchanged 65 px click areas, so the printed scales clear the captions above them.
+- The index now sweeps the printed scale, -135 to +135 degrees, so it meets the end dots (the old indicator swept 280 degrees). Values and drag behaviour are unchanged.
+- Hovering lifts the body, cap and index only (1.05); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 130 PASS and ui_tip_render_check (145 passed), both unchanged from 1.8.4; check-i18n --strict-v2 passes.
+- Renders at the editor frame (420 x 320), 1x and 4x, in en / fr / zh-Hans, at rest and in both gate states: every box outside the dials moves 0 px; the closest dot sits 2.3 px from the caption above (Frequency / Output, top dot).
+- Drag, double-click value entry (dial and readout) and Alt-click on Frequency and Output give the same values as 1.8.4; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.8.4] - 2026-11-02
 
 O-Bass now uses the shared preset-manager module (1.1.0) instead of its own older copies. No DSP or parameter change; factory presets, user presets and saved sessions load with the same values as 1.8.3.
