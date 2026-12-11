@@ -16,9 +16,9 @@
 
 | # | Check | Result | Notes |
 |---|-------|--------|-------|
-| 2 | Logic: AU offered on a Quad track and instantiates | PENDING | |
-| 3 | Logic: channel order on Quad | PENDING | |
-| 4 | Reaper VST3 at 4 / 9 / 16 / 25 / 36 / 49 / 64 | PENDING | |
+| 2 | Logic: AU offered on a Quad track and instantiates | **PASS** (user, 2026-12-11) | Offered only on a surround channel strip (project Surround / Quadraphonic, strip output Surround); on a mono or stereo strip Logic filters it out |
+| 3 | Logic: channel order on Quad | **PASS** (user, 2026-12-11) | `ping arrival: 0 1 2 3` with `ping-4-quad.wav`. The plain-PCM `ping-4.wav` is split by Logic into four mono files; the quad copy has a WAVE_FORMAT_EXTENSIBLE header with channel mask 0x33 and the same audio |
+| 4 | Reaper VST3 at 4 / 9 / 16 / 25 / 36 / 49 / 64 | **PASS** (user, 2026-12-11) | Reported as "all pass as expected" |
 
 ## Fallbacks (recorded, not applied)
 
@@ -26,4 +26,4 @@
 - Check 3 shows W off channel 0 → a fixed remap for `quadraphonic()` only.
 - Check 4 falls back to stereo → `kDefaultOrder = 7`, then the O-Octagon VST3-only relaxation.
 
-A failure is planned with the user before T4. Any change to the AU I/O takes a version bump before Logic sees the plugin again.
+No fallback is needed: `kDefaultOrder`, the bus predicate and the AU I/O stay as built, and no Quad remap is written. A failure would have been planned with the user before T4. Any change to the AU I/O takes a version bump before Logic sees the plugin again.

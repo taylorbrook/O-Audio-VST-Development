@@ -92,7 +92,7 @@ Roles: **V** = review agents, **S** = dsp-agent (no Bash), **G** = gui-agent, **
 - Checks: `auval -a` lists both `OuAc` and `OuAp`; `auval -v aufx OuAp OuDv` passes; both VST3 bundles present.
 - Depends on: T1.
 
-**T3. [ ] Host checks 2–4 (user STOP)**
+**T3. [x] Host checks 2–4 (user STOP)**
 - Hand the user the procedure for checks 2–4 from `stages/1-foundation/SUMMARY.md` → Host checklist, with the ping file paths.
 - **STOP.** Results are recorded in `stages/4-polish/HOST-CHECKS.md`. A failure selects its recorded fallback (`kDefaultOrder`, Quad remap, or the VST3-only relaxation) and is planned with the user before T4; an AU I/O change takes a version bump.
 - Depends on: T2.
