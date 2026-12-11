@@ -1,5 +1,24 @@
 # O-ParametricEQ Changelog
 
+## [0.12.2] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- Both dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the seed knob and its turning stem.
+- Both dials draw at 34 px at the same centres inside the unchanged 40 px click areas, so the printed scales clear the captions above them.
+- The keyboard focus ring sits 1 px further out (offset 4 px instead of 3) so it clears the printed scale; its colour and dotted style are unchanged.
+- The index and the dots are the page's brown ink (#3C2F2F) instead of the old stem's frame brown (#5C4033).
+- Hovering lifts the body, cap and index only (1.05; 0.98 while pressed); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 382 PASS, meter ballistics, preset-name fit, G9 (b) and the WebView2 gate all pass, unchanged from 0.12.1; check-i18n --strict-v2 passes.
+- Renders at both editor frames (960 x 600 and the 800 x 500 minimum), 1x and 4x, in en / fr / zh-Hans, at rest, in all 8 gate states and with each ring dial keyboard-focused: every box outside the dials moves 0 px; the closest dot sits 1.9 px from the caption above (Output gain, top dot).
+- Drag, readout value entry, double-click, Alt-click, the wheel and the arrow keys on Output gain and Gain scale give the same values as 0.12.1; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+- Keyboard focus rings: the dial ring offset 4 px, 1.9 px outside its own dots.
+
 ## [0.12.1] - 2026-11-18
 
 Two items left open by the dynamic-eq verification.

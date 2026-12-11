@@ -4,7 +4,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 
 # Single source of truth for the version. The test consoles derive
 # JucePlugin_VersionString from the plugin target, so nothing mirrors it.
-set(OPEQ_VERSION 0.12.1)
+set(OPEQ_VERSION 0.12.2)
 
 # Plugin formats: VST3, AU, Standalone. Effect, no MIDI.
 # NOTE: no comment in this file may spell the plugin-declaration command name
@@ -96,6 +96,7 @@ juce_add_binary_data(OuariconParametricEQ_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 # Symbols (the generator flattens paths and STRIPS hyphens from file names):
@@ -108,6 +109,7 @@ juce_add_binary_data(OuariconParametricEQ_UIResources
 #   EBGaramond-Regular.woff2    UIBinaryData::EBGaramondRegular_woff2   served at /fonts/
 #   EBGaramond-Italic.woff2     UIBinaryData::EBGaramondItalic_woff2
 #   EBGaramond-Bold.woff2       UIBinaryData::EBGaramondBold_woff2
+#   fluted-dial.css             UIBinaryData::fluteddial_css     served at /css/fluted-dial.css (0.12.2)
 
 target_link_libraries(OuariconParametricEQ
     PRIVATE

@@ -76,7 +76,7 @@ Ouaricon Plugins:
 | O-Emulator | 📦 Installed | 1.5.2 | Audio Effect (Retro Console Emulation) | 2026-12-11 |
 | O-Granulator | ✅ Working | 1.2.0 | Audio Effect (Live-Input Granular Engine) | 2026-11-07 |
 | O-GranulatorInstrument | 📦 Installed | 1.3.3 | Synth (Sample-Based Polyphonic Granular) | 2026-12-05 |
-| O-ParametricEQ | ✅ Working | 0.12.1 | Audio Effect (Parametric EQ) | 2026-11-18 |
+| O-ParametricEQ | ✅ Working | 0.12.2 | Audio Effect (Parametric EQ) | 2026-12-11 |
 
 **For detailed plugin information (lifecycle timeline, known issues, parameters, etc.), see:**
 `plugins/[PluginName]/NOTES.md`

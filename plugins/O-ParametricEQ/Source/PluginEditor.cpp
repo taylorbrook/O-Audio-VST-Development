@@ -900,6 +900,10 @@ Editor::getResource (const juce::String& url)
     if (url == "/fonts/EBGaramond-Bold.woff2")
         return makeBinaryResource (UIBinaryData::EBGaramondBold_woff2,
                                    UIBinaryData::EBGaramondBold_woff2Size, "font/woff2");
+    // 0.12.2: shared fluted dial stylesheet (modules/ui/fluted-dial); the generator strips the hyphen.
+    if (url == "/css/fluted-dial.css")
+        return makeBinaryResource (UIBinaryData::fluteddial_css, UIBinaryData::fluteddial_cssSize,
+                                   "text/css; charset=utf-8");
 
     juce::Logger::writeToLog ("Resource not found: " + url);
     return std::nullopt;
