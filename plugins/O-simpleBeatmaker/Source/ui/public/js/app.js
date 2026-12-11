@@ -440,8 +440,8 @@ function updateKnobVisual(id) {
   const knob = document.getElementById(`knob-${id}`);
   const valText = fmtFor(id)(st.getScaledValue());
   if (knob) {
-    const stem = knob.querySelector(".knob-stem");
-    if (stem) stem.style.transform = `translate(-50%, -100%) rotate(${normToDeg(norm)}deg)`;
+    // v1.6.1 fluted dial, A-lift: only .fluted-dial-pointer turns; it inherits --fd-rot.
+    knob.style.setProperty("--fd-rot", `${normToDeg(norm)}deg`);
     knob.setAttribute("aria-valuenow", norm.toFixed(3));
     knob.setAttribute("aria-valuetext", valText);
   }
@@ -948,8 +948,8 @@ let hostTempoShown = false;
 function applyHostTempo(on) {
   if (on) {
     const norm = Math.min(1, Math.max(0, (currentBpm - 40) / 200));   // the tempo range, 40..240
-    const stem = document.querySelector("#knob-tempo .knob-stem");
-    if (stem) stem.style.transform = `translate(-50%, -100%) rotate(${normToDeg(norm)}deg)`;
+    const tempoKnob = document.getElementById("knob-tempo");   // v1.6.1: the index reads --fd-rot
+    if (tempoKnob) tempoKnob.style.setProperty("--fd-rot", `${normToDeg(norm)}deg`);
     const valEl = document.getElementById("val-tempo");
     if (valEl && valEl.dataset.editing !== "1") valEl.textContent = fmtBpm(currentBpm);
   }
@@ -1296,9 +1296,21 @@ function buildVoiceStrips() {
       // computed key is fine HERE (assertion 13 governs setLabel, and the four
       // tooltip keys are I18N entries, which assertion 15 does not dead-check).
       knob.dataset.i18nAria = VOICE_KNOB_ARIA[suffix];
-      const stem = document.createElement("div");
-      stem.className = "knob-stem";
-      knob.appendChild(stem);
+      // v1.6.1 fluted dial, A-lift: the body (cap + pointer > index), then the printed scale cloned
+      // from <template id="fd-scale-voice"> as the knob's last child. No innerHTML.
+      const fdBody = document.createElement("div");
+      fdBody.className = "fluted-dial";
+      const fdCap = document.createElement("div");
+      fdCap.className = "fluted-dial-cap";
+      const fdPointer = document.createElement("div");
+      fdPointer.className = "fluted-dial-pointer";
+      const fdIndex = document.createElement("div");
+      fdIndex.className = "fluted-dial-index";
+      fdPointer.appendChild(fdIndex);
+      fdBody.appendChild(fdCap);
+      fdBody.appendChild(fdPointer);
+      knob.appendChild(fdBody);
+      knob.appendChild(document.getElementById("fd-scale-voice").content.firstElementChild.cloneNode(true));
 
       const cap = document.createElement("div");
       cap.className = "knob-label";

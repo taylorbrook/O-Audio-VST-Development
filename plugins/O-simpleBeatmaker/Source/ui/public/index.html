@@ -26,6 +26,7 @@
   <!-- v1.4.0: the bundled EB Garamond face (modules/ui/eb-garamond), ahead of
        the plugin's own sheet so --font-serif resolves to it -->
   <link rel="stylesheet" href="css/eb-garamond.css" />
+  <link rel="stylesheet" href="css/fluted-dial.css" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -160,17 +161,17 @@
         <h2 class="group-title" data-i18n="label.groupTiming">Timing Feel</h2>
         <div class="knob-row">
           <div class="knob-cell" data-param="humanize">
-            <div class="knob" id="knob-humanize" data-i18n-aria="humanize"><div class="knob-stem"></div></div>
+            <div class="knob" id="knob-humanize" data-i18n-aria="humanize"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="66" height="66" viewBox="-33 -33 66 66" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg></div>
             <div class="knob-label" data-i18n="label.knobHumanize">Humanize</div>
             <div class="knob-value" id="val-humanize">0%</div>
           </div>
           <div class="knob-cell" data-param="quantizeStrength">
-            <div class="knob" id="knob-quantizeStrength" data-i18n-aria="quantizeStrength"><div class="knob-stem"></div></div>
+            <div class="knob" id="knob-quantizeStrength" data-i18n-aria="quantizeStrength"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="66" height="66" viewBox="-33 -33 66 66" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg></div>
             <div class="knob-label" data-i18n="label.knobQuantize">Quantize</div>
             <div class="knob-value" id="val-quantizeStrength">100%</div>
           </div>
           <div class="knob-cell" data-param="tempo">
-            <div class="knob" id="knob-tempo" data-i18n-aria="tempo"><div class="knob-stem"></div></div>
+            <div class="knob" id="knob-tempo" data-i18n-aria="tempo"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="66" height="66" viewBox="-33 -33 66 66" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg></div>
             <div class="knob-label" data-i18n="label.knobTempo">Tempo</div>
             <div class="knob-value" id="val-tempo">120 BPM</div>
           </div>
@@ -192,7 +193,7 @@
       <section class="group group-master">
         <h2 class="group-title" data-i18n="label.groupMaster">Master</h2>
         <div class="knob-cell" data-param="outputLevel">
-          <div class="knob" id="knob-outputLevel" data-i18n-aria="outputLevel"><div class="knob-stem"></div></div>
+          <div class="knob" id="knob-outputLevel" data-i18n-aria="outputLevel"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="66" height="66" viewBox="-33 -33 66 66" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg></div>
           <div class="knob-label" data-i18n="label.knobOutput">Output</div>
           <div class="knob-value" id="val-outputLevel">-6.0 dB</div>
         </div>
@@ -215,6 +216,10 @@
 
   <!-- Floating tooltip -->
   <div id="tooltip" class="tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <!-- v1.6.1: the printed dot scale of the 24 JS-built voice dials (drawn 34 px inside their
+       38 px click areas); app.js clones it as each voice knob's last child. -->
+  <template id="fd-scale-voice"><svg class="fluted-dial-scale" width="48" height="48" viewBox="-24 -24 48 48" aria-hidden="true"><circle cx="-14.5" cy="14.5" r="1.6"/><circle cx="-20.5" cy="0" r="1"/><circle cx="-14.5" cy="-14.5" r="1"/><circle cx="0" cy="-20.5" r="1.6"/><circle cx="14.5" cy="-14.5" r="1"/><circle cx="20.5" cy="0" r="1"/><circle cx="14.5" cy="14.5" r="1.6"/></svg></template>
 
   <!-- JUCE native-interop guard (must load before app.js as a module) -->
   <script type="module" src="js/juce/check_native_interop.js"></script>

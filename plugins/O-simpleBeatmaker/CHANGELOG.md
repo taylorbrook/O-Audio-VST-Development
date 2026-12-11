@@ -3,6 +3,24 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.6.1] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 28 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and scale stay still; only the index turns. Replaces the segmented seed knob and its stem.
+- Humanize, Quantize Strength, Tempo and Output draw at 48 px at the same centres inside their unchanged 50 px click areas, so the printed scales clear the section-title rules above them.
+- The 24 voice-strip dials draw at 34 px inside their unchanged 38 px click areas, so the top dot clears the voice name above (Kick, Snare, and so on).
+- When the host drives the tempo, the Tempo dial's rim is still dashed and the dial still refuses input.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 297 PASS lines (unchanged from 1.6.0); check-i18n --strict-v2 passes; dial-scale selftest passes.
+- Renders at the shipping frame (1060 x 900), 1x and 4x, in en / fr / zh-Hans, at rest, in the 6 gate states, scrolled to the bottom strips, and with the host tempo on: every box outside the dials moves 0 px; the closest dot sits 1.5 px from the Timing title rule (Humanize's top dot); the voice dials clear by 1.9 px.
+- Drag, host value changes (index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1), value entry, double-click, Alt-click and the wheel on Humanize and Kick Decay give the same values as 1.6.0. Host tempo on / off gives the same angle, rim style, input block and readout as 1.6.0.
+
 ## [1.6.0] — 2026-11-01
 
 ### Removed

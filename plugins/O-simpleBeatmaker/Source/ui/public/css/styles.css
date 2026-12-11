@@ -51,6 +51,14 @@
   --knob-divider: #8B7355;
   --knob-core: #FFF8DC;
   --knob-border: #8B7355;
+  /* v1.6.1 fluted-dial tokens (modules/ui/fluted-dial); index and dots in brown ink; --fd-turn 0s because the old stem had no transition */
+  --fd-flute-a: var(--knob-seg-2);
+  --fd-flute-b: var(--knob-ring);
+  --fd-rim:     var(--knob-border);
+  --fd-cap-hi:  var(--knob-core);
+  --fd-cap:     var(--knob-seg-1);
+  --fd-ink:     var(--brown-text);
+  --fd-turn:    0s;
   /* Buttons */
   --btn-default: rgba(139, 168, 112, 0.3);
   --btn-active: rgba(107, 142, 35, 0.6);
@@ -399,7 +407,8 @@ body {
 .slot-buttons.storing .slot-btn { border-color: var(--amber-deep); }
 .pattern-hint { font-size: 10.5px; font-style: italic; color: var(--text-muted); margin-top: 3px; line-height: 1.25; }
 /* The host owns the tempo: the knob shows it and takes no drag. */
-.knob-cell.host-tempo .knob { pointer-events: none; border-style: dashed; }
+.knob-cell.host-tempo .knob { pointer-events: none; }
+.knob-cell.host-tempo .knob > .fluted-dial { border-style: dashed; }
 .grid-rows {
   display: flex;
   flex-direction: column;
@@ -589,45 +598,16 @@ body {
   height: 50px;
   border-radius: 50%;
   position: relative;
-  border: 2px solid var(--knob-border);
   cursor: ns-resize;
-  background:
-    radial-gradient(circle, transparent 88%, var(--knob-ring) 88%, var(--knob-ring) 92%, var(--knob-divider) 92%, var(--knob-divider) 94%, transparent 94%),
-    conic-gradient(from 0deg,
-      var(--knob-seg-1) 0deg, var(--knob-seg-1) 30deg, var(--knob-divider) 30deg, var(--knob-divider) 31deg,
-      var(--knob-seg-2) 31deg, var(--knob-seg-2) 60deg, var(--knob-divider) 60deg, var(--knob-divider) 61deg,
-      var(--knob-seg-1) 61deg, var(--knob-seg-1) 90deg, var(--knob-divider) 90deg, var(--knob-divider) 91deg,
-      var(--knob-seg-2) 91deg, var(--knob-seg-2) 120deg, var(--knob-divider) 120deg, var(--knob-divider) 121deg,
-      var(--knob-seg-1) 121deg, var(--knob-seg-1) 150deg, var(--knob-divider) 150deg, var(--knob-divider) 151deg,
-      var(--knob-seg-2) 151deg, var(--knob-seg-2) 180deg, var(--knob-divider) 180deg, var(--knob-divider) 181deg,
-      var(--knob-seg-1) 181deg, var(--knob-seg-1) 210deg, var(--knob-divider) 210deg, var(--knob-divider) 211deg,
-      var(--knob-seg-2) 211deg, var(--knob-seg-2) 240deg, var(--knob-divider) 240deg, var(--knob-divider) 241deg,
-      var(--knob-seg-1) 241deg, var(--knob-seg-1) 270deg, var(--knob-divider) 270deg, var(--knob-divider) 271deg,
-      var(--knob-seg-2) 271deg, var(--knob-seg-2) 300deg, var(--knob-divider) 300deg, var(--knob-divider) 301deg,
-      var(--knob-seg-1) 301deg, var(--knob-seg-1) 330deg, var(--knob-divider) 330deg, var(--knob-divider) 331deg,
-      var(--knob-seg-2) 331deg, var(--knob-seg-2) 360deg),
-    radial-gradient(circle, var(--knob-core) 0%, var(--knob-core) 20%, transparent 20%);
-  box-shadow:
-    inset 1px 1px 3px rgba(0, 0, 0, 0.3),
-    inset -1px -1px 2px rgba(255, 248, 220, 0.5),
-    2px 2px 6px var(--shadow-medium);
-  transition: transform 0.1s ease;
 }
+/* v1.6.1 fluted dial (modules/ui/fluted-dial), placement A-lift: .knob stays the hit element;
+   its .fluted-dial child is the body (rim, cap, index), drawn at the same centre inside the
+   unchanged click area; the printed dot scale is its last child (static dials: inline; voice
+   dials: cloned from <template id="fd-scale-voice">). Only the index turns, via --fd-rot. */
+.knob > .fluted-dial { position: absolute; inset: 1px; }
 .knob:focus { outline: 2px solid var(--green-mid); outline-offset: 2px; }
-.knob-stem {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 3px;
-  height: 44%;
-  background: var(--green-darkest);
-  border-radius: 2px;
-  transform-origin: 50% 100%;
-  transform: translate(-50%, -100%) rotate(0deg);
-  pointer-events: none;
-  box-shadow: 0 0 1px rgba(255, 248, 220, 0.6);
-}
 .knob.knob-sm { width: 38px; height: 38px; }
+.knob.knob-sm > .fluted-dial { inset: 2px; }
 .knob-cell.cell-sm { width: 46px; }
 .knob-label { font-size: 10.5px; font-weight: 600; color: var(--brown-text); text-align: center; line-height: 1.05; }
 .knob-value { font-size: 10px; color: var(--brown-soft); font-variant-numeric: tabular-nums; opacity: 0.85; }

@@ -1,10 +1,10 @@
 ---
-version: 1.6.0
+version: 1.6.1
 plugin: O-simpleBeatmaker
 stage: 4
 status: complete
 phase: verify
-last_updated: 2026-06-25
+last_updated: 2026-12-11
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
