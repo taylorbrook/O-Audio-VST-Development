@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.6.1] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 34 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- They replace the seed cross-section knobs and their ochre pointers.
+- They draw at 40 px at the same centres inside the unchanged 48 px click areas, so the printed scales clear the captions above them.
+- The index now sweeps the printed -135..+135 scale (the old pointer swept -140..+140), so it meets the end dots. Values and drag behaviour are unchanged.
+- The index is brown ink instead of ochre.
+- Captions, readouts and click areas do not move.
+- The pitch gate and the spatial gate still dim their dials, scale included.
+
+### Testing
+
+- check-ui-labels 172 PASS and the tooltip render check (1366 passed), unchanged from 3.6.0; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 800), 1x and 4x, in en / fr / zh-Hans across rest, the three gate states and the spatial hint hidden and shown, with every keyboard focus ring near a dial: every box outside the dials moves 0 px; the closest dot sits 1.0 px from the Grain Size caption (top dot).
+- Drag, dial and readout double-click value entry and Alt-click on Grain Size and Probability give the same values as 3.6.0; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; nothing lifts and no dot moves on hover or while dragging.
+
 ## [3.6.0] - 2026-11-04
 
 Pitch collections now come from the shared pitch-collections module, and the Custom

@@ -144,8 +144,9 @@ function initI18n() {
     // ════════════════════════════════════════════════════════════════════
 
     const SENSITIVITY = 0.005;
-    const ANGLE_MIN = -140;
-    const ANGLE_MAX = 140;
+    // v3.6.1: -135..+135, the printed scale of the fluted dial (was -140..+140)
+    const ANGLE_MIN = -135;
+    const ANGLE_MAX = 135;
     const ANGLE_RANGE = ANGLE_MAX - ANGLE_MIN;
 
     // ════════════════════════════════════════════════════════════════════
@@ -256,9 +257,8 @@ function initI18n() {
 
     function setupKnob(paramId, state, formatter) {
         const knobEl = document.querySelector(`.knob[data-param="${paramId}"]`);
-        const indicator = knobEl ? knobEl.querySelector('.knob-indicator') : null;
         const valueEl = document.querySelector(`[data-value="${paramId}"]`);
-        if (!knobEl || !indicator) return;
+        if (!knobEl) return;
 
         let isDragging = false;
         let lastY = 0;
@@ -266,7 +266,7 @@ function initI18n() {
         function updateDisplay() {
             const norm = state.getNormalisedValue();
             const angle = ANGLE_MIN + norm * ANGLE_RANGE;
-            indicator.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+            knobEl.style.setProperty('--fd-rot', angle + 'deg');
             // WR-11: format the engineering value JUCE reports via getScaledValue() — the real
             // range/skew pushed from C++ — instead of re-deriving it from a hardcoded JS range.
             // Skip while the value-entry field is open over it — close() re-renders.

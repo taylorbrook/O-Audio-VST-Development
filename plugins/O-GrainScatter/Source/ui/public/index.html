@@ -24,6 +24,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>O-GrainScatter</title>
     <link rel="stylesheet" href="css/eb-garamond.css">
+    <link rel="stylesheet" href="css/fluted-dial.css">
     <style>
         /* ══ v2.9.0 — PALETTE TOKENS (R4) ════════════════════════════════════
            Every hex in this sheet lives here; none appear below :root. rgba()
@@ -51,7 +52,7 @@
             --olive-deep: #2C3E10;        /* toggle text + active border */
             --leaf-fill: #4E6839;         /* fill under --cream text: lit help switch */
 
-            /* Knob: botanical seed cross-section (aesthetic "Control Colors") */
+            /* Knob palette (aesthetic "Control Colors"); feeds the fluted-dial tokens since v3.6.1 */
             --knob-ring: #C9A27B;
             --knob-segment-1: #F5DEB3;
             --knob-segment-2: var(--plate);
@@ -68,6 +69,15 @@
                Garamond cannot outrank the bundled face; the CJK tail precedes
                the generic. */
             --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+            /* v3.6.1 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: the old indicator had no transition; index and dots in brown ink */
+            --fd-flute-a: var(--knob-segment-2);
+            --fd-flute-b: var(--knob-ring);
+            --fd-rim: var(--knob-divider);
+            --fd-cap-hi: var(--knob-core);
+            --fd-cap: var(--knob-segment-1);
+            --fd-ink: var(--ink);
+            --fd-turn: 0s;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -213,49 +223,14 @@
             width: 48px;
             height: 48px;
             border-radius: 50%;
-            border: 2px solid var(--rule);
             position: relative;
             cursor: pointer;
-            background:
-                radial-gradient(circle, transparent 86%, var(--knob-ring) 86%, var(--knob-ring) 90%, var(--knob-divider) 90%, var(--knob-divider) 92%, transparent 92%),
-                conic-gradient(from 0deg,
-                    var(--knob-segment-1) 0deg, var(--knob-segment-1) 18deg, var(--knob-divider) 18deg, var(--knob-divider) 19deg,
-                    var(--knob-segment-2) 19deg, var(--knob-segment-2) 36deg, var(--knob-divider) 36deg, var(--knob-divider) 37deg,
-                    var(--knob-segment-1) 37deg, var(--knob-segment-1) 54deg, var(--knob-divider) 54deg, var(--knob-divider) 55deg,
-                    var(--knob-segment-2) 55deg, var(--knob-segment-2) 72deg, var(--knob-divider) 72deg, var(--knob-divider) 73deg,
-                    var(--knob-segment-1) 73deg, var(--knob-segment-1) 90deg, var(--knob-divider) 90deg, var(--knob-divider) 91deg,
-                    var(--knob-segment-2) 91deg, var(--knob-segment-2) 108deg, var(--knob-divider) 108deg, var(--knob-divider) 109deg,
-                    var(--knob-segment-1) 109deg, var(--knob-segment-1) 126deg, var(--knob-divider) 126deg, var(--knob-divider) 127deg,
-                    var(--knob-segment-2) 127deg, var(--knob-segment-2) 144deg, var(--knob-divider) 144deg, var(--knob-divider) 145deg,
-                    var(--knob-segment-1) 145deg, var(--knob-segment-1) 162deg, var(--knob-divider) 162deg, var(--knob-divider) 163deg,
-                    var(--knob-segment-2) 163deg, var(--knob-segment-2) 180deg, var(--knob-divider) 180deg, var(--knob-divider) 181deg,
-                    var(--knob-segment-1) 181deg, var(--knob-segment-1) 198deg, var(--knob-divider) 198deg, var(--knob-divider) 199deg,
-                    var(--knob-segment-2) 199deg, var(--knob-segment-2) 216deg, var(--knob-divider) 216deg, var(--knob-divider) 217deg,
-                    var(--knob-segment-1) 217deg, var(--knob-segment-1) 234deg, var(--knob-divider) 234deg, var(--knob-divider) 235deg,
-                    var(--knob-segment-2) 235deg, var(--knob-segment-2) 252deg, var(--knob-divider) 252deg, var(--knob-divider) 253deg,
-                    var(--knob-segment-1) 253deg, var(--knob-segment-1) 270deg, var(--knob-divider) 270deg, var(--knob-divider) 271deg,
-                    var(--knob-segment-2) 271deg, var(--knob-segment-2) 288deg, var(--knob-divider) 288deg, var(--knob-divider) 289deg,
-                    var(--knob-segment-1) 289deg, var(--knob-segment-1) 306deg, var(--knob-divider) 306deg, var(--knob-divider) 307deg,
-                    var(--knob-segment-2) 307deg, var(--knob-segment-2) 324deg, var(--knob-divider) 324deg, var(--knob-divider) 325deg,
-                    var(--knob-segment-1) 325deg, var(--knob-segment-1) 342deg, var(--knob-divider) 342deg, var(--knob-divider) 343deg,
-                    var(--knob-segment-2) 343deg, var(--knob-segment-2) 360deg
-                ),
-                radial-gradient(circle, var(--knob-core) 0%, var(--knob-core) 20%, transparent 20%);
-            box-shadow: inset 1px 1px 3px rgba(0,0,0,0.3),
-                        inset -1px -1px 2px rgba(255,248,220,0.5),
-                        2px 2px 6px rgba(0,0,0,0.2);
         }
-        .knob-indicator {
+        /* v3.6.1 fluted dial (modules/ui/fluted-dial), placement B: drawn 40 px at the same centre inside the unchanged 48 px
+           hit box; only .fluted-dial-pointer turns, via --fd-rot set in setupKnob. The body takes no pointer events. */
+        .knob > .fluted-dial {
             position: absolute;
-            top: 2px;
-            left: 50%;
-            width: 0;
-            height: 0;
-            border-left: 4px solid transparent;
-            border-right: 4px solid transparent;
-            border-top: 18px solid var(--knob-pointer);
-            transform: translateX(-50%) rotate(0deg);
-            transform-origin: center 22px;
+            inset: 4px;
             pointer-events: none;
         }
         .knob-value {
@@ -919,57 +894,57 @@
             <div class="group-controls">
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.grainSize">Grain Size</span>
-                    <div class="knob" data-param="grain_size"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="grain_size"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="grain_size">100 ms</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.adapt">Adapt</span>
-                    <div class="knob" data-param="grain_adapt"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="grain_adapt"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="grain_adapt">0%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.density">Density</span>
-                    <div class="knob" data-param="density"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="density"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="density">50%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.scan">Scan</span>
-                    <div class="knob" data-param="scan_position"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="scan_position"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="scan_position">0%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.spread">Spread</span>
-                    <div class="knob" data-param="spread"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="spread"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="spread">0%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.reverse">Reverse</span>
-                    <div class="knob" data-param="reverse"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="reverse"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="reverse">0%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.feedback">Feedback</span>
-                    <div class="knob" data-param="feedback"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="feedback"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="feedback">0%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.dry">Dry</span>
-                    <div class="knob" data-param="dry_level"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="dry_level"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="dry_level">0.0 dB</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.wet">Wet</span>
-                    <div class="knob" data-param="wet_level"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="wet_level"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="wet_level">0.0 dB</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.sizeRnd">Size Rnd</span>
-                    <div class="knob" data-param="size_random"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="size_random"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="size_random">0%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.ampRnd">Amp Rnd</span>
-                    <div class="knob" data-param="amp_random"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="amp_random"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="amp_random">0%</span>
                 </div>
                 <div class="dropdown-container">
@@ -985,7 +960,7 @@
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.tilt">Tilt</span>
-                    <div class="knob" data-param="shape_tilt"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="shape_tilt"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="shape_tilt">0%</span>
                 </div>
             </div>
@@ -1007,27 +982,27 @@
                 <div class="group-controls">
                     <div class="knob-container">
                         <span class="knob-name" data-i18n="label.pitchRnd">Pitch Rnd</span>
-                        <div class="knob" data-param="pitch_random"><div class="knob-indicator"></div></div>
+                        <div class="knob" data-param="pitch_random"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                         <span class="knob-value" data-value="pitch_random">0%</span>
                     </div>
                     <div class="knob-container pitch-gated">
                         <span class="knob-name" data-i18n="label.pitchRange">Range</span>
-                        <div class="knob" data-param="pitch_range"><div class="knob-indicator"></div></div>
+                        <div class="knob" data-param="pitch_range"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                         <span class="knob-value" data-value="pitch_range">12.0 st</span>
                     </div>
                     <div class="knob-container">
                         <span class="knob-name" data-i18n="label.transpose">Transpose</span>
-                        <div class="knob" data-param="pitch_transpose"><div class="knob-indicator"></div></div>
+                        <div class="knob" data-param="pitch_transpose"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                         <span class="knob-value" data-value="pitch_transpose">0 st</span>
                     </div>
                     <div class="knob-container">
                         <span class="knob-name" data-i18n="label.fine">Fine</span>
-                        <div class="knob" data-param="pitch_fine"><div class="knob-indicator"></div></div>
+                        <div class="knob" data-param="pitch_fine"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                         <span class="knob-value" data-value="pitch_fine">0 ct</span>
                     </div>
                     <div class="knob-container">
                         <span class="knob-name" data-i18n="label.panRnd">Pan Rnd</span>
-                        <div class="knob" data-param="pan_random"><div class="knob-indicator"></div></div>
+                        <div class="knob" data-param="pan_random"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                         <span class="knob-value" data-value="pan_random">0%</span>
                     </div>
                 </div>
@@ -1138,17 +1113,17 @@
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.probability">Probability</span>
-                    <div class="knob" data-param="probability"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="probability"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="probability">100%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.skip">Skip</span>
-                    <div class="knob" data-param="grain_skip"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="grain_skip"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="grain_skip">0%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.repeats">Repeats</span>
-                    <div class="knob" data-param="repeats"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="repeats"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="repeats">4</span>
                 </div>
                 <div style="display:flex;align-items:flex-end;padding-bottom:4px;">
@@ -1164,22 +1139,22 @@
             <div class="group-controls">
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.pulses">Pulses</span>
-                    <div class="knob" data-param="euclidean_pulses"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="euclidean_pulses"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="euclidean_pulses">4</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.steps">Steps</span>
-                    <div class="knob" data-param="euclidean_steps"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="euclidean_steps"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="euclidean_steps">8</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.rotation">Rotation</span>
-                    <div class="knob" data-param="euclidean_rotation"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="euclidean_rotation"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="euclidean_rotation">0</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.swing">Swing</span>
-                    <div class="knob" data-param="euclidean_swing"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="euclidean_swing"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="euclidean_swing">50%</span>
                 </div>
             </div>
@@ -1201,32 +1176,32 @@
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.azimuth">Azimuth</span>
-                    <div class="knob" data-param="azimuth"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="azimuth"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="azimuth">0&deg;</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.elevation">Elevation</span>
-                    <div class="knob" data-param="elevation"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="elevation"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="elevation">0&deg;</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.azSpread">Az Spread</span>
-                    <div class="knob" data-param="az_spread"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="az_spread"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="az_spread">90&deg;</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.elSpread">El Spread</span>
-                    <div class="knob" data-param="el_spread"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="el_spread"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="el_spread">45&deg;</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.distance">Distance</span>
-                    <div class="knob" data-param="distance"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="distance"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="distance">50%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.width">Width</span>
-                    <div class="knob" data-param="spatial_width"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="spatial_width"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="spatial_width">50%</span>
                 </div>
                 <div class="dropdown-container">
@@ -1240,22 +1215,22 @@
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.trajSpeed">Traj Speed</span>
-                    <div class="knob" data-param="traj_speed"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="traj_speed"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="traj_speed">100%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.distLpf">Dist LPF</span>
-                    <div class="knob" data-param="dist_lpf"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="dist_lpf"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="dist_lpf">100%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.doppler">Doppler</span>
-                    <div class="knob" data-param="doppler"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="doppler"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="doppler">0%</span>
                 </div>
                 <div class="knob-container">
                     <span class="knob-name" data-i18n="label.smoothing">Smoothing</span>
-                    <div class="knob" data-param="spatial_smooth"><div class="knob-indicator"></div></div>
+                    <div class="knob" data-param="spatial_smooth"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="54" height="54" viewBox="-27 -27 54 54" aria-hidden="true"><circle cx="-16.97" cy="16.97" r="2"/><circle cx="-24" cy="0" r="1.2"/><circle cx="-16.97" cy="-16.97" r="1.2"/><circle cx="0" cy="-24" r="2"/><circle cx="16.97" cy="-16.97" r="1.2"/><circle cx="24" cy="0" r="1.2"/><circle cx="16.97" cy="16.97" r="2"/></svg></div>
                     <span class="knob-value" data-value="spatial_smooth">5 ms</span>
                 </div>
             </div>
