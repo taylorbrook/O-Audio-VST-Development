@@ -355,6 +355,15 @@ OGainAudioProcessorEditor::getResource(const juce::String& url)
         };
     }
 
+    // v1.10.2: shared fluted dial stylesheet (modules/ui/fluted-dial)
+    // juce_add_binary_data drops the hyphen: fluteddial_css
+    if (url == "/css/fluted-dial.css") {
+        return juce::WebBrowserComponent::Resource {
+            makeVector(BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize),
+            juce::String("text/css; charset=utf-8")
+        };
+    }
+
     // 404 - Resource not found
     juce::Logger::writeToLog("O-Gain: Resource not found: " + url);
     return std::nullopt;

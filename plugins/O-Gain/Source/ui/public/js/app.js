@@ -478,49 +478,12 @@ function hideTooltip() {
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); return false; });
 
 // =========================================================================
-// SVG Knob Drawing
+// Fluted dial (modules/ui/fluted-dial): only --fd-rot moves
 // =========================================================================
-const KNOB_CX = 24, KNOB_CY = 24, KNOB_R = 18;
-const START_ANGLE = 135;   // degrees (7 o'clock)
-const END_ANGLE = 405;     // degrees (5 o'clock) = 135 + 270
-const SWEEP = 270;
-
-function degToRad(deg) { return deg * Math.PI / 180; }
-
-function polarToXY(cx, cy, r, angleDeg) {
-  const rad = degToRad(angleDeg);
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-}
-
-function describeArc(cx, cy, r, startAngle, endAngle) {
-  const start = polarToXY(cx, cy, r, startAngle);
-  const end = polarToXY(cx, cy, r, endAngle);
-  const sweep = endAngle - startAngle;
-  const largeArc = sweep > 180 ? 1 : 0;
-  return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
-}
-
-function drawKnob(trackId, fillId, dotId, normalizedValue) {
-  const track = document.getElementById(trackId);
-  const fill = document.getElementById(fillId);
-  const dot = document.getElementById(dotId);
-  if (!track || !fill || !dot) return;
-
-  // Full arc (track)
-  track.setAttribute('d', describeArc(KNOB_CX, KNOB_CY, KNOB_R, START_ANGLE, END_ANGLE));
-
-  // Value arc
-  const valueAngle = START_ANGLE + normalizedValue * SWEEP;
-  if (normalizedValue > 0.005) {
-    fill.setAttribute('d', describeArc(KNOB_CX, KNOB_CY, KNOB_R, START_ANGLE, valueAngle));
-  } else {
-    fill.setAttribute('d', '');
-  }
-
-  // Dot position
-  const dotPos = polarToXY(KNOB_CX, KNOB_CY, KNOB_R, valueAngle);
-  dot.setAttribute('cx', dotPos.x);
-  dot.setAttribute('cy', dotPos.y);
+function drawKnob(knobId, normalizedValue) {
+  const knob = document.getElementById(knobId);
+  if (!knob) return;
+  knob.style.setProperty('--fd-rot', (-135 + normalizedValue * 270) + 'deg');
 }
 
 // =========================================================================
@@ -547,9 +510,9 @@ function formatParam(paramId, norm) {
 // Slider Knob Binding
 // =========================================================================
 const knobConfigs = {
-  gain_offset:  { trackId: 'gain-track',   fillId: 'gain-fill',   dotId: 'gain-dot',   svgId: 'gain-knob' },
-  trim:         { trackId: 'trim-track',   fillId: 'trim-fill',   dotId: 'trim-dot',   svgId: 'trim-knob' },
-  target_level: { trackId: 'target-track', fillId: 'target-fill', dotId: 'target-dot', svgId: 'target-knob' }
+  gain_offset:  { svgId: 'gain-knob' },
+  trim:         { svgId: 'trim-knob' },
+  target_level: { svgId: 'target-knob' }
 };
 
 // Shared drag state
@@ -576,13 +539,13 @@ function setupSliderKnob(paramId) {
 
   // Initialize
   const initNorm = state.getNormalisedValue();
-  drawKnob(config.trackId, config.fillId, config.dotId, initNorm);
+  drawKnob(config.svgId, initNorm);
   updateSliderDisplay(paramId, initNorm);
 
   // Listen to C++ changes
   state.valueChangedEvent.addListener(() => {
     const norm = state.getNormalisedValue();
-    drawKnob(config.trackId, config.fillId, config.dotId, norm);
+    drawKnob(config.svgId, norm);
     updateSliderDisplay(paramId, norm);
   });
 

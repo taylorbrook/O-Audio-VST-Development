@@ -2,6 +2,26 @@
 
 All notable changes to O-Gain are documented here.
 
+## [1.10.2] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 3 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- They replace the value arcs and their dots.
+- The Gain dial draws at 44 px at the same centre inside its unchanged 48 px click area, so its printed scale clears the gain display above it; Trim and Target draw at their full 36 px.
+- The index sweeps from 7:30 to 4:30 as before.
+- The green and amber value arcs are gone; the Gain dial stays the larger one. The index is brown ink.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 508 PASS, unchanged from 1.10.1; check-i18n --strict-v2 passes.
+- Renders at the editor frame (380 x 500), 1x and 4x, in en / fr / zh-Hans across rest and all 11 gate states (settings, the Learn states, the meter modes and the target presets): every box outside the dials moves 0 px; the closest dot sits 1.5 px from the gain display above the Gain dial.
+- Drag, double-click reset and the mouse wheel on Gain, Trim and Target give the same values as 1.10.1; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; nothing lifts and no dot moves on hover or while dragging.
+- A same-session pixel pair against the previous version shows 0 changed pixels outside the dials.
+
 ## [1.10.1] - 2026-10-27
 
 ui-hardening-phase0 (B4). Editor-only. No DSP, parameter, preset or state change.

@@ -26,6 +26,7 @@
   <!-- v1.10.0 (R5): the bundled EB Garamond face (modules/ui/eb-garamond),
        ahead of the page's own <style> so --font-serif resolves to it -->
   <link rel="stylesheet" href="css/eb-garamond.css" />
+  <link rel="stylesheet" href="css/fluted-dial.css" />
   <style>
     /* ── PALETTE (v1.10.0, R4) ──────────────────────────────────────────────
        Every colour on the page is a token below; the rules reference names,
@@ -67,7 +68,7 @@
       --ink: #000000;               /* ALL text on the bare paper image */
       --text-walnut-mid: #715D45;   /* walnut text: 4.56 on --bg-paper-mid, 5.28 on --panel-fill over the stain */
 
-      --green-mid: #6B8E4E;         /* knob fill, hover/focus borders */
+      --green-mid: #6B8E4E;         /* hover/focus borders */
       --green-light: #8BA870;       /* meter bar top */
       --green-meter: #5a7a4e;       /* meter bar foot */
       --green-darkest: #2C3E10;     /* text on the sage state fills */
@@ -80,13 +81,18 @@
       --text-ms: #34483E;           /* M/S active text */
       --fill-ms: #C7C1B0;           /* 25% --ms-teal over --bg-paper-mid */
 
-      --knob-ring: #C9A27B;         /* trim arc, meter amber, tooltip title on --brown-text (5.45) */
+      --knob-ring: #C9A27B;         /* meter amber, tooltip title on --brown-text (5.45) */
       --text-amber: #8C5E1A;        /* confidence Medium on --panel-fill (4.75) */
       --clip-red: #a04030;          /* clip strip; confidence Low (5.41 on --panel-fill) */
 
       /* EB Garamond first (bundled, so every host resolves the same face);
          Georgia before Times; CJK tail BEFORE the trailing generic — see body. */
       --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+      /* v1.10.2 fluted-dial tokens (modules/ui/fluted-dial): rim in --brown-border, index and dots in --brown-text, cap and flutes keep the module wheat; --fd-turn 0s, the old arc dot jumped */
+      --fd-rim: var(--brown-border);
+      --fd-ink: var(--brown-text);
+      --fd-turn: 0s;
     }
 
     /* CRITICAL: WebView constraints - no viewport units */
@@ -670,35 +676,28 @@
       white-space: nowrap;
     }
 
-    /* SVG Knob */
+    /* Dial hit boxes: fluted dials (modules/ui/fluted-dial) */
     .knob-svg-container {
       width: 48px;
       height: 48px;
       cursor: pointer;
+      position: relative;
     }
     .knob-svg-container.small {
       width: 36px;
       height: 36px;
       margin: 6px 0;   /* 36 + 2×6 = 48: the same box as the large dial, so the captions share a baseline */
     }
-    .knob-track {
-      fill: none;
-      stroke: rgba(139, 115, 85, 0.3);
-      stroke-width: 4;
-      stroke-linecap: round;
+    /* v1.10.2 fluted dial (modules/ui/fluted-dial), placement B: drawn 44 px at the same centre inside the unchanged 48 px
+       .knob-svg-container (Trim and Target 36 in 36); the scale is the hit's last child; only .fluted-dial-pointer
+       turns, via --fd-rot set in drawKnob(). The body takes no pointer events, so presses land on the hit itself. */
+    .knob-svg-container > .fluted-dial {
+      position: absolute;
+      inset: 2px;
+      pointer-events: none;
     }
-    .knob-fill {
-      fill: none;
-      stroke: var(--green-mid);
-      stroke-width: 4;
-      stroke-linecap: round;
-      transition: stroke-dashoffset 0.06s linear;
-    }
-    .knob-fill.trim {
-      stroke: var(--knob-ring);
-    }
-    .knob-dot {
-      fill: var(--brown-text);
+    .knob-svg-container.small > .fluted-dial {
+      inset: 0;
     }
 
     /* Learn section. v1.8.0: the button is alone on this row and centred; the
@@ -1383,28 +1382,25 @@
              Gain has no readout of its own: the display above IS its readout. -->
         <div class="knob-row">
           <div class="knob-group" id="trim-knob-group">
-            <svg class="knob-svg-container small" id="trim-knob" viewBox="0 0 48 48" data-param="trim">
-              <path class="knob-track" id="trim-track" />
-              <path class="knob-fill trim" id="trim-fill" />
-              <circle class="knob-dot" id="trim-dot" r="2" />
-            </svg>
+            <div class="knob-svg-container small" id="trim-knob" data-param="trim">
+              <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
+              <svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="0" cy="-21.5" r="1.6"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg>
+            </div>
             <div class="knob-label" data-i18n="label.trim" data-label="Trim">Trim</div>
             <div class="knob-value" id="trim-value">0.0 dB</div>
           </div>
           <div class="knob-group" id="gain-knob-group">
-            <svg class="knob-svg-container" id="gain-knob" viewBox="0 0 48 48" data-param="gain_offset">
-              <path class="knob-track" id="gain-track" />
-              <path class="knob-fill" id="gain-fill" />
-              <circle class="knob-dot" id="gain-dot" r="2" />
-            </svg>
+            <div class="knob-svg-container" id="gain-knob" data-param="gain_offset">
+              <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
+              <svg class="fluted-dial-scale" width="60" height="60" viewBox="-30 -30 60 60" aria-hidden="true"><circle cx="-18.74" cy="18.74" r="2"/><circle cx="-26.5" cy="0" r="1.2"/><circle cx="-18.74" cy="-18.74" r="1.2"/><circle cx="0" cy="-26.5" r="2"/><circle cx="18.74" cy="-18.74" r="1.2"/><circle cx="26.5" cy="0" r="1.2"/><circle cx="18.74" cy="18.74" r="2"/></svg>
+            </div>
             <div class="knob-label" data-i18n="label.gain" data-label="Gain">Gain</div>
           </div>
           <div class="knob-group" id="target-knob-group">
-            <svg class="knob-svg-container small" id="target-knob" viewBox="0 0 48 48" data-param="target_level">
-              <path class="knob-track" id="target-track" />
-              <path class="knob-fill" id="target-fill" />
-              <circle class="knob-dot" id="target-dot" r="2" />
-            </svg>
+            <div class="knob-svg-container small" id="target-knob" data-param="target_level">
+              <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
+              <svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="0" cy="-21.5" r="1.6"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg>
+            </div>
             <div class="knob-label" data-i18n="label.target" data-label="Target">Target</div>
             <div class="knob-value" id="target-value">-18.0 dB</div>
           </div>

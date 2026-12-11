@@ -1,5 +1,5 @@
 ---
-version: 1.10.1
+version: 1.10.2
 plugin: O-Gain
 stage: 4
 phase: null
