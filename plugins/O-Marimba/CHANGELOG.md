@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.16.7] - 2026-12-10
+
+**Dials now drawn by the shared fluted-dial module 1.1.0. No visible change.**
+
+### Changed
+
+- **The nine Sound and Tuning dials load the shared dial** (MALLET, MATERIAL,
+  RESONANCE, STRIKE, OVERTONE DAMPING, TONE, VELOCITY, OUTPUT and A4 REF).
+  Colours map onto this page's palette and every size is set in px, so
+  nothing moves. Later fixes to the suite's dial now reach this plugin.
+- The dot scales stay outside the dials, so the small hover lift moves the
+  rim, cap and index and never the dots.
+- The Effects tab (EQ, compressor and reverb units) is unchanged.
+- No parameter, DSP, state or interaction change: drag, double-click value
+  entry and Alt/Option-click reset behave as before.
+
+### Testing
+
+- check-ui-labels 213 PASS, the same as 1.16.6; check-i18n --strict-v2
+  passes; dial-scale --selftest 4/4.
+- Page rendered at 600 x 400, 1x and 4x, in en, fr and zh-Hans, in 5 states
+  (Sound, Tuning, Scala mode, settings popover, Effects), plus 4x crops of
+  the hovered OUTPUT dial, the Sound row and A4 REF: 32 of 33 renders
+  pixel-identical to 1.16.6, every Effects-tab render among them. The 33rd,
+  settings popover in English at 1x, differs by 43 pixels of edge shading
+  (largest channel step 13 of 255) on the OUTPUT dial rim and the language
+  menu border. 1.16.6 itself varies there from load to load, and after a full
+  repaint the two versions match exactly. Every element box moved 0 px.
+- Closest dot to anything painted: 1.0 px (STRIKE's top dot and the MALLET
+  readout), unchanged.
+- Interaction matches 1.16.6: a drag turns only the index, the cap never
+  transforms, a host value of 0.25 puts the index at -67.5 deg, and
+  double-click entry works as before.
+
 ## [1.16.6] - 2026-12-09
 
 **New look for the VU meter and the Sound and Tuning knobs.** Looks only: no

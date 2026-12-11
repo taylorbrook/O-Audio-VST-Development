@@ -512,7 +512,7 @@ document.getElementById('tab-effects').addEventListener('click', () => switchTab
 function updateKnobIndicator(indicator, normalizedValue) {
     // Map 0-1 to -135deg to +135deg (270 degree range)
     const angle = -135 + (normalizedValue * 270);
-    indicator.style.transform = `rotate(${angle}deg)`;
+    indicator.style.setProperty('--fd-rot', `${angle}deg`);
 }
 
 // ====================================================================

@@ -1,10 +1,10 @@
 ---
 plugin: O-Marimba
-version: 1.16.6
+version: 1.16.7
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-10-29
+last_updated: 2026-12-10
 workflow_mode: manual
 next_action: plugin_complete
 ---

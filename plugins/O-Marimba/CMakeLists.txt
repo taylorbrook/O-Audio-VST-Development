@@ -5,7 +5,7 @@ juce_add_plugin(OMarimba
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OuMa
-    VERSION 1.16.6
+    VERSION 1.16.7
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Marimba${OUARICON_DEV_SUFFIX}"
     IS_SYNTH TRUE
@@ -85,6 +85,8 @@ juce_add_binary_data(OMarimba_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # Shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(OMarimba

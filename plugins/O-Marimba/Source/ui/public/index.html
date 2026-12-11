@@ -26,6 +26,7 @@
     <!-- v1.15.0: bundled EB Garamond (modules/ui/eb-garamond, SIL OFL 1.1),
          linked ahead of the page style so --font-serif resolves to it. -->
     <link rel="stylesheet" href="css/eb-garamond.css" />
+    <link rel="stylesheet" href="css/fluted-dial.css" />
     <style>
         /* ====================================================================
            PALETTE (v1.15.0, UI design review 260924-nho Phase C: R4 / R5)
@@ -38,6 +39,19 @@
            fill lets the paper through and its ratio then depends on the stain.
            ==================================================================== */
         :root {
+            /* fluted-dial module tokens (v1.16.7): the dial is drawn by
+               modules/ui/fluted-dial; its colours map onto this palette.
+               Cap edge and shadow equal the module fallbacks. The index had
+               no transition in 1.16.6, so --fd-turn is 0s. */
+            --fd-flute-a: var(--knob-tan);
+            --fd-flute-b: var(--knob-ring);
+            --fd-rim: var(--brown-border);
+            --fd-cap-hi: var(--bg-cream);
+            --fd-cap: var(--knob-wheat);
+            --fd-cap-lo: var(--knob-shade);
+            --fd-ink: var(--brown-text);
+            --fd-turn: 0s;
+
             --body-bg: #2A2A2A;
             --bg-paper: #F5E6D3;          /* fallback under paper1.jpg; popover, active tab */
             --bg-paper-mid: #EBD9C7;      /* interval list, the base the sage fills are composited over */
@@ -398,35 +412,24 @@
             gap: 6px;
         }
 
-        /* v1.16.6: fluted knob (port of O-AnalogSaturation 2.0.1). The body,
-           its smooth cap (::before) and their lighting do NOT rotate; only
-           .knob-indicator turns (app.js updateKnobIndicator sets its
-           transform). 30 flutes, Marimba's own ring colour as the dark flute. */
+        /* v1.16.7: fluted knob drawn by the shared fluted-dial module 1.1.0
+           (the v1.16.6 hand port of O-AnalogSaturation 2.0.1, now loaded from
+           the module). The body and its cap do NOT rotate; only the
+           .fluted-dial-pointer turns (app.js updateKnobIndicator writes
+           --fd-rot on it). 30 flutes, Marimba's own ring colour as the dark
+           flute. --fd-rot here is the pre-JS rest angle. */
         .knob {
             width: 60px;
             height: 60px;
             border-radius: 50%;
-            border: 1.5px solid var(--brown-border);
             position: relative;
             cursor: pointer;
-            background: repeating-conic-gradient(var(--knob-tan) 0deg 6deg, var(--knob-ring) 6deg 12deg);
-            box-shadow:
-                0 3px 5px rgba(0,0,0,0.35),
-                inset 0 0 2px rgba(0,0,0,0.3);
-        }
-
-        /* Smooth cap inside the fluted rim */
-        .knob::before {
-            content: "";
-            position: absolute;
-            inset: 5.5px;
-            border-radius: 50%;
-            background: radial-gradient(circle at 38% 32%, var(--bg-cream), var(--knob-wheat) 45%, var(--knob-shade) 100%);
-            border: 1px solid rgba(139,115,85,0.7);
-            box-shadow:
-                0 1px 2px rgba(0,0,0,0.3),
-                inset 0 1px 1px rgba(255,255,255,0.5);
-            pointer-events: none;
+            --fd-flute: 6deg;
+            --fd-cap-inset: 5.5px;
+            --fd-index-top: 8px;
+            --fd-index-h: 13px;
+            --fd-index-w: 2.5px;
+            --fd-rot: -135deg;
         }
 
         /* v1.16.6 (D-05): the eight smaller knobs draw at 48 px (was 55) about
@@ -438,35 +441,21 @@
             width: 48px;
             height: 48px;
             margin: 3.5px;
-            background: repeating-conic-gradient(var(--knob-tan) 0deg 7.5deg, var(--knob-ring) 7.5deg 15deg);
+            --fd-flute: 7.5deg;
+            --fd-cap-inset: 4.5px;
+            --fd-index-top: 7px;
+            --fd-index-h: 10px;
         }
-        .knob.small::before { inset: 4.5px; }
 
-        /* The rotating layer: full size, turned about the knob centre. Its
-           ::before is the ink index line on the cap. */
-        .knob-indicator {
-            position: absolute;
-            inset: 0;
-            transform-origin: 50% 50%;
-            transform: rotate(-135deg); /* Default position */
-            pointer-events: none;
-        }
-        .knob-indicator::before {
-            content: "";
-            position: absolute;
-            left: 50%;
-            top: 8px;
-            width: 2.5px;
+        /* 1.16.6 centred the index line with a negative margin; this keeps
+           its pixels. */
+        .knob .fluted-dial-index {
+            transform: none;
             margin-left: -1.25px;
-            height: 13px;
-            background: var(--brown-text);
-            border-radius: 1.25px;
-        }
-        .knob.small .knob-indicator::before {
-            top: 7px;
-            height: 10px;
         }
 
+        /* The hover lift scales the knob (rim, cap, index); the dot scale is
+           its sibling and stays still. */
         .knob:hover {
             transform: scale(1.02);
         }
@@ -474,18 +463,19 @@
         /* Dot scale around each knob (v1.16.6): 270 deg, 7 dots, larger at
            0 / 50 / 100 %. Absolutely positioned first child of .knob-container
            (not a flex item), centred on the knob: small 3.5 + 24 = 27.5 =
-           -4.5 + 32; large 30 = -9 + 39. */
-        .knob-scale {
+           -4.5 + 32; large 30 = -9 + 39. Placement A-sibling: the module's
+           centring is cancelled and the dots take the module ink. */
+        .knob-container > svg.fluted-dial-scale {
             position: absolute;
             width: 64px;
             height: 64px;
             left: calc(50% - 32px);
             top: -4.5px;
+            transform: none;
             overflow: visible;
             pointer-events: none;
         }
-        .knob-scale circle { fill: var(--brown-text); }
-        .knob-scale--large {
+        .output-section > .knob-container > svg.fluted-dial-scale {
             width: 78px;
             height: 78px;
             left: calc(50% - 39px);
@@ -1547,27 +1537,30 @@
         <div id="main-tab" class="tab-content active">
             <!-- TOP LEFT: Sound Shaping Knobs (Row 1) -->
             <div class="knob-container knob-col-mallet" style="left: 40px; top: 15px;">
-                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
-                <div class="knob small" id="mallet-knob">
-                    <div class="knob-indicator" id="mallet-indicator"></div>
+                <svg class="fluted-dial-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
+                <div class="knob small fluted-dial" id="mallet-knob">
+                    <div class="fluted-dial-cap"></div>
+                    <div class="fluted-dial-pointer" id="mallet-indicator"><div class="fluted-dial-index"></div></div>
                 </div>
                 <div class="knob-label"><span data-i18n="label.malletL1">MALLET</span><br><span data-i18n="label.malletL2">HARDNESS</span></div>
                 <div class="knob-sublabel" id="mallet-value">50%</div>
             </div>
 
             <div class="knob-container knob-col-material" style="left: 120px; top: 15px;">
-                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
-                <div class="knob small" id="material-knob">
-                    <div class="knob-indicator" id="material-indicator"></div>
+                <svg class="fluted-dial-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
+                <div class="knob small fluted-dial" id="material-knob">
+                    <div class="fluted-dial-cap"></div>
+                    <div class="fluted-dial-pointer" id="material-indicator"><div class="fluted-dial-index"></div></div>
                 </div>
                 <div class="knob-label"><span data-i18n="label.materialL1">MATERIAL</span><br><span data-i18n="label.materialL2">HARDNESS</span></div>
                 <div class="knob-sublabel" id="material-value">50%</div>
             </div>
 
             <div class="knob-container knob-col-resonance" style="left: 200px; top: 15px;">
-                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
-                <div class="knob small" id="resonance-knob">
-                    <div class="knob-indicator" id="resonance-indicator"></div>
+                <svg class="fluted-dial-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
+                <div class="knob small fluted-dial" id="resonance-knob">
+                    <div class="fluted-dial-cap"></div>
+                    <div class="fluted-dial-pointer" id="resonance-indicator"><div class="fluted-dial-index"></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.resonance">RESONANCE</div>
                 <div class="knob-sublabel" id="resonance-value">60%</div>
@@ -1575,27 +1568,30 @@
 
             <!-- v1.6.0: Second Row - Timbre Refinement Knobs -->
             <div class="knob-container" style="left: 40px; top: 115px;">
-                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
-                <div class="knob small" id="strike-knob">
-                    <div class="knob-indicator" id="strike-indicator"></div>
+                <svg class="fluted-dial-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
+                <div class="knob small fluted-dial" id="strike-knob">
+                    <div class="fluted-dial-cap"></div>
+                    <div class="fluted-dial-pointer" id="strike-indicator"><div class="fluted-dial-index"></div></div>
                 </div>
                 <div class="knob-label"><span data-i18n="label.strikeL1">STRIKE</span><br><span data-i18n="label.strikeL2">POSITION</span></div>
                 <div class="knob-sublabel" id="strike-value">50%</div>
             </div>
 
             <div class="knob-container knob-col-damping" style="left: 120px; top: 115px;">
-                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
-                <div class="knob small" id="damping-knob">
-                    <div class="knob-indicator" id="damping-indicator"></div>
+                <svg class="fluted-dial-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
+                <div class="knob small fluted-dial" id="damping-knob">
+                    <div class="fluted-dial-cap"></div>
+                    <div class="fluted-dial-pointer" id="damping-indicator"><div class="fluted-dial-index"></div></div>
                 </div>
                 <div class="knob-label"><span data-i18n="label.dampingL1">OVERTONE</span><br><span data-i18n="label.dampingL2">DAMPING</span></div>
                 <div class="knob-sublabel" id="damping-value">50%</div>
             </div>
 
             <div class="knob-container" style="left: 200px; top: 115px;">
-                <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
-                <div class="knob small" id="tone-knob">
-                    <div class="knob-indicator" id="tone-indicator"></div>
+                <svg class="fluted-dial-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
+                <div class="knob small fluted-dial" id="tone-knob">
+                    <div class="fluted-dial-cap"></div>
+                    <div class="fluted-dial-pointer" id="tone-indicator"><div class="fluted-dial-index"></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.tone">TONE</div>
                 <div class="knob-sublabel" id="tone-value">75%</div>
@@ -1614,9 +1610,10 @@
             <!-- BOTTOM LEFT: Velocity Section -->
             <div class="velocity-section">
                 <div class="knob-container knob-col-velocity" style="position: relative;">
-                    <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
-                    <div class="knob small" id="velocity-knob">
-                        <div class="knob-indicator" id="velocity-indicator"></div>
+                    <svg class="fluted-dial-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
+                    <div class="knob small fluted-dial" id="velocity-knob">
+                        <div class="fluted-dial-cap"></div>
+                        <div class="fluted-dial-pointer" id="velocity-indicator"><div class="fluted-dial-index"></div></div>
                     </div>
                     <div class="knob-label" data-i18n="label.velocity">VELOCITY</div>
                     <div class="knob-sublabel" id="velocity-value">50%</div>
@@ -1641,9 +1638,10 @@
             <!-- BOTTOM RIGHT: Output Section -->
             <div class="output-section">
                 <div class="knob-container" style="position: relative;">
-                    <svg class="knob-scale knob-scale--large" viewBox="-39 -39 78 78" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg>
-                    <div class="knob" id="output-knob">
-                        <div class="knob-indicator" id="output-indicator"></div>
+                    <svg class="fluted-dial-scale" viewBox="-39 -39 78 78" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg>
+                    <div class="knob fluted-dial" id="output-knob">
+                        <div class="fluted-dial-cap"></div>
+                        <div class="fluted-dial-pointer" id="output-indicator"><div class="fluted-dial-index"></div></div>
                     </div>
                     <div class="knob-label" data-i18n="label.output">OUTPUT</div>
                     <div class="knob-sublabel" id="output-value">-6.0 dB</div>
@@ -1704,9 +1702,10 @@
                 <!-- Reference Pitch -->
                 <div class="tuning-ref-section">
                     <div class="knob-container" style="position: relative; left: auto; top: auto;">
-                        <svg class="knob-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
-                        <div class="knob small" id="ref-pitch-knob">
-                            <div class="knob-indicator" id="ref-pitch-indicator"></div>
+                        <svg class="fluted-dial-scale" viewBox="-32 -32 64 64" aria-hidden="true"><circle cx="-20.86" cy="20.86" r="2"/><circle cx="-29.5" cy="0" r="1.2"/><circle cx="-20.86" cy="-20.86" r="1.2"/><circle cx="0" cy="-29.5" r="2"/><circle cx="20.86" cy="-20.86" r="1.2"/><circle cx="29.5" cy="0" r="1.2"/><circle cx="20.86" cy="20.86" r="2"/></svg>
+                        <div class="knob small fluted-dial" id="ref-pitch-knob">
+                            <div class="fluted-dial-cap"></div>
+                            <div class="fluted-dial-pointer" id="ref-pitch-indicator"><div class="fluted-dial-index"></div></div>
                         </div>
                         <div class="knob-label" data-i18n="label.a4ref">A4 REF</div>
                         <div class="knob-sublabel" id="ref-pitch-value">440.0 Hz</div>
