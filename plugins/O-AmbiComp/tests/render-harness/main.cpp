@@ -61,6 +61,11 @@
         --fault N               negative control N (1..10), every phase
         --phase s1|21|22|23|30  only that phase's rows (with or without --fault)
         --cpu                   G-CPU alone: nothing else may share the machine
+        --dump-curve FILE       no row runs: writes the compressor's static
+                                law (GainComputer.h gainReductionDb and
+                                makeupDb) on a grid as JSON, for G-CURVE
+                                (tests/curve-law/curve.mjs checks the page's
+                                js/curve.js against it). Stage 3 plan, P16.
 
     LIMITER STATE OF THE EARLIER PHASES. The limiter is live from 0.4.0 and
     `limiter_enabled` defaults to On. Every Phase 2.1 and 2.2 render that
@@ -116,6 +121,10 @@
 #include "gates_22.h"
 #include "gates_23.h"
 #include "gates_30.h"
+
+#include <iterator>
+
+#include "dsp/GainComputer.h"      // --dump-curve reads the law from the engine's own header
 
 using namespace oac;
 
@@ -1334,6 +1343,74 @@ const char* faultDescription (int fault)
 } // namespace
 
 //==============================================================================
+// --dump-curve (Stage 3 plan P16, G-CURVE). The numbers come from the
+// engine's own header, Source/dsp/GainComputer.h, with the slope formed as
+// AmbiCompEngine.cpp forms it (1 - 1 / max (1, R), in float). Grid:
+//   x   -80 ... +6 dB in steps of 0.25 dB (345 points)
+//   T   -60, -45, -18, -6, 0 dB      range ends and three interior points
+//   R   1, 1.5, 3, 8, 20             R = 1 included
+//   k   0, 1, 6, 12, 20 dB           the hard knee included
+// 125 sets x 345 points. Each set also carries the auto makeup (output gain
+// 0, auto on) from makeupDb. Nothing here touches a harness row.
+static int dumpCurve (const juce::File& file)
+{
+    static constexpr float kT[] { -60.0f, -45.0f, -18.0f, -6.0f, 0.0f };
+    static constexpr float kR[] { 1.0f, 1.5f, 3.0f, 8.0f, 20.0f };
+    static constexpr float kK[] { 0.0f, 1.0f, 6.0f, 12.0f, 20.0f };
+    static constexpr float kX0 = -80.0f, kDx = 0.25f;
+    static constexpr int   kNx = 345;                    // -80 ... +6 inclusive
+
+    std::string out;
+    out.reserve (1 << 21);
+    char buf[160];
+
+    std::snprintf (buf, sizeof (buf),
+                   "{\n\"source\": \"Source/dsp/GainComputer.h\",\n\"x0\": %.9g, \"dx\": %.9g, \"nx\": %d,\n\"sets\": [\n",
+                   (double) kX0, (double) kDx, kNx);
+    out += buf;
+
+    bool first = true;
+
+    for (const float T : kT)
+        for (const float R : kR)
+            for (const float k : kK)
+            {
+                const float ratio = std::max (1.0f, R);
+                const float slope = 1.0f - 1.0f / ratio;
+
+                std::snprintf (buf, sizeof (buf),
+                               "%s{\"T\": %.9g, \"R\": %.9g, \"k\": %.9g, \"slope\": %.9g, \"autoMakeupDb\": %.9g, \"gr\": [",
+                               first ? "" : ",\n", (double) T, (double) R, (double) k, (double) slope,
+                               (double) AmbiComp::makeupDb (0.0f, true, T, ratio));
+                out += buf;
+                first = false;
+
+                for (int i = 0; i < kNx; ++i)
+                {
+                    const float x = kX0 + kDx * (float) i;
+                    std::snprintf (buf, sizeof (buf), "%s%.9g", i == 0 ? "" : ",",
+                                   (double) AmbiComp::gainReductionDb (x, T, slope, k));
+                    out += buf;
+                }
+
+                out += "]}";
+            }
+
+    out += "\n]\n}\n";
+
+    if (! file.replaceWithText (juce::String (out), false, false, "\n"))
+    {
+        std::printf ("--dump-curve: cannot write %s\n", file.getFullPathName().toRawUTF8());
+        return 13;
+    }
+
+    std::printf ("--dump-curve: %d sets x %d points -> %s\n",
+                 (int) (std::size (kT) * std::size (kR) * std::size (kK)), kNx,
+                 file.getFullPathName().toRawUTF8());
+    return 0;
+}
+
+//==============================================================================
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
@@ -1349,6 +1426,17 @@ int main (int argc, char** argv)
             return 12;
 
         return childJob (juce::File (args[1]));
+    }
+
+    if (args.size() >= 1 && args[0] == "--dump-curve")
+    {
+        if (args.size() != 2)
+        {
+            std::printf ("usage: O-AmbiComp-render-test --dump-curve <file.json>\n");
+            return 100;
+        }
+
+        return dumpCurve (juce::File::getCurrentWorkingDirectory().getChildFile (args[1]));
     }
 
     int  fault = 0;
@@ -1380,7 +1468,8 @@ int main (int argc, char** argv)
     if (usage || (cpuOnly && (fault != 0 || phase.isNotEmpty())))
     {
         std::printf ("usage: O-AmbiComp-render-test [--fault 1..10] [--phase s1|21|22|23|30]\n"
-                     "       O-AmbiComp-render-test --cpu\n");
+                     "       O-AmbiComp-render-test --cpu\n"
+                     "       O-AmbiComp-render-test --dump-curve <file.json>\n");
         return 100;
     }
 

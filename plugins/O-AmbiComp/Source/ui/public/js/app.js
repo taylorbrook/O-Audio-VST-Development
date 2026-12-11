@@ -30,7 +30,7 @@
 import * as Juce from './juce/index.js';
 import { LANGUAGES, I18N, LABELS, TIP_BINDINGS, tr } from './i18n.js';
 import { stepBallistics, levelSegmentClass, reductionSegmentLit } from './meters.js';
-import { outDb } from './curve.js';
+import { gainReductionDb, outDb } from './curve.js';
 
 // ── Module state (top block: everything init() and the binders touch) ──
 const KNOB_IDS = [
@@ -41,34 +41,51 @@ const SELECT_IDS = ['detector_source', 'detector_mode', 'detector_order'];
 
 // Units and decimals only. The number comes from getScaledValue(): the C++
 // NormalisableRange is the only range, and no range is mirrored here.
-const fmtDb1    = (v) => v.toFixed(1) + ' dB';
-const fmtSigned = (v) => (v >= 0 ? '+' : '') + v.toFixed(1) + ' dB';
-const fmtMs1    = (v) => v.toFixed(1) + ' ms';
-const fmtMs0    = (v) => v.toFixed(0) + ' ms';
-const fmtHz0    = (v) => v.toFixed(0) + ' Hz';
+// toFixed without a negative zero: a value a few 1e-7 under 0 (a float
+// default on a stepped range) must read "0.0", never "-0.0".
+const fix = (v, digits) => {
+  const t = v.toFixed(digits);
+  return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t;
+};
+const fmtDb1    = (v) => fix(v, 1) + ' dB';
+const fmtSigned = (v) => { const t = fix(v, 1); return (t.startsWith('-') ? '' : '+') + t + ' dB'; };
+const fmtMs1    = (v) => fix(v, 1) + ' ms';
+const fmtMs0    = (v) => fix(v, 0) + ' ms';
+// Filter corners: one decimal below 10 Hz, whole hertz from there up. The
+// parameter step is 0.1 Hz, so the first positions above Off read "0.1 Hz",
+// "0.2 Hz"..., never "0 Hz" (which would look like Off while the filter runs).
+// The whole-hertz face stops at 19999, so 19999.5...19999.9 Hz (low-pass
+// still on) cannot read "20000 Hz", the value at which the engine has it off.
+const SC_LPF_OFF_AT_HZ = 20000;       // Source/dsp/ScFilterBank.h: wantLpf = lpfHz > 0 && lpfHz < 20000.0f
+const fmtHz     = (v) => (v < 9.95 ? fix(v, 1) : String(Math.min(Math.round(v), SC_LPF_OFF_AT_HZ - 1))) + ' Hz';
 const FORMAT = {
   threshold:       fmtDb1,
-  ratio:           (v) => v.toFixed(1) + ':1',
+  ratio:           (v) => fix(v, 1) + ':1',
   attack_time:     fmtMs1,
   release_time:    fmtMs0,
   knee:            fmtDb1,
   output_gain:     fmtSigned,
-  mix:             (v) => v.toFixed(0) + '%',
-  sc_hpf:          fmtHz0,
-  sc_lpf:          fmtHz0,
+  mix:             (v) => fix(v, 0) + '%',
+  sc_hpf:          fmtHz,
+  sc_lpf:          fmtHz,
   ceiling:         fmtDb1,
   limiter_release: fmtMs0,
   lookahead:       fmtMs1,
 };
 
-// "Off" for the two sidechain filters, as the engine reads them
-// (EngineParams.h: sc_hpf 0 = off; sc_lpf 0 or at the top of its range =
-// off). Half a parameter step at the bottom; the top comes from the live
-// properties, not from a number typed here.
-const FILTER_OFF_BELOW = 0.05;
+// "Off" for the two sidechain filters, as the ENGINE reads them:
+//   Source/dsp/ScFilterBank.h, setCorners():
+//       wantHpf = hpfHz > 0
+//       wantLpf = lpfHz > 0 && lpfHz < 20000
+//   (Source/dsp/EngineParams.h says the same in words: sc_hpf "0 = off",
+//   sc_lpf "0 or >= 20 kHz = off".)
+// The parameter step is 0.1 Hz, so the page tests half a step either side:
+// getScaledValue() is a double rebuilt from the normalised value and can sit
+// a few 1e-6 off the float the engine compares.
+const FILTER_HALF_STEP_HZ = 0.05;
 const IS_OFF = {
-  sc_hpf: (v) => v < FILTER_OFF_BELOW,
-  sc_lpf: (v, st) => v < FILTER_OFF_BELOW || v >= st.properties.end - FILTER_OFF_BELOW,
+  sc_hpf: (v) => v < FILTER_HALF_STEP_HZ,
+  sc_lpf: (v) => v < FILTER_HALF_STEP_HZ || v >= SC_LPF_OFF_AT_HZ - FILTER_HALF_STEP_HZ,
 };
 
 const KNOB_MIN_DEG   = -135;   // normalised 0 (fluted-dial contract)
@@ -151,15 +168,17 @@ function normToDeg(n) {
   return KNOB_MIN_DEG + n * (KNOB_MAX_DEG - KNOB_MIN_DEG);
 }
 
-// Inverse of getNormalisedValue(), from the LIVE properties pushed by the
-// C++ NormalisableRange (start / end / skew).
-function scaledToNorm(st, scaled) {
-  const p = st.properties || {};
-  const span = p.end - p.start;
-  if (!isFinite(span) || span === 0) return 0;
-  const skew = p.skew > 0 ? p.skew : 1;
-  const proportion = Math.min(1, Math.max(0, (scaled - p.start) / span));
-  return skew === 1 ? proportion : Math.pow(proportion, skew);
+// Scaled (C++ parameter units) -> normalised [0,1], from the LIVE range the
+// WebSliderRelay pushes up (state.properties), never a JS mirror. Clamps
+// before the pow(): a fractional skew on a negative base is NaN, and that
+// NaN would ride setNormalisedValue() straight into the parameter.
+// (Copied from O-Comp 1.11.5.)
+function scaledToNorm(v, props) {
+  const start = props.start, end = props.end;
+  const skew = props.skew > 0 ? props.skew : 1;
+  if (!(end > start)) return 0;
+  const t = Math.min(1, Math.max(0, (v - start) / (end - start)));
+  return skew === 1 ? t : Math.pow(t, skew);
 }
 
 // ── Knobs (fluted dial; only the index turns) ──────────────────────────
@@ -169,7 +188,7 @@ function updateKnobVisual(id) {
 
   const scaled = st.getScaledValue();           // never a JS range map
   const text = FORMAT[id](scaled);
-  const off = IS_OFF[id] ? IS_OFF[id](scaled, st) : false;
+  const off = IS_OFF[id] ? IS_OFF[id](scaled) : false;
 
   const knob = document.getElementById(id + '-knob');
   if (knob) {
@@ -180,17 +199,22 @@ function updateKnobVisual(id) {
   // Two child spans on the filter readouts: this path writes the NUMBER
   // span only. The Off span is a [data-i18n] node owned by the language
   // sweep. Never textContent on the parent.
+  // Not while a value field is open in the readout: this write would wipe
+  // it (the field's close() repaints from the live state).
+  const valEl = document.getElementById(id + '-value');
+  const editing = !!(valEl && valEl.dataset.editing === '1');
   const numEl = document.getElementById(id + '-num');
   const offEl = document.getElementById(id + '-off');
   let spoken = text;
   if (numEl && offEl) {
-    offEl.hidden = !off;
-    numEl.hidden = off;
-    numEl.textContent = text;
+    if (!editing) {
+      offEl.hidden = !off;
+      numEl.hidden = off;
+      numEl.textContent = text;
+    }
     if (off) spoken = offEl.textContent;
-  } else {
-    const valEl = document.getElementById(id + '-value');
-    if (valEl) valEl.textContent = text;
+  } else if (valEl && !editing) {
+    valEl.textContent = text;
   }
   if (knob) knob.setAttribute('aria-valuetext', spoken);
 }
@@ -205,7 +229,7 @@ function stepBy(st, nudges, id) {
   let next = st.getNormalisedValue() + nudges * NUDGE_STEP;
   const p = st.properties || {};
   if (p.interval > 0) {
-    const oneStep = scaledToNorm(st, st.getScaledValue() + dir * p.interval);
+    const oneStep = scaledToNorm(st.getScaledValue() + dir * p.interval, p);
     if (dir > 0) next = Math.max(next, oneStep);
     else         next = Math.min(next, oneStep);
   }
@@ -217,9 +241,156 @@ function resetToDefault(st, id) {
   // Test the TYPE: the filter defaults are 0 (Off), which is falsy.
   if (!paramDefaults || typeof paramDefaults[id] !== 'number') return;
   st.sliderDragStarted();
-  st.setNormalisedValue(scaledToNorm(st, paramDefaults[id]));
+  st.setNormalisedValue(scaledToNorm(paramDefaults[id], st.properties || {}));
   st.sliderDragEnded();
   updateKnobVisual(id);
+}
+
+// ── Double-click value entry (copied from O-Comp 1.11.5) ───────────────
+// Opens an inline editor. formatFn renders a normalised value as display
+// text; formatFn.parse(text, currentText) converts typed text back to a
+// SCALED value, or null to reject. Enter/blur commits, Esc cancels, and
+// untouched text is never written back (the readout is rounded).
+//
+// opts.dial: for a dial with no readout, valueEl is the dial's own
+// (non-rotating) host; the field opens centred over it on a chip and there
+// is no readout text to hide or re-render.
+// opts.text / opts.render: for a readout whose face is NOT its plain
+// textContent (child spans, a localized Off word), the text shown and the
+// page's own repaint, used instead of reading/writing textContent.
+function attachValueEntry(valueEl, state, formatFn, opts) {
+  if (!valueEl || !state) return;
+  if (typeof formatFn !== 'function' || typeof formatFn.parse !== 'function') return;
+  if (valueEl.dataset.editing === '1') return;   // already open
+  const dial = !!(opts && opts.dial);
+
+  const render = opts && opts.render;
+  const currentText = (opts && typeof opts.text === 'string') ? opts.text
+    : dial ? formatFn(state.getNormalisedValue()) : valueEl.textContent;
+  const prevPosition = valueEl.style.position;
+  const prevColor = valueEl.style.color;
+  // Read the readout's ink BEFORE hiding it (it is about to go transparent).
+  const inkColor = getComputedStyle(valueEl).color;
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = dial ? 'knob-value-input knob-value-input--dial' : 'knob-value-input';
+  input.value = currentText;
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  if (!dial) input.style.color = inkColor;
+
+  // A readout keeps its own text (rendered transparent) so its box stays
+  // the same size — the input is overlaid on top. Zero layout shift.
+  valueEl.dataset.editing = '1';
+  if (getComputedStyle(valueEl).position === 'static') valueEl.style.position = 'relative';
+  if (!dial) valueEl.style.color = 'transparent';
+  valueEl.appendChild(input);
+  input.focus();
+  input.select();
+
+  let closed = false;
+
+  // Clicking away commits even where a dial's drag handler preventDefault()s
+  // its mousedown: that suppresses the focus change that would blur this
+  // field, so grabbing another dial used to leave it open with its readout
+  // frozen. Capture phase on document, so it commits before any drag starts.
+  const onOutsidePointer = (e) => { if (e.target !== input) input.blur(); };
+  document.addEventListener('pointerdown', onOutsidePointer, true);
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('pointerdown', onOutsidePointer, true);
+    delete valueEl.dataset.editing;
+    input.remove();
+    valueEl.style.position = prevPosition;
+    valueEl.style.color = prevColor;
+    // Re-render from live state: the parameter may have moved while
+    // readout updates were suppressed.
+    if (render) render();
+    else if (!dial) valueEl.textContent = formatFn(state.getNormalisedValue());
+  };
+
+  const commit = () => {
+    if (closed) return;
+    if (input.value === currentText) { close(); return; }
+    const scaled = formatFn.parse(input.value, currentText);
+    if (scaled !== null && isFinite(scaled)) {
+      // setNormalisedValue() snaps to `interval`; only scaled->norm needs guarding.
+      state.sliderDragStarted();
+      state.setNormalisedValue(scaledToNorm(scaled, state.properties || {}));
+      state.sliderDragEnded();
+    }
+    close();
+  };
+
+  input.addEventListener('keydown', (e) => {
+    // Keep digits away from the knob's arrow keys and the global key handlers.
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+  });
+  input.addEventListener('blur', commit);
+  // The field sits inside the knob's drag area — without these, clicking
+  // into it would start a knob drag (or a wheel step) underneath it.
+  input.addEventListener('pointerdown', (e) => e.stopPropagation());
+  input.addEventListener('mousedown', (e) => e.stopPropagation());
+  input.addEventListener('dblclick', (e) => e.stopPropagation());
+  input.addEventListener('wheel', (e) => e.stopPropagation());
+}
+
+// ─── VALUE-ENTRY PARSERS ───
+// First signed decimal in the string, or null if there isn't one.
+const numOf = (t) => {
+  const m = String(t).match(/-?\d*\.?\d+/);
+  if (!m) return null;
+  const v = parseFloat(m[0]);
+  return isFinite(v) ? v : null;
+};
+// Display value already IS the scaled value (dB, plain Hz, ms on ms params).
+const parseDirect = (t) => numOf(t);
+// Display is the scaled value x100 (percent readouts on 0..1 / -1..1 params).
+const parsePercent = (t) => {
+  const v = numOf(t);
+  return v === null ? null : v / 100;
+};
+// Hz readouts that switch to kHz. A bare number is always Hz; "1.2k" is kHz.
+const parseFreq = (t) => {
+  const v = numOf(t);
+  if (v === null) return null;
+  return /k/i.test(String(t)) ? v * 1000 : v;
+};
+// Times are scaled in MILLISECONDS here and always read "ms": a bare number
+// is ms; an explicit "s" (not "ms") means seconds.
+const parseMs = (t) => {
+  const v = numOf(t);
+  if (v === null) return null;
+  return (/s/i.test(String(t)) && !/ms/i.test(String(t))) ? v * 1000 : v;
+};
+
+// Per-parameter value-entry formatter: renders like the readout, parses
+// typed text back to the SCALED (C++) value. Every readout here already IS
+// the scaled value (dB, ":1", ms, Hz, and Mix on its 0...100 range), so no
+// percent division. The two filters accept "off", "-inf", the localized
+// Off word and 0: all enter as the range start (0 Hz = Off).
+const MS_IDS = ['attack_time', 'release_time', 'limiter_release', 'lookahead'];
+function entryFormatter(id) {
+  const fmt = () => FORMAT[id](sliderState[id].getScaledValue());
+  if (IS_OFF[id]) {
+    fmt.parse = (t) => {
+      const s = String(t).trim();
+      const offEl = document.getElementById(id + '-off');
+      if (/^(off|-?inf)$/i.test(s) || (offEl && s.toLowerCase() === offEl.textContent.trim().toLowerCase()))
+        return (sliderState[id].properties || {}).start || 0;
+      return parseFreq(s);
+    };
+  } else if (MS_IDS.includes(id)) {
+    fmt.parse = parseMs;
+  } else {
+    fmt.parse = parseDirect;
+  }
+  return fmt;
 }
 
 function bindKnob(id) {
@@ -327,15 +498,28 @@ function bindKnob(id) {
     stepBy(st, e.deltaY < 0 ? 1 : -1, id);
   }, { passive: false });
 
-  // Double-click resets to the default fetched from C++.
-  // Stage 3 T10 adds inline value entry: when it takes double-click (the
-  // O-Comp convention), this listener goes and Alt-click stays the reset.
-  knob.addEventListener('dblclick', (e) => {
+  // Double-click (on the dial or on its readout) opens the value field.
+  // Alt-click above is the reset. The two filter readouts own two child
+  // spans (number / localized Off), so the field takes the visible face as
+  // its text and repaints through updateKnobVisual(), never textContent.
+  const valueEl = document.getElementById(id + '-value');
+  const entryFmt = entryFormatter(id);
+  const entryOpts = () => {
+    const offEl = document.getElementById(id + '-off');
+    const numEl = document.getElementById(id + '-num');
+    return {
+      text: offEl && numEl ? (offEl.hidden ? numEl.textContent : offEl.textContent) : undefined,
+      render: () => updateKnobVisual(id),
+    };
+  };
+  const openEntry = (e) => {
     if (e.altKey) return;
     endWheelGesture();
     e.preventDefault();
-    resetToDefault(st, id);
-  });
+    attachValueEntry(valueEl, st, entryFmt, entryOpts());
+  };
+  knob.addEventListener('dblclick', openEntry);
+  if (valueEl) valueEl.addEventListener('dblclick', openEntry);
 }
 
 // ── Toggles ────────────────────────────────────────────────────────────
@@ -399,15 +583,19 @@ function paintStatus() {
 
   const n = ambiStatus.order;
   const q = ambiStatus.channels;
-  if (!(n >= 1)) { setLabel(el, 'status.notAmbisonic', { q }); return; }
+  const ambisonic = n >= 1;
+  if (!ambisonic) { setLabel(el, 'status.notAmbisonic', { q }); return; }
 
+  // Effective detector order: Auto (0) = the track order, any other choice
+  // is held to the track order. Omni (W) replaces it.
   const choice = ordSt.getChoiceIndex();          // 0 = Auto
   const omni = srcSt.getChoiceIndex() === 1;
+  const effective = choice === 0 ? n : Math.min(choice, n);
   const clamped = choice > n;
-  const d = String(n);
-  if (omni)         setLabel(el, 'status.clamped', { n, q, d: 'W' });
-  else if (clamped) setLabel(el, 'status.clamped', { n, q, d });
-  else              setLabel(el, 'status.plain', { n, q });
+  let d = String(effective);
+  if (omni) d = 'W';
+  if (omni || clamped) setLabel(el, 'status.clamped', { n, q, d });
+  else                 setLabel(el, 'status.plain', { n, q });
 }
 
 // ── LED meters ─────────────────────────────────────────────────────────
@@ -422,17 +610,27 @@ function buildMeter(id) {
   return Array.from(el.children);
 }
 
-// Marks are placed from the COLUMN's border box (border 1 + padding 2),
-// so a ruler cannot drift against its segments.
+// The segment stack inside a column: where it starts under the column's
+// border-box top, and how tall it is. Read from the column's own computed
+// border and padding, so a mark placed with it cannot drift against the
+// segments when the column's box is restyled.
+function columnScale(col) {
+  const cs = getComputedStyle(col);
+  const top = parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop);
+  const bottom = parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingBottom);
+  return { top, height: col.offsetHeight - top - bottom };
+}
+
+// Marks are placed from the COLUMN's border box (the ruler shares its top
+// and height), so a ruler cannot drift against its segments.
 function buildRuler(rulerId, meterId, marks, fracOf, signed) {
   const ruler = document.getElementById(rulerId);
   const col = document.getElementById(meterId);
-  const inset = 3;
-  const innerH = col.offsetHeight - inset * 2;
+  const scale = columnScale(col);
   marks.forEach((m) => {
     const tick = document.createElement('div');
     tick.className = 'tick';
-    tick.style.top = (inset + fracOf(m) * innerH) + 'px';
+    tick.style.top = (scale.top + fracOf(m) * scale.height) + 'px';
     const s = document.createElement('span');
     s.textContent = (signed && m > 0 ? '+' : '') + m;
     tick.appendChild(s);
@@ -462,8 +660,8 @@ function paintCeilingMarker() {
   const col = document.getElementById('meter-out');
   const marker = document.getElementById('ceiling-marker');
   if (!col || !marker || !sliderState.ceiling || !toggleState.limiter_enabled) return;
-  const innerH = col.offsetHeight - 6;
-  const y = col.offsetTop + 3 + (LEVEL_MAX - val('ceiling')) / (LEVEL_MAX - LEVEL_MIN) * innerH;
+  const scale = columnScale(col);
+  const y = col.offsetTop + scale.top + (LEVEL_MAX - val('ceiling')) / (LEVEL_MAX - LEVEL_MIN) * scale.height;
   marker.style.top = (y - 1) + 'px';
   marker.classList.toggle('dimmed', !isOn('limiter_enabled'));
 }
@@ -487,8 +685,8 @@ function fitCanvas(canvas) {
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, w, h };
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);     // scaled once, here
+  return { ctx, w, h, canvas };
 }
 
 const tx = (d) => (d - LEVEL_MIN) / (LEVEL_MAX - LEVEL_MIN) * curve.w;
@@ -558,13 +756,36 @@ function drawTransferCurve() {
 
 // Live layer (second canvas): the dot at (envelope, curve (envelope)).
 // Hidden while the envelope meter is at its idle floor.
+//
+// Redrawn only when the envelope or a curve parameter moved. The canvas
+// carries what it shows as data attributes (envelope level, the static
+// reduction there and the output level, in dB; the dot centre in CSS px):
+// tests/ui_binding_probe.js reads them beside the pixels.
+let dotKey = '';
 function drawDot() {
   if (!dot || !curveReady()) return;
-  const { ctx, w, h } = dot;
+  const { ctx, w, h, canvas } = dot;
+  const idle = meters.env <= METER_FLOOR_DB + 0.05;
+  const c = curveParams();
+  const key = idle ? 'idle' : [meters.env, c.T, c.s, c.k, c.M, c.mix].join('|');
+  if (key === dotKey) return;
+  dotKey = key;
+
   ctx.clearRect(0, 0, w, h);
-  if (meters.env <= METER_FLOOR_DB + 0.05) return;
+  if (idle) {
+    canvas.dataset.dot = 'hidden';
+    ['env', 'gr', 'out', 'x', 'y'].forEach((n) => { delete canvas.dataset[n]; });
+    return;
+  }
   const x = clamp(meters.env, LEVEL_MIN, LEVEL_MAX);
-  const px = tx(x), py = clamp(ty(outDb(x, curveParams())), 0, h);
+  const y = outDb(x, c);
+  const px = tx(x), py = clamp(ty(y), 0, h);
+  canvas.dataset.dot = 'shown';
+  canvas.dataset.env = x.toFixed(1);
+  canvas.dataset.gr  = gainReductionDb(x, c.T, c.s, c.k).toFixed(2);
+  canvas.dataset.out = y.toFixed(2);
+  canvas.dataset.x   = px.toFixed(2);
+  canvas.dataset.y   = py.toFixed(2);
   ctx.strokeStyle = CANVAS_INK.walnut(0.45);
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, h); ctx.stroke();
@@ -704,7 +925,12 @@ function paintMeters(dt) {
   shown.levelIn  = stepBallistics(shown.levelIn,  meters.levelIn,  dt, LEVEL_RELEASE_DB_PER_S);
   shown.levelOut = stepBallistics(shown.levelOut, meters.levelOut, dt, LEVEL_RELEASE_DB_PER_S);
   shown.compGr   = stepBallistics(shown.compGr,   meters.compGr,   dt, GR_RELEASE_DB_PER_S);
-  shown.limGr    = stepBallistics(shown.limGr,    meters.limGr,    dt, GR_RELEASE_DB_PER_S);
+  // Limiter off: its column and readout are idle at once, whatever the last
+  // frame held. A pure function of the toggle state, evaluated every frame.
+  if (toggleState.limiter_enabled && isOn('limiter_enabled'))
+    shown.limGr  = stepBallistics(shown.limGr,    meters.limGr,    dt, GR_RELEASE_DB_PER_S);
+  else
+    shown.limGr  = 0;
 
   paintLevel(segIn, shown.levelIn);
   paintLevel(segOut, shown.levelOut);
@@ -763,8 +989,8 @@ function loadParameterDefaults() {
       .catch((e) => console.warn('Could not read parameter defaults:', e));
 }
 
-// Tells the editor the page is bound. It answers with ambiStatus; the 30 Hz
-// meter timer behind the same call is Stage 3 T12.
+// Tells the editor the page is bound. It answers with ambiStatus and starts
+// its 30 Hz meter timer (ambiMeters).
 function notifyPageReady() {
   try { Juce.getNativeFunction('pageReady')().catch(() => {}); }
   catch (e) { console.warn('pageReady not available:', e); }

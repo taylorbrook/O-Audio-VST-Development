@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "name": "auto_gain ON (the Auto Makeup toggle shows label.on; it renders label.off at rest). Set through the stub state, not a click: the gate's state pass flips every toggle after each state and does not put them back",
+    "eval": "window.__stubStates.toggles.get('auto_gain').setValue(true);"
+  },
+  {
+    "name": "sc_listen ON (SC Listen lit, face label.on)",
+    "eval": "window.__stubStates.toggles.get('sc_listen').setValue(true);"
+  },
+  {
+    "name": "limiter OFF (Limiter section dimmed, Active toggle face label.off, limiter GR column idle)",
+    "eval": "window.__stubStates.toggles.get('limiter_enabled').setValue(false);"
+  },
+  {
+    "name": "bypass ON (header Bypass toggle lit; its face is the caption and does not change)",
+    "eval": "window.__stubStates.toggles.get('bypass').setValue(true);"
+  },
+  {
+    "name": "header: order 7 / 64 ch, plain form (status.plain; detector Field energy, order Auto)",
+    "eval": "(() => { const s = window.__stubStates; s.combos.get('detector_source').setChoiceIndex(0); s.combos.get('detector_order').setChoiceIndex(0); window.__stubEmit('ambiStatus', { order: 7, channels: 64, latency: 248, sampleRate: 48000 }); })()"
+  },
+  {
+    "name": "header: clamped detector order (status.clamped; order 3 / 16 ch, detector order choice 7 held to 3)",
+    "eval": "(() => { const s = window.__stubStates; s.combos.get('detector_source').setChoiceIndex(0); s.combos.get('detector_order').setChoiceIndex(7); window.__stubEmit('ambiStatus', { order: 3, channels: 16, latency: 248, sampleRate: 48000 }); })()"
+  },
+  {
+    "name": "header: not ambisonic (status.notAmbisonic; order -1, 5 channels: the plugin only delays)",
+    "eval": "(() => { const s = window.__stubStates; s.combos.get('detector_source').setChoiceIndex(0); s.combos.get('detector_order').setChoiceIndex(0); window.__stubEmit('ambiStatus', { order: -1, channels: 5, latency: 248, sampleRate: 48000 }); })()"
+  }
+]

@@ -32,8 +32,9 @@
         selectPreviousPreset, deletePreset, isFactoryPreset
 
     Events the page listens to (Stage 3 plan, P11):
-        ambiStatus  { order, channels, latency, sampleRate }   sent by pageReady
-        ambiMeters  [levelIn, levelOut, compGr, limGr, env]    next phase (T12)
+        ambiStatus  { order, channels, latency, sampleRate }   after pageReady, and on change
+        ambiMeters  [levelIn, levelOut, compGr, limGr, env]    30 Hz, integer tenths of a dB,
+                                                               skipped when unchanged
 
   ==============================================================================
 */
@@ -43,10 +44,20 @@
 #include "AmbiCompParamIds.h"
 #include "UIBinaryData.h"
 
+#include <cmath>
 #include <cstddef>
 
 namespace
 {
+    // dB -> integer tenths, clamped first so a stray value cannot overflow.
+    int toTenths (float db, float lo, float hi)
+    {
+        if (! std::isfinite (db))
+            db = lo;
+
+        return juce::roundToInt (juce::jlimit (lo, hi, db) * 10.0f);
+    }
+
     std::optional<juce::WebBrowserComponent::Resource> makeBinaryResource (const char* data, int size, const char* mimeType)
     {
         const auto* bytes = reinterpret_cast<const std::byte*> (data);
@@ -183,7 +194,10 @@ AmbiCompEditor::AmbiCompEditor (AmbiCompProcessor& p)
     setSize (900, 560);
 }
 
-AmbiCompEditor::~AmbiCompEditor() = default;
+AmbiCompEditor::~AmbiCompEditor()
+{
+    stopTimer();    // first: no tick may run into the members' destruction
+}
 
 //==============================================================================
 juce::WebBrowserComponent::Options AmbiCompEditor::withNativeFunctions (juce::WebBrowserComponent::Options options)
@@ -225,12 +239,27 @@ juce::WebBrowserComponent::Options AmbiCompEditor::withNativeFunctions (juce::We
                 processorRef.uiLanguage.load (std::memory_order_acquire))));
         });
 
-    // The page is bound: send the status once. A reloaded page calls it
-    // again. The 30 Hz meter timer starts here from the next phase on (T12).
+    // The page is bound. A (re)loaded page holds no status and no meter
+    // frame: clear the two sent flags so the next tick sends one of each, send
+    // the status at once, and start the 30 Hz timer (nothing is sent before
+    // the page exists). A reload calls this again: idempotent.
     options = options.withNativeFunction ("pageReady",
         [this] (auto&, auto complete)
         {
-            emitStatus();
+            statusSent = false;
+            meterFrameSent = false;
+
+            if (webView != nullptr && webView->isVisible())
+            {
+                const auto status = readStatus();
+                emitStatus (status);
+                lastStatus = status;
+                statusSent = true;
+            }
+
+            if (! isTimerRunning())
+                startTimerHz (kMeterTimerHz);
+
             complete (true);
         });
 
@@ -385,18 +414,86 @@ void AmbiCompEditor::resized()
 
 //==============================================================================
 // Numbers travel as numbers: no script string, no evaluateJavascript.
-void AmbiCompEditor::emitStatus()
+AmbiCompEditor::Status AmbiCompEditor::readStatus() const
+{
+    Status s;
+    s.order      = processorRef.getCurrentOrder();
+    s.channels   = processorRef.getCurrentNumChannels();
+    s.latency    = processorRef.getCurrentLatency();
+    s.sampleRate = processorRef.getCurrentSampleRate();
+    return s;
+}
+
+void AmbiCompEditor::emitStatus (const Status& status)
 {
     if (webView == nullptr)
         return;
 
     auto* obj = new juce::DynamicObject();
-    obj->setProperty ("order",      processorRef.getCurrentOrder());
-    obj->setProperty ("channels",   processorRef.getCurrentNumChannels());
-    obj->setProperty ("latency",    processorRef.getCurrentLatency());
-    obj->setProperty ("sampleRate", processorRef.getCurrentSampleRate());
+    obj->setProperty ("order",      status.order);
+    obj->setProperty ("channels",   status.channels);
+    obj->setProperty ("latency",    status.latency);
+    obj->setProperty ("sampleRate", status.sampleRate);
 
     webView->emitEventIfBrowserIsVisible ("ambiStatus", juce::var (obj));
+}
+
+void AmbiCompEditor::timerCallback()
+{
+    // Started by pageReady only; nothing is sent before the page exists.
+    if (webView == nullptr)
+        return;
+
+    // Read-and-reset every tick, shown or not: a maximum gathered while the
+    // WebView was hidden would otherwise flash on the first frame after it
+    // comes back.
+    const auto m = processorRef.readAndResetUiMeters();
+
+    // emitEventIfBrowserIsVisible drops the event while the WebView component
+    // is hidden. Nothing is recorded as sent in that case, so the first tick
+    // after it is shown again sends the current status and frame.
+    if (! webView->isVisible())
+    {
+        statusSent = false;
+        meterFrameSent = false;
+        return;
+    }
+
+    const auto status = readStatus();
+
+    if (! statusSent || ! (status == lastStatus))
+    {
+        emitStatus (status);
+        lastStatus = status;
+        statusSent = true;
+    }
+
+    // [levelIn, levelOut, compGr, limGr, env] as integer tenths of a dB.
+    // Idle = kMeterFloorDb (-1200) for the two levels and the envelope, 0 for
+    // the two reductions; the page draws the floor as an empty column and
+    // hides the dot.
+    const float floorDb = AmbiComp::kMeterFloorDb;
+
+    const std::array<int, 5> frame
+    {
+        toTenths (m.levelInDb,  floorDb, 60.0f),
+        toTenths (m.levelOutDb, floorDb, 60.0f),
+        toTenths (m.compGrDb,   0.0f,    200.0f),
+        toTenths (m.limGrDb,    0.0f,    200.0f),
+        toTenths (m.envDb,      floorDb, 60.0f)
+    };
+
+    if (meterFrameSent && frame == lastMeterFrame)
+        return;
+
+    lastMeterFrame = frame;
+    meterFrameSent = true;
+
+    juce::Array<juce::var> values;
+    for (const int v : frame)
+        values.add (v);
+
+    webView->emitEventIfBrowserIsVisible ("ambiMeters", juce::var (values));
 }
 
 //==============================================================================
