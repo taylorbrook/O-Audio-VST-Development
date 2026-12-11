@@ -59,6 +59,15 @@
        Office-installed Windows Garamond cannot outrank the bundled face;
        Georgia precedes Times; the CJK tail precedes the generic. */
     --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+    /* v1.4.7 fluted-dial tokens (modules/ui/fluted-dial); index and dots in --ink; the index eases 0.05s as the old body rotation did */
+    --fd-flute-a: var(--knob-segment-2);
+    --fd-flute-b: var(--knob-ring);
+    --fd-rim:     var(--knob-divider);
+    --fd-cap-hi:  var(--knob-core);
+    --fd-cap:     var(--knob-segment-1);
+    --fd-ink:     var(--ink);
+    --fd-turn:    0.05s;
+    --fd-ease:    ease;
 }
 
 * {
@@ -215,65 +224,17 @@ body {
     width: 55px;
     height: 55px;
     border-radius: 50%;
-    border: 2px solid var(--rule-muted);
-    /* 10-segment botanical seed cross-section */
-    background:
-        /* Inner core circle */
-        radial-gradient(circle, var(--knob-core) 0%, var(--knob-core) 20%, transparent 20%),
-        /* Outer ring */
-        radial-gradient(circle, transparent 88%, var(--knob-ring) 88%, var(--knob-ring) 92%, var(--knob-divider) 92%, var(--knob-divider) 94%, transparent 94%),
-        /* 10-segment radial pattern with 1deg brown dividers */
-        conic-gradient(from 0deg,
-            var(--knob-segment-1) 0deg, var(--knob-segment-1) 17deg, var(--knob-divider) 17deg, var(--knob-divider) 18deg,
-            var(--knob-segment-2) 18deg, var(--knob-segment-2) 35deg, var(--knob-divider) 35deg, var(--knob-divider) 36deg,
-            var(--knob-segment-1) 36deg, var(--knob-segment-1) 53deg, var(--knob-divider) 53deg, var(--knob-divider) 54deg,
-            var(--knob-segment-2) 54deg, var(--knob-segment-2) 71deg, var(--knob-divider) 71deg, var(--knob-divider) 72deg,
-            var(--knob-segment-1) 72deg, var(--knob-segment-1) 89deg, var(--knob-divider) 89deg, var(--knob-divider) 90deg,
-            var(--knob-segment-2) 90deg, var(--knob-segment-2) 107deg, var(--knob-divider) 107deg, var(--knob-divider) 108deg,
-            var(--knob-segment-1) 108deg, var(--knob-segment-1) 125deg, var(--knob-divider) 125deg, var(--knob-divider) 126deg,
-            var(--knob-segment-2) 126deg, var(--knob-segment-2) 143deg, var(--knob-divider) 143deg, var(--knob-divider) 144deg,
-            var(--knob-segment-1) 144deg, var(--knob-segment-1) 161deg, var(--knob-divider) 161deg, var(--knob-divider) 162deg,
-            var(--knob-segment-2) 162deg, var(--knob-segment-2) 179deg, var(--knob-divider) 179deg, var(--knob-divider) 180deg,
-            var(--knob-segment-1) 180deg, var(--knob-segment-1) 197deg, var(--knob-divider) 197deg, var(--knob-divider) 198deg,
-            var(--knob-segment-2) 198deg, var(--knob-segment-2) 215deg, var(--knob-divider) 215deg, var(--knob-divider) 216deg,
-            var(--knob-segment-1) 216deg, var(--knob-segment-1) 233deg, var(--knob-divider) 233deg, var(--knob-divider) 234deg,
-            var(--knob-segment-2) 234deg, var(--knob-segment-2) 251deg, var(--knob-divider) 251deg, var(--knob-divider) 252deg,
-            var(--knob-segment-1) 252deg, var(--knob-segment-1) 269deg, var(--knob-divider) 269deg, var(--knob-divider) 270deg,
-            var(--knob-segment-2) 270deg, var(--knob-segment-2) 287deg, var(--knob-divider) 287deg, var(--knob-divider) 288deg,
-            var(--knob-segment-1) 288deg, var(--knob-segment-1) 305deg, var(--knob-divider) 305deg, var(--knob-divider) 306deg,
-            var(--knob-segment-2) 306deg, var(--knob-segment-2) 323deg, var(--knob-divider) 323deg, var(--knob-divider) 324deg,
-            var(--knob-segment-1) 324deg, var(--knob-segment-1) 341deg, var(--knob-divider) 341deg, var(--knob-divider) 342deg,
-            var(--knob-segment-2) 342deg, var(--knob-segment-2) 359deg, var(--knob-divider) 359deg, var(--knob-divider) 360deg
-        );
-    box-shadow:
-        inset 1px 1px 3px rgba(0, 0, 0, 0.3),
-        inset -1px -1px 2px rgba(255, 248, 220, 0.5),
-        2px 2px 6px rgba(0, 0, 0, 0.25);
     position: relative;
     cursor: pointer;
-    transition: transform 0.05s;
 }
 
-.knob:hover {
-    transform: scale(1.05);
-}
-
-.knob:active {
-    transform: scale(0.98);
-}
-
-.knob::after {
-    content: '';
-    position: absolute;
-    width: 4px;
-    height: 20px;
-    background: var(--sage);
-    top: 5px;
-    left: 50%;
-    transform: translateX(-50%);
-    border-radius: 2px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-}
+/* v1.4.7: fluted dial from modules/ui/fluted-dial, placement B: drawn 47 px at the same
+   centre inside the unchanged 55 px hit box. The body no longer rotates: only
+   .fluted-dial-pointer turns, via --fd-rot set in updateKnobRotation (app.js). The hover /
+   press lift (authored before, hidden under the old inline rotation) scales the body only. */
+.knob > .fluted-dial { position: absolute; inset: 4px; transition: transform 0.05s ease; }
+.knob:hover > .fluted-dial { transform: scale(1.05); }
+.knob:active > .fluted-dial { transform: scale(0.98); }
 
 /* Value Display */
 .value-display {

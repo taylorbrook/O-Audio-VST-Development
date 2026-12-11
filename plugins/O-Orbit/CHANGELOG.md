@@ -1,5 +1,23 @@
 # Changelog — O-Orbit
 
+## [1.4.7] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 11 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the turning seed knob and its sage pointer.
+- The dials draw at 47 px at the same centres inside the unchanged 55 px click areas, so the printed scales clear the captions above them.
+- The dial body no longer rotates; only the index turns, easing over 0.05 s as the body did.
+- The hover (1.05) and press (0.98) lift written for these dials now shows, on the body only: before, the rotation transform on the turning body hid it.
+- The printed scale never moves on hover or press. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 340 PASS (unchanged from 1.4.6, two runs each side); no plugin-local ui_* gate exists; check-i18n --strict-v2 passes.
+- Renders at the editor frame (800 x 600), 1x and 4x, in en / fr / zh-Hans, at rest and in all 7 gate states, each at both ends of the scroll area: every box outside the dials moves 0 px; the closest dot sits 1.5 px from the caption above (Speed, top dot).
+- Drag, double-click value entry (dial and readout) and Alt-click on Speed, Tilt and Mix give the same values as 1.4.6; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.4.6] - 2026-11-25
 
 Real-time safety and low-sample-rate stability in the distance filter. No parameter, preset, state or UI change. At 40.8 kHz and above the output is bit-identical to 1.4.5.

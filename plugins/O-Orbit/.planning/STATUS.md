@@ -3,10 +3,10 @@ plugin: O-Orbit
 stage: improve
 phase: v1.4.6 PATCH — DistanceModel RT alloc + Nyquist clamp
 status: v1_4_6_distance_rt_built_installed_daw_check_pending
-last_updated: 2026-11-25
-version: 1.4.6
+last_updated: 2026-12-11
+version: 1.4.7
 next_brief: (none — known follow-ups: R7 keyboard/ARIA knobs, Elevation pill thumb covers first glyph, English-only canvas captions)
-previous_versions: 1.0.0, 1.0.1, 1.1.0, 1.1.1, 1.2.0, 1.2.1, 1.2.2, 1.3.0, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5
+previous_versions: 1.0.0, 1.0.1, 1.1.0, 1.1.1, 1.2.0, 1.2.1, 1.2.2, 1.3.0, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5, 1.4.6
 ---
 
 # Resume Point

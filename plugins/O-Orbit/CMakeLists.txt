@@ -17,7 +17,7 @@ juce_add_plugin(OuariconOrbit
     PLUGIN_CODE OuOr
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Orbit${OUARICON_DEV_SUFFIX}"
-    VERSION 1.4.6
+    VERSION 1.4.7
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
     IS_SYNTH FALSE
@@ -73,6 +73,8 @@ juce_add_binary_data(OuariconOrbit_WebUI
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.4.7 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_include_directories(OuariconOrbit

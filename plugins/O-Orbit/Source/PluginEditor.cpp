@@ -865,6 +865,13 @@ OOrbitEditor::getResource (const juce::String& url)
             makeVector (BinaryData::EBGaramondBold_woff2, BinaryData::EBGaramondBold_woff2Size),
             juce::String ("font/woff2") };
 
+    // v1.4.7: shared fluted dial stylesheet (modules/ui/fluted-dial)
+    // juce_add_binary_data drops the hyphen: fluteddial_css
+    if (url == "/css/fluted-dial.css")
+        return juce::WebBrowserComponent::Resource {
+            makeVector (BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize),
+            juce::String ("text/css; charset=utf-8") };
+
     // Resource not found
     juce::Logger::writeToLog ("O-Orbit: Resource not found: " + url);
     return std::nullopt;

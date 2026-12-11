@@ -463,7 +463,7 @@ function attachValueEntry(valueEl, state, formatFn) {
 
 function updateKnobRotation(knobElement, normalized) {
     const rotation = -135 + (normalized * 270);
-    knobElement.style.transform = 'rotate(' + rotation + 'deg)';
+    knobElement.style.setProperty('--fd-rot', rotation + 'deg');
 }
 
 function formatValue(scaled, unit) {
