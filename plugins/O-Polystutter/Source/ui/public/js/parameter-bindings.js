@@ -475,7 +475,7 @@ function bindKnob(paramId, min, max, formatter, htmlId = null) {
 function updateKnobUI(knobElement, valueElement, normalized, min, max, formatter) {
   // Rotation: 0% = -135°, 100% = +135° (270° total range)
   const degrees = -135 + normalized * 270;
-  knobElement.style.transform = `rotate(${degrees}deg)`;
+  knobElement.style.setProperty("--fd-rot", `${degrees}deg`);
 
   // Display value using formatter
   if (valueElement) {

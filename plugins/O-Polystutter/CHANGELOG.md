@@ -2,6 +2,27 @@
 
 All notable changes to O-Polystutter will be documented in this file.
 
+## [1.19.2] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 48 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- They replace the turning walnut knobs and their paper stems.
+- They draw at 32 px (lanes, tape and mix) and 26 px (the pitch-range MIN / MAX dials) at the same centres inside the unchanged 42 / 32 px click areas, so the printed scales clear the captions above them.
+- The index sweeps from 7:30 to 4:30 as before.
+- Hovering brightens the dial body only; the printed scale keeps its ink. The index is brown ink instead of the paper stem.
+- Captions, readouts and click areas do not move.
+- A switched-off lane still dims its dials, scale included.
+
+### Testing
+
+- check-ui-labels 172 PASS, unchanged from 1.19.1; check-i18n --strict-v2 passes.
+- Renders at the editor frame (1000 x 690), 1x and 4x, in en / fr / zh-Hans across rest, the preset menu, settings and hover help, plus lane 1 switched (the browser stub starts with every lane off, so both lane states are covered), tape bypassed and a value field open: every box outside the dials moves 0 px; the closest dot sits 1.1 px from a MIN caption (pitch-range dials; the 32 px dials 2.4 px from theirs).
+- Drag and double-click value entry on lane 1 REPS, lane 2 pitch MIN and Wet give the same values as 1.19.1 (Alt-click too, though it is a no-op in the browser stub, whose defaults come from the host); host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; nothing lifts and no dot moves on hover or while dragging.
+- A same-session pixel pair against the previous version shows no change outside the dials at 4x; at 1x up to 81 pixels on lane 1's subdivision circle and SEQ toggle differ by at most 3/255 per channel, raster noise from the dial body painted in the same tile (the scale alone changes 0 pixels).
+
 ## [1.19.1] - 2026-11-03
 
 The preset bar's `preset-manager.js` now comes from the shared module (preset-manager 1.1.1) instead of a hand-kept 1.0.0-era copy. No parameter, state, preset or audio change; the C++ side (`OPolystutterPresetManager.h`) is untouched.
