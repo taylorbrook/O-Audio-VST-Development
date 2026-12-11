@@ -132,7 +132,7 @@ const SHIP_W = 900;
 const SHIP_H = 600;
 const MARGIN = 8;               // setupTooltips()'s clamp margin
 const DOCUMENTED_MAX_W = 260;   // .tooltip max-width
-const KNOB_COUNT = 28;          // .knob-control nodes the module builds an SVG into
+const KNOB_COUNT = 28;          // .knob-control nodes the module builds a fluted dial into
 
 let failed = 0;
 function check(cond, desc) {
@@ -313,11 +313,11 @@ const READ_TIP = `() => {
     // browser and the i18n block would all go together. The witness is empty in
     // the authored markup and written only by the module.
     const alive = await page.evaluate(() => ({
-        svgs: document.querySelectorAll('.knob-wrapper > svg.knob-svg').length,
+        svgs: document.querySelectorAll('.knob-wrapper > .fluted-dial').length,
         anchors: document.querySelectorAll('[data-tip]').length,
     }));
     check(alive.svgs === KNOB_COUNT,
-        `the inline module ran — createKnobSVG built ${alive.svgs} knob SVGs into markup that `
+        `the inline module ran — createKnobSVG built ${alive.svgs} fluted dials into markup that `
         + `authors none (expected ${KNOB_COUNT})`);
     check(alive.anchors === TIP_BINDINGS.length,
         `applyI18n painted ${alive.anchors} [data-tip] anchors (expected ${TIP_BINDINGS.length})`);

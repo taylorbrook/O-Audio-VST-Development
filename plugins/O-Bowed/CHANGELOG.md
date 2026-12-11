@@ -2,6 +2,24 @@
 
 All notable changes to O-Bowed will be documented in this file.
 
+## [1.10.5] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 28 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the arc knob (track, green value arc, centre disc and indicator line).
+- The dials draw at 47 px at the same centres inside the unchanged 55 px click areas, and the humanize and footer dials at 28 px inside their unchanged 30 px click areas, so the printed scales clear the readouts, captions and footer rule around them.
+- The index now sweeps the printed scale from 7:30 to 4:30, -135 to +135 degrees, so the gap is at the bottom (the old arc's gap was at 3 o'clock). Values and drag behaviour are unchanged.
+- The four humanize Rate dials leave out the top dot of their scale: the Amt readout sits directly above each of them.
+- There is no hover lift; the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 172 PASS and ui_tip_render_check (681 PASS, ALL CHECKS PASSED; its module-ran witness now counts the fluted dials), both unchanged from 1.10.4; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 600), 1x and 4x, in en / fr / zh-Hans, at rest, with the sympathetic strings on, and in all 3 gate states, each at both ends of both side panels' scroll areas: every box outside the dials moves 0 px; the closest dot sits 1.1 px from the Speed column caption above it (humanize Speed range dial, top dot); the main dials keep 1.5 px and the footer dials 1.6 px.
+- Drag, double-click value entry and Alt-click on Bow Pressure, Speed Rate and Output give the same values as 1.10.4; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.10.4] - 2026-11-25
 
 Real-time safety: oversized host blocks. No parameter, preset, state or UI change; blocks within the prepared size render exactly as before.

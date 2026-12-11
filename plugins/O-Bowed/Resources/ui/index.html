@@ -26,6 +26,7 @@
     <!-- v1.10.0: the bundled EB Garamond face (modules/ui/eb-garamond), linked
          before every other stylesheet. -->
     <link rel="stylesheet" href="/css/eb-garamond.css">
+    <link rel="stylesheet" href="/css/fluted-dial.css">
     <link rel="stylesheet" href="/css/tuning-panel.css">
     <style>
         /* ====================================================================
@@ -72,6 +73,11 @@
             --knob-size: 55px;
             --knob-track: #D4C4AD;
             --knob-fill: #6B8E4E;
+
+            /* v1.10.5 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: the arc indicator was written directly; rim in --brown-border, index and dots in --brown-text, cap and flutes keep the module wheat */
+            --fd-rim:     var(--brown-border);
+            --fd-ink:     var(--brown-text);
+            --fd-turn:    0s;
         }
 
         * {
@@ -483,38 +489,10 @@
             cursor: grab;
         }
         .knob-wrapper:active { cursor: grabbing; }
-
-        .knob-svg {
-            width: 100%;
-            height: 100%;
-        }
-
-        .knob-track {
-            fill: none;
-            stroke: var(--knob-track);
-            stroke-width: 4;
-            stroke-linecap: round;
-        }
-
-        .knob-fill {
-            fill: none;
-            stroke: var(--knob-fill);
-            stroke-width: 4;
-            stroke-linecap: round;
-        }
-
-        .knob-center {
-            fill: var(--bg-paper);
-            stroke: var(--bg-paper-darker);
-            stroke-width: 1;
-        }
-
-        .knob-indicator {
-            fill: none;
-            stroke: var(--brown-text);
-            stroke-width: 2;
-            stroke-linecap: round;
-        }
+        /* v1.10.5 fluted dial (modules/ui/fluted-dial), placement B: drawn 47 px at the same centre inside the unchanged
+           55 px .knob-wrapper (humanize and footer: 28 in 30, below); createKnobSVG builds it and clones the class
+           scale; only .fluted-dial-pointer turns, via --fd-rot set in updateKnobVisual. */
+        .knob-wrapper > .fluted-dial { position: absolute; inset: 4px; }
 
         .knob-label {
             font-size: 9px;   /* v1.10.0: 8 -> 9, the template's floor */
@@ -1066,6 +1044,8 @@
             width: 30px;
             height: 30px;
         }
+        /* v1.10.5: the humanize and footer dials draw 28 px inside their unchanged 30 px wrappers. */
+        .footer-bar .knob-wrapper > .fluted-dial, .humanize-knob .knob-wrapper > .fluted-dial { inset: 1px; }
         /* v1.10.0: caption 8 -> 9 (the template's floor), readout 8 -> 10
            (see .knob-value). */
         .humanize-knob .knob-label {
@@ -1526,6 +1506,12 @@
          role="tooltip" and aria-hidden are kept in step by setupTooltips(). -->
     <div class="tooltip" id="tooltip" role="tooltip" aria-hidden="true"></div>
 
+    <!-- v1.10.5: printed dot scales of the fluted dials (modules/ui/fluted-dial), one per size class;
+         createKnobSVG clones one as each knob's last child. -->
+    <template id="fd-scale-55"><svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.8" cy="19.8" r="2"/><circle cx="-28" cy="0" r="1.2"/><circle cx="-19.8" cy="-19.8" r="1.2"/><circle cx="0" cy="-28" r="2"/><circle cx="19.8" cy="-19.8" r="1.2"/><circle cx="28" cy="0" r="1.2"/><circle cx="19.8" cy="19.8" r="2"/></svg></template>
+    <template id="fd-scale-30"><svg class="fluted-dial-scale" width="38" height="38" viewBox="-19 -19 38 38" aria-hidden="true"><circle cx="-11.67" cy="11.67" r="1.4"/><circle cx="-16.5" cy="0" r="0.9"/><circle cx="-11.67" cy="-11.67" r="0.9"/><circle cx="0" cy="-16.5" r="1.4"/><circle cx="11.67" cy="-11.67" r="0.9"/><circle cx="16.5" cy="0" r="0.9"/><circle cx="11.67" cy="11.67" r="1.4"/></svg></template>
+    <template id="fd-scale-30-omit3"><svg class="fluted-dial-scale" width="38" height="38" viewBox="-19 -19 38 38" aria-hidden="true"><circle cx="-11.67" cy="11.67" r="1.4"/><circle cx="-16.5" cy="0" r="0.9"/><circle cx="-11.67" cy="-11.67" r="0.9"/><circle cx="11.67" cy="-11.67" r="0.9"/><circle cx="16.5" cy="0" r="0.9"/><circle cx="11.67" cy="11.67" r="1.4"/></svg></template>
+
     <!-- JUCE WebView Bridge.
 
          v1.5.0 BUG FIX, found by the boot sweep this stage runs, not by the
@@ -1589,85 +1575,37 @@
         };
 
         // ====================================================================
-        // SVG Arc Knob Rendering (from O-Wind pattern)
+        // Fluted dial (modules/ui/fluted-dial): createKnobSVG builds it,
+        // updateKnobVisual turns its index via --fd-rot
         // ====================================================================
-        const ARC_START = 135;
-        const ARC_END = 405;
-        const ARC_RANGE = ARC_END - ARC_START;
-
-        function polarToCartesian(cx, cy, r, angleDeg) {
-            const rad = (angleDeg - 90) * Math.PI / 180;
-            return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-        }
-
-        function describeArc(cx, cy, r, startAngle, endAngle) {
-            const start = polarToCartesian(cx, cy, r, endAngle);
-            const end = polarToCartesian(cx, cy, r, startAngle);
-            const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
-            return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`;
-        }
+        // v1.10.5 D-09: the Amt readout sits directly above each humanize Rate dial;
+        // its top dot is omitted (template fd-scale-30-omit3).
+        const HUMANIZE_RATE_OMIT3 = ['humanizeSpeedRate', 'humanizePressureRate', 'humanizePositionRate', 'humanizeRosinRate'];
 
         function createKnobSVG(container, size = 55) {
-            const cx = size / 2;
-            const cy = size / 2;
-            const r = size * 0.4;
-            const innerR = size * 0.255;
-
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-            svg.classList.add('knob-svg');
-
-            const track = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            track.setAttribute('d', describeArc(cx, cy, r, ARC_START, ARC_END));
-            track.classList.add('knob-track');
-            svg.appendChild(track);
-
-            const fill = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            fill.setAttribute('d', describeArc(cx, cy, r, ARC_START, ARC_START));
-            fill.classList.add('knob-fill');
-            fill.dataset.role = 'fill';
-            svg.appendChild(fill);
-
-            const center = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-            center.setAttribute('cx', cx);
-            center.setAttribute('cy', cy);
-            center.setAttribute('r', innerR);
-            center.classList.add('knob-center');
-            svg.appendChild(center);
-
-            const indicator = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-            indicator.classList.add('knob-indicator');
-            indicator.dataset.role = 'indicator';
-            svg.appendChild(indicator);
-
-            container.appendChild(svg);
-            return svg;
+            // v1.10.5: the body (cap + pointer > index), then the class's printed scale cloned
+            // from its <template> as the wrapper's last child (placement B). No innerHTML.
+            const body = document.createElement('div');
+            body.className = 'fluted-dial';
+            const cap = document.createElement('div');
+            cap.className = 'fluted-dial-cap';
+            const pointer = document.createElement('div');
+            pointer.className = 'fluted-dial-pointer';
+            const index = document.createElement('div');
+            index.className = 'fluted-dial-index';
+            pointer.appendChild(index);
+            body.appendChild(cap);
+            body.appendChild(pointer);
+            container.appendChild(body);
+            container.appendChild(document.getElementById('fd-scale-' + size + (HUMANIZE_RATE_OMIT3.includes(container.parentElement.dataset.param) ? '-omit3' : '')).content.firstElementChild.cloneNode(true));
+            return body;
         }
 
-        function updateKnobVisual(control, normValue, size = 55) {
-            const svg = control.querySelector('.knob-svg');
-            if (!svg) return;
-
-            const cx = size / 2;
-            const cy = size / 2;
-            const r = size * 0.4;
-            const innerR = size * 0.255;
-            const angle = ARC_START + normValue * ARC_RANGE;
-
-            const fill = svg.querySelector('[data-role="fill"]');
-            if (normValue < 0.005) {
-                fill.setAttribute('d', describeArc(cx, cy, r, ARC_START, ARC_START));
-            } else {
-                fill.setAttribute('d', describeArc(cx, cy, r, ARC_START, angle));
-            }
-
-            const indicator = svg.querySelector('[data-role="indicator"]');
-            const indicatorStart = polarToCartesian(cx, cy, innerR - 2, angle);
-            const indicatorEnd = polarToCartesian(cx, cy, r - 2, angle);
-            indicator.setAttribute('x1', indicatorStart.x);
-            indicator.setAttribute('y1', indicatorStart.y);
-            indicator.setAttribute('x2', indicatorEnd.x);
-            indicator.setAttribute('y2', indicatorEnd.y);
+        function updateKnobVisual(control, normValue) {
+            const wrapper = control.querySelector('.knob-wrapper');
+            if (!wrapper) return;
+            // v1.10.5: only .fluted-dial-pointer turns; it inherits --fd-rot (-135..+135, the printed scale)
+            wrapper.style.setProperty('--fd-rot', (-135 + normValue * 270) + 'deg');
         }
 
         function formatValue(paramName, rawValue) {
@@ -1820,7 +1758,7 @@
                 sliderStates[paramName] = state;
 
                 const initNorm = state.getNormalisedValue();
-                updateKnobVisual(control, initNorm, knobSize);
+                updateKnobVisual(control, initNorm);
                 // WR-07: readout from getScaledValue() — the real engineering value honoring
                 // the C++ NormalisableRange (incl. skew), pushed via propertiesChanged. The
                 // old linear normToRaw() read skewed params (bowSpeed/bowPressure/brightness/
@@ -1835,7 +1773,7 @@
                 // JUCE -> UI
                 state.valueChangedEvent.addListener(() => {
                     const norm = state.getNormalisedValue();
-                    updateKnobVisual(control, norm, knobSize);
+                    updateKnobVisual(control, norm);
                     // Suppressed while an entry field is open — textContent would
                     // wipe the <input> living inside the readout.
                     if (valueEl.dataset.editing !== '1') valueEl.textContent = formatFn();
