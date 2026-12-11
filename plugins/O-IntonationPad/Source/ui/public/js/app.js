@@ -467,25 +467,19 @@ const WAVETABLE_BANKS = [
     'Soft Flute', 'Velvet Pad', 'Whisper', 'Deep Haze'
 ];
 
-// size: 'small' = 44px (r=18), default = 52px (r=22)
+// size: 'small' = 44px hit (36 px dial), default = 52px hit (38 px dial)
 // THE CAPTION IS APPLIED BY THE CALLER, always with a PLAIN STRING LITERAL.
 // A { id, labelKey } table passed through a loop reads better and fails twice:
 // check-i18n assertion 13 rejects a computed setLabel key, and assertion 15
 // counts only a literal as a live reference, so all thirty-seven captions would
 // have reported DEAD while the gate simultaneously said the key was uncheckable.
 //
-// createElement / createElementNS throughout, not innerHTML — a caption keyed by
+// createElement throughout (the dot scale is a cloned <template>), not innerHTML — a caption keyed by
 // a sweep must be an ELEMENT the sweep can find, and building the knob from a
 // markup string is how the old caption ended up inside a template no language
 // sweep could own.
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
 function makeKnob(id, size, labelStyle) {
     const isSmall = size === 'small';
-    const vb = isSmall ? 44 : 52;
-    const c = isSmall ? 22 : 26;
-    const r = isSmall ? 18 : 22;
-    const da = (2 * Math.PI * r * 0.75).toFixed(2);
 
     const container = document.createElement('div');
     // The size class rides the CONTAINER as well as the visual: the container is
@@ -500,27 +494,21 @@ function makeKnob(id, size, labelStyle) {
     const visual = document.createElement('div');
     visual.className = 'knob-visual' + (isSmall ? ' small' : '');
 
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${vb} ${vb}`);
-
-    const track = document.createElementNS(SVG_NS, 'circle');
-    track.setAttribute('class', 'knob-track');
-    track.setAttribute('cx', c);
-    track.setAttribute('cy', c);
-    track.setAttribute('r', r);
-
-    const vine = document.createElementNS(SVG_NS, 'circle');
-    vine.setAttribute('class', 'knob-vine');
-    vine.setAttribute('id', id + 'Vine');
-    vine.setAttribute('cx', c);
-    vine.setAttribute('cy', c);
-    vine.setAttribute('r', r);
-    vine.setAttribute('stroke-dasharray', da);
-    vine.setAttribute('stroke-dashoffset', da);
-
-    svg.appendChild(track);
-    svg.appendChild(vine);
-    visual.appendChild(svg);
+    // v2.11.5: the fluted dial body (only its pointer turns), then the printed dot
+    // scale of the size class, cloned from its <template>, as the hit box's last child
+    const dial = document.createElement('div');
+    dial.className = 'fluted-dial';
+    const cap = document.createElement('div');
+    cap.className = 'fluted-dial-cap';
+    const pointer = document.createElement('div');
+    pointer.className = 'fluted-dial-pointer';
+    const index = document.createElement('div');
+    index.className = 'fluted-dial-index';
+    pointer.appendChild(index);
+    dial.appendChild(cap);
+    dial.appendChild(pointer);
+    visual.appendChild(dial);
+    visual.appendChild(document.getElementById(isSmall ? 'fd-scale-44' : 'fd-scale-52').content.firstElementChild.cloneNode(true));
     knob.appendChild(visual);
     container.appendChild(knob);
 
@@ -1558,7 +1546,7 @@ document.addEventListener('mouseup', () => {
     }
 });
 
-// Generic knob setup (SVG vine-arc style)
+// Generic knob setup (fluted dial, --fd-rot)
 //
 // CR-02: The readout is driven by state.getScaledValue() — the true C++
 // engineering value from the parameter's NormalisableRange (skew-aware) —
@@ -1575,15 +1563,9 @@ function setupKnob(paramId, state, dispMin, dispMax, unit, formatter, opts) {
     const isDb = !!(opts && opts.db);
 
     const knobEl = document.getElementById(`${paramId}Knob`);
-    const vine = document.getElementById(`${paramId}Vine`);
     const valueDisplay = document.getElementById(`${paramId}Value`);
 
-    if (!knobEl || !vine || !valueDisplay) return;
-
-    // Calculate arc length from SVG circle radius
-    // Arc spans 270 degrees (0.75 of circumference)
-    const r = parseFloat(vine.getAttribute('r'));
-    const arcLength = 2 * Math.PI * r * 0.75;
+    if (!knobEl || !valueDisplay) return;
 
     // Scaled engineering value (C++ range) -> displayed number
     function scaledToDisplay(scaled) {
@@ -1609,9 +1591,8 @@ function setupKnob(paramId, state, dispMin, dispMax, unit, formatter, opts) {
     function updateVisual() {
         const normValue = state.getNormalisedValue();
 
-        // Update SVG vine arc (getNormalisedValue is already skew-correct)
-        const offset = arcLength - (normValue * arcLength);
-        vine.style.strokeDashoffset = offset;
+        // Turn the index (getNormalisedValue is already skew-correct)
+        knobEl.style.setProperty('--fd-rot', (-135 + normValue * 270) + 'deg');
 
         // Update value display (skip while an entry field is open — textContent
         // would wipe the <input> living inside the readout)

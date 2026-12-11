@@ -1,5 +1,25 @@
 # O-IntonationPad Changelog
 
+## [2.11.5] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 37 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- It replaces the vine arc and its track ring, and the index sweeps the printed -135..+135 scale.
+- The five Voice dials draw at 38 px inside their unchanged 52 px click areas (so their top dots stay inside the main panel, which clips) and the 32 Synth and Effects dials at 36 px inside their unchanged 44 px click areas, at the same centres.
+- With hover help on, the dashed outline around a knob sits 1 px further out (3 px instead of 2) so it clears the printed scale; other help outlines are unchanged.
+- Captions, readouts and click areas do not move.
+- A bypassed section still dims its dials.
+
+### Testing
+
+- check-ui-labels 845 PASS, unchanged from 2.11.4; check-i18n --strict-v2 passes.
+- Renders at the editor frame (800 x 500) with the Synth and Effects tabs scrolled to the top, middle and bottom, 1x and 4x, in en / fr / zh-Hans across all 19 gate states and with hover help on over every dial: every box outside the dials moves 0 px; the closest dot sits 1.9 px from the dashed hover-help outline of its own knob (Position, top dot); the Voice dots sit 1.4 px inside the main panel edge.
+- Hover-help outline on a knob: offset 3 px, 1.9 px from the nearest dot; other help outlines keep 2 px.
+- Drag, readout and dial double-click value entry, Alt-click and the wheel on Voices, Position and EQ Low Gain give the same values as 2.11.4; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover.
+
 ## [2.11.4] - 2026-11-25
 
 Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.

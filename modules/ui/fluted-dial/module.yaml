@@ -150,6 +150,8 @@ used_by:
     version: 4.9.6
   - plugin: O-Lyrica
     version: 2.6.9
+  - plugin: O-IntonationPad
+    version: 2.11.5
 
 changelog:
   - version: 1.2.0

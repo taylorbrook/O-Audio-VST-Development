@@ -26,6 +26,7 @@
     <!-- v2.11.0 (R5): the shared EB Garamond face (modules/ui/eb-garamond),
          linked first so every stylesheet after it can name it. -->
     <link rel="stylesheet" href="/css/eb-garamond.css">
+    <link rel="stylesheet" href="/css/fluted-dial.css">
     <link rel="stylesheet" href="/css/tuning-panel.css">
     <style>
         /* ═══ v2.11.0 (review R4/R5): THE PALETTE ═══
@@ -59,7 +60,7 @@
             --leaf:         #2C3E10;   /* green captions on the paper */
             --moss-ink:     #1A2A10;   /* text on olive / moss fills */
             --moss:         #8BA870;
-            --olive:        #6B8E23;   /* knob vine, focus rings */
+            --olive:        #6B8E23;   /* focus rings */
             --forest:       #4A6E1E;   /* flat cents, interval dots */
             --lime:         #8BC34A;   /* tuning accent: rules and borders only */
             --sage-deep:    #4A6B35;   /* fills under white text (6.09:1) */
@@ -102,6 +103,10 @@
                page - the old Arial, -apple-system and Menlo stacks fold into it
                (EB Garamond's figures are already tabular, 480 units). */
             --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+            /* v2.11.5 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: the old value arc was written directly, with no transition; rim in --walnut, index and dots in --ink, cap and flutes keep the module wheat */
+            --fd-rim: var(--walnut);
+            --fd-ink: var(--ink);
+            --fd-turn: 0s;
         }
 
         * {
@@ -337,7 +342,7 @@
             white-space: nowrap;
         }
 
-        /* SVG Vine-Arc Knobs (O-Detune style) */
+        /* Fluted dials (modules/ui/fluted-dial, v2.11.5): 38 px in the 52 px hit box, 36 px in the 44 px small hit box */
         .knob {
             display: flex;
             flex-direction: column;
@@ -356,23 +361,16 @@
             height: 44px;
         }
 
-        .knob-visual svg {
-            width: 100%;
-            height: 100%;
-            transform: rotate(-135deg);
+        /* v2.11.5 fluted dial, placement B: drawn at the same centre inside the unchanged hit box; only the pointer turns
+           (--fd-rot on .knob). The body takes no pointer events, so a press still lands on the hit box. */
+        .knob-visual > .fluted-dial {
+            position: absolute;
+            inset: 7px;
+            pointer-events: none;
         }
 
-        .knob-track {
-            fill: none;
-            stroke: rgba(var(--walnut-rgb), 0.3);
-            stroke-width: 2;
-        }
-
-        .knob-vine {
-            fill: none;
-            stroke: var(--olive);
-            stroke-width: 3;
-            stroke-linecap: round;
+        .knob-visual.small > .fluted-dial {
+            inset: 4px;
         }
 
         .knob-label {
@@ -1207,6 +1205,8 @@
             outline: 1px dashed rgba(var(--olive-rgb), 0.5);
             outline-offset: 2px;
         }
+        /* v2.11.5: on a knob cell the help outline sits 1 px further out (3 px) so it clears the dial's printed top dot */
+        .tooltips-enabled .knob-container[data-tip]:hover { outline-offset: 3px; }
 
         /* ═══ v2.9.0: tuning-panel geometry pins ═══
 
@@ -1866,6 +1866,11 @@
             </div>
         </div>
     </div>
+
+    <!-- v2.11.5: printed dot scales of the fluted dials (modules/ui/fluted-dial), one per size class;
+         makeKnob clones one as each knob's last child. -->
+    <template id="fd-scale-52"><svg class="fluted-dial-scale" width="52" height="52" viewBox="-26 -26 52 52" aria-hidden="true"><circle cx="-16.26" cy="16.26" r="1.6"/><circle cx="-23" cy="0" r="1"/><circle cx="-16.26" cy="-16.26" r="1"/><circle cx="0" cy="-23" r="1.6"/><circle cx="16.26" cy="-16.26" r="1"/><circle cx="23" cy="0" r="1"/><circle cx="16.26" cy="16.26" r="1.6"/></svg></template>
+    <template id="fd-scale-44"><svg class="fluted-dial-scale" width="50" height="50" viewBox="-25 -25 50 50" aria-hidden="true"><circle cx="-15.2" cy="15.2" r="1.6"/><circle cx="-21.5" cy="0" r="1"/><circle cx="-15.2" cy="-15.2" r="1"/><circle cx="0" cy="-21.5" r="1.6"/><circle cx="15.2" cy="-15.2" r="1"/><circle cx="21.5" cy="0" r="1"/><circle cx="15.2" cy="15.2" r="1.6"/></svg></template>
 
     <!-- JUCE WebView Bridge.
 
