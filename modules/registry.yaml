@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.2
+version: 1.5.3
 last_updated: 2026-12-10
 schema_version: 1.0.0
 
@@ -820,7 +820,7 @@ modules:
 
   - name: fluted-dial
     path: ui/fluted-dial
-    version: 1.0.0
+    version: 1.1.0
     description: |
       The suite's rotary dial as one stylesheet (from O-AnalogSaturation
       2.0.1, 2cd66e16): fluted rim and smooth cap that never turn, an ink
@@ -836,7 +836,7 @@ modules:
     origin: O-AnalogSaturation
     provides:
       - css: fluted-dial.css
-      - classes: [fluted-dial, fluted-dial-scale, fluted-dial-cap, fluted-dial-pointer, fluted-dial-index]
+      - classes: [fluted-dial, fluted-dial-scale, fluted-dial-cap, fluted-dial-pointer, fluted-dial-index, fluted-dial-marker]
       - tool: dial-scale.js
     dependencies: []
     tags: [ui, knob, dial, webview, css]

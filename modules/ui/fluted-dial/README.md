@@ -1,15 +1,15 @@
 # fluted-dial
 
-The suite's rotary dial for Ouaricon WebView UIs, as one stylesheet. It draws a **fluted rim** and a **smooth cap** that never turn, an **ink index line** that does, and a **printed dot scale** over 270 degrees with larger dots at minimum, centre and maximum. The look is O-AnalogSaturation 2.0.1's (commit 2cd66e16), already hand-ported to O-AnalogEQ 1.5.8 and O-Marimba 1.16.6.
+The suite's rotary dial for Ouaricon WebView UIs, as one stylesheet. It draws a **fluted rim** and a **smooth cap** that never turn, an **ink index line** that does, and a **printed dot scale** over 270 degrees with larger dots at minimum, centre and maximum. The look is O-AnalogSaturation 2.0.1's (commit 2cd66e16). Version 1.1.0 adds a ring marker for concentric dual dials and moves the three hand ports onto the module: O-AnalogSaturation 2.0.4, O-AnalogEQ 1.5.9 and O-Marimba 1.16.7.
 
 - **Licence:** AGPL-3.0-or-later (stylesheet, snippets, generator).
-- **First consumers:** O-Tapestop 1.7.4 (seed knob family) and O-Comp 1.11.5 (vine-arc family), quick 261210-h2m.
+- **First consumers:** O-Tapestop 1.7.4 (seed knob family) and O-Comp 1.11.5 (vine-arc family), quick 261210-h2m. **1.1.0:** the three hand ports, O-AnalogSaturation 2.0.4, O-AnalogEQ 1.5.9 (concentric dual dial) and O-Marimba 1.16.7, quick 261210-lcj, each pixel-identical to its hand-ported render.
 - **What it is not:** no JS, no drag, no value entry, no ARIA. Each plugin keeps its own interaction code; only the rotation write moves to `--fd-rot`.
 
 ```
 fluted-dial/
 ├── module.yaml
-├── css/fluted-dial.css        5 rules, --fd-* tokens read through var() fallbacks
+├── css/fluted-dial.css        6 rules (1.1.0: + .fluted-dial-marker), --fd-* tokens read through var() fallbacks
 ├── snippets/dial.html         markup for both placements (copy-paste, not served)
 ├── snippets/getResource.cpp   1 provider branch (copy-paste, not compiled)
 └── tools/dial-scale.js        dot-scale SVG generator (dev time, node built-ins), --selftest
@@ -62,6 +62,11 @@ The stylesheet declares no custom properties. Every value below is a `var()` fal
 | `--fd-index-w` | `2.5px` | index width |
 | `--fd-rot` | `0deg` | index angle (-135 to +135) |
 | `--fd-turn` | `0.05s` | index transition; `0s` when the plugin already eases |
+| `--fd-ease` | `ease-out` | index transition timing (1.1.0) |
+| `--fd-marker` | `var(--fd-ink)` | ring marker colour (1.1.0) |
+| `--fd-marker-top` | `1.5px` | ring marker start from the ring's top (1.1.0) |
+| `--fd-marker-h` | `8px` | ring marker length (1.1.0) |
+| `--fd-marker-w` | `3px` | ring marker width (1.1.0) |
 
 ### Exact reference override for a 90 px dial
 
@@ -103,18 +108,49 @@ The scale's top edge sits `r + big` above the dial centre, so a 56 px dial with 
   - Its children are `.fluted-dial` (the body: `position:absolute; inset:0` plus the plugin's transition, holding the cap and the pointer), then the scale SVG LAST, so the dots paint over the body's shadow.
   - The plugin aims its state rules at the body: `.knob:hover > .fluted-dial` / `.knob:active > .fluted-dial`. The rim, cap and index lift; the dot scale never moves.
   - Keep the scale inside the hit element rather than in a wrapper around it when the plugin's JS treats the knob's parent as its cell. O-Tapestop's Alt-click capture listener uses `knob.parentElement`.
+- **A-sibling, the scale beside the dial** (O-AnalogSaturation, O-Marimba, O-AnalogEQ).
+  - The scale SVG is a sibling of the `.fluted-dial` element, inside a wrapper that never transforms.
+  - The plugin owns the SVG's placement with a selector of at least (0,2,1) specificity, e.g. `.knob-container > svg.fluted-dial-scale`, that keeps its own `left` / `top` / size and sets `transform: none` (the module's centring would move it).
+  - A hover transform on the dial then lifts the rim, cap and index and never the dots.
 - **B, the dial is a child of a larger hit element.** Add `.hit > .fluted-dial { position: absolute; inset: N; }` with N = (hit size - dial size) / 2. The drawn dial and its scale shrink at the same centre; the drag area does not change (O-Comp).
 
 **Hover / press lift.** Suite rule (2026-12-10): a lift may scale the body and cap, never the dot scale. The scale must never sit inside an element that transforms. With a lift, use A-lift, or keep the scale outside the knob as O-Marimba does. In placement B, move the scale out of `.fluted-dial` to follow it inside the hit element. (In placement A, O-Tapestop 1.7.4's whole-knob lift moved the top dot 1.8 px.) Proof: with the pointer on the dial, during the transition and after it, every `.fluted-dial-scale circle` rect equals its rest rect.
 
 **Clearance rule.** Every dot must stay at least **1.0 px** from every caption, readout, rule, meter, panel border and control, in every language the plugin ships, at the shipping frame. If it does not, shrink the drawn dial at the same centre (placement B), keeping the hit element's size. Never move or shrink a caption to make room.
 
+## Concentric dual dial (O-AnalogEQ)
+
+Two parameters on one dial: the outer ring turns a ring marker, the inner cap turns its own index.
+
+- The outer ring is `.fluted-dial` holding `.fluted-dial-pointer > .fluted-dial-marker`.
+- The inner dial is a `.fluted-dial-cap` SIBLING of the ring inside the hit element, placed by `--fd-cap-inset` relative to the hit element, holding `.fluted-dial-pointer > .fluted-dial-index`.
+- Each layer gets its own `--fd-rot` write (ring element, cap element); each pointer inherits from its nearest ancestor.
+
+```html
+<div class="dual-knob-container" data-param-outer="lf_freq" data-param-inner="lf_gain">
+  <div class="knob-outer fluted-dial" id="lf_freq_knob">
+    <div class="fluted-dial-pointer"><div class="fluted-dial-marker"></div></div>
+  </div>
+  <div class="knob-inner fluted-dial-cap" id="lf_gain_knob">
+    <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+  </div>
+</div>
+```
+
 ## Conversion recipes
 
 - **Family A, seed knob** (conic segments + rotating stem, e.g. O-Tapestop): delete the knob rule's own `background`, `border` and `box-shadow` (they override the module), delete the stem rule, keep size, cursor and focus on the knob; use placement A-lift; move the knob's hover and press transforms and their transition onto `.knob > .fluted-dial`; replace the stem child with the module children; the stem's transform write becomes the `--fd-rot` write.
 - **Family A-arc** (O-ReverseDelay 1.23.0: `--arc` conic value ring on `::before`, parchment cap on `::after`, short tick): remove the pseudo-element ring and cap and the tick; decide with the user whether the value arc goes (it does for vine arcs).
 - **Family B, vine arc** (SVG track + `stroke-dashoffset` vine, e.g. O-Comp): the value arc is removed. Delete the descendant-svg rotation rule (it would turn the scale), the track and vine rules and the arc-length constant; replace the svg with a `.fluted-dial` child (placement B); the dash-offset write becomes the `--fd-rot` write.
-- **Already fluted** (O-AnalogSaturation, O-Marimba, O-AnalogEQ): rename `.knob-cap / .knob-pointer / .knob-indicator / .knob-scale` to the module classes, map `--knob-rot` to `--fd-rot`, and set the reference overrides above; prove it against a before render. O-Marimba's scale stays outside its hover-scaled knob; O-AnalogEQ's concentric dual knob needs a ring-marker addition (module 1.1.0).
+- **Already fluted** (O-AnalogSaturation 2.0.4, O-Marimba 1.16.7, O-AnalogEQ 1.5.9; quick 261210-lcj):
+  1. Rename the hand-port classes to the module classes; real cap / pointer / index divs replace pseudo-elements in the same paint order.
+  2. Keep the reference scale SVGs' viewBox and circles verbatim and only rename the class. Do not regenerate them: `--selftest` finds them by viewBox, and a regenerated SVG gets a different viewBox.
+  3. Set every geometry token in px. The % fallbacks only approximate: 9.5 % of a 47 px padding box is 4.47 px, not 4.5.
+  4. Place the scale as A-sibling (above), with the page's own left / top / size and `transform: none`.
+  5. Pages that centred the index with a negative margin add a scoped `transform: none; margin-left: calc(w / -2)` on `.fluted-dial-index`: pixel-snapped painting can rasterise the two centring forms differently.
+  6. Set `--fd-turn` / `--fd-ease` to the page's old transition (`0s` where the index had none).
+  7. Delete the page's own background / border / box-shadow on the dial and its cap, pointer, index and scale-fill rules; map the colours through `--fd-*` tokens.
+  8. Prove it against settled before captures, with the unmodified page rendered in the same browser session as the candidate (captures differ between sessions).
 
 ## Pitfalls
 

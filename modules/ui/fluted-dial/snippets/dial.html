@@ -82,3 +82,43 @@
     <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
   </div>
 </div>
+
+<!--
+  PLACEMENT A-SIBLING (1.1.0): the scale SVG is a SIBLING of the dial inside a
+  wrapper that never transforms (O-AnalogSaturation 2.0.4, O-Marimba 1.16.7).
+  The plugin owns the SVG's placement with a (0,2,1)+ selector that keeps its
+  own left / top / size and cancels the module's centring:
+      .knob-container > svg.fluted-dial-scale {
+        left: -14px; top: -14px; width: 118px; height: 118px;
+        transform: none;
+      }
+  A hover transform on .knob then lifts rim, cap and index, never the dots.
+  Example: a 90 px dial (scale --size 90 --r 54) with px geometry tokens:
+      --fd-flute: 6deg; --fd-cap-inset: 7.5px; --fd-index-top: 11.5px;
+      --fd-index-h: 18px; --fd-index-w: 3px;
+-->
+<div class="knob-container">
+  <svg class="fluted-dial-scale" viewBox="-59 -59 118 118" aria-hidden="true"><circle cx="-38.18" cy="38.18" r="2.75"/><circle cx="-51.36" cy="16.69" r="1.5"/><circle cx="-53.34" cy="-8.45" r="1.5"/><circle cx="-43.69" cy="-31.74" r="1.5"/><circle cx="-24.52" cy="-48.11" r="1.5"/><circle cx="0" cy="-54" r="2.75"/><circle cx="24.52" cy="-48.11" r="1.5"/><circle cx="43.69" cy="-31.74" r="1.5"/><circle cx="53.34" cy="-8.45" r="1.5"/><circle cx="51.36" cy="16.69" r="1.5"/><circle cx="38.18" cy="38.18" r="2.75"/></svg>
+  <div class="knob fluted-dial" id="intensityKnob" tabindex="0" role="slider">
+    <div class="fluted-dial-cap"></div>
+    <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+  </div>
+</div>
+
+<!--
+  CONCENTRIC DUAL DIAL (1.1.0): one O-AnalogEQ band. The outer ring is the
+  .fluted-dial and turns a ring marker; the inner dial is a .fluted-dial-cap
+  SIBLING of the ring inside the hit element, placed by --fd-cap-inset, and
+  turns its own index. Each layer gets its own --fd-rot write; each pointer
+  inherits from its nearest ancestor:
+      ring.style.setProperty('--fd-rot', (-135 + 270 * freqNorm) + 'deg');
+      cap.style.setProperty('--fd-rot',  (-135 + 270 * gainNorm) + 'deg');
+-->
+<div class="dual-knob-container" data-param-outer="lf_freq" data-param-inner="lf_gain">
+  <div class="knob-outer fluted-dial" id="lf_freq_knob">
+    <div class="fluted-dial-pointer"><div class="fluted-dial-marker"></div></div>
+  </div>
+  <div class="knob-inner fluted-dial-cap" id="lf_gain_knob">
+    <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+  </div>
+</div>

@@ -2,7 +2,7 @@
 # The suite's rotary dial: fluted rim, smooth cap, ink index line, dot scale
 
 name: fluted-dial
-version: 1.0.0
+version: 1.1.0
 description: |
   One CSS stylesheet that draws the suite's rotary dial on a plugin's existing
   knob element: a fluted rim and a smooth cap that never turn, an ink index
@@ -37,6 +37,7 @@ provides:
     - fluted-dial-cap
     - fluted-dial-pointer
     - fluted-dial-index
+    - fluted-dial-marker
   tokens:
     - --fd-flute-a
     - --fd-flute-b
@@ -56,6 +57,11 @@ provides:
     - --fd-index-w
     - --fd-rot
     - --fd-turn
+    - --fd-ease
+    - --fd-marker
+    - --fd-marker-top
+    - --fd-marker-h
+    - --fd-marker-w
   tool: tools/dial-scale.js   # dev-time dot-scale generator, --selftest
 
 # How a plugin consumes it (see README.md)
@@ -72,6 +78,10 @@ used_by:
     version: 1.11.5
 
 changelog:
+  - version: 1.1.0
+    date: 2026-12-10
+    changes:
+      - "Ring marker for concentric dual dials (.fluted-dial-marker; --fd-marker, --fd-marker-top, --fd-marker-h, --fd-marker-w), from O-AnalogEQ 1.5.8; --fd-ease on the pointer transition (fallback ease-out); README / snippet: placement A-sibling and the concentric dual dial, the exact hand-port recipe (quick 261210-lcj). Additive: every 1.0.0 rule computes the same values, and O-Tapestop 1.7.5 / O-Comp 1.11.5 render pixel-identical against it without a rebuild"
   - version: 1.0.0
     date: 2026-12-10
     changes:

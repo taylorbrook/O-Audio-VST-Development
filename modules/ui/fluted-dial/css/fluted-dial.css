@@ -18,7 +18,7 @@
    along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 /* ============================================================================
-   fluted-dial 1.0.0 — the suite's rotary dial.
+   fluted-dial 1.1.0 — the suite's rotary dial.
    Origin: O-AnalogSaturation 2.0.1 (2cd66e16): fluted rim, smooth cap, ink
    index line, printed dot scale; the body never turns, only the index does.
 
@@ -36,6 +36,13 @@
      so a plugin's own :root tokens always win.
    - Every class is namespaced fluted-dial*: it can never restyle an existing
      .knob, .knob-cap or .knob-scale.
+   - 1.1.0 ring marker: a div.fluted-dial-marker inside a .fluted-dial-pointer
+     that sits directly in the .fluted-dial ring; it crosses the flute band.
+   - 1.1.0 concentric dual dial: a .fluted-dial-cap may be a SIBLING of the
+     ring inside the hit element, carry its own --fd-rot and hold its own
+     .fluted-dial-pointer > .fluted-dial-index (O-AnalogEQ).
+   - 1.1.0 placement A-sibling: the scale SVG may be a sibling of the dial in
+     a wrapper that never transforms; the plugin then owns its placement.
    ========================================================================= */
 
 /* Non-rotating body: fluted rim. */
@@ -83,7 +90,7 @@ svg.fluted-dial-scale {
   position: absolute;
   inset: 0;
   transform: rotate(var(--fd-rot, 0deg));
-  transition: transform var(--fd-turn, 0.05s) ease-out;
+  transition: transform var(--fd-turn, 0.05s) var(--fd-ease, ease-out);
   pointer-events: none;
 }
 
@@ -97,5 +104,20 @@ svg.fluted-dial-scale {
   transform: translateX(-50%);
   background: var(--fd-ink, #3C2F2F);
   border-radius: calc(var(--fd-index-w, 2.5px) / 2);
+  pointer-events: none;
+}
+
+/* Ring marker (1.1.0): crosses the flute band of a concentric dual dial's
+   outer ring. Origin O-AnalogEQ 1.5.8. Margin-centred on purpose, not
+   translateX(-50%), so it rasterises exactly like the hand port it replaces. */
+.fluted-dial-marker {
+  position: absolute;
+  top: var(--fd-marker-top, 1.5px);
+  left: 50%;
+  width: var(--fd-marker-w, 3px);
+  margin-left: calc(var(--fd-marker-w, 3px) / -2);
+  height: var(--fd-marker-h, 8px);
+  background: var(--fd-marker, var(--fd-ink, #3C2F2F));
+  border-radius: calc(var(--fd-marker-w, 3px) / 2);
   pointer-events: none;
 }
