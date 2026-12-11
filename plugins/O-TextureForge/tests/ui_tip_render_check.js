@@ -351,14 +351,14 @@ const READ_TIP = `() => {
         `[0] the browser really is ${SHIP_W} x ${SHIP_H} — got ${vp.width} x ${vp.height}`);
 
     // ── liveness, BOTH scripts ──────────────────────────────────────────────
-    // The classic bundle: .knob-indicator carries no inline style in the markup,
-    // and only setupKnob's updateDisplay() writes one. A populated transform is
-    // proof the bundle reached its bindings rather than merely parsing.
+    // The classic bundle: the energy dial carries no inline style in the markup,
+    // and only setupKnob's updateDisplay() writes its --fd-rot (v1.9.1). A populated
+    // angle is proof the bundle reached its bindings rather than merely parsing.
     const bundleAlive = await page.evaluate(
-        () => (document.querySelector('.knob[data-param="energy"] .knob-indicator') || {})
-                  .style?.transform || '');
-    check(/rotate\(/.test(bundleAlive),
-        `[0] js/app.bundle.js ran — the energy indicator carries a JS-written transform `
+        () => (document.querySelector('.knob[data-param="energy"]') || {})
+                  .style?.getPropertyValue('--fd-rot') || '');
+    check(/deg$/.test(bundleAlive),
+        `[0] js/app.bundle.js ran — the energy dial carries a JS-written --fd-rot `
         + `"${bundleAlive}"`);
     // The module: __setLanguage is published by the canon at the END of
     // i18n_init.js, so its presence proves module evaluation reached the bottom

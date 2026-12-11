@@ -269,14 +269,13 @@ function setupKnob(paramId, sliderState, formatter, defaultNorm, entryFormatter 
     const knobEl = document.querySelector(`.knob[data-param="${paramId}"]`);
     if (!knobEl || !sliderState) return;
 
-    const indicator = knobEl.querySelector('.knob-indicator');
     const valueEl = document.querySelector(`[data-value="${paramId}"]`);
     let isDragging = false;
     let lastY = 0;
 
     function updateDisplay(norm) {
         const angle = ANGLE_MIN + norm * ANGLE_RANGE;
-        if (indicator) indicator.style.transform = `rotate(${angle}deg)`;
+        knobEl.style.setProperty('--fd-rot', `${angle}deg`);
         // Skipped while the value-entry field is open, or it would be wiped.
         if (valueEl && valueEl.dataset.editing !== '1') valueEl.textContent = formatter(norm);
     }

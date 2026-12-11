@@ -156,6 +156,8 @@ used_by:
     version: 1.29.5
   - plugin: O-GrainScatter
     version: 3.6.1
+  - plugin: O-TextureForge
+    version: 1.9.1
 
 changelog:
   - version: 1.2.0

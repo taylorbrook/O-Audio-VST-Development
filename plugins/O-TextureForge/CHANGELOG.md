@@ -1,5 +1,23 @@
 # O-TextureForge Changelog
 
+## [1.9.1] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 17 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- They replace the seed cross-section knobs and their ochre indicator bars.
+- They draw at their full 44 / 38 / 30 px click areas (main, bottom strip, Weight column), centred where the knobs were.
+- The index is brown ink instead of ochre. The value field that opens on Grain Size, Density and Gain still sits over the dial.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 508 PASS and the tooltip render check (637 PASS), unchanged from 1.9.0; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 600), 1x and 4x, in en / fr / zh-Hans across rest, the eleven gate states (settings, file-size overlay, the corpus and embed states) and the UMAP progress bar, with every keyboard focus ring near a dial: every box outside the dials moves 0 px; the closest dot sits 2.0 px from the readout beside the Energy weight dial (Weight column; main dials 4.3 px, bottom strip 2.4 px).
+- Drag, readout and on-dial double-click value entry and Alt-click on Energy, the Energy weight and Grain Size give the same values as 1.9.0; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; nothing lifts and no dot moves on hover or while dragging.
+
 ## [1.9.0] — 2026-12-05
 
 A session now keeps its corpus when it moves to another computer, and a corpus that cannot be found is shown with a way to find it. Until now the session stored only the corpus file's absolute path. If the file was not there, the plugin told whichever editor happened to be open at that moment, then forgot. The next save dropped the reference for good. MINOR: new state fields and new UI. Nothing changes for a session saved before 1.9.0: it loads from its path exactly as before, and renders byte-identical to the v1.8.1 build.
