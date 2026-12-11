@@ -54,7 +54,8 @@
 
       Stage 3, Phase 3.0 (gates_30.h): the meter sources of the UI
         M-LEVEL (level-in meter is the full-order level in every detector
-        setting), M-ENV (envelope meter), M-HOLD (read-and-reset meters)
+        setting), M-ENV (envelope meter), M-HOLD (read-and-reset meters),
+        M-BLOCK (meter hold across long host blocks, 0.7.1)
 
     CLI
         (none)                  every row of every phase except G-CPU
@@ -499,6 +500,7 @@ int childJob (const juce::File& jobFile)
         else if (s.tier == "rt23p")     { code = runRtProcessorChild23 (ro.meters, ro.aux); }
         else if (s.tier == "cpu")       { runCpuChild (s.variant, ro.meters, ro.aux); code = 0; }
         else if (s.tier == "mhold")     { code = runMeterHoldChild (ro.data); }    // M-HOLD: readings as one channel
+        else if (s.tier == "mblock")    { code = runMeterBlockChild (ro.data); }   // M-BLOCK: readings as one channel
 
         if (code != 0)
             return code;

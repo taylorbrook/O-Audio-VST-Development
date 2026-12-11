@@ -446,8 +446,10 @@ void AmbiCompEditor::timerCallback()
 
     // Read-and-reset every tick, shown or not: a maximum gathered while the
     // WebView was hidden would otherwise flash on the first frame after it
-    // comes back.
-    const auto m = processorRef.readAndResetUiMeters();
+    // comes back. The hold keeps each meter's last value on ticks that found
+    // no new host block (blocks longer than a timer period), and goes idle,
+    // envelope included, once the host has stopped calling for 0.5 s.
+    const auto m = meterHold.step (processorRef.readAndResetUiMeters());
 
     // emitEventIfBrowserIsVisible drops the event while the WebView component
     // is hidden. Nothing is recorded as sent in that case, so the first tick

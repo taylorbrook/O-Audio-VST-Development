@@ -399,7 +399,7 @@ inline int defaultLimiterPin = -1;
 // One render.
 struct RenderSpec
 {
-    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold
+    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold | mblock
     std::string stim    = "noise";          // see stimuli.h
     std::string setting = "asis";           // neutral | typical | heavy | limit | asis
 

@@ -53,6 +53,7 @@
 #include "OuariconPresetManager.h"
 
 #include "AmbiCompParamIds.h"
+#include "UiMeterHold.h"
 #include "dsp/AmbiCompEngine.h"
 
 class AmbiCompProcessor : public juce::AudioProcessor
@@ -144,19 +145,17 @@ public:
     // timer period is not lost; envDb is the envelope level at the end of the
     // last block (a last value: the live dot shows where the compressor is).
     // Idle values: levels and envDb kMeterFloorDb, both reductions 0.
-    struct UiMeters
-    {
-        float levelInDb  = AmbiComp::kMeterFloorDb;
-        float levelOutDb = AmbiComp::kMeterFloorDb;
-        float compGrDb   = 0.0f;
-        float limGrDb    = 0.0f;
-        float envDb      = AmbiComp::kMeterFloorDb;
-    };
+    // A maximum that no block wrote since the last read comes back at its
+    // idle value with its fresh flag false (0.7.1): with a host block longer
+    // than the timer period most reads find nothing new, and the editor holds
+    // the last value instead of showing idle (UiMeterHold.h).
+    using UiMeters = AmbiComp::UiMeterReading;
 
     // MESSAGE THREAD ONLY, one reader. Returns the four maxima and exchanges
-    // them to their idle values; envDb is read and left standing. Lock-free;
-    // the audio thread writes the maxima with a compare-exchange loop, so a
-    // block that lands during the exchange is kept for the next read.
+    // them to "not written" (a sentinel below every value a block can store);
+    // envDb is read and left standing. Lock-free; the audio thread writes the
+    // maxima with a compare-exchange loop, so a block that lands during the
+    // exchange is kept for the next read.
     UiMeters readAndResetUiMeters() noexcept;
 
     // Ping capture (host checks 3-5): for each of the first min (Q, 16)
@@ -220,10 +219,15 @@ private:
     std::atomic<float> meterLimGrDb    { 0.0f };
 
     // Read-and-reset set for the editor: running maxima and the envelope.
-    std::atomic<float> uiMaxLevelInDb  { AmbiComp::kMeterFloorDb };
-    std::atomic<float> uiMaxLevelOutDb { AmbiComp::kMeterFloorDb };
-    std::atomic<float> uiMaxCompGrDb   { 0.0f };
-    std::atomic<float> uiMaxLimGrDb    { 0.0f };
+    // "Not written since the last read": below kMeterFloorDb for the levels,
+    // below 0 for the reductions, so any block's value replaces it.
+    static constexpr float kUiLevelUnwritten = -1.0e9f;
+    static constexpr float kUiGrUnwritten    = -1.0f;
+
+    std::atomic<float> uiMaxLevelInDb  { kUiLevelUnwritten };
+    std::atomic<float> uiMaxLevelOutDb { kUiLevelUnwritten };
+    std::atomic<float> uiMaxCompGrDb   { kUiGrUnwritten };
+    std::atomic<float> uiMaxLimGrDb    { kUiGrUnwritten };
     std::atomic<float> uiEnvDb         { AmbiComp::kMeterFloorDb };
 
     std::array<std::atomic<juce::int64>, kMaxPingChannels> pingArrival;

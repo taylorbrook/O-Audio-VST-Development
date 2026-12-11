@@ -40,6 +40,13 @@
                 silent blocks. The last-block atomics read idle,
                 readAndResetUiMeters() returns the event, a second call
                 returns idle.                                           1 row
+      M-BLOCK   processor tier (0.7.1): a steady limited tone in 4096-sample
+                blocks (85 ms) read by a 30 Hz tick clock through the
+                editor's UiMeterHold, then the host stops calling. The raw
+                reads must be empty on at least a third of the ticks (not
+                vacuous), the held frames must never dip while blocks arrive,
+                must still stand one tick before the timeout, and must be
+                idle, envelope included, after it.                      1 row
 
     M-LEVEL STIMULUS ("weakw", stimuli.h). A single plane wave reads the same
     through W, through a first-order detector and at full order, so it cannot
@@ -82,7 +89,7 @@
 namespace oac
 {
 
-inline constexpr int kPhase30Rows = 17;
+inline constexpr int kPhase30Rows = 18;
 
 inline constexpr int kMeterOrders[] = { 3, 7 };
 
@@ -504,6 +511,176 @@ inline void rowMHold()
 }
 
 //==============================================================================
+// M-BLOCK (processor tier, 0.7.1), CHILD side. P-limit on the order-3 bus,
+// blocks of 4096 at 48 kHz: a 1 kHz plane-wave sine of amplitude 1, so the
+// limiter holds a steady reduction. Ticks fall every 1/30 s of the stream's
+// own clock; at each tick every block that has ended by then is processed
+// first, then the meters are read and stepped through the hold, as the
+// editor's timer does. After kBlockRunTicks the host stops calling and the
+// ticks go on for kBlockStopTicks.
+
+inline constexpr int kBlockOrder = 3, kBlockSize = 4096;
+inline constexpr int kBlockRunTicks = 120, kBlockStopTicks = 30, kBlockWarmTicks = 10;
+
+enum BlockSlot : size_t
+{
+    kBlkRawEmpty = 0,                   // run ticks (after the warm-up) whose raw read had nothing fresh
+    kBlkCounted,                        // run ticks counted
+    kBlkDips,                           // counted ticks whose HELD frame dipped (lim GR < 3 or a level < -60)
+    kBlkMinHeldLim, kBlkMinHeldIn,      // smallest held values over the counted ticks
+    kBlkBeforeLim, kBlkBeforeEnv,       // held, kIdleTicks - 1 ticks after the last fresh read
+    kBlkEndIn, kBlkEndOut, kBlkEndComp, kBlkEndLim, kBlkEndEnv,     // held at the end
+    kBlkRawEndEnv,                      // raw envDb at the end: still standing
+    kBlkSlots
+};
+
+inline int runMeterBlockChild (Channels& out)
+{
+    AmbiCompProcessor p;
+    const auto set = juce::AudioChannelSet::ambisonic (kBlockOrder);
+
+    if (! p.setBusesLayout (layoutOf (set, set)))
+        return 10;
+
+    p.setRateAndBufferSizeDetails (kFs, kBlockSize);
+    p.prepareToPlay (kFs, kBlockSize);
+
+    if (! applyToProcessor (p, settingParams ("limit")))
+        return 14;
+
+    const int  q = tk::shChannels (kBlockOrder);
+    const auto y = tk::sh (kBlockOrder, stimDirection (0), tk::Norm::SN3D);
+
+    Channels work (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (kBlockSize), 0.0f));
+    std::vector<float*> ptrs (static_cast<size_t> (q));
+
+    for (int c = 0; c < q; ++c)
+        ptrs[static_cast<size_t> (c)] = work[static_cast<size_t> (c)].data();
+
+    juce::AudioBuffer<float> view (ptrs.data(), q, kBlockSize);
+    juce::MidiBuffer midi;
+
+    AmbiComp::UiMeterHold hold;
+    std::vector<float> v (kBlkSlots, 0.0f);
+    v[kBlkMinHeldLim] = 1.0e9f;
+    v[kBlkMinHeldIn]  = 1.0e9f;
+
+    const double blockSeconds = static_cast<double> (kBlockSize) / kFs;
+    long long blocksDone = 0;
+    int ticksSinceFresh = 0;
+    bool beforeTaken = false;
+
+    for (int tick = 1; tick <= kBlockRunTicks + kBlockStopTicks; ++tick)
+    {
+        if (tick <= kBlockRunTicks)
+        {
+            const auto due = static_cast<long long> (std::floor ((static_cast<double> (tick) / 30.0) / blockSeconds));
+
+            for (; blocksDone < due; ++blocksDone)
+            {
+                for (int i = 0; i < kBlockSize; ++i)
+                {
+                    const double t = static_cast<double> (blocksDone * kBlockSize + i) / kFs;
+                    const auto   s = static_cast<float> (std::sin (2.0 * 3.14159265358979323846 * 1000.0 * t));
+
+                    for (int c = 0; c < q; ++c)
+                        work[static_cast<size_t> (c)][static_cast<size_t> (i)] = static_cast<float> (y[static_cast<size_t> (c)]) * s;
+                }
+
+                p.processBlock (view, midi);
+            }
+        }
+
+        const auto raw  = p.readAndResetUiMeters();
+        const auto held = hold.step (raw);
+
+        ticksSinceFresh = raw.anyFresh() ? 0 : ticksSinceFresh + 1;
+
+        if (tick > kBlockWarmTicks && tick <= kBlockRunTicks)
+        {
+            v[kBlkCounted] += 1.0f;
+
+            if (! raw.anyFresh())
+                v[kBlkRawEmpty] += 1.0f;
+
+            if (held.limGrDb < 3.0f || held.levelInDb < -60.0f || held.levelOutDb < -60.0f)
+                v[kBlkDips] += 1.0f;
+
+            v[kBlkMinHeldLim] = std::min (v[kBlkMinHeldLim], held.limGrDb);
+            v[kBlkMinHeldIn]  = std::min (v[kBlkMinHeldIn], held.levelInDb);
+        }
+
+        if (tick > kBlockRunTicks && ! beforeTaken && ticksSinceFresh == AmbiComp::UiMeterHold::kIdleTicks - 1)
+        {
+            v[kBlkBeforeLim] = held.limGrDb;
+            v[kBlkBeforeEnv] = held.envDb;
+            beforeTaken = true;
+        }
+
+        if (tick == kBlockRunTicks + kBlockStopTicks)
+        {
+            v[kBlkEndIn]     = held.levelInDb;
+            v[kBlkEndOut]    = held.levelOutDb;
+            v[kBlkEndComp]   = held.compGrDb;
+            v[kBlkEndLim]    = held.limGrDb;
+            v[kBlkEndEnv]    = held.envDb;
+            v[kBlkRawEndEnv] = raw.envDb;
+        }
+    }
+
+    if (! beforeTaken)
+        return 15;
+
+    out.assign (1, v);
+
+    return 0;
+}
+
+// PARENT side.
+inline void rowMBlock()
+{
+    const auto name = fmt ("M-BLOCK o%d (%2d ch) %d-sample blocks, 30 Hz reads", kBlockOrder, tk::shChannels (kBlockOrder),
+                           kBlockSize);
+
+    RenderSpec spec;
+    spec.tier  = "mblock";
+    spec.order = kBlockOrder;
+
+    const auto r = renderInChild (spec);
+
+    if (! r.ok || r.data.size() != 1u || r.data[0].size() != static_cast<size_t> (kBlkSlots))
+    {
+        row (name, false, r.ok ? "wrong record shape" : r.error);
+        return;
+    }
+
+    const auto& v  = r.data[0];
+    const auto  is = [&v] (BlockSlot a, float value) { return bitsOf (v[a]) == bitsOf (value); };
+
+    // Not vacuous: the raw reads really were empty on a third of the ticks or more.
+    const bool rawEmpty = v[kBlkCounted] >= 100.0f && v[kBlkRawEmpty] * 3.0f >= v[kBlkCounted];
+
+    // While blocks arrive the held frame never dips.
+    const bool steady = is (kBlkDips, 0.0f) && v[kBlkMinHeldLim] >= 3.0f && v[kBlkMinHeldIn] > -60.0f;
+
+    // One tick before the timeout the last values still stand ...
+    const bool stands = v[kBlkBeforeLim] >= 3.0f && v[kBlkBeforeEnv] > -60.0f;
+
+    // ... and after it every meter is idle, although the raw envelope is not.
+    const bool idle = is (kBlkEndIn, kMeterIdleDb) && is (kBlkEndOut, kMeterIdleDb) && is (kBlkEndComp, 0.0f)
+                      && is (kBlkEndLim, 0.0f) && is (kBlkEndEnv, kMeterIdleDb) && v[kBlkRawEndEnv] > -60.0f;
+
+    row (name, rawEmpty && steady && stands && idle,
+         fmt ("raw reads empty on %.0f of %.0f ticks (must be >= a third); held frames that dipped=%.0f (must be 0), smallest held limiter GR %.2f dB (must be >= 3), level in %.2f dB; %d ticks after the last block: limiter GR %.2f dB, envelope %.2f dB (must stand); at the end: in %.1f, out %.1f, comp %.3g, lim %.3g, envelope %.1f (must be idle: -120, -120, 0, 0, -120) while the raw envelope reads %.2f dB",
+              static_cast<double> (v[kBlkRawEmpty]), static_cast<double> (v[kBlkCounted]), static_cast<double> (v[kBlkDips]),
+              static_cast<double> (v[kBlkMinHeldLim]), static_cast<double> (v[kBlkMinHeldIn]),
+              AmbiComp::UiMeterHold::kIdleTicks - 1,
+              static_cast<double> (v[kBlkBeforeLim]), static_cast<double> (v[kBlkBeforeEnv]),
+              static_cast<double> (v[kBlkEndIn]), static_cast<double> (v[kBlkEndOut]), static_cast<double> (v[kBlkEndComp]),
+              static_cast<double> (v[kBlkEndLim]), static_cast<double> (v[kBlkEndEnv]), static_cast<double> (v[kBlkRawEndEnv])));
+}
+
+//==============================================================================
 inline void runGates30 (int fault)
 {
     std::printf ("\nPhase 3.0 - M-LEVEL: level-in meter vs the full-order level (engine tier; 200 Hz tone, orders 0 and 1 at -12 dB)\n");
@@ -514,6 +691,9 @@ inline void runGates30 (int fault)
 
     std::printf ("\nPhase 3.0 - M-HOLD: read-and-reset meters (processor tier)\n");
     rowMHold();
+
+    std::printf ("\nPhase 3.0 - M-BLOCK: meters across host blocks longer than the timer period (processor tier, 0.7.1)\n");
+    rowMBlock();
 }
 
 } // namespace oac

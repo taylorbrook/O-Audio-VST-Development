@@ -161,10 +161,10 @@ void AmbiCompProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     meterCompGrDb.store (0.0f, std::memory_order_relaxed);
     meterLimGrDb.store (0.0f, std::memory_order_relaxed);
 
-    uiMaxLevelInDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
-    uiMaxLevelOutDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
-    uiMaxCompGrDb.store (0.0f, std::memory_order_relaxed);
-    uiMaxLimGrDb.store (0.0f, std::memory_order_relaxed);
+    uiMaxLevelInDb.store (kUiLevelUnwritten, std::memory_order_relaxed);
+    uiMaxLevelOutDb.store (kUiLevelUnwritten, std::memory_order_relaxed);
+    uiMaxCompGrDb.store (kUiGrUnwritten, std::memory_order_relaxed);
+    uiMaxLimGrDb.store (kUiGrUnwritten, std::memory_order_relaxed);
     uiEnvDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
 
     pingClock = 0;
@@ -311,11 +311,24 @@ AmbiCompProcessor::UiMeters AmbiCompProcessor::readAndResetUiMeters() noexcept
 {
     UiMeters m;
 
-    m.levelInDb  = uiMaxLevelInDb.exchange (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
-    m.levelOutDb = uiMaxLevelOutDb.exchange (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
-    m.compGrDb   = uiMaxCompGrDb.exchange (0.0f, std::memory_order_relaxed);
-    m.limGrDb    = uiMaxLimGrDb.exchange (0.0f, std::memory_order_relaxed);
-    m.envDb      = uiEnvDb.load (std::memory_order_relaxed);
+    const float in   = uiMaxLevelInDb.exchange (kUiLevelUnwritten, std::memory_order_relaxed);
+    const float out  = uiMaxLevelOutDb.exchange (kUiLevelUnwritten, std::memory_order_relaxed);
+    const float comp = uiMaxCompGrDb.exchange (kUiGrUnwritten, std::memory_order_relaxed);
+    const float lim  = uiMaxLimGrDb.exchange (kUiGrUnwritten, std::memory_order_relaxed);
+
+    // A block wrote the meter if it stands above its sentinel; otherwise the
+    // idle value of the default-constructed reading is returned, not fresh.
+    m.freshLevelIn  = in   > kUiLevelUnwritten;
+    m.freshLevelOut = out  > kUiLevelUnwritten;
+    m.freshCompGr   = comp > kUiGrUnwritten;
+    m.freshLimGr    = lim  > kUiGrUnwritten;
+
+    if (m.freshLevelIn)  m.levelInDb  = in;
+    if (m.freshLevelOut) m.levelOutDb = out;
+    if (m.freshCompGr)   m.compGrDb   = comp;
+    if (m.freshLimGr)    m.limGrDb    = lim;
+
+    m.envDb = uiEnvDb.load (std::memory_order_relaxed);
 
     return m;
 }

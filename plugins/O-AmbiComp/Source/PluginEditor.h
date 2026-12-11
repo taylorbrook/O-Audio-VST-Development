@@ -132,6 +132,7 @@ private:
     // so a (re)loaded page gets one of each.
     static constexpr int kMeterTimerHz = 30;
 
+    AmbiComp::UiMeterHold meterHold;           // last values between host blocks (0.7.1)
     std::array<int, 5> lastMeterFrame {};      // tenths of a dB
     bool               meterFrameSent = false;
     Status             lastStatus;
