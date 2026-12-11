@@ -1,13 +1,13 @@
 ---
 plugin: O-AmbiComp
 stage: 4
-phase: discuss
-status: stage_4_discuss_complete_human_gates_deferred_to_verify
+phase: research
+status: stage_4_research_complete_human_gates_deferred_to_verify
 last_updated: 2026-12-11
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_research_4_polish
+next_action: plugin_plan_4_polish
 next_stage: 4
 ready_for_implementation: true
 contract_checksums:
@@ -22,7 +22,7 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 4 of 4 (Polish) — discuss complete; Stage 3 verified on the automated side, hands-on checks deferred to the Stage 4 verify session (user)
+Stage: 4 of 4 (Polish) — research complete; Stage 3 verified on the automated side, hands-on checks deferred to the Stage 4 verify session (user)
 Status: 0.7.1 installed (VST3 + AU, dev branding); Stage 3 hands-on list, Stage 2 listening checklist and Stage 1 host checks 2–6 still pending (human)
 Progress: [###############.....] 75%
 
@@ -78,17 +78,19 @@ Progress: [###############.....] 75%
 | Phase | Status | Date | Skipped |
 |-------|--------|------|---------|
 | discuss | ✓ | 2026-12-11 | |
-| research | | | |
+| research | ✓ | 2026-12-11 | |
 | plan | | | |
 | execute | | | |
 | verify | | | |
 
 ## Next Steps
 
-0. `/plugin-research O-AmbiComp 4-polish`. Items 1–3 below run in ONE session at Stage 4 verify (user decision 2026-12-11), from a checklist that execute prepares
+0. `/plugin-plan O-AmbiComp 4-polish` (eight decisions D1–D8 in `stages/4-polish/RESEARCH.md` §10 are the user's, first). Items 1–3 below run in ONE session at Stage 4 verify (user decision 2026-12-11), from a checklist that execute prepares
 1. **Stage 3 hands-on (user, Reaper unless noted):** eleven items in `stages/3-gui/VERIFICATION.md` → Human Verification, on the installed `O-AmbiComp-dev` 0.7.1. First: a 2048 or 4096 buffer with a steady signal — meters and GR history steady, dot gone about 0.5 s after the transport stops (the one part of 0.7.1 no gate runs through the real editor timer). A failure becomes a 0.7.x fix
 2. **Listening checklist (user, Reaper):** eight items in `stages/2-dsp/VERIFICATION.md` → Human Verification; can be run on 0.7.1 (audio unchanged from 0.4.0). Thinnest margin: SC Listen on → off (κ 1.93 of 2.0)
 3. **Host checks 2–6 (user, before release):** need a build with `-DOAMBICOMP_PING_EDITOR=ON` (the installed 0.7.1 has no ping readout). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist; ping files in `~/Desktop/O-AmbiComp-ping/`
+
+**Stage 4 research (2026-12-11):** read of sources, module, gates and release workflow; nothing built. **F1:** a preset load resets every parameter to its default first, Makeup, Bypass and SC Listen included — `setExcludedParameters` is the guard. **F2:** the Ceiling tooltip already has the 4× / 16× sentence in three languages (0.7.0); no page edit needed for the known limits. **F3:** `/publish` always bumps the version and writes its own CHANGELOG entry. **F4:** `~/Desktop/O-AmbiComp-ping/` is gone (regenerate with `make_ping.py`). **F5:** the harness needs a `CFFIXED_USER_HOME` redirect once factory presets exist. **F6:** `/improve-review` rejects a plugin still in development; fixes run in execute. Presets are a C++ table (plain units, shared with the harness), not files; localised names need a literal `setLabel` ladder in the page (first in the suite). The ping build can stay installed beside the release build with plugin code `OuAp`, built in its own single-plugin tree. Listening material: Karinding FOA (CC BY 4.0), IEM / sonible Zylia scenes (third order, Public Domain Mark, channel order unstated), EigenScape (fourth order, CC BY 4.0); nothing real above fourth order. Open for the user: D1–D8 in `stages/4-polish/RESEARCH.md` §10
 
 **Stage 4 discuss (2026-12-11, user):** 8–10 factory presets by use case (none sets `makeup` / `output_gain`, each gated on G-ROT and G-CEIL); all open human lists plus COMPAT-03 in one session at Stage 4 verify; target 1.0.0 ready for `/publish` (no tag in this stage); code review to `CODE_REVIEW.md`, Critical and Warning fixed in-stage; user reviews French from a sheet, Chinese stays `mt`; research finds CC BY HOA recordings (kept outside the repo); Windows = source gate + release CI; Ceiling tooltip sentence and CHANGELOG notes for the 4× / 16× figure and the unlimited SC Listen. Details in `stages/4-polish/CONTEXT.md`
 
@@ -156,6 +158,7 @@ Progress: [###############.....] 75%
 - plugins/O-AmbiComp/.planning/stages/3-gui/SUMMARY.md
 - plugins/O-AmbiComp/.planning/stages/3-gui/VERIFICATION.md
 - plugins/O-AmbiComp/.planning/stages/4-polish/CONTEXT.md
+- plugins/O-AmbiComp/.planning/stages/4-polish/RESEARCH.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
