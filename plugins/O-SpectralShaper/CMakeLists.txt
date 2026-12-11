@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.15)
 
 # Plugin formats: VST3, AU, Standalone
 juce_add_plugin(O-SpectralShaper
-    VERSION 1.10.3
+    VERSION 1.10.4
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OSpS
@@ -80,6 +80,8 @@ juce_add_binary_data(O-SpectralShaper_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.10.4 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(O-SpectralShaper

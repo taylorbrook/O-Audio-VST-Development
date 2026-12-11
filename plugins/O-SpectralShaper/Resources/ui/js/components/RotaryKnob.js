@@ -24,8 +24,9 @@
  * Rotation range: -135° to +135° (270° total)
  *
  * v1.10.0 (R7): pointer capture, keyboard and ARIA, ported from O-ReverseDelay.
- * The container is the focusable role="slider"; .knob keeps the rotation
- * transform and the container keeps the hover scale, as before.
+ * The container is the focusable role="slider". v1.10.4: .knob is the fluted dial
+ * body (modules/ui/fluted-dial); only its index turns, via --fd-rot, and the
+ * hover lift lives on the body.
  */
 
 export class RotaryKnob {
@@ -152,8 +153,8 @@ export class RotaryKnob {
     }
 
     updateVisuals() {
-        // Rotate knob visual
-        this.knob.style.transform = `rotate(${this.rotation}deg)`;
+        // Turn the dial's index
+        this.knob.style.setProperty('--fd-rot', `${this.rotation}deg`);
 
         // Update value display — the readout and the slider's spoken value are
         // one string, so a screen reader hears exactly what is printed.

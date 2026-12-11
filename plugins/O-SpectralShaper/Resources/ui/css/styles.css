@@ -111,6 +111,14 @@
        Spectrogram) read this token too. Named for the typeface ROLE, not the
        word `font`, so a screen greping for `font` custom properties misses it. */
     --serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+    /* v1.10.4 fluted-dial tokens (modules/ui/fluted-dial); index and dots in brown ink; --fd-turn 0s because the old rotation had no transition */
+    --fd-flute-a: var(--seed-mid);
+    --fd-flute-b: var(--seed-rim);
+    --fd-rim:     var(--brown-border);
+    --fd-cap-hi:  var(--seed-core);
+    --fd-cap:     var(--seed-light);
+    --fd-ink:     var(--brown-text);
+    --fd-turn:    0s;
 }
 
 /* ============================================================================
@@ -664,17 +672,14 @@ body::after {
     height: 56px;
     position: relative;
     cursor: ns-resize;
-    /* Scale lives here: RotaryKnob.js owns .knob's transform (rotation) */
-    transition: transform 0.1s ease;
 }
 
-.knob-container:hover {
-    transform: scale(1.05);
-}
-
-.knob-container:active {
-    transform: scale(0.98);
-}
+/* v1.10.4: .knob is now the fluted dial body (modules/ui/fluted-dial, placement A-lift), drawn
+   at the full 56 px; only its .fluted-dial-pointer turns, via --fd-rot set in
+   RotaryKnob.updateVisuals. The hover / press lift scales the body, never the printed scale. */
+.knob-container > .fluted-dial { position: absolute; inset: 0; transition: transform 0.1s ease; }
+.knob-container:hover > .fluted-dial { transform: scale(1.05); }
+.knob-container:active > .fluted-dial { transform: scale(0.98); }
 
 /* v1.10.0 (R7): the container is the focusable role="slider". Round, so the
    ring follows the seed rather than its 56px box. --green-dark, not
@@ -686,88 +691,8 @@ body::after {
 
 .knob-container:focus-visible {
     outline: 2px dotted var(--green-dark);
-    outline-offset: 3px;
-}
-
-/* Botanical seed cross-section: 20 radial segments with engraved dividers */
-.knob {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    border: 2px solid var(--brown-border);
-    position: relative;
-    background:
-        /* centre core */
-        radial-gradient(circle at 50% 50%, var(--seed-core) 0%, var(--seed-core) 20%, transparent 20%),
-        /* outer ring */
-        radial-gradient(circle at 50% 50%, transparent 88%, var(--seed-rim) 88%, var(--seed-rim) 92%, var(--brown-border) 92%, var(--brown-border) 94%, transparent 94%),
-        /* radial segments */
-        conic-gradient(from 0deg,
-            var(--seed-light) 0deg, var(--seed-light) 17deg,
-            var(--brown-border) 17deg, var(--brown-border) 18deg,
-            var(--seed-mid) 18deg, var(--seed-mid) 35deg,
-            var(--brown-border) 35deg, var(--brown-border) 36deg,
-            var(--seed-light) 36deg, var(--seed-light) 53deg,
-            var(--brown-border) 53deg, var(--brown-border) 54deg,
-            var(--seed-mid) 54deg, var(--seed-mid) 71deg,
-            var(--brown-border) 71deg, var(--brown-border) 72deg,
-            var(--seed-light) 72deg, var(--seed-light) 89deg,
-            var(--brown-border) 89deg, var(--brown-border) 90deg,
-            var(--seed-mid) 90deg, var(--seed-mid) 107deg,
-            var(--brown-border) 107deg, var(--brown-border) 108deg,
-            var(--seed-light) 108deg, var(--seed-light) 125deg,
-            var(--brown-border) 125deg, var(--brown-border) 126deg,
-            var(--seed-mid) 126deg, var(--seed-mid) 143deg,
-            var(--brown-border) 143deg, var(--brown-border) 144deg,
-            var(--seed-light) 144deg, var(--seed-light) 161deg,
-            var(--brown-border) 161deg, var(--brown-border) 162deg,
-            var(--seed-mid) 162deg, var(--seed-mid) 179deg,
-            var(--brown-border) 179deg, var(--brown-border) 180deg,
-            var(--seed-light) 180deg, var(--seed-light) 197deg,
-            var(--brown-border) 197deg, var(--brown-border) 198deg,
-            var(--seed-mid) 198deg, var(--seed-mid) 215deg,
-            var(--brown-border) 215deg, var(--brown-border) 216deg,
-            var(--seed-light) 216deg, var(--seed-light) 233deg,
-            var(--brown-border) 233deg, var(--brown-border) 234deg,
-            var(--seed-mid) 234deg, var(--seed-mid) 251deg,
-            var(--brown-border) 251deg, var(--brown-border) 252deg,
-            var(--seed-light) 252deg, var(--seed-light) 269deg,
-            var(--brown-border) 269deg, var(--brown-border) 270deg,
-            var(--seed-mid) 270deg, var(--seed-mid) 287deg,
-            var(--brown-border) 287deg, var(--brown-border) 288deg,
-            var(--seed-light) 288deg, var(--seed-light) 305deg,
-            var(--brown-border) 305deg, var(--brown-border) 306deg,
-            var(--seed-mid) 306deg, var(--seed-mid) 323deg,
-            var(--brown-border) 323deg, var(--brown-border) 324deg,
-            var(--seed-light) 324deg, var(--seed-light) 341deg,
-            var(--brown-border) 341deg, var(--brown-border) 342deg,
-            var(--seed-mid) 342deg, var(--seed-mid) 359deg,
-            var(--brown-border) 359deg, var(--brown-border) 360deg
-        );
-    box-shadow:
-        inset 1px 1px 3px rgba(0, 0, 0, 0.30),
-        inset -1px -1px 2px rgba(var(--seed-core-rgb), 0.50),
-        2px 2px 6px var(--shadow-medium);
-    transition: border-color 0.2s ease;
-}
-
-.knob:hover {
-    border-color: var(--green-mid);
-}
-
-/* Indicator — a botanical stem from the core to the rim */
-.knob::before {
-    content: '';
-    position: absolute;
-    top: 5px;
-    left: 50%;
-    width: 3px;
-    height: 20px;
-    background: var(--green-darkest);
-    transform-origin: bottom center;
-    transform: translateX(-50%);
-    border-radius: 1px;
-    box-shadow: 0 0 1px rgba(var(--seed-core-rgb), 0.6);
+    /* 1.10.4: 0, not 3 px: the ring sits on the paper between the dial edge and its printed scale, clear of the dots */
+    outline-offset: 0;
 }
 
 .knob-label {

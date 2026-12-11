@@ -1,5 +1,23 @@
 # O-SpectralShaper Changelog
 
+## [1.10.4] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 6 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the turning seed knob, its green hover rim and its rotating centre stem.
+- The dials draw at their full 56 px at the same centres; the click areas are unchanged.
+- The dial body no longer rotates; only the index turns.
+- The dotted keyboard focus ring now hugs the dial edge (offset 0 instead of 3 px), so it passes between the dial and its printed scale dots.
+- Hovering lifts the body, cap and index only (1.05; 0.98 while pressed); the printed scale never moves. The green hover rim is gone. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 172 PASS and ui_preset_menu_check 32 PASS, unchanged from 1.10.3 in three runs each side; the preset menu check now copies the module stylesheet into its hand-built tree; check-i18n --strict-v2 passes.
+- Renders at the editor frame (700 x 500), 1x and 4x, in en / fr / zh-Hans, at rest and in all 4 gate states: every box outside the dials moves 0 px; the closest dot sits 1.8 px from the sidebar border (Mix, bottom-left dot).
+- Drag, double-click value entry (dial and readout), Alt-click, the wheel and the arrow keys on Mix and Output give the same values as 1.10.3; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.10.3] - 2026-11-03
 
 O-SpectralShaper now uses the shared preset-manager module (1.1.1) instead of its own older copy. No DSP, parameter or UI change. Factory presets, user presets and saved sessions load with the same values and curves as 1.10.2.

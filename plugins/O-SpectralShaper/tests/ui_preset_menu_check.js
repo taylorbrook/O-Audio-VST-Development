@@ -98,6 +98,8 @@ function buildRoot() {
     // not the UI root, so place it at the urls getResource() serves it from.
     const ebg = path.join(pluginRoot, '..', '..', 'modules', 'ui', 'eb-garamond');
     fs.copyFileSync(path.join(ebg, 'css', 'eb-garamond.css'), path.join(root, 'css', 'eb-garamond.css'));
+    // v1.10.4: the shared fluted dial stylesheet also lives outside the UI root (modules/ui/fluted-dial)
+    fs.copyFileSync(path.join(pluginRoot, '..', '..', 'modules', 'ui', 'fluted-dial', 'css', 'fluted-dial.css'), path.join(root, 'css', 'fluted-dial.css'));
     fs.mkdirSync(path.join(root, 'fonts'), { recursive: true });
     for (const f of ['EBGaramond-Regular.woff2', 'EBGaramond-Italic.woff2', 'EBGaramond-Bold.woff2'])
         fs.copyFileSync(path.join(ebg, 'fonts', f), path.join(root, 'fonts', f));

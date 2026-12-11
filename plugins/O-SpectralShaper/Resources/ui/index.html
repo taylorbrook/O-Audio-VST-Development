@@ -25,6 +25,7 @@
     <title>O-SpectralShaper</title>
     <!-- v1.9.0 (R5): the bundled EB Garamond face, BEFORE the plugin sheet -->
     <link rel="stylesheet" href="/css/eb-garamond.css">
+    <link rel="stylesheet" href="/css/fluted-dial.css">
     <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
@@ -122,7 +123,7 @@
             <!-- Mix Knob -->
             <div class="knob-wrapper">
                 <div class="knob-container" id="mix-knob-container">
-                    <div class="knob" id="mix-knob"></div>
+                    <div class="knob fluted-dial" id="mix-knob"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="76" height="76" viewBox="-38 -38 76 76" aria-hidden="true"><circle cx="-24.04" cy="24.04" r="2.2"/><circle cx="-34" cy="0" r="1.3"/><circle cx="-24.04" cy="-24.04" r="1.3"/><circle cx="0" cy="-34" r="2.2"/><circle cx="24.04" cy="-24.04" r="1.3"/><circle cx="34" cy="0" r="1.3"/><circle cx="24.04" cy="24.04" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.mix" data-label="Mix">Mix</div>
                 <div class="knob-value" id="mix-value">100%</div>
@@ -131,7 +132,7 @@
             <!-- Attack Time Knob -->
             <div class="knob-wrapper">
                 <div class="knob-container" id="attack-time-knob-container">
-                    <div class="knob" id="attack-time-knob"></div>
+                    <div class="knob fluted-dial" id="attack-time-knob"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="76" height="76" viewBox="-38 -38 76 76" aria-hidden="true"><circle cx="-24.04" cy="24.04" r="2.2"/><circle cx="-34" cy="0" r="1.3"/><circle cx="-24.04" cy="-24.04" r="1.3"/><circle cx="0" cy="-34" r="2.2"/><circle cx="24.04" cy="-24.04" r="1.3"/><circle cx="34" cy="0" r="1.3"/><circle cx="24.04" cy="24.04" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.attack" data-label="Attack">Attack</div>
                 <div class="knob-value" id="attack-time-value">10ms</div>
@@ -140,7 +141,7 @@
             <!-- Sustain Time Knob -->
             <div class="knob-wrapper">
                 <div class="knob-container" id="sustain-time-knob-container">
-                    <div class="knob" id="sustain-time-knob"></div>
+                    <div class="knob fluted-dial" id="sustain-time-knob"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="76" height="76" viewBox="-38 -38 76 76" aria-hidden="true"><circle cx="-24.04" cy="24.04" r="2.2"/><circle cx="-34" cy="0" r="1.3"/><circle cx="-24.04" cy="-24.04" r="1.3"/><circle cx="0" cy="-34" r="2.2"/><circle cx="24.04" cy="-24.04" r="1.3"/><circle cx="34" cy="0" r="1.3"/><circle cx="24.04" cy="24.04" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.sustain" data-label="Sustain">Sustain</div>
                 <div class="knob-value" id="sustain-time-value">100ms</div>
@@ -149,7 +150,7 @@
             <!-- Sensitivity Knob -->
             <div class="knob-wrapper">
                 <div class="knob-container" id="sensitivity-knob-container">
-                    <div class="knob" id="sensitivity-knob"></div>
+                    <div class="knob fluted-dial" id="sensitivity-knob"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="76" height="76" viewBox="-38 -38 76 76" aria-hidden="true"><circle cx="-24.04" cy="24.04" r="2.2"/><circle cx="-34" cy="0" r="1.3"/><circle cx="-24.04" cy="-24.04" r="1.3"/><circle cx="0" cy="-34" r="2.2"/><circle cx="24.04" cy="-24.04" r="1.3"/><circle cx="34" cy="0" r="1.3"/><circle cx="24.04" cy="24.04" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.sensitivity" data-label="Sensitivity">Sensitivity</div>
                 <div class="knob-value" id="sensitivity-value">50%</div>
@@ -158,7 +159,7 @@
             <!-- Output Gain Knob -->
             <div class="knob-wrapper">
                 <div class="knob-container" id="output-gain-knob-container">
-                    <div class="knob" id="output-gain-knob"></div>
+                    <div class="knob fluted-dial" id="output-gain-knob"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="76" height="76" viewBox="-38 -38 76 76" aria-hidden="true"><circle cx="-24.04" cy="24.04" r="2.2"/><circle cx="-34" cy="0" r="1.3"/><circle cx="-24.04" cy="-24.04" r="1.3"/><circle cx="0" cy="-34" r="2.2"/><circle cx="24.04" cy="-24.04" r="1.3"/><circle cx="34" cy="0" r="1.3"/><circle cx="24.04" cy="24.04" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.output" data-label="Output">Output</div>
                 <div class="knob-value" id="output-gain-value">0.0dB</div>
@@ -167,7 +168,7 @@
             <!-- Lookahead Time Knob -->
             <div class="knob-wrapper">
                 <div class="knob-container" id="lookahead-time-knob-container">
-                    <div class="knob" id="lookahead-time-knob"></div>
+                    <div class="knob fluted-dial" id="lookahead-time-knob"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="76" height="76" viewBox="-38 -38 76 76" aria-hidden="true"><circle cx="-24.04" cy="24.04" r="2.2"/><circle cx="-34" cy="0" r="1.3"/><circle cx="-24.04" cy="-24.04" r="1.3"/><circle cx="0" cy="-34" r="2.2"/><circle cx="24.04" cy="-24.04" r="1.3"/><circle cx="34" cy="0" r="1.3"/><circle cx="24.04" cy="24.04" r="2.2"/></svg>
                 </div>
                 <div class="knob-label" data-i18n="label.laTime" data-label="LA Time">LA Time</div>
                 <div class="knob-value" id="lookahead-time-value">2.0ms</div>

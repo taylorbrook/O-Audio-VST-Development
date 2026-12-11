@@ -126,6 +126,8 @@ used_by:
     version: 1.17.4
   - plugin: O-Orbit
     version: 1.4.7
+  - plugin: O-SpectralShaper
+    version: 1.10.4
 
 changelog:
   - version: 1.2.0
