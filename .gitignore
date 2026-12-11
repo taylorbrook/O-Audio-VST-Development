@@ -98,6 +98,8 @@ Build/
 build-release/
 # O-Strata Round B: AddressSanitizer harness build dir (plugins/O-Strata/tests/render-harness/README.md)
 build-asan/
+# O-AmbiComp ping variant (plugin code OuAp), single-plugin tree for the host checklist
+build-ping/
 cmake-build-*/
 out/
 bin/

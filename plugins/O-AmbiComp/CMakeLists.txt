@@ -4,12 +4,31 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # O-AmbiComp - ambisonic compressor + limiter, orders 1-7 (4-64 channels).
 # Plugin formats: VST3, AU. No Standalone: a 16-channel default bus has no
 # meaningful device mapping.
+
+# The Stage 1 editor (status line with the ping arrivals, for the host
+# checklist) in place of the WebView editor. OFF in every shipped build.
+# With the option ON the plugin takes its own code, name and bundle ID, so it
+# installs beside the shipped build (AU triple and VST3 class ID both follow
+# the plugin code). Build it in its own tree (build-ping/), never in build/.
+option(OAMBICOMP_PING_EDITOR "O-AmbiComp: build the Stage 1 ping editor in place of the WebView editor" OFF)
+
+if(OAMBICOMP_PING_EDITOR)
+    set(_OAC_CODE OuAp)
+    set(_OAC_PING "-Ping")
+    set(_OAC_BUNDLE_ARGS BUNDLE_ID com.ouaricon.O-AmbiComp-Ping)
+else()
+    set(_OAC_CODE OuAc)
+    set(_OAC_PING "")
+    set(_OAC_BUNDLE_ARGS "")
+endif()
+
 juce_add_plugin(O-AmbiComp
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
-    PLUGIN_CODE OuAc
+    PLUGIN_CODE ${_OAC_CODE}
     FORMATS VST3 AU
-    PRODUCT_NAME "O-AmbiComp${OUARICON_DEV_SUFFIX}"
+    PRODUCT_NAME "O-AmbiComp${_OAC_PING}${OUARICON_DEV_SUFFIX}"
+    ${_OAC_BUNDLE_ARGS}
     VERSION 0.7.1
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
@@ -99,10 +118,7 @@ target_link_libraries(O-AmbiComp
         O-AmbiComp_UIResources
 )
 
-# The Stage 1 editor (status line with the ping arrivals, for the host
-# checklist) in place of the WebView editor. OFF in every shipped build.
-option(OAMBICOMP_PING_EDITOR "O-AmbiComp: build the Stage 1 ping editor in place of the WebView editor" OFF)
-
+# Ping variant sources (the option is declared above the plugin target).
 if(OAMBICOMP_PING_EDITOR)
     target_sources(O-AmbiComp PRIVATE Source/PingEditor.cpp)
     target_compile_definitions(O-AmbiComp PRIVATE OAMBICOMP_PING_EDITOR=1)
