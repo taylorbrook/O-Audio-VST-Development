@@ -4,6 +4,23 @@ All notable changes to the O-Contrabass physical-model bowed-contrabass synth.
 Format loosely follows [Keep a Changelog]. **v1.0.0 is the first shipped product
 version** — the pre-release `1.x-dev` engine track collapses into it.
 
+## [1.12.6] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 24 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the arc knob (track, green value arc, centre disc and indicator line).
+- The dials draw at 49 px at the same centres inside the unchanged 55 px click areas, so the printed scales clear the readouts above them; the Expression macro keeps its larger 70 px dial, at its full click area, with an 11-dot scale (its green arc accent is gone).
+- The index now sweeps the printed scale from 7:30 to 4:30, -135 to +135 degrees, so the gap is at the bottom (the old arc's gap was at 3 o'clock). Values and drag behaviour are unchanged.
+- There is no hover lift; the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 172 PASS and ui_frontend_check (37 PASS, ALL CHECKS PASSED; its resource closure now lists 7 references including the module stylesheet), both unchanged from 1.12.5; check-i18n --strict-v2 passes.
+- Renders at the editor frame (1000 x 650), 1x and 4x, in en / fr / zh-Hans, at rest and in all 4 gate states: every box outside the dials moves 0 px; the closest dot sits 2.0 px from the readout above it in the output panel (Saturation, top dot); the Expression macro keeps 5.1 px to its caption.
+- Drag, wheel, double-click value entry and Alt-click on Bow Speed, Ceiling and the Expression macro give the same values as 1.12.5; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.12.5] - 2026-11-26
 
 Real-time safety: the held-note list no longer allocates on the audio thread. No sound, parameter, preset or state change.

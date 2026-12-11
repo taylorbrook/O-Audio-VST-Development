@@ -132,6 +132,8 @@ used_by:
     version: 1.6.3
   - plugin: O-Reed
     version: 1.7.4
+  - plugin: O-Contrabass
+    version: 1.12.6
 
 changelog:
   - version: 1.2.0
