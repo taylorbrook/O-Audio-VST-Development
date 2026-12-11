@@ -4,7 +4,7 @@ stage: improve
 phase: v1.29.4 PATCH — load-modal technique dropdown honoured without Force: token-less files land on targetTechnique (LoadOptions/LoadOp untokenedToTarget, saved as <Op untokenedTech="1">; old ops replay to slot 0)
 status: v1_29_4_untokened_technique_built_installed_daw_check_pending
 last_updated: 2026-12-05
-version: 1.29.4
+version: 1.29.5
 next_brief: (none — open follow-ups: FilenameParser maps trem→slot 8 / flaut→slot 9 outside the 8-slot KS range; layer dropdown has the same no-op-without-Force split (parser reports no missing velocity token); check-ui-labels [8][fr] savePreset x pcHint ×4 pre-existing)
 previous_versions: 1.0.0, 1.0.1, 1.0.2, 1.0.4, 1.1.0, 1.2.0, 1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.3.0, 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.7.0, 1.7.1, 1.8.0, 1.9.0, 1.9.1, 1.10.0, 1.11.0, 1.12.0, 1.12.1, 1.12.2, 1.12.3, 1.12.4, 1.13.0, 1.14.0, 1.15.0, 1.16.0, 1.16.1, 1.16.2, 1.16.3, 1.16.4, 1.16.5, 1.16.6, 1.16.7, 1.16.8, 1.16.9, 1.16.10, 1.16.11, 1.17.0, 1.17.1, 1.17.2, 1.18.0, 1.18.1, 1.18.2, 1.18.3, …, 1.27.0, 1.29.0, 1.29.1, 1.29.2, 1.29.3
 ---

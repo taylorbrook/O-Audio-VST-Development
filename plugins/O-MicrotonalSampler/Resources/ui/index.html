@@ -33,6 +33,7 @@
        library, .scl/.kbm load, scale generator, interval editing).
        v1.28.0 (R5): the bundled EB Garamond faces load BEFORE both. -->
   <link rel="stylesheet" href="css/eb-garamond.css" />
+  <link rel="stylesheet" href="css/fluted-dial.css" />
   <link rel="stylesheet" href="css/sampler-shell.css" />
   <link rel="stylesheet" href="css/tuning-panel.css" />
 </head>
@@ -710,7 +711,7 @@
          in sampler-app.js (renderControlStrip) before bindOneKnob runs — see
          SIMPLIFICATION-AUDIT.md HIGH-06 (v1.16.8). Each rendered knob wraps a
          hidden <input type="range"> so the WebSliderRelay binding (keyed on
-         element id) stays intact; the SVG arc is a visual + interaction layer
+         element id) stays intact; the fluted dial is a visual + interaction layer
          that mirrors the input's normalised value via input events. -->
     <footer id="control-strip">
     </footer>
@@ -735,6 +736,10 @@
          level up. -->
     <div id="tooltip" role="tooltip" aria-hidden="true"></div>
   </div>
+
+  <!-- v1.29.5: printed dot scales of the fluted dials (modules/ui/fluted-dial), one per size class;
+       renderControlStrip clones one as each knob's last child. -->
+  <template id="fd-scale-44"><svg class="fluted-dial-scale" width="52" height="52" viewBox="-26 -26 52 52" aria-hidden="true"><circle cx="-16.26" cy="16.26" r="1.6"/><circle cx="-23" cy="0" r="1"/><circle cx="-16.26" cy="-16.26" r="1"/><circle cx="0" cy="-23" r="1.6"/><circle cx="16.26" cy="-16.26" r="1"/><circle cx="23" cy="0" r="1"/><circle cx="16.26" cy="16.26" r="1.6"/></svg></template>
 
   <!-- App entry point. Must come after #app so it can query DOM. -->
   <script type="module" src="js/sampler-app.js"></script>

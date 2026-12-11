@@ -152,6 +152,8 @@ used_by:
     version: 2.6.9
   - plugin: O-IntonationPad
     version: 2.11.5
+  - plugin: O-MicrotonalSampler
+    version: 1.29.5
 
 changelog:
   - version: 1.2.0

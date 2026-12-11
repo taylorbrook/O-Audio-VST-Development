@@ -287,7 +287,7 @@ function initializeTipsToggle() {
 //   2. pointerover / pointerout / focusin / focusout — they BUBBLE.
 //      pointerenter / pointerleave and focus / blur do not.
 //   3. pointerout ignores a move between two descendants of the SAME anchor.
-//      Every knob cell here holds an SVG, a caption, a readout and a hidden
+//      Every knob cell here holds a dial, a caption, a readout and a hidden
 //      range input; without this the tip flickers off and on at each boundary.
 //   4. createElement + textContent, NEVER innerHTML. Localized copy must not
 //      reach a markup path — check-i18n assertion 9 already forbids an angle
@@ -730,13 +730,7 @@ function parseKnobEntry(relayId, state, t) {
     }
 }
 
-// SVG arc geometry (matches O-Bells: 270 degree sweep over r=18). The arc
-// is drawn via stroke-dasharray + stroke-dashoffset on a circle; the
-// transform: rotate(-135deg) on the SVG places the gap at the bottom.
-const KNOB_RADIUS = 18;
-const KNOB_ARC_LENGTH = 2 * Math.PI * KNOB_RADIUS * 0.75;
-
-// Global drag state for the SVG knobs (shared across all 7 — only one drag
+// Global drag state for the knobs (shared across all 7 — only one drag
 // at a time, matches O-Bells convention so we don't fight pointer-capture).
 const knobDrag = {
     active: false,
@@ -745,19 +739,15 @@ const knobDrag = {
     input: null,           // hidden <input type="range">
     fmt: null,             // KNOB_FORMATS entry
     valueEl: null,         // .ouaricon-knob-value span
-    vineEl: null,          // .knob-vine SVG circle
+    dialEl: null,          // .ouaricon-knob-visual (carries --fd-rot)
     startY: 0,
     startNorm: 0,
     pointerId: -1,
 };
 
-function knobUpdateVisual(vineEl, valueEl, fmt, norm, state) {
-    // Arc sweep
-    if (vineEl) {
-        const offset = KNOB_ARC_LENGTH * (1 - Math.max(0, Math.min(1, norm)));
-        vineEl.style.strokeDasharray  = KNOB_ARC_LENGTH.toFixed(2);
-        vineEl.style.strokeDashoffset = offset.toFixed(2);
-    }
+function knobUpdateVisual(dialEl, valueEl, fmt, norm, state) {
+    // Index angle
+    if (dialEl) dialEl.style.setProperty('--fd-rot', (-135 + Math.max(0, Math.min(1, norm)) * 270) + 'deg');
     // Numeric readout — the real (scaled) value comes from the relay itself,
     // which applies the C++ NormalisableRange incl. skew (WR-01). See the
     // KNOB_FORMATS note.
@@ -802,7 +792,7 @@ function bindOneKnob({ domId, relayId }) {
         return;
     }
 
-    const vineEl  = knob.querySelector('.knob-vine');
+    const dialEl  = knob.querySelector('.ouaricon-knob-visual');
     const valueEl = knob.querySelector('.ouaricon-knob-value');
     const fmt = KNOB_FORMATS[relayId] || null;
 
@@ -818,7 +808,7 @@ function bindOneKnob({ domId, relayId }) {
     const init = state.getNormalisedValue();
     if (typeof init === 'number') {
         input.value = init;
-        knobUpdateVisual(vineEl, valueEl, fmt, init, state);
+        knobUpdateVisual(dialEl, valueEl, fmt, init, state);
     }
 
     // C++ -> DOM (automation, preset load, DAW change)
@@ -826,7 +816,7 @@ function bindOneKnob({ domId, relayId }) {
         const v = state.getNormalisedValue();
         if (typeof v === 'number') {
             input.value = v;
-            knobUpdateVisual(vineEl, valueEl, fmt, v, state);
+            knobUpdateVisual(dialEl, valueEl, fmt, v, state);
         }
     });
 
@@ -838,17 +828,17 @@ function bindOneKnob({ domId, relayId }) {
         const v = state.getNormalisedValue();
         if (typeof v === 'number' && Number.isFinite(v)) {
             input.value = v;
-            knobUpdateVisual(vineEl, valueEl, fmt, v, state);
+            knobUpdateVisual(dialEl, valueEl, fmt, v, state);
         }
     });
 
     // DOM -> C++ (defensive — input only changes if external code sets
-    // .value and dispatches event; the SVG drag updates state directly).
+    // .value and dispatches event; the knob drag updates state directly).
     input.addEventListener('input', () => {
         const v = parseFloat(input.value);
         if (!Number.isNaN(v)) {
             state.setNormalisedValue(v);
-            knobUpdateVisual(vineEl, valueEl, fmt, v, state);
+            knobUpdateVisual(dialEl, valueEl, fmt, v, state);
         }
     });
 
@@ -866,7 +856,7 @@ function bindOneKnob({ domId, relayId }) {
         const next = Math.max(0, Math.min(1, state.getNormalisedValue() + nudges * knobNudgeStep(state)));
         state.setNormalisedValue(next);
         input.value = next;
-        knobUpdateVisual(vineEl, valueEl, fmt, next, state);
+        knobUpdateVisual(dialEl, valueEl, fmt, next, state);
     };
 
     // v1.28.0 (R7): keyboard — the knob root is focusable (tabindex=0 in the
@@ -908,7 +898,7 @@ function bindOneKnob({ domId, relayId }) {
         state.setNormalisedValue(def);
         state.sliderDragEnded();
         input.value = def;
-        knobUpdateVisual(vineEl, valueEl, fmt, def, state);
+        knobUpdateVisual(dialEl, valueEl, fmt, def, state);
     }, true);
 
     // Pointer drag — relative-vertical 200 px = full sweep (matches the
@@ -922,7 +912,7 @@ function bindOneKnob({ domId, relayId }) {
         knobDrag.input      = input;
         knobDrag.fmt        = fmt;
         knobDrag.valueEl    = valueEl;
-        knobDrag.vineEl     = vineEl;
+        knobDrag.dialEl     = dialEl;
         knobDrag.startY     = e.clientY;
         knobDrag.startNorm  = state.getNormalisedValue();
         knobDrag.pointerId  = e.pointerId;
@@ -970,7 +960,7 @@ function bindKnobGlobalDrag() {
         const next = Math.max(0, Math.min(1, knobDrag.startNorm + deltaY * sensitivity));
         knobDrag.state.setNormalisedValue(next);
         if (knobDrag.input) knobDrag.input.value = next;
-        knobUpdateVisual(knobDrag.vineEl, knobDrag.valueEl, knobDrag.fmt, next, knobDrag.state);
+        knobUpdateVisual(knobDrag.dialEl, knobDrag.valueEl, knobDrag.fmt, next, knobDrag.state);
     });
 
     document.addEventListener('pointerup',     endKnobDrag);
@@ -991,7 +981,7 @@ function endKnobDrag(e) {
     knobDrag.input = null;
     knobDrag.fmt = null;
     knobDrag.valueEl = null;
-    knobDrag.vineEl = null;
+    knobDrag.dialEl = null;
     knobDrag.pointerId = -1;
     try {
         if (knob && knob.hasPointerCapture && knob.hasPointerCapture(pointerId)) {
@@ -1018,10 +1008,7 @@ function renderControlStrip() {
       <div class="ouaricon-knob" data-knob-id="${b.domId}" role="slider" tabindex="0"
            aria-labelledby="${b.domId}-label" aria-valuemin="0" aria-valuemax="1">
         <div class="ouaricon-knob-visual">
-          <svg viewBox="0 0 44 44">
-            <circle class="knob-track" cx="22" cy="22" r="18"/>
-            <circle class="knob-vine"  cx="22" cy="22" r="18"/>
-          </svg>
+          <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
         </div>
         <label class="ouaricon-knob-label" id="${b.domId}-label" for="${b.domId}">${b.label}</label>
         <span class="ouaricon-knob-value" aria-hidden="true"></span>
@@ -1057,6 +1044,8 @@ function renderControlStrip() {
       </div>`;
 
     strip.innerHTML = knobsHtml + dynamicsHtml;
+    // v1.29.5: the printed dot scale (template fd-scale-44) is each hit box's last child and never moves
+    strip.querySelectorAll('.ouaricon-knob-visual').forEach((v) => v.appendChild(document.getElementById('fd-scale-44').content.firstElementChild.cloneNode(true)));
     labelControlStrip();
 }
 
@@ -4385,7 +4374,7 @@ function initSettingsPopover() {
     });
 
     // mousedown, not click, so the panel is gone before a knob drag underneath
-    // it begins — the SVG knobs start their drag on pointerdown.
+    // it begins — the knobs start their drag on pointerdown.
     document.addEventListener('mousedown', (e) => {
         if (popover.hidden) return;
         if (popover.contains(e.target) || gearBtn.contains(e.target)) return;

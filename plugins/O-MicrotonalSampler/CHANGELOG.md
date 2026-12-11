@@ -1,5 +1,26 @@
 # O-MicrotonalSampler Changelog
 
+## [1.29.5] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 9 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- It replaces the vine arc and its track ring, and the index sweeps the printed -135..+135 scale.
+- They draw at 38 px at the same centres inside the unchanged 44 px click areas.
+- The keyboard focus ring sits 1 px further out (4 px instead of 3) so it clears the printed scale; its colour and dotted style are unchanged.
+- The gold value arc is gone; the brown index shows the value.
+- Hovering lifts the body, cap and index only, and the drag glow lights the body; the printed scale never moves.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 1847 PASS with the same four pre-existing French [8] lines (Save preset x the program-change hint), the tooltip render check 501 PASS and the frontend check 34 PASS, unchanged from 1.29.4; check-i18n --strict-v2 passes.
+- Measured at 900 x 640, 720 x 480 and 1600 x 1080 (renders at 900 x 640, 1x and 4x) in en / fr / zh-Hans across all 43 gate states and with a knob keyboard-focused: every box outside the dials moves 0 px; the closest dot sits 1.4 px from the keyboard focus ring of its own knob (Decay, top dot).
+- Keyboard focus ring: offset 4 px, 1.4 px from the nearest dot.
+- Drag, double-click value entry, Alt-click, the wheel and the arrow keys on Decay, Polyphony and Output Gain give the same values as 1.29.4; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or while dragging.
+
 ## [1.29.4] - 2026-12-05
 
 The **Technique** dropdown in the folder load options now works without **Force**. Files whose names carry no technique token go to the technique you pick. Before this, they always went to the first technique (ord), so the dropdown seemed to do nothing unless Force was checked.
