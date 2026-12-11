@@ -381,8 +381,8 @@ function updateKnobVisual(id) {
   const scaled = st.getScaledValue();
   const knob = document.getElementById(`knob-${id}`);
   if (knob) {
-    const stem = knob.querySelector(".knob-stem");
-    if (stem) stem.style.transform = `translate(-50%, -100%) rotate(${normToDeg(norm)}deg)`;
+    // v1.4.5 fluted dial, A-lift: only .fluted-dial-pointer turns, it inherits --fd-rot.
+    knob.style.setProperty("--fd-rot", `${normToDeg(norm)}deg`);
     // ARIA: role="slider" needs value attributes or screen readers announce a
     // valueless slider. Range comes from the pushed C++ properties (skew-safe,
     // re-applied on propertiesChangedEvent) — never a hardcoded JS min/max.

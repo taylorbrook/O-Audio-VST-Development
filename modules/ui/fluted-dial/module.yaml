@@ -86,6 +86,8 @@ used_by:
     version: 1.6.3
   - plugin: O-simpleSampler
     version: 1.7.1
+  - plugin: O-simpleAdditive
+    version: 1.4.5
 
 changelog:
   - version: 1.2.0

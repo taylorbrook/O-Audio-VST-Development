@@ -51,6 +51,14 @@
   --knob-divider: #8B7355;
   --knob-core: #FFF8DC;
   --knob-border: #8B7355;
+  /* v1.4.5 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s because the old stem had no transition */
+  --fd-flute-a: var(--knob-seg-2);
+  --fd-flute-b: var(--knob-ring);
+  --fd-rim:     var(--knob-border);
+  --fd-cap-hi:  var(--knob-core);
+  --fd-cap:     var(--knob-seg-1);
+  --fd-ink:     var(--brown-text);
+  --fd-turn:    0s;
   /* Buttons */
   --btn-default: rgba(139, 168, 112, 0.3);
   --btn-active: rgba(107, 142, 35, 0.6);
@@ -473,62 +481,29 @@ body {
 
 .knob-cell { display: flex; flex-direction: column; align-items: center; width: 58px; }
 
-/* ── Seed cross-section knob ─────────────────────────────────────────────── */
+/* ── Fluted dial (v1.4.5) ─ modules/ui/fluted-dial, placement A-lift (261210-lci).
+   .knob stays the hit element and keeps every handler; its .fluted-dial child is
+   the body (drawn 46 / 42 px at the same centre), holds the cap and index and
+   carries the hover / press lift. The printed scale is the knob's last child and
+   never transforms; only .fluted-dial-pointer turns, via --fd-rot set in app.js
+   updateKnobVisual. */
 .knob {
   width: 56px;
   height: 56px;
   border-radius: 50%;
   position: relative;
-  border: 2px solid var(--knob-border);
   cursor: ns-resize;
-  background:
-    radial-gradient(circle, transparent 88%, var(--knob-ring) 88%, var(--knob-ring) 92%, var(--knob-divider) 92%, var(--knob-divider) 94%, transparent 94%),
-    conic-gradient(from 0deg,
-      var(--knob-seg-1) 0deg, var(--knob-seg-1) 18deg, var(--knob-divider) 18deg, var(--knob-divider) 19deg,
-      var(--knob-seg-2) 19deg, var(--knob-seg-2) 36deg, var(--knob-divider) 36deg, var(--knob-divider) 37deg,
-      var(--knob-seg-1) 37deg, var(--knob-seg-1) 54deg, var(--knob-divider) 54deg, var(--knob-divider) 55deg,
-      var(--knob-seg-2) 55deg, var(--knob-seg-2) 72deg, var(--knob-divider) 72deg, var(--knob-divider) 73deg,
-      var(--knob-seg-1) 73deg, var(--knob-seg-1) 90deg, var(--knob-divider) 90deg, var(--knob-divider) 91deg,
-      var(--knob-seg-2) 91deg, var(--knob-seg-2) 108deg, var(--knob-divider) 108deg, var(--knob-divider) 109deg,
-      var(--knob-seg-1) 109deg, var(--knob-seg-1) 126deg, var(--knob-divider) 126deg, var(--knob-divider) 127deg,
-      var(--knob-seg-2) 127deg, var(--knob-seg-2) 144deg, var(--knob-divider) 144deg, var(--knob-divider) 145deg,
-      var(--knob-seg-1) 145deg, var(--knob-seg-1) 162deg, var(--knob-divider) 162deg, var(--knob-divider) 163deg,
-      var(--knob-seg-2) 163deg, var(--knob-seg-2) 180deg, var(--knob-divider) 180deg, var(--knob-divider) 181deg,
-      var(--knob-seg-1) 181deg, var(--knob-seg-1) 198deg, var(--knob-divider) 198deg, var(--knob-divider) 199deg,
-      var(--knob-seg-2) 199deg, var(--knob-seg-2) 216deg, var(--knob-divider) 216deg, var(--knob-divider) 217deg,
-      var(--knob-seg-1) 217deg, var(--knob-seg-1) 234deg, var(--knob-divider) 234deg, var(--knob-divider) 235deg,
-      var(--knob-seg-2) 235deg, var(--knob-seg-2) 252deg, var(--knob-divider) 252deg, var(--knob-divider) 253deg,
-      var(--knob-seg-1) 253deg, var(--knob-seg-1) 270deg, var(--knob-divider) 270deg, var(--knob-divider) 271deg,
-      var(--knob-seg-2) 271deg, var(--knob-seg-2) 288deg, var(--knob-divider) 288deg, var(--knob-divider) 289deg,
-      var(--knob-seg-1) 289deg, var(--knob-seg-1) 306deg, var(--knob-divider) 306deg, var(--knob-divider) 307deg,
-      var(--knob-seg-2) 307deg, var(--knob-seg-2) 324deg, var(--knob-divider) 324deg, var(--knob-divider) 325deg,
-      var(--knob-seg-1) 325deg, var(--knob-seg-1) 342deg, var(--knob-divider) 342deg, var(--knob-divider) 343deg,
-      var(--knob-seg-2) 343deg, var(--knob-seg-2) 360deg),
-    radial-gradient(circle, var(--knob-core) 0%, var(--knob-core) 20%, transparent 20%);
-  box-shadow:
-    inset 1px 1px 3px rgba(0, 0, 0, 0.3),
-    inset -1px -1px 2px rgba(255, 248, 220, 0.5),
-    2px 2px 6px var(--shadow-medium);
+}
+.knob > .fluted-dial {
+  position: absolute;
+  inset: 5px;
   transition: transform 0.1s ease;
 }
-.knob:hover { transform: scale(1.05); }
-.knob:active { transform: scale(0.98); }
+.knob:hover > .fluted-dial { transform: scale(1.05); }
+.knob:active > .fluted-dial { transform: scale(0.98); }
 .knob.knob-sm { width: 48px; height: 48px; }
+.knob.knob-sm > .fluted-dial { inset: 3px; }
 .knob-cell:has(.knob-sm) { width: 56px; }
-
-.knob-stem {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 3px;
-  height: 46%;
-  background: var(--green-darkest);
-  border-radius: 2px;
-  transform-origin: 50% 100%;
-  transform: translate(-50%, -100%) rotate(0deg);
-  pointer-events: none;
-  box-shadow: 0 0 1px rgba(255, 248, 220, 0.6);
-}
 
 /* v1.1.0 — min-height reserves TWO lines in BOTH languages.
    "LFO Rate" (48.9px) and "LFO Depth" (56.3px) fit the 58px cell on one line;
