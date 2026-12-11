@@ -25,7 +25,7 @@
       "quick_id": "261211-0wi",
       "client_id": null,
       "description": "Fluted-dial rollout C1: convert the conic no-stem knobs of O-Bass, O-Bitrot, O-Emulator, O-Tremolo, O-Orbit and O-SpectralShaper to modules/ui/fluted-dial 1.2.0; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; never touch plugins/O-Orbit/libs/SAF; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
-      "status": "pending",
+      "status": "complete",
       "depends_on": [],
       "planned_files": [],
       "directory": ".planning/quick/261211-0wi-fluted-dial-rollout-c1-conic-knobs",
@@ -34,7 +34,7 @@
       "dispatched_branch": null,
       "dispatched_base": null,
       "wave": 0,
-      "commit": null,
+      "commit": "f0f0dd66",
       "failure_reason": null
     },
     {
