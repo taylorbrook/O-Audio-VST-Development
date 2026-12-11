@@ -279,13 +279,13 @@ const READ_TIP = `() => {
     // ONE inline module — the ten knobs, the tab bar, the push channels and the
     // i18n block would all go together. Two independent witnesses, both of
     // which are empty in the authored HTML and are written only by the module:
-    // the knob SVGs (createKnobSVG) and the voice-dot row (renderVoiceDots).
+    // the fluted dials (createKnobSVG) and the voice-dot row (renderVoiceDots).
     const alive = await page.evaluate(() => ({
-        svgs: document.querySelectorAll('.knob-wrapper > svg.knob-svg').length,
+        svgs: document.querySelectorAll('.knob-wrapper > .fluted-dial').length,
         dots: (document.getElementById('voice-dots') || { childElementCount: 0 }).childElementCount,
     }));
     check(alive.svgs === 10,
-        `the inline module ran — createKnobSVG built ${alive.svgs} knob SVGs into markup that `
+        `the inline module ran — createKnobSVG built ${alive.svgs} fluted dials into markup that `
         + `authors none (expected 10)`);
     check(alive.dots > 0,
         `the inline module ran — renderVoiceDots filled #voice-dots with ${alive.dots} dot(s) `

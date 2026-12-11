@@ -56,7 +56,7 @@ Ouaricon Plugins:
 | O-Reed | 📦 Installed | 1.7.3 | Synth (Physical Modeling Reed Wind) | 2026-11-25 |
 | O-Wind | 📦 Installed | 1.22.3 | Synth (Physical Model Flute) | 2026-11-25 |
 | O-Contrabass | 📦 Installed | 1.12.5 | Synth (Physical Model Bowed Bass) | 2026-11-26 |
-| O-Bassoon | 📦 Installed | 1.6.2 | Synth (Physical Model Bassoon) | 2026-11-26 |
+| O-Bassoon | 📦 Installed | 1.6.3 | Synth (Physical Model Bassoon) | 2026-12-11 |
 | O-MicrotonalSampler | 📦 Installed | 1.29.4 | Synth (Microtonal Sampler) | 2026-12-05 |
 | O-simpleFM | 📦 Installed | 1.6.3 | Synth (Pedagogical 2-Op FM) | 2026-12-11 |
 | O-simpleAdditive | 📦 Installed | 1.4.5 | Synth (Pedagogical Additive + Wavetable) | 2026-12-11 |

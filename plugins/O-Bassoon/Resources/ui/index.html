@@ -26,6 +26,7 @@
     <!-- v1.6.0: the bundled EB Garamond face (modules/ui/eb-garamond), linked
          before every other stylesheet. -->
     <link rel="stylesheet" href="/css/eb-garamond.css">
+    <link rel="stylesheet" href="/css/fluted-dial.css">
     <link rel="stylesheet" href="/css/tuning-panel.css">
     <style>
         /* ====================================================================
@@ -73,6 +74,11 @@
             --knob-size: 60px;
             --knob-track: #D4C4AD;
             --knob-fill: #6B8E4E;
+
+            /* v1.6.3 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: the arc indicator was written directly; rim in --brown-border, index and dots in --brown-text, cap and flutes keep the module wheat */
+            --fd-rim:     var(--brown-border);
+            --fd-ink:     var(--brown-text);
+            --fd-turn:    0s;
         }
 
         * {
@@ -348,43 +354,14 @@
             height: var(--knob-size);
             position: relative;
             cursor: grab;
-            transition: transform 0.12s;
         }
-        .knob-wrapper:hover { transform: scale(1.04); }
         .knob-wrapper:active { cursor: grabbing; }
-
-        .knob-svg {
-            width: 100%;
-            height: 100%;
-        }
-
-        .knob-track {
-            fill: none;
-            stroke: var(--knob-track);
-            stroke-width: 4;
-            stroke-linecap: round;
-        }
-
-        .knob-fill {
-            fill: none;
-            stroke: var(--knob-fill);
-            stroke-width: 4;
-            stroke-linecap: round;
-            transition: stroke-dashoffset 0.05s;
-        }
-
-        .knob-center {
-            fill: var(--bg-paper);
-            stroke: var(--bg-paper-darker);
-            stroke-width: 1;
-        }
-
-        .knob-indicator {
-            fill: none;
-            stroke: var(--brown-text);
-            stroke-width: 2;
-            stroke-linecap: round;
-        }
+        /* v1.6.3 fluted dial (modules/ui/fluted-dial), placement B: drawn 60 px at the same centre inside the unchanged
+           60 px .knob-wrapper; createKnobSVG builds it and clones the class scale; only .fluted-dial-pointer turns,
+           via --fd-rot set in updateKnobVisual. The 1.04 hover lift scales the body (cap and index with it) only;
+           the printed scale, the wrapper's last child, never moves. */
+        .knob-wrapper > .fluted-dial { position: absolute; inset: 0; transition: transform 0.12s; }
+        .knob-wrapper:hover > .fluted-dial { transform: scale(1.04); }
 
         .knob-label {
             font-size: 9.5px;
@@ -1256,6 +1233,10 @@
          ================================================================ -->
     <div id="tooltip" class="tooltip" role="tooltip" aria-hidden="true"></div>
 
+    <!-- v1.6.3: printed dot scales of the fluted dials (modules/ui/fluted-dial), one per size class;
+         createKnobSVG clones one as each knob's last child. -->
+    <template id="fd-scale-60"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg></template>
+
     <!-- ================================================================
          Scripts
          ================================================================ -->
@@ -1291,88 +1272,33 @@
         };
 
         // ====================================================================
-        // SVG Arc Knob Rendering (lifted from O-Wind precedent)
+        // Fluted dial (modules/ui/fluted-dial): createKnobSVG builds it,
+        // updateKnobVisual turns its index via --fd-rot
         // ====================================================================
-        const ARC_START = 135;
-        const ARC_END = 405;
-        const ARC_RANGE = ARC_END - ARC_START;
-
-        function polarToCartesian(cx, cy, r, angleDeg) {
-            const rad = (angleDeg - 90) * Math.PI / 180;
-            return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-        }
-
-        function describeArc(cx, cy, r, startAngle, endAngle) {
-            const start = polarToCartesian(cx, cy, r, endAngle);
-            const end = polarToCartesian(cx, cy, r, startAngle);
-            const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
-            return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`;
-        }
-
         function createKnobSVG(container) {
-            const size = 60;
-            const cx = size / 2;
-            const cy = size / 2;
-            const r = 24;
-            const innerR = 15;
-
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-            svg.classList.add('knob-svg');
-
-            const track = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            track.setAttribute('d', describeArc(cx, cy, r, ARC_START, ARC_END));
-            track.classList.add('knob-track');
-            svg.appendChild(track);
-
-            const fill = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            fill.setAttribute('d', describeArc(cx, cy, r, ARC_START, ARC_START));
-            fill.classList.add('knob-fill');
-            fill.dataset.role = 'fill';
-            svg.appendChild(fill);
-
-            const center = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-            center.setAttribute('cx', cx);
-            center.setAttribute('cy', cy);
-            center.setAttribute('r', innerR);
-            center.classList.add('knob-center');
-            svg.appendChild(center);
-
-            const indicator = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-            indicator.classList.add('knob-indicator');
-            indicator.dataset.role = 'indicator';
-            svg.appendChild(indicator);
-
-            container.appendChild(svg);
-            return svg;
+            // v1.6.3: the body (cap + pointer > index), then the class's printed scale cloned
+            // from its <template> as the wrapper's last child (placement B). No innerHTML.
+            const body = document.createElement('div');
+            body.className = 'fluted-dial';
+            const cap = document.createElement('div');
+            cap.className = 'fluted-dial-cap';
+            const pointer = document.createElement('div');
+            pointer.className = 'fluted-dial-pointer';
+            const index = document.createElement('div');
+            index.className = 'fluted-dial-index';
+            pointer.appendChild(index);
+            body.appendChild(cap);
+            body.appendChild(pointer);
+            container.appendChild(body);
+            container.appendChild(document.getElementById('fd-scale-60').content.firstElementChild.cloneNode(true));
+            return body;
         }
 
         function updateKnobVisual(control, normValue) {
-            const svg = control.querySelector('.knob-svg');
-            if (!svg) return;
-
-            const size = 60;
-            const cx = size / 2;
-            const cy = size / 2;
-            const r = 24;
-            const innerR = 15;
-
-            const angle = ARC_START + normValue * ARC_RANGE;
-
-            const fill = svg.querySelector('[data-role="fill"]');
-            if (normValue < 0.005) {
-                fill.setAttribute('d', describeArc(cx, cy, r, ARC_START, ARC_START));
-            } else {
-                fill.setAttribute('d', describeArc(cx, cy, r, ARC_START, angle));
-            }
-
-            const indicator = svg.querySelector('[data-role="indicator"]');
-            const indicatorStart = polarToCartesian(cx, cy, innerR - 2, angle);
-            const indicatorEnd = polarToCartesian(cx, cy, r - 2, angle);
-            indicator.setAttribute('x1', indicatorStart.x);
-            indicator.setAttribute('y1', indicatorStart.y);
-            indicator.setAttribute('x2', indicatorEnd.x);
-            indicator.setAttribute('y2', indicatorEnd.y);
+            const wrapper = control.querySelector('.knob-wrapper');
+            if (!wrapper) return;
+            // v1.6.3: only .fluted-dial-pointer turns; it inherits --fd-rot (-135..+135, the printed scale)
+            wrapper.style.setProperty('--fd-rot', (-135 + normValue * 270) + 'deg');
         }
 
         function formatValue(paramName, rawValue) {

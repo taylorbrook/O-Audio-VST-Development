@@ -630,6 +630,13 @@ OBassoonAudioProcessorEditor::getResource (const juce::String& url)
             makeVector (BinaryData::EBGaramondBold_woff2, BinaryData::EBGaramondBold_woff2Size),
             juce::String ("font/woff2") };
 
+    // v1.6.3: shared fluted dial stylesheet (modules/ui/fluted-dial)
+    // juce_add_binary_data drops the hyphen: fluteddial_css
+    if (url == "/css/fluted-dial.css")
+        return juce::WebBrowserComponent::Resource {
+            makeVector (BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize),
+            juce::String ("text/css; charset=utf-8") };
+
     // Botanical fern overlay
     if (url == "/img/fern.png")
         return juce::WebBrowserComponent::Resource {

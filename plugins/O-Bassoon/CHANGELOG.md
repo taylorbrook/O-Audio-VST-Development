@@ -5,6 +5,23 @@ All notable changes to O-Bassoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.3] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 10 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the arc knob (track, green value arc, centre disc and indicator line).
+- The dials draw at their full 60 px click areas; the printed scales clear the section labels above them.
+- The index now sweeps the printed scale from 7:30 to 4:30, -135 to +135 degrees, so the gap is at the bottom (the old arc's gap was at 3 o'clock). Values and drag behaviour are unchanged.
+- Hovering lifts the body, cap and index only (1.04); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 172 PASS and ui_tip_render_check (293 PASS, ALL CHECKS PASSED; its module-ran witness now counts the fluted dials), both unchanged from 1.6.2; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 600), 1x and 4x, in en / fr / zh-Hans, at rest and in all 3 gate states: every box outside the dials moves 0 px; the closest dot sits 1.8 px from the section label above its row (top dot).
+- Drag and double-click reset on Vibrato Rate and Output give the same values as 1.6.2; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.6.2] - 2026-11-26
 
 Real-time safety: voice stealing no longer allocates on the audio thread. No sound, parameter, preset or state change.
