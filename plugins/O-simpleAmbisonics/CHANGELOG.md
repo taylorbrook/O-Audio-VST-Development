@@ -3,6 +3,24 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.0.3] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 8 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim, cap and scale stay still; only the index turns. Replaces the segmented seed knob and its stem.
+- Yaw keeps its 92 px hero size and gets an 11-dot scale. Orbit Rate keeps its full 44 px.
+- Azimuth, Elevation, Distance, Pitch, Roll and Output draw at 48 px at the same centres inside their unchanged 54 px click areas, so neighbouring scales in the Source row clear each other and Distance's scale clears the Source title rule above it.
+- The five bipolar dials (Azimuth, Elevation, Yaw, Pitch, Roll) keep their brown centre-detent triangle; their scales leave out the centre dot the triangle stands for.
+- Hovering or pressing a dial lifts its body, cap and index only (1.05 / 0.98, Yaw 1.03); the printed scale never moves. Captions, readouts, the lines under the dials and the click areas do not move.
+
+### Testing
+
+- check-ui-labels 1263 PASS lines (unchanged from 1.0.2); check-i18n --strict-v2 passes; dial-scale selftest passes; frame-probe 14 / 14, header-fit-probe, lesson-row-budget and tooltip-clamp-probe all pass.
+- Renders at the shipping frame (1180 x 780), 1x and 4x, in en / fr / zh-Hans, at rest and in the 29 gate states: every box outside the dials moves 0 px; the closest dot sits 1.5 px from the Source title rule (Distance's top dot); Yaw's scale clears by 8.2 px, Orbit Rate's by 3.5 px.
+- Drag, host value changes (index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1), value entry, double-click, Alt-click and the wheel on Yaw, Distance, Azimuth and Orbit Rate give the same values as 1.0.2; on hover and press no dot moves (0 px).
+
 ## [1.0.2] — 2026-10-19
 
 ### Changed

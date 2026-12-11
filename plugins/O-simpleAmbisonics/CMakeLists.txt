@@ -21,7 +21,7 @@ juce_add_plugin(O-simpleAmbisonics
     PLUGIN_CODE OSAm
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-simpleAmbisonics${OUARICON_DEV_SUFFIX}"
-    VERSION "1.0.2"
+    VERSION "1.0.3"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
@@ -87,6 +87,8 @@ juce_add_binary_data(O-simpleAmbisonics_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.0.3 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 # Include paths

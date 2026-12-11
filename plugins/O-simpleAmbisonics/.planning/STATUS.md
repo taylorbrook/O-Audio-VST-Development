@@ -1,5 +1,5 @@
 ---
-version: 1.0.2
+version: 1.0.3
 plugin: O-simpleAmbisonics
 stage: 4
 stage_name: polish
@@ -8,7 +8,7 @@ stage_phase_name: single-cycle
 stage_phase_total: 1
 artifact_suffix: ""
 status: stage_4_complete_verified
-last_updated: 2026-10-14
+last_updated: 2026-12-11
 s4_part2_scratch: /private/tmp/claude-501/-Users-taylorbrook-Dev-VST-development/2e5ea2d3-8b5a-4db6-b780-fc83cfba3220/scratchpad
 s4_ci_run: 38675387588
 s4_part1_scratch: /private/tmp/claude-501/-Users-taylorbrook-Dev-VST-development/5706f535-bac7-4a9d-8a61-0650a8587fe4/scratchpad
