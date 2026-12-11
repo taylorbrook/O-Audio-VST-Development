@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "batch_id": "261211-0wg",
+  "created_at": "2026-12-11T07:38:57.916Z",
+  "options": {},
+  "base_revision": "50070723090255238e501d2594d0cdfa66ca51e0",
+  "items": [
+    {
+      "quick_id": "261211-0wh",
+      "client_id": null,
+      "description": "Fluted-dial rollout B1: convert the vine knobs (SVG .knob-vine value arcs, removed) of O-Chorus, O-Detune, O-DigiDelay, O-Freeze, O-Prism and O-Strata to modules/ui/fluted-dial 1.2.0 using the O-Comp 1.11.5 recipe (commit 70d41f78); smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "complete",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261211-0wh-fluted-dial-rollout-b1-vine-knobs",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": "dc853c6c",
+      "failure_reason": null
+    },
+    {
+      "quick_id": "261211-0wi",
+      "client_id": null,
+      "description": "Fluted-dial rollout C1: convert the conic no-stem knobs of O-Bass, O-Bitrot, O-Emulator, O-Tremolo, O-Orbit and O-SpectralShaper to modules/ui/fluted-dial 1.2.0; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; never touch plugins/O-Orbit/libs/SAF; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "pending",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261211-0wi-fluted-dial-rollout-c1-conic-knobs",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": null,
+      "failure_reason": null
+    },
+    {
+      "quick_id": "261211-0wj",
+      "client_id": null,
+      "description": "Fluted-dial rollout D1: convert the knobs (svg track/fill value arcs removed, plain .knob styles replaced) of O-Bassoon, O-Bowed, O-Contrabass, O-Reed and O-Wind to modules/ui/fluted-dial 1.2.0; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "pending",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261211-0wj-fluted-dial-rollout-d1-arc-knobs",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": null,
+      "failure_reason": null
+    }
+  ]
+}
