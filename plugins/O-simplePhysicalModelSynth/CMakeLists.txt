@@ -19,7 +19,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # against JucePlugin_VersionString). Introduced in v1.2.0: through v1.1.0 the
 # harness carried the literal "1.0.0" while the plugin shipped 1.1.0, so every
 # harness run stamped the real preset directory with a version two releases stale.
-set(OSIMPLEPHYSICALMODELSYNTH_VERSION "1.5.1")
+set(OSIMPLEPHYSICALMODELSYNTH_VERSION "1.5.2")
 
 juce_add_plugin(O-simplePhysicalModelSynth
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
@@ -100,6 +100,8 @@ juce_add_binary_data(O-simplePhysicalModelSynth_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.5.2 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 # Required JUCE modules. juce_dsp is linked NOW even though the DSP (DelayLine<Thiran>,
