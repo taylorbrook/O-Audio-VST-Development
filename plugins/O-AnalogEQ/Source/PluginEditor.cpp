@@ -538,6 +538,13 @@ OuariconAnalogEQAudioProcessorEditor::getResource(const juce::String& url)
         };
     }
 
+    if (url == "/css/fluted-dial.css") {
+        return juce::WebBrowserComponent::Resource {
+            makeVector(BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize),
+            juce::String("text/css; charset=utf-8")
+        };
+    }
+
     // 404 - Resource not found
     juce::Logger::writeToLog("Resource not found: " + url);
     return std::nullopt;

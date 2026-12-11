@@ -7,7 +7,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # .factory-version sentinel compares against JucePlugin_VersionString, so a
 # harness left on a stale literal would restamp the real factory-preset
 # directory with the wrong version.
-set(OAEQ_VERSION 1.5.8)
+set(OAEQ_VERSION 1.5.9)
 
 # Plugin formats: VST3, AU, Standalone
 juce_add_plugin(OuariconAnalogEQ
@@ -72,6 +72,8 @@ juce_add_binary_data(OuariconAnalogEQ_UIResources
         Source/ui/public/images/paper1.jpg
         Source/ui/public/images/flower_ferdinandibauer00baue_0021.png
         Source/ui/public/modules/preset-manager.js
+        # Shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(OuariconAnalogEQ

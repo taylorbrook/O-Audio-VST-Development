@@ -1,5 +1,5 @@
 ---
-version: 1.5.8
+version: 1.5.9
 ---
 ## Continuation Context (migrated from .continue-here.md)
 

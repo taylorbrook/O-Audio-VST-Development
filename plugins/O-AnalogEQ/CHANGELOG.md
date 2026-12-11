@@ -1,5 +1,35 @@
 # O-AnalogEQ Changelog
 
+## [1.5.9] - 2026-12-10
+
+**Dials now drawn by the shared fluted-dial module 1.1.0. No visible change.**
+
+### Changed
+
+- **The four dual dials load the shared dial.** The frequency ring is the
+  module's fluted rim with its new ring marker, the gain cap is the module's
+  cap dial with its ink index, and the frequency dots take the module's scale
+  ink. The colours, sizes and the 50 ms turn are 1.5.8's, set as module
+  tokens. Later fixes to the suite's dial now reach this plugin.
+- Renders are identical to 1.5.8. No parameter, DSP, state or interaction
+  change: drag, double-click value entry and Alt/Option-click reset behave
+  as before.
+
+### Testing
+
+- check-ui-labels 171 PASS and `tests/ui_tip_render_check.js` 429 PASS, the
+  same as 1.5.8; check-i18n --strict-v2 passes; dial-scale --selftest 4/4.
+- Page rendered at 920 x 220, 1x and 4x, in en, fr and zh-Hans, in 4 states
+  (default, settings popover, preset dropdown, hover help off), plus a 4x
+  crop of a hovered dial: 25 of 25 renders pixel-identical to 1.5.8. Every
+  element box outside the dials, and every ring and cap box, moved 0 px.
+- Closest dot to anything painted: 1.56 px (a frequency dot and its own
+  numeral), unchanged.
+- Interaction matches 1.5.8: an outer drag turns only the ring marker and an
+  inner drag only the cap index; the ring and cap bodies never transform; a
+  host value of 0.25 puts the moved marker at -67.5 deg; double-click entry
+  and Alt-click reset as before.
+
 ## [1.5.8] - 2026-12-09
 
 **New look for the VU meter and the four dials.** Looks only: no parameter,

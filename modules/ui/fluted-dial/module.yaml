@@ -76,6 +76,8 @@ used_by:
     version: 1.7.5
   - plugin: O-Comp
     version: 1.11.5
+  - plugin: O-AnalogEQ
+    version: 1.5.9
 
 changelog:
   - version: 1.1.0

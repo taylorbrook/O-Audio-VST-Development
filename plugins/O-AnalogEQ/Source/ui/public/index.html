@@ -24,6 +24,7 @@
   <meta name="viewport" content="width=920, height=220" />
   <title>Ouaricon Analog Equalizer</title>
 
+  <link rel="stylesheet" href="css/fluted-dial.css" />
   <style>
     /* ====================================================================
        CRITICAL CSS CONSTRAINTS
@@ -194,13 +195,31 @@
       display: flex;
       align-items: center;
       justify-content: center;
+
+      /* fluted-dial tokens that differ from the module fallbacks. 1.5.8's
+         literals live here because this page has no palette tokens. */
+      --fd-flute-b: #A9B182;
+      --fd-rim: #6B8E4E;
+      --fd-marker: #3C5C1A;
+      --fd-scale-ink: #5C4033;
+      --fd-cap-inset: 12px;
+      --fd-index-top: 3px;
+      --fd-index-h: 11px;
+      --fd-index-w: 2.5px;
+      --fd-turn: 50ms;
+      --fd-ease: ease;
     }
 
-    /* Frequency notches ring (outside the knob) */
-    .freq-notches {
+    /* Frequency face: dots (module scale ink) and numerals, outside the knob.
+       Keeps its flex-centred static position: the module's centring is
+       cancelled (placement A-sibling). */
+    .dual-knob-wrapper > svg.freq-notches {
       position: absolute;
+      left: auto;
+      top: auto;
       width: 85px;
       height: 85px;
+      transform: none;
       pointer-events: none;
       overflow: visible;
     }
@@ -213,82 +232,27 @@
       touch-action: none;
     }
 
-    /* v1.5.8: fluted dual knob (port of O-AnalogSaturation 2.0.1). The bodies
-       and their lighting no longer rotate: updateKnobRotation() sets --knob-rot
-       on .knob-outer / .knob-inner, and only the two marker layers inherit it
-       and turn (.knob-outer-indicator on the ring, .knob-pointer on the cap). */
+    /* v1.5.9: the dual knob is drawn by the shared fluted-dial module 1.1.0
+       (concentric dual dial). The ring and the cap never turn:
+       updateKnobRotation() sets --fd-rot on the ring and on the cap, and only
+       their two .fluted-dial-pointer layers inherit it and turn (the ring
+       marker on the ring, the ink index on the cap). The sage flute (#A9B182,
+       the ring's green #6B8E4E at its old 0.5 alpha over #E8D5B7) keeps the
+       frequency ring green next to the wheat gain cap. */
 
-    /* Outer ring - frequency control: sage-fluted rim. #A9B182 is the ring's
-       green #6B8E4E at its old 0.5 alpha over #E8D5B7, so the frequency ring
-       stays green next to the wheat gain cap. */
+    /* Outer ring - frequency control (.fluted-dial draws the rim) */
     .knob-outer {
       position: absolute;
       width: 65px;
       height: 65px;
-      border-radius: 50%;
-      background: repeating-conic-gradient(#E8D5B7 0deg 7.5deg, #A9B182 7.5deg 15deg);
-      border: 1.5px solid #6B8E4E;
-      box-shadow:
-        0 3px 5px rgba(0, 0, 0, 0.35),
-        inset 0 0 2px rgba(0, 0, 0, 0.3);
       pointer-events: none;
     }
 
-    /* Outer ring rotating layer; its ::before is the green frequency marker,
-       crossing the flute band between the cap edge and the border. */
-    .knob-outer-indicator {
-      position: absolute;
-      inset: 0;
-      transform: rotate(var(--knob-rot, 0deg));
-      transition: transform 50ms;
-      pointer-events: none;
-    }
-    .knob-outer-indicator::before {
-      content: "";
-      position: absolute;
-      top: 1.5px;
-      left: 50%;
-      width: 3px;
-      margin-left: -1.5px;
-      height: 8px;
-      background: #3C5C1A;
-      border-radius: 1.5px;
-    }
-
-    /* Inner dial - gain control: smooth wheat cap (O-AnalogSaturation cap) */
-    .knob-inner {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      width: 41px;
-      height: 41px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 38% 32%, #FBEBCB, #F5DEB3 45%, #D8C5A7 100%);
-      border: 1px solid rgba(139, 115, 85, 0.7);
-      box-shadow:
-        0 1px 2px rgba(0, 0, 0, 0.3),
-        inset 0 1px 1px rgba(255, 255, 255, 0.5);
-      pointer-events: none;
-    }
-
-    /* Cap rotating layer; its ::before is the ink index line */
-    .knob-pointer {
-      position: absolute;
-      inset: 0;
-      transform: rotate(var(--knob-rot, 0deg));
-      transition: transform 50ms;
-      pointer-events: none;
-    }
-    .knob-pointer::before {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 50%;
-      width: 2.5px;
+    /* Inner dial - gain control: .fluted-dial-cap, inset 12px. 1.5.8 centred
+       the index line with a negative margin; this keeps its pixels. */
+    .knob-inner .fluted-dial-index {
+      transform: none;
       margin-left: -1.25px;
-      height: 11px;
-      background: #3C2F2F;
-      border-radius: 1.25px;
     }
 
     /* Toggle switches */
@@ -970,8 +934,8 @@
       <div class="band-label" id="lf_on" style="top: 52px; left: 90px; width: 85px;"
            data-i18n="label.band.lf" data-label="LF SHELF">LF SHELF</div>
       <div class="dual-knob-wrapper" style="top: 75px; left: 90px;">
-        <svg class="freq-notches" viewBox="0 0 85 85">
-          <g class="knob-dots" fill="#5C4033"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
+        <svg class="freq-notches fluted-dial-scale" viewBox="0 0 85 85">
+          <g class="knob-dots"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
           <text x="12.8" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">30</text>
           <text x="1" y="35.9" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">124</text>
           <text x="23.4" y="5.1" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">218</text>
@@ -980,11 +944,11 @@
           <text x="72.2" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="start">500</text>
         </svg>
         <div class="dual-knob-container" data-param-outer="lf_freq" data-param-inner="lf_gain">
-          <div class="knob-outer" id="lf_freq_knob">
-            <div class="knob-outer-indicator"></div>
+          <div class="knob-outer fluted-dial" id="lf_freq_knob">
+            <div class="fluted-dial-pointer"><div class="fluted-dial-marker"></div></div>
           </div>
-          <div class="knob-inner" id="lf_gain_knob">
-            <div class="knob-pointer"></div>
+          <div class="knob-inner fluted-dial-cap" id="lf_gain_knob">
+            <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
           </div>
           <div class="value-tooltip" id="lf_tooltip"><span class="vt-freq">100 Hz</span> / <span class="vt-gain">0 dB</span></div>
         </div>
@@ -994,8 +958,8 @@
       <div class="band-label" id="lmf_on" style="top: 52px; left: 225px; width: 85px;"
            data-i18n="label.band.lmf" data-label="LMF">LMF</div>
       <div class="dual-knob-wrapper" style="top: 75px; left: 225px;">
-        <svg class="freq-notches" viewBox="0 0 85 85">
-          <g class="knob-dots" fill="#5C4033"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
+        <svg class="freq-notches fluted-dial-scale" viewBox="0 0 85 85">
+          <g class="knob-dots"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
           <text x="12.8" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">100</text>
           <text x="1" y="35.9" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">480</text>
           <text x="23.4" y="5.1" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">860</text>
@@ -1004,11 +968,11 @@
           <text x="72.2" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="start">2k</text>
         </svg>
         <div class="dual-knob-container" data-param-outer="lmf_freq" data-param-inner="lmf_gain">
-          <div class="knob-outer" id="lmf_freq_knob">
-            <div class="knob-outer-indicator"></div>
+          <div class="knob-outer fluted-dial" id="lmf_freq_knob">
+            <div class="fluted-dial-pointer"><div class="fluted-dial-marker"></div></div>
           </div>
-          <div class="knob-inner" id="lmf_gain_knob">
-            <div class="knob-pointer"></div>
+          <div class="knob-inner fluted-dial-cap" id="lmf_gain_knob">
+            <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
           </div>
           <div class="value-tooltip" id="lmf_tooltip"><span class="vt-freq">500 Hz</span> / <span class="vt-gain">0 dB</span></div>
         </div>
@@ -1023,8 +987,8 @@
       <div class="band-label" id="hmf_on" style="top: 52px; left: 360px; width: 85px;"
            data-i18n="label.band.hmf" data-label="HMF">HMF</div>
       <div class="dual-knob-wrapper" style="top: 75px; left: 360px;">
-        <svg class="freq-notches" viewBox="0 0 85 85">
-          <g class="knob-dots" fill="#5C4033"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
+        <svg class="freq-notches fluted-dial-scale" viewBox="0 0 85 85">
+          <g class="knob-dots"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
           <text x="12.8" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">500</text>
           <text x="1" y="35.9" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">2k</text>
           <text x="23.4" y="5.1" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">3.5k</text>
@@ -1033,11 +997,11 @@
           <text x="72.2" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="start">8k</text>
         </svg>
         <div class="dual-knob-container" data-param-outer="hmf_freq" data-param-inner="hmf_gain">
-          <div class="knob-outer" id="hmf_freq_knob">
-            <div class="knob-outer-indicator"></div>
+          <div class="knob-outer fluted-dial" id="hmf_freq_knob">
+            <div class="fluted-dial-pointer"><div class="fluted-dial-marker"></div></div>
           </div>
-          <div class="knob-inner" id="hmf_gain_knob">
-            <div class="knob-pointer"></div>
+          <div class="knob-inner fluted-dial-cap" id="hmf_gain_knob">
+            <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
           </div>
           <div class="value-tooltip" id="hmf_tooltip"><span class="vt-freq">2000 Hz</span> / <span class="vt-gain">0 dB</span></div>
         </div>
@@ -1052,8 +1016,8 @@
       <div class="band-label" id="hf_on" style="top: 52px; left: 495px; width: 85px;"
            data-i18n="label.band.hf" data-label="HF SHELF">HF SHELF</div>
       <div class="dual-knob-wrapper" style="top: 75px; left: 495px;">
-        <svg class="freq-notches" viewBox="0 0 85 85">
-          <g class="knob-dots" fill="#5C4033"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
+        <svg class="freq-notches fluted-dial-scale" viewBox="0 0 85 85">
+          <g class="knob-dots"><circle cx="17.04" cy="67.96" r="2"/><circle cx="8.26" cy="53.62" r="1.2"/><circle cx="6.94" cy="36.87" r="1.2"/><circle cx="13.38" cy="21.34" r="1.2"/><circle cx="26.16" cy="10.42" r="1.2"/><circle cx="42.5" cy="6.5" r="2"/><circle cx="58.84" cy="10.42" r="1.2"/><circle cx="71.62" cy="21.34" r="1.2"/><circle cx="78.06" cy="36.87" r="1.2"/><circle cx="76.74" cy="53.62" r="1.2"/><circle cx="67.96" cy="67.96" r="2"/></g>
           <text x="12.8" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">2k</text>
           <text x="1" y="35.9" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">5.6k</text>
           <text x="23.4" y="5.1" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="end">9.2k</text>
@@ -1062,11 +1026,11 @@
           <text x="72.2" y="72.2" dy="0.35em" font-size="8" fill="#5C4033" font-family="Garamond, 'Times New Roman', serif" text-anchor="start">20k</text>
         </svg>
         <div class="dual-knob-container" data-param-outer="hf_freq" data-param-inner="hf_gain">
-          <div class="knob-outer" id="hf_freq_knob">
-            <div class="knob-outer-indicator"></div>
+          <div class="knob-outer fluted-dial" id="hf_freq_knob">
+            <div class="fluted-dial-pointer"><div class="fluted-dial-marker"></div></div>
           </div>
-          <div class="knob-inner" id="hf_gain_knob">
-            <div class="knob-pointer"></div>
+          <div class="knob-inner fluted-dial-cap" id="hf_gain_knob">
+            <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
           </div>
           <div class="value-tooltip" id="hf_tooltip"><span class="vt-freq">8000 Hz</span> / <span class="vt-gain">0 dB</span></div>
         </div>
@@ -1347,11 +1311,11 @@
     for (const [name, r] of Object.entries(paramRanges))
       r.format.parse = (r.unit === 'Hz') ? parseFreq : parseDirect;   // "1.2k" = 1200 Hz; dB direct
 
-    // v1.5.8: the knob body stays put; --knob-rot is inherited only by the
-    // marker layer inside it (.knob-outer-indicator / .knob-pointer).
+    // v1.5.9: the ring and the cap stay put; --fd-rot is inherited only by
+    // the .fluted-dial-pointer layer inside each (fluted-dial module 1.1.0).
     function updateKnobRotation(element, normalizedValue) {
       const degrees = -135 + (normalizedValue * 270);
-      element.style.setProperty('--knob-rot', degrees + 'deg');
+      element.style.setProperty('--fd-rot', degrees + 'deg');
     }
 
     // ========================================================================
