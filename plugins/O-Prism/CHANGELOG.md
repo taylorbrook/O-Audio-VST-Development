@@ -1,5 +1,22 @@
 # O-Prism Changelog
 
+## [1.31.1] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 67 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the vine value arcs.
+- Each dial draws at the same centre inside its unchanged click area, sized so its printed scale clears the captions, section headers and neighbouring dials: 42 px in the 52 px standard areas; 54 px in the 64 px areas of the oscillator Position / Level and filter Cutoff dials; on the Effects tab 52 px in the 60 px areas and the four Mix dials at their full 72 px; A4 Ref at its full 64 px; the two footer dials 28 px in 44 px. O-Strata uses the same sizes, so the two pages stay identical.
+- The Master and Osc Mix dials sit on the dark footer strip: their dots print in the strip's caption colour; the index stays ink on the light cap.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 1054 PASS (unchanged from 1.31.0); ui_tip_render_check 2851 passed (unchanged); check-i18n --strict-v2 passes.
+- Renders at the shipping frame (1200 x 800), 1x and 4x, in en / fr / zh-Hans, at rest and in all 24 gate states: every box outside the dials moves 0 px; the closest dot sits 1.3 px from the Osc A section header (Osc A Position, top dot).
+- Drag, double-click value entry, Alt-click, the wheel and the arrow keys on Osc A Pan, Osc A Position, Reverb Mix, Master and A4 Ref give the same values as 1.31.0; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.31.0] — 2026-12-05
 
 User wavetables now travel with the session. Older sessions load as before.

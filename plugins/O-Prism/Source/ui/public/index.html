@@ -24,6 +24,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- v1.30.0 (R5): bundled EB Garamond faces, loaded before the inline sheet. -->
 <link rel="stylesheet" href="css/eb-garamond.css">
+<link rel="stylesheet" href="css/fluted-dial.css">
 <style>
 /* ═══════════════════════════════════════════════════════════════════
    OUARICON NATURALIST DESIGN SYSTEM — O-PRISM
@@ -85,6 +86,12 @@
        Georgia precedes Times; the CJK tail precedes the generic. */
     --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
     --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace;
+
+    /* v1.31.1 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: the rAF animationLoop already eases the turn; light flute --paper-warm, rim --rule-muted, index and dots --ink; the footer dots use the strip's caption ink */
+    --fd-flute-a: var(--paper-warm);
+    --fd-rim:     var(--rule-muted);
+    --fd-ink:     var(--ink);
+    --fd-turn:    0s;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -579,7 +586,7 @@ button, select, input, textarea { font-family: inherit; }
 }
 .section-header:first-child { margin-top: 0; }
 
-/* ─── SVG VINE-ARC KNOBS ─── */
+/* ─── KNOBS: fluted dials (v1.31.1, modules/ui/fluted-dial) ─── */
 .knob-container {
     display: inline-flex;
     flex-direction: column;
@@ -598,29 +605,28 @@ button, select, input, textarea { font-family: inherit; }
     height: 52px;
     position: relative;
 }
+/* v1.31.1 placement B: each .knob-visual keeps its drag box and draws a smaller
+   fluted dial at the same centre. Every width rule below has a twin
+   "> .fluted-dial" rule of the same selector order, so the inset follows
+   the width cascade. Only .fluted-dial-pointer turns (--fd-rot). */
+.knob-visual > .fluted-dial {
+    position: absolute;
+    inset: 5px;
+}
 .knob-visual.large {
     width: 64px;
     height: 64px;
 }
+.knob-visual.large > .fluted-dial { inset: 0; }
 .knob-visual.small {
     width: 44px;
     height: 44px;
 }
-.knob-visual svg {
-    width: 100%;
-    height: 100%;
-    transform: rotate(-135deg);
-}
-.knob-track {
-    fill: none;
-    stroke: rgba(139, 115, 85, 0.3);
-    stroke-width: 2;
-}
-.knob-vine {
-    fill: none;
-    stroke: var(--slate);
-    stroke-width: 3;
-    stroke-linecap: round;
+/* Footer strip: the dots print in the strip's caption ink (the strip is --ink);
+   the index stays --ink on the light cap. */
+.knob-visual.small > .fluted-dial {
+    inset: 8px;
+    --fd-scale-ink: var(--text-muted-on-dark);
 }
 /* GEOMETRY PINS on the two knob captions whose ENGLISH is wider than the 52 px
    knob column. `.knob-container` shrink-wraps to max(52 px, caption), so on
@@ -981,9 +987,9 @@ button, select, input, textarea { font-family: inherit; }
 }
 .osc-card { grid-column: 1 / -1; }
 
-/* The parameter a card is about: 64 px against the 52 px default. The SVG is
-   viewBox-scaled so the vine's dasharray needs no second value. */
+/* The parameter a card is about: 64 px against the 52 px default. */
 .knob-container.primary .knob-visual { width: 64px; height: 64px; }
+.knob-container.primary .knob-visual > .fluted-dial { inset: 5px; }
 
 /* Filters card: A | routing | B in one card, so the routing select sits
    between the two filters it routes rather than floating between sections. */
@@ -1014,10 +1020,10 @@ button, select, input, textarea { font-family: inherit; }
 .lfo-card .param-row > .knob-container { grid-row: 1 / 3; }
 .lfo-card .dropdown-group { align-items: stretch; margin: 2px 0; }
 .lfo-card .dropdown-group .param-select { width: 100%; min-width: 0; }
-/* margin-bottom 8, not the card's 4: the rate knob's SVG is rotated -135deg
-   and its bounding box reaches 10.77 px above the knob, so a 9 px clearance
-   let the wider French "Libre" button intersect it (check-ui-labels [8b]).
-   13 px of padding+border+margin clears it by 2.2. */
+/* margin-bottom 8, not the card's 4: set when the rate knob was a vine SVG
+   rotated -135deg, whose box reached 10.77 px above the knob and met the wider
+   French "Libre" button (check-ui-labels [8b]). The fluted dial needs no such
+   room; the margin is kept so nothing moves. */
 .lfo-card .section-header { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
 .lfo-card .section-header > span { flex: 1; }
 .lfo-card .toggle-btn { padding: 2px 6px; font-size: 9px; letter-spacing: 0.5px; }
@@ -1040,8 +1046,10 @@ button, select, input, textarea { font-family: inherit; }
 .effect-section.card { padding: 12px 18px 14px; }
 .effect-section .knob-visual { width: 60px; height: 60px; }
 .effect-section .knob-container.primary .knob-visual { width: 72px; height: 72px; }
+.effect-section .knob-visual > .fluted-dial { inset: 4px; }
+.effect-section .knob-container.primary .knob-visual > .fluted-dial { inset: 0; }
 .effect-section .param-row { gap: 4px 8px; }
-.effect-section .section-header { margin-bottom: 12px; }   /* clears the 72 px Mix knob's rotated SVG box under the bypass pill */
+.effect-section .section-header { margin-bottom: 12px; }   /* set for the 72 px Mix knob's old rotated vine SVG under the bypass pill; kept so nothing moves */
 .effect-section .section-header {
     display: flex;
     align-items: center;
@@ -2138,10 +2146,7 @@ html[lang="zh-Hans"] .wt-osc-btn            { padding-left: 9.3px; padding-right
         <div class="tuning-ref-section">
             <div class="knob" id="ref-pitch-knob">
                 <div class="knob-visual large">
-                    <svg viewBox="0 0 64 64">
-                        <circle class="knob-track" cx="32" cy="32" r="27"/>
-                        <circle class="knob-vine" id="vine-refPitch" cx="32" cy="32" r="27" stroke-dasharray="127.24" stroke-dashoffset="127.24"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="84" height="84" viewBox="-42 -42 84 84" aria-hidden="true"><circle cx="-27.22" cy="27.22" r="2.2"/><circle cx="-36.62" cy="11.9" r="1.3"/><circle cx="-38.03" cy="-6.02" r="1.3"/><circle cx="-31.15" cy="-22.63" r="1.3"/><circle cx="-17.48" cy="-34.3" r="1.3"/><circle cx="0" cy="-38.5" r="2.2"/><circle cx="17.48" cy="-34.3" r="1.3"/><circle cx="31.15" cy="-22.63" r="1.3"/><circle cx="38.03" cy="-6.02" r="1.3"/><circle cx="36.62" cy="11.9" r="1.3"/><circle cx="27.22" cy="27.22" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <span class="knob-label" id="knob-label-refPitch" data-i18n="label.a4Ref">A4 Ref</span>
                 <span class="knob-value" id="ref-pitch-value">440.0 Hz</span>
@@ -2389,12 +2394,12 @@ html[lang="zh-Hans"] .wt-osc-btn            { padding-left: 9.3px; padding-right
      ═══════════════════════════════════════════════════════════════════ -->
 <div class="footer-bar">
     <div class="footer-param">
-        <div class="knob" id="knob-masterVol"><div class="knob-visual small"><svg viewBox="0 0 44 44"><circle class="knob-track" cx="22" cy="22" r="18"/><circle class="knob-vine" id="vine-masterVol" cx="22" cy="22" r="18" stroke-dasharray="84.82" stroke-dashoffset="84.82"/></svg></div></div>
+        <div class="knob" id="knob-masterVol"><div class="knob-visual small"><div class="fluted-dial"><svg class="fluted-dial-scale" width="38" height="38" viewBox="-19 -19 38 38" aria-hidden="true"><circle cx="-11.67" cy="11.67" r="1.4"/><circle cx="-16.5" cy="0" r="0.9"/><circle cx="-11.67" cy="-11.67" r="0.9"/><circle cx="0" cy="-16.5" r="1.4"/><circle cx="11.67" cy="-11.67" r="0.9"/><circle cx="16.5" cy="0" r="0.9"/><circle cx="11.67" cy="11.67" r="1.4"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div></div></div>
         <span class="footer-label" data-i18n="label.master">Master</span>
         <span class="footer-value" id="val-masterVol">-6.0 dB</span>
     </div>
     <div class="footer-param">
-        <div class="knob" id="knob-oscMix"><div class="knob-visual small"><svg viewBox="0 0 44 44"><circle class="knob-track" cx="22" cy="22" r="18"/><circle class="knob-vine" id="vine-oscMix" cx="22" cy="22" r="18" stroke-dasharray="84.82" stroke-dashoffset="84.82"/></svg></div></div>
+        <div class="knob" id="knob-oscMix"><div class="knob-visual small"><div class="fluted-dial"><svg class="fluted-dial-scale" width="38" height="38" viewBox="-19 -19 38 38" aria-hidden="true"><circle cx="-11.67" cy="11.67" r="1.4"/><circle cx="-16.5" cy="0" r="0.9"/><circle cx="-11.67" cy="-11.67" r="0.9"/><circle cx="0" cy="-16.5" r="1.4"/><circle cx="11.67" cy="-11.67" r="0.9"/><circle cx="16.5" cy="0" r="0.9"/><circle cx="11.67" cy="11.67" r="1.4"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div></div></div>
         <span class="footer-label" data-i18n="label.oscMix">Osc Mix</span>
         <span class="footer-value" id="val-oscMix">50%</span>
     </div>
@@ -2764,11 +2769,25 @@ function setupTooltips() {
 
 // ─── KNOB SCAFFOLD EXPANSION ───
 // Walks every <div class="knob-container" data-knob="..."> placeholder and
-// expands it into the standard SVG knob markup (viewBox 52x52, r=22). Emits
-// vine-/val- IDs that match data-knob, so existing bindKnob() calls keep
+// expands it into the standard knob markup: a fluted dial whose dot scale
+// comes from FD_SCALES by size class. Emits val- IDs that match data-knob,
+// so existing bindKnob() calls keep
 // working unchanged. The large refPitch knob and the 2 small footer knobs
 // use their own bespoke markup and are NOT touched.
 (function expandKnobMarkup() {
+    // v1.31.1: one generated dot scale per size class (modules/ui/fluted-dial
+    // tools/dial-scale.js); fdClass() mirrors the .knob-visual width rules.
+    const FD_SCALES = {
+        std: '<svg class="fluted-dial-scale" width="56" height="56" viewBox="-28 -28 56 56" aria-hidden="true"><circle cx="-17.68" cy="17.68" r="2"/><circle cx="-25" cy="0" r="1.2"/><circle cx="-17.68" cy="-17.68" r="1.2"/><circle cx="0" cy="-25" r="2"/><circle cx="17.68" cy="-17.68" r="1.2"/><circle cx="25" cy="0" r="1.2"/><circle cx="17.68" cy="17.68" r="2"/></svg>',
+        primary: '<svg class="fluted-dial-scale" width="72" height="72" viewBox="-36 -36 72 72" aria-hidden="true"><circle cx="-22.98" cy="22.98" r="2.2"/><circle cx="-32.5" cy="0" r="1.3"/><circle cx="-22.98" cy="-22.98" r="1.3"/><circle cx="0" cy="-32.5" r="2.2"/><circle cx="22.98" cy="-22.98" r="1.3"/><circle cx="32.5" cy="0" r="1.3"/><circle cx="22.98" cy="22.98" r="2.2"/></svg>',
+        fx: '<svg class="fluted-dial-scale" width="70" height="70" viewBox="-35 -35 70 70" aria-hidden="true"><circle cx="-21.92" cy="21.92" r="2.2"/><circle cx="-31" cy="0" r="1.3"/><circle cx="-21.92" cy="-21.92" r="1.3"/><circle cx="0" cy="-31" r="2.2"/><circle cx="21.92" cy="-21.92" r="1.3"/><circle cx="31" cy="0" r="1.3"/><circle cx="21.92" cy="21.92" r="2.2"/></svg>',
+        fxPrimary: '<svg class="fluted-dial-scale" width="94" height="94" viewBox="-47 -47 94 94" aria-hidden="true"><circle cx="-30.41" cy="30.41" r="2.2"/><circle cx="-40.9" cy="13.29" r="1.3"/><circle cx="-42.47" cy="-6.73" r="1.3"/><circle cx="-34.79" cy="-25.27" r="1.3"/><circle cx="-19.52" cy="-38.31" r="1.3"/><circle cx="0" cy="-43" r="2.2"/><circle cx="19.52" cy="-38.31" r="1.3"/><circle cx="34.79" cy="-25.27" r="1.3"/><circle cx="42.47" cy="-6.73" r="1.3"/><circle cx="40.9" cy="13.29" r="1.3"/><circle cx="30.41" cy="30.41" r="2.2"/></svg>',
+    };
+    const fdClass = (el) => {
+        const pri = el.classList.contains('primary');
+        if (el.closest('.effect-section')) return pri ? 'fxPrimary' : 'fx';
+        return pri ? 'primary' : 'std';
+    };
     document.querySelectorAll('div.knob-container[data-knob]').forEach(el => {
         const paramId = el.dataset.knob;
         const label = el.dataset.label || '';
@@ -2797,7 +2816,7 @@ function setupTooltips() {
         //
         // removeAttribute IS NOT OPTIONAL. If the container keeps the key, the
         // language sweep calls applyLabel(container), which writes textContent
-        // and DELETES the entire expanded knob — svg, vine, readout and all —
+        // and DELETES the entire expanded knob — dial, readout and all —
         // on the first language switch.
         const key = el.dataset.i18n || '';
         el.removeAttribute('data-i18n');
@@ -2805,10 +2824,7 @@ function setupTooltips() {
         el.innerHTML =
             '<div class="knob" id="knob-' + paramId + '">' +
                 '<div class="knob-visual">' +
-                    '<svg viewBox="0 0 52 52">' +
-                        '<circle class="knob-track" cx="26" cy="26" r="22"/>' +
-                        '<circle class="knob-vine" id="vine-' + paramId + '" cx="26" cy="26" r="22" stroke-dasharray="103.67" stroke-dashoffset="103.67"/>' +
-                    '</svg>' +
+                    '<div class="fluted-dial">' + FD_SCALES[fdClass(el)] + '<div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>' +
                 '</div>' +
                 '<span class="knob-label" id="knob-label-' + paramId + '">' + label + '</span>' +
                 '<span class="knob-value" id="val-' + paramId + '">' + initial + '</span>' +
@@ -3054,14 +3070,7 @@ window.switchTab = function(tabName) {
     })();
 })();
 
-// ─── SVG VINE KNOB INFRASTRUCTURE ───
-
-// Knob size configurations
-const KNOB_SIZES = {
-    standard: { arcLength: 103.67 },
-    small: { arcLength: 84.82 },
-    large: { arcLength: 127.24 }
-};
+// ─── KNOB INFRASTRUCTURE (v1.31.1: fluted dials; the index turns via --fd-rot) ───
 
 // Animation state for smooth knob movement
 const animationState = {
@@ -3078,8 +3087,7 @@ const animationLoop = () => {
         if (Math.abs(delta) > 0.0001) {
             s.current += delta * animationState.smoothingFactor;
             needsUpdate = true;
-            const offset = s.arcLength - (s.current * s.arcLength);
-            s.vine.style.strokeDashoffset = offset;
+            s.dial.style.setProperty('--fd-rot', (-135 + s.current * 270) + 'deg');
         }
     });
     if (needsUpdate) {
@@ -3280,11 +3288,10 @@ function makeKnobAccessible(knobEl, state, valueEl, labelEl, formatFn, hooks) {
 // To add or change one: norm = ((scaledDefault - start) / (end - start))^skew.
 function bindKnob(paramId, formatFn, defaultNorm, size) {
     const knobEl = document.getElementById('knob-' + paramId);
-    const vine = document.getElementById('vine-' + paramId);
+    const dial = knobEl && knobEl.querySelector('.knob-visual');
     const valueEl = document.getElementById('val-' + paramId);
-    if (!knobEl || !vine) return;
-
-    const sizeConfig = size === 'small' ? KNOB_SIZES.small : size === 'large' ? KNOB_SIZES.large : KNOB_SIZES.standard;
+    if (!knobEl || !dial) return;
+    // `size` is unused since v1.31.1 (the fluted dial needs no arc length); call sites unchanged.
     const state = Juce.getSliderState(paramId);
 
     // Initialize animation target
@@ -3292,8 +3299,7 @@ function bindKnob(paramId, formatFn, defaultNorm, size) {
     animationState.targets[paramId] = {
         current: initNorm,
         target: initNorm,
-        vine: vine,
-        arcLength: sizeConfig.arcLength
+        dial: dial
     };
 
     // Drag + wheel state, declared ahead of the keyboard hooks that read it.
@@ -3320,7 +3326,7 @@ function bindKnob(paramId, formatFn, defaultNorm, size) {
     });
 
     // Set initial position
-    vine.style.strokeDashoffset = sizeConfig.arcLength - (initNorm * sizeConfig.arcLength);
+    dial.style.setProperty('--fd-rot', (-135 + initNorm * 270) + 'deg');
     if (formatFn) {
         const text = formatFn(initNorm);
         if (valueEl) valueEl.textContent = text;
@@ -4886,7 +4892,7 @@ window.onUserTableStateChanged = async () => {
     let knobDragging = false, knobStartY = 0, knobStartValue = 0.5;
     const masterTuneState = Juce.getSliderState('masterTune');
 
-    const refPitchVine = document.getElementById('vine-refPitch');
+    const refPitchDial = document.querySelector('#ref-pitch-knob .knob-visual');
     // v1.30.0 (R7): keyboard + ARIA, same helper as bindKnob.
     const refPitchValueText = (refPitchKnob && masterTuneState)
         ? makeKnobAccessible(refPitchKnob, masterTuneState, refPitchValue,
@@ -4894,9 +4900,8 @@ window.onUserTableStateChanged = async () => {
                              { canKey: () => !knobDragging })
         : null;
     function updateKnobVisual(norm) {
-        if (refPitchVine) {
-            const offset = 127.24 - (norm * 127.24);
-            refPitchVine.style.strokeDashoffset = offset;
+        if (refPitchDial) {
+            refPitchDial.style.setProperty('--fd-rot', (-135 + norm * 270) + 'deg');
         }
         if (refPitchValueText) refPitchValueText(norm, masterTuneFmt(norm));
         // masterTuneFmt maps through the parameter's real C++ range (420..460 Hz).
