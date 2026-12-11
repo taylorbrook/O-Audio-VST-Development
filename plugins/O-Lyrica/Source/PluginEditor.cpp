@@ -1401,6 +1401,12 @@ OLyricaAudioProcessorEditor::getResource(const juce::String& url)
                            BinaryData::EBGaramondBold_woff2Size,
                            "font/woff2");
 
+    // v2.6.9: shared fluted dial stylesheet (modules/ui/fluted-dial); juce_add_binary_data strips the hyphen.
+    if (url == "/css/fluted-dial.css")
+        return makeResource(BinaryData::fluteddial_css,
+                           BinaryData::fluteddial_cssSize,
+                           "text/css; charset=utf-8");
+
     // 404 for unknown resources
     DBG("Resource not found: " + url);
     return std::nullopt;

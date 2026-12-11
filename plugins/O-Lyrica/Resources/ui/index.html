@@ -26,6 +26,7 @@
     <!-- v2.6.0 (R5): the shared EB Garamond face (modules/ui/eb-garamond),
          linked before the page's own rules so --font-serif can lead with it. -->
     <link rel="stylesheet" href="/css/eb-garamond.css">
+    <link rel="stylesheet" href="/css/fluted-dial.css">
     <style>
         /* ====================================================================
            v2.6.0 (R4): THE PALETTE. Every colour in this stylesheet is one of
@@ -96,6 +97,10 @@
                default figures are tabular (every digit 480 units), so the
                cents columns still align. */
             --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+            /* v2.6.9 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: the old value arc was written directly, with no transition; rim in --walnut, index and dots in --ink, cap and flutes keep the module wheat */
+            --fd-rim: var(--walnut);
+            --fd-ink: var(--ink);
+            --fd-turn: 0s;
         }
 
         /* ====================================================================
@@ -937,7 +942,7 @@
             pointer-events: none;
         }
 
-        /* SVG Vine-Arc Knobs for Effects Tab */
+        /* Fluted dials for the Effects tab (modules/ui/fluted-dial, v2.6.9) */
         /* v2.4.0 GEOMETRY RULE 8. The cell had NO width at all: it shrink-wrapped
            to max(44px knob, caption), so English already produced five different
            cell widths (44 / 46 / 48.5 / 49.75 / 54.02) and French produced its
@@ -970,23 +975,12 @@
             position: relative;
         }
 
-        #effects-tab .knob-visual svg {
-            width: 100%;
-            height: 100%;
-            transform: rotate(-135deg);
-        }
-
-        #effects-tab .knob-track {
-            fill: none;
-            stroke: rgba(var(--walnut-rgb), 0.3);
-            stroke-width: 2;
-        }
-
-        #effects-tab .knob-vine {
-            fill: none;
-            stroke: var(--olive);
-            stroke-width: 3;
-            stroke-linecap: round;
+        /* v2.6.9 fluted dial, placement B: drawn 38 px at the same centre inside the unchanged 44 px hit box; only the
+           pointer turns (--fd-rot on .knob). The body takes no pointer events, so a press still lands on the hit box. */
+        #effects-tab .knob-visual > .fluted-dial {
+            position: absolute;
+            inset: 3px;
+            pointer-events: none;
         }
 
         #effects-tab .knob-label {
@@ -3066,6 +3060,10 @@
             <span class="brand">Ouaricon Audio</span>
         </div>
     </div>
+
+    <!-- v2.6.9: printed dot scales of the fluted dials (modules/ui/fluted-dial), one per size class;
+         makeFxKnob clones one as each knob's last child. -->
+    <template id="fd-scale-44"><svg class="fluted-dial-scale" width="52" height="52" viewBox="-26 -26 52 52" aria-hidden="true"><circle cx="-16.26" cy="16.26" r="1.6"/><circle cx="-23" cy="0" r="1"/><circle cx="-16.26" cy="-16.26" r="1"/><circle cx="0" cy="-23" r="1.6"/><circle cx="16.26" cy="-16.26" r="1"/><circle cx="23" cy="0" r="1"/><circle cx="16.26" cy="16.26" r="1.6"/></svg></template>
 
     <!-- JUCE Bridge -->
     <!-- v1.18.2: Mode buttons removed - library is primary interface -->

@@ -475,7 +475,7 @@ function setupCustomSemitonesVisibility(intervalId, customGroupId) {
 }
 
 // ============================================================================
-// v1.32.5: Effects Tab (SVG vine-arc knobs)
+// v1.32.5: Effects Tab (fluted dials since v2.6.9, modules/ui/fluted-dial)
 // ============================================================================
 
 // Global knob drag state for effects knobs
@@ -499,28 +499,21 @@ document.addEventListener('mouseup', () => {
 });
 
 /**
- * Create an SVG vine-arc knob element for the effects tab
+ * Create a fluted-dial knob element for the effects tab
  */
 // v2.4.0: NO innerHTML, and NO caption argument.
 //
-// Through v2.3.3 this built the whole knob — the vine-arc SVG and the caption —
+// Through v2.3.3 this built the whole knob — the knob markup and the caption —
 // from one interpolated innerHTML string, so the caption was a raw prose write
-// no language sweep could ever own. It is createElement / createElementNS
-// throughout now, which also removes the last markup string in this file.
+// no language sweep could ever own. It is createElement throughout now (the dot
+// scale is a cloned <template>), which also removes the last markup string in this file.
 //
 // THE CAPTION IS APPLIED BY THE CALLER, always with a PLAIN STRING LITERAL.
 // A {id, labelKey} table passed through a loop reads better and fails twice:
 // check-i18n assertion 13 rejects a computed setLabel key, and assertion 15
 // counts only a literal as a live reference, so all sixteen captions would have
 // reported DEAD while the gate simultaneously said the key was uncheckable.
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
 function makeFxKnob(id) {
-    const vb = 44;
-    const c = 22;
-    const r = 18;
-    const da = (2 * Math.PI * r * 0.75).toFixed(2);
-
     const container = document.createElement('div');
     container.className = 'knob-container';
 
@@ -531,27 +524,21 @@ function makeFxKnob(id) {
     const visual = document.createElement('div');
     visual.className = 'knob-visual';
 
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${vb} ${vb}`);
-
-    const track = document.createElementNS(SVG_NS, 'circle');
-    track.setAttribute('class', 'knob-track');
-    track.setAttribute('cx', c);
-    track.setAttribute('cy', c);
-    track.setAttribute('r', r);
-
-    const vine = document.createElementNS(SVG_NS, 'circle');
-    vine.setAttribute('class', 'knob-vine');
-    vine.setAttribute('id', id + 'Vine');
-    vine.setAttribute('cx', c);
-    vine.setAttribute('cy', c);
-    vine.setAttribute('r', r);
-    vine.setAttribute('stroke-dasharray', da);
-    vine.setAttribute('stroke-dashoffset', da);
-
-    svg.appendChild(track);
-    svg.appendChild(vine);
-    visual.appendChild(svg);
+    // v2.6.9: the fluted dial body (only its pointer turns), then the printed dot
+    // scale cloned from <template id="fd-scale-44"> as the hit box's last child
+    const dial = document.createElement('div');
+    dial.className = 'fluted-dial';
+    const cap = document.createElement('div');
+    cap.className = 'fluted-dial-cap';
+    const pointer = document.createElement('div');
+    pointer.className = 'fluted-dial-pointer';
+    const index = document.createElement('div');
+    index.className = 'fluted-dial-index';
+    pointer.appendChild(index);
+    dial.appendChild(cap);
+    dial.appendChild(pointer);
+    visual.appendChild(dial);
+    visual.appendChild(document.getElementById('fd-scale-44').content.firstElementChild.cloneNode(true));
     knob.appendChild(visual);
     container.appendChild(knob);
 
@@ -600,21 +587,16 @@ function setupFxKnob(id, sliderState, displayMin, displayMax, suffix, formatter,
     }
 
     const knobEl = document.getElementById(id + 'Knob');
-    const vine = document.getElementById(id + 'Vine');
     const valueDisplay = document.getElementById(id + 'Value');
 
-    if (!knobEl || !vine || !valueDisplay) return;
-
-    const r = parseFloat(vine.getAttribute('r'));
-    const arcLength = 2 * Math.PI * r * 0.75;
+    if (!knobEl || !valueDisplay) return;
 
     function updateVisual() {
         const normValue = sliderState.getNormalisedValue();
         const realValue = displayMin + (normValue * (displayMax - displayMin));
 
-        // Update SVG vine arc
-        const offset = arcLength - (normValue * arcLength);
-        vine.style.strokeDashoffset = offset;
+        // Turn the index (--fd-rot, inherited by .fluted-dial-pointer)
+        knobEl.style.setProperty('--fd-rot', (-135 + normValue * 270) + 'deg');
 
         // Update value display (skip while the value entry is open over it)
         if (valueDisplay.dataset.editing !== '1') {

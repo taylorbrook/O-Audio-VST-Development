@@ -1,6 +1,6 @@
 ---
 plugin: O-Lyrica
-version: 2.6.8
+version: 2.6.9
 stage: 4
 phase: verify
 status: complete
