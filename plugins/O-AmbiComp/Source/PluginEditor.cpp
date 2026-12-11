@@ -258,7 +258,15 @@ juce::WebBrowserComponent::Options AmbiCompEditor::withNativeFunctions (juce::We
             }
 
             if (! isTimerRunning())
+            {
+                // The processor gathers the meter maxima whether or not an
+                // editor exists, and this timer is their only reader: discard
+                // what was gathered while no editor was reading, so the first
+                // frame is not the peak since the last editor closed (WR-04).
+                // The hold is left alone: a new editor's hold is already idle.
+                (void) processorRef.readAndResetUiMeters();
                 startTimerHz (kMeterTimerHz);
+            }
 
             complete (true);
         });
@@ -276,8 +284,12 @@ juce::WebBrowserComponent::Options AmbiCompEditor::withNativeFunctions (juce::We
             if (presetDialogInFlight) { complete (presetResult (false, {})); return; }
             presetDialogInFlight = true;
 
-            fileChooser = std::make_unique<juce::FileChooser> (
-                "Save Preset", processorRef.presetManager.getUserPresetsDirectory(), "*.json");
+            // The user folder is created lazily by the preset manager: make
+            // it now, so the first dialog opens in it and not elsewhere.
+            const auto userDir = processorRef.presetManager.getUserPresetsDirectory();
+            userDir.createDirectory();
+
+            fileChooser = std::make_unique<juce::FileChooser> ("Save Preset", userDir, "*.json");
 
             // The editor may be destroyed while the OS dialog is open. If it
             // is, return WITHOUT calling complete: the completion holds a raw
@@ -294,11 +306,28 @@ juce::WebBrowserComponent::Options AmbiCompEditor::withNativeFunctions (juce::We
                     const auto results = fc.getResults();
                     if (results.isEmpty()) { complete (presetResult (false, {})); return; }
 
-                    // savePreset (name), not savePresetToFile(): the named
-                    // form refuses to overwrite a factory preset.
-                    const auto name    = results.getFirst().getFileNameWithoutExtension();
-                    auto&      pm      = safeThis->processorRef.presetManager;
-                    const bool success = pm.savePreset (name);
+                    // Honour the folder the user picked (WR-05; the O-Chorus
+                    // 1.9.0 three-way branch):
+                    //   user folder    -> savePreset (name): sanitised name,
+                    //                     refuses a name that would shadow a
+                    //                     factory preset
+                    //   factory folder -> refused: the file form below has no
+                    //                     factory guard
+                    //   anywhere else  -> the file form: an export, not listed
+                    auto&      pm         = safeThis->processorRef.presetManager;
+                    const auto file       = results.getFirst().withFileExtension ("json");
+                    const auto name       = file.getFileNameWithoutExtension();
+                    const auto dir        = file.getParentDirectory();
+                    const auto factoryDir = pm.getFactoryPresetsDirectory();
+
+                    bool success = false;
+                    if (dir == pm.getUserPresetsDirectory())
+                        success = pm.savePreset (name);
+                    else if (dir == factoryDir || dir.isAChildOf (factoryDir))
+                        success = false;
+                    else
+                        success = pm.savePresetToFile (file);
+
                     complete (presetResult (success, pm.getCurrentPresetName()));
                 });
         });
@@ -315,8 +344,12 @@ juce::WebBrowserComponent::Options AmbiCompEditor::withNativeFunctions (juce::We
             if (presetDialogInFlight) { complete (presetResult (false, {})); return; }
             presetDialogInFlight = true;
 
-            fileChooser = std::make_unique<juce::FileChooser> (
-                "Load Preset", processorRef.presetManager.getUserPresetsDirectory(), "*.json");
+            // As in savePresetWithDialog: the first dialog opens in the user
+            // folder only if it exists.
+            const auto userDir = processorRef.presetManager.getUserPresetsDirectory();
+            userDir.createDirectory();
+
+            fileChooser = std::make_unique<juce::FileChooser> ("Load Preset", userDir, "*.json");
 
             // See savePresetWithDialog: no complete once the editor is gone.
             juce::Component::SafePointer<AmbiCompEditor> safeThis (this);

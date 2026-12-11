@@ -119,7 +119,9 @@ AmbiCompProcessor::AmbiCompProcessor()
     bypassParameter = parameters.getParameter (AmbiComp::ParamIDs::bypass);
     jassert (bypassParameter != nullptr);
 
+   #if OAMBICOMP_PING_EDITOR
     resetPing();
+   #endif
 }
 
 bool AmbiCompProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -167,12 +169,29 @@ void AmbiCompProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     uiMaxLimGrDb.store (kUiGrUnwritten, std::memory_order_relaxed);
     uiEnvDb.store (AmbiComp::kMeterFloorDb, std::memory_order_relaxed);
 
+   #if OAMBICOMP_PING_EDITOR
     pingClock = 0;
     resetPing();
+   #endif
 }
 
 void AmbiCompProcessor::releaseResources()
 {
+    engine.reset();
+}
+
+void AmbiCompProcessor::reset()
+{
+    // The wrappers call this between two process calls, but not always from
+    // the audio thread: the lock keeps it out of a running block.
+    // Engine::reset() is fills, ramp snaps and scalars only.
+    const juce::ScopedLock sl (getCallbackLock());
+
+   #if OAMBICOMP_TEST_FAULTS
+    if (testFault == 13)
+        return;                     // F13: reset() does nothing
+   #endif
+
     engine.reset();
 }
 
@@ -216,6 +235,7 @@ AmbiComp::Params AmbiCompProcessor::snapshotParams() const noexcept
     return p;
 }
 
+#if OAMBICOMP_PING_EDITOR
 void AmbiCompProcessor::capturePing (const juce::AudioBuffer<float>& buffer, int numChannels) noexcept
 {
     const int n        = buffer.getNumSamples();
@@ -242,6 +262,7 @@ void AmbiCompProcessor::capturePing (const juce::AudioBuffer<float>& buffer, int
 
     pingClock += n;
 }
+#endif
 
 void AmbiCompProcessor::runEngine (juce::AudioBuffer<float>& buffer, bool forceBypass) noexcept
 {
@@ -255,7 +276,9 @@ void AmbiCompProcessor::runEngine (juce::AudioBuffer<float>& buffer, bool forceB
     // is delayed on the channels both sides have; the rest is cleared below.
     const int active = juce::jmin (numChannels, preparedChannels);
 
+   #if OAMBICOMP_PING_EDITOR
     capturePing (buffer, active);
+   #endif
 
     // One snapshot per host block: every slice below sees the same targets.
     AmbiComp::Params params = snapshotParams();

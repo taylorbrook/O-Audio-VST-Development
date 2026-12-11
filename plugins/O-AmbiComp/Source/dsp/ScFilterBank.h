@@ -55,6 +55,11 @@
         every channel).
       - setCorners() once per chunk; tan is recomputed only when the corner
         moved.
+      - A channel whose state is not finite at the end of a chunk (one NaN or
+        Inf input sample is enough: the recurrences feed back) has its four
+        states cleared there, so the next chunk starts that channel from
+        rest. The output of the chunk itself is left as it is; the caller
+        overwrites it on the next call. Finite states are never touched.
 
     prepare() allocates. Nothing else does. Plain C++, no JUCE.
 
@@ -282,6 +287,23 @@ public:
             for (int i = 0; i < n; ++i)
                 y[i] = il[static_cast<size_t> (i) * static_cast<size_t> (C) + static_cast<size_t> (q)];
         }
+
+        // State scrub, once per channel and chunk. Each state is tested on
+        // its own: a sum of four finite states could overflow.
+        if (scrubEnabled)
+        {
+            for (int q = 0; q < C; ++q)
+            {
+                if (! (std::isfinite (a1[q]) && std::isfinite (a2[q])
+                       && std::isfinite (b1[q]) && std::isfinite (b2[q])))
+                {
+                    a1[q] = 0.0f;
+                    a2[q] = 0.0f;
+                    b1[q] = 0.0f;
+                    b2[q] = 0.0f;
+                }
+            }
+        }
     }
 
     // TEST CONTROL (fault F8 of the render harness): false removes the corner
@@ -292,6 +314,10 @@ public:
         hpfRequested = -1.0f;
         lpfRequested = -1.0f;
     }
+
+    // TEST CONTROL (fault F12 of the render harness): false removes the state
+    // scrub at the end of process(). The plugin never calls this.
+    void setScrubEnabled (bool enabled) noexcept    { scrubEnabled = enabled; }
 
 private:
     struct Coeffs
@@ -333,6 +359,7 @@ private:
     float  hpfEffective = 0.0f,  lpfEffective = 0.0f;
     int    activeChannels = 0;
     bool   clampEnabled   = true;
+    bool   scrubEnabled   = true;
 
     std::vector<float> scratch;                 // maxBlock * maxChannels, sample-major
     std::vector<float> h1, h2, l1, l2;          // one state pair per filter and channel

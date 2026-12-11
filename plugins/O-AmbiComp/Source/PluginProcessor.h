@@ -33,9 +33,9 @@
     the prepared maximum, guards against a buffer of another width than the
     prepared bus, and publishes the meters. All audio work is in the engine.
 
-    0.2.0 (Stage 2, Phase 2.1): the linked compressor core. detector_mode,
-    detector_source, detector_order, the sidechain filters, SC Listen and the
-    limiter parameters exist and round-trip but drive nothing yet.
+    All 19 parameters drive the engine: the linked compressor core since
+    0.2.0, the detector options, the sidechain filters and SC Listen since
+    0.3.0, the limiter since 0.4.0.
 
   ==============================================================================
 */
@@ -64,6 +64,11 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
+
+    // The host's flush (VST3 setProcessing (false), AU Reset()): the delay
+    // ring, the envelope, the gain history and the limiter start from rest,
+    // as after prepareToPlay(). Takes the callback lock; allocates nothing.
+    void reset() override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
@@ -90,8 +95,10 @@ public:
 
     juce::AudioProcessorValueTreeState parameters;
 
-    // Preset management (no factory presets until Stage 4; the constructor
-    // touches no file).
+    // Preset management. The plugin has no factory presets and the
+    // constructor does not call initializeFactoryPresets(), so it touches no
+    // file. Once factory presets exist, that call writes the factory bank on
+    // the first construction per plugin version.
     OuariconPresetManager presetManager;
 
     // The UI language, O-Comp's form: an index behind the codec below, saved
@@ -158,9 +165,11 @@ public:
     // exchange is kept for the next read.
     UiMeters readAndResetUiMeters() noexcept;
 
-    // Ping capture (host checks 3-5): for each of the first min (Q, 16)
-    // channels, the running sample index of the first INPUT sample with
-    // |x| > 0.25 since the last reset, or -1. The index counts samples since
+   #if OAMBICOMP_PING_EDITOR
+    // Ping capture (host checks 3-5). Compiled only with the ping editor,
+    // which is its one reader. For each of the first min (Q, 16) channels,
+    // the running sample index of the first INPUT sample with |x| > 0.25
+    // since the last reset, or -1. The index counts samples since
     // prepareToPlay(); only differences between channels mean anything.
     static constexpr int   kMaxPingChannels = 16;
     static constexpr float kPingThreshold   = 0.25f;
@@ -177,12 +186,18 @@ public:
         for (auto& a : pingArrival)
             a.store (-1, std::memory_order_relaxed);
     }
+   #endif
 
    #if OAMBICOMP_TEST_FAULTS
-    // Negative controls, compiled into the render harness only. The fault
-    // lives in the engine (AmbiCompEngine.h lists them); this forwards.
+    // Negative controls, compiled into the render harness only. The faults
+    // live in the engine (AmbiCompEngine.h lists them) and this forwards,
+    // except 13, which acts here: reset() does nothing.
     // Set before prepareToPlay().
-    void setTestFault (int fault) noexcept          { engine.setTestFault (fault); }
+    void setTestFault (int fault) noexcept
+    {
+        testFault = fault;
+        engine.setTestFault (fault);
+    }
 
     // The harness reaches the engine's taps through this.
     AmbiComp::Engine& getEngineForTest() noexcept   { return engine; }
@@ -193,7 +208,10 @@ private:
 
     // The one audio path, shared by both process entry points.
     void runEngine (juce::AudioBuffer<float>& buffer, bool forceBypass) noexcept;
+
+   #if OAMBICOMP_PING_EDITOR
     void capturePing (const juce::AudioBuffer<float>& buffer, int numChannels) noexcept;
+   #endif
 
     // One denormalised snapshot of the 19 parameters (audio thread).
     AmbiComp::Params snapshotParams() const noexcept;
@@ -230,8 +248,14 @@ private:
     std::atomic<float> uiMaxLimGrDb    { kUiGrUnwritten };
     std::atomic<float> uiEnvDb         { AmbiComp::kMeterFloorDb };
 
+   #if OAMBICOMP_PING_EDITOR
     std::array<std::atomic<juce::int64>, kMaxPingChannels> pingArrival;
     juce::int64 pingClock = 0;    // audio thread only
+   #endif
+
+   #if OAMBICOMP_TEST_FAULTS
+    int testFault = 0;
+   #endif
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AmbiCompProcessor)
 };

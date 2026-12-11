@@ -160,7 +160,10 @@ public:
     //   9  lookahead change: the idle chain is warmed up for 1 sample, not Lmax
     //  10  the level-in meter takes the detector feed (the 0.4.0 behaviour):
     //      no separate meter pass. The audio is untouched
+    //  12  sidechain filter state scrub removed (ScFilterBank.h)
     // 2 and 4 are no-ops when the bus is too narrow. Set BEFORE prepare().
+    // 11 is reserved, 13 acts in the processor and 14 in the render harness:
+    // the engine does nothing for them.
     void setTestFault (int fault) noexcept              { testFault = fault; }
 
     // G_out of every processed chunk is appended while the pointer is set.

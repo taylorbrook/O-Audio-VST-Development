@@ -399,7 +399,7 @@ inline int defaultLimiterPin = -1;
 // One render.
 struct RenderSpec
 {
-    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold | mblock
+    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold | mblock | mopen | preset
     std::string stim    = "noise";          // see stimuli.h
     std::string setting = "asis";           // neutral | typical | heavy | limit | asis
 
@@ -427,13 +427,21 @@ struct RenderSpec
     int    fixedBlock = 0;                  // > 0 (engine tier): every block this long, instead of blockMode
 
     int limiter = defaultLimiterPin;        // see defaultLimiterPin
-    int variant = 0;                        // tier-specific (G-CPU: 0 everything on, 1 limiter off, 2 SC off)
+    int variant = 0;                        // tier-specific (G-CPU: 0 everything on, 1 limiter off, 2 SC off;
+                                            // P-RESET: 0 pre-roll then reset(), 1 fresh instance)
+
+    int poisonAt   = -1;                    // >= 0: channel 0 of the stimulus is non-finite at this sample
+    int poisonKind = 0;                     // 0 NaN, 1 +Inf
 
     std::vector<std::pair<std::string, double>> overrides;      // parameter id -> engineering value
 
     // Automation. A block boundary is placed on every event sample (both
-    // tiers); a sweep (engine tier only) writes a new value at the first
-    // block that starts on each multiple of `every` inside [start, end].
+    // tiers). A sweep (engine tier only) writes a new value at EVERY block
+    // that starts inside [start, end): the linear position of the block
+    // start between `from` and `to`; a block that starts at or after `end`
+    // writes `to` itself. `every` is read only by fault 14, which restores
+    // the condition used until 0.7.1 (a write only on a block start with
+    // (pos - start) % every == 0, which no 64-sample block met).
     struct Event { int sample = 0; std::string id; double value = 0.0; };
     struct Sweep { std::string id; double from = 0.0, to = 0.0; int start = 0, end = 0, every = 64; };
 
@@ -503,7 +511,8 @@ inline std::vector<int> splitAtCuts (const std::vector<int>& sizes, const std::s
 //   render                starts one render; the keys below until `end`
 //   tier / stim / setting / order / channels / rate / prepared / block /
 //   blockseed / entry / roundtrip / samples / seed / rot / dir / level /
-//   fault / taps / audio / freq / fixedblock / limiter / variant
+//   fault / taps / audio / freq / fixedblock / limiter / variant /
+//   poisonat / poisonkind
 //   p.<parameter id> <value>      override on top of the setting and the limiter pin
 //   ev <sample> <parameter id> <value>                       automation step
 //   sw <parameter id> <from> <to> <start> <end> <every>      automation sweep
@@ -548,6 +557,8 @@ inline std::string jobText (const Job& job)
         t += fmt ("fixedblock %d\n", s.fixedBlock);
         t += fmt ("limiter %d\n", s.limiter);
         t += fmt ("variant %d\n", s.variant);
+        t += fmt ("poisonat %d\n", s.poisonAt);
+        t += fmt ("poisonkind %d\n", s.poisonKind);
 
         for (const auto& o : s.overrides)
             t += fmt ("p.%s %.17g\n", o.first.c_str(), o.second);
@@ -623,6 +634,8 @@ inline bool parseJob (const juce::File& file, Job& job)
         else if (key == "fixedblock")   current.fixedBlock = asInt();
         else if (key == "limiter")      current.limiter = asInt();
         else if (key == "variant")      current.variant = asInt();
+        else if (key == "poisonat")     current.poisonAt = asInt();
+        else if (key == "poisonkind")   current.poisonKind = asInt();
         else if (key == "ev")
         {
             char id[64] = {};
@@ -844,6 +857,7 @@ inline std::string firstError (const std::vector<RenderResult>& results)
 //
 //   F1 per-channel compressor     F2 swap ACN 1 <-> 3     F3 N3D scaling
 //   F4 one sample on ACN 5        F5 detector without the (2n + 1) weights
+//   F6 - F10 and F12 - F14: see the table below (F11 is reserved)
 //
 // Row keys: G-ROT, G-DIR.a, G-DIR.b, G-PROF.profile, G-PROF.front, G-SKEW,
 // G-NULL, G-CAL, G-GAIN.i, G-GAIN.ii, G-GAIN.iii, G-BLK, G-FLOOR, M-METER.
@@ -891,13 +905,26 @@ inline Expect expectFor (int fault, const std::string& gate)
         // Phase 2.2 (gates_22.h). F7: every ramp of length 0. F8: the
         // sidechain corner clamp removed.
         //
-        // NOT listed for F7, on purpose: the G-CLICK sweep rows (a 2 s sweep
-        // in 64-sample steps moves a parameter by well under 1 % per step, so
-        // a ramp of length 0 changes little; their F7 reading is printed as
-        // information), and the tap rows for sc_hpf / sc_lpf / attack /
-        // release (none of the four has a ramp, so F7 changes nothing).
-        { 7, "G-CLICK.step",   Expect::MustFail },          // kappa ratio >= the row's stated minimum
-        { 7, "G-CLICK.tap",    Expect::MustFail },          // the event render IS the F7 render
+        // The G-CLICK sweep rows (Phase 2.2 and 2.3). A 2 s sweep written at
+        // every 64-sample block moves the parameter by 1 / 1500 of its range
+        // per block. With the ramps removed each of those small steps lands
+        // in one sample, 750 times a second, and that IS audible in the
+        // metric for threshold, ratio, makeup, mix and lookahead: those rows
+        // are listed for F7 (G-CLICK.sweep). Knee and ceiling are not moved
+        // by F7 (the knee steps are too small against the tone on the
+        // threshold; a ceiling step reaches the gain through the sliding
+        // minimum and the boxcar): they are documented as passing
+        // (G-CLICK.sweep.flat). Until 0.7.1 no sweep row was listed, on the
+        // argument that such small steps change little; the sweep then wrote
+        // nothing at all (F14) and that argument was never measured.
+        //
+        // NOT listed for F7, on purpose: the tap rows for sc_hpf / sc_lpf /
+        // attack / release (none of the four has a ramp, so F7 changes
+        // nothing).
+        { 7, "G-CLICK.step",       Expect::MustFail },      // kappa ratio >= the row's stated minimum
+        { 7, "G-CLICK.tap",        Expect::MustFail },      // the event render IS the F7 render
+        { 7, "G-CLICK.sweep",      Expect::MustFail },      // kappa ratio above the gate
+        { 7, "G-CLICK.sweep.flat", Expect::PassDocumented },// knee, ceiling: F7 does not move them
         { 8, "G-NAN.corner",   Expect::MustFail },          // effective corner reads 18 kHz, not 14.4 kHz
 
         // Phase 2.3 (gates_23.h). F6: limiter detector = sqrt (e). F9: the
@@ -925,6 +952,15 @@ inline Expect expectFor (int fault, const std::string& gate)
         // the feed IS the raw full-order input, so those rows pass under it.
         { 10, "M-LEVEL.det",     Expect::MustFail },        // reads the detector feed, >= 6 dB off
         { 10, "M-LEVEL.default", Expect::PassDocumented },  // one pass serves both
+
+        // Review fixes of 0.7.1. F11 is reserved (factory-preset table).
+        // F12: the sidechain filter state scrub removed (ScFilterBank.h).
+        // F13: the processor's reset() does nothing. F14 lives in the
+        // harness: the sweep writes on the old modulo condition, i.e. never.
+        { 12, "G-NAN.recover",      Expect::MustFail },     // gain reduction stays at 0 dB after the sample
+        { 13, "P-RESET",            Expect::MustFail },     // the pre-reset tail comes out
+        { 14, "G-CLICK.sweep",      Expect::MustFail },     // the sweep render equals held A
+        { 14, "G-CLICK.sweep.flat", Expect::MustFail },
     };
 
     for (const auto& e : table)

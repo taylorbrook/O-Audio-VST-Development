@@ -851,6 +851,14 @@
     }
     .tooltip[data-placement="above"]::after { top: 100%; border-top-color: var(--walnut); }
     .tooltip[data-placement="below"]::after { bottom: 100%; border-bottom-color: var(--walnut); }
+    /* Settings tips sit to the left of the popover (app.js, init): the
+       arrow is on the right edge, at the anchor row's centre. */
+    .tooltip[data-placement="left"]::after {
+      left: 100%;
+      top: var(--arrow-y, 50%);
+      transform: translateY(-50%);
+      border-left-color: var(--walnut);
+    }
 
     /* ── Reduced motion: one counterpart for every transition on the page,
        and for the module's index turn (through its --fd-turn token). ───── */

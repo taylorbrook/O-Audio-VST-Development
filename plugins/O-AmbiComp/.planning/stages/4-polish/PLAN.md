@@ -99,25 +99,25 @@ Roles: **V** = review agents, **S** = dsp-agent (no Bash), **G** = gui-agent, **
 
 ### Phase 4.1 — Code review and fixes (0.8.0)
 
-**T4. [ ] Review in five seams (V)**
+**T4. [x] Review in five seams (V)**
 - Reviewers per P2, in parallel, each given the code and the known candidates of RESEARCH §5 as questions, not conclusions: `capturePing` in release builds; the live dot when the host stops calling; `envDb` as a plain store; the constructor file write. Reviewer (e) checks that each gate can fail: stimulus above threshold, a control for every row family, no row that passes on an empty input.
 - Gates are run, not read, where a finding depends on a figure.
 - Depends on: T3.
 
-**T5. [ ] Refutation pass and `CODE_REVIEW.md` (V, R)**
+**T5. [x] Refutation pass and `CODE_REVIEW.md` (V, R)**
 - Every Critical and Warning goes to a second agent instructed to refute it against the source. Survivors keep their tier; refuted items are listed with the reason.
 - Write `plugins/O-AmbiComp/CODE_REVIEW.md`: front matter (`version_reviewed: 0.7.1`, `depth`, `method`, `findings` counts, `status`), IDs `CR-nn` / `WR-nn` / `IN-nn`.
 - **STOP** only if a surviving finding needs a change in `ambi-core` or `preset-manager`, or changes audio.
 - Depends on: T4.
 
-**T6. [ ] Fix Critical and Warning (S for `Source/dsp` and processor, G for editor and page, R runs)**
+**T6. [x] Fix Critical and Warning (S for `Source/dsp` and processor, G for editor and page, R runs)**
 - One fix per finding, each with a gate row or probe where one applies, and a negative control for each new row. Info tier stays listed, untouched.
 - P6 if confirmed.
 - A change under `Source/dsp` or in `runEngine`: full harness and controls F1–F10. A Stage 2 row changing value is a **STOP**.
 - Mark each finding resolved in CODE_REVIEW.md with the commit and the gate.
 - Depends on: T5.
 
-**T7. [ ] Sweep and commit 0.8.0 (R)**
+**T7. [x] Sweep and commit 0.8.0 (R)**
 - `VERSION 0.8.0`. Harness full (687 rows plus new ones), F1–F10 counts as in Stage 3 verify unless a new row is documented to change one, G-RT 0, G-CPU ≤ 5 % (unlocked screen). If the page or editor changed: binding probe, preset probe, check-i18n, both lints, check-ui-labels, contrast, tooltip clamp, boot-all-uis, Windows WebView2 gate.
 - Commit: `feat: O-AmbiComp 0.8.0 - …`, paths `plugins/O-AmbiComp`. Not installed.
 - Depends on: T6.

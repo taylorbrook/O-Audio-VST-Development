@@ -64,6 +64,10 @@
       SWITCH    with hover help OFF a control's tip does not show and the
                 gear's (data-tip-always) still does.
 
+      ROWS      (WR-08) with the settings popover open, the Language and the
+                Hover-help tip overlap neither .settings-row, in every
+                language: the page moves them to the left of the popover.
+
     usage: node tests/ui_tooltip_clamp_check.js [--root <repo root>]
            --root: a scratch tree holding plugins/O-AmbiComp (negative
            controls); default is the repository this file sits in.
@@ -258,6 +262,7 @@ function check(cond, desc) {
 
             let clampedCount = 0, flippedCount = 0, worstRight = -1e9, worstRightId = '-', widest = 0, tallest = 0, tallestId = '-';
             const measured = new Set();
+            let settingsTips = 0;
 
             const sweep = async (pass) => {
                 for (const a of anchors) {
@@ -282,14 +287,20 @@ function check(cond, desc) {
                         const t = document.getElementById('tooltip');
                         const r = t.getBoundingClientRect();
                         const arrow = parseFloat(getComputedStyle(t).getPropertyValue('--arrow-x')) || 0;
-                        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height, arrow,
+                        // WR-08: the settings rows the tip lies on (any overlap of the two boxes).
+                        const rows = [...document.querySelectorAll('.settings-popover:not([hidden]) .settings-row')].filter((row) => {
+                            const q = row.getBoundingClientRect();
+                            return q.width > 0 && q.height > 0 && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top;
+                        }).length;
+                        const arrowY = parseFloat(getComputedStyle(t).getPropertyValue('--arrow-y')) || 0;
+                        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height, arrow, arrowY, rows,
                                  placement: t.getAttribute('data-placement') || '?', text: (t.textContent || '').trim().length };
                     });
 
                     const notShrunk = m.w > NATURAL_MAX_W * 0.5 || m.text < 40;
                     const insideX   = m.left >= TOOLTIP_MARGIN - 0.5 && m.right <= SHIP_W - TOOLTIP_MARGIN + 0.5;
                     const insideY   = m.top >= -0.5 && m.bottom <= SHIP_H + 0.5;
-                    const arrowOk   = m.arrow >= 0 && m.arrow <= m.w;
+                    const arrowOk   = m.arrow >= 0 && m.arrow <= m.w && (m.placement !== 'left' || (m.arrowY >= 0 && m.arrowY <= m.h));
                     const withinCap = m.w <= NATURAL_MAX_W + 0.5;      // the page is border-box: the cap includes padding and border
 
                     if (m.right > worstRight) { worstRight = m.right; worstRightId = a.name; }
@@ -305,6 +316,11 @@ function check(cond, desc) {
                         + (notShrunk ? '' : ' — SHRINK-WRAPPED') + (insideX ? '' : ' — OVERFLOWS HORIZONTALLY')
                         + (insideY ? '' : ' — OVERFLOWS VERTICALLY') + (arrowOk ? '' : ' — ARROW OUTSIDE TIP')
                         + (withinCap ? '' : ' — WIDER THAN max-width'));
+                    if (pass === 'settings') {
+                        ++settingsTips;
+                        check(m.rows === 0, `[${lang}] ${a.name}: the tip covers no settings row (${m.placement})`
+                            + (m.rows === 0 ? '' : ` — COVERS ${m.rows} SETTINGS ROW(S)`));
+                    }
                     await leave();
                 }
             };
@@ -322,6 +338,7 @@ function check(cond, desc) {
             await sweep('settings');
             await page.keyboard.press('Escape');
             await page.waitForTimeout(50);
+            check(settingsTips === 2, `[${lang}] both settings tooltips (Language, Hover help) were measured against the settings rows: ${settingsTips}/2`);
 
             check(measured.size === anchors.length,
                 `[${lang}] every tooltip anchor was measured (page + open settings popover): ${measured.size}/${anchors.length}`

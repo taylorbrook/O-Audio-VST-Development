@@ -24,7 +24,7 @@
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Rows (168 in a plain run):
+    Rows (171 in a plain run):
 
       Phase 2.1 gates again, one detector option at a time (Omni (W); order 2;
       SC HPF 200 Hz; SC LPF 2 kHz; Peak; RMS) and all together:
@@ -43,13 +43,18 @@
                   magnitude (6 rows); one impulse per channel in turn gives
                   the same SC Listen response on every channel (3 rows). 9 rows
       G-CLICK     audio steps, 18 events x orders 3, 7.                36 rows
-                  audio sweeps, 5 parameters x orders 3, 7.            10 rows
+                  audio sweeps, 5 parameters x orders 3, 7; each also
+                  asserts that the sweep moved (see THE SWEEPS).      10 rows
                   gain-tap rows: mode / order / source x orders 3, 7.  12 rows
                   gain-tap INFO rows (no ramp exists): sc_hpf, sc_lpf,
                   attack, release.                                      6 rows
       G-NAN       32 kHz with SC LPF 18 kHz: effective corner 14.4 kHz and a
                   finite output; the corner hook at 48 / 44.1 kHz.      2 rows
                   (every G-CLICK row also requires a finite render)
+      G-NAN recover  one NaN (or +Inf) sample on channel 0 with a sidechain
+                  filter on: the gain reduction returns to the clean
+                  render's, and SC Listen carries no non-finite sample
+                  after the sample has left the delay.                  3 rows
       G-RT        180 blocks, 64 channels, every compressor-side parameter
                   changing each block: zero allocations.                1 row
 
@@ -73,6 +78,19 @@
 
     Thresholds are the plan's (PLAN.md T8, RESEARCH section 8) and are not
     tuned here. Every step row prints its F7 minimum.
+
+    THE SWEEPS. The swept value is written at every 64-sample block start
+    inside the sweep (main.cpp, renderEngineTier). Until 0.7.1 the write was
+    conditioned on (pos - start) % 64 == 0 at a block start; the sweep starts
+    at 12000 (12000 mod 64 = 32), so no block met it, the "sweep" render was
+    the held-A render and every row read kappa 1.00 without measuring
+    anything. Each sweep row now also asserts that the sweep MOVED: its gain
+    tap differs from held A's, and over the last 50 ms of the render it
+    equals held B's within 0.1 dB. F14 restores the old condition and must
+    fail all of them on that assertion. F7 must fail the threshold, ratio,
+    makeup and mix rows (and the lookahead rows of Phase 2.3); the knee rows
+    (and the ceiling rows of Phase 2.3) pass under F7, as documented in
+    harness_common.h -> expectFor.
 
     RAMP SHAPE. The engine's ramps are cubic Hermite segments of the
     contract's lengths: a smoothstep from rest (standing in for the raised
@@ -1266,25 +1284,83 @@ inline void rowsClickSteps (int fault)
 }
 
 // Sweeps: the parameter crosses its range in 2 s, a new value every 64
-// samples. No F7 expectation (see harness_common.h -> expectFor); the F7
-// reading is rendered and printed as information in every run.
+// samples. f7Moves: the row is listed for F7 (harness_common.h -> expectFor,
+// G-CLICK.sweep); otherwise it is documented as passing under F7
+// (G-CLICK.sweep.flat). The F7 reading is rendered and printed in every run.
 struct ClickSweep
 {
     const char* name;
     const char* id;
     double      from, to, level;
     bool        kneeRow;
+    bool        f7Moves;
 };
 
-inline void rowsClickSweeps()
+inline const char* sweepKey (const ClickSweep& sw) noexcept
+{
+    return sw.f7Moves ? "G-CLICK.sweep" : "G-CLICK.sweep.flat";
+}
+
+// The sweep really swept: its gain tap is not held A's, and after the sweep
+// (the last 2400 samples of the render: past the end of the sweep, the
+// 20 ms ramps and Lmax) it is held B's.
+inline constexpr int    kSweepTail    = 2400;
+inline constexpr double kSweepEndGate = 0.1;            // dB
+
+struct SweepMoved
+{
+    long long differing = 0;        // tap values that differ from held A (-1: lengths differ)
+    double    endGapDb  = 999.0;    // largest |dB| between the sweep's tap and held B's over the tail
+    bool      ok        = false;
+};
+
+inline SweepMoved sweepMoved (const std::vector<float>& sweep, const std::vector<float>& heldA,
+                              const std::vector<float>& heldB) noexcept
+{
+    SweepMoved m;
+
+    m.differing = tapDifference (sweep, heldA);
+
+    if (sweep.size() == heldB.size() && sweep.size() >= static_cast<size_t> (kSweepTail))
+    {
+        double gap = 0.0;
+
+        for (size_t i = sweep.size() - static_cast<size_t> (kSweepTail); i < sweep.size(); ++i)
+        {
+            const double d = std::abs (gainDb (sweep[i]) - gainDb (heldB[i]));
+
+            if (! std::isfinite (d))
+            {
+                gap = 999.0;
+                break;
+            }
+
+            gap = std::max (gap, d);
+        }
+
+        m.endGapDb = gap;
+    }
+
+    m.ok = m.differing > 0 && m.endGapDb <= kSweepEndGate;
+
+    return m;
+}
+
+inline std::string sweepMovedText (const SweepMoved& m)
+{
+    return fmt ("moved: %lld tap values differ from held A (must be > 0), end gain within %.3g dB of held B (gate %.1f)",
+                m.differing, m.endGapDb, kSweepEndGate);
+}
+
+inline void rowsClickSweeps (int fault)
 {
     static const ClickSweep sweeps[] =
     {
-        { "sweep threshold -60..0", "threshold",   -60.0,   0.0, 1.0,        false },
-        { "sweep ratio 1..20",      "ratio",         1.0,  20.0, 1.0,        false },
-        { "sweep knee 0..20 (at T)", "knee",         0.0,  20.0, kKneeLevel, true  },
-        { "sweep makeup -12..+24",  "output_gain", -12.0,  24.0, 1.0,        false },
-        { "sweep mix 0..100",       "mix",           0.0, 100.0, 1.0,        false },
+        { "sweep threshold -60..0", "threshold",   -60.0,   0.0, 1.0,        false, true  },
+        { "sweep ratio 1..20",      "ratio",         1.0,  20.0, 1.0,        false, true  },
+        { "sweep knee 0..20 (at T)", "knee",         0.0,  20.0, kKneeLevel, true,  false },
+        { "sweep makeup -12..+24",  "output_gain", -12.0,  24.0, 1.0,        false, true  },
+        { "sweep mix 0..100",       "mix",           0.0, 100.0, 1.0,        false, true  },
     };
 
     for (int order : { 3, 7 })
@@ -1301,10 +1377,14 @@ inline void rowsClickSweeps()
 
             auto sweep = specs[0];
             sweep.sweeps.push_back ({ sw.id, sw.from, sw.to, kSweepStart, kSweepEnd, kClickBlock });
-            specs.push_back (sweep);
 
             auto snapped = sweep;
             snapped.fault = 7;
+
+            const Expect ex = expectFor (fault, sweepKey (sw));
+            sweep.fault = injectedFault (fault, sweepKey (sw));
+
+            specs.push_back (sweep);
             specs.push_back (snapped);
 
             const auto results = runJob (specs);
@@ -1331,10 +1411,19 @@ inline void rowsClickSweeps()
             const auto   k7  = kappaRatio (results[3].data, results[0].data, results[1].data, kSweepFrom, kSweepTo);
             const double grA = tapGrDb (results[0].tap), grB = tapGrDb (results[1].tap);
             const auto   bad = nonFiniteCount (results[2].data);
+            const auto   mv  = sweepMoved (results[2].tap, results[0].tap, results[1].tap);
 
-            row (name, k.used > 0 && bad == 0 && clickDriven (sw.kneeRow, grA, grB) && k.ratio <= 2.0,
-                 fmt ("kappa ratio=%.2f on ch %d of %d (gate <= 2.0; F7 reads %.2f, INFO: no F7 minimum for a sweep), non-finite=%lld, GR held=%.1f / %.1f dB",
-                      k.ratio, k.channel, k.used, k7.ratio, bad, grA, grB));
+            const bool pass = k.used > 0 && bad == 0 && clickDriven (sw.kneeRow, grA, grB) && mv.ok && k.ratio <= 2.0;
+
+            // F14: the sweep render is held A's, bit for bit. F7: the sweep
+            // moved and its steps read above the gate.
+            const bool stated = fault == 14 ? mv.differing == 0 : (mv.ok && k.ratio > 2.0);
+
+            verdict (name, ex, true, pass, stated,
+                     fmt ("kappa ratio=%.2f on ch %d of %d (gate <= 2.0; F7 reads %.2f, %s), %s, non-finite=%lld, GR held=%.1f / %.1f dB",
+                          k.ratio, k.channel, k.used, k7.ratio,
+                          sw.f7Moves ? "must read > 2.0 under F7" : "INFO: F7 does not move this row",
+                          sweepMovedText (mv).c_str(), bad, grA, grB));
         }
     }
 }
@@ -1596,6 +1685,137 @@ inline void rowsGNan (int fault)
 }
 
 //==============================================================================
+// G-NAN recover (engine tier). A 1 kHz plane-wave sine of amplitude 0.5
+// against threshold -30 dB, ratio 4, peak detector: about 18 dB of gain
+// reduction. One sample of channel 0 is NaN (or +Inf) at 1 s, with a
+// sidechain filter on. The filter recurrences feed back, so without the
+// state scrub of ScFilterBank::process that channel's detector feed stays
+// NaN, the level reads the floor and the compressor stops working (F12).
+//
+//   (a) over the last 0.5 s the gain tap equals the clean render's (the same
+//       stimulus without the sample) within 0.01 dB, and the clean render
+//       holds at least 6 dB of reduction there;
+//   (b) with SC Listen on, no output sample is non-finite from
+//       poison + one block (512) + Lmax on. Before that bound the sample
+//       itself comes out, on channel 0: that count is printed and must be
+//       above 0 (the stimulus really reached the output).
+
+inline void rowsGNanRecover (int fault)
+{
+    constexpr int    kSamples  = 96000;         // 2 s
+    constexpr int    kPoison   = 48000;         // 1 s
+    constexpr int    kWindow   = 24000;         // the last 0.5 s
+    constexpr int    kBound    = kPoison + 512 + kLmax48k;
+    constexpr double kGapGate  = 0.01;          // dB
+    constexpr double kGrMin    = 6.0;           // dB
+
+    struct Case { const char* name; const char* id; double hz; int kind; };
+
+    static const Case cases[] =
+    {
+        { "sc_hpf 100 Hz, NaN",  "sc_hpf",  100.0, 0 },
+        { "sc_hpf 100 Hz, +Inf", "sc_hpf",  100.0, 1 },
+        { "sc_lpf 2 kHz, NaN",   "sc_lpf", 2000.0, 0 },
+    };
+
+    const Expect ex  = expectFor (fault, "G-NAN.recover");
+    const int    inj = injectedFault (fault, "G-NAN.recover");
+
+    for (const auto& c : cases)
+    {
+        const auto name = fmt ("G-NAN recover o3 %s", c.name);
+
+        auto clean = engineSpec (3, "sine", "typical", kSamples, 0, 0.5);
+        clean.freq      = 1000.0;
+        clean.overrides = { { "threshold", -30.0 }, { "ratio", 4.0 }, { "detector_mode", 1.0 }, { c.id, c.hz } };
+
+        auto poisoned = clean;
+        poisoned.poisonAt   = kPoison;
+        poisoned.poisonKind = c.kind;
+        poisoned.fault      = inj;
+
+        auto listen = poisoned;
+        listen.overrides.emplace_back ("sc_listen", 1.0);
+
+        const auto results = runJob ({ clean, poisoned, listen });
+        const auto error   = firstError (results);
+
+        if (! error.empty())
+        {
+            row (name, false, error);
+            continue;
+        }
+
+        bool shapes = true;
+
+        for (const auto& r : results)
+            shapes = shapes && shapeOk (r, 16, kSamples) && static_cast<int> (r.tap.size()) == kSamples;
+
+        if (! shapes)
+        {
+            row (name, false, "wrong output shape");
+            continue;
+        }
+
+        // (a) the gain over the last window, clean against poisoned.
+        double gap = 0.0, cleanMin = 999.0, poisonedMax = 0.0;
+        long long tapBad = 0;
+
+        for (int i = kSamples - kWindow; i < kSamples; ++i)
+        {
+            const float gc = results[0].tap[static_cast<size_t> (i)];
+            const float gp = results[1].tap[static_cast<size_t> (i)];
+
+            if (! std::isfinite (gc) || ! std::isfinite (gp))
+            {
+                ++tapBad;
+                continue;
+            }
+
+            gap         = std::max (gap, std::abs (gainDb (gc) - gainDb (gp)));
+            cleanMin    = std::min (cleanMin, gainDb (gc));
+            poisonedMax = std::max (poisonedMax, gainDb (gp));
+        }
+
+        // (b) SC Listen: non-finite output samples before and from the bound.
+        long long early = 0, late = 0;
+        std::set<int> lateChannels;
+
+        for (int ch = 0; ch < 16; ++ch)
+        {
+            const auto& y = results[2].data[static_cast<size_t> (ch)];
+
+            for (int i = 0; i < kSamples; ++i)
+            {
+                if (std::isfinite (y[static_cast<size_t> (i)]))
+                    continue;
+
+                if (i < kBound)
+                {
+                    ++early;
+                }
+                else
+                {
+                    ++late;
+                    lateChannels.insert (ch);
+                }
+            }
+        }
+
+        const bool driven = cleanMin >= kGrMin && cleanMin < 900.0;
+        const bool pass   = driven && tapBad == 0 && gap <= kGapGate && early > 0 && late == 0;
+
+        // F12: the reduction is gone for good and SC Listen keeps the NaN.
+        const bool stated = driven && tapBad == 0 && poisonedMax <= 0.5 && late > 0;
+
+        verdict (name, ex, true, pass, stated,
+                 fmt ("last %.1f s: gain differs from the clean render by %.3g dB at most (gate %.2f), GR clean >= %.2f dB (must be >= %.0f), GR after the sample <= %.2f dB, non-finite tap values=%lld; SC Listen: non-finite output samples from sample %d on=%lld on ch {%s} (must be 0), before it=%lld (must be > 0)",
+                      static_cast<double> (kWindow) / kFs, gap, kGapGate, cleanMin, kGrMin, poisonedMax, tapBad,
+                      kBound, late, channelList (lateChannels).c_str(), early));
+    }
+}
+
+//==============================================================================
 // G-RT (engine tier, in a child): see runRtChild above.
 
 inline void rowGRt()
@@ -1651,13 +1871,16 @@ inline void runGates22 (int fault)
     rowsClickSteps (fault);
 
     std::printf ("\nPhase 2.2 - G-CLICK audio rows: 2 s sweeps, a new value every 64 samples\n");
-    rowsClickSweeps();
+    rowsClickSweeps (fault);
 
     std::printf ("\nPhase 2.2 - G-CLICK gain-tap rows (S2, attack 0.1 ms, release 10 ms)\n");
     rowsClickTaps (fault);
 
     std::printf ("\nPhase 2.2 - G-NAN (engine tier)\n");
     rowsGNan (fault);
+
+    std::printf ("\nPhase 2.2 - G-NAN recover: one non-finite sample with a sidechain filter on (engine tier)\n");
+    rowsGNanRecover (fault);
 
     std::printf ("\nPhase 2.2 - G-RT (engine tier)\n");
     rowGRt();

@@ -136,6 +136,7 @@ void Engine::prepare (double sampleRate, int maxBlock, int order)
 
    #if OAMBICOMP_TEST_FAULTS
     scFilter.setClampEnabled (testFault != 8);
+    scFilter.setScrubEnabled (testFault != 12);
    #endif
 
     scFilter.prepare (sampleRateHz, maxBlockSize, numCh);

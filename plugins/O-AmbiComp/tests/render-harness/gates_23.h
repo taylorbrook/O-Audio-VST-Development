@@ -62,7 +62,8 @@
     engine's detector is used. Each interpolated point reads only samples
     that exist (the FIR is causal and the render starts from silence).
 
-    F7 AND THE LIMITER CLICK ROWS. Only "limiter on -> off" is listed for F7.
+    F7 AND THE LIMITER CLICK ROWS. Of the step rows only "limiter on -> off"
+    is listed for F7 (the lookahead SWEEP rows are too: gates_22.h, THE SWEEPS).
     With the ramp of the limiter amount removed the gain jumps from g_l to 1
     in one sample. The other changes pass through the gain law first: a
     ceiling step and "limiter off -> on" reach the output through the sliding
@@ -1086,11 +1087,12 @@ inline void rowsClick23 (int fault)
         }
     }
 
-    // Sweeps: 2 s, a new value every 64 samples.
+    // Sweeps: 2 s, a new value every 64 samples (gates_22.h, THE SWEEPS).
+    // Lookahead is listed for F7; ceiling passes under it, as documented.
     static const ClickSweep sweeps[] =
     {
-        { "sweep ceiling -24..0",   "ceiling",   -24.0, 0.0, 2.0, false },
-        { "sweep lookahead 1.5..5", "lookahead",   1.5, 5.0, 2.0, false },
+        { "sweep ceiling -24..0",   "ceiling",   -24.0, 0.0, 2.0, false, false },
+        { "sweep lookahead 1.5..5", "lookahead",   1.5, 5.0, 2.0, false, true  },
     };
 
     for (int order : { 3, 7 })
@@ -1107,10 +1109,14 @@ inline void rowsClick23 (int fault)
 
             auto sweep = specs[0];
             sweep.sweeps.push_back ({ sw.id, sw.from, sw.to, kSweepStart, kSweepEnd, kClickBlock });
-            specs.push_back (sweep);
 
             auto snapped = sweep;
             snapped.fault = 7;
+
+            const Expect sweepEx = expectFor (fault, sweepKey (sw));
+            sweep.fault = injectedFault (fault, sweepKey (sw));
+
+            specs.push_back (sweep);
             specs.push_back (snapped);
 
             const auto results = runJob (specs);
@@ -1138,12 +1144,19 @@ inline void rowsClick23 (int fault)
             const double grA = tapGrDb (results[0].limTap), grB = tapGrDb (results[1].limTap);
             const auto   bad = nonFiniteCount (results[2].data);
 
+            const auto   mv  = sweepMoved (results[2].tap, results[0].tap, results[1].tap);
+
             const bool lookahead = std::string (sw.id) == "lookahead";
 
-            row (name, k.used > 0 && bad == 0 && std::max (grA, grB) >= 6.0 && k.ratio <= 2.0,
-                 fmt ("kappa ratio=%.2f on ch %d of %d (gate <= 2.0; F7 reads %.2f, INFO: no F7 minimum for a sweep), non-finite=%lld, limiter GR held=%.1f / %.1f dB%s",
-                      k.ratio, k.channel, k.used, k7.ratio, bad, grA, grB,
-                      lookahead ? " [unmodelled: a reading above 2.0 is a STOP, not a tuning]" : ""));
+            const bool pass   = k.used > 0 && bad == 0 && std::max (grA, grB) >= 6.0 && mv.ok && k.ratio <= 2.0;
+            const bool stated = fault == 14 ? mv.differing == 0 : (mv.ok && k.ratio > 2.0);
+
+            verdict (name, sweepEx, true, pass, stated,
+                     fmt ("kappa ratio=%.2f on ch %d of %d (gate <= 2.0; F7 reads %.2f, %s), %s, non-finite=%lld, limiter GR held=%.1f / %.1f dB%s",
+                          k.ratio, k.channel, k.used, k7.ratio,
+                          sw.f7Moves ? "must read > 2.0 under F7" : "INFO: F7 does not move this row",
+                          sweepMovedText (mv).c_str(), bad, grA, grB,
+                          lookahead ? " [unmodelled: a reading above 2.0 is a STOP, not a tuning]" : ""));
         }
     }
 }

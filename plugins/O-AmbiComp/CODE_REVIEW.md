@@ -25,7 +25,8 @@ raw_findings_before_verification: 42
 adversarially_verified: 11
 refuted_in_verification: 0
 downgraded_in_verification: 3
-status: issues_found
+status: warnings_resolved
+resolved_in: 0.8.0 (WR-01 to WR-08, IN-05, IN-09; 32 Info open)
 ---
 
 # O-AmbiComp — Code Review (0.7.1)
@@ -44,7 +45,7 @@ None.
 - **Scenario:** `sc_hpf` above 0 or `sc_lpf` on, and an upstream plugin emits one NaN or Inf on a detector channel. The detector feed stays NaN, the level reads the floor, and the compressor stops reducing gain on later finite audio until the filter is toggled or the host re-prepares. With SC Listen on, the affected channel outputs NaN indefinitely.
 - **Verification:** confirmed by measurement (engine compiled standalone, order 1, 48 kHz, peak mode, threshold −30, ratio 4): clean with HPF 100 Hz reads −12.25 dB of gain; after one NaN or one +Inf it reads 0.00 dB for the rest of a 4 s render; `Engine::reset()` restores −12.25 dB. With the filters off the engine recovers by itself. One sub-claim corrected: SC Listen carries NaN on the channel that received it, not on every output.
 - **Fix:** at the end of `ScFilterBank::process`, zero the states of any channel whose state is not finite.
-- **Status:** open
+- **Status:** resolved in 0.8.0 — state scrub at the end of `ScFilterBank::process`. Gate: three `G-NAN recover` rows (gain equals the clean render over the last 0.5 s, clean GR ≥ 16.6 dB, no non-finite SC Listen sample after the bound); control fault 12 fails all three (GR 0.00 dB)
 
 ### WR-02 — `AudioProcessor::reset()` is not overridden
 - **Where:** `Source/PluginProcessor.h` (no `reset()`); `Source/PluginProcessor.cpp` about 174–177 (only `releaseResources()` calls `engine.reset()`).
@@ -52,7 +53,7 @@ None.
 - **Scenario:** a host stops processing mid-signal, flushes, and resumes elsewhere: the first 5 ms out is the old audio at the old gain. Mostly an AU exposure (VST3 `setActive (false)` already reaches `releaseResources()`).
 - **Verification:** confirmed in both wrappers. `Engine::reset()` is fills, ramp snaps and scalars only, including `ScFilterBank::reset`, so it is safe on the audio thread.
 - **Fix:** `void reset() override` that takes the callback lock and calls `engine.reset()`.
-- **Status:** open
+- **Status:** resolved in 0.8.0 — `reset()` override under the callback lock. Gate: `P-RESET` (first 240 samples exactly 0, output equal to a fresh instance, 0 allocations); control fault 13 fails it (3840 of 3840 lead samples non-zero)
 
 ### WR-03 — The 14 G-CLICK sweep rows never sweep
 - **Where:** `tests/render-harness/main.cpp` about 397; `gates_22.h` about 1065, 1072–1073, 1281–1303; `gates_23.h` about 1090–1109; rationale comment in `harness_common.h` about 894–897.
@@ -60,7 +61,7 @@ None.
 - **Impact:** the Stage 2 statement that click gates pass under continuous automation rested on these rows. No engine defect is hiding: seven hand-aligned sweeps read κ 1.00–1.10 clean, against 3.3–46 under fault 7 at 64-sample blocks (knee 1.14, ceiling 1.00: these two need another control, see IN-27).
 - **Verification:** confirmed by reading and by a `--phase 22` run.
 - **Fix:** write at every block start in range (no modulo); assert in each row that the sweep render differs from held A and ends at held B's gain; list the rows that fault 7 moves as must-fail.
-- **Status:** open
+- **Status:** resolved in 0.8.0 — the sweep writes at every block start; each of the 14 rows asserts that it moved and ends on held B. Real κ: 1.00–1.02 (threshold, ratio, knee, makeup, mix, ceiling), 1.10 / 1.11 (lookahead), gate 2.0. Control fault 14 (old condition) fails all 14; fault 7 now fails the ten threshold / ratio / makeup / mix / lookahead rows (κ 3.3–46), knee and ceiling pass under it as documented (IN-27)
 
 ### WR-04 — First meter frame after the editor opens carries maxima from the whole time it was closed
 - **Where:** `Source/PluginEditor.cpp` about 246–264 (`pageReady`), about 452 (first tick); `Source/PluginProcessor.cpp` about 303–324.
@@ -68,7 +69,7 @@ None.
 - **Scenario:** loud passage with the editor closed, then open it: both level columns and both GR columns jump to the old peak. With the host idle it is held 0.5 s and written into the GR history; with audio running it is a one-tick spike stretched by the release ballistics.
 - **Verification:** confirmed. `meterHold.reset()` from the first report is not needed (a new editor's hold is already idle) and would blank the meters on a page reload.
 - **Fix:** in `pageReady`, inside the `! isTimerRunning()` branch, discard one `readAndResetUiMeters()` before `startTimerHz`.
-- **Status:** open
+- **Status:** resolved in 0.8.0 — one discarded read in `pageReady` before the timer starts. Gate: harness row `M-OPEN` (without the discarded read the first frame shows 12.55 dB of limiter GR; with it, 0 and the quiet level). The row proves the discarded read is sufficient; that the editor makes it is a hands-on item in the verify checklist
 
 ### WR-05 — The Save dialog ignores the folder the user picked
 - **Where:** `Source/PluginEditor.cpp` about 279–302.
@@ -76,7 +77,7 @@ None.
 - **Scenario:** save "Bright" from a dialog showing the Desktop: nothing appears there, and an existing `User/Bright.json` is replaced without a prompt.
 - **Verification:** confirmed. Not a suite design: 14 editors already honour the folder (O-Chorus 1.9.0, IN-04); O-Comp, the port source, does not.
 - **Fix:** the O-Chorus three-way branch — User folder → `savePreset (name)`; Factory folder → refuse; anywhere else → `savePresetToFile (file)`. Create the User folder before building the chooser.
-- **Status:** open
+- **Status:** resolved in 0.8.0 — three-way branch (User folder / Factory refused / elsewhere by file), User folder created before both choosers. Gate: static rows in `tests/ui_preset_probe.js` (exactly one `savePresetToFile` call, in the last arm); hands-on item in the verify checklist
 
 ### WR-06 — Value entry reads a decimal comma as an integer and loses a typographic minus
 - **Where:** `Source/ui/public/js/app.js` about 353–358 (`numOf`).
@@ -84,7 +85,7 @@ None.
 - **Scenario:** French UI, keypad comma: `2,5` in Ratio commits 2.0:1; `-18,5` in Threshold commits −18.0; a pasted `−18` commits 0.0 dB.
 - **Verification:** confirmed in the served page. Seven newer suite pages already normalise both.
 - **Fix:** normalise U+2212 / U+2013 to `-` and the comma to `.` before matching.
-- **Status:** open
+- **Status:** resolved in 0.8.0 — `numOf` normalises U+2212 / U+2013 and the comma. Gate: four value-entry rows in `tests/ui_binding_probe.js` (French UI); control on the old page fails all four
 
 ### WR-07 — Canvas captions are painted under the transfer curve
 - **Where:** `Source/ui/public/js/app.js` about 732–751 (numerals, "Ceiling"), then about 755–768 (curve with a 6 px cream casing).
@@ -92,7 +93,7 @@ None.
 - **Scenario:** threshold −30, ratio 2.4, makeup +12, ceiling −1: the caption reads "Ceilin" and the "−48" numeral is cut. Any curve through the top-right corner or the left edge does it.
 - **Verification:** confirmed with a second render at other settings.
 - **Fix:** draw the numerals and the caption after the curve.
-- **Status:** open
+- **Status:** resolved in 0.8.0 — numerals and caption painted after the curve. Gate: caption-ink rows in `tests/ui_binding_probe.js` (101 / 104 px parked / crossed; the old page reads 101 / 71)
 
 ### WR-08 — Settings tooltips cover the other settings row
 - **Where:** `showTooltip` placement, `Source/ui/public/js/app.js` about 1405–1412; bindings in `js/i18n.js`.
@@ -100,7 +101,7 @@ None.
 - **Scenario:** open settings to turn hover help off and rest on the Language select: the row disappears while the pointer is there.
 - **Verification:** confirmed; the mirror case was found by the refuter. The same overlap exists in O-Comp and O-ReverseDelay. `showTooltip` is canon text (compared by `scripts/check-ui-canon.js`), so the fix is a wrapper.
 - **Fix:** wrap `showTooltip` from `init()`: for a target inside the settings popover, place the tip to the left of the popover.
-- **Status:** open
+- **Status:** resolved in 0.8.0 — `showTooltip` wrapped from `init()`; tips for targets inside the settings popover sit to its left (x 470–700, popover edge 708), arrow on the right edge. Gate: "covers no settings row" in `tests/ui_tooltip_clamp_check.js`, three languages; control on the old page fails five
 
 ## Info
 
@@ -113,11 +114,11 @@ Listed, not fixed in this stage unless marked.
 
 **Processor**
 - **IN-04** A preset load can hand the audio thread a snapshot taken mid-sequence (defaults for one block; limiter may ramp in and out).
-- **IN-05** `capturePing()` runs in release builds with no reader: up to 16 channels scanned per block, bounded, thread-safe, pure waste. **Fixed in this stage** (plan P6: compiled only with `OAMBICOMP_PING_EDITOR`).
+- **IN-05** `capturePing()` runs in release builds with no reader: up to 16 channels scanned per block, bounded, thread-safe, pure waste. **Fixed in 0.8.0** (plan P6: compiled only with `OAMBICOMP_PING_EDITOR`; G-CPU re-taken, 2.754 % of one core).
 - **IN-06** `getStateInformation` writes `uiLanguage` into the live tree without the APVTS lock.
 - **IN-07** Reported latency is 0 until the first `prepareToPlay`.
 - **IN-08** A NaN meter value never stores, so the meters go idle instead of flagging it.
-- **IN-09** Stale header comments (`PluginProcessor.h` about 36–38, 93–94).
+- **IN-09** Stale header comments (`PluginProcessor.h` about 36–38, 93–94). **Fixed in 0.8.0.**
 - **IN-10** Constructor file write once factory presets exist (`initializeFactoryPresets()`): accepted suite convention. Unwritable home → every construction retries, empty list, no error; a renamed factory preset stays on disk.
 
 **Editor and bridge**

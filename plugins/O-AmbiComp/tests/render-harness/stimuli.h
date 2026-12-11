@@ -71,6 +71,8 @@
 
 #include "harness_common.h"
 
+#include <limits>
+
 namespace oac
 {
 
@@ -483,6 +485,11 @@ inline Channels makeStimulus (const RenderSpec& s)
         buildRotation (s.order, s.rot, R.data());
         x = rotateChannels (x, s.order, R.data());
     }
+
+    // One non-finite sample on channel 0 (G-NAN recover).
+    if (s.poisonAt >= 0 && ! x.empty() && s.poisonAt < static_cast<int> (x[0].size()))
+        x[0][static_cast<size_t> (s.poisonAt)] = s.poisonKind == 1 ? std::numeric_limits<float>::infinity()
+                                                                   : std::numeric_limits<float>::quiet_NaN();
 
     return x;
 }

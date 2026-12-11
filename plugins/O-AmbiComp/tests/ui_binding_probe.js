@@ -398,6 +398,34 @@ async function driveAndReadBack(pw, params) {
                   `threshold ${t.scaled} "${t.text}", field open = ${t.editing}, ratio ${r.scaled}`);
             await setScaled('threshold', -18);
         }
+        // WR-06: a decimal comma and a typographic minus (French keypad, a
+        // pasted readout). The old parser stopped at the comma ("2,5" -> 2)
+        // and did not know U+2212 ("\u221218" -> 18, clamped to 0 dB).
+        {
+            await page.evaluate(() => window.__setLanguage('fr'));
+            const entry = async (id, typed) => {
+                await page.dblclick(`#${id}-value`);
+                await page.keyboard.type(typed);
+                await page.keyboard.press('Enter');
+                return readKnob(id);
+            };
+            for (const [id, start, typed, want] of [
+                ['ratio', 4, '2,5', 2.5],
+                ['threshold', -6, '\u221218', -18],
+                ['threshold', -6, '-18,5', -18.5],
+                ['threshold', -6, '\u201318,5', -18.5],
+            ]) {
+                await setScaled(id, start);
+                const k = await entry(id, typed);
+                const shown = typed.replace('\u2212', 'U+2212 ').replace('\u2013', 'U+2013 ');
+                check(near(k.scaled, want, 1e-4) && !k.editing,
+                      `${id}: value entry "${shown}" in the French UI commits ${want} (decimal comma, typographic minus)`,
+                      `state ${k.scaled}, field open = ${k.editing}`);
+            }
+            await page.evaluate(() => window.__setLanguage('en'));
+            await setScaled('threshold', -18);
+            await setScaled('ratio', 3);
+        }
         for (const id of toggles) {
             const got = await page.evaluate((id) => {
                 const st = window.__stubStates.toggles.get(id);
@@ -461,6 +489,59 @@ async function driveAndReadBack(pw, params) {
         check(new Set(widths.map((w) => w.toFixed(2))).size === 1, `header box is pinned: one width over every form and language (${widths[0]} px)`,
               [...new Set(widths.map((w) => w.toFixed(2)))].join(', '));
         await header('en', 3, 16, 0, 0);
+
+        // ── CURVE TEXT: painted over the curve (WR-07) ──────────────────────
+        // The "Ceiling" caption is read back as pixels inside the box
+        // measureText gives at its fillText call: once with the curve parked
+        // well below it, once with the curve and its cream casing running
+        // through it. The caption's core ink (madder, near-opaque) must be
+        // the same count in both; painted UNDER the curve it loses the part
+        // the curve covers.
+        console.log('-- transfer curve: the Ceiling caption is painted over the curve');
+        {
+            await page.evaluate(() => {
+                const P = CanvasRenderingContext2D.prototype, orig = P.fillText;
+                window.__captionBox = null;
+                P.fillText = function (t, x, y) {
+                    if (this.canvas.id === 'transferCurveCanvas' && this.textAlign === 'right') {
+                        const m = this.measureText(t);
+                        window.__captionBox = { text: String(t), x0: x - m.actualBoundingBoxLeft, x1: x + m.actualBoundingBoxRight,
+                                                y0: y - m.actualBoundingBoxAscent, y1: y + m.actualBoundingBoxDescent };
+                    }
+                    return orig.apply(this, arguments);
+                };
+            });
+            const caption = async (set) => {
+                await page.evaluate(() => { const t = window.__stubStates.toggles; t.get('auto_gain').setValue(false); t.get('limiter_enabled').setValue(true); });
+                for (const [id, v] of Object.entries(set)) await setScaled(id, v);
+                return page.evaluate(() => {
+                    const b = window.__captionBox;
+                    if (!b) return null;
+                    const c = document.getElementById('transferCurveCanvas');
+                    const dpr = window.devicePixelRatio;
+                    const x0 = Math.max(0, Math.floor(b.x0 * dpr) - 1), y0 = Math.max(0, Math.floor(b.y0 * dpr) - 1);
+                    const x1 = Math.min(c.width, Math.ceil(b.x1 * dpr) + 1), y1 = Math.min(c.height, Math.ceil(b.y1 * dpr) + 1);
+                    const d = c.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data;
+                    let ink = 0, curve = 0;
+                    for (let o = 0; o < d.length; o += 4) {
+                        if (d[o + 3] < 200) continue;
+                        if (Math.hypot(d[o] - 0x8C, d[o + 1] - 0x3B, d[o + 2] - 0x2E) < 40) ink++;                 // madder
+                        if (Math.hypot(d[o] - 0x6B, d[o + 1] - 0x8E, d[o + 2] - 0x4E) < 40
+                            || Math.hypot(d[o] - 0xFF, d[o + 1] - 0xF8, d[o + 2] - 0xDC) < 40) curve++;            // sage line or cream casing
+                    }
+                    return { text: b.text, w: x1 - x0, h: y1 - y0, ink, curve };
+                });
+            };
+            const parked  = await caption({ threshold: -18, ratio: 3, knee: 6, output_gain: 0, mix: 100, ceiling: -1 });
+            const crossed = await caption({ threshold: -30, ratio: 2.4, knee: 6, output_gain: 12, mix: 100, ceiling: -1 });
+            const tol = parked ? Math.max(4, Math.round(parked.ink * 0.05)) : 0;
+            check(!!parked && !!crossed && parked.text === 'Ceiling' && parked.ink >= 60 && parked.curve === 0 && crossed.curve >= 60,
+                  'the caption box is read in both states: curve clear of it when parked, through it at threshold -30, ratio 2.4, makeup +12, ceiling -1',
+                  JSON.stringify({ parked, crossed }));
+            check(!!parked && !!crossed && Math.abs(parked.ink - crossed.ink) <= tol,
+                  `the Ceiling caption keeps its ink with the curve through it (${parked && parked.ink} px parked, ${crossed && crossed.ink} px crossed, tolerance ${tol})`,
+                  JSON.stringify({ parked, crossed }));
+        }
 
         // ── METERS: one ambiMeters frame ────────────────────────────────────
         console.log('-- ambiMeters: one frame from the stub, the four columns and the dot read back');

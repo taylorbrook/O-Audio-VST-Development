@@ -25,7 +25,7 @@
     Developer: Taylor Brook
 
     The meter sources of the WebView UI. The audio path is the one of 0.4.0;
-    these rows read meters only. 17 rows in a plain run:
+    these rows read meters only. 19 rows in a plain run:
 
       M-LEVEL   engine tier, orders 3 and 7 x four detector settings (default,
                 sc_hpf 2 kHz, Omni (W), detector order 1): the level-in meter
@@ -47,6 +47,12 @@
                 vacuous), the held frames must never dip while blocks arrive,
                 must still stand one tick before the timeout, and must be
                 idle, envelope included, after it.                      1 row
+      M-OPEN    processor tier: loud blocks with limiter reduction and no
+                reader (the editor is closed), then quiet blocks. Without a
+                discarded read the first held frame carries the old
+                reduction; with one read discarded first (what the editor
+                does when its page reports ready) it shows 0 dB of limiter
+                reduction and the quiet level.                          1 row
 
     M-LEVEL STIMULUS ("weakw", stimuli.h). A single plane wave reads the same
     through W, through a first-order detector and at full order, so it cannot
@@ -89,7 +95,7 @@
 namespace oac
 {
 
-inline constexpr int kPhase30Rows = 18;
+inline constexpr int kPhase30Rows = 19;
 
 inline constexpr int kMeterOrders[] = { 3, 7 };
 
@@ -681,6 +687,162 @@ inline void rowMBlock()
 }
 
 //==============================================================================
+// M-OPEN (processor tier), CHILD side. The maxima of readAndResetUiMeters()
+// run whether or not an editor exists, so the first read of a new editor
+// returns the peak since the last editor closed. The editor discards one
+// read when its page reports ready (PluginEditor.cpp, pageReady).
+//
+// P-limit with limiter_release 10 ms on the order-3 bus, blocks of 4096: a
+// 1 kHz plane-wave sine of amplitude 1 for 4 blocks (the limiter holds about
+// 12 dB), then the same sine at amplitude 0.01 (-40 dB, far below the
+// ceiling) for 20 blocks, nothing read. Then the editor opens. Two fresh
+// processors run the same audio:
+//   A  no discard:  one more quiet block, then hold.step (read)
+//   B  discard:     one read thrown away, one more quiet block, then
+//                   hold.step (read)
+// A is the control inside the row: it must show the old reduction.
+
+inline constexpr int    kOpenOrder = 3, kOpenBlock = 4096, kOpenLoudBlocks = 4, kOpenQuietBlocks = 20;
+inline constexpr double kOpenQuietAmp = 0.01;       // -40 dB
+
+enum OpenSlot : size_t
+{
+    kOpenALim = 0, kOpenAIn, kOpenAOut,             // first held frame, no discard
+    kOpenDiscLim, kOpenDiscIn,                      // what the discarded read carried
+    kOpenBLim, kOpenBIn, kOpenBOut, kOpenBComp,     // first held frame after the discard
+    kOpenSlots
+};
+
+inline int runMeterOpenChild (Channels& out)
+{
+    std::vector<float> v (kOpenSlots, 0.0f);
+
+    const int  q = tk::shChannels (kOpenOrder);
+    const auto y = tk::sh (kOpenOrder, stimDirection (0), tk::Norm::SN3D);
+
+    for (int path = 0; path < 2; ++path)
+    {
+        AmbiCompProcessor p;
+        const auto set = juce::AudioChannelSet::ambisonic (kOpenOrder);
+
+        if (! p.setBusesLayout (layoutOf (set, set)))
+            return 10;
+
+        p.setRateAndBufferSizeDetails (kFs, kOpenBlock);
+        p.prepareToPlay (kFs, kOpenBlock);
+
+        ParamSet settings = settingParams ("limit");
+        settings.set ("limiter_release", 10.0);
+
+        if (! applyToProcessor (p, settings))
+            return 14;
+
+        Channels work (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (kOpenBlock), 0.0f));
+        std::vector<float*> ptrs (static_cast<size_t> (q));
+
+        for (int c = 0; c < q; ++c)
+            ptrs[static_cast<size_t> (c)] = work[static_cast<size_t> (c)].data();
+
+        juce::AudioBuffer<float> view (ptrs.data(), q, kOpenBlock);
+        juce::MidiBuffer midi;
+
+        long long blocksDone = 0;
+
+        const auto runBlock = [&] (double amp)
+        {
+            for (int i = 0; i < kOpenBlock; ++i)
+            {
+                const double t = static_cast<double> (blocksDone * kOpenBlock + i) / kFs;
+                const double s = amp * std::sin (2.0 * 3.14159265358979323846 * 1000.0 * t);
+
+                for (int c = 0; c < q; ++c)
+                    work[static_cast<size_t> (c)][static_cast<size_t> (i)] = static_cast<float> (y[static_cast<size_t> (c)] * s);
+            }
+
+            p.processBlock (view, midi);
+            ++blocksDone;
+        };
+
+        for (int b = 0; b < kOpenLoudBlocks; ++b)
+            runBlock (1.0);
+
+        for (int b = 0; b < kOpenQuietBlocks; ++b)
+            runBlock (kOpenQuietAmp);
+
+        // The editor opens here.
+        AmbiComp::UiMeterHold hold;
+
+        if (path == 1)
+        {
+            const auto discarded = p.readAndResetUiMeters();
+
+            v[kOpenDiscLim] = discarded.limGrDb;
+            v[kOpenDiscIn]  = discarded.levelInDb;
+        }
+
+        runBlock (kOpenQuietAmp);       // the audio between the open and the first tick
+
+        const auto frame = hold.step (p.readAndResetUiMeters());
+
+        if (path == 0)
+        {
+            v[kOpenALim] = frame.limGrDb;
+            v[kOpenAIn]  = frame.levelInDb;
+            v[kOpenAOut] = frame.levelOutDb;
+        }
+        else
+        {
+            v[kOpenBLim]  = frame.limGrDb;
+            v[kOpenBIn]   = frame.levelInDb;
+            v[kOpenBOut]  = frame.levelOutDb;
+            v[kOpenBComp] = frame.compGrDb;
+        }
+    }
+
+    out.assign (1, v);
+
+    return 0;
+}
+
+// PARENT side.
+inline void rowMOpen()
+{
+    const auto name = fmt ("M-OPEN o%d (%2d ch) first frame after the editor opens", kOpenOrder, tk::shChannels (kOpenOrder));
+
+    RenderSpec spec;
+    spec.tier  = "mopen";
+    spec.order = kOpenOrder;
+
+    const auto r = renderInChild (spec);
+
+    if (! r.ok || r.data.size() != 1u || r.data[0].size() != static_cast<size_t> (kOpenSlots))
+    {
+        row (name, false, r.ok ? "wrong record shape" : r.error);
+        return;
+    }
+
+    const auto&  v       = r.data[0];
+    const double quietDb = 20.0 * std::log10 (kOpenQuietAmp);
+
+    // The control and the vacuity guard: without the discard the first frame
+    // is the loud passage, and the discarded read is what carried it.
+    const bool stale = v[kOpenALim] >= 3.0f && v[kOpenAIn] > -3.0f && v[kOpenDiscLim] >= 3.0f && v[kOpenDiscIn] > -3.0f;
+
+    // With the discard: no limiter reduction, and the level of the quiet tone.
+    const bool fresh = bitsOf (v[kOpenBLim]) == bitsOf (0.0f) && bitsOf (v[kOpenBComp]) == bitsOf (0.0f)
+                       && std::abs (static_cast<double> (v[kOpenBIn]) - quietDb) <= 0.1
+                       && std::abs (static_cast<double> (v[kOpenBOut]) - quietDb) <= 0.1;
+
+    row (name, stale && fresh,
+         fmt ("%d loud and %d quiet blocks of %d with no reader. No discarded read: first frame limiter GR %.2f dB (must be >= 3: the old peak), in %.2f, out %.2f dB. One read discarded first (it carried limiter GR %.2f dB, in %.2f dB): first frame limiter GR %.3g dB, comp GR %.3g dB (must be 0), in %.2f, out %.2f dB (must be %.1f +/- 0.1, the quiet tone)",
+              kOpenLoudBlocks, kOpenQuietBlocks, kOpenBlock,
+              static_cast<double> (v[kOpenALim]), static_cast<double> (v[kOpenAIn]), static_cast<double> (v[kOpenAOut]),
+              static_cast<double> (v[kOpenDiscLim]), static_cast<double> (v[kOpenDiscIn]),
+              static_cast<double> (v[kOpenBLim]), static_cast<double> (v[kOpenBComp]),
+              static_cast<double> (v[kOpenBIn]), static_cast<double> (v[kOpenBOut]), quietDb));
+}
+
+//==============================================================================
 inline void runGates30 (int fault)
 {
     std::printf ("\nPhase 3.0 - M-LEVEL: level-in meter vs the full-order level (engine tier; 200 Hz tone, orders 0 and 1 at -12 dB)\n");
@@ -694,6 +856,9 @@ inline void runGates30 (int fault)
 
     std::printf ("\nPhase 3.0 - M-BLOCK: meters across host blocks longer than the timer period (processor tier, 0.7.1)\n");
     rowMBlock();
+
+    std::printf ("\nPhase 3.0 - M-OPEN: the first meter frame of a newly opened editor (processor tier)\n");
+    rowMOpen();
 }
 
 } // namespace oac

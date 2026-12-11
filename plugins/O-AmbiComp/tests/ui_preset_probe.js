@@ -219,10 +219,20 @@ async function main() {
     const registered = new Set([...editor.matchAll(/withNativeFunction\s*\(\s*"(\w+)"/g)].map((m) => m[1]));
     const missing = PRESET_NATIVES.filter((n) => !registered.has(n));
     check(missing.length === 0, 'the ten preset native functions are registered', missing.join(', '));
-    check(!/savePresetToFile\s*\(/.test(editor), 'the editor never calls savePresetToFile() (it has no factory guard)');
     const dlg = editor.slice(editor.indexOf('"savePresetWithDialog"'), editor.indexOf('"loadPreset"'));
-    check(/\.savePreset\s*\(\s*name\s*\)/.test(dlg) && /getFileNameWithoutExtension\s*\(\)/.test(dlg) && /getCurrentPresetName\s*\(\)/.test(dlg),
-          'savePresetWithDialog saves through savePreset (name) on the file stem and answers with getCurrentPresetName() (the sanitised name)');
+    // WR-05: the folder the user picked is honoured. savePresetToFile() has
+    // no factory guard, so it may appear ONCE, as the last arm of the
+    // three-way branch: user folder -> savePreset (name); factory folder or
+    // a child of it -> refused; anywhere else -> savePresetToFile (file).
+    check((editor.match(/savePresetToFile\s*\(/g) || []).length === 1 && /savePresetToFile\s*\(/.test(dlg),
+          'the editor calls savePresetToFile() (no factory guard) once, inside savePresetWithDialog');
+    check(/if\s*\(\s*dir\s*==\s*pm\.getUserPresetsDirectory\s*\(\)\s*\)\s*success\s*=\s*pm\.savePreset\s*\(\s*name\s*\)\s*;\s*else\s+if\s*\(\s*dir\s*==\s*factoryDir\s*\|\|\s*dir\.isAChildOf\s*\(\s*factoryDir\s*\)\s*\)\s*success\s*=\s*false\s*;\s*else\s+success\s*=\s*pm\.savePresetToFile\s*\(\s*file\s*\)\s*;/.test(dlg)
+          && /factoryDir\s*=\s*pm\.getFactoryPresetsDirectory\s*\(\)/.test(dlg) && /dir\s*=\s*file\.getParentDirectory\s*\(\)/.test(dlg),
+          'savePresetWithDialog honours the chosen folder: user folder -> savePreset (name); factory folder or a child -> refused; elsewhere -> savePresetToFile (file)');
+    check(/getFileNameWithoutExtension\s*\(\)/.test(dlg) && /getCurrentPresetName\s*\(\)/.test(dlg),
+          'savePresetWithDialog names the preset by the file stem and answers with getCurrentPresetName() (the sanitised name)');
+    check(/userDir\.createDirectory\s*\(\)\s*;[\s\S]*?FileChooser>\s*\(\s*"Save Preset"\s*,\s*userDir/.test(dlg),
+          'the user presets folder is created before the Save chooser is built (the first dialog opens in it)');
     const app = read('Source/ui/public/js/app.js');
     check(/import\(\s*['"]\.\.\/modules\/preset-manager\.js['"]\s*\)/.test(app), 'the page loads PresetManager from /modules/preset-manager.js');
     const moduleYaml = fs.readFileSync(path.join(REAL_REPO, 'modules', 'persistence', 'preset-manager', 'module.yaml'), 'utf8');

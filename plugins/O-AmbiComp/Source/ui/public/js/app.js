@@ -350,8 +350,11 @@ function attachValueEntry(valueEl, state, formatFn, opts) {
 
 // ─── VALUE-ENTRY PARSERS ───
 // First signed decimal in the string, or null if there isn't one.
+// A typographic minus (U+2212) or an en dash (U+2013) reads as "-", and a
+// decimal comma as ".": a French keypad types "2,5", and a pasted readout
+// carries U+2212.
 const numOf = (t) => {
-  const m = String(t).match(/-?\d*\.?\d+/);
+  const m = String(t).replace(/[\u2212\u2013]/g, '-').replace(/,/g, '.').match(/-?\d*\.?\d+/);
   if (!m) return null;
   const v = parseFloat(m[0]);
   return isFinite(v) ? v : null;
@@ -727,28 +730,14 @@ function drawTransferCurve() {
   ctx.beginPath(); ctx.moveTo(tx(LEVEL_MIN), ty(LEVEL_MIN)); ctx.lineTo(tx(LEVEL_MAX), ty(LEVEL_MAX)); ctx.stroke();
   ctx.setLineDash([]);
 
-  // Axis numerals: input along the top edge, output down the left edge.
-  // Full ink: each top numeral sits on its own grid line.
-  ctx.fillStyle = CANVAS_INK.ink;
-  ctx.font = '9px ' + CANVAS_FONT;
-  ctx.textBaseline = 'alphabetic';
-  for (let d = -48; d <= 0; d += 12) {
-    ctx.textAlign = 'center';
-    ctx.fillText(String(d), tx(d), 10);
-    ctx.textAlign = 'left';
-    if (d !== 0) ctx.fillText(String(d), 4, ty(d) - 3);
-  }
-
-  // Ceiling guide: a guide line, not a clamp on the curve.
+  // Ceiling guide: a guide line, not a clamp on the curve. Its caption is
+  // painted with the numerals, after the curve.
   const cy = Math.round(ty(val('ceiling'))) + 0.5;
   ctx.strokeStyle = CANVAS_INK.madderA(isOn('limiter_enabled') ? 0.95 : 0.35);
   ctx.lineWidth = 1.25;
   ctx.setLineDash([6, 3]);
   ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = CANVAS_INK.madder;      // text ink is kept when dimmed
-  ctx.textAlign = 'right';
-  ctx.fillText(trLabel('canvas.ceiling', uiLanguage), w - 5, cy + 10);
 
   // The curve, on a cream casing: the line crosses the shell drawing, where
   // sage alone has no contrast (1.4:1 sampled; 3:1 against the casing).
@@ -766,6 +755,25 @@ function drawTransferCurve() {
   ctx.strokeStyle = CANVAS_INK.sage;
   ctx.lineWidth = 3;
   ctx.stroke();
+
+  // Text last, so the curve and its casing never cut a numeral or the
+  // caption.
+  // Axis numerals: input along the top edge, output down the left edge.
+  // Full ink: each top numeral sits on its own grid line.
+  ctx.fillStyle = CANVAS_INK.ink;
+  ctx.font = '9px ' + CANVAS_FONT;
+  ctx.textBaseline = 'alphabetic';
+  for (let d = -48; d <= 0; d += 12) {
+    ctx.textAlign = 'center';
+    ctx.fillText(String(d), tx(d), 10);
+    ctx.textAlign = 'left';
+    if (d !== 0) ctx.fillText(String(d), 4, ty(d) - 3);
+  }
+
+  // Ceiling caption, under the right end of its guide line.
+  ctx.fillStyle = CANVAS_INK.madder;      // text ink is kept when dimmed
+  ctx.textAlign = 'right';
+  ctx.fillText(trLabel('canvas.ceiling', uiLanguage), w - 5, cy + 10);
 }
 
 // Live layer (second canvas): the dot at (envelope, curve (envelope)).
@@ -1522,6 +1530,34 @@ function init() {
     const canonApplyI18n = applyI18n;
     applyI18n = (lang) => { canonApplyI18n(lang); afterLanguageApplied(); };
     window.__setLanguage = applyI18n;
+  }
+
+  // The settings tooltips, the same way: showTooltip is canon text too.
+  // The canon places a tip above or below its anchor, which inside the
+  // settings popover is on top of the other settings row. A tip whose
+  // anchor is in the popover is moved to the LEFT of the popover, level
+  // with its row, its arrow on the right edge at the row's centre.
+  {
+    const canonShowTooltip = showTooltip;
+    showTooltip = (target) => {
+      canonShowTooltip(target);
+      if (!tooltipEl || target !== tooltipTarget || !tooltipEl.classList.contains('visible')) return;
+      const popover = target.closest ? target.closest('#settings-popover') : null;
+      if (!popover) return;
+
+      const pop = popover.getBoundingClientRect();
+      const row = (target.closest('.settings-row') || target).getBoundingClientRect();
+      const tip = tooltipEl.getBoundingClientRect();
+      const left = Math.max(TOOLTIP_MARGIN, pop.left - tip.width - TOOLTIP_MARGIN);
+      const top = Math.max(TOOLTIP_MARGIN,
+                           Math.min(window.innerHeight - tip.height - TOOLTIP_MARGIN, row.top));
+      const arrowY = Math.max(10, Math.min(tip.height - 10, row.top + row.height / 2 - top));
+
+      tooltipEl.style.left = `${left}px`;
+      tooltipEl.style.top = `${top}px`;
+      tooltipEl.dataset.placement = 'left';
+      tooltipEl.style.setProperty('--arrow-y', `${arrowY}px`);
+    };
   }
 
   // Language first: the toggles below write their faces through setLabel.

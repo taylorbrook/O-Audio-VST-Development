@@ -27,7 +27,7 @@
     Rows (each prints the measured value and PASS / FAIL; the exit code is the
     number of failures):
 
-      Stage 1 (85 rows, this file)
+      Stage 1 (86 rows, this file)
         P1      19 parameters, IDs in table order
         P2      type split 12 / 3 / 4, every range, default and choice string
         P3      getBypassParameter() is `bypass`; version hints all 1
@@ -37,6 +37,8 @@
         G-SKEW  impulse on each channel in turn: the same integer delay on all
         G-NULL  output == input delayed by Lmax, compared as BIT PATTERNS
         M1      buffer narrower / wider than the prepared bus
+        P-RESET AudioProcessor::reset() after a loud tone: Lmax samples of
+                +0.0, then the output of a freshly prepared instance
 
       Stage 2, Phase 2.1 (gates_21.h)
         G-NULL, G-SKEW, G-BLK (processor tier); G-ROT, G-DIR, G-PROF, G-CAL,
@@ -45,7 +47,7 @@
       Stage 2, Phase 2.2 (gates_22.h)
         G-ROT / G-NULL / G-CAL / G-PROF / G-GAIN i with each detector option,
         G-CAL-RMS, G-ORD, G-SCF, G-CLICK (audio steps, sweeps, gain-tap rows),
-        G-NAN, G-RT
+        G-NAN, G-NAN recover, G-RT
 
       Stage 2, Phase 2.3 (gates_23.h)
         G-CEIL (a, beams, b, -MIX, -LA), G-ROT, G-NULL (idle limiter and
@@ -55,11 +57,13 @@
       Stage 3, Phase 3.0 (gates_30.h): the meter sources of the UI
         M-LEVEL (level-in meter is the full-order level in every detector
         setting), M-ENV (envelope meter), M-HOLD (read-and-reset meters),
-        M-BLOCK (meter hold across long host blocks, 0.7.1)
+        M-BLOCK (meter hold across long host blocks, 0.7.1), M-OPEN (the
+        first frame of a newly opened editor)
 
     CLI
         (none)                  every row of every phase except G-CPU
-        --fault N               negative control N (1..10), every phase
+        --fault N               negative control N (1..14 without 11, which
+                                is reserved and rejected), every phase
         --phase s1|21|22|23|30  only that phase's rows (with or without --fault)
         --cpu                   G-CPU alone: nothing else may share the machine
         --dump-curve FILE       no row runs: writes the compressor's static
@@ -96,13 +100,18 @@
     constructed and prepared processor or engine) and the parent does every
     comparison. A crash in a render is then one failed row.
 
-    Negative controls:  --fault N, N = 1..10 (harness_common.h -> expectFor)
+    Negative controls:  --fault N, N = 1..14 (harness_common.h -> expectFor)
         1  per-channel compressor          2  swap output channels 1 and 3
         3  N3D scaling at the output       4  one extra sample on channel 5
         5  detector without the (2n + 1) weights
         6  limiter detector = sqrt (e)     7  every ramp of length 0
         8  sidechain corner clamp removed  9  lookahead warm-up of 1 sample
        10  level-in meter takes the detector feed (the 0.4.0 behaviour)
+       11  RESERVED (factory-preset table control); rejected by the CLI
+       12  sidechain filter state scrub removed
+       13  processor reset() does nothing
+       14  sweep writes on the old modulo condition (harness side: no value
+           is ever written, the sweep render is the held-A render)
     A fault is injected only into the renders of the rows listed for it.
     Those rows must FAIL for the stated reason and are then reported
     "control FAILS as required"; rows documented as passing under a fault say
@@ -393,10 +402,29 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
             for (; nextEvent < events.size() && events[nextEvent].sample <= pos; ++nextEvent)
                 current.set (events[nextEvent].id, events[nextEvent].value);
 
+            // Sweeps: a new value at every block that starts inside the
+            // sweep, the linear position of the block start; from `end` on,
+            // the end value itself.
             for (const auto& sw : s.sweeps)
-                if (pos >= sw.start && pos <= sw.end && (pos - sw.start) % sw.every == 0)
+            {
+                if (s.fault == 14)
+                {
+                    // F14: the condition used until 0.7.1. With 64-sample
+                    // blocks and a start that is not a multiple of 64 it is
+                    // never true.
+                    if (pos >= sw.start && pos <= sw.end && (pos - sw.start) % sw.every == 0)
+                        current.set (sw.id, sw.from + (sw.to - sw.from) * static_cast<double> (pos - sw.start)
+                                                          / static_cast<double> (sw.end - sw.start));
+
+                    continue;
+                }
+
+                if (pos >= sw.end)
+                    current.set (sw.id, sw.to);
+                else if (pos >= sw.start)
                     current.set (sw.id, sw.from + (sw.to - sw.from) * static_cast<double> (pos - sw.start)
                                                       / static_cast<double> (sw.end - sw.start));
+            }
 
             const AmbiComp::Params params = toEngineParams (current);
 
@@ -432,6 +460,111 @@ int renderEngineTier (const RenderSpec& s, RenderOutput& ro)
     ro.meters[3] = meters.limGrDb;
     ro.env       = meters.envDb;                        // a last value: the end of the render
     ro.data      = std::move (data);
+
+    return 0;
+}
+
+//==============================================================================
+// P-RESET (processor tier), CHILD side. P-heavy on the bus of the spec,
+// blocks of 512; the tone is a 1 kHz plane-wave sine of amplitude 1.
+//   variant 0   kResetPreBlocks of the tone, then AudioProcessor::reset()
+//   variant 1   a fresh instance: no pre-roll, no reset()
+// Both then process one block of digital silence and kResetToneBlocks of
+// the tone (its phase starting at 0 again); that output is the record.
+// meters: [0] malloc liveness probe, [1] allocations counted inside reset()
+// (variant 0; -1 where the hook does not exist).
+
+constexpr int kResetBlock = 512, kResetPreBlocks = 20, kResetToneBlocks = 8;
+constexpr int kResetRecord = kResetBlock * (1 + kResetToneBlocks);
+
+int renderResetTier (const RenderSpec& s, RenderOutput& ro)
+{
+    auto p = makeProcessor (s);
+
+    if (p == nullptr)
+        return 10;
+
+    p->setRateAndBufferSizeDetails (s.rate, kResetBlock);
+    p->prepareToPlay (s.rate, kResetBlock);
+
+    if (! applyToProcessor (*p, paramsFor (s)))
+        return 14;
+
+    const int  q = numChannelsOf (s);
+    const auto y = tk::sh (s.order, stimDirection (0), tk::Norm::SN3D);
+
+    Channels work (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (kResetBlock), 0.0f));
+    std::vector<float*> ptrs (static_cast<size_t> (q));
+
+    for (int c = 0; c < q; ++c)
+        ptrs[static_cast<size_t> (c)] = work[static_cast<size_t> (c)].data();
+
+    juce::AudioBuffer<float> view (ptrs.data(), q, kResetBlock);
+    juce::MidiBuffer midi;
+
+    // Block `index` of the tone, or digital silence (+0.0) for index < 0.
+    const auto fill = [&] (int index)
+    {
+        if (index < 0)
+        {
+            for (auto& ch : work)
+                std::fill (ch.begin(), ch.end(), 0.0f);
+
+            return;
+        }
+
+        for (int i = 0; i < kResetBlock; ++i)
+        {
+            const double t  = static_cast<double> (index * kResetBlock + i) / s.rate;
+            const double sv = std::sin (2.0 * 3.14159265358979323846 * 1000.0 * t);
+
+            for (int c = 0; c < q; ++c)
+                work[static_cast<size_t> (c)][static_cast<size_t> (i)] = static_cast<float> (y[static_cast<size_t> (c)] * sv);
+        }
+    };
+
+    int probe = 0, counted = -1;
+
+    if (s.variant == 0)
+    {
+        for (int b = 0; b < kResetPreBlocks; ++b)
+        {
+            fill (b);
+            p->processBlock (view, midi);
+        }
+
+       #if defined (__APPLE__)
+        mlog::install();
+        probe = mlog::liveness();
+
+        mlog::armed = true;
+        p->reset();
+        mlog::armed = false;
+
+        counted = mlog::count;
+        mlog::uninstall();
+       #else
+        p->reset();
+       #endif
+    }
+
+    Channels record (static_cast<size_t> (q), std::vector<float> (static_cast<size_t> (kResetRecord)));
+
+    for (int b = 0; b <= kResetToneBlocks; ++b)
+    {
+        fill (b - 1);
+        p->processBlock (view, midi);
+
+        for (int c = 0; c < q; ++c)
+            std::copy (work[static_cast<size_t> (c)].begin(), work[static_cast<size_t> (c)].end(),
+                       record[static_cast<size_t> (c)].begin() + b * kResetBlock);
+    }
+
+    ro.latency   = p->getLatencySamples();
+    ro.order     = p->getCurrentOrder();
+    ro.meters[0] = static_cast<float> (probe);
+    ro.meters[1] = static_cast<float> (counted);
+    ro.data      = std::move (record);
 
     return 0;
 }
@@ -501,6 +634,8 @@ int childJob (const juce::File& jobFile)
         else if (s.tier == "cpu")       { runCpuChild (s.variant, ro.meters, ro.aux); code = 0; }
         else if (s.tier == "mhold")     { code = runMeterHoldChild (ro.data); }    // M-HOLD: readings as one channel
         else if (s.tier == "mblock")    { code = runMeterBlockChild (ro.data); }   // M-BLOCK: readings as one channel
+        else if (s.tier == "mopen")     { code = runMeterOpenChild (ro.data); }    // M-OPEN: readings as one channel
+        else if (s.tier == "preset")    { code = renderResetTier (s, ro); }        // P-RESET
 
         if (code != 0)
             return code;
@@ -1311,6 +1446,84 @@ void rowsM1()
     }
 }
 
+// P-RESET, PARENT side. See renderResetTier above.
+void rowPReset (int fault)
+{
+    const Expect ex  = expectFor (fault, "P-RESET");
+    const int    inj = injectedFault (fault, "P-RESET");
+
+    constexpr int order = 3, q = 16;
+    const auto name = std::string ("P-RESET o3 reset() after a loud tone");
+
+    RenderSpec spec;
+    spec.tier    = "preset";
+    spec.stim    = "sine";          // not rendered from: the child builds the tone
+    spec.setting = "heavy";
+    spec.order   = order;
+    spec.fault   = inj;
+    spec.variant = 0;
+
+    auto fresh = spec;
+    fresh.fault   = 0;
+    fresh.variant = 1;
+
+    const auto results = runJob ({ spec, fresh });
+    const auto error   = firstError (results);
+
+    if (! error.empty())
+    {
+        row (name, false, error);
+        return;
+    }
+
+    const auto& a = results[0];
+    const auto& b = results[1];
+
+    if (! shapeOk (a, q, kResetRecord) || ! shapeOk (b, q, kResetRecord))
+    {
+        row (name, false, "wrong output shape");
+        return;
+    }
+
+    // Lead: the first Lmax samples after reset() must be +0.0 exactly. With
+    // silence going in, so must the rest of that block.
+    long long leadNotZero = 0, quietNotZero = 0, differing = 0, toneOut = 0;
+
+    for (int c = 0; c < q; ++c)
+    {
+        const auto& ya = a.data[static_cast<size_t> (c)];
+        const auto& yb = b.data[static_cast<size_t> (c)];
+
+        for (int i = 0; i < kResetRecord; ++i)
+        {
+            const auto got = bitsOf (ya[static_cast<size_t> (i)]);
+
+            if (i < kLmax48k && got != 0u)      ++leadNotZero;
+            if (i < kResetBlock && got != 0u)   ++quietNotZero;
+
+            if (got != bitsOf (yb[static_cast<size_t> (i)]))
+                ++differing;
+
+            if (i >= kResetBlock + kLmax48k && bitsOf (yb[static_cast<size_t> (i)]) != 0u)
+                ++toneOut;
+        }
+    }
+
+    const int probe = static_cast<int> (a.meters[0]);
+    const int count = static_cast<int> (a.meters[1]);
+
+    const bool pass = leadNotZero == 0 && quietNotZero == 0 && differing == 0 && toneOut > 0
+                      && a.latency == kLmax48k && b.latency == kLmax48k && probe == 1 && count == 0;
+
+    // F13: the tail of the tone is still in the delay and comes out.
+    const bool stated = leadNotZero > 0 && toneOut > 0;
+
+    verdict (name, ex, true, pass, stated,
+             fmt ("%d blocks of a full-scale tone at P-heavy, reset(), one silent block, %d tone blocks: first Lmax=%d samples not +0.0=%lld of %d, silent block not +0.0=%lld (both must be 0); samples differing from a freshly prepared instance=%lld of %d (must be 0; its tone output has %lld non-zero samples); allocations inside reset()=%d (must be 0, liveness probe=%d)",
+                  kResetPreBlocks, kResetToneBlocks, kLmax48k, leadNotZero, q * kLmax48k, quietNotZero, differing,
+                  q * kResetRecord, toneOut, count, probe));
+}
+
 const char* faultDescription (int fault)
 {
     switch (fault)
@@ -1327,15 +1540,22 @@ const char* faultDescription (int fault)
                         "row and the beam-family row. Passes as documented: the Phase 2.3 G-ROT rows.";
         case 7:  return "F7 every ramp of length 0. Must fail: the G-CLICK step rows of Phase 2.2 (kappa ratio at or above each "
                         "row's stated minimum), the G-CLICK gain-tap rows for mode / order / source (the event is no longer "
-                        "below F7) and the Phase 2.3 'limiter on -> off' rows (>= 10). Not listed: the sweep rows, the "
-                        "sc_hpf / sc_lpf / attack / release tap rows (no ramp to remove), and the Phase 2.3 ceiling, "
-                        "lookahead and 'limiter off -> on' rows (the gain law itself turns those steps into ramps).";
+                        "below F7), the Phase 2.3 'limiter on -> off' rows (>= 10) and the G-CLICK sweep rows for threshold, "
+                        "ratio, makeup, mix and lookahead (kappa ratio above the gate 2.0). Passes as documented: the knee "
+                        "and ceiling sweep rows. Not listed: the sc_hpf / sc_lpf / attack / release tap rows (no ramp to "
+                        "remove), and the Phase 2.3 ceiling, lookahead and 'limiter off -> on' STEP rows (the gain law "
+                        "itself turns those steps into ramps).";
         case 8:  return "F8 sidechain corner clamp removed. Must fail: G-NAN at 32 kHz with SC LPF 18 kHz "
                         "(effective corner reads 18000 Hz, not 14400 Hz).";
         case 9:  return "F9 lookahead change with a warm-up of 1 sample. Must fail: G-CEIL-LA, at least 6 dB over its gate.";
         case 10: return "F10 level-in meter takes the detector feed (the 0.4.0 behaviour). Must fail: M-LEVEL with sc_hpf 2 kHz, "
                         "Omni (W) and detector order 1, at orders 3 and 7 (6 rows; each reads the computed detector-feed level). "
                         "Passes as documented: the two M-LEVEL default rows.";
+        case 12: return "F12 sidechain filter state scrub removed. Must fail: the three G-NAN recover rows (the gain reduction "
+                        "reads 0 dB after the non-finite sample and SC Listen keeps putting out NaN).";
+        case 13: return "F13 processor reset() does nothing. Must fail: P-RESET (the tail of the tone comes out after reset()).";
+        case 14: return "F14 sweep writes on the old modulo condition (harness side). Must fail: all 14 G-CLICK sweep rows, on "
+                        "the 'moved' assertion (the sweep render is the held-A render).";
         default: break;
     }
 
@@ -1450,7 +1670,7 @@ int main (int argc, char** argv)
         if (args[i] == "--fault" && i + 1 < args.size())
         {
             fault = args[++i].getIntValue();
-            usage = usage || fault < 1 || fault > 10;
+            usage = usage || fault < 1 || fault > 14 || fault == 11;       // 11 is reserved
         }
         else if (args[i] == "--phase" && i + 1 < args.size())
         {
@@ -1469,7 +1689,7 @@ int main (int argc, char** argv)
 
     if (usage || (cpuOnly && (fault != 0 || phase.isNotEmpty())))
     {
-        std::printf ("usage: O-AmbiComp-render-test [--fault 1..10] [--phase s1|21|22|23|30]\n"
+        std::printf ("usage: O-AmbiComp-render-test [--fault 1..14 (11 is reserved)] [--phase s1|21|22|23|30]\n"
                      "       O-AmbiComp-render-test --cpu\n"
                      "       O-AmbiComp-render-test --dump-curve <file.json>\n");
         return 100;
@@ -1552,9 +1772,12 @@ int main (int argc, char** argv)
         std::printf ("\nRuntime channel mismatch\n");
         rowsM1();
 
+        std::printf ("\nHost flush: AudioProcessor::reset()\n");
+        rowPReset (fault);
+
         stage1Rows = rowsPrinted;
-        countsOk   = countsOk && stage1Rows == 85;
-        std::printf ("\nStage 1 rows: %d (must be 85)\n", stage1Rows);
+        countsOk   = countsOk && stage1Rows == 86;
+        std::printf ("\nStage 1 rows: %d (must be 86)\n", stage1Rows);
     }
 
     if (run21)
@@ -1579,8 +1802,8 @@ int main (int argc, char** argv)
         runGates22 (fault);
 
         phase22Rows = rowsPrinted - before;
-        countsOk    = countsOk && phase22Rows == 168;
-        std::printf ("\nPhase 2.2 rows: %d (must be 168)\n", phase22Rows);
+        countsOk    = countsOk && phase22Rows == 171;
+        std::printf ("\nPhase 2.2 rows: %d (must be 171)\n", phase22Rows);
     }
 
     if (run23)
