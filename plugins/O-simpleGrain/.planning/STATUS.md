@@ -2,8 +2,8 @@
 plugin: O-simpleGrain
 stage: 4
 status: human_needed
-version: 2.0.2
-last_updated: 2026-11-26
+version: 2.1.1
+last_updated: 2026-12-11
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

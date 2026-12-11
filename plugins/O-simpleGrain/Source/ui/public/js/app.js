@@ -391,8 +391,8 @@ function updateKnobVisual(id) {
   const norm = st.getNormalisedValue();
   const knob = document.getElementById(`knob-${id}`);
   if (knob) {
-    const stem = knob.querySelector(".knob-stem");
-    if (stem) stem.style.transform = `translate(-50%, -100%) rotate(${normToDeg(norm)}deg)`;
+    // v2.1.1 fluted dial, A-lift: only .fluted-dial-pointer turns, it inherits --fd-rot.
+    knob.style.setProperty("--fd-rot", `${normToDeg(norm)}deg`);
   }
   const valEl = document.getElementById(`val-${id}`);
   // Skip while the value-entry field is open: it lives inside this readout and

@@ -104,6 +104,10 @@ OSimpleGrainAudioProcessorEditor::getResource (const juce::String& url)
     if (url == "/img/insects.png")
         return makeBinaryResource (UIBinaryData::insects_png, UIBinaryData::insects_pngSize, "image/png");
 
+    // v2.1.1: shared fluted dial stylesheet (modules/ui/fluted-dial); the symbol drops the hyphen
+    if (url == "/css/fluted-dial.css")
+        return makeBinaryResource (UIBinaryData::fluteddial_css, UIBinaryData::fluteddial_cssSize, "text/css; charset=utf-8");
+
     return std::nullopt;
 }
 

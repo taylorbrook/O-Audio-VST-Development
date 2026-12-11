@@ -92,6 +92,8 @@ used_by:
     version: 1.5.2
   - plugin: O-simpleSubtractive
     version: 1.7.6
+  - plugin: O-simpleGrain
+    version: 2.1.1
 
 changelog:
   - version: 1.2.0

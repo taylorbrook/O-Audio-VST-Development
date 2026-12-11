@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.12
+version: 1.5.13
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -866,6 +866,8 @@ modules:
         version: 1.5.2
       - plugin: O-simpleSubtractive
         version: 1.7.6
+      - plugin: O-simpleGrain
+        version: 2.1.1
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY
