@@ -142,6 +142,8 @@ used_by:
     version: 0.12.2
   - plugin: O-MultiBandCompressor
     version: 1.15.1
+  - plugin: O-Granulator
+    version: 1.2.1
 
 changelog:
   - version: 1.2.0

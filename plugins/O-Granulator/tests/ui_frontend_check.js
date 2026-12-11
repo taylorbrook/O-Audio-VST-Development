@@ -230,7 +230,7 @@ console.log('-- [6] resource closure');
     const fnStart = editorCpp.indexOf('granulatorUiResource (const juce::String& url)\n{');
     const fnBody = fnStart >= 0 ? editorCpp.slice(fnStart, editorCpp.indexOf('\n}\n', fnStart)) : '';
     const have = new Set([...fnBody.matchAll(/UIBinaryData::([A-Za-z0-9_]+?)(?:Size)?\b/g)].map((m) => m[1]));
-    check(sources.length === 9, `[6] 9 juce_add_binary_data SOURCES (found ${sources.length})`);
+    check(sources.length === 10, `[6] 10 juce_add_binary_data SOURCES (found ${sources.length})`);
     check(setDiff(want, have).length === 0, '[6] every SOURCE has a granulatorUiResource branch' + show(setDiff(want, have)));
     check(setDiff(have, want).length === 0, '[6] every branch serves a SOURCE' + show(setDiff(have, want)));
     const urls = [...fnBody.matchAll(/url == "([^"]+)"/g)].map((m) => m[1]);

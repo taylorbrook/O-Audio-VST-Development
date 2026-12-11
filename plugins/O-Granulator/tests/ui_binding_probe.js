@@ -32,7 +32,7 @@
       host -> UI   what a relay does on automation / preset recall: write the
                    stub state's value and fire its valueChangedEvent, then
                    assert the control's DOM moved and is consistent —
-                     knob        val-<id> text changed, == aria-valuetext, stem
+                     knob        val-<id> text changed, == aria-valuetext, stem (--fd-rot)
                                  rotated; restoring the value restores the text
                      fader       val-<id> text changed, input.value == normalised
                      choice knob val-<id> text == choices[idx], aria-valuenow == idx
@@ -162,7 +162,8 @@ function readTypes() {
         };
         H.value = (st, type) => (type === 'float' ? st.getScaledValue() : type === 'bool' ? st.getValue() : st.getChoiceIndex());
         H.text = (id) => { const e = document.getElementById(`val-${id}`); return e ? e.textContent : null; };
-        H.stem = (id) => { const k = document.getElementById(`knob-${id}`); const s = k && k.querySelector('.knob-stem'); return s ? s.style.transform : null; };
+        // v1.2.1: fluted dial; the turning index reads the knob's --fd-rot (the stem is gone)
+        H.stem = (id) => { const k = document.getElementById(`knob-${id}`); return k ? k.style.getPropertyValue('--fd-rot') : null; };
         H.pageOf = (el) => { const p = el && el.closest('.page'); return p ? p.id.replace('page-', '') : null; };
         H.syncOf = (el) => { const s = el && el.closest('[data-sync]'); return s ? s.dataset.sync : null; };
         H.gesture = (st) => {

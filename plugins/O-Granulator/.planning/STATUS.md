@@ -2,6 +2,7 @@
 plugin: O-Granulator
 stage: 4
 status: v1_2_0_label_value_entry_built_installed_daw_check_pending   # /improve 1.2.0: click knob label -> type value (Enter/Esc/click-away); 1.1.0 preset DAW check still pending
+version: 1.2.1
 current_phase: verify
 current_gui_phase: 3.3
 current_dsp_phase: 2.6
