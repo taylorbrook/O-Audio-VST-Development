@@ -78,14 +78,14 @@ Roles: **V** = review agents, **S** = dsp-agent (no Bash), **G** = gui-agent, **
 
 ### Phase 4.0 — Ping variant and host checks 2–4 (no version change)
 
-**T1. [ ] CMake: ping variant with its own identity (R)**
+**T1. [x] CMake: ping variant with its own identity (R)**
 - `plugins/O-AmbiComp/CMakeLists.txt`: move `option(OAMBICOMP_PING_EDITOR …)` above `juce_add_plugin`; with the option on: `PLUGIN_CODE OuAp`, product name `"O-AmbiComp-Ping${OUARICON_DEV_SUFFIX}"`, `BUNDLE_ID com.ouaricon.O-AmbiComp-Ping`. The quoted product name keeps the literal `O-AmbiComp`; no comment containing the word `PRODUCT_NAME` or the token `juce_add_plugin(` above the real lines.
 - `.gitignore`: `build-ping/`.
 - Checks: `scripts/resolve-target.sh` prints target `O-AmbiComp` and product name `O-AmbiComp`; a build in `build/` with the option off gives VST3 and AU binaries byte-identical to the installed 0.7.1 (compare before and after the edit).
 - Commit: `chore: O-AmbiComp - ping variant with plugin code OuAp …`, paths `plugins/O-AmbiComp/CMakeLists.txt .gitignore`.
 - Depends on: none.
 
-**T2. [ ] Ping build, ping files, install beside 0.7.1 (R)**
+**T2. [x] Ping build, ping files, install beside 0.7.1 (R)**
 - Single-plugin tree per RESEARCH §4 (`SKIP_PLUGINS`, `-DOAMBICOMP_PING_EDITOR=ON`), `ninja -C build-ping O-AmbiComp_VST3 O-AmbiComp_AU`, in the background.
 - `tests/tools/make_ping.py` for N = 4, 9, 16, 25, 36, 49, 64 at 48 kHz into `~/Desktop/O-AmbiComp-verify/ping/`.
 - Install the two `O-AmbiComp-Ping-dev` bundles by hand with the cache-clear sequence of CLAUDE.md. The installed `O-AmbiComp-dev` 0.7.1 is not touched.
