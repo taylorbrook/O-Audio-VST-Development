@@ -1,19 +1,19 @@
 ---
 plugin: O-AmbiComp
 stage: 3
-phase: plan
-status: stage_3_plan_complete_mockup_is_task_1
-last_updated: 2026-12-10
+phase: verify
+status: stage_3_verify_partial_v0_7_1_installed_hands_on_pending
+last_updated: 2026-12-11
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: plugin_execute_3_gui_starts_with_mockup_approval
-next_stage: 3
+next_action: hands_on_checks_then_plugin_discuss_4_polish
+next_stage: 4
 ready_for_implementation: true
 contract_checksums:
   brief: sha256:3934ae5557bd79b7a66e8e73081c517b6e505584a66210dc3dfa2ec08e1e5f48
   parameter_spec: sha256:1fc357f5ad0ecbc66dba3eda739fb780e78cf7c622d9e11bc5e54e0cfba9ac75
-  requirements: sha256:9e19e709c73f6e0233cf9c8405fb6791e74e40efb5e08311ed5d1f2d448547bf
+  requirements: sha256:f9be291e7e564d6506c424c3505285e29f9e4398c52ab2d2e19ef7eac14854b0
   architecture: sha256:af999843043bad094b6c3ac06e66443e729296807fb440224101798240e02a4d
   roadmap: sha256:612188a03571a0718781308e4bcabfd6fea99ede065180c303686575ebab782e
 ---
@@ -22,9 +22,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 3 of 4 (GUI) — discuss, research and plan complete; the UI mockup is task T1 of the plan (user approval stop)
-Status: Stage 2 verified (automated), 0.4.0 installed; Stage 2 listening checklist and Stage 1 host checks 2–6 still pending (human)
-Progress: [##########..........] 50%
+Stage: 3 of 4 (GUI) — executed and verified on the automated side; hands-on checks pending
+Status: 0.7.1 installed (VST3 + AU, dev branding); Stage 3 hands-on list, Stage 2 listening checklist and Stage 1 host checks 2–6 still pending (human)
+Progress: [###############.....] 75%
 
 ## Completed So Far
 
@@ -71,14 +71,19 @@ Progress: [##########..........] 50%
 | discuss | ✓ | 2026-12-10 | |
 | research | ✓ | 2026-12-10 | |
 | plan | ✓ | 2026-12-10 | |
-| execute | | | |
-| verify | | | |
+| execute | ✓ | 2026-12-10 | |
+| verify | ⚠ partial | 2026-12-11 | hands-on checks pending |
 
 ## Next Steps
 
-1. **Listening checklist (user, Reaper):** eight items in `stages/2-dsp/VERIFICATION.md` → Human Verification (procedure in `SUMMARY.md` §7). Thinnest margin: SC Listen on → off (κ 1.93 of 2.0). A failure becomes a 0.4.x fix
-2. **Host checks 2–6 (user, any time before Stage 4):** Logic Quad track (2, 3) and Reaper at 4…64 channels (4, 5, 6). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist, tick list in `VERIFICATION.md`; ping files in `~/Desktop/O-AmbiComp-ping/`. Installed build: `O-AmbiComp-dev` 0.4.0 (VST3 + AU). A failed check 2 or 4 changes `kDefaultOrder` (+ VERSION bump); check 3 with W off channel 0 adds a Quad remap (a 0.4.x change)
-3. `/plugin-execute O-AmbiComp 3-gui`: starts with the UI mockup (T1, user approval stop; it produces the final `parameter-spec.md`) and the meter sources (T2–T4, 0.4.1). The installed 0.4.0 stays until T20 installs 0.7.0; after that, host checks 2–6 need a build with `-DOAMBICOMP_PING_EDITOR=ON`
+1. **Stage 3 hands-on (user, Reaper unless noted):** eleven items in `stages/3-gui/VERIFICATION.md` → Human Verification, on the installed `O-AmbiComp-dev` 0.7.1. First: a 2048 or 4096 buffer with a steady signal — meters and GR history steady, dot gone about 0.5 s after the transport stops (the one part of 0.7.1 no gate runs through the real editor timer). A failure becomes a 0.7.x fix
+2. **Listening checklist (user, Reaper):** eight items in `stages/2-dsp/VERIFICATION.md` → Human Verification; can be run on 0.7.1 (audio unchanged from 0.4.0). Thinnest margin: SC Listen on → off (κ 1.93 of 2.0)
+3. **Host checks 2–6 (user, before release):** need a build with `-DOAMBICOMP_PING_EDITOR=ON` (the installed 0.7.1 has no ping readout). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist; ping files in `~/Desktop/O-AmbiComp-ping/`
+4. `/plugin-discuss O-AmbiComp 4-polish`: factory presets (FUNC-08), host matrix (COMPAT-03), French / Chinese review, code review
+
+**Stage 3 verify (2026-12-11):** PARTIAL — automated side complete, hands-on pending. Pass 1 on 0.7.0: forced recompile byte-identical to the installed bundles; every gate of SUMMARY §2 re-measured and passing (harness 686/686, F1–F10 112 / 204 / 83 / 132 / 7 / 6 / 50 / 1 / 5 / 6, UI gates, validators). **Finding:** with host blocks longer than the 30 Hz timer period (2048 samples and up) the read-and-reset maxima read idle on most ticks — readouts sawtooth (In −10.0 … −11.4 at 4096), a limiter segment flickers, the GR history combs. **0.7.1 (user, same day):** per-meter fresh flags in `readAndResetUiMeters()`, `Source/UiMeterHold.h` in the editor (hold between blocks, idle after 15 ticks, which also hides the stale dot of SUMMARY §5), harness row M-BLOCK. Audio path untouched. On 0.7.1: harness 687/687, controls unchanged, G-RT 0, G-CPU 2.703 % (load ≈ 6 from other sessions), G-CURVE, auval `[4,4] [9,9] [16,16]`, pluginval 10 VST3 + AU with editor tests, binding probe 156, check-i18n 51, check-ui-labels, boot, Windows gate. UI-01…03 complete (22 of 24). Execute had left this file at "plan complete"; corrected
+
+**Stage 3 execute (2026-12-10):** four commits — 0.4.1 `7f166c59` (meter sources), 0.5.0 `471caee1` (WebView editor, page skeleton), 0.6.0 `d28ce3bc` (binding, meters, readouts), 0.7.0 `dacc3a4e` (tooltips, preset bar, settings; installed). Fluted dial instead of the vine arc (user, T1 approval). Details in `stages/3-gui/SUMMARY.md`
 
 **Stage 3 plan (2026-12-10):** written before the mockup by user decision; the mockup is T1 with an approval stop. **User decisions:** F1 option A (engine publishes a full-order level in and the envelope level; audio bit-identical), F2 yes (read-and-reset meter atomics in the adapter), Stage 1 editor kept as `PingEditor` behind `OAMBICOMP_PING_EDITOR` (default OFF). Claude defaults, open to change before execute: `RMS` / `Peak` / `Auto` / digits exempt and `Field energy` / `Omni (W)` translated; three languages from the first page commit (check-i18n is repo-wide); versions 0.4.1 / 0.5.0 / 0.6.0 / 0.7.0, only 0.7.0 installed. 20 tasks: Phase 3.0 T1–T4 (mockup, meters, rows M-LEVEL / M-ENV / M-HOLD, fault F10, G-CPU re-take), 3.1 T5–T9 (PingEditor, glossary, page skeleton, WebView editor, gate fixtures), 3.2 T10–T15 (knobs, toggles / selects, transport, LED columns + ballistics gate, curve + dot + history with G-CURVE against `GainComputer.h`, header readout), 3.3 T16–T20 (tooltips, preset bar, sweep, install, auval + pluginval 10). STOP points: mockup approval, a Stage 2 row changing value, G-CPU above 5 %, a control beyond the 19, a shared-module change
 
@@ -137,6 +142,8 @@ Progress: [##########..........] 50%
 - plugins/O-AmbiComp/.planning/stages/3-gui/CONTEXT.md
 - plugins/O-AmbiComp/.planning/stages/3-gui/RESEARCH.md
 - plugins/O-AmbiComp/.planning/stages/3-gui/PLAN.md
+- plugins/O-AmbiComp/.planning/stages/3-gui/SUMMARY.md
+- plugins/O-AmbiComp/.planning/stages/3-gui/VERIFICATION.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 

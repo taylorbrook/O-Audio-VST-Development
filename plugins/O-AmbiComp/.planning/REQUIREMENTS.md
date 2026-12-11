@@ -4,7 +4,7 @@
 version: 1.0.0
 plugin: O-AmbiComp
 created: 2026-12-08
-lastUpdated: 2026-12-09
+lastUpdated: 2026-12-11
 ---
 
 ## Overview
@@ -44,9 +44,9 @@ lastUpdated: 2026-12-09
 
 | ID | Description | Priority | Status | Verified At |
 |----|-------------|----------|--------|-------------|
-| UI-01 | Gain-reduction metering for compressor and limiter, plus sound-field level in/out | must | pending | stage-3 |
-| UI-02 | Readout of detected ambisonic order and channel count | should | pending | stage-3 |
-| UI-03 | Ouaricon house style; en/fr/zh-Hans localisation passing the lint gates | should | pending | stage-3 |
+| UI-01 | Gain-reduction metering for compressor and limiter, plus sound-field level in/out | must | complete | stage-3 |
+| UI-02 | Readout of detected ambisonic order and channel count | should | complete | stage-3 |
+| UI-03 | Ouaricon house style; en/fr/zh-Hans localisation passing the lint gates | should | complete | stage-3 |
 
 ### Performance (PERF)
 
