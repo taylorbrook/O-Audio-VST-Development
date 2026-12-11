@@ -2,6 +2,23 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.5.2] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 4 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the seed knob and its turning stem.
+- The dials draw at 54 px at the same centres inside the unchanged 60 px click areas, so the printed scales clear the captions above them.
+- The index is brown ink on every console; the selected segment, the spec line and the open gear keep the console accent.
+- Hovering lifts the body, cap and index only (1.05; 0.98 while pressed); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 130 PASS and ui_tip_render_check ALL CHECKS PASSED with 140 PASS (both unchanged from 1.5.1); check-i18n --strict-v2 passes.
+- Renders at the editor frame (620 x 430), 1x and 4x, in en / fr / zh-Hans, at rest and in both gate states: every box outside the dials moves 0 px; the closest dot sits 2.3 px from the caption above (Reverb, top dot).
+- Drag, double-click value entry, Alt-click and the wheel on Crush and Mix give the same values as 1.5.1; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.5.1] - 2026-10-19
 
 ### Fixed

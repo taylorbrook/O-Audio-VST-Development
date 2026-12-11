@@ -73,7 +73,7 @@ Ouaricon Plugins:
 | O-Octagon | 📦 Installed | 1.17.1 | Audio Effect (8-Channel DBAP Spatializer) | 2026-11-17 |
 | O-Bitrot | 📦 Installed | 1.17.3 | Audio Effect (Broken-Media Degradation) | 2026-10-19 |
 | O-Tapestop | 📦 Installed | 1.7.5 | Audio Effect (Tapestop/Start + Scratch/Continuous Varispeed) | 2026-12-10 |
-| O-Emulator | 📦 Installed | 1.5.1 | Audio Effect (Retro Console Emulation) | 2026-10-19 |
+| O-Emulator | 📦 Installed | 1.5.2 | Audio Effect (Retro Console Emulation) | 2026-12-11 |
 | O-Granulator | ✅ Working | 1.2.0 | Audio Effect (Live-Input Granular Engine) | 2026-11-07 |
 | O-GranulatorInstrument | 📦 Installed | 1.3.3 | Synth (Sample-Based Polyphonic Granular) | 2026-12-05 |
 | O-ParametricEQ | ✅ Working | 0.12.1 | Audio Effect (Parametric EQ) | 2026-11-18 |

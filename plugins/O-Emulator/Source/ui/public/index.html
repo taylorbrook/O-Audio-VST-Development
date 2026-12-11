@@ -9,6 +9,7 @@
      asks for it. Through v1.4.0 'EB Garamond' was named first in the stack but
      never shipped, so the page rendered in Times New Roman. -->
 <link rel="stylesheet" href="css/eb-garamond.css" />
+<link rel="stylesheet" href="css/fluted-dial.css" />
 <style>
   /* ============ WebView constraints ============ */
   html, body { height: 100%; margin: 0; padding: 0; }
@@ -51,6 +52,14 @@
        Office-installed Garamond win on Windows — and Georgia precedes Times so a
        font-load failure converges on the suite's one fallback face. */
     --serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+    /* v1.5.2 fluted-dial tokens (modules/ui/fluted-dial); index and dots in brown ink on every console; --fd-turn 0s because the old stem had no transition */
+    --fd-flute-a: var(--seg-b);
+    --fd-flute-b: var(--knob-ring);
+    --fd-rim:     var(--brown-border);
+    --fd-cap-hi:  var(--knob-core);
+    --fd-cap:     var(--seg-a);
+    --fd-ink:     var(--brown-text);
+    --fd-turn:    0s;
   }
 
   /* ============ per-console accent system ============
@@ -59,7 +68,8 @@
      getComboBoxState listener that renders the segments, so host automation
      and preset load re-theme too. */
   /* v1.5.0 (R4): the accent split into three jobs.
-       --accent-dark  STROKES only now: knob stems, the open gear's border.
+       --accent-dark  STROKES only now: the open gear's border (since 1.5.2 the
+                      dial index is brown ink on every console).
        --accent-fill  OPAQUE, the accent at 0.35 pre-composited over #F5E6D3.
                       Through v1.4.0 it was rgba(accent, 0.5), which let the
                       paper image through the selected segment and the open
@@ -422,37 +432,16 @@
   .knob {
     position: relative;
     border-radius: 50%;
-    border: 2px solid var(--brown-border);
     cursor: ns-resize;
     touch-action: none;
-    background:
-      radial-gradient(circle, var(--knob-core) 0 20%, transparent 20.5%),
-      radial-gradient(circle, transparent 57%, var(--knob-ring) 57.5% 67%, rgba(139,115,85,0.85) 67% 70%, transparent 70.5%),
-      repeating-conic-gradient(from -90deg,
-        var(--seg-a) 0 34deg, var(--brown-border) 34deg 36deg,
-        var(--seg-b) 36deg 70deg, var(--brown-border) 70deg 72deg);
-    box-shadow:
-      inset 1px 1px 3px rgba(0,0,0,0.3),
-      inset -1px -1px 2px rgba(255,248,220,0.5),
-      2px 2px 6px rgba(0,0,0,0.25);
-    transition: transform 0.1s ease-out;
   }
-  .knob:hover { transform: scale(1.05); }
-  .knob:active { transform: scale(0.98); }
+  /* v1.5.2: fluted dial from modules/ui/fluted-dial, placement B: drawn 54 px at the same
+     centre inside the unchanged 60 px hit box; only .fluted-dial-pointer turns, via --fd-rot
+     set in setupKnob; the lift scales the body, never the scale. */
+  .knob > .fluted-dial { position: absolute; inset: 3px; transition: transform 0.1s ease-out; }
+  .knob:hover > .fluted-dial { transform: scale(1.05); }
+  .knob:active > .fluted-dial { transform: scale(0.98); }
   .k60 { width: 60px; height: 60px; }
-
-  /* indicator stem — tinted by the active console accent */
-  .stem { position: absolute; inset: 0; transform: rotate(0deg); pointer-events: none; }
-  .stem::before {
-    content: '';
-    position: absolute;
-    left: 50%; top: 7%;
-    width: 2.5px; height: 30%;
-    margin-left: -1.25px;
-    background: var(--accent-dark);
-    border-radius: 2px;
-    box-shadow: 0 0 1px rgba(255,248,220,0.6);
-  }
 
   .ro {
     font-size: 12px;
@@ -651,7 +640,7 @@
      exactly — 0.97-alpha paper, a 1.5 px --brown-border, 4 px radius and the
      same 2/2/6 drop shadow — with the title line in --accent-ink, which is
      the page's one "active" ink and re-themes with the console alongside the
-     selected segment, the knob stems and the spec readout.
+     selected segment and the spec readout.
 
      position: fixed AND visibility: hidden are both load-bearing, and not for
      the reason they look like.
@@ -824,22 +813,22 @@
       <div class="knob-row">
         <div class="ctl">
           <div class="ctl-label" data-i18n="label.crush" data-label="Crush">Crush</div>
-          <div class="knob k60" data-param="crush" data-default="50" data-unit="%" data-dec="0"><div class="stem"></div></div>
+          <div class="knob k60" data-param="crush" data-default="50" data-unit="%" data-dec="0"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="72" height="72" viewBox="-36 -36 72 72" aria-hidden="true"><circle cx="-22.98" cy="22.98" r="2.2"/><circle cx="-32.5" cy="0" r="1.3"/><circle cx="-22.98" cy="-22.98" r="1.3"/><circle cx="0" cy="-32.5" r="2.2"/><circle cx="22.98" cy="-22.98" r="1.3"/><circle cx="32.5" cy="0" r="1.3"/><circle cx="22.98" cy="22.98" r="2.2"/></svg></div>
           <div class="ro">&nbsp;</div>
         </div>
         <div class="ctl">
           <div class="ctl-label" data-i18n="label.age" data-label="Age">Age</div>
-          <div class="knob k60" data-param="age" data-default="20" data-unit="%" data-dec="0"><div class="stem"></div></div>
+          <div class="knob k60" data-param="age" data-default="20" data-unit="%" data-dec="0"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="72" height="72" viewBox="-36 -36 72 72" aria-hidden="true"><circle cx="-22.98" cy="22.98" r="2.2"/><circle cx="-32.5" cy="0" r="1.3"/><circle cx="-22.98" cy="-22.98" r="1.3"/><circle cx="0" cy="-32.5" r="2.2"/><circle cx="22.98" cy="-22.98" r="1.3"/><circle cx="32.5" cy="0" r="1.3"/><circle cx="22.98" cy="22.98" r="2.2"/></svg></div>
           <div class="ro">&nbsp;</div>
         </div>
         <div class="ctl">
           <div class="ctl-label" data-i18n="label.reverb" data-label="Reverb">Reverb</div>
-          <div class="knob k60" data-param="reverb" data-default="0" data-unit="%" data-dec="0"><div class="stem"></div></div>
+          <div class="knob k60" data-param="reverb" data-default="0" data-unit="%" data-dec="0"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="72" height="72" viewBox="-36 -36 72 72" aria-hidden="true"><circle cx="-22.98" cy="22.98" r="2.2"/><circle cx="-32.5" cy="0" r="1.3"/><circle cx="-22.98" cy="-22.98" r="1.3"/><circle cx="0" cy="-32.5" r="2.2"/><circle cx="22.98" cy="-22.98" r="1.3"/><circle cx="32.5" cy="0" r="1.3"/><circle cx="22.98" cy="22.98" r="2.2"/></svg></div>
           <div class="ro">&nbsp;</div>
         </div>
         <div class="ctl">
           <div class="ctl-label" data-i18n="label.mix" data-label="Mix">Mix</div>
-          <div class="knob k60" data-param="mix" data-default="100" data-unit="%" data-dec="0"><div class="stem"></div></div>
+          <div class="knob k60" data-param="mix" data-default="100" data-unit="%" data-dec="0"><div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div><svg class="fluted-dial-scale" width="72" height="72" viewBox="-36 -36 72 72" aria-hidden="true"><circle cx="-22.98" cy="22.98" r="2.2"/><circle cx="-32.5" cy="0" r="1.3"/><circle cx="-22.98" cy="-22.98" r="1.3"/><circle cx="0" cy="-32.5" r="2.2"/><circle cx="22.98" cy="-22.98" r="1.3"/><circle cx="32.5" cy="0" r="1.3"/><circle cx="22.98" cy="22.98" r="2.2"/></svg></div>
           <div class="ro">&nbsp;</div>
         </div>
       </div>
@@ -1038,11 +1027,10 @@
   // ============ knobs (4 floats: crush / age / reverb / mix) ============
   const setupKnob = (el) => {
     const state = Juce.getSliderState(el.dataset.param);
-    const stem = el.querySelector(".stem");
     const ro = el.closest(".ctl")?.querySelector(".ro");
 
     const render = () => {
-      stem.style.transform = `rotate(${-135 + state.getNormalisedValue() * 270}deg)`;
+      el.style.setProperty("--fd-rot", `${-135 + state.getNormalisedValue() * 270}deg`);
       // Suppressed while an entry field is open — textContent would wipe out
       // the <input> that lives inside this span.
       if (ro && ro.dataset.editing !== "1")
