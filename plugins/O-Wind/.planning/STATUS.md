@@ -1,6 +1,6 @@
 ---
 plugin: O-Wind
-version: 1.22.3
+version: 1.22.4
 stage: 4
 phase: verify
 status: installed

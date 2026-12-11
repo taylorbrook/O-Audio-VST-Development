@@ -1,5 +1,23 @@
 # O-Wind Changelog
 
+## [1.22.4] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 42 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the arc knob (track, green value arc, centre disc and indicator line) on the Sound tab and the vine ring on the Effects tab.
+- The dials draw at 47 px at the same centres inside the unchanged 55 px click areas on the Sound tab, and at 38 px inside the unchanged 44 px click areas on the Effects tab, so the printed scales clear the section labels and the Effects section borders.
+- The index now sweeps the printed scale from 7:30 to 4:30, -135 to +135 degrees, so the gap is at the bottom (the old Sound-tab arcs had their gap at 3 o'clock, the Effects vine rings at 9 o'clock). Values and drag behaviour are unchanged.
+- With the ADSR off or an effect bypassed, the dials dim exactly as the arcs did.
+- There is no hover lift; the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 172 PASS and ui_tip_render_check (1111 PASS, ALL CHECKS PASSED), both unchanged from 1.22.3; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 600), 1x and 4x, in en / fr / zh-Hans, at rest and in all 5 gate states, each at both ends of the scroll area: every box outside the dials moves 0 px; the closest dot sits 1.4 px from the Chorus section border on the Effects tab (Rate, top dot); on the Sound tab 1.5 px from the section label above its row.
+- Drag, double-click value entry and Alt-click on Breath and Output, and drag, wheel, double-click value entry and Alt-click on the Chorus Mix dial, give the same values as 1.22.3; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.22.3] — 2026-11-25
 
 ### Fixed
