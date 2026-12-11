@@ -14,7 +14,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 
 # Single source of truth for the version (D2). The VERSION keyword is the one
 # JUCE reads (never PLUGIN_VERSION).
-set(OSIMPLEDRUMMACHINE_VERSION 1.0.0)
+set(OSIMPLEDRUMMACHINE_VERSION 1.0.1)
 
 # Offline factory-kit render tool (Stage 2.1 D8). Dev only, OFF by default, so
 # neither CI nor the plugin build ever sees O-simpleBeatmaker sources. Build it
@@ -105,6 +105,8 @@ juce_add_binary_data(O-simpleDrumMachine_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.0.1 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 # Required JUCE modules

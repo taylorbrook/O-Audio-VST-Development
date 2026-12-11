@@ -65,7 +65,7 @@ Ouaricon Plugins:
 | O-simpleSubtractive | 📦 Installed | 1.7.6 | Synth (Pedagogical Subtractive) | 2026-12-11 |
 | O-simpleSampler | 📦 Installed | 1.7.1 | Synth (Pedagogical Sampler) | 2026-12-11 |
 | O-simpleBeatmaker | 📦 Installed | 1.6.0 | Synth (Pedagogical Step-Sequencer Drum Machine) | 2026-11-01 |
-| O-simpleDrumMachine | 📦 Installed | 1.0.0 | Synth (Pedagogical Sample-Pad Drum Machine) | 2026-11-21 |
+| O-simpleDrumMachine | 📦 Installed | 1.0.1 | Synth (Pedagogical Sample-Pad Drum Machine) | 2026-12-11 |
 | O-simplePhysicalModelSynth | 📦 Installed | 1.5.2 | Synth (Pedagogical Physical Modeling) | 2026-12-11 |
 | O-simpleAmbisonics | 📦 Installed | 1.0.3 | Audio Effect (Pedagogical Ambisonic Spatializer) | 2026-12-11 |
 | O-AmbiComp | 🚧 Stage 3 | 0.7.0 | Audio Effect (Ambisonic Compressor + Limiter) | 2026-12-10 |

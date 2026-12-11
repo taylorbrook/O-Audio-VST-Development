@@ -3,7 +3,7 @@ plugin: O-simpleDrumMachine
 stage: 4
 status: stage_4_complete_verified
 gsd_phase: verify_complete
-last_updated: 2026-11-22
+last_updated: 2026-12-11
 latest_mockup_version: 1
 mockup_finalized: true
 finalized_version: 1
@@ -19,7 +19,7 @@ ready_for_implementation: true
 parameter_spec_final: true
 ui_scaffolding_phase_complete: true
 stage_0_status: ui_design_complete
-version: 1.0.0
+version: 1.0.1
 au_code: OsDm
 contract_checksums:
   brief: sha256:7d4bd653beed7810c4c7e8a7e112a57114d9ab0b76a036d1b261c38c8379fbca

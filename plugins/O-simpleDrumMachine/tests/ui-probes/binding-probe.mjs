@@ -43,7 +43,8 @@
       (c) host -> UI: the stub state's value changes behind the page and its
           valueChangedEvent fires (what a relay does on automation) -> the
           readout shows the expected getScaledValue() text, aria-valuetext
-          matches, the stem rotates; segments / Reverse repaint. A host change
+          matches, the index turns (the knob's --fd-rot moves, v1.0.1 fluted
+          dial); segments / Reverse repaint. A host change
           on the OTHER pad leaves the visible knob alone.
     Once:
       (d) rebinding: drag #knob-level with pad 3 selected, then a stub
@@ -163,7 +164,8 @@ try {
         P.hostToggle = (id, v) => { const st = St.toggles.get(id); st.value = !!v; st.valueChangedEvent.callListeners(); };
         P.text = (id) => { const e = document.getElementById(`val-${id}`); return e ? e.textContent : null; };
         P.aria = (id) => { const k = document.getElementById(`knob-${id}`); return k ? k.getAttribute('aria-valuetext') : null; };
-        P.stem = (id) => { const k = document.getElementById(`knob-${id}`); const s = k && k.querySelector('.knob-stem'); return s ? s.style.transform : null; };
+        // v1.0.1 fluted dial: the index angle is the knob's --fd-rot (only .fluted-dial-pointer turns).
+        P.index = (id) => { const k = document.getElementById(`knob-${id}`); return k ? k.style.getPropertyValue('--fd-rot') : null; };
         P.selected = () => { const e = document.querySelector('.pad.selected'); return e ? Number(e.dataset.pad) : -1; };
         P.defaults = () => window.__stubOverrides.natives.getParameterDefaults;
     });
@@ -309,14 +311,14 @@ try {
             const pid = pidOf(pad, id);
             const [v, want] = HOST[id];
             await reset();
-            const s0 = await page.evaluate((id) => window.__probe.stem(id), id);
+            const s0 = await page.evaluate((id) => window.__probe.index(id), id);
             await page.evaluate(([pid, v]) => window.__probe.hostSlider(pid, v), [pid, v]);
             await page.waitForTimeout(10);
-            const r = await page.evaluate((id) => ({ t: window.__probe.text(id), a: window.__probe.aria(id), s: window.__probe.stem(id) }), id);
+            const r = await page.evaluate((id) => ({ t: window.__probe.text(id), a: window.__probe.aria(id), s: window.__probe.index(id) }), id);
             const echo = await take();                      // a host change must not echo a write back
             observed['c-host'] += 1;                        // one relay valueChangedEvent delivered
-            if (r.t === want && r.a === want && r.s !== s0 && echo.length === 0) pass(`(c) host ${pid} = ${v}: readout "${r.t}", stem moved`);
-            else fail(`(c) host ${pid} = ${v}: readout "${r.t}" aria "${r.a}" (want "${want}"), stem moved ${r.s !== s0}, echoed ${echo.length}`);
+            if (r.t === want && r.a === want && r.s !== s0 && echo.length === 0) pass(`(c) host ${pid} = ${v}: readout "${r.t}", index moved`);
+            else fail(`(c) host ${pid} = ${v}: readout "${r.t}" aria "${r.a}" (want "${want}"), index moved ${r.s !== s0}, echoed ${echo.length}`);
 
             if (id !== 'master_level') {
                 const opid = pidOf(other, id);

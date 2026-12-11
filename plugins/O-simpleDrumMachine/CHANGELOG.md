@@ -3,6 +3,22 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.0.1] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 10 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim, cap and scale stay still; only the index turns. Replaces the segmented seed knob and its stem.
+- The nine pad-editor dials draw at 46 px at the same centres inside their unchanged 48 px click areas, so the printed scales clear the dotted section-title rules above them. Master keeps its full 40 px.
+- Hovering or pressing a dial lifts its body, cap and index only (1.05 / 0.98); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 213 PASS lines (unchanged from 1.0.0); check-i18n --strict-v2 passes; dial-scale selftest passes; binding, live and tooltip probes pass with 0 failures (binding-probe now reads the index angle from the knob's --fd-rot); native-name-diff and uitick-key-diff pass.
+- Renders at the shipping frame (1060 x 640), 1x and 4x, in en / fr / zh-Hans, at rest, in the 4 gate states and with pad 5 selected: every box outside the dials moves 0 px; the closest dot sits 2.5 px from the Sample title rule (Start's top dot); Master's scale clears by 4.8 px.
+- Drag, host value changes (index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1), value entry, double-click, Alt-click and the wheel on Tune and Master give the same values as 1.0.0; on hover and press no dot moves (0 px).
+
 ## [1.0.0] — 2026-11-21
 
 First release. A simple 16-pad, MPC-style one-shot drum sampler for the education
