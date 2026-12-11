@@ -147,6 +147,8 @@ void PluginEditor::setupNativeFunctions()
 
 Copy `js/tuning-panel.js` to your Resources/ui/js/ folder.
 
+Since 3.4.0 the A4 REF knob is the shared fluted dial: serve `modules/ui/fluted-dial/css/fluted-dial.css` as `/css/fluted-dial.css` (binary-data symbol `fluteddial_css`) and link it before `tuning-panel.css`.
+
 In your index.html:
 ```html
 <div id="tuning-container"></div>

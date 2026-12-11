@@ -17,7 +17,7 @@
    You should have received a copy of the GNU Affero General Public License
    along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
-/* ===== scala-tuning-engine - Tuning Panel Styles v3.0.1 =====
+/* ===== scala-tuning-engine - Tuning Panel Styles v3.4.0 =====
  * Add these styles to your plugin's <style> block or as a separate CSS file.
  * These styles work with tuning-panel.js to create the complete tuning UI.
  *
@@ -92,6 +92,7 @@
     .tuning-panel .interval-list { max-height: 200px; }
     .tuning-panel .viz-container { min-height: 150px; }
     .tuning-panel .ref-knob { width: 40px; height: 40px; }
+    .tuning-panel .ref-knob > svg.fluted-dial-scale { width: 54.4px; height: 54.4px; }
 }
 
 /* Stacked layout < 450px */
@@ -109,6 +110,7 @@
     .tuning-panel .viz-btn { font-size: 8px; padding: 4px 6px; }
     .tuning-panel .tuning-file-buttons { grid-template-columns: 1fr; }
     .tuning-panel .ref-knob { width: 36px; height: 36px; }
+    .tuning-panel .ref-knob > svg.fluted-dial-scale { width: 48.96px; height: 48.96px; }
 }
 
 
@@ -557,25 +559,15 @@
     display: inline-block;
 }
 
+/* v3.4.0: the knob is the shared fluted dial (modules/ui/fluted-dial; the host
+   serves and links /css/fluted-dial.css). Only its index turns, with no easing. */
 .ref-knob {
     width: 50px;
     height: 50px;
-    background: radial-gradient(circle at 30% 30%, #FFF8DC, #D4C4B0);
-    border: 2px solid var(--tuning-border);
     border-radius: 50%;
     position: relative;
     cursor: ns-resize;
-}
-
-.ref-knob-indicator {
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    width: 2px;
-    height: 12px;
-    background: var(--tuning-text);
-    transform-origin: bottom center;
-    margin-left: -1px;
+    --fd-turn: 0s;
 }
 
 .ref-knob-label {

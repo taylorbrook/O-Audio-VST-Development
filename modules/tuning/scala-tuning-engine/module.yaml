@@ -1,8 +1,8 @@
-# scala-tuning-engine module v3.3.0
+# scala-tuning-engine module v3.4.0
 # Complete microtonal tuning system extracted from O-Lyrica
 
 name: scala-tuning-engine
-version: 3.3.0
+version: 3.4.0
 description: |
   Complete microtonal tuning system with:
   - 12-TET, custom scales (Scala .scl/.kbm), and MTS-ESP support
@@ -125,6 +125,7 @@ requirements:
   juce_modules:
     - juce_core
   cpp_standard: 20
+  host_ui: "3.4.0: js/tuning-panel.js draws the A4 REF knob as the shared fluted dial. The host page must serve /css/fluted-dial.css (modules/ui/fluted-dial/css/fluted-dial.css, binary-data symbol fluteddial_css) and link it before tuning-panel.css"
 
 # Source files
 sources:
@@ -206,6 +207,14 @@ embedded_tuning_categories:
 used_by: []
 
 changelog:
+  - version: 3.4.0
+    date: 2026-12-11
+    changes:
+      - "LOOK, UI only (C++ unchanged): the A4 REF knob #ref-pitch-knob is the suite's fluted dial from modules/ui/fluted-dial 1.2.0: fluted rim, smooth cap, ink index line and a printed 7-dot scale (REF_DIAL_SCALE, dial-scale.js --size 50 --r 30) with larger dots at 400, 440 and 480 Hz. The parchment face and the indicator bar are gone"
+      - "Markup: .ref-knob.fluted-dial#ref-pitch-knob > svg.fluted-dial-scale, .fluted-dial-cap, .fluted-dial-pointer#ref-pitch-indicator > .fluted-dial-index (the indicator id moves to the pointer). updateKnob() writes --fd-rot on #ref-pitch-indicator with the same angle law ((hz - 400) / 80) * 270 - 135; the index now turns about the knob centre (the old bar pivoted 3 px above it)"
+      - "CSS: .ref-knob keeps size, radius, position and cursor, drops its background and border, and sets --fd-turn: 0s; .ref-knob-indicator is deleted; the 40 px and 36 px container-query sizes scale the scale SVG with the knob (54.4 / 48.96 px)"
+      - "HOST REQUIREMENT: serve and link /css/fluted-dial.css before tuning-panel.css. Without it the knob loses its face and the scale renders unpositioned. Path-embedding consumers O-Bassoon, O-Bowed, O-Contrabass, O-Reed and O-Wind already serve it; each re-embeds this file on its next rebuild"
+      - "Drag, readout, master-tune sync, native-function names and i18n keys are unchanged"
   - version: 3.3.0
     date: 2026-11-02
     changes:

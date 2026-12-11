@@ -144,6 +144,7 @@ Copy `js/tuning-panel.js` to your Resources folder:
 Reference: `snippets/tuning-panel.css`
 
 - [ ] Copy CSS to your plugin's `<style>` block or separate file
+- [ ] Serve and link the shared fluted-dial stylesheet BEFORE the tuning panel styles (3.4.0: the A4 REF knob is the fluted dial): add `${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css` to the UI binary-data SOURCES, serve it as `/css/fluted-dial.css` (`fluteddial_css`), and `<link rel="stylesheet" href="css/fluted-dial.css" />`
 - [ ] Adjust CSS variables to match your plugin's aesthetic
 
 ---
