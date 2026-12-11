@@ -35,5 +35,12 @@ cp "$EBG/css/eb-garamond.css" "$ROOT/css/eb-garamond.css"
 cp "$EBG/fonts/EBGaramond-Regular.woff2" "$EBG/fonts/EBGaramond-Italic.woff2" \
    "$EBG/fonts/EBGaramond-Bold.woff2" "$ROOT/fonts/"
 
+# v1.23.1 — the shared fluted dial stylesheet is not under Source/ui/public either:
+# CMake embeds it from modules/ui/fluted-dial and getResource() serves it at
+# /css/fluted-dial.css. Without these lines the dials render unstyled in the stub.
+DIAL_CSS="$HERE/../../../../modules/ui/fluted-dial/css/fluted-dial.css"
+[ -f "$DIAL_CSS" ] || { echo "missing $DIAL_CSS" >&2; exit 1; }
+cp "$DIAL_CSS" "$ROOT/css/fluted-dial.css"
+
 echo "Serving $ROOT on http://localhost:$PORT"
 exec python3 -m http.server "$PORT" --directory "$ROOT" --bind 127.0.0.1

@@ -189,6 +189,13 @@ function buildRoot() {
     fs.mkdirSync(path.join(root, 'fonts'), { recursive: true });
     for (const f of fs.readdirSync(path.join(ebg, 'fonts')).filter(f => f.endsWith('.woff2')))
         fs.copyFileSync(path.join(ebg, 'fonts', f), path.join(root, 'fonts', f));
+    // v1.23.1 — the shared fluted dial stylesheet is not under Source/ui/public
+    // either: CMake embeds it from modules/ui/fluted-dial and getResource()
+    // serves it at /css/fluted-dial.css. Without it the dials render unstyled
+    // and "no console errors on load" fails on the 404.
+    const dialCss = path.join(repoRoot, 'modules', 'ui', 'fluted-dial', 'css', 'fluted-dial.css');
+    if (!fs.existsSync(dialCss)) throw new Error('missing ' + dialCss);
+    fs.copyFileSync(dialCss, path.join(root, 'css', 'fluted-dial.css'));
     return root;
 }
 

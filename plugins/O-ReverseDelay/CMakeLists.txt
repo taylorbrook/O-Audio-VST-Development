@@ -13,7 +13,7 @@ juce_add_plugin(OuariconReverseDelay
     # preset .factory-version sentinel, which is what makes preset table edits
     # actually reach disk instead of being a silent no-op — v1.1.0 adds the four
     # randomisation keys to all eight presets, so this bump is load-bearing.
-    VERSION 1.23.0
+    VERSION 1.23.1
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -103,6 +103,9 @@ juce_add_binary_data(OuariconReverseDelay_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.23.1 — the shared fluted dial stylesheet, module ui/fluted-dial, served at
+        # /css/fluted-dial.css; the symbol has the hyphen stripped: fluteddial_css.
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(OuariconReverseDelay

@@ -210,12 +210,11 @@
   --btn-border:        #3C5C1A;
   --btn-border-active: #2C3E10;
 
-  /* v1.23.0 flat skin: hairlines, card and well fills, the dial's arc track. */
+  /* v1.23.0 flat skin: hairlines, card and well fills. */
   --hair:        rgba(92, 64, 51, 0.24);
   --hair-strong: rgba(92, 64, 51, 0.42);
   --card:        rgba(255, 253, 247, 0.62);
   --well:        rgba(255, 253, 247, 0.75);
-  --arc-track:   rgba(92, 64, 51, 0.16);
 
   /* Effects */
   --shadow-light:  rgba(0, 0, 0, 0.15);
@@ -252,6 +251,17 @@
      bare `serif` is ALREADY a Chinese face, and a tail written after it is
      never consulted. */
   --serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+  /* v1.23.1 fluted-dial tokens (modules/ui/fluted-dial): seed flutes, the 1.23.0 parchment cap, brown ink index and dots. */
+  --fd-flute-a: var(--knob-seg-2);
+  --fd-flute-b: var(--knob-ring);
+  --fd-rim: var(--knob-border);
+  --fd-cap-hi: #F4E8D3;
+  --fd-cap: #E6D4B8;
+  --fd-cap-lo: #D6C1A2;
+  --fd-cap-edge: var(--hair-strong);
+  --fd-ink: var(--brown-text);
+  --fd-turn: 0s;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -995,11 +1005,12 @@ body {
 
 .group-window .knob-cell { width: 66px; gap: 5px; }
 
-/* The knob's rings and segments are all percentage-based gradients, so it scales
-   without redrawing anything. The STEM is not — it is a fixed px height — so it
-   has to be scaled in step or a smaller knob gets a pointer that overshoots its
-   own edge. 20/46 keeps the same proportion 24/56 had. */
+/* v1.23.1: the WINDOW dials keep their 46 px click areas and draw the fluted dial
+   38 px at the same centre (inset 4), so the printed scale clears the keyboard
+   focus ring, which stays at offset 3 here (offset 0 on the larger dials). */
 .group-window .knob { width: 46px; height: 46px; }
+.group-window .knob > .fluted-dial { inset: 4px; }
+.group-window .knob:focus-visible { outline-offset: 3px; }
 
 /* ── Envelope display (v1.4.0) ────────────────────────────────────────────── */
 /* Same plate treatment as .meter-cell so the two displays read as one family
@@ -1165,11 +1176,16 @@ body {
   margin: 0;
 }
 
-/* ── Dial (v1.23.0) ──────────────────────────────────────────────────────────
-   A raised parchment cap inside a thin value arc. Replaces the v1.0 seed
-   cross-section (a 20-slice conic). ::before is the 270° arc ring, swept to
-   --arc, which app.js updateKnobVisual() writes in degrees from the dial's
-   minimum; ::after is the cap. Same 56 px box, so no cell moves. */
+/* ── Dial (v1.23.1) ──────────────────────────────────────────────────────────
+   The suite's fluted dial from the shared fluted-dial module: fluted rim,
+   parchment cap, brown ink index line and a printed dot scale with larger
+   dots at minimum, centre and maximum. The .knob keeps its box, cursor, focus,
+   ARIA and every handler; its first child is the .fluted-dial body (cap and
+   pointer) and its last child the scale SVG, so the dots paint over the body's
+   shadow. app.js updateKnobVisual() writes --fd-rot on the .knob and only the
+   pointer reads it: the rim, cap and scale never turn. The body takes no
+   pointer events, so every press still lands on the .knob. Tilt is bipolar;
+   its large 12 o'clock dot marks the centre. Same boxes, so no cell moves. */
 .knob {
   position: relative;
   width: 56px;
@@ -1177,62 +1193,19 @@ body {
   border-radius: 50%;
   cursor: ns-resize;
 }
-.knob::before {            /* arc ring */
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(from 225deg,
-      var(--arc-track) 0deg, var(--arc-track) var(--arc-a, 0deg),
-      var(--green-dark) var(--arc-a, 0deg), var(--green-dark) var(--arc-b, var(--arc, 0deg)),
-      var(--arc-track) var(--arc-b, var(--arc, 0deg)), var(--arc-track) 270deg,
-      transparent 270deg);
-  -webkit-mask: radial-gradient(circle closest-side, transparent 88.5%, #000 90%);
-          mask: radial-gradient(circle closest-side, transparent 88.5%, #000 90%);
-}
-.knob::after {             /* cap */
-  content: "";
-  position: absolute;
-  inset: 15%;
-  border-radius: 50%;
-  background: linear-gradient(160deg, #F4E8D3 0%, #E6D4B8 55%, #D6C1A2 100%);
-  box-shadow:
-    0 0 0 1px rgba(92, 64, 51, 0.42),
-    0 3px 5px rgba(60, 47, 47, 0.16),
-    0 1px 1px rgba(60, 47, 47, 0.12),
-    inset 0 1px 0 rgba(255, 252, 240, 0.7);
-}
-/* bipolar: the arc grows from 12 o'clock */
-#knob-grainTilt { --arc-a: min(var(--arc, 135deg), 135deg); --arc-b: max(var(--arc, 135deg), 135deg); }
-.knob:hover::after { background: linear-gradient(160deg, #F8EEDC 0%, #EBDBC1 55%, #DCC8AA 100%); }
+.knob > .fluted-dial { position: absolute; inset: 0; pointer-events: none; }
+.knob:hover > .fluted-dial { --fd-cap-hi: #F8EEDC; --fd-cap: #EBDBC1; --fd-cap-lo: #DCC8AA; }
+/* The ring hugs the dial edge, inside the printed scale (WINDOW: offset 3). */
 .knob:focus-visible {
   outline: 2px dotted var(--green-mid);
-  outline-offset: 3px;
-}
-
-/* Indicator: a short tick near the cap's edge. The element still runs from the
-   centre (so app.js's rotate() about its foot is unchanged); only its outer
-   half is painted. Height is a percentage of the dial, so the 46 / 56 / 62 px
-   dials need no per-size stem rule. */
-.knob-stem {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  top: 50%;
-  width: 2px;
-  height: 30%;
-  border-radius: 1px;
-  background: linear-gradient(to top, transparent 48%, var(--green-dark) 48%);
-  transform-origin: 50% 100%;
-  transform: translate(-50%, -100%) rotate(0deg);
-  pointer-events: none;
+  outline-offset: 0;
 }
 
 /* ── v1.14.0: row 1 is the main path, so its knobs are larger ───────────────
    56 -> 62 px on TIME, GRAIN, FEEDBACK and OUTPUT only; rows 2 and 3 keep 56.
    The knob-cell grows 92 -> 98 px inside row 1's 113 px content box, so no
-   panel height, row height or window size moves. (v1.23.0: the stem is sized
-   in % of the dial, so it needs no rule here.) */
+   panel height, row height or window size moves. (v1.23.1: the fluted dial fills
+   the .knob box, so it needs no rule here.) */
 .group-row-1 .knob,
 .group-feedback .knob,
 .group-output .knob      { width: 62px; height: 62px; }

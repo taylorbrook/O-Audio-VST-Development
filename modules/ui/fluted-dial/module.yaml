@@ -166,6 +166,8 @@ used_by:
     version: 1.10.2
   - plugin: O-Polystutter
     version: 1.19.2
+  - plugin: O-ReverseDelay
+    version: 1.23.1
 
 changelog:
   - version: 1.2.0

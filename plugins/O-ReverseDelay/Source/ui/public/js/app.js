@@ -525,13 +525,9 @@ function updateKnobVisual(id) {
   const knob = document.getElementById(`knob-${id}`);
   if (knob) {
     const deg  = normToDeg(st.getNormalisedValue());
-    const stem = knob.querySelector(".knob-stem");
-    if (stem) {
-      stem.style.transform = `translate(-50%, -100%) rotate(${deg}deg)`;
-    }
-    // v1.23.0: the value arc. Degrees swept from the dial's minimum, read by
-    // .knob::before's conic-gradient.
-    knob.style.setProperty("--arc", `${deg - KNOB_MIN_DEG}deg`);
+    // v1.23.1: the fluted dial (modules/ui/fluted-dial). Only its pointer reads
+    // --fd-rot; the rim, cap and printed scale stay still.
+    knob.style.setProperty("--fd-rot", `${deg}deg`);
     knob.setAttribute("aria-valuetext", text);
   }
 

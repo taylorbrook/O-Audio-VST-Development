@@ -4,6 +4,53 @@ All notable changes to the O-ReverseDelay granular reverse delay.
 Format loosely follows [Keep a Changelog]. **v1.0.0 is the first shipped product
 version** — there is no earlier release track.
 
+## [1.23.1] — 2026-12-11
+
+New dials. Looks only: no parameter, DSP, state or interaction change.
+
+### Changed
+
+- All 22 dials are now the suite's fluted dial from the shared fluted-dial
+  module 1.2.0: fluted rim, parchment cap, brown ink index line, and a printed
+  dot scale with larger dots at minimum, centre and maximum. The rim and cap
+  stay still; only the index turns. They replace 1.23.0's green value arc and
+  tick.
+- The setting reads from the index and the readout under each dial. Tilt's
+  neutral centre is the large dot at 12 o'clock.
+- Sizes: the 62 px dials (top row, Feedback, Output) and 56 px dials (Random,
+  Motion) fill their click areas as before. The two Window dials are drawn 38 px
+  at the same centres inside their unchanged 46 px click areas, so their printed
+  scale clears the keyboard focus ring.
+- The keyboard focus ring now hugs the dial edge, inside the printed scale; on
+  the Window dials it stays where it was.
+- Hovering brightens the cap as before; nothing moves. Captions, readouts,
+  panels and click areas do not move. Dimmed dials (Rate with no drift, Taper
+  outside Tukey, Size while linked) dim the same way.
+
+### Technical
+
+- updateKnobVisual() writes `--fd-rot` on each dial instead of turning the tick
+  and writing the arc angle.
+- The page loads /css/fluted-dial.css from the module, embedded in the UI
+  resources target (`UIBinaryData::fluteddial_css`) and served by getResource.
+- tests/ui-stub/serve-stub.sh and ui_tooltip_clamp_check.js copy the stylesheet
+  into their trees.
+
+### Testing
+
+- Gate counts equal 1.23.0 (check-ui-labels 172, ui_frontend_check 193,
+  ui_tooltip_clamp_check 157), and check-i18n --strict-v2 passes.
+- Renders at 940 x 693, 1x and 4x, in en / fr / zh-Hans, at rest, in every gate
+  state and with each dial class focused. Every box outside the dials moves 0
+  px. A same-session pixel compare is unchanged outside the dials at 4x; at 1x
+  four anti-aliased corner pixels of the Count and Drift panels differ by up to
+  5/255, a load-to-load raster flip of the new page that stays with every dial
+  removed. The closest dot sits 1.4 px from the Tilt dial's own keyboard focus
+  ring.
+- Drag, fine drag, wheel, arrow keys, double-click value entry and Alt-click
+  reset give the same values as 1.23.0. Host values put the index at -135 /
+  -67.5 / +135 deg for 0 / 0.25 / 1.
+
 ## [1.23.0] — 2026-12-05
 
 A visual redesign: flatter, lighter and quieter, on the same paper, type and
