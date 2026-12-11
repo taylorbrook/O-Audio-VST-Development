@@ -6,7 +6,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # JucePlugin_VersionString: the processor ctor runs initializeFactoryPresets(), whose
 # .factory-version sentinel compares against it, so a harness left on a stale literal
 # would restamp the user's real factory-preset directory with the wrong version.
-set(OMBC_VERSION 1.15.0)
+set(OMBC_VERSION 1.15.1)
 
 # Plugin Configuration
 juce_add_plugin(O-MultiBandCompressor
@@ -42,6 +42,8 @@ juce_add_binary_data(O-MultiBandCompressor_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.15.1: the shared fluted dial stylesheet (modules/ui/fluted-dial); symbol fluteddial_css
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 # Source files

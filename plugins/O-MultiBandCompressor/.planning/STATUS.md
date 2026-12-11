@@ -4,8 +4,8 @@
 plugin: O-MultiBandCompressor
 stage: complete
 status: installed
-last_updated: 2026-01-25
-version: 1.14.2
+last_updated: 2026-12-11
+version: 1.15.1
 complexity_score: 5.0
 ---
 

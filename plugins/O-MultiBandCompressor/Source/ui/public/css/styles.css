@@ -136,6 +136,15 @@
        dropped — on Windows an Office-installed Garamond would outrank the
        bundled face. */
     --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+    /* v1.15.1 fluted-dial tokens (modules/ui/fluted-dial); index and dots in brown ink; --fd-turn 0s because the old stem had no transition */
+    --fd-flute-a: var(--wheat-2);
+    --fd-flute-b: var(--tan);
+    --fd-rim:     var(--walnut);
+    --fd-cap-hi:  var(--cornsilk);
+    --fd-cap:     var(--wheat);
+    --fd-ink:     var(--ink);
+    --fd-turn:    0s;
 }
 
 * {
@@ -1031,7 +1040,7 @@ body {
     gap: 2px;
 }
 
-/* ===== v1.8.0: SEED CROSS-SECTION KNOB =====
+/* ===== v1.15.1: FLUTED DIAL (modules/ui/fluted-dial); v1.8.0 seed cross-section knob =====
    Ported from O-ReverseDelay (the house dial, shared by ~20 plugins) so this
    plugin stops being the only effect driving its controls with a bare
    <input type="range">. The old dial was a flat circle whose slider thumb was
@@ -1046,70 +1055,28 @@ body {
 
    Geometry is NOT ported. O-ReverseDelay's knob is 56px; the four band columns
    here have three knob rows inside 900x640, so the three established sizes
-   (36 / 28 / 44) are kept and only the face changes. The stem lengths below are
-   set per size to land at ~85% of each radius. */
+   (36 / 28 / 44) are kept and only the face changes. Since v1.15.1 the face is the
+   fluted dial, drawn 32 / 24 / 38 px in the 36 / 28 / 44 px hit boxes. */
 .knob {
     position: relative;
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    border: 2px solid var(--walnut);
     cursor: ns-resize;
-    transition: transform 0.1s ease;
-    background:
-        radial-gradient(circle, transparent 88%, var(--tan) 88%, var(--tan) 92%, var(--walnut) 92%, var(--walnut) 94%, transparent 94%),
-        conic-gradient(from 0deg,
-            var(--wheat) 0deg,   var(--wheat) 18deg,  var(--walnut) 18deg,  var(--walnut) 19deg,
-            var(--wheat-2) 19deg,  var(--wheat-2) 36deg,  var(--walnut) 36deg,  var(--walnut) 37deg,
-            var(--wheat) 37deg,  var(--wheat) 54deg,  var(--walnut) 54deg,  var(--walnut) 55deg,
-            var(--wheat-2) 55deg,  var(--wheat-2) 72deg,  var(--walnut) 72deg,  var(--walnut) 73deg,
-            var(--wheat) 73deg,  var(--wheat) 90deg,  var(--walnut) 90deg,  var(--walnut) 91deg,
-            var(--wheat-2) 91deg,  var(--wheat-2) 108deg, var(--walnut) 108deg, var(--walnut) 109deg,
-            var(--wheat) 109deg, var(--wheat) 126deg, var(--walnut) 126deg, var(--walnut) 127deg,
-            var(--wheat-2) 127deg, var(--wheat-2) 144deg, var(--walnut) 144deg, var(--walnut) 145deg,
-            var(--wheat) 145deg, var(--wheat) 162deg, var(--walnut) 162deg, var(--walnut) 163deg,
-            var(--wheat-2) 163deg, var(--wheat-2) 180deg, var(--walnut) 180deg, var(--walnut) 181deg,
-            var(--wheat) 181deg, var(--wheat) 198deg, var(--walnut) 198deg, var(--walnut) 199deg,
-            var(--wheat-2) 199deg, var(--wheat-2) 216deg, var(--walnut) 216deg, var(--walnut) 217deg,
-            var(--wheat) 217deg, var(--wheat) 234deg, var(--walnut) 234deg, var(--walnut) 235deg,
-            var(--wheat-2) 235deg, var(--wheat-2) 252deg, var(--walnut) 252deg, var(--walnut) 253deg,
-            var(--wheat) 253deg, var(--wheat) 270deg, var(--walnut) 270deg, var(--walnut) 271deg,
-            var(--wheat-2) 271deg, var(--wheat-2) 288deg, var(--walnut) 288deg, var(--walnut) 289deg,
-            var(--wheat) 289deg, var(--wheat) 306deg, var(--walnut) 306deg, var(--walnut) 307deg,
-            var(--wheat-2) 307deg, var(--wheat-2) 324deg, var(--walnut) 324deg, var(--walnut) 325deg,
-            var(--wheat) 325deg, var(--wheat) 342deg, var(--walnut) 342deg, var(--walnut) 343deg,
-            var(--wheat-2) 343deg, var(--wheat-2) 360deg),
-        radial-gradient(circle, var(--cornsilk) 0%, var(--cornsilk) 20%, transparent 20%);
-    box-shadow:
-        inset 1px 1px 3px rgba(0, 0, 0, 0.3),
-        inset -1px -1px 2px rgba(var(--cornsilk-rgb), 0.5),
-        2px 2px 6px rgba(0, 0, 0, 0.25);
 }
 
-.knob:hover  { transform: scale(1.05); }
-.knob:active { transform: scale(0.98); }
+.knob:hover > .fluted-dial { transform: scale(1.05); }
+.knob:active > .fluted-dial { transform: scale(0.98); }
 
 .knob:focus-visible {
     outline: 2px dotted var(--olive);
-    outline-offset: 3px;
+    outline-offset: 4px;
 }
 
-/* Indicator: botanical stem line from centre outwards. transform-origin sits at
-   the stem's BOTTOM (50% 100%), which after the -50%/-100% translate is the
-   knob's centre — so rotate() sweeps the free end around the face. app.js
-   writes the rotation as -135deg .. +135deg. */
-.knob-stem {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 2px;
-    height: 15px;
-    border-radius: 1px;
-    background: var(--brown);
-    transform-origin: 50% 100%;
-    transform: translate(-50%, -100%) rotate(0deg);
-    pointer-events: none;
-}
+/* v1.15.1: placement B, drawn 32 / 24 / 38 px at the same centres inside the unchanged
+   36 / 28 / 44 px hit boxes; only the pointer turns, via --fd-rot set by setKnobAngle.
+   The lift scales the body, never the scale. */
+.knob > .fluted-dial { position: absolute; inset: 2px; transition: transform 0.1s ease; }
 
 .knob-label {
     line-height: 1.1111111;   /* 10.00 / 9px — v1.14.0 9px floor, see the LINE-HEIGHT PINS block */
@@ -1198,12 +1165,10 @@ body {
     height: 28px;
 }
 
-/* Shorter stem so the small detector dials keep the same ~85%-of-radius reach
-   as the 36px ones. Without this the 15px stem would overshoot a 14px radius
-   and poke through the ring. */
-.knob-sm .knob-stem {
-    height: 12px;
-}
+/* v1.15.1: the 24 px detector dial keeps the 3 px ring offset (1.1 px clear of its dots). */
+.knob-sm:focus-visible { outline-offset: 3px; }
+/* v1.15.1: small-dial settings (O-Comp's 28 px precedent): 10deg flutes, 2 px index, lighter shadow. */
+.knob-sm > .fluted-dial { --fd-flute: 10deg; --fd-index-w: 2px; --fd-shadow: 0 2px 3px rgba(0, 0, 0, 0.35), inset 0 0 1.5px rgba(0, 0, 0, 0.3); }
 
 /* Button Row */
 /* v1.11.0: width:100% for the same reason as .knob-grid — a shrink-to-fit row
@@ -1306,17 +1271,14 @@ body {
 }
 
 /* Global Knobs
-   v1.8.0: these carry .knob too now, so the face, border, shadow and stem all
-   come from the shared rule above — only the size and the matching stem length
-   are set here. */
+   v1.8.0: these carry .knob too now, so the face comes from the shared rules
+   above — only the size is set here; the drawn size (38 px) is in the twin. */
 .global-knob {
     width: 44px;
     height: 44px;
 }
 
-.global-knob .knob-stem {
-    height: 19px;
-}
+.global-knob > .fluted-dial { inset: 3px; }
 
 /* Toggle Button */
 /*

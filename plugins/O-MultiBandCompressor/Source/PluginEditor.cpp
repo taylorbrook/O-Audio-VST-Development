@@ -640,6 +640,8 @@ OMultiBandCompressorAudioProcessorEditor::getResource(const juce::String& url)
         { "/fonts/EBGaramond-Regular.woff2",   BinaryData::EBGaramondRegular_woff2, BinaryData::EBGaramondRegular_woff2Size, "font/woff2" },
         { "/fonts/EBGaramond-Italic.woff2",    BinaryData::EBGaramondItalic_woff2,  BinaryData::EBGaramondItalic_woff2Size,  "font/woff2" },
         { "/fonts/EBGaramond-Bold.woff2",      BinaryData::EBGaramondBold_woff2,    BinaryData::EBGaramondBold_woff2Size,    "font/woff2" },
+        // v1.15.1: shared fluted dial stylesheet (modules/ui/fluted-dial); juce_add_binary_data strips the hyphen.
+        { "/css/fluted-dial.css",              BinaryData::fluteddial_css,          BinaryData::fluteddial_cssSize,          "text/css; charset=utf-8" },
     };
 
     for (const auto& entry : resourceMap)

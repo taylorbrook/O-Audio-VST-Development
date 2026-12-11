@@ -1,5 +1,25 @@
 # O-MultiBandCompressor Changelog
 
+## [1.15.1] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 39 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the seed knob and its turning stem.
+- The band dials draw at 32 px inside their unchanged 36 px click areas, the detector dials at 24 px inside 28 px and the Input / Mix / Output dials at 38 px inside 44 px, all at the same centres, so the printed scales clear the readouts, captions and detector titles around them.
+- The 24 px detector dials use the small-dial settings (finer flutes, a 2 px index, a lighter shadow).
+- The keyboard focus ring on the band and global dials sits 1 px further out (offset 4 px instead of 3) so it clears the printed scale; the detector dials keep 3 px. Colour and dotted style are unchanged.
+- The index and the dots are the page's brown ink (#3C2F2F) in all four bands, instead of the old stem's brown (#5C4033); the band colours stay on the band borders and titles.
+- Hovering lifts the body, cap and index only (1.05; 0.98 while pressed); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 130 PASS, unchanged from 1.15.0; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 640), 1x and 4x, in en / fr / zh-Hans, at rest, in all 4 gate states and with each ring dial keyboard-focused: every box outside the dials moves 0 px; the closest dot sits 1.1 px from the detector title above (HiMid SC HPF, top dot).
+- Drag, double-click value entry, Alt-click, the wheel and the arrow keys on Low Threshold, HiMid SC HPF and Output give the same values as 1.15.0; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+- Keyboard focus rings: band dials offset 4 px, 1.4 px outside the dots; detector dials offset 3 px, 1.1 px outside the dots; Input / Mix / Output offset 4 px, 1.4 px outside the dots.
+
 ## [1.15.0] - 2026-11-22
 
 **The analyzer now reads true dBFS on a real frequency axis.** MINOR: scope accuracy and display. No parameter, range, preset, state format, i18n key or audio-path change — the analyzer only observes the output.

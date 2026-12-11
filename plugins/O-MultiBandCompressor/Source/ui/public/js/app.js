@@ -53,7 +53,7 @@ const SCOPE_ATTACK = 0.6;        // fraction of a rise taken per frame
 const SCOPE_RELEASE_DB_PER_S = 30;
 
 
-// ========== v1.8.0: SEED-DIAL KNOB INFRASTRUCTURE ==========
+// ========== v1.8.0: FLUTED-DIAL KNOB INFRASTRUCTURE ==========
 //
 // Everything in this block is declared ABOVE the initializeUI() call below on
 // purpose. That call sits at module top level, so anything it reaches during
@@ -61,7 +61,7 @@ const SCOPE_RELEASE_DB_PER_S = 30;
 // still be in its temporal dead zone and would throw, taking every later
 // initializer on the module with it.
 
-// The stem sweeps 270 degrees, the house range across the suite.
+// The index sweeps 270 degrees, the house range across the suite.
 const KNOB_MIN_DEG = -135;      // normalised 0.0
 const KNOB_MAX_DEG = 135;       // normalised 1.0
 
@@ -414,19 +414,11 @@ function formatHz(hz) {
 
 // ========== BINDING HELPERS ==========
 
-// v1.8.0: the dials were <input type="range"> circles through v1.7.0. Both
-// engines' slider thumbs were sized to 0x0, so the control itself never showed
-// its own position and dragging was horizontal, which is not how any other
-// plugin in the suite behaves. They are now the house seed-cross-section knob:
-// a <div class="knob"> whose child .knob-stem is rotated to the value.
-
-// Points the stem at `norm`. Kept in one place because the three sizes differ
-// only in stem LENGTH (set in CSS), never in the angle.
-function setKnobStem(element, norm) {
-    const stem = element.querySelector('.knob-stem');
-    if (!stem) return;
+// v1.8.0 replaced the <input type="range"> circles; since v1.15.1 the dials are fluted
+// dials (modules/ui/fluted-dial), and setKnobAngle writes --fd-rot on the hit .knob.
+function setKnobAngle(element, norm) {
     const deg = KNOB_MIN_DEG + norm * (KNOB_MAX_DEG - KNOB_MIN_DEG);
-    stem.style.transform = `translate(-50%, -100%) rotate(${deg}deg)`;
+    element.style.setProperty('--fd-rot', deg + 'deg');
 }
 
 // A bare <div role="slider"> has no accessible name of its own, so it borrows
@@ -457,7 +449,7 @@ function labelKnob(element) {
 }
 
 // Drag / wheel / keyboard / Alt-click / double-click, shared by both binders.
-// `render` redraws stem, ARIA and readout from live state; `parseScaled` may be
+// `render` redraws the index angle, ARIA and readout from live state; `parseScaled` may be
 // undefined, which simply leaves that knob without value entry.
 function attachKnobBehaviour(element, sliderState, render, valueDisplay, parseScaled, parameterId) {
     let dragging = false;
@@ -684,7 +676,7 @@ function bindSlider(elementId, parameterId, formatValue, parseScaled) {
 
         const render = () => {
             const norm = sliderState.getNormalisedValue();
-            setKnobStem(element, norm);
+            setKnobAngle(element, norm);
             element.setAttribute('aria-valuenow', norm.toFixed(3));
 
             if (!formatValue) return;
@@ -730,7 +722,7 @@ function bindScaledSlider(elementId, parameterId, formatScaled, parseScaled) {
 
         const render = () => {
             const norm = sliderState.getNormalisedValue();
-            setKnobStem(element, norm);
+            setKnobAngle(element, norm);
             element.setAttribute('aria-valuenow', norm.toFixed(3));
 
             if (!formatScaled) return;
