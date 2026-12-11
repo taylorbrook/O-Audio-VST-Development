@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "batch_id": "261210-lch",
+  "created_at": "2026-12-10T22:22:10.461Z",
+  "options": {},
+  "base_revision": "f5f897e2331018e784e61956a968b33474f5a49d",
+  "items": [
+    {
+      "quick_id": "261210-lci",
+      "client_id": null,
+      "description": "Fluted-dial rollout T: O-Tapestop hover fix \u2014 the .knob:hover scale(1.05) must lift only the fluted-dial body and cap, never the dot scale (user decision 2026-12-10); patch bump, CHANGELOG, STATUS, PLUGINS.md row, gates, hovered before/after crop, build + install, no tag",
+      "status": "complete",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261210-lci-fluted-dial-rollout-t-o-tapestop-hover-fix",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": "5b356520",
+      "failure_reason": null
+    },
+    {
+      "quick_id": "261210-lcj",
+      "client_id": null,
+      "description": "Fluted-dial rollout 0: move the three hand-ported plugins O-AnalogSaturation, O-Marimba and O-AnalogEQ onto modules/ui/fluted-dial (module 1.1.0 adds the ring marker for O-AnalogEQ's concentric dual knob); O-AnalogSaturation must render byte-identical to its own before screenshots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "complete",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261210-lcj-fluted-dial-rollout-0-hand-ports-onto-module",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": "15b9d4e2",
+      "failure_reason": null
+    },
+    {
+      "quick_id": "261210-lck",
+      "client_id": null,
+      "description": "Fluted-dial rollout A1: convert the seed knobs of O-simpleFM, O-simpleSampler, O-simpleAdditive, O-simpleGrain, O-simplePhysicalModelSynth and O-simpleSubtractive to modules/ui/fluted-dial using the O-Tapestop 1.7.4 recipe (commit a63ca01a); smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "complete",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261210-lck-fluted-dial-rollout-a1-o-simple-synths",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": "38437962",
+      "failure_reason": null
+    },
+    {
+      "quick_id": "261210-lcl",
+      "client_id": null,
+      "description": "Fluted-dial rollout A2: convert the seed knobs of O-simpleAmbisonics, O-simpleWavetable, O-simpleBeatmaker, O-simpleDrumMachine and O-simpleReverb to modules/ui/fluted-dial using the O-Tapestop 1.7.4 recipe (commit a63ca01a); 92 px hero dials take the 11-dot scale; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
+      "status": "pending",
+      "depends_on": [],
+      "planned_files": [],
+      "directory": ".planning/quick/261210-lcl-fluted-dial-rollout-a2-o-simple-synths",
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": null,
+      "failure_reason": null
+    }
+  ]
+}

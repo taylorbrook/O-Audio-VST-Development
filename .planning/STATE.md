@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 Phase: Milestone v1.6 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-10 - Completed quick task 261210-h2m: shared fluted-dial module + tracers O-Tapestop 1.7.4 and O-Comp 1.11.5; rollout batches pending user review
+Last activity: 2026-12-11 - Fluted-dial rollout batch 261210-lch: T, 0 and A1 complete (O-Tapestop, three hand ports, six O-simple* synths on modules/ui/fluted-dial 1.2.0); A2 executing
 
 ## Carry-Forward
 
@@ -643,6 +643,9 @@ v1.6 roadmap decisions (2026-11-17):
 | 261029-md9 | Repo cleanup + organization audit: 28 findings (3 High / 13 Med / 12 Low) in AUDIT.md with 14 approvable batches — tag-format doc conflict (CLAUDE.md version-first vs CI `*-v*`), O-Contrabass golden WAVs ≈ 86% of 959 MB pack, module registry used_by drift, stale STATUS.md/PLUGINS.md versions; applied only 8 untracked __pycache__ deletions; closed 2026-11-01 with all 28 findings resolved, module convergence moved to /converge-modules | 2026-11-01 | c79f2bfb, 2114496b, f42a24e4, c1808831, b19fd8b2, 2c5b9fb9, a09c104c, dc92f31d | complete | [261029-md9-do-a-thorough-review-through-this-repo-f](./quick/261029-md9-do-a-thorough-review-through-this-repo-f/) |
 | 261209-mey | Port the O-AnalogSaturation v2.0.1-2.0.3 fan-window VU meter and fluted dot-scale dial look to O-AnalogEQ (1.5.8) and O-Marimba (1.16.6); meters keep the -60..+3 dB linear law on a redrawn face, Marimba small knobs 55 -> 48 px; built, installed, auval pass, DAW check pending, no tag | 2026-12-09 | 21dd5b25, dfa68b24 | complete | [261209-mey-port-the-o-analogsaturation-v2-0-1-2-0-3](./quick/261209-mey-port-the-o-analogsaturation-v2-0-1-2-0-3/) |
 | 261210-h2m | Fluted dial consistency, step 1: shared modules/ui/fluted-dial 1.0.0 module; tracers O-Tapestop 1.7.4 (seed knobs) and O-Comp 1.11.5 (vine arcs removed, dials 46 / 28 px in unchanged click areas); census of all 51 plugins with proposed batches - remaining conversions wait for the user's review of the tracer screenshots; no tags | 2026-12-10 | 6765f2f3, a63ca01a, 70d41f78 | complete | [261210-h2m-recently-we-revised-the-look-of-the-dial](./quick/261210-h2m-recently-we-revised-the-look-of-the-dial/) |
+| 261210-lci | Fluted-dial rollout T: O-Tapestop 1.7.5 - hover and press lift only the dial body and cap, never the dot scale; built, installed, no tag | 2026-12-10 | 5b356520 | complete | [261210-lci-fluted-dial-rollout-t-o-tapestop-hover-fix](./quick/261210-lci-fluted-dial-rollout-t-o-tapestop-hover-fix/) |
+| 261210-lcj | Fluted-dial rollout 0: fluted-dial module 1.1.0 (ring marker for dual dials); the three hand ports O-AnalogEQ 1.5.9, O-AnalogSaturation 2.0.4 and O-Marimba 1.16.7 now draw their dials from the module, pixel-identical to before; built, installed, no tags | 2026-12-10 | 305823fe, b9be256e, 7d7d11d0, 15b9d4e2 | complete | [261210-lcj-fluted-dial-rollout-0-hand-ports-onto-module](./quick/261210-lcj-fluted-dial-rollout-0-hand-ports-onto-module/) |
+| 261210-lck | Fluted-dial rollout A1: O-simpleFM 1.6.3, O-simpleSampler 1.7.1, O-simpleAdditive 1.4.5, O-simplePhysicalModelSynth 1.5.2, O-simpleSubtractive 1.7.6, O-simpleGrain 2.1.1 - seed knobs replaced by module dials drawn smaller at the same centres inside unchanged click areas; module 1.2.0 adds dial-scale.js --omit (Grain amp Attack leaves out the dot under the ADSR toggle); built, installed, DAW check pending, no tags | 2026-12-11 | 2ef6f0e4, 843fbb81, 48ca4fa9, 6066bb20, bc889913, d3804d6f, 38437962 | complete | [261210-lck-fluted-dial-rollout-a1-o-simple-synths](./quick/261210-lck-fluted-dial-rollout-a1-o-simple-synths/) |
 
 ## Session Continuity
 
