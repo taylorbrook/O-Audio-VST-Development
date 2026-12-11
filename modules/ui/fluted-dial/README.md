@@ -80,11 +80,13 @@ The fallbacks are the small (50 px) dial. O-AnalogSaturation's 90 px INTENSITY d
 ## Dot scale
 
 ```
-node modules/ui/fluted-dial/tools/dial-scale.js --size <px> --r <px> [--dots n] [--big px] [--small px]
+node modules/ui/fluted-dial/tools/dial-scale.js --size <px> --r <px> [--dots n] [--big px] [--small px] [--omit i,j]
 node modules/ui/fluted-dial/tools/dial-scale.js --selftest
 ```
 
 Prints one `<svg class="fluted-dial-scale">` line. Defaults: 11 dots from 64 px, else 7; dot radii by size (>= 80: 2.75 / 1.5; 50-79: 2.2 / 1.3; 40-49: 2 / 1.2; 30-39: 1.6 / 1; below 30: 1.4 / 0.9). `--selftest` regenerates the four reference scales (O-AnalogSaturation 90 and 50 px, O-Marimba 48 and 60 px) and fails on the first differing circle.
+
+`--omit` (1.2.0) leaves out the listed dot indices (0 = minimum, centre = (n - 1) / 2, n - 1 = maximum); the remaining circles and the viewBox are exactly the full scale's. Use it only for a dial with something sitting directly on it: the dial keeps its class size and drops just the dots that would come within 1.0 px of the obstruction (rollout decision 9; first use O-simpleGrain's amp Attack, top dot under the ADSR toggle).
 
 House sizes:
 

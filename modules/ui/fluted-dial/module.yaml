@@ -2,7 +2,7 @@
 # The suite's rotary dial: fluted rim, smooth cap, ink index line, dot scale
 
 name: fluted-dial
-version: 1.1.0
+version: 1.2.0
 description: |
   One CSS stylesheet that draws the suite's rotary dial on a plugin's existing
   knob element: a fluted rim and a smooth cap that never turn, an ink index
@@ -86,6 +86,10 @@ used_by:
     version: 1.6.3
 
 changelog:
+  - version: 1.2.0
+    date: 2026-12-11
+    changes:
+      - "tools/dial-scale.js --omit <i,j,...>: leave out listed dot indices, remaining circles and viewBox unchanged; selftest gains an --omit case. Default output is byte-identical to 1.1.0 (quick 261210-lck, for O-simpleGrain's amp Attack dial under the ADSR toggle, rollout decision 9). Stylesheet unchanged"
   - version: 1.1.0
     date: 2026-12-10
     changes:

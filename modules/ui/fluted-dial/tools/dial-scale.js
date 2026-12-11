@@ -24,7 +24,7 @@
 //
 // Usage:
 //   node modules/ui/fluted-dial/tools/dial-scale.js --size <px> --r <px>
-//        [--dots <n>] [--big <px>] [--small <px>]
+//        [--dots <n>] [--big <px>] [--small <px>] [--omit <i,j,...>]
 //   node modules/ui/fluted-dial/tools/dial-scale.js --selftest
 //
 //   --size   the dial's drawn diameter (picks the defaults below)
@@ -33,6 +33,10 @@
 //   --big / --small   dot radii; defaults by size:
 //              >= 80 -> 2.75 / 1.5     50-79 -> 2.2 / 1.3     40-49 -> 2 / 1.2
 //              30-39 -> 1.6 / 1        below 30 -> 1.4 / 0.9
+//   --omit   (1.2.0) comma list of dot indices to leave out, 0 = minimum,
+//            (n - 1) / 2 = centre, n - 1 = maximum. The remaining dots and the
+//            viewBox are exactly those of the full scale. For a dial with
+//            something sitting directly on it (ROLLOUT decision 9).
 //
 // Angles run -135 to +135 deg in equal steps, clockwise from 12 o'clock. The
 // first, middle and last dots are the big ones (minimum, centre, maximum).
@@ -54,7 +58,7 @@ function defaultsFor(size) {
     return { big: 1.4, small: 0.9 };
 }
 
-function circles({ size, r, dots, big, small }) {
+function circles({ size, r, dots, big, small, omit }) {
     const d = defaultsFor(size);
     const n = dots || (size >= 64 ? 11 : 7);
     const B = big !== undefined ? big : d.big;
@@ -62,6 +66,7 @@ function circles({ size, r, dots, big, small }) {
     const mid = (n - 1) / 2;
     let out = '';
     for (let i = 0; i < n; i++) {
+        if (omit && omit.includes(i)) continue;
         const a = (-135 + (270 * i) / (n - 1)) * Math.PI / 180;
         const isBig = i === 0 || i === n - 1 || i === mid;
         out += `<circle cx="${fmt(r * Math.sin(a))}" cy="${fmt(-r * Math.cos(a))}" r="${fmt(isBig ? B : s)}"/>`;
@@ -82,6 +87,12 @@ function parseArgs(argv) {
     for (let i = 0; i < argv.length; i++) {
         const k = argv[i];
         if (k === '--selftest') { o.selftest = true; continue; }
+        if (k === '--omit') {
+            const v = String(argv[++i] || '');
+            if (!/^\d+(,\d+)*$/.test(v)) throw new Error('--omit needs a comma list of dot indices');
+            o.omit = v.split(',').map(Number);
+            continue;
+        }
         const m = k.match(/^--(size|r|dots|big|small)$/);
         if (!m) throw new Error(`unknown argument ${k}`);
         const v = Number(argv[++i]);
@@ -123,6 +134,11 @@ function selftest() {
         let k = 0; while (k < Math.max(w.length, g.length) && w[k] === g[k]) k++;
         console.log(`FAIL ${c.name}: circle ${k} differs\n  want ${w[k]}\n  got  ${g[k]}`);
     }
+    // 1.2.0 --omit: the omitted scale is the full scale minus exactly those circles.
+    const full = circles({ size: 42, r: 25 }).svg.match(/<circle[^>]*\/>/g);
+    const cut = circles({ size: 42, r: 25, omit: [0, 3] }).svg.match(/<circle[^>]*\/>/g);
+    if (cut.join('') === full.filter((c, i) => i !== 0 && i !== 3).join('')) console.log('PASS --omit 0,3 on 42/25');
+    else { console.log('FAIL --omit 0,3 on 42/25'); failed++; }
     return failed ? 1 : 0;
 }
 
@@ -132,6 +148,8 @@ function main() {
     catch (e) { console.error(`dial-scale: ${e.message}`); return 2; }
     if (o.selftest) return selftest();
     if (!o.size || !o.r) { console.error('dial-scale: --size and --r are required (or --selftest)'); return 2; }
+    const n = o.dots || (o.size >= 64 ? 11 : 7);
+    if (o.omit && o.omit.some((i) => i >= n)) { console.error(`dial-scale: --omit index out of range 0..${n - 1}`); return 2; }
     console.log(scaleSvg(o));
     return 0;
 }
