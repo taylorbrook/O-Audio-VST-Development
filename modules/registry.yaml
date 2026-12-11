@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.4
+version: 1.5.5
 last_updated: 2026-12-10
 schema_version: 1.0.0
 
@@ -848,6 +848,8 @@ modules:
         version: 1.11.5
       - plugin: O-AnalogEQ
         version: 1.5.9
+      - plugin: O-AnalogSaturation
+        version: 2.0.4
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY

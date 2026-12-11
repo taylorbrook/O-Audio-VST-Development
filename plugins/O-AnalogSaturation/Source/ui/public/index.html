@@ -27,6 +27,7 @@
   <!-- v1.6.0 (review R5): the bundled EB Garamond face, served from
        modules/ui/eb-garamond by getResource(). BEFORE the page's own rules. -->
   <link rel="stylesheet" href="css/eb-garamond.css" />
+  <link rel="stylesheet" href="css/fluted-dial.css" />
 
   <style>
     /* ===== THE PALETTE (v1.6.0, review R4) =====
@@ -67,6 +68,17 @@
       --paper-rgb:     245, 230, 211;
       --black-rgb:     0, 0, 0;
       --white-rgb:     255, 255, 255;
+
+      /* fluted-dial module tokens (v2.0.4): the dials are drawn by
+         modules/ui/fluted-dial, the module this page's 2.0.1 dial became. */
+      --fd-flute-a: var(--wheat-2);
+      --fd-flute-b: var(--flute);
+      --fd-rim: var(--walnut);
+      --fd-cap-hi: var(--wheat-hi);
+      --fd-cap: var(--wheat);
+      --fd-cap-lo: var(--wheat-3);
+      --fd-cap-edge: rgba(var(--walnut-rgb), 0.7);
+      --fd-ink: var(--ink);
 
       /* EB Garamond first (bundled, so every host resolves the same face);
          Georgia before Times; the CJK tail BEFORE the trailing generic, which
@@ -219,64 +231,30 @@
       position: relative;
       cursor: ns-resize;
 
-      /* v2.0.1: the body does NOT rotate. The fluted rim, the cap and their
-         lighting stay put; only .knob-pointer turns (--knob-rot, set by the
-         two update*Display functions). Until v2.0.0 the whole element turned
-         and carried its highlight and drop shadow round with it. */
-      background: repeating-conic-gradient(var(--wheat-2) 0deg 6deg, var(--flute) 6deg 12deg);
-      border: 1.5px solid var(--walnut);
-      box-shadow:
-        0 4px 7px rgba(var(--black-rgb), 0.35),
-        inset 0 0 3px rgba(var(--black-rgb), 0.3);
-    }
-
-    /* Smooth cap inside the fluted rim */
-    .knob-cap {
-      position: absolute;
-      inset: 7.5px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 38% 32%, var(--wheat-hi), var(--wheat) 45%, var(--wheat-3) 100%);
-      border: 1px solid rgba(var(--walnut-rgb), 0.7);
-      box-shadow:
-        0 1px 2px rgba(var(--black-rgb), 0.3),
-        inset 0 1px 1px rgba(var(--white-rgb), 0.5);
-      pointer-events: none;
-    }
-
-    /* The only part that turns */
-    .knob-pointer {
-      position: absolute;
-      inset: 0;
-      transform: rotate(var(--knob-rot, 0deg));
-      transition: transform 0.05s ease-out;
-      pointer-events: none;
-    }
-
-    /* Ink index line on the cap */
-    .knob-indicator {
-      position: absolute;
-      top: 11.5px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 3px;
-      height: 18px;
-      background: var(--ink);
-      border-radius: 1.5px;
-      pointer-events: none;
+      /* v2.0.4: drawn by the shared fluted-dial module (.fluted-dial), with
+         this 90 px dial's geometry in px. The body does NOT rotate: the
+         fluted rim, the cap and their lighting stay put, and only the
+         .fluted-dial-pointer turns (--fd-rot, set by the two
+         update*Visual functions). Until v2.0.0 the whole element turned and
+         carried its highlight and drop shadow round with it. */
+      --fd-flute: 6deg;
+      --fd-shadow: 0 4px 7px rgba(var(--black-rgb), 0.35), inset 0 0 3px rgba(var(--black-rgb), 0.3);
+      --fd-cap-inset: 7.5px;
+      --fd-index-top: 11.5px;
+      --fd-index-h: 18px;
+      --fd-index-w: 3px;
     }
 
     /* Dot scale around the dial (v2.0.1): 270 deg, larger dots at 0 / 50 /
-       100 %. Lives in the non-rotating container, outside the knob's box. */
-    .knob-scale {
-      position: absolute;
+       100 %. Lives in the non-rotating container, outside the knob's box
+       (placement A-sibling: the module's centring is cancelled). */
+    .knob-container > svg.fluted-dial-scale {
       left: -14px;
       top: -14px;
       width: 118px;
       height: 118px;
-      overflow: visible;
-      pointer-events: none;
+      transform: none;
     }
-    .knob-scale circle { fill: var(--ink); }
 
     /* INTENSITY LABEL CENTERED BENEATH KNOB */
     .knob-label {
@@ -307,7 +285,7 @@
       height: 50px;
     }
 
-    .knob-scale.knob-scale--small {
+    .drive-container > svg.fluted-dial-scale {
       left: -10px;
       top: -10px;
       width: 70px;
@@ -316,19 +294,14 @@
 
     .knob.knob--small {
       /* 24 flutes instead of 30: at 50 px a 6 deg flute is ~1.3 px wide. */
-      background: repeating-conic-gradient(var(--wheat-2) 0deg 7.5deg, var(--flute) 7.5deg 15deg);
-      box-shadow:
-        0 3px 5px rgba(var(--black-rgb), 0.35),
-        inset 0 0 2px rgba(var(--black-rgb), 0.3);
+      --fd-flute: 7.5deg;
+      --fd-shadow: 0 3px 5px rgba(var(--black-rgb), 0.35), inset 0 0 2px rgba(var(--black-rgb), 0.3);
+      --fd-cap-inset: 4.5px;
+      --fd-index-top: 7px;
+      --fd-index-h: 11px;
+      --fd-index-w: 2.5px;
     }
     .knob.knob--small:focus-visible { outline-offset: 1.5px; }
-    .knob.knob--small .knob-cap { inset: 4.5px; }
-    .knob.knob--small .knob-indicator {
-      top: 7px;
-      width: 2.5px;
-      height: 11px;
-      border-radius: 1.25px;
-    }
 
     .drive-label {
       position: absolute;
@@ -917,12 +890,12 @@
 
     <!-- Intensity knob (v2.0.1: fluted rim, index line, dot scale) -->
     <div class="knob-container">
-      <svg class="knob-scale" viewBox="-59 -59 118 118" aria-hidden="true"><circle cx="-38.18" cy="38.18" r="2.75"/><circle cx="-51.36" cy="16.69" r="1.5"/><circle cx="-53.34" cy="-8.45" r="1.5"/><circle cx="-43.69" cy="-31.74" r="1.5"/><circle cx="-24.52" cy="-48.11" r="1.5"/><circle cx="0" cy="-54" r="2.75"/><circle cx="24.52" cy="-48.11" r="1.5"/><circle cx="43.69" cy="-31.74" r="1.5"/><circle cx="53.34" cy="-8.45" r="1.5"/><circle cx="51.36" cy="16.69" r="1.5"/><circle cx="38.18" cy="38.18" r="2.75"/></svg>
-      <div class="knob" id="intensityKnob" tabindex="0" role="slider"
+      <svg class="fluted-dial-scale" viewBox="-59 -59 118 118" aria-hidden="true"><circle cx="-38.18" cy="38.18" r="2.75"/><circle cx="-51.36" cy="16.69" r="1.5"/><circle cx="-53.34" cy="-8.45" r="1.5"/><circle cx="-43.69" cy="-31.74" r="1.5"/><circle cx="-24.52" cy="-48.11" r="1.5"/><circle cx="0" cy="-54" r="2.75"/><circle cx="24.52" cy="-48.11" r="1.5"/><circle cx="43.69" cy="-31.74" r="1.5"/><circle cx="53.34" cy="-8.45" r="1.5"/><circle cx="51.36" cy="16.69" r="1.5"/><circle cx="38.18" cy="38.18" r="2.75"/></svg>
+      <div class="knob fluted-dial" id="intensityKnob" tabindex="0" role="slider"
            aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
            data-i18n-aria="label.intensity" aria-label="INTENSITY">
-        <div class="knob-cap"></div>
-        <div class="knob-pointer"><div class="knob-indicator"></div></div>
+        <div class="fluted-dial-cap"></div>
+        <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
       </div>
     </div>
 
@@ -962,12 +935,12 @@
          line shows the setting and a double-click opens the value field. -->
     <div class="drive-label" data-i18n="label.drive" data-label="DRIVE">DRIVE</div>
     <div class="knob-container drive-container">
-      <svg class="knob-scale knob-scale--small" viewBox="-35 -35 70 70" aria-hidden="true"><circle cx="-22.27" cy="22.27" r="2.2"/><circle cx="-31.5" cy="0" r="1.3"/><circle cx="-22.27" cy="-22.27" r="1.3"/><circle cx="0" cy="-31.5" r="2.2"/><circle cx="22.27" cy="-22.27" r="1.3"/><circle cx="31.5" cy="0" r="1.3"/><circle cx="22.27" cy="22.27" r="2.2"/></svg>
-      <div class="knob knob--small" id="driveKnob" tabindex="0" role="slider"
+      <svg class="fluted-dial-scale" viewBox="-35 -35 70 70" aria-hidden="true"><circle cx="-22.27" cy="22.27" r="2.2"/><circle cx="-31.5" cy="0" r="1.3"/><circle cx="-22.27" cy="-22.27" r="1.3"/><circle cx="0" cy="-31.5" r="2.2"/><circle cx="22.27" cy="-22.27" r="1.3"/><circle cx="31.5" cy="0" r="1.3"/><circle cx="22.27" cy="22.27" r="2.2"/></svg>
+      <div class="knob knob--small fluted-dial" id="driveKnob" tabindex="0" role="slider"
            aria-valuemin="0" aria-valuemax="36" aria-valuenow="0"
            data-i18n-aria="label.drive" aria-label="DRIVE">
-        <div class="knob-cap"></div>
-        <div class="knob-pointer"><div class="knob-indicator"></div></div>
+        <div class="fluted-dial-cap"></div>
+        <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
       </div>
     </div>
 
@@ -1060,7 +1033,7 @@
     let lastY = 0;
 
     function updateKnobVisual(value) {
-      intensityKnob.style.setProperty('--knob-rot', `${-135 + value * 270}deg`);
+      intensityKnob.style.setProperty('--fd-rot', `${-135 + value * 270}deg`);
       snakeImage.style.opacity = 0.2 + value * 0.8;
       intensityKnob.setAttribute('aria-valuenow', (value * 100).toFixed(1));
     }
@@ -1267,7 +1240,7 @@
       driveState.sliderDragEnded();
     };
     function updateDriveVisual(value) {
-      driveKnob.style.setProperty('--knob-rot', `${-135 + value * 270}deg`);
+      driveKnob.style.setProperty('--fd-rot', `${-135 + value * 270}deg`);
       driveKnob.setAttribute('aria-valuenow', driveDb(value).toFixed(1));
       driveKnob.setAttribute('aria-valuetext', driveFmt(value));
     }

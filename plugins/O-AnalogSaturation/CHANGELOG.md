@@ -2,6 +2,37 @@
 
 All notable changes to O-AnalogSaturation will be documented in this file.
 
+## [2.0.4] - 2026-12-10
+
+**Dials now drawn by the shared fluted-dial module 1.1.0. No visible change.**
+
+### Changed
+
+- **INTENSITY and DRIVE load the shared dial.** The suite's fluted-dial module
+  was made from this plugin's 2.0.1 dial; the two dials now load it, so later
+  fixes to the suite's dial reach the plugin it came from. Colours map onto
+  this page's palette and every size is set in px, so nothing moves.
+- Renders are pixel-identical to 2.0.3. No parameter, DSP, state or
+  interaction change: drag, wheel, arrow keys, double-click value entry and
+  Alt/Option-click reset behave as before.
+
+### Testing
+
+- check-ui-labels 87 PASS and `tests/ui_tip_render_check.js` 35 PASS + 8
+  selector checks, the same as 2.0.3; check-i18n --strict-v2 passes;
+  dial-scale --selftest 4/4 (the two scales keep their reference geometry).
+- Page rendered at 600 x 450, 1x and 4x, in en, fr and zh-Hans, in 2 states
+  (default, settings popover), plus 4x crops of each dial and of the
+  INTENSITY focus ring: 15 of 15 renders pixel-identical to 2.0.3, 0
+  differing pixels. Every element box outside the dials, and both dial boxes,
+  moved 0 px.
+- Closest dot to anything painted: 4.3 px (DRIVE's top dot and its caption),
+  unchanged.
+- Interaction matches 2.0.3: a drag turns only the index; the dial and its
+  cap never transform; a host value of 0.25 puts the index at -67.5 deg;
+  wheel, ArrowUp, double-click entry (typing 25 gives 25 %) and Alt-click
+  reset as before.
+
 ## [2.0.3] - 2026-12-09
 
 **Larger bottom row.** Looks only: no parameter, DSP or state change.

@@ -1,10 +1,10 @@
 ---
 plugin: O-AnalogSaturation
-version: 2.0.3
+version: 2.0.4
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-12-08
+last_updated: 2026-12-10
 workflow_mode: manual
 next_action: plugin_complete
 ---
