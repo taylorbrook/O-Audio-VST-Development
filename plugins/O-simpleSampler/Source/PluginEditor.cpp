@@ -106,6 +106,10 @@ OSimpleSamplerAudioProcessorEditor::getResource (const juce::String& url)
     if (url == "/fonts/EBGaramond-Bold.woff2")
         return makeBinaryResource (UIBinaryData::EBGaramondBold_woff2, UIBinaryData::EBGaramondBold_woff2Size, "font/woff2");
 
+    // v1.7.1: shared fluted dial stylesheet (modules/ui/fluted-dial); the symbol drops the hyphen
+    if (url == "/css/fluted-dial.css")
+        return makeBinaryResource (UIBinaryData::fluteddial_css, UIBinaryData::fluteddial_cssSize, "text/css; charset=utf-8");
+
     return std::nullopt;
 }
 

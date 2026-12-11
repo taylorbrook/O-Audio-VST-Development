@@ -84,6 +84,8 @@ used_by:
     version: 1.16.7
   - plugin: O-simpleFM
     version: 1.6.3
+  - plugin: O-simpleSampler
+    version: 1.7.1
 
 changelog:
   - version: 1.2.0

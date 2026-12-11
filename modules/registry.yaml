@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.8
+version: 1.5.9
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -858,6 +858,8 @@ modules:
         version: 1.16.7
       - plugin: O-simpleFM
         version: 1.6.3
+      - plugin: O-simpleSampler
+        version: 1.7.1
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY

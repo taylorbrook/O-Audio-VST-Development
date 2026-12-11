@@ -1,10 +1,10 @@
 ---
-version: 1.7.0
+version: 1.7.1
 plugin: O-simpleSampler
 stage: 4
 status: complete
 phase: verify
-last_updated: 2026-12-05
+last_updated: 2026-12-11
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
