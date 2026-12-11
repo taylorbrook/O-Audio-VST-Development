@@ -5,6 +5,23 @@ All notable changes to O-Tremolo will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.3] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- Both dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the seed knob with its engraving texture, centre motif and ochre indicator.
+- The dials draw at their full 60 px click areas.
+- The index now sweeps the printed scale, -135 to +135 degrees, so it meets the end dots (the old indicator swept 280 degrees). Values and drag behaviour are unchanged; the synced Speed stepper lands each division on the same 270-degree arc.
+- Hovering lifts the body, cap and index only (1.05); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 130 PASS (unchanged from 1.11.2); ui_tip_render_check (262 passed) with the same single pre-existing [6] failure as 1.11.2 (a planted-overflow self-test of that gate, not this change), in three runs before and after; check-i18n --strict-v2 passes.
+- Renders at the editor frame (600 x 400), 1x and 4x, in en / fr / zh-Hans, at rest and in all 3 gate states: every box outside the dials moves 0 px; the closest dot sits 1.8 px from the Speed readout (Depth, top dot).
+- Drag, double-click value entry, Alt-click and the wheel on Speed (free and synced) and Depth give the same values as 1.11.2; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.11.2] - 2026-10-26
 
 Windows WebView2 hardening (ui-hardening-phase0). No DSP, parameter, preset or state change; macOS behaviour and look unchanged.

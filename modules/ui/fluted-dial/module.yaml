@@ -118,6 +118,8 @@ used_by:
     version: 1.31.1
   - plugin: O-Emulator
     version: 1.5.2
+  - plugin: O-Tremolo
+    version: 1.11.3
 
 changelog:
   - version: 1.2.0

@@ -26,6 +26,7 @@
     <!-- v1.11.0: the bundled EB Garamond face (modules/ui/eb-garamond), ahead
          of the page style so --font-serif resolves to it -->
     <link rel="stylesheet" href="css/eb-garamond.css">
+    <link rel="stylesheet" href="css/fluted-dial.css">
     <style>
         * {
             margin: 0;
@@ -100,6 +101,15 @@
                face); Georgia before Times; CJK tail BEFORE the trailing
                generic — see the font block below. */
             --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+            /* v1.11.3 fluted-dial tokens (modules/ui/fluted-dial); index and dots in brown ink; --fd-turn 0s because the old indicator had no transition */
+            --fd-flute-a: var(--parchment-mid);
+            --fd-flute-b: var(--knob-ring);
+            --fd-rim:     var(--walnut);
+            --fd-cap-hi:  var(--cream);
+            --fd-cap:     var(--parchment-light);
+            --fd-ink:     var(--brown-text);
+            --fd-turn:    0s;
         }
 
         html, body {
@@ -573,124 +583,15 @@
             width: 60px;
             height: 60px;
             border-radius: 50%;
-            /* Botanical seed cross-section background - vintage cream/sepia palette */
-            background:
-                /* Outer ring - aged paper tone */
-                radial-gradient(circle at 50% 50%, transparent 88%, var(--knob-ring) 88%, var(--knob-ring) 92%, var(--walnut) 92%, var(--walnut) 94%, transparent 94%),
-                /* Seed segments - 10 radial chambers with engraving lines */
-                conic-gradient(from 0deg,
-                    var(--parchment-light) 0deg, var(--parchment-light) 18deg,
-                    var(--walnut) 18deg, var(--walnut) 19deg,
-                    var(--parchment-mid) 19deg, var(--parchment-mid) 36deg,
-                    var(--walnut) 36deg, var(--walnut) 37deg,
-                    var(--parchment-light) 37deg, var(--parchment-light) 54deg,
-                    var(--walnut) 54deg, var(--walnut) 55deg,
-                    var(--parchment-mid) 55deg, var(--parchment-mid) 72deg,
-                    var(--walnut) 72deg, var(--walnut) 73deg,
-                    var(--parchment-light) 73deg, var(--parchment-light) 90deg,
-                    var(--walnut) 90deg, var(--walnut) 91deg,
-                    var(--parchment-mid) 91deg, var(--parchment-mid) 108deg,
-                    var(--walnut) 108deg, var(--walnut) 109deg,
-                    var(--parchment-light) 109deg, var(--parchment-light) 126deg,
-                    var(--walnut) 126deg, var(--walnut) 127deg,
-                    var(--parchment-mid) 127deg, var(--parchment-mid) 144deg,
-                    var(--walnut) 144deg, var(--walnut) 145deg,
-                    var(--parchment-light) 145deg, var(--parchment-light) 162deg,
-                    var(--walnut) 162deg, var(--walnut) 163deg,
-                    var(--parchment-mid) 163deg, var(--parchment-mid) 180deg,
-                    var(--walnut) 180deg, var(--walnut) 181deg,
-                    var(--parchment-light) 181deg, var(--parchment-light) 198deg,
-                    var(--walnut) 198deg, var(--walnut) 199deg,
-                    var(--parchment-mid) 199deg, var(--parchment-mid) 216deg,
-                    var(--walnut) 216deg, var(--walnut) 217deg,
-                    var(--parchment-light) 217deg, var(--parchment-light) 234deg,
-                    var(--walnut) 234deg, var(--walnut) 235deg,
-                    var(--parchment-mid) 235deg, var(--parchment-mid) 252deg,
-                    var(--walnut) 252deg, var(--walnut) 253deg,
-                    var(--parchment-light) 253deg, var(--parchment-light) 270deg,
-                    var(--walnut) 270deg, var(--walnut) 271deg,
-                    var(--parchment-mid) 271deg, var(--parchment-mid) 288deg,
-                    var(--walnut) 288deg, var(--walnut) 289deg,
-                    var(--parchment-light) 289deg, var(--parchment-light) 306deg,
-                    var(--walnut) 306deg, var(--walnut) 307deg,
-                    var(--parchment-mid) 307deg, var(--parchment-mid) 324deg,
-                    var(--walnut) 324deg, var(--walnut) 325deg,
-                    var(--parchment-light) 325deg, var(--parchment-light) 342deg,
-                    var(--walnut) 342deg, var(--walnut) 343deg,
-                    var(--parchment-mid) 343deg, var(--parchment-mid) 360deg
-                ),
-                /* Inner center - lighter seed core */
-                radial-gradient(circle at 50% 50%, var(--cream) 0%, var(--cream) 20%, transparent 20%);
-            border: 2px solid var(--walnut);
-            box-shadow:
-                /* Engraved depth effect */
-                inset 1px 1px 3px rgba(0,0,0,0.3),
-                inset -1px -1px 2px rgba(var(--cream-rgb),0.5),
-                /* Outer shadow for paper depth */
-                2px 2px 6px rgba(0,0,0,0.25);
             position: relative;
             cursor: pointer;
-            transition: transform 0.1s;
-            overflow: hidden;
         }
 
-        .knob:hover {
-            transform: scale(1.05);
-        }
-
-        .knob::before {
-            /* Cross-hatching engraving texture overlay */
-            content: '';
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            background-image:
-                /* Fine radial lines from center (like botanical engraving) */
-                repeating-conic-gradient(from 0deg at 50% 50%,
-                    transparent 0deg,
-                    transparent 2deg,
-                    rgba(var(--walnut-rgb), 0.15) 2deg,
-                    rgba(var(--walnut-rgb), 0.15) 2.5deg,
-                    transparent 2.5deg,
-                    transparent 36deg
-                ),
-                /* Concentric circles for seed texture */
-                repeating-radial-gradient(circle at 50% 50%,
-                    transparent 0px,
-                    transparent 8px,
-                    rgba(var(--walnut-rgb), 0.08) 8px,
-                    rgba(var(--walnut-rgb), 0.08) 9px
-                );
-            pointer-events: none;
-            mix-blend-mode: multiply;
-        }
-
-        .knob::after {
-            /* Subtle botanical motif in center */
-            content: '✿';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 14px;
-            color: rgba(var(--walnut-rgb), 0.25);
-            pointer-events: none;
-        }
-
-        .knob-indicator {
-            /* Indicator styled as highlighted seed segment */
-            position: absolute;
-            top: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 0;
-            height: 0;
-            border-left: 5px solid transparent;
-            border-right: 5px solid transparent;
-            border-top: 22px solid var(--ochre);
-            filter: drop-shadow(0 1px 2px rgba(0,0,0,0.4));
-            opacity: 0.9;
-        }
+        /* v1.11.3: fluted dial from modules/ui/fluted-dial (placement A-lift), drawn at the full
+           60 px hit box; only .fluted-dial-pointer turns, via --fd-rot set in updateVisual;
+           the hover lift scales the body, never the printed scale. */
+        .knob > .fluted-dial { position: absolute; inset: 0; transition: transform 0.1s; }
+        .knob:hover > .fluted-dial { transform: scale(1.05); }
 
         .knob-label {
             font-size: 13px;
@@ -1233,14 +1134,16 @@
                     <div class="knobs-row">
                         <div class="knob-container">
                             <div class="knob" id="speedKnob">
-                                <div class="knob-indicator" id="speedIndicator"></div>
+                                <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
+                                <svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg>
                             </div>
                             <div class="knob-label" data-i18n="label.speed" data-label="Speed">Speed</div>
                             <div class="knob-value" id="speedValue">4.5 Hz</div>
                         </div>
                         <div class="knob-container depth-knob-container">
                             <div class="knob" id="depthKnob">
-                                <div class="knob-indicator" id="depthIndicator"></div>
+                                <div class="fluted-dial"><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
+                                <svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg>
                             </div>
                             <div class="knob-label" data-i18n="label.depth" data-label="Depth">Depth</div>
                             <div class="knob-value" id="depthValue">75%</div>
@@ -1756,7 +1659,7 @@
         const WAVEFORM_NAMES = ['sine', 'triangle', 'phasor', 'noise', 'square', 'pulse'];
 
         // Reference to the Speed knob's own updateVisual(), hoisted so the Tempo Sync toggle can
-        // re-snap the indicator + readout from a single source of truth when sync engages/disengages.
+        // re-snap the index + readout from a single source of truth when sync engages/disengages.
         let updateSpeedVisual = null;
 
         // Musical divisions table. Order MUST match the C++ SYNC_DIVISION_PARAM choices
@@ -1790,7 +1693,7 @@
         const syncDivisionOrder = musicalDivisions
             .map((d, i) => ({ name: d.name, choiceIndex: i, beatMultiplier: d.beatMultiplier }))
             .sort((a, b) => b.beatMultiplier - a.beatMultiplier);
-        // Reverse lookup: choice index → position in syncDivisionOrder (for indicator angle + stepping).
+        // Reverse lookup: choice index → position in syncDivisionOrder (for index angle + stepping).
         const syncDivisionPosByChoice = [];
         syncDivisionOrder.forEach((d, pos) => { syncDivisionPosByChoice[d.choiceIndex] = pos; });
 
@@ -2136,7 +2039,6 @@
             }
 
             const knob = document.getElementById(`${paramId}Knob`);
-            const indicator = document.getElementById(`${paramId}Indicator`);
             const valueDisplay = document.getElementById(`${paramId}Value`);
             const isSpeed = paramId === 'speed';
 
@@ -2157,24 +2059,22 @@
 
                 if (speedSyncActive() && syncDivisionState) {
                     // Synced (v1.6.0): the knob is a discrete stepper backed by SYNC_DIVISION_PARAM.
-                    // Snap the indicator to the selected division's slot in the slow→fast arc and
-                    // show its name. No Hz round-trip, and every division is reachable at any tempo.
+                    // Snap the index to the selected division's slot on the printed -135..+135 scale
+                    // (slow→fast) and show its name. No Hz round-trip, and every division is reachable at any tempo.
                     const choiceIdx = syncDivisionState.getChoiceIndex();
                     const n = syncDivisionOrder.length;
                     const pos = syncDivisionPosByChoice[choiceIdx] ?? 0;
                     const frac = n > 1 ? pos / (n - 1) : 0.5;
-                    const angle = -140 + (frac * 280);
-                    indicator.style.transform = `translateX(-50%) rotate(${angle}deg)`;
-                    indicator.style.transformOrigin = 'center 30px';
+                    const angle = -135 + (frac * 270);
+                    knob.style.setProperty('--fd-rot', angle + 'deg');
                     // Skip while the value-entry <input> is open inside it.
                     if (valueDisplay.dataset.editing !== '1')
                         valueDisplay.textContent = divisionFmt();
                 } else {
                     // Continuous: rotate straight from the normalized value.
                     const normValue = state.getNormalisedValue();
-                    const angle = -140 + (normValue * 280);
-                    indicator.style.transform = `translateX(-50%) rotate(${angle}deg)`;
-                    indicator.style.transformOrigin = 'center 30px';
+                    const angle = -135 + (normValue * 270);
+                    knob.style.setProperty('--fd-rot', angle + 'deg');
                     if (valueDisplay.dataset.editing !== '1')
                         valueDisplay.textContent = valueFmt();
                 }
@@ -2197,7 +2097,7 @@
             });
 
             // Re-render once the backend pushes the real range/skew (WR-02) so getScaledValue()
-            // and the indicator angle are correct even on the initial paint.
+            // and the index angle are correct even on the initial paint.
             state.propertiesChangedEvent.addListener(() => {
                 updateVisual();
             });
@@ -2312,7 +2212,7 @@
                     button.classList.remove('active');
                 }
 
-                // If this is the Tempo Sync button, re-snap the Speed knob (indicator + readout)
+                // If this is the Tempo Sync button, re-snap the Speed knob (index + readout)
                 // via its own updater — single source of truth — so it flips between the discrete
                 // division stepper (synced) and continuous Hz (free) the instant sync toggles.
                 if (buttonId === 'tempoButton' && updateSpeedVisual) {
