@@ -3,6 +3,25 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.0.5] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 15 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim, cap and scale stay still; only the index turns. Replaces the segmented seed knob and its stem.
+- Position keeps its 92 px hero size and gets an 11-dot scale. Rate, Depth, Amount, Division and Output keep their full 54 px.
+- The eight envelope dials and Bit Depth draw at 42 px at the same centres inside their unchanged 44 px click areas, so the envelope dials' dots clear the Amount readout and the envelope plots beside them.
+- Amount is bipolar: it keeps its brown centre-detent triangle, and its scale leaves out the centre dot the triangle stands for.
+- Bit Depth and Division keep their detent pips as their scale and print no dots; the highlighted pip still follows the value.
+- Hovering or pressing a dial lifts its body, cap and index only (1.05 / 0.98, Position 1.03); the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 675 PASS lines (unchanged from 1.0.4); check-i18n --strict-v2 passes; dial-scale selftest passes; wheel-gesture-probe 6 / 6 arms (its hand-built page tree now carries the module stylesheet).
+- Renders at the shipping frame (1120 x 780), 1x and 4x, in en / fr / zh-Hans, at rest and in the 15 gate states: every box outside the dials moves 0 px; the closest dot sits 1.0 px from the Amount readout (mod-envelope Release's top dot); Position's scale clears by 8.2 px, the 54 px dials' by 2.3 px.
+- Drag, host value changes (index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1), value entry, double-click, Alt-click and the wheel on Position, Depth, Amount and amp Attack give the same values as 1.0.4; a Bit Depth drag lands on the same detent with the same highlighted pip; on hover and press no dot moves (0 px).
+
 ## [1.0.4] — 2026-10-19
 
 ### Fixed

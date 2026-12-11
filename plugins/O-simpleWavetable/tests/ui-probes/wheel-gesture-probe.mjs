@@ -141,9 +141,15 @@ function resolveUiDir() {
   return null;
 }
 
+// The tree is the page copied as-is plus the shared fluted-dial stylesheet (v1.0.5): the page
+// links css/fluted-dial.css, which the plugin serves from the module, not from Source/ui/public.
 function buildTree(uiDir) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oswt-wheel-probe-'));
   fs.cpSync(uiDir, tmp, { recursive: true });
+  const fdCss = path.join(REPO, 'modules', 'ui', 'fluted-dial', 'css', 'fluted-dial.css');
+  if (!fs.existsSync(fdCss)) throw new Error(`fluted-dial stylesheet missing: ${fdCss}`);
+  fs.mkdirSync(path.join(tmp, 'css'), { recursive: true });
+  fs.copyFileSync(fdCss, path.join(tmp, 'css', 'fluted-dial.css'));
   const juceDir = path.join(tmp, 'js', 'juce');
   fs.mkdirSync(juceDir, { recursive: true });
   fs.copyFileSync(path.join(REPO, 'scripts', 'ui-stub', 'generic-juce-stub.js'), path.join(juceDir, 'index.js'));

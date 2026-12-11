@@ -94,6 +94,8 @@ used_by:
     version: 1.7.6
   - plugin: O-simpleGrain
     version: 2.1.1
+  - plugin: O-simpleWavetable
+    version: 1.0.5
 
 changelog:
   - version: 1.2.0

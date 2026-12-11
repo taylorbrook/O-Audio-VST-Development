@@ -1,9 +1,9 @@
 ---
-version: 1.0.4
+version: 1.0.5
 plugin: O-simpleWavetable
 stage: 4
 status: stage_4_complete_verified
-last_updated: 2026-10-07 21:00:00
+last_updated: 2026-12-11 00:46:00
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
