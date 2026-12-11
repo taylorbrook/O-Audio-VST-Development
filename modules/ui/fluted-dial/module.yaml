@@ -112,6 +112,8 @@ used_by:
     version: 2.9.3
   - plugin: O-Detune
     version: 1.10.4
+  - plugin: O-Strata
+    version: 1.1.6
 
 changelog:
   - version: 1.2.0

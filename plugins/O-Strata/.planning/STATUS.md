@@ -1,12 +1,12 @@
 ---
 plugin: O-Strata
-version: 1.1.4
+version: 1.1.6
 stage: 4
 stage_name: polish
 phase: verify
 status: stage_4_complete_verified
 round: B
-last_updated: 2026-09-26
+last_updated: 2026-12-11
 workflow_mode: manual
 complexity_score: 5.0
 complexity_raw: 25.0

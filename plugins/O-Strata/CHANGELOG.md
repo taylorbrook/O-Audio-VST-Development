@@ -1,5 +1,23 @@
 # O-Strata Changelog
 
+## [1.1.6] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 81 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the vine value arcs.
+- Each dial draws at the same centre inside its unchanged click area, sized so its printed scale clears the captions, section headers and neighbouring dials: 42 px in the 52 px standard areas; 54 px in the 64 px areas of the oscillator Position / Level and filter Cutoff dials; on the Effects tab 52 px in the 60 px areas and the four Mix dials at their full 72 px; A4 Ref at its full 64 px; the two footer dials 28 px in 44 px. Terrain tab: 56 px in 64 px, Freq and Size 64 px in 72 px, the image row 54 px in 56 px. The shared sizes are O-Prism's, so the two pages stay identical.
+- The Master and Osc Mix dials sit on the dark footer strip: their dots print in the strip's caption colour; the index stays ink on the light cap.
+- Greyed terrain dials stay greyed and inactive, as before.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 1810 PASS (unchanged from 1.1.5); ui_tip_render_check 3215 passed (unchanged); ui_layout_check 607 passed, 0 failed; ui_shell_diff_check shows the same 4 pre-existing differences against O-Prism; check-i18n --strict-v2 passes.
+- Renders at the shipping frame (1200 x 800), 1x and 4x, in en / fr / zh-Hans, at rest and in all 42 gate states: every box outside the dials moves 0 px; the closest dot sits 1.3 px from the Osc A section header (Osc A Position, top dot); the terrain Freq dial and the image row border sit at the same 1.3 px.
+- Drag, double-click value entry, Alt-click, the wheel and the arrow keys on Osc A Pan, Osc A Position, Reverb Mix, Master, A4 Ref and the terrain Freq, Mod X and Image Blur dials (Freq turns through its log-scale view, as before) give the same values as 1.1.5; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.1.5] — 2026-11-25
 
 Real-time defects fixed in the distortion, delay and reverb stages and in the voice allocator. No parameter, range, preset, state or UI change.

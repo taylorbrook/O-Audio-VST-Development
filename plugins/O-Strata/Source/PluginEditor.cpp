@@ -143,6 +143,11 @@ OStrataAudioProcessorEditor::getResource (const juce::String& url)
         return makeBinaryResource (BinaryData::EBGaramondBold_woff2,
                                    BinaryData::EBGaramondBold_woff2Size, "font/woff2");
 
+    // v1.1.6 - shared fluted dial (modules/ui/fluted-dial). juce_add_binary_data
+    // strips the hyphen: fluted-dial.css -> fluteddial_css.
+    if (url == "/css/fluted-dial.css")
+        return makeBinaryResource (BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize, "text/css; charset=utf-8");
+
     return std::nullopt;
 }
 
