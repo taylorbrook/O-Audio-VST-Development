@@ -2,6 +2,23 @@
 
 All notable changes to O-Freeze will be documented in this file.
 
+## [2.9.3] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 10 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. It replaces the vine value arcs.
+- The eight main dials draw at their full 60 px; the two Drift LFO dials draw at 38 px at the same centres inside their unchanged 42 px click areas, so their scales clear the Drift LFO caption.
+- Threshold stays dimmed and inactive, as before.
+- Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 130 PASS (unchanged from 2.9.2); ui_tip_render_check 426 passed (unchanged); check-i18n --strict-v2 passes.
+- Renders at the shipping frame (550 x 530), 1x and 4x, in en / fr / zh-Hans, at rest and in all 2 gate states: every box outside the dials moves 0 px; the closest dot sits 1.4 px from the Drift LFO caption (Rate, top dot).
+- Drag, readout double-click value entry and the arrow keys on Drift and LFO Rate (Alt-click and the wheel still do nothing) give the same values as 2.9.2; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [2.9.2] - 2026-11-03
 
 The counter RNG now comes from the shared grain-engine module. PATCH: no parameter,

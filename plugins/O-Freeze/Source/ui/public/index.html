@@ -26,6 +26,7 @@
     <!-- v2.6.0: the bundled EB Garamond face (modules/ui/eb-garamond, direct
          embed), linked before the page <style> so --font-serif can name it. -->
     <link rel="stylesheet" href="css/eb-garamond.css" />
+    <link rel="stylesheet" href="css/fluted-dial.css" />
     <style>
         /* ===== PALETTE (v2.6.0, R4 of review 260924-nho) =====
            Before this block the page had no custom properties and none of the
@@ -59,6 +60,11 @@
             --leaf-fill:   #4E6839;   /* engaged fills under --paper text */
 
             --font-serif: 'EB Garamond', 'Georgia', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+            /* v2.9.3 fluted-dial tokens (modules/ui/fluted-dial); --fd-turn 0s: animationLoop already eases the turn; rim in --walnut, index and dots in --ink, cap and flutes keep the module wheat */
+            --fd-rim:     var(--walnut);
+            --fd-ink:     var(--ink);
+            --fd-turn:    0s;
         }
 
         * {
@@ -432,9 +438,9 @@
             height: 42px;
         }
 
-        .knob-small .knob-vine {
-            stroke: var(--leaf-fill);
-            stroke-width: 3.5;
+        /* v2.9.3: the LFO dials draw 38 px inside the unchanged 42 px hit box, inset (42 - 38) / 2. */
+        .knob-small .knob-visual > .fluted-dial {
+            inset: 2px;
         }
 
         .knob-small .knob-label {
@@ -694,24 +700,13 @@
             position: relative;
         }
 
-        .knob-visual svg {
-            width: 100%;
-            height: 100%;
-            transform: rotate(-135deg);
-        }
-
-        .knob-track {
-            fill: none;
-            stroke: rgba(var(--walnut-rgb), 0.4);
-            stroke-width: 2;
-        }
-
-        .knob-vine {
-            fill: none;
-            stroke: var(--sage);
-            stroke-width: 3;
-            stroke-linecap: round;
-            /* Smooth animation handled by JS interpolation loop */
+        /* v2.9.3 fluted dial from modules/ui/fluted-dial, placement B: the main dials
+           draw at their full 60 px (inset 0), the LFO dials 38 px (rule above), each at
+           the centre of its unchanged hit box. Only .fluted-dial-pointer turns, via
+           --fd-rot set by setupKnob() and animationLoop(). */
+        .knob-visual > .fluted-dial {
+            position: absolute;
+            inset: 0;
         }
 
         .knob-label {
@@ -1004,11 +999,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- Threshold knob -->
             <div class="knob disabled" id="threshold-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="39.25"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <!-- EXEMPT, not missed: the same word as the MODE choice
                      option above, naming the same setting. See the block
@@ -1022,11 +1013,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- Drift knob -->
             <div class="knob" id="drift-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="157"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.drift" data-label="Drift">Drift</div>
                 <div class="knob-value">0%</div>
@@ -1035,11 +1022,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- Grain Size knob -->
             <div class="knob" id="grain-size-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="82.78"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.size" data-label="Size">Size</div>
                 <div class="knob-value">400 ms</div>
@@ -1048,11 +1031,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- v2.9.0 Diffusion knob: the Size slot in Spectral (D1) -->
             <div class="knob engine-hidden" id="diffusion-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="157"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.diffusion" data-label="Diffusion">Diffusion</div>
                 <div class="knob-value">0%</div>
@@ -1061,11 +1040,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- Grain Count knob -->
             <div class="knob" id="grain-count-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="117.75"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.grains" data-label="Grains">Grains</div>
                 <div class="knob-value">8</div>
@@ -1074,11 +1049,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- v2.9.0 Avg knob (AVG_FRAMES): the Grains slot in Spectral (D1) -->
             <div class="knob engine-hidden" id="avg-frames-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="85.48"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.avg" data-label="Avg">Avg</div>
                 <div class="knob-value">8</div>
@@ -1087,11 +1058,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- Detune knob -->
             <div class="knob" id="detune-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="94.2"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.detune" data-label="Detune">Detune</div>
                 <div class="knob-value">5.0 ct</div>
@@ -1100,11 +1067,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- Mix knob -->
             <div class="knob" id="mix-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="0"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true"><circle cx="-25.46" cy="25.46" r="2.2"/><circle cx="-36" cy="0" r="1.3"/><circle cx="-25.46" cy="-25.46" r="1.3"/><circle cx="0" cy="-36" r="2.2"/><circle cx="25.46" cy="-25.46" r="1.3"/><circle cx="36" cy="0" r="1.3"/><circle cx="25.46" cy="25.46" r="2.2"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.mix" data-label="Mix">Mix</div>
                 <div class="knob-value">100%</div>
@@ -1118,11 +1081,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- LFO Rate knob (small) -->
             <div class="knob-small knob" id="lfo-rate-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="117.75"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="52" height="52" viewBox="-26 -26 52 52" aria-hidden="true"><circle cx="-16.26" cy="16.26" r="1.6"/><circle cx="-23" cy="0" r="1"/><circle cx="-16.26" cy="-16.26" r="1"/><circle cx="0" cy="-23" r="1.6"/><circle cx="16.26" cy="-16.26" r="1"/><circle cx="23" cy="0" r="1"/><circle cx="16.26" cy="16.26" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.rate" data-label="Rate">Rate</div>
                 <div class="knob-value">0.50 Hz</div>
@@ -1131,11 +1090,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
             <!-- LFO Depth knob (small) -->
             <div class="knob-small knob" id="lfo-depth-knob">
                 <div class="knob-visual">
-                    <svg viewBox="0 0 60 60">
-                        <circle class="knob-track" cx="30" cy="30" r="25"/>
-                        <circle class="knob-vine" cx="30" cy="30" r="25"
-                            stroke-dasharray="157" stroke-dashoffset="78.5"/>
-                    </svg>
+                    <div class="fluted-dial"><svg class="fluted-dial-scale" width="52" height="52" viewBox="-26 -26 52 52" aria-hidden="true"><circle cx="-16.26" cy="16.26" r="1.6"/><circle cx="-23" cy="0" r="1"/><circle cx="-16.26" cy="-16.26" r="1"/><circle cx="0" cy="-23" r="1.6"/><circle cx="16.26" cy="-16.26" r="1"/><circle cx="23" cy="0" r="1"/><circle cx="16.26" cy="16.26" r="1.6"/></svg><div class="fluted-dial-cap"></div><div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div></div>
                 </div>
                 <div class="knob-label" data-i18n="label.depth" data-label="Depth">Depth</div>
                 <div class="knob-value">50%</div>
@@ -1196,7 +1151,7 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
 
         // Animation state for smooth knob movement
         const animationState = {
-            targets: {},      // { knobId: { current: 0, target: 0, vine: element, arcLength: number } }
+            targets: {},      // { knobId: { current: 0, target: 0, dial: .knob-visual element } }
             frameId: null,
             isRunning: false,
             smoothingFactor: 0.15  // Exponential smoothing (0-1, lower = smoother but slower)
@@ -1215,9 +1170,8 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
                     state.current += delta * animationState.smoothingFactor;
                     needsUpdate = true;
 
-                    // Update vine arc visual
-                    const offset = state.arcLength - (state.current * state.arcLength);
-                    state.vine.style.strokeDashoffset = offset;
+                    // Turn the dial's index (v2.9.3: --fd-rot, modules/ui/fluted-dial)
+                    state.dial.style.setProperty('--fd-rot', (-135 + state.current * 270) + 'deg');
                 }
             });
 
@@ -1460,28 +1414,22 @@ html[lang="zh-Hans"] .lfo-shape-option { padding-left: 4.86px; padding-right: 4.
 
         function setupKnob(knobId, state, min, max, formatValue, unit) {
             const knob = document.getElementById(knobId);
-            const vine = knob.querySelector('.knob-vine');
+            const dial = knob.querySelector('.knob-visual');
             const valueDisplay = knob.querySelector('.knob-value');
 
-            // Calculate arc length for this knob (r=25, 270 degrees = 0.75 circumference)
-            const circumference = 2 * Math.PI * 25;
-            const arcLength = circumference * 0.75;
-
             // Store config for global handler
-            knobConfigs[knobId] = { state, min, max, formatValue, unit, vine, valueDisplay, arcLength };
+            knobConfigs[knobId] = { state, min, max, formatValue, unit, dial, valueDisplay };
 
             // Initialize animation state for this knob
             const initialNorm = state.getNormalisedValue();
             animationState.targets[knobId] = {
                 current: initialNorm,
                 target: initialNorm,
-                vine: vine,
-                arcLength: arcLength
+                dial: dial
             };
 
             // Set initial visual state (no animation needed for initial render)
-            const initialOffset = arcLength - (initialNorm * arcLength);
-            vine.style.strokeDashoffset = initialOffset;
+            dial.style.setProperty('--fd-rot', (-135 + initialNorm * 270) + 'deg');
             valueDisplay.textContent = formatValue(state.getScaledValue());
 
             // Mousedown on knob visual to start drag

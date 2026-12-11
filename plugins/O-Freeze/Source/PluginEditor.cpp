@@ -354,6 +354,15 @@ OFreezeAudioProcessorEditor::getResource(const juce::String& url)
         };
     }
 
+    // v2.9.3 - shared fluted dial (modules/ui/fluted-dial). juce_add_binary_data
+    // strips the hyphen: fluted-dial.css -> fluteddial_css.
+    if (url == "/css/fluted-dial.css") {
+        return juce::WebBrowserComponent::Resource {
+            makeVector(BinaryData::fluteddial_css, BinaryData::fluteddial_cssSize),
+            juce::String("text/css; charset=utf-8")
+        };
+    }
+
     // Resource not found
     juce::Logger::writeToLog("Resource not found: " + url);
     return std::nullopt;

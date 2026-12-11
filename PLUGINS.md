@@ -40,7 +40,7 @@ Ouaricon Plugins:
 | O-Bass | 📦 Installed | 1.8.4 | Audio Effect (Bass Enhancer) | 2026-11-02 |
 | O-IntonationPad | 📦 Installed | 2.11.4 | Synth (Wavetable Pad) | 2026-11-25 |
 | O-Detune | 📦 Installed | 1.10.3 | Audio Effect (Detuning) | 2026-11-25 |
-| O-Freeze | 📦 Installed | 2.9.2 | Audio Effect (Granular + Spectral Freeze) | 2026-11-03 |
+| O-Freeze | 📦 Installed | 2.9.3 | Audio Effect (Granular + Spectral Freeze) | 2026-12-11 |
 | O-FreqPulse | 📦 Installed | 1.20.2 | Audio Effect (Spectral Sequencer) | 2026-10-19 |
 | O-SpectralShaper | 📦 Installed | 1.10.3 | Audio Effect (Spectral Transient Shaper) | 2026-11-03 |
 | O-GrainScatter | 📦 Installed | 3.6.0 | Audio Effect (Granular Stutter Engine) | 2026-11-04 |
