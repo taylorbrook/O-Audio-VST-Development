@@ -62,7 +62,7 @@ Ouaricon Plugins:
 | O-simpleAdditive | 📦 Installed | 1.4.5 | Synth (Pedagogical Additive + Wavetable) | 2026-12-11 |
 | O-simpleWavetable | 📦 Installed | 1.0.4 | Synth (Pedagogical Wavetable) | 2026-10-19 |
 | O-simpleGrain | 📦 Installed | 2.1.0 | Synth (Pedagogical Granular) | 2026-12-05 |
-| O-simpleSubtractive | 📦 Installed | 1.7.5 | Synth (Pedagogical Subtractive) | 2026-11-26 |
+| O-simpleSubtractive | 📦 Installed | 1.7.6 | Synth (Pedagogical Subtractive) | 2026-12-11 |
 | O-simpleSampler | 📦 Installed | 1.7.1 | Synth (Pedagogical Sampler) | 2026-12-11 |
 | O-simpleBeatmaker | 📦 Installed | 1.6.0 | Synth (Pedagogical Step-Sequencer Drum Machine) | 2026-11-01 |
 | O-simpleDrumMachine | 📦 Installed | 1.0.0 | Synth (Pedagogical Sample-Pad Drum Machine) | 2026-11-21 |
