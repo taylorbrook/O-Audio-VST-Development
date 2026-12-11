@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.51
+version: 1.5.52
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -357,7 +357,7 @@ modules:
     reuse_score: 10
     used_by:
       - plugin: O-Bassoon
-        version: 1.6.1
+        version: 1.6.4
       - plugin: O-Bells
         version: 4.9.4
       - plugin: O-Bowed
@@ -905,7 +905,7 @@ modules:
       - plugin: O-SpectralShaper
         version: 1.10.4
       - plugin: O-Bassoon
-        version: 1.6.3
+        version: 1.6.4
       - plugin: O-Reed
         version: 1.7.4
       - plugin: O-Contrabass

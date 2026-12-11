@@ -129,7 +129,7 @@ used_by:
   - plugin: O-SpectralShaper
     version: 1.10.4
   - plugin: O-Bassoon
-    version: 1.6.3
+    version: 1.6.4
   - plugin: O-Reed
     version: 1.7.4
   - plugin: O-Contrabass

@@ -5,6 +5,21 @@ All notable changes to O-Bassoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.4] - 2026-12-11
+
+**New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The Tuning tab's A4 REF knob is now the suite's fluted dial, drawn by the shared tuning panel (scala-tuning-engine 3.4.0): fluted rim, smooth cap, brown ink index line and a printed 7-dot scale with larger dots at 400 Hz, 440 Hz and 480 Hz. It replaces the plain parchment knob and its indicator bar.
+- Only the index turns, now about the knob centre (the old bar pivoted 3 px above it). Size, position, caption, readout and drag are unchanged.
+
+### Testing
+
+- Gate counts equal 1.6.3: check-ui-labels 172 PASS, ui_tip_render_check 293 PASS; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 600), 1x and 4x, in en / fr / zh-Hans, in 21 views that show the knob (every gate state and each visualization mode): every box outside the knob moves 0 px; the closest dot sits 9.5 px from the A4 REF caption below it. 1x zh-Hans states 3-5 differ by 10 px (max 3/255) in a 24 x 16 px cell around the gear button, top right, far from the dial. The same cell flips between two renders on repeated loads of the 1.6.3 page too (3 of 11 loads), and hiding the dials leaves it flipping: a glyph-raster flake, not this change. 0 px movement everywhere.
+- Drag gives the same values and master-tune calls as 1.6.3; host values 400 / 420 / 480 Hz put the index at -135 / -67.5 / +135 deg. Double-click, Alt-click and the wheel still do nothing on this knob.
+
 ## [1.6.3] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**
