@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 Phase: Milestone v1.6 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-11 - Fluted-dial rollout batch 261210-lch: T, 0 and A1 complete (O-Tapestop, three hand ports, six O-simple* synths on modules/ui/fluted-dial 1.2.0); A2 executing
+Last activity: 2026-12-11 - Fluted-dial rollout batch 261210-lch complete (T, 0, A1, A2: 15 plugins on modules/ui/fluted-dial 1.2.0); batch 261211-0wg (B1, C1, D1) in progress
 
 ## Carry-Forward
 
@@ -646,6 +646,7 @@ v1.6 roadmap decisions (2026-11-17):
 | 261210-lci | Fluted-dial rollout T: O-Tapestop 1.7.5 - hover and press lift only the dial body and cap, never the dot scale; built, installed, no tag | 2026-12-10 | 5b356520 | complete | [261210-lci-fluted-dial-rollout-t-o-tapestop-hover-fix](./quick/261210-lci-fluted-dial-rollout-t-o-tapestop-hover-fix/) |
 | 261210-lcj | Fluted-dial rollout 0: fluted-dial module 1.1.0 (ring marker for dual dials); the three hand ports O-AnalogEQ 1.5.9, O-AnalogSaturation 2.0.4 and O-Marimba 1.16.7 now draw their dials from the module, pixel-identical to before; built, installed, no tags | 2026-12-10 | 305823fe, b9be256e, 7d7d11d0, 15b9d4e2 | complete | [261210-lcj-fluted-dial-rollout-0-hand-ports-onto-module](./quick/261210-lcj-fluted-dial-rollout-0-hand-ports-onto-module/) |
 | 261210-lck | Fluted-dial rollout A1: O-simpleFM 1.6.3, O-simpleSampler 1.7.1, O-simpleAdditive 1.4.5, O-simplePhysicalModelSynth 1.5.2, O-simpleSubtractive 1.7.6, O-simpleGrain 2.1.1 - seed knobs replaced by module dials drawn smaller at the same centres inside unchanged click areas; module 1.2.0 adds dial-scale.js --omit (Grain amp Attack leaves out the dot under the ADSR toggle); built, installed, DAW check pending, no tags | 2026-12-11 | 2ef6f0e4, 843fbb81, 48ca4fa9, 6066bb20, bc889913, d3804d6f, 38437962 | complete | [261210-lck-fluted-dial-rollout-a1-o-simple-synths](./quick/261210-lck-fluted-dial-rollout-a1-o-simple-synths/) |
+| 261210-lcl | Fluted-dial rollout A2: O-simpleWavetable 1.0.5, O-simpleAmbisonics 1.0.3, O-simpleReverb 3.0.2, O-simpleDrumMachine 1.0.1, O-simpleBeatmaker 1.6.1 - seed knobs replaced by module dials (92 px hero dials with 11 dots; bipolar dials keep the centre triangle and leave out the centre dot; stepped dials keep pips, no scale); click areas unchanged; built, installed, DAW check pending, no tags | 2026-12-11 | 1c2717e1, 49fd6948, 9b245310, 8e11397d, d0b30298 | complete | [261210-lcl-fluted-dial-rollout-a2-o-simple-synths](./quick/261210-lcl-fluted-dial-rollout-a2-o-simple-synths/) |
 
 ## Session Continuity
 

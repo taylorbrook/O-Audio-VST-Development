@@ -57,7 +57,7 @@
       "quick_id": "261210-lcl",
       "client_id": null,
       "description": "Fluted-dial rollout A2: convert the seed knobs of O-simpleAmbisonics, O-simpleWavetable, O-simpleBeatmaker, O-simpleDrumMachine and O-simpleReverb to modules/ui/fluted-dial using the O-Tapestop 1.7.4 recipe (commit a63ca01a); 92 px hero dials take the 11-dot scale; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
-      "status": "pending",
+      "status": "complete",
       "depends_on": [],
       "planned_files": [],
       "directory": ".planning/quick/261210-lcl-fluted-dial-rollout-a2-o-simple-synths",
@@ -66,7 +66,7 @@
       "dispatched_branch": null,
       "dispatched_base": null,
       "wave": 0,
-      "commit": null,
+      "commit": "d0b30298",
       "failure_reason": null
     }
   ]
