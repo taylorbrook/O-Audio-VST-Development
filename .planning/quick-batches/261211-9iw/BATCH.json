@@ -41,7 +41,7 @@
       "quick_id": "261211-9iz",
       "client_id": null,
       "description": "Fluted-dial rollout B2: convert the vine knobs (SVG .knob-vine value arcs, removed) of O-Bells, O-Lyrica, O-IntonationPad and O-MicrotonalSampler to modules/ui/fluted-dial 1.2.0 using the B1 recipe; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; brown ink index and dots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
-      "status": "pending",
+      "status": "complete",
       "depends_on": [],
       "planned_files": [],
       "directory": ".planning/quick/261211-9iz-fluted-dial-rollout-b2-vine-instruments",
@@ -50,7 +50,7 @@
       "dispatched_branch": null,
       "dispatched_base": null,
       "wave": 0,
-      "commit": null,
+      "commit": "530608c1",
       "failure_reason": null
     }
   ]
