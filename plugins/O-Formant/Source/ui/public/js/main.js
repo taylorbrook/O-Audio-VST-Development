@@ -1114,9 +1114,9 @@ function updateKnobVisual(paramId, state) {
 
   const norm = state.getNormalisedValue();
   const angle = -135 + norm * 270;
-  const indicator = wrap.querySelector('.knob-indicator');
-  if (indicator) {
-    indicator.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+  const knob = wrap.querySelector('.knob');
+  if (knob) {
+    knob.style.setProperty('--fd-rot', `${angle}deg`);
   }
 
   const valueEl = wrap.querySelector('.knob-value');

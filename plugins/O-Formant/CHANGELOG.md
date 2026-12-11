@@ -2,6 +2,25 @@
 
 All notable changes to O-Formant will be documented in this file.
 
+## [1.34.5] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The 45 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. Only the index turns.
+- They replace the seed knobs with their indicator bars and centre caps.
+- They draw at 47 / 38 / 30 px (Synth and bottom row, Effects, consonant envelope) at the same centres inside the unchanged 55 / 44 / 38 px click areas, so the printed scales clear the section titles, the Effects headers and the Delay Mode select, and the readouts above the consonant envelope.
+- The tuning panel and its A4 REF knob are unchanged.
+- Captions, readouts and click areas do not move.
+- The consonant envelope still dims its dials, scale included, when it is set to auto.
+
+### Testing
+
+- check-ui-labels 718 PASS and the tooltip render check (1794 passed), unchanged from 1.34.4; check-i18n --strict-v2 passes.
+- Renders at the editor frame (800 x 600) with the right column scrolled to the top, a third, two thirds and the bottom, 1x and 4x, in en / fr / zh-Hans across rest and all 16 gate states plus the Effects tab again, the Synth tab again and the consonant envelope set to auto, with every keyboard focus ring near a dial: every box outside the dials moves 0 px; the closest dot sits 1.0 px from the keyboard focus ring of the Delay Mode select (Delay Mix, while that select has focus; Synth dials 1.5 px from the section titles, consonant envelope 1.4 px from its readouts).
+- Drag, readout and dial double-click value entry and Alt-click on Glottal Rd, Output Gain, Chorus Rate and Consonant Attack give the same values as 1.34.4; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; nothing lifts and no dot moves on hover or while dragging.
+
 ## [1.34.4] — 2026-11-26
 
 Voice stealing and the held-note list no longer allocate on the audio thread. Same voice picks, same MIDI handling, bit-identical audio. No parameter, preset or state change.

@@ -3,7 +3,7 @@ plugin: O-Formant
 stage: 4
 status: complete
 phase: verified
-version: 1.34.4
+version: 1.34.5
 last_updated: 2026-11-26
 complexity_score: 5.0
 staged_implementation: true
