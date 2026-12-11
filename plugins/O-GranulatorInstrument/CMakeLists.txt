@@ -44,7 +44,7 @@ juce_add_plugin(OuariconGranulatorInstrument
     PLUGIN_CODE OuGI                       # verified unused across plugins/*/CMakeLists.txt (2026-11-07)
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-GranulatorInstrument${OUARICON_DEV_SUFFIX}"
-    VERSION 1.3.3                          # JUCE reads VERSION (PLUGIN_VERSION is ignored)
+    VERSION 1.3.4                          # JUCE reads VERSION (PLUGIN_VERSION is ignored)
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -135,7 +135,8 @@ juce_generate_juce_header(OuariconGranulatorInstrument)
 # Symbols: hyphens are STRIPPED, not converted (critical_binary_data_strips_hyphens):
 #   index_html, i18n_js, index_js (js/juce/index.js), check_native_interop_js,
 #   presetmanager_js, webviewdropstreaming_js, ebgaramond_css,
-#   EBGaramondRegular_woff2, EBGaramondItalic_woff2, EBGaramondBold_woff2.
+#   EBGaramondRegular_woff2, EBGaramondItalic_woff2, EBGaramondBold_woff2,
+#   fluteddial_css.
 # The page is ONE file (inline <style> + inline module controller); i18n.js is
 # the only separate authored UI file. Every SOURCES entry has a getResource()
 # branch in PluginEditor.cpp and vice versa.
@@ -153,6 +154,8 @@ juce_add_binary_data(OuariconGranulatorInstrument_UIResources
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Regular.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Italic.woff2
         ${CMAKE_SOURCE_DIR}/modules/ui/eb-garamond/fonts/EBGaramond-Bold.woff2
+        # v1.3.4 shared fluted dial stylesheet from the fluted-dial module
+        ${CMAKE_SOURCE_DIR}/modules/ui/fluted-dial/css/fluted-dial.css
 )
 
 target_link_libraries(OuariconGranulatorInstrument

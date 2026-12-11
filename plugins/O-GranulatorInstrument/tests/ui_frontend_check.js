@@ -330,8 +330,8 @@ console.log('-- [5] viewport units');
 // ─────────────────────────────────────────────────── 6. resource closure ──
 console.log('-- [6] resource closure');
 {
-    check(uiSources.length === 10 && uiSources.every((s) => s.exists),
-        `[6] 10 UI juce_add_binary_data SOURCES, all on disk (found ${uiSources.length})` + show(uiSources.filter((s) => !s.exists).map((s) => s.raw)));
+    check(uiSources.length === 11 && uiSources.every((s) => s.exists),
+        `[6] 11 UI juce_add_binary_data SOURCES, all on disk (found ${uiSources.length})` + show(uiSources.filter((s) => !s.exists).map((s) => s.raw)));
     check(dups(uiSources.map((s) => s.symbol)).length === 0, '[6] no two SOURCES mangle to the same BinaryData symbol' + show(dups(uiSources.map((s) => s.symbol))));
     const fnStart = editorCpp.indexOf('GranulatorInstrumentEditor::getResource (const juce::String& url)\n{');
     const fnBody = fnStart >= 0 ? editorCpp.slice(fnStart, editorCpp.indexOf('\n}\n', fnStart)) : '';
@@ -358,8 +358,8 @@ console.log('-- [6] resource closure');
         && !x.hits[0].urls.some((u) => path.basename(u) === path.basename(x.s.abs)));
     check(misnamed.length === 0, '[6] each branch url ends in its SOURCE file name' + show(misnamed.map((x) => `${x.hits[0].urls[0]} -> ${x.s.symbol}`)));
     const urls = branches.flatMap((b) => b.urls);
-    check(urls.length === 11 && dups(urls).length === 0 && urls.every((u) => u.startsWith('/')),
-        `[6] 11 distinct bare-path comparisons ("/" + 10 files; found ${urls.length})` + show(dups(urls)));
+    check(urls.length === 12 && dups(urls).length === 0 && urls.every((u) => u.startsWith('/')),
+        `[6] 12 distinct bare-path comparisons ("/" + 11 files; found ${urls.length})` + show(dups(urls)));
     // Every url the page imports / links resolves to a branch.
     const refs = [...html.matchAll(/(?:from\s+|import\(\s*)'\.\/([^']+)'/g)].map((m) => '/' + m[1])
         .concat([...html.matchAll(/<link[^>]+href="([^"]+)"/g)].map((m) => (m[1].startsWith('/') ? m[1] : '/' + m[1].replace(/^\.\//, ''))));

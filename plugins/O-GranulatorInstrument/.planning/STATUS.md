@@ -2,7 +2,7 @@
 plugin: O-GranulatorInstrument
 stage: 4
 status: installed
-version: 1.3.3
+version: 1.3.4
 current_phase: 4-polish
 gsd_phase: improve_v1_3_3_embed_save_honesty_built_installed_daw_check_pending
 last_updated: 2026-12-05

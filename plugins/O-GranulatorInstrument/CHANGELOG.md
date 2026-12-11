@@ -1,5 +1,24 @@
 # O-GranulatorInstrument Changelog
 
+## [1.3.4] - 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 185 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, brown ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim and cap stay still; only the index turns. They replace the dark conic seed knobs, their bone stem and the value arc around each knob.
+- The modulation ring, its moving dot and the drop ring shown while dragging a mod source are unchanged.
+- Sizes: drawn 36 px at the same centres inside the unchanged 40 px click areas (the large macro dials at their full 52 px), so the printed scales clear the modulation rings.
+- Bipolar dials (pan, pitch and window skew, plus scan rate) keep their centre tick and leave out the centre dot.
+- The dials keep the dark knob palette (dark flutes, bone cap). The dots print in the caption colour, which reads on the dark panels; brown dots would not. The keyboard focus ring sits 1 px further out (on the macros it hugs the dial edge).
+- Hovering lifts and brightens the body, cap and index only; the printed scale never moves. Captions, readouts and click areas do not move.
+
+### Testing
+
+- Gate counts equal 1.3.3: check-ui-labels 2146 PASS, binding probe 293 / 293 both ways (49 PASS), frontend check 177 PASS, factory picker 23 PASS, preset menu 28 PASS, preset-name fit 12 PASS; check-i18n --strict-v2 passes.
+- Renders at the editor frame (1200 x 800), 1x and 4x, in en / fr / zh-Hans, at rest, in every gate state, with a mod source armed, with a routed dial at 0 / 0.5 / 1 and with each dial class keyboard-focused: every box outside the dials moves 0 px; the closest dot sits 1.5 px from the path of its own modulation ring and moving ring dot.
+- Drag, fine drag, wheel, arrow keys, double-click reset, label value entry, Alt-drag route depth and dropping a mod source on a dial give the same values as 1.3.3; host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1; no dot moves on hover or press.
+
 ## [1.3.3] - 2026-12-05
 
 ### Fixed
