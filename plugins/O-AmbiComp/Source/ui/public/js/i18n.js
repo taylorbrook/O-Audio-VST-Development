@@ -46,8 +46,10 @@
     Tooltip TITLE = the caption the user is reading. Bodies carry no ranges:
     the readout shows the value, and the range lives in C++ only.
 
-    Tips for the four meter columns, the two canvases and the header readout
-    line are Stage 3 T16, with the owed texts listed there.
+    Stage 3 T16 (0.7.0): the 19 control tips audited against Source/dsp and
+    research/ARCHITECTURE.md, and tips added for the four meter columns, the
+    two displays and the header readout line. The preset bar has aria names
+    and no hover tips, as in O-Comp and O-ReverseDelay.
 
   ==============================================================================
 */
@@ -127,11 +129,11 @@ export const I18N = Object.freeze({
     },
     'tip.makeup': {
         en: { t: 'Makeup',
-              b: 'Gain applied after the compressor, the same on every channel. It adds to Auto Makeup.' },
+              b: 'Gain applied to the compressed signal, the same on every channel, ahead of the limiter. It adds to Auto Makeup.' },
         fr: { t: 'Compensation',
-              b: 'Gain appliqué après le compresseur, identique sur tous les canaux. Il s’ajoute à la compensation automatique.', reviewed: false },
+              b: 'Gain appliqué au signal compressé, identique sur tous les canaux, avant le limiteur. Il s’ajoute à la compensation automatique.', reviewed: false },
         'zh-Hans': { t: '补偿',
-              b: '压缩器之后施加的增益，所有声道相同。它与自动补偿叠加。', reviewed: 'mt' },
+              b: '施加在压缩后信号上的增益，所有声道相同，位于限制器之前。它与自动补偿叠加。', reviewed: 'mt' },
     },
     'tip.autoMakeup': {
         en: { t: 'Auto Makeup',
@@ -143,79 +145,79 @@ export const I18N = Object.freeze({
     },
     'tip.mix': {
         en: { t: 'Mix',
-              b: 'Balance between the uncompressed and the compressed signal, for parallel compression. The uncompressed path is delayed to stay aligned on every channel.' },
+              b: 'Balance between the uncompressed and the compressed signal, for parallel compression. Both share one delay, so they stay aligned on every channel. Makeup acts on the compressed part only.' },
         fr: { t: 'Mix',
-              b: 'Équilibre entre le signal non compressé et le signal compressé, pour la compression parallèle. Le signal non compressé est retardé pour rester aligné sur tous les canaux.', reviewed: false },
+              b: 'Équilibre entre le signal non compressé et le signal compressé, pour la compression parallèle. Les deux partagent le même retard et restent donc alignés sur tous les canaux. La compensation n’agit que sur la part compressée.', reviewed: false },
         'zh-Hans': { t: '混合',
-              b: '未压缩信号与压缩信号之间的比例，用于并联压缩。未压缩信号在所有声道上都经过延时对齐。', reviewed: 'mt' },
+              b: '未压缩信号与压缩信号之间的比例，用于并联压缩。两者共用同一延时，因此在所有声道上保持对齐。补偿只作用于压缩部分。', reviewed: 'mt' },
     },
 
     // ── Detector / sidechain ────────────────────────────────────────────────
     'tip.detectorSource': {
         en: { t: 'Source',
-              b: 'What the detector measures. Field energy uses every channel and reads the same when the scene is rotated. Omni (W) uses the W channel only.' },
+              b: 'What the detector measures. Field energy uses every channel up to the detector order and reads the same when the scene is rotated. Omni (W) uses the W channel only and overrides Order.' },
         fr: { t: 'Source',
-              b: 'Ce que mesure le détecteur. Énergie du champ utilise tous les canaux et donne la même lecture quand la scène tourne. Omni (W) n’utilise que le canal W.', reviewed: false },
+              b: 'Ce que mesure le détecteur. Énergie du champ utilise tous les canaux jusqu’à l’ordre du détecteur et donne la même lecture quand la scène tourne. Omni (W) n’utilise que le canal W et l’emporte sur Ordre.', reviewed: false },
         'zh-Hans': { t: '源',
-              b: '检测器所测量的信号。声场能量使用所有声道，旋转声场时读数不变。全向 (W) 只使用 W 声道。', reviewed: 'mt' },
+              b: '检测器所测量的信号。声场能量使用检测器阶数以内的所有声道，旋转声场时读数不变。全向 (W) 只使用 W 声道，并优先于阶数设置。', reviewed: 'mt' },
     },
     'tip.detectorMode': {
         en: { t: 'Mode',
-              b: 'RMS follows the average level. Peak follows the instantaneous level.' },
+              b: 'RMS follows the level averaged over about 10 ms. Peak follows the instantaneous level.' },
         fr: { t: 'Mode',
-              b: 'RMS suit le niveau moyen. Peak suit le niveau instantané.', reviewed: false },
+              b: 'RMS suit le niveau moyenné sur environ 10 ms. Peak suit le niveau instantané.', reviewed: false },
         'zh-Hans': { t: '模式',
-              b: 'RMS 跟随平均电平，Peak 跟随瞬时电平。', reviewed: 'mt' },
+              b: 'RMS 跟随约 10 ms 内的平均电平，Peak 跟随瞬时电平。', reviewed: 'mt' },
     },
     'tip.detectorOrder': {
         en: { t: 'Order',
-              b: 'Highest ambisonic order that drives the detector. Auto uses the track order, and a choice above the track order is held to it. The audio itself is never truncated.' },
+              b: 'Highest ambisonic order that feeds the detector. Auto uses the track order. A choice above the track order is held to it, and the header then shows the order in use. The audio itself is never truncated.' },
         fr: { t: 'Ordre',
-              b: 'Ordre ambisonique le plus élevé qui alimente le détecteur. Auto prend l’ordre de la piste, et un choix supérieur à l’ordre de la piste y est ramené. Le signal audio lui-même n’est jamais tronqué.', reviewed: false },
+              b: 'Ordre ambisonique le plus élevé qui alimente le détecteur. Auto prend l’ordre de la piste. Un choix supérieur à l’ordre de la piste y est ramené, et l’en-tête indique alors l’ordre utilisé. Le signal audio lui-même n’est jamais tronqué.', reviewed: false },
         'zh-Hans': { t: '阶数',
-              b: '驱动检测器的最高 Ambisonics 阶数。Auto 使用轨道阶数；选择高于轨道阶数时按轨道阶数处理。音频本身不会被截断。', reviewed: 'mt' },
+              b: '驱动检测器的最高 Ambisonics 阶数。Auto 使用轨道阶数。选择高于轨道阶数时按轨道阶数处理，此时顶栏会显示实际使用的阶数。音频本身不会被截断。', reviewed: 'mt' },
     },
     'tip.scHpf': {
         en: { t: 'SC HPF',
-              b: 'High-pass filter on the detector signal only, so that low frequencies drive the compressor less. Fully down, it is off.' },
+              b: 'High-pass filter on the detector signal only, 12 dB per octave, so that low frequencies drive the compressor less. Fully down, it is off.' },
         fr: { t: 'SC PH',
-              b: 'Filtre passe-haut sur le signal du détecteur seulement, pour que les basses fréquences agissent moins sur le compresseur. Au minimum, il est coupé.', reviewed: false },
+              b: 'Filtre passe-haut de 12 dB par octave, sur le signal du détecteur seulement, pour que les basses fréquences agissent moins sur le compresseur. Au minimum, il est coupé.', reviewed: false },
         'zh-Hans': { t: 'SC 高通',
-              b: '仅作用于检测信号的高通滤波器，使低频对压缩器的驱动减小。调到最低即关闭。', reviewed: 'mt' },
+              b: '仅作用于检测信号的高通滤波器，每倍频程 12 dB，使低频对压缩器的驱动减小。调到最低即关闭。', reviewed: 'mt' },
     },
     'tip.scLpf': {
         en: { t: 'SC LPF',
-              b: 'Low-pass filter on the detector signal only. Fully down or fully up, it is off.' },
+              b: 'Low-pass filter on the detector signal only, 12 dB per octave. Fully down or fully up, it is off.' },
         fr: { t: 'SC PB',
-              b: 'Filtre passe-bas sur le signal du détecteur seulement. Au minimum comme au maximum, il est coupé.', reviewed: false },
+              b: 'Filtre passe-bas de 12 dB par octave, sur le signal du détecteur seulement. Au minimum comme au maximum, il est coupé.', reviewed: false },
         'zh-Hans': { t: 'SC 低通',
-              b: '仅作用于检测信号的低通滤波器。调到最低或最高即关闭。', reviewed: 'mt' },
+              b: '仅作用于检测信号的低通滤波器，每倍频程 12 dB。调到最低或最高即关闭。', reviewed: 'mt' },
     },
     'tip.scListen': {
         en: { t: 'SC Listen',
-              b: 'Plays the filtered detector signal instead of the processed output. This audition is not limited.' },
+              b: 'Plays the input through the sidechain filters, on every channel, in place of the processed output. It is an audition: the compressor and the limiter do not act on it, so its level is not limited. Bypass overrides it.' },
         fr: { t: 'Écoute SC',
-              b: 'Fait entendre le signal filtré du détecteur à la place de la sortie traitée. Cette écoute n’est pas limitée.', reviewed: false },
+              b: 'Fait entendre l’entrée à travers les filtres du sidechain, sur tous les canaux, à la place de la sortie traitée. C’est une écoute de contrôle : ni le compresseur ni le limiteur n’agissent sur elle, et son niveau n’est donc pas limité. Le contournement l’emporte sur elle.', reviewed: false },
         'zh-Hans': { t: 'SC 监听',
-              b: '播放经过滤波的检测信号，而不是处理后的输出。此监听不经过限制器。', reviewed: 'mt' },
+              b: '在所有声道上播放经过侧链滤波器的输入信号，以代替处理后的输出。这只是监听：压缩器和限制器都不作用于它，因此其电平不受限制。旁通优先于此监听。', reviewed: 'mt' },
     },
 
     // ── Limiter ─────────────────────────────────────────────────────────────
     'tip.limiterEnabled': {
         en: { t: 'Active',
-              b: 'Turns the true-peak limiter after the compressor on or off.' },
+              b: 'Turns the true-peak limiter on or off. It comes after the compressor, makeup and mix. While it is off, its section is dimmed and its controls stay editable.' },
         fr: { t: 'Actif',
-              b: 'Met en marche ou arrête le limiteur de crêtes réelles placé après le compresseur.', reviewed: false },
+              b: 'Met en marche ou arrête le limiteur de crête vraie, placé après le compresseur, la compensation et le mix. À l’arrêt, sa section est estompée et ses commandes restent réglables.', reviewed: false },
         'zh-Hans': { t: '启用',
-              b: '开启或关闭压缩器之后的真峰值限制器。', reviewed: 'mt' },
+              b: '开启或关闭真峰值限制器。它位于压缩器、补偿和混合之后。关闭时该区域变暗，控件仍可调节。', reviewed: 'mt' },
     },
     'tip.ceiling': {
         en: { t: 'Ceiling',
-              b: 'Highest level the limiter lets through, for a virtual microphone pointing in any direction.' },
+              b: 'Highest true-peak level the limiter lets through. It holds on every channel and for the usual virtual-microphone patterns. True peak is read on the 4× oversampled signal: a 16× meter can read up to about 0.45 dB above the ceiling.' },
         fr: { t: 'Plafond',
-              b: 'Niveau le plus élevé que le limiteur laisse passer, pour un microphone virtuel orienté dans n’importe quelle direction.', reviewed: false },
+              b: 'Niveau de crête vraie le plus élevé que le limiteur laisse passer. Il vaut pour chaque canal et pour les directivités usuelles d’un microphone virtuel. La crête vraie est lue sur le signal suréchantillonné 4× : un crête-mètre à 16× peut afficher jusqu’à environ 0,45 dB au-dessus du plafond.', reviewed: false },
         'zh-Hans': { t: '上限',
-              b: '限制器允许通过的最高电平，适用于指向任意方向的虚拟话筒。', reviewed: 'mt' },
+              b: '限制器允许通过的最高真峰值电平，对每个声道以及常见的虚拟话筒指向都成立。真峰值按 4 倍过采样信号读取：16 倍的表头读数最多可比上限高出约 0.45 dB。', reviewed: 'mt' },
     },
     'tip.limiterRelease': {
         en: { t: 'Release',
@@ -227,11 +229,11 @@ export const I18N = Object.freeze({
     },
     'tip.lookahead': {
         en: { t: 'Lookahead',
-              b: 'How far ahead the limiter sees a peak coming. It does not change the latency.' },
+              b: 'How far ahead the limiter sees a peak coming. It does not change the latency, which is fixed at 5 ms.' },
         fr: { t: 'Anticipation',
-              b: 'Avance avec laquelle le limiteur voit venir une crête. Elle ne change pas la latence.', reviewed: false },
+              b: 'Avance avec laquelle le limiteur voit venir une crête. Elle ne change pas la latence, fixée à 5 ms.', reviewed: false },
         'zh-Hans': { t: '前瞻',
-              b: '限制器提前察觉峰值的时间。它不会改变延迟。', reviewed: 'mt' },
+              b: '限制器提前察觉峰值的时间。它不会改变延迟，延迟固定为 5 ms。', reviewed: 'mt' },
     },
 
     // ── Header ──────────────────────────────────────────────────────────────
@@ -242,6 +244,66 @@ export const I18N = Object.freeze({
               b: 'Laisse passer l’entrée sans traitement, retardée de la latence du plugin pour que le calage ne change pas.', reviewed: false },
         'zh-Hans': { t: '旁通',
               b: '让输入信号不经处理直接通过，并按插件的延迟量延时，使时间对齐保持不变。', reviewed: 'mt' },
+    },
+
+    // ── Meters, displays and the header readout (Stage 3 T16) ───────────────
+    // tip.meterOut carries the ceiling-marker caveat; tip.ceiling the 4x
+    // true-peak definition (Stage 2 verify: a 16x reference read +0.446 dB).
+    'tip.status': {
+        en: { t: 'Track format',
+              b: 'Ambisonic order and channel count of the track. The detector order is added when it is held to the track order, and reads W when the source is Omni (W). On a track that is not ambisonic, the plugin only delays the signal.' },
+        fr: { t: 'Format de la piste',
+              b: 'Ordre ambisonique et nombre de canaux de la piste. L’ordre du détecteur s’ajoute quand il est ramené à l’ordre de la piste, et indique W quand la source est Omni (W). Sur une piste non ambisonique, le plugin se contente de retarder le signal.', reviewed: false },
+        'zh-Hans': { t: '轨道格式',
+              b: '轨道的 Ambisonics 阶数与声道数。检测器阶数被限制为轨道阶数时会一并显示；源为全向 (W) 时显示 W。在非 Ambisonics 轨道上，插件只对信号做延时。', reviewed: 'mt' },
+    },
+    'tip.meterIn': {
+        en: { t: 'In',
+              b: 'Level of the sound field at the input, at the full track order. 0 dB is one full-scale plane wave. The detector settings do not change this reading.' },
+        fr: { t: 'Entrée',
+              b: 'Niveau du champ sonore à l’entrée, à l’ordre complet de la piste. 0 dB correspond à une onde plane à pleine échelle. Les réglages du détecteur ne modifient pas cette lecture.', reviewed: false },
+        'zh-Hans': { t: '输入',
+              b: '输入端的声场电平，按轨道的完整阶数计量。0 dB 相当于一个满刻度平面波。检测器设置不会改变此读数。', reviewed: 'mt' },
+    },
+    'tip.meterOut': {
+        en: { t: 'Out',
+              b: 'Level of the sound field at the output. The mark is the limiter ceiling. The bar shows the level of the whole field, while the limiter holds the strongest single order to the ceiling: the bar can sit below the mark while the limiter is working.' },
+        fr: { t: 'Sortie',
+              b: 'Niveau du champ sonore à la sortie. Le repère indique le plafond du limiteur. La barre montre le niveau du champ entier, alors que le limiteur maintient sous le plafond l’ordre le plus fort : la barre peut rester sous le repère pendant que le limiteur travaille.', reviewed: false },
+        'zh-Hans': { t: '输出',
+              b: '输出端的声场电平。标记为限制器上限。电平条显示整个声场的电平，而限制器是把最强的单个阶压在上限以内：限制器工作时，电平条可能仍低于标记。', reviewed: 'mt' },
+    },
+    'tip.meterCompGr': {
+        en: { t: 'Compressor GR',
+              b: 'Gain reduction by the compressor, in dB. The column spans 24 dB; the number below it is not capped.' },
+        fr: { t: 'RG compresseur',
+              b: 'Réduction de gain appliquée par le compresseur, en dB. La colonne couvre 24 dB ; le nombre affiché dessous n’est pas borné.', reviewed: false },
+        'zh-Hans': { t: '压缩增益衰减',
+              b: '压缩器造成的增益衰减，单位 dB。表柱量程为 24 dB；下方的数值不受量程限制。', reviewed: 'mt' },
+    },
+    'tip.meterLimGr': {
+        en: { t: 'Limiter GR',
+              b: 'Gain reduction by the limiter, in dB. The column spans 12 dB; the number below it is not capped. Idle while the limiter is off.' },
+        fr: { t: 'RG limiteur',
+              b: 'Réduction de gain appliquée par le limiteur, en dB. La colonne couvre 12 dB ; le nombre affiché dessous n’est pas borné. Au repos quand le limiteur est arrêté.', reviewed: false },
+        'zh-Hans': { t: '限制增益衰减',
+              b: '限制器造成的增益衰减，单位 dB。表柱量程为 12 dB；下方的数值不受量程限制。限制器关闭时保持空闲。', reviewed: 'mt' },
+    },
+    'tip.transferCurve': {
+        en: { t: 'Transfer Curve',
+              b: 'Output level against input level at the current settings, makeup and mix included. The dot is the level the compressor reads now. The dashed line is the limiter ceiling, shown as a guide: the curve does not include the limiter.' },
+        fr: { t: 'Courbe de transfert',
+              b: 'Niveau de sortie en fonction du niveau d’entrée avec les réglages actuels, compensation et mix compris. Le point indique le niveau que lit le compresseur à l’instant. La ligne en tirets est le plafond du limiteur, donné comme repère : la courbe ne tient pas compte du limiteur.', reviewed: false },
+        'zh-Hans': { t: '传输曲线',
+              b: '当前设置下输出电平与输入电平的关系，已计入补偿和混合。圆点表示压缩器此刻读取的电平。虚线为限制器上限，仅作参考：曲线不包含限制器的作用。', reviewed: 'mt' },
+    },
+    'tip.history': {
+        en: { t: 'History',
+              b: 'The last 10 seconds. Upper lane: the level the compressor reads, with the threshold as a dotted line. Lower lane: gain reduction by the compressor and by the limiter, on one scale.' },
+        fr: { t: 'Historique',
+              b: 'Les 10 dernières secondes. En haut : le niveau que lit le compresseur, avec le seuil en pointillé. En bas : la réduction de gain du compresseur et celle du limiteur, sur une même échelle.', reviewed: false },
+        'zh-Hans': { t: '历史',
+              b: '最近 10 秒。上方：压缩器读取的电平，点线为阈值。下方：压缩器与限制器的增益衰减，使用同一刻度。', reviewed: 'mt' },
     },
 
     // ── Canvas-painted strings (no element to hang a key on) ────────────────
@@ -327,7 +389,12 @@ export const LABELS = Object.freeze({
     'status.notAmbisonic': { en: { t: 'Not ambisonic · {q} ch' }, fr: { t: 'Non ambisonique · {q} can.', reviewed: false }, 'zh-Hans': { t: '非 Ambisonics · {q} 声道', reviewed: 'mt' } },
 
     // ── Preset bar and settings popover ─────────────────────────────────────
-    'label.factory':   { en: { t: 'Factory' }, fr: { t: 'Usine', reviewed: false }, 'zh-Hans': { t: '出厂', reviewed: 'mt' } },
+    // The dropdown: its heading, the empty-list line (singular in French), and
+    // the two faces of the delete button (Delete, then Confirm? for 3 s).
+    'label.presets':   { en: { t: 'Presets' }, fr: { t: 'Préréglages', reviewed: false }, 'zh-Hans': { t: '预设', reviewed: 'mt' } },
+    'label.noPresets': { en: { t: 'No presets' }, fr: { t: 'Aucun préréglage', reviewed: false }, 'zh-Hans': { t: '无预设', reviewed: 'mt' } },
+    'label.delete':    { en: { t: 'Delete' }, fr: { t: 'Supprimer', reviewed: false }, 'zh-Hans': { t: '删除', reviewed: 'mt' } },
+    'ui.confirm':      { en: { t: 'Confirm?' }, fr: { t: 'Confirmer ?', reviewed: false }, 'zh-Hans': { t: '确认？', reviewed: 'mt' } },
     'label.load':      { en: { t: 'Load' }, fr: { t: 'Ouvrir', reviewed: false }, 'zh-Hans': { t: '载入', reviewed: 'mt' } },
     'label.save':      { en: { t: 'Save' }, fr: { t: 'Enreg.', reviewed: false }, 'zh-Hans': { t: '保存', reviewed: 'mt' } },
     'label.language':  { en: { t: 'Language' }, fr: { t: 'Langue', reviewed: false }, 'zh-Hans': { t: '语言', reviewed: 'mt' } },
@@ -341,6 +408,9 @@ export const LABELS = Object.freeze({
     'aria.helpToggle':    { en: { t: 'Toggle hover help' }, fr: { t: 'Activer ou désactiver les infobulles', reviewed: false }, 'zh-Hans': { t: '开关悬停帮助', reviewed: 'mt' } },
     'aria.prevPreset':    { en: { t: 'Previous preset' }, fr: { t: 'Préréglage précédent', reviewed: false }, 'zh-Hans': { t: '上一个预设', reviewed: 'mt' } },
     'aria.nextPreset':    { en: { t: 'Next preset' }, fr: { t: 'Préréglage suivant', reviewed: false }, 'zh-Hans': { t: '下一个预设', reviewed: 'mt' } },
+    'aria.loadPreset':    { en: { t: 'Load preset' }, fr: { t: 'Ouvrir un préréglage', reviewed: false }, 'zh-Hans': { t: '载入预设', reviewed: 'mt' } },
+    'aria.savePreset':    { en: { t: 'Save preset' }, fr: { t: 'Enregistrer le préréglage', reviewed: false }, 'zh-Hans': { t: '保存预设', reviewed: 'mt' } },
+    'aria.deletePreset':  { en: { t: 'Delete the current user preset' }, fr: { t: 'Supprimer le préréglage utilisateur actuel', reviewed: false }, 'zh-Hans': { t: '删除当前用户预设', reviewed: 'mt' } },
     'aria.browsePresets': { en: { t: 'Click to browse presets' }, fr: { t: 'Cliquer pour parcourir les préréglages', reviewed: false }, 'zh-Hans': { t: '点击浏览预设', reviewed: 'mt' } },
 });
 
@@ -376,7 +446,8 @@ export const I18N_EXEMPT = [
 
 // [selector, I18N key, wrapper?]. With a wrapper, the tip is anchored on the
 // closest ancestor matching it, so the caption and the readout are part of
-// the hover area. One row per knob, toggle and select, plus the settings trio.
+// the hover area. One row per knob, toggle and select, the settings trio,
+// and the meters, displays and header readout at the end.
 export const TIP_BINDINGS = [
     ['#gear-btn',     'settings'],
     ['#lang-select',  'lang-select'],
@@ -404,6 +475,20 @@ export const TIP_BINDINGS = [
     ['#lookahead-knob',         'tip.lookahead',      '.control-group'],
 
     ['#bypass-toggle', 'tip.bypass'],
+
+    // Header readout, the four meters and the two displays (Stage 3 T16).
+    // A meter's anchor is a transparent .tip-zone over its caption, column,
+    // ruler and readout; the two frame-high level meters have two zones each
+    // (the renderer places a tip above or below its anchor).
+    ['#status-line',       'tip.status'],
+    ['#tipzone-in-upper',  'tip.meterIn'],
+    ['#tipzone-in-lower',  'tip.meterIn'],
+    ['#tipzone-out-upper', 'tip.meterOut'],
+    ['#tipzone-out-lower', 'tip.meterOut'],
+    ['#tipzone-comp-gr',   'tip.meterCompGr'],
+    ['#tipzone-lim-gr',    'tip.meterLimGr'],
+    ['#panel-transfer',    'tip.transferCurve'],
+    ['#panel-history',     'tip.history'],
 ];
 
 export function tr(key, lang, vars) {

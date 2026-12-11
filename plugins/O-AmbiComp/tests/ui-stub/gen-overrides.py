@@ -19,10 +19,16 @@ what the TSV cannot:
   combos    the 3 choice lists and default indices (8 entries for
             detector_order);
   natives   getParamDefaults (id -> engineering default of the 12 floats, the
-            shape PluginEditor.cpp returns) and pageReady.
+            shape PluginEditor.cpp returns), pageReady, and isFactoryPreset
+            = false.
 
-The preset functions need no fixture here: the stub models all ten with a
-three-name list, and the page does not call them before T17.
+The stub models the ten preset functions with a three-name list and answers
+isFactoryPreset with true for all three. This plugin has NO factory presets
+until Stage 4, so the override makes the three names user presets: the
+dropdown's delete row (shown for a user preset only) is then rendered in the
+"preset dropdown open" state of tests/i18n-states.json and measured by
+check-ui-labels. Save, load, delete and prev / next against a list that
+changes are tests/ui_preset_probe.js, which brings its own preset model.
 
 Nothing here is typed by hand. The sources:
 
@@ -283,8 +289,10 @@ def main(argv):
             "invents a value for a native function it does not model. These are the 12 sliders' real "
             "ranges (skew 0.3 on sc_hpf and sc_lpf), the 4 toggle defaults, the 3 combos' choice lists "
             "and default indices, and the two page natives the stub does not model: getParamDefaults "
-            "(the shape PluginEditor.cpp returns) and pageReady. Float32 values are written as the "
-            "doubles the relays send."
+            "(the shape PluginEditor.cpp returns) and pageReady. isFactoryPreset is false: the plugin "
+            "has no factory presets before Stage 4, so the stub's three preset names are user presets "
+            "and the dropdown's delete row is rendered. Float32 values are written as the doubles the "
+            "relays send."
         ),
         "_source": {
             rel_path(DUMP_TSV): "sha256:" + sha256(dump_bytes),
@@ -297,6 +305,7 @@ def main(argv):
         "natives": {
             "getParamDefaults": defaults,
             "pageReady": True,
+            "isFactoryPreset": False,
         },
     }
 

@@ -97,7 +97,7 @@ const WHEEL_GESTURE_MS = 250;
 
 const TOOLTIP_MARGIN   = 8;
 const TOOLTIP_DELAY_MS = 350;
-const TIPS_STORAGE_KEY = 'oac.tipsEnabled';
+const DELETE_ARM_MS    = 3000;   // how long the preset delete button stays armed
 
 // Meter scales (plan P15). Display scales, not parameter ranges.
 const LEVEL_MIN = -60, LEVEL_MAX = 6;
@@ -115,11 +115,12 @@ const CANVAS_INK = {
   cream:      '#FFF8DC',
   sage:       '#6B8E4E',
   leaf:       '#4E6839',
+  leafText:   '#3F5530',          // the threshold caption: 4.5:1 with the envelope line under its backing
   leafFill:   'rgba(107, 142, 78, 0.18)',
   ochre:      '#A56A1C',
   ochreFill:  'rgba(185, 122, 43, 0.50)',
   madder:     '#8C3B2E',
-  madderFill: 'rgba(140, 59, 46, 0.80)',
+  madderFill: 'rgba(140, 59, 46, 0.95)',   // 3:1 against the compressor fill it lies on
   paper:      (a) => `rgba(245, 230, 211, ${a})`,
   walnut:     (a) => `rgba(139, 115, 85, ${a})`,
   madderA:    (a) => `rgba(140, 59, 46, ${a})`,
@@ -136,6 +137,13 @@ let tooltipTimer      = null;
 let tooltipTarget     = null;
 let tooltipSuppressed = false;
 let tipsEnabled       = true;
+
+let presetManager     = null;   // PresetManager 1.1.1 (/modules/preset-manager.js)
+let presetNameEl      = null;
+let presetDropdownEl  = null;
+let presetListEl      = null;
+let deleteArmTimer    = null;
+let deleteGateToken   = 0;      // discards a stale isFactoryPreset answer
 
 let ambiStatus = null;         // { order, channels } from the ambiStatus event; null until it arrives
 
@@ -516,6 +524,7 @@ function bindKnob(id) {
     if (e.altKey) return;
     endWheelGesture();
     e.preventDefault();
+    hideTooltip();              // and none opens while the field is (initTipGuards)
     attachValueEntry(valueEl, st, entryFmt, entryOpts());
   };
   knob.addEventListener('dblclick', openEntry);
@@ -719,7 +728,8 @@ function drawTransferCurve() {
   ctx.setLineDash([]);
 
   // Axis numerals: input along the top edge, output down the left edge.
-  ctx.fillStyle = CANVAS_INK.inkSoft;
+  // Full ink: each top numeral sits on its own grid line.
+  ctx.fillStyle = CANVAS_INK.ink;
   ctx.font = '9px ' + CANVAS_FONT;
   ctx.textBaseline = 'alphabetic';
   for (let d = -48; d <= 0; d += 12) {
@@ -740,10 +750,9 @@ function drawTransferCurve() {
   ctx.textAlign = 'right';
   ctx.fillText(trLabel('canvas.ceiling', uiLanguage), w - 5, cy + 10);
 
-  // The curve
+  // The curve, on a cream casing: the line crosses the shell drawing, where
+  // sage alone has no contrast (1.4:1 sampled; 3:1 against the casing).
   const c = curveParams();
-  ctx.strokeStyle = CANVAS_INK.sage;
-  ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
   ctx.beginPath();
   for (let px = 0; px <= w; px++) {
@@ -751,6 +760,11 @@ function drawTransferCurve() {
     const y = ty(outDb(x, c));
     if (px === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
   }
+  ctx.strokeStyle = CANVAS_INK.cream;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.strokeStyle = CANVAS_INK.sage;
+  ctx.lineWidth = 3;
   ctx.stroke();
 }
 
@@ -878,7 +892,7 @@ function drawHistory() {
   const tY = yT > LANE.levelTop + 16 ? yT - 14 : yT + 3;
   ctx.fillStyle = CANVAS_INK.paper(0.85);
   ctx.fillRect(4, tY, tW + 8, 11);
-  ctx.fillStyle = CANVAS_INK.leaf;
+  ctx.fillStyle = CANVAS_INK.leafText;
   ctx.textAlign = 'left';
   ctx.fillText(tLabel, 8, tY + 8.5);
 
@@ -890,9 +904,6 @@ function drawHistory() {
     const y = Math.round(yGr(g)) + 0.5;
     ctx.strokeStyle = CANVAS_INK.walnut(0.18);
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-    ctx.fillStyle = CANVAS_INK.inkSoft;
-    ctx.textAlign = 'right';
-    ctx.fillText(String(g), w - 4, y - 3);
   });
 
   // Reductions hang from 0: compressor (ochre), then limiter (madder) over it.
@@ -918,6 +929,17 @@ function drawHistory() {
 
   ctx.strokeStyle = CANVAS_INK.walnut(0.55);
   ctx.beginPath(); ctx.moveTo(0, LANE.grTop + 0.5); ctx.lineTo(w, LANE.grTop + 0.5); ctx.stroke();
+
+  // Reduction numerals go over the fills, on a paper backing like the level
+  // numerals: painted before them, a reduction above 6 dB covered them.
+  ctx.textAlign = 'right';
+  [6, 12, 18].forEach((g) => {
+    const y = Math.round(yGr(g)) + 0.5;
+    ctx.fillStyle = CANVAS_INK.paper(0.8);
+    ctx.fillRect(w - 20, y - 11, 18, 10);
+    ctx.fillStyle = CANVAS_INK.inkSoft;
+    ctx.fillText(String(g), w - 4, y - 3);
+  });
 }
 
 // ── Render loop ────────────────────────────────────────────────────────
@@ -1032,6 +1054,167 @@ function initSettingsPopover() {
   });
 }
 
+// ── Preset bar (O-Comp form; PresetManager 1.1.1) ──────────────────────
+// Prev / next / Load / Save are bound by PresetManager itself. Load and Save
+// open the host's file dialog (loadPresetFromFile / savePresetWithDialog);
+// the name shown afterwards is the one C++ reports, i.e. the file's stem
+// with "/", "\" and ":" already replaced, so the bar, the list and the
+// active row always agree. The page never compares a typed name.
+//
+// Nothing here reads a parameter: a preset load passes every relay through
+// its default first, and no hook in this block can act on that transient.
+function isPresetDropdownOpen() {
+  return !!presetDropdownEl && presetDropdownEl.classList.contains('open');
+}
+
+function setPresetDropdownOpen(open) {
+  if (!presetDropdownEl || !presetNameEl) return;
+  presetDropdownEl.classList.toggle('open', open);
+  presetNameEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (!open) disarmDelete();
+}
+
+// The list is rebuilt from getPresetList() on every refresh. Preset names
+// are file names and are written with textContent, never translated.
+function buildPresetList(list) {
+  if (!presetListEl) return;
+  presetListEl.textContent = '';
+
+  if (!list || list.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'preset-dropdown-item empty';
+    setLabel(empty, 'label.noPresets');
+    presetListEl.appendChild(empty);
+    return;
+  }
+
+  const header = document.createElement('div');
+  header.className = 'preset-dropdown-header';
+  setLabel(header, 'label.presets');
+  presetListEl.appendChild(header);
+
+  const current = presetManager ? presetManager.getCurrentPreset() : '';
+  list.forEach((name) => {
+    const item = document.createElement('div');
+    item.className = 'preset-dropdown-item';
+    item.setAttribute('role', 'option');
+    item.textContent = name;
+    item.dataset.preset = name;
+    if (name === current) item.classList.add('active');
+    item.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await presetManager.loadPreset(name);
+      setPresetDropdownOpen(false);
+    });
+    presetListEl.appendChild(item);
+  });
+}
+
+function markActivePreset(name) {
+  if (!presetListEl) return;
+  presetListEl.querySelectorAll('.preset-dropdown-item').forEach((item) => {
+    item.classList.toggle('active', item.dataset.preset === name);
+  });
+}
+
+// Two-click inline confirm (O-ReverseDelay form). PresetManager would fall
+// back to window.confirm(), a silent no-op or a throw in some WebView
+// backends. Two faces through setLabel, in two functions, never a ternary.
+function disarmDelete() {
+  const btn = document.getElementById('preset-delete');
+  clearTimeout(deleteArmTimer);
+  if (!btn || btn.dataset.armed !== '1') return;
+  btn.dataset.armed = '0';
+  setLabel(btn, 'label.delete');
+}
+
+function confirmDeleteInline() {
+  const btn = document.getElementById('preset-delete');
+  if (!btn) return false;
+  if (btn.dataset.armed === '1') { disarmDelete(); return true; }
+  btn.dataset.armed = '1';
+  setLabel(btn, 'ui.confirm');
+  clearTimeout(deleteArmTimer);
+  deleteArmTimer = setTimeout(disarmDelete, DELETE_ARM_MS);
+  return false;
+}
+
+// The delete row shows only while the current preset is a USER preset that
+// is in the list. "Default" (nothing loaded) and a factory preset have none.
+// Asked again whenever the current preset or the list may have changed; a
+// token drops an answer that arrives after a newer question.
+async function updateDeleteAvailability() {
+  const footer = document.getElementById('preset-footer');
+  if (!footer || !presetManager) return;
+  const token = ++deleteGateToken;
+  const name = presetManager.getCurrentPreset();
+  let deletable = presetManager.getPresetList().includes(name);
+  if (deletable) {
+    let factory = true;
+    try { factory = (await presetManager.isFactoryPreset(name)) === true; } catch (_) { factory = true; }
+    if (token !== deleteGateToken) return;
+    deletable = !factory;
+  }
+  if (!deletable) disarmDelete();
+  footer.hidden = !deletable;
+}
+
+// Hoisted, called from init(). The dynamic import and the try / catch keep a
+// preset-bar failure from taking the bound controls down with it.
+async function initPresetBar() {
+  try {
+    const { PresetManager } = await import('../modules/preset-manager.js');
+
+    presetNameEl     = document.getElementById('preset-name');
+    presetDropdownEl = document.getElementById('preset-dropdown');
+    presetListEl     = document.getElementById('preset-list');
+    if (!presetNameEl || !presetDropdownEl || !presetListEl) { console.error('preset bar markup missing'); return; }
+
+    presetManager = new PresetManager({
+      displayElement: presetNameEl,
+      prevButton:     document.getElementById('preset-prev'),
+      nextButton:     document.getElementById('preset-next'),
+      saveButton:     document.getElementById('preset-save'),
+      loadButton:     document.getElementById('preset-load'),
+      deleteButton:   document.getElementById('preset-delete'),
+      getNativeFunction: Juce.getNativeFunction,
+      onConfirmDelete: confirmDeleteInline,
+      onPresetChanged: (name) => { markActivePreset(name); updateDeleteAvailability(); },
+      onPresetListUpdated: (list) => { buildPresetList(list); updateDeleteAvailability(); },
+    });
+    await presetManager.initialize();
+
+    presetNameEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPresetDropdownOpen(!isPresetDropdownOpen());
+    });
+    presetNameEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        setPresetDropdownOpen(true);
+      }
+    });
+
+    // Any press outside the name and the list closes it. pointerdown in the
+    // capture phase, as for the settings popover: the knobs preventDefault
+    // their own pointerdown, which suppresses the compatibility mousedown.
+    document.addEventListener('pointerdown', (e) => {
+      if (!isPresetDropdownOpen()) return;
+      if (presetDropdownEl.contains(e.target) || presetNameEl.contains(e.target)) return;
+      setPresetDropdownOpen(false);
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isPresetDropdownOpen()) {
+        setPresetDropdownOpen(false);
+        presetNameEl.focus();
+      }
+    });
+  } catch (e) {
+    console.error('[preset-bar] init failed:', e);   // the bar fails alone
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // i18n runtime: the canon block, copied from O-Comp at HEAD (1.11.5), only
 // de-indented (check-i18n [6] compares it with scripts/i18n-canon.js).
@@ -1144,11 +1327,17 @@ function afterLanguageApplied() {
   KNOB_IDS.forEach(updateKnobVisual);
 }
 
-// ── Tooltips (canon renderer, O-ReverseDelay form) ─────────────────────
-// Reads data-tip-title / data-tip off the anchor; both are written only by
-// applyI18n() from TIP_BINDINGS.
+// ── Tooltips: the suite canon (scripts/ui-canon.js, O-ReverseDelay 1.20.0) ──
+// The five renderer functions and the two hover-help functions below are the
+// canon text, copied verbatim; only the localStorage key differs, as a string
+// literal ("oac.tipsEnabled"). scripts/check-ui-canon.js compares them with
+// comments and whitespace stripped: do not restyle them, and add nothing
+// inside them. Page behaviour of its own goes in initTipGuards() below.
+//
+// They read data-tip-title / data-tip off the anchor; both are written only
+// by applyI18n() from TIP_BINDINGS.
 function handleTooltipOver(e) {
-  const target = e.target.closest ? e.target.closest('[data-tip]') : null;
+  const target = e.target.closest ? e.target.closest("[data-tip]") : null;
   if (!target || target === tooltipTarget) return;
 
   tooltipTarget = target;
@@ -1159,55 +1348,67 @@ function handleTooltipOver(e) {
 }
 
 function handleTooltipOut(e) {
-  const target = e.target.closest ? e.target.closest('[data-tip]') : null;
+  const target = e.target.closest ? e.target.closest("[data-tip]") : null;
   if (!target) return;
+
   // Moving between children of the same control is not a real exit.
   if (e.relatedTarget && target.contains(e.relatedTarget)) return;
+
   hideTooltip();
 }
 
 function showTooltip(target) {
+  // The pointer may have moved on, or gone down, during the delay.
   if (!tooltipEl || tooltipSuppressed || target !== tooltipTarget) return;
-  // The switch is a SHOW gate: the renderer is delegated on document.
-  if (!tipsEnabled && !target.hasAttribute('data-tip-always')) return;
 
-  const title = target.getAttribute('data-tip-title');
-  const body  = target.getAttribute('data-tip');
+  // THE SWITCH, and it is a SHOW gate rather than a bind gate: this renderer
+  // is delegated on document, so there is nothing to unbind. data-tip-always
+  // survives it (the gear and the switch itself, see index.html).
+  if (!tipsEnabled && !target.hasAttribute("data-tip-always")) return;
 
-  // textContent throughout: the copy stays inert.
-  tooltipEl.textContent = '';
+  const title = target.getAttribute("data-tip-title");
+  const body  = target.getAttribute("data-tip");
+
+  // textContent, not innerHTML — the copy stays inert.
+  tooltipEl.textContent = "";
 
   if (title) {
-    const titleEl = document.createElement('div');
-    titleEl.className = 'tooltip-title';
+    const titleEl = document.createElement("div");
+    titleEl.className = "tooltip-title";
     titleEl.textContent = title;
     tooltipEl.appendChild(titleEl);
   }
 
-  const bodyEl = document.createElement('div');
-  bodyEl.className = 'tooltip-body';
+  const bodyEl = document.createElement("div");
+  bodyEl.className = "tooltip-body";
   bodyEl.textContent = body;
   tooltipEl.appendChild(bodyEl);
 
   const anchor = target.getBoundingClientRect();
 
-  // MEASURE-THEN-PIN: a fixed box with left set and width auto shrinks to
-  // the space on its right. Release the width, measure from the left edge,
-  // pin it, then place.
-  tooltipEl.style.width = '';
-  tooltipEl.style.left  = '0px';
-  tooltipEl.style.top   = '0px';
+  // MEASURE-THEN-PIN. A fixed-position box with `left` set and `width:auto`
+  // shrinks to fit whatever space remains to its right, so measuring at the
+  // PREVIOUS offset under-reports the width, and applying a near-edge `left`
+  // afterwards re-wraps a 230 px tip into a ~70 px ribbon. Release the width,
+  // measure from the left edge, pin the result in px, and only then place.
+  // Here the exposed anchors are the Out meter and the gear, at the right edge.
+  tooltipEl.style.width = "";
+  tooltipEl.style.left  = "0px";
+  tooltipEl.style.top   = "0px";
 
   const width = tooltipEl.getBoundingClientRect().width;
   tooltipEl.style.width = `${width}px`;
+
+  // Height is only stable once the width is definite.
   const height = tooltipEl.getBoundingClientRect().height;
 
   // Prefer above; flip below only when there is no room at the top.
   let top = anchor.top - height - TOOLTIP_MARGIN;
-  let placement = 'above';
+  let placement = "above";
+
   if (top < TOOLTIP_MARGIN) {
     top = anchor.bottom + TOOLTIP_MARGIN;
-    placement = 'below';
+    placement = "below";
   }
 
   const anchorCentreX = anchor.left + anchor.width / 2;
@@ -1218,61 +1419,84 @@ function showTooltip(target) {
   tooltipEl.style.top  = `${top}px`;
   tooltipEl.dataset.placement = placement;
 
+  // The tip is clamped to the viewport, but the arrow still points at the
+  // control — held clear of the rounded corners.
   const arrowX = Math.max(10, Math.min(width - 10, anchorCentreX - left));
-  tooltipEl.style.setProperty('--arrow-x', `${arrowX}px`);
+  tooltipEl.style.setProperty("--arrow-x", `${arrowX}px`);
 
-  tooltipEl.classList.add('visible');
-  tooltipEl.setAttribute('aria-hidden', 'false');
+  tooltipEl.classList.add("visible");
+  tooltipEl.setAttribute("aria-hidden", "false");
 }
 
 function hideTooltip() {
   clearTimeout(tooltipTimer);
   tooltipTarget = null;
+
   if (!tooltipEl) return;
-  tooltipEl.classList.remove('visible');
-  tooltipEl.setAttribute('aria-hidden', 'true');
+  tooltipEl.classList.remove("visible");
+  tooltipEl.setAttribute("aria-hidden", "true");
 }
 
-// The hover-help switch. Default ON; stored in localStorage.
+function initTooltips() {
+  tooltipEl = document.getElementById("tooltip");
+  if (!tooltipEl) { console.warn("Tooltip element not found — tooltips disabled"); return; }
+
+  document.addEventListener("mouseover", handleTooltipOver);
+  document.addEventListener("mouseout", handleTooltipOut);
+
+  // Any press begins a click or a drag: get the tip out of the way and keep it
+  // away until release, so it cannot hang over a knob mid-drag. Capture phase,
+  // because the knobs call preventDefault in their own pointerdown handlers.
+  document.addEventListener("pointerdown", () => {
+    tooltipSuppressed = true;
+    hideTooltip();
+  }, true);
+
+  document.addEventListener("pointerup", () => { tooltipSuppressed = false; }, true);
+}
+
 function applyTipsEnabled(on) {
   tipsEnabled = !!on;
   if (!tipsEnabled) hideTooltip();
-  const btn = document.getElementById('tips-toggle');
+  const btn = document.getElementById("tips-toggle");
   if (!btn) return;
-  btn.setAttribute('aria-pressed', tipsEnabled ? 'true' : 'false');
-  if (tipsEnabled) setLabel(btn, 'ui.on');
-  else             setLabel(btn, 'ui.off');
+  btn.setAttribute("aria-pressed", tipsEnabled ? "true" : "false");
+  // TWO CALLS IN TWO BRANCHES, never one call with a ternary (check-i18n
+  // assertion [13]): an inflection decided in JS is a string no translator
+  // can see.
+  if (tipsEnabled) setLabel(btn, "ui.on");
+  else             setLabel(btn, "ui.off");
 }
 
 function initTipsToggle() {
-  const btn = document.getElementById('tips-toggle');
-  if (!btn) { console.error('Missing tips-toggle element'); return; }
+  const btn = document.getElementById("tips-toggle");
+  if (!btn) { console.error("Missing tips-toggle element"); return; }
   let stored = null;
-  try { stored = localStorage.getItem(TIPS_STORAGE_KEY); } catch (e) { stored = null; }
-  // Anything that is not the literal string "false" resolves to ON.
-  applyTipsEnabled(stored !== 'false');
-  btn.addEventListener('click', () => {
+  try { stored = localStorage.getItem("oac.tipsEnabled"); } catch (e) { stored = null; }
+  // Anything that is not the literal string "false" — including a first run with
+  // nothing stored, and a private-mode throw — resolves to ON.
+  applyTipsEnabled(stored !== "false");
+  btn.addEventListener("click", () => {
     applyTipsEnabled(!tipsEnabled);
-    try { localStorage.setItem(TIPS_STORAGE_KEY, String(tipsEnabled)); }
+    try { localStorage.setItem("oac.tipsEnabled", String(tipsEnabled)); }
     catch (e) { /* private mode: the switch still works, it just forgets */ }
   });
 }
 
-function initTooltips() {
-  tooltipEl = document.getElementById('tooltip');
-  if (!tooltipEl) { console.warn('Tooltip element not found: tooltips disabled'); return; }
+// Page-side guard, outside the canon functions: no tip opens while a value
+// field is open. The field sits inside a tip anchor (its control group), and
+// a tip over it would cover the text being typed. A capture-phase mouseover
+// that stops the event keeps it from the canon handler; it is a function of
+// the DOM only (an input.knob-value-input exists or it does not), so there is
+// no flag to fall out of step. openEntry() hides a tip already on its way.
+function valueEntryOpen() {
+  return document.querySelector('.knob-value-input') !== null;
+}
 
-  document.addEventListener('mouseover', handleTooltipOver);
-  document.addEventListener('mouseout', handleTooltipOut);
-
-  // Any press begins a click or a drag: the tip goes and stays away until
-  // release. Capture phase, because the knobs preventDefault their own.
-  document.addEventListener('pointerdown', () => {
-    tooltipSuppressed = true;
-    hideTooltip();
+function initTipGuards() {
+  document.addEventListener('mouseover', (e) => {
+    if (valueEntryOpen()) e.stopPropagation();
   }, true);
-  document.addEventListener('pointerup', () => { tooltipSuppressed = false; }, true);
-  document.addEventListener('pointercancel', () => { tooltipSuppressed = false; }, true);
 }
 
 // ── Entry point ────────────────────────────────────────────────────────
@@ -1330,8 +1554,11 @@ function init() {
 
   loadParameterDefaults();       // async; nothing else waits on it
 
+  try { initTipGuards(); }  catch (e) { console.error('tip guard init failed:', e); }   // before the renderer: capture phase, and first
   try { initTooltips(); }   catch (e) { console.error('tooltip init failed:', e); }
   try { initTipsToggle(); } catch (e) { console.error('tips toggle init failed:', e); }
+
+  initPresetBar();               // async; fails alone
 
   initBackendEvents();
   paintCeilingMarker();

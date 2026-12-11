@@ -141,7 +141,9 @@
       border-left: 1px solid rgba(var(--walnut-rgb), 0.55);
       font-size: 12px;
       font-style: italic;
-      color: var(--ink-soft);
+      /* --ink, not --ink-soft: sampled over the paper JPG's darkest patch
+         under the line, --ink-soft read 4.38:1 (tests/ui_contrast_probe.js). */
+      color: var(--ink);
       white-space: nowrap;
       overflow: hidden;
     }
@@ -210,6 +212,7 @@
       text-overflow: ellipsis;
     }
     .preset-name:hover { background: var(--cream); }
+    .preset-name:focus-visible { outline: 2px solid var(--sage); outline-offset: 1px; }
 
     .preset-dropdown {
       display: none;
@@ -218,8 +221,6 @@
       left: 50%;
       transform: translateX(-50%);
       min-width: 132px;
-      max-height: 200px;
-      overflow-y: auto;
       background: var(--paper);
       border: 1px solid var(--walnut);
       border-radius: 3px;
@@ -228,6 +229,8 @@
       margin-top: 4px;
     }
     .preset-dropdown.open { display: block; }
+    /* The LIST scrolls, not the panel: the delete row under it stays in view. */
+    .preset-dropdown-list { max-height: 200px; overflow-y: auto; }
     .preset-dropdown-header {
       padding: 3px 8px;
       font-size: 9px;
@@ -246,6 +249,36 @@
     }
     .preset-dropdown-item:hover { background: rgba(var(--moss-rgb), 0.3); }
     .preset-dropdown-item.active { background: rgba(var(--moss-rgb), 0.5); font-weight: bold; }
+    .preset-dropdown-item.empty { font-style: italic; color: var(--text-muted); cursor: default; }
+    .preset-dropdown-item.empty:hover { background: none; }
+
+    /* Delete row: shown only while the current preset is a user preset.
+       Two clicks (Delete, then Confirm?); both faces sit in one full-width
+       button, so arming it moves nothing. */
+    .preset-dropdown-footer {
+      padding: 4px 6px;
+      border-top: 1px solid rgba(var(--walnut-rgb), 0.3);
+    }
+    .preset-dropdown-footer[hidden] { display: none; }
+    .preset-delete-btn {
+      display: block;
+      width: 100%;
+      height: 16px;
+      padding: 0;
+      background: var(--btn-idle);
+      border: 1px solid var(--walnut);
+      border-radius: 2px;
+      font-family: var(--font-serif);
+      font-size: 9px;
+      line-height: 14px;
+      color: var(--ink);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.1s;
+    }
+    .preset-delete-btn:hover { background: var(--btn-hover); }
+    .preset-delete-btn[data-armed="1"] { background: var(--madder); border-color: var(--madder); color: var(--paper); }
+    .preset-delete-btn:focus-visible { outline: 2px solid var(--sage); outline-offset: 1px; }
 
     .preset-action-btn {
       width: 34px;
@@ -660,7 +693,9 @@
       background: var(--walnut);
       transition: opacity 0.2s ease;
     }
-    .ruler .tick span { position: absolute; top: -5px; }
+    /* The paper halo keeps the numerals at AA over the JPG's dark blotches
+       (4.13:1 without it at -48 on the Out ruler; tests/ui_contrast_probe.js). */
+    .ruler .tick span { position: absolute; top: -5px; text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper); }
     .ruler.side-right .tick::before { left: 0; }
     .ruler.side-right .tick span { left: 6px; }
     .ruler.side-left .tick::before { right: 0; }
@@ -687,6 +722,14 @@
       border-width: 4px 6px 4px 0;
       border-color: transparent var(--madder) transparent transparent;
     }
+
+    /* Hover-help zones over the four meters. A meter is several positioned
+       siblings (caption, column, ruler, readout), so one transparent box over
+       them is the tip anchor. The two level meters are as tall as the frame:
+       each has an upper and a lower zone, because the tip renderer places a
+       tip above or below its anchor and an anchor that tall leaves room for
+       neither. Nothing under a zone takes pointer input. */
+    .tip-zone { position: absolute; z-index: 3; background: transparent; }
 
     /* ── Limiter off: graphics dimmed, text ink kept, controls editable ─── */
     .section.dimmed {
@@ -763,7 +806,7 @@
     .viz-legend i { display: block; width: 12px; }
     .viz-legend .sw-env  { height: 0; border-top: 2px solid #4E6839; }
     .viz-legend .sw-comp { height: 7px; background: rgba(185, 122, 43, 0.6); border-top: 1px solid #A56A1C; }
-    .viz-legend .sw-lim  { height: 7px; background: rgba(140, 59, 46, 0.85); border-top: 1px solid #8C3B2E; }
+    .viz-legend .sw-lim  { height: 7px; background: rgba(140, 59, 46, 0.95); border-top: 1px solid #8C3B2E; }
 
     /* ── Tooltip (canon renderer, O-ReverseDelay form) ──────────────────── */
     /* position: fixed anchors the tip to the viewport; it lives outside the
@@ -825,6 +868,7 @@
       .led-segment,
       .ruler .tick::before,
       .ceiling-marker,
+      .preset-delete-btn,
       .tooltip { transition: none; }
     }
   </style>
@@ -842,19 +886,28 @@
         <div class="status-line" id="status-line" data-i18n="status.plain" data-i18n-vars='{"n":3,"q":16}'>Order 3 · 16 ch</div>
       </div>
 
-      <!-- Preset bar: markup only here; wired to PresetManager 1.1.1 in Stage 3 T17. -->
+      <!-- Preset bar (O-Comp form), driven by PresetManager 1.1.1
+           (/modules/preset-manager.js) from initPresetBar() in js/app.js.
+           The list is built by script into #preset-list. The delete row is
+           static markup, because PresetManager binds #preset-delete once. -->
       <div class="preset-bar">
         <button type="button" class="preset-nav-btn" id="preset-prev" data-i18n-aria="aria.prevPreset" aria-label="Previous preset">&lt;</button>
         <div class="preset-name-container">
-          <span class="preset-name" id="preset-name" data-i18n-aria="aria.browsePresets" aria-label="Click to browse presets">Default</span>
+          <span class="preset-name" id="preset-name" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false"
+                data-i18n-aria="aria.browsePresets" aria-label="Click to browse presets">Default</span>
           <div class="preset-dropdown" id="preset-dropdown">
-            <div class="preset-dropdown-header" data-i18n="label.factory">Factory</div>
-            <div class="preset-dropdown-item active">Default</div>
+            <div class="preset-dropdown-list" id="preset-list" role="listbox"></div>
+            <div class="preset-dropdown-footer" id="preset-footer" hidden>
+              <button type="button" class="preset-delete-btn" id="preset-delete" data-armed="0"
+                      data-i18n="label.delete" data-i18n-aria="aria.deletePreset" aria-label="Delete the current user preset">Delete</button>
+            </div>
           </div>
         </div>
         <button type="button" class="preset-nav-btn" id="preset-next" data-i18n-aria="aria.nextPreset" aria-label="Next preset">&gt;</button>
-        <button type="button" class="preset-action-btn" id="preset-load" data-i18n="label.load">Load</button>
-        <button type="button" class="preset-action-btn" id="preset-save" data-i18n="label.save">Save</button>
+        <button type="button" class="preset-action-btn" id="preset-load" data-i18n="label.load"
+                data-i18n-aria="aria.loadPreset" aria-label="Load preset">Load</button>
+        <button type="button" class="preset-action-btn" id="preset-save" data-i18n="label.save"
+                data-i18n-aria="aria.savePreset" aria-label="Save preset">Save</button>
       </div>
 
       <button type="button" class="toggle-button header-toggle lit" id="bypass-toggle" data-param="bypass"
@@ -893,6 +946,8 @@
       <div class="led-meter" id="meter-in" data-segments="33" style="left: 16px; top: 64px; width: 18px; height: 466px;"></div>
       <div class="ruler side-right" id="ruler-in" style="left: 36px; top: 64px; width: 22px; height: 466px;"></div>
       <div class="meter-readout" id="readout-in" style="left: 16px; top: 533px; width: 42px;">0.0</div>
+      <div class="tip-zone" id="tipzone-in-upper" style="left: 16px; top: 50px; width: 42px; height: 247px;"></div>
+      <div class="tip-zone" id="tipzone-in-lower" style="left: 16px; top: 297px; width: 42px; height: 247px;"></div>
 
       <!-- ═════════ Compressor ═════════ -->
       <div class="section" id="sec-comp" style="left: 66px; width: 332px;">
@@ -1010,6 +1065,7 @@
         <div class="led-meter top-down" id="meter-comp-gr" data-segments="24" style="left: 304px; top: 38px; width: 16px; height: 172px;"></div>
         <div class="ruler side-left" id="ruler-comp-gr" style="left: 280px; top: 38px; width: 22px; height: 172px;"></div>
         <div class="meter-readout" id="readout-comp-gr" style="right: 12px; top: 213px; width: 48px; text-align: right;">0.0 dB</div>
+        <div class="tip-zone" id="tipzone-comp-gr" style="right: 12px; top: 24px; width: 48px; height: 200px;"></div>
       </div>
 
       <!-- ═════════ Detector / Sidechain ═════════ -->
@@ -1151,6 +1207,7 @@
         <div class="led-meter top-down" id="meter-lim-gr" data-segments="24" style="left: 176px; top: 38px; width: 16px; height: 172px;"></div>
         <div class="ruler side-left" id="ruler-lim-gr" style="left: 152px; top: 38px; width: 22px; height: 172px;"></div>
         <div class="meter-readout" id="readout-lim-gr" style="right: 12px; top: 213px; width: 48px; text-align: right;">0.0 dB</div>
+        <div class="tip-zone" id="tipzone-lim-gr" style="right: 12px; top: 24px; width: 48px; height: 200px;"></div>
       </div>
 
       <!-- ═════════ Level out (right edge) ═════════ -->
@@ -1159,6 +1216,8 @@
       <div class="led-meter" id="meter-out" data-segments="33" style="left: 866px; top: 64px; width: 18px; height: 466px;"></div>
       <div class="ceiling-marker" id="ceiling-marker" style="top: 98px;"></div>
       <div class="meter-readout" id="readout-out" style="left: 842px; top: 533px; width: 42px; text-align: right;">0.0</div>
+      <div class="tip-zone" id="tipzone-out-upper" style="left: 842px; top: 50px; width: 48px; height: 247px;"></div>
+      <div class="tip-zone" id="tipzone-out-lower" style="left: 842px; top: 297px; width: 48px; height: 247px;"></div>
 
       <!-- ═════════ Centre band: transfer curve + history ═════════ -->
       <!-- Two layered canvases: the static curve, and the live dot over it. -->

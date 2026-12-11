@@ -692,6 +692,8 @@ modules:
     tags: [ui, font, typography, webview, ofl]
     reuse_score: 8
     used_by:
+      - plugin: O-AmbiComp
+        version: 0.7.0
       - plugin: O-AnalogSaturation
         version: 1.8.3
       - plugin: O-Bass
@@ -850,6 +852,8 @@ modules:
         version: 1.5.9
       - plugin: O-AnalogSaturation
         version: 2.0.4
+      - plugin: O-AmbiComp
+        version: 0.7.0
 
 # ============================================================================
 # HOW TO USE THIS REGISTRY

@@ -26,5 +26,13 @@
   {
     "name": "header: not ambisonic (status.notAmbisonic; order -1, 5 channels: the plugin only delays)",
     "eval": "(() => { const s = window.__stubStates; s.combos.get('detector_source').setChoiceIndex(0); s.combos.get('detector_order').setChoiceIndex(0); window.__stubEmit('ambiStatus', { order: -1, channels: 5, latency: 248, sampleRate: 48000 }); })()"
+  },
+  {
+    "name": "settings popover open (language select and the hover-help switch; the preset dropdown closed). Opened through the gear's own click handler, only if it is not open already",
+    "eval": "(() => { const dd = document.getElementById('preset-dropdown'); if (dd.classList.contains('open')) document.getElementById('preset-name').click(); if (document.getElementById('settings-popover').hidden) document.getElementById('gear-btn').click(); })()"
+  },
+  {
+    "name": "preset dropdown open (heading, the stub's three user presets, the delete row; the settings popover closed). The stub's current preset is put on a listed name first, so the delete row is shown",
+    "eval": "(async () => { if (!document.getElementById('settings-popover').hidden) document.getElementById('gear-btn').click(); const dd = document.getElementById('preset-dropdown'); if (dd.querySelector('.preset-dropdown-item.active') === null) { document.getElementById('preset-next').click(); await new Promise((r) => setTimeout(r, 150)); } if (!dd.classList.contains('open')) document.getElementById('preset-name').click(); })()"
   }
 ]

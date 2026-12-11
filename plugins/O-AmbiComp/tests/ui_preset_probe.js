@@ -1,0 +1,562 @@
+#!/usr/bin/env node
+/*
+   This file is part of O-AmbiComp, an Ouaricon Audio plugin.
+   Copyright (C) 2026  Ouaricon Audio
+
+   SPDX-License-Identifier: AGPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU Affero General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU Affero General Public License for more details.
+
+   You should have received a copy of the GNU Affero General Public License
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+/*
+  ==============================================================================
+
+    O-AmbiComp - preset bar probe (Stage 3 T17)
+
+    The generic UI stub answers the ten preset functions from a fixed list of
+    three names that never changes, so it cannot show that save, load, delete
+    and prev / next work. This probe serves the REAL page and puts a preset
+    MODEL in front of the stub: js/juce/index.js becomes a thin wrapper that
+    re-exports the generic stub and answers the ten preset names itself.
+
+    The model follows modules/persistence/preset-manager/cpp/
+    OuariconPresetManager.h as read on 2026-12-10, with NO factory presets
+    (this plugin has none before Stage 4):
+      - names are sanitised as sanitizePresetName() does: "/", "\" and ":"
+        become "_";
+      - getPresetList() is the user presets, sorted case-insensitively;
+      - getNextPreset() / getPreviousPreset(): the current name's neighbour,
+        wrapping; with an empty list, the current name (which then fails to
+        load: nothing happens);
+      - deletePreset() of the current preset sets the current name "Default";
+      - loadPreset() applies the stored values after passing EVERY relay
+        through its default first, which is what a preset load does to the
+        page (the transient no page hook may act on);
+      - the two dialog functions take the "chosen file" from a queue the
+        probe fills; an empty queue is a cancelled dialog.
+    It is a model of the C++ side, not the C++ side: what it proves is the
+    PAGE (bar, dropdown, delete row, the controls following a load). The
+    C++ natives are covered by the static rows at the top and by pluginval.
+
+    Rows:
+      STATIC   PluginEditor.cpp saves through savePreset (name) (the form
+               with the factory guard), never savePresetToFile(); the ten
+               preset names are registered.
+      EMPTY    no presets: the bar reads Default, the list reads "No presets"
+               in three languages, no delete row, prev / next move nothing.
+      SAVE     Save writes the dialog's name; a name with "/" and ":" is shown
+               sanitised in the bar and in the list, as one active row.
+      NAV      next / prev walk the sorted list and wrap; every control
+               follows (dial angle, readout, toggle face, select index).
+      LOAD     a click on a row loads it and closes the list; Load (file
+               dialog) shows the file's name; cancelled dialogs change nothing.
+      QUIET    during every load the page writes NO state and calls no native
+               function besides the preset ones (no hook acts on a transient).
+      DELETE   two clicks; the armed face times out; it fits its button in
+               three languages; a language switch while armed keeps the armed
+               face; closing the list disarms; after the delete the bar reads
+               Default and the controls have not moved.
+      LIST     opens on click and on Enter, closes on Escape, on a press on a
+               dial (capture-phase pointerdown) and when the settings popover
+               opens; the popover closes when the list opens.
+
+    usage: node tests/ui_preset_probe.js [--root <repo root>]
+    Exit: 0 = every row passed; 1 = a row failed; 77 = Playwright could not be
+    resolved and NOTHING was verified (not a pass).
+
+  ==============================================================================
+*/
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const REAL_REPO = path.resolve(__dirname, '..', '..', '..');
+const argv = process.argv.slice(2);
+const rootArg = argv.indexOf('--root');
+const repoRoot = rootArg >= 0 ? path.resolve(argv[rootArg + 1]) : REAL_REPO;
+const S = require(path.join(REAL_REPO, 'scripts', 'serve-ui.js'));
+
+const PLUGIN = 'O-AmbiComp';
+const pluginRoot = path.join(repoRoot, 'plugins', PLUGIN);
+const read = (rel) => fs.readFileSync(path.join(pluginRoot, rel), 'utf8');
+
+const PRESET_NATIVES = ['savePreset', 'savePresetWithDialog', 'loadPreset', 'loadPresetFromFile', 'getPresetList',
+                        'getCurrentPreset', 'selectNextPreset', 'selectPreviousPreset', 'deletePreset', 'isFactoryPreset'];
+
+let failed = 0, passed = 0;
+function check(ok, desc, detail) {
+    if (ok) { passed++; console.log(`  ok    ${desc}`); }
+    else    { failed++; console.log(`  FAIL  ${desc}${detail ? ' — ' + detail : ''}`); }
+}
+
+// The wrapper served as js/juce/index.js. Runs in the page.
+const MODEL_SRC = String.raw`
+export * from './index-generic.js';
+import * as G from './index-generic.js';
+
+const sanitize = (n) => String(n).replace(/[\/\\:]/g, '_');
+const stem = (file) => String(file).replace(/\.json$/i, '');
+const M = {
+  user: new Map(),          // sanitised name -> snapshot
+  files: new Map(),         // a file outside the preset folder: name -> snapshot
+  current: 'Default',
+  lastListIndex: -1,
+  dialog: { save: [], load: [] },
+  calls: [],                // every native call made by the page: { name, args }
+  loads: 0,
+};
+window.__presetModel = M;
+
+const proto = (st) => Object.getPrototypeOf(st);
+const hostSetScaled = (st, v) => {
+  const p = st.properties;
+  const t = Math.min(1, Math.max(0, (v - p.start) / (p.end - p.start)));
+  proto(st).setNormalisedValue.call(st, Math.pow(t, p.skew));
+};
+function snapshot() {
+  const s = window.__stubStates, out = { sliders: {}, toggles: {}, combos: {} };
+  for (const [id, st] of s.sliders) out.sliders[id] = st.getScaledValue();
+  for (const [id, st] of s.toggles) out.toggles[id] = st.getValue();
+  for (const [id, st] of s.combos)  out.combos[id]  = st.getChoiceIndex();
+  return out;
+}
+// What a preset load does to the relays: every one through its DEFAULT, then
+// the stored value. Host-side writes go through the prototype, so the probe's
+// own-property wrappers (page writes) do not count them.
+function apply(snap) {
+  const s = window.__stubStates, ov = window.__stubOverrides;
+  for (const [id, st] of s.sliders) hostSetScaled(st, ov.sliders[id].def);
+  for (const [id, st] of s.toggles) proto(st).setValue.call(st, !!ov.toggles[id]);
+  for (const [id, st] of s.combos)  proto(st).setChoiceIndex.call(st, ov.combos[id].def);
+  for (const [id, st] of s.sliders) hostSetScaled(st, snap.sliders[id]);
+  for (const [id, st] of s.toggles) proto(st).setValue.call(st, snap.toggles[id]);
+  for (const [id, st] of s.combos)  proto(st).setChoiceIndex.call(st, snap.combos[id]);
+  M.loads++;
+}
+const list = () => [...M.user.keys()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+function neighbour(step) {
+  const l = list();
+  if (l.length === 0) return M.current;
+  const i = l.indexOf(M.current);
+  if (i >= 0) M.lastListIndex = i;
+  else if (M.lastListIndex < 0) return l[0];
+  const base = Math.min(l.length - 1, Math.max(0, M.lastListIndex));
+  return l[(base + step + l.length) % l.length];
+}
+function save(name) {
+  if (!name) return false;
+  const safe = sanitize(name);
+  M.user.set(safe, snapshot());
+  M.current = safe;
+  return true;
+}
+function load(name) {
+  if (!name) return false;
+  const safe = sanitize(name);
+  if (!M.user.has(safe)) return false;
+  apply(M.user.get(safe));
+  M.current = safe;
+  return true;
+}
+const FNS = {
+  savePreset: (name) => save(name),
+  savePresetWithDialog: () => {
+    const chosen = M.dialog.save.shift();
+    if (chosen === undefined) return { success: false, name: '' };          // cancelled
+    const ok = save(stem(chosen));
+    return { success: ok, name: M.current };
+  },
+  loadPreset: (name) => load(name),
+  loadPresetFromFile: () => {
+    const chosen = M.dialog.load.shift();
+    if (chosen === undefined) return { success: false, name: '' };          // cancelled
+    const name = stem(chosen);
+    const snap = M.files.get(name) || M.user.get(name);
+    if (!snap) return { success: false, name: '' };
+    apply(snap);
+    M.current = name;
+    return { success: true, name };
+  },
+  getPresetList: () => list(),
+  getCurrentPreset: () => M.current,
+  selectNextPreset: () => neighbour(1),
+  selectPreviousPreset: () => neighbour(-1),
+  deletePreset: (name) => {
+    const safe = sanitize(name || '');
+    if (!M.user.has(safe)) return false;
+    M.user.delete(safe);
+    if (M.current === safe) M.current = 'Default';
+    return true;
+  },
+  isFactoryPreset: () => false,        // no factory presets before Stage 4
+};
+
+export function getNativeFunction(name) {
+  if (Object.prototype.hasOwnProperty.call(FNS, name))
+    return (...args) => { M.calls.push({ name, args }); return Promise.resolve(FNS[name](...args)); };
+  const inner = G.getNativeFunction(name);
+  return (...args) => { M.calls.push({ name, args }); return inner(...args); };
+}
+`;
+
+async function main() {
+    console.log(`ui_preset_probe: ${PLUGIN} (${repoRoot === REAL_REPO ? 'repository tree' : repoRoot})`);
+
+    // ── STATIC: the C++ side of the bar ────────────────────────────────────
+    console.log('-- PluginEditor.cpp: the ten preset functions, and the save form');
+    const editor = read('Source/PluginEditor.cpp').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    const registered = new Set([...editor.matchAll(/withNativeFunction\s*\(\s*"(\w+)"/g)].map((m) => m[1]));
+    const missing = PRESET_NATIVES.filter((n) => !registered.has(n));
+    check(missing.length === 0, 'the ten preset native functions are registered', missing.join(', '));
+    check(!/savePresetToFile\s*\(/.test(editor), 'the editor never calls savePresetToFile() (it has no factory guard)');
+    const dlg = editor.slice(editor.indexOf('"savePresetWithDialog"'), editor.indexOf('"loadPreset"'));
+    check(/\.savePreset\s*\(\s*name\s*\)/.test(dlg) && /getFileNameWithoutExtension\s*\(\)/.test(dlg) && /getCurrentPresetName\s*\(\)/.test(dlg),
+          'savePresetWithDialog saves through savePreset (name) on the file stem and answers with getCurrentPresetName() (the sanitised name)');
+    const app = read('Source/ui/public/js/app.js');
+    check(/import\(\s*['"]\.\.\/modules\/preset-manager\.js['"]\s*\)/.test(app), 'the page loads PresetManager from /modules/preset-manager.js');
+    const moduleYaml = fs.readFileSync(path.join(REAL_REPO, 'modules', 'persistence', 'preset-manager', 'module.yaml'), 'utf8');
+    const ver = (moduleYaml.match(/^version:\s*["']?([\d.]+)/m) || [])[1];
+    console.log(`  note  preset-manager module version at this checkout: ${ver || 'unreadable'}`);
+
+    const pw = S.resolvePlaywright();
+    if (!pw) {
+        console.log('  SKIP: playwright not resolvable (npx playwright install chromium). NOTHING below was verified.');
+        process.exit(77);
+    }
+
+    const built = S.buildRoot(PLUGIN, { repoRoot });
+    const juceDir = path.join(built.root, 'js', 'juce');
+    fs.renameSync(path.join(juceDir, 'index.js'), path.join(juceDir, 'index-generic.js'));
+    fs.writeFileSync(path.join(juceDir, 'index.js'), MODEL_SRC);
+
+    const srv = await S.serve(built.root);
+    const browser = await pw.chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 560 } });
+        const pageErrors = [];
+        page.on('pageerror', (e) => pageErrors.push(String(e && e.message ? e.message : e)));
+        page.on('console', (m) => { if (m.type() === 'error') pageErrors.push('console: ' + m.text()); });
+        await page.goto(`http://127.0.0.1:${srv.port}/index.html`, { waitUntil: 'load', timeout: 20000 });
+        await page.waitForTimeout(700);
+
+        // Page writes: own-property wrappers on every state. The model writes
+        // through the prototype and is not counted.
+        await page.evaluate(() => {
+            const W = window.__pageWrites = [];
+            const s = window.__stubStates;
+            const wrap = (st, id, fn) => { const p = Object.getPrototypeOf(st)[fn]; st[fn] = function (...a) { W.push(id + '.' + fn); return p.apply(this, a); }; };
+            for (const [id, st] of s.sliders) ['setNormalisedValue', 'sliderDragStarted', 'sliderDragEnded'].forEach((fn) => wrap(st, id, fn));
+            for (const [id, st] of s.toggles) wrap(st, id, 'setValue');
+            for (const [id, st] of s.combos)  wrap(st, id, 'setChoiceIndex');
+        });
+
+        const bar = () => page.evaluate(() => {
+            const dd = document.getElementById('preset-dropdown');
+            const footer = document.getElementById('preset-footer');
+            const del = document.getElementById('preset-delete');
+            return {
+                name: document.getElementById('preset-name').textContent,
+                open: dd.classList.contains('open'),
+                expanded: document.getElementById('preset-name').getAttribute('aria-expanded'),
+                items: [...dd.querySelectorAll('.preset-dropdown-item')].map((i) => ({ text: i.textContent, active: i.classList.contains('active'), key: i.dataset.i18n || null, preset: i.dataset.preset || null })),
+                header: (dd.querySelector('.preset-dropdown-header') || {}).textContent || null,
+                footerShown: !footer.hidden && dd.classList.contains('open') && footer.getBoundingClientRect().height > 0,
+                footerHidden: footer.hidden,
+                delText: del.textContent, delArmed: del.dataset.armed, delKey: del.dataset.i18n,
+                model: { current: window.__presetModel.current, list: [...window.__presetModel.user.keys()], loads: window.__presetModel.loads },
+            };
+        });
+        const controls = () => page.evaluate(() => {
+            const s = window.__stubStates, out = {};
+            for (const [id, st] of s.sliders) {
+                const num = document.getElementById(id + '-num'), off = document.getElementById(id + '-off');
+                out[id] = {
+                    scaled: st.getScaledValue(),
+                    rot: parseFloat(document.querySelector('#' + id + '-knob .knob-visual').style.getPropertyValue('--fd-rot')),
+                    wantRot: -135 + 270 * st.getNormalisedValue(),
+                    text: num ? (off.hidden ? num.textContent : off.textContent) : document.getElementById(id + '-value').textContent,
+                };
+            }
+            for (const [id, st] of s.toggles) {
+                const el = document.getElementById(id + '-toggle');
+                out[id] = { value: st.getValue(), pressed: el.getAttribute('aria-pressed'), active: el.classList.contains('active') };
+            }
+            for (const [id, st] of s.combos) out[id] = { index: st.getChoiceIndex(), shown: document.getElementById(id + '-select').selectedIndex };
+            out.__limDimmed = document.getElementById('sec-lim').classList.contains('dimmed');
+            return out;
+        });
+        const setStates = (v) => page.evaluate((v) => {
+            const s = window.__stubStates;
+            const P = (st) => Object.getPrototypeOf(st);
+            for (const [id, x] of Object.entries(v.sliders || {})) {
+                const st = s.sliders.get(id), p = st.properties;
+                P(st).setNormalisedValue.call(st, Math.pow((x - p.start) / (p.end - p.start), p.skew));
+            }
+            for (const [id, x] of Object.entries(v.toggles || {})) { const st = s.toggles.get(id); P(st).setValue.call(st, x); }
+            for (const [id, x] of Object.entries(v.combos || {}))  { const st = s.combos.get(id);  P(st).setChoiceIndex.call(st, x); }
+        }, v);
+        const queue = (kind, name) => page.evaluate(([kind, name]) => window.__presetModel.dialog[kind].push(name), [kind, name]);
+        const settle = () => page.waitForTimeout(250);
+        const resetWatch = () => page.evaluate(() => { window.__pageWrites.length = 0; window.__presetModel.calls.length = 0; });
+        const watch = () => page.evaluate((allowed) => ({
+            writes: window.__pageWrites.slice(),
+            natives: window.__presetModel.calls.map((c) => c.name).filter((n) => !allowed.includes(n)),
+            calls: window.__presetModel.calls.map((c) => c.name),
+        }), PRESET_NATIVES);
+        const follows = (c, want) => {
+            const bad = [];
+            for (const [id, x] of Object.entries(want.sliders || {})) {
+                if (Math.abs(c[id].scaled - x) > 1e-3) bad.push(`${id} state ${c[id].scaled}, want ${x}`);
+                if (Math.abs(c[id].rot - c[id].wantRot) > 0.01) bad.push(`${id} dial ${c[id].rot} deg, state says ${c[id].wantRot}`);
+            }
+            for (const [id, x] of Object.entries(want.text || {})) if (c[id].text !== x) bad.push(`${id} readout "${c[id].text}", want "${x}"`);
+            for (const [id, x] of Object.entries(want.toggles || {}))
+                if (c[id].value !== x || c[id].pressed !== String(x) || c[id].active !== x) bad.push(`${id} ${JSON.stringify(c[id])}, want ${x}`);
+            for (const [id, x] of Object.entries(want.combos || {})) if (c[id].index !== x || c[id].shown !== x) bad.push(`${id} ${JSON.stringify(c[id])}, want ${x}`);
+            if ('limiter_enabled' in (want.toggles || {}) && c.__limDimmed !== !want.toggles.limiter_enabled) bad.push(`Limiter section dimmed = ${c.__limDimmed}`);
+            return bad;
+        };
+
+        // Two settings that differ from the defaults and from each other in
+        // every control kind. Neither is a factory preset; output_gain is the
+        // user's own value here, as any user preset may hold.
+        const A = { sliders: { threshold: -30, ratio: 6, output_gain: 4, sc_hpf: 150, ceiling: -3 }, toggles: { auto_gain: true, limiter_enabled: false }, combos: { detector_order: 3, detector_mode: 1 },
+                    text: { threshold: '-30.0 dB', ratio: '6.0:1', output_gain: '+4.0 dB', sc_hpf: '150 Hz', ceiling: '-3.0 dB' } };
+        const B = { sliders: { threshold: -12, ratio: 2, output_gain: 0, sc_hpf: 0, ceiling: -0.5 }, toggles: { auto_gain: false, limiter_enabled: true }, combos: { detector_order: 0, detector_mode: 0 },
+                    text: { threshold: '-12.0 dB', ratio: '2.0:1', output_gain: '+0.0 dB', sc_hpf: 'Off', ceiling: '-0.5 dB' } };
+        const NAME_A_TYPED = 'Drums / Room: A.json', NAME_A = 'Drums _ Room_ A';
+        const NAME_B = 'bus glue';
+
+        // ── EMPTY ───────────────────────────────────────────────────────────
+        console.log('-- empty list (no factory presets, nothing saved)');
+        let b = await bar();
+        check(b.name === 'Default' && b.model.list.length === 0 && !b.open, 'the bar reads "Default"; the list is closed', JSON.stringify(b));
+        await page.click('#preset-name');
+        const emptyFaces = {};
+        for (const lang of ['en', 'fr', 'zh-Hans']) {
+            await page.evaluate((l) => window.__setLanguage(l), lang);
+            const e = await bar();
+            emptyFaces[lang] = e.items.map((i) => i.text).join('|') + (e.items.length === 1 && e.items[0].key === 'label.noPresets' ? '' : ' (WRONG SHAPE)');
+        }
+        await page.evaluate(() => window.__setLanguage('en'));
+        b = await bar();
+        check(b.open && b.expanded === 'true' && emptyFaces.en === 'No presets' && emptyFaces.fr === 'Aucun préréglage' && emptyFaces['zh-Hans'] === '无预设' && !b.footerShown && b.header === null,
+              `the open list reads "${emptyFaces.en}" / "${emptyFaces.fr}" / "${emptyFaces['zh-Hans']}", with no heading and no delete row`, JSON.stringify(b));
+        await page.keyboard.press('Escape');
+        const before = await controls();
+        await resetWatch();
+        await page.click('#preset-next'); await settle();
+        await page.click('#preset-prev'); await settle();
+        b = await bar();
+        const w0 = await watch();
+        check(b.name === 'Default' && b.model.loads === 0 && JSON.stringify(await controls()) === JSON.stringify(before) && w0.writes.length === 0,
+              'prev / next on an empty list change nothing (no load, no control moved)', `${JSON.stringify(b.model)} writes ${w0.writes.join(',')}`);
+
+        // ── SAVE ────────────────────────────────────────────────────────────
+        console.log('-- save (file dialog), and the sanitised name');
+        await resetWatch();
+        await page.click('#preset-save'); await settle();                 // dialog cancelled: nothing queued
+        b = await bar();
+        check(b.name === 'Default' && b.model.list.length === 0, 'a cancelled save dialog changes nothing', JSON.stringify(b.model));
+
+        await setStates(A);
+        await queue('save', NAME_A_TYPED);
+        await page.click('#preset-save'); await settle();
+        b = await bar();
+        check(b.name === NAME_A && b.model.current === NAME_A && b.model.list.join('|') === NAME_A,
+              `saved as "${NAME_A_TYPED.replace('.json', '')}": the bar shows the sanitised name "${NAME_A}"`, JSON.stringify(b));
+        await page.click('#preset-name');
+        b = await bar();
+        check(b.items.length === 1 && b.items[0].text === NAME_A && b.items[0].active && b.header === 'Presets' && b.footerShown && b.delText === 'Delete',
+              'the list shows it as ONE row, active, under the "Presets" heading, with the delete row', JSON.stringify(b));
+        check(!/[\/\\:]/.test(b.name) && b.items.every((i) => i.text === i.preset),
+              'no "/", "\\" or ":" reaches the bar or a row; a row\'s text is the name it loads');
+        await page.keyboard.press('Escape');
+
+        await setStates(B);
+        await queue('save', NAME_B + '.json');
+        await page.click('#preset-save'); await settle();
+        b = await bar();
+        await page.click('#preset-name');
+        const two = await bar();
+        check(b.name === NAME_B && two.items.map((i) => i.text).join('|') === `${NAME_B}|${NAME_A}` && two.items[0].active && !two.items[1].active,
+              `a second save: the list is sorted without regard to case ("${NAME_B}", "${NAME_A}") and the new one is active`, JSON.stringify(two.items));
+        await page.keyboard.press('Escape');
+
+        // ── NAV + QUIET ─────────────────────────────────────────────────────
+        console.log('-- next / prev: the controls follow, and the page writes nothing during a load');
+        const quiet = [];
+        const step = async (sel, wantName, want, label) => {
+            await resetWatch();
+            await page.click(sel); await page.waitForTimeout(450);
+            const s = await bar(), c = await controls(), w = await watch();
+            const bad = follows(c, want);
+            if (s.name !== wantName) bad.push(`bar "${s.name}", want "${wantName}"`);
+            if (w.writes.length) quiet.push(`${label}: page wrote ${w.writes.join(', ')}`);
+            if (w.natives.length) quiet.push(`${label}: page called ${w.natives.join(', ')}`);
+            check(bad.length === 0, `${label}: "${wantName}" loaded; dials, readouts, toggles and selects follow`, bad.join('; '));
+        };
+        await step('#preset-next', NAME_A, A, 'next');
+        await step('#preset-next', NAME_B, B, 'next (wraps)');
+        await step('#preset-prev', NAME_A, A, 'prev (wraps)');
+        await step('#preset-prev', NAME_B, B, 'prev');
+
+        // ── LOAD from the list, and from a file ─────────────────────────────
+        console.log('-- load: a row of the list, and the file dialog');
+        await page.click('#preset-name');
+        await resetWatch();
+        await page.click(`.preset-dropdown-item[data-preset="${NAME_A}"]`); await page.waitForTimeout(450);
+        {
+            const s = await bar(), c = await controls(), w = await watch();
+            const bad = follows(c, A);
+            if (w.writes.length) quiet.push(`row click: page wrote ${w.writes.join(', ')}`);
+            if (w.natives.length) quiet.push(`row click: page called ${w.natives.join(', ')}`);
+            check(bad.length === 0 && s.name === NAME_A && !s.open, `a click on the "${NAME_A}" row loads it and closes the list`, bad.join('; ') + ` open=${s.open}`);
+        }
+        await page.click('#preset-name');
+        b = await bar();
+        check(b.items.find((i) => i.preset === NAME_A).active && !b.items.find((i) => i.preset === NAME_B).active, 'the active row follows the loaded preset');
+        await page.keyboard.press('Escape');
+
+        await page.evaluate((snap) => window.__presetModel.files.set('From a file', snap), {
+            sliders: Object.fromEntries(Object.entries(await controls()).filter(([, v]) => v !== null && typeof v === 'object' && 'scaled' in v).map(([k, v]) => [k, k === 'threshold' ? -45 : v.scaled])),
+            toggles: { auto_gain: false, sc_listen: false, limiter_enabled: true, bypass: false },
+            combos: { detector_source: 1, detector_mode: 0, detector_order: 0 },
+        });
+        await resetWatch();
+        await page.click('#preset-load'); await settle();                 // cancelled
+        b = await bar();
+        check(b.name === NAME_A, 'a cancelled load dialog changes nothing', b.name);
+        await queue('load', 'From a file.json');
+        await resetWatch();
+        await page.click('#preset-load'); await page.waitForTimeout(450);
+        {
+            const s = await bar(), c = await controls(), w = await watch();
+            if (w.writes.length) quiet.push(`file load: page wrote ${w.writes.join(', ')}`);
+            await page.click('#preset-name');
+            const o = await bar();
+            check(s.name === 'From a file' && c.threshold.text === '-45.0 dB' && c.detector_source.shown === 1 && c.limiter_enabled.value === true && !c.__limDimmed
+                  && !o.footerShown && o.items.every((i) => !i.active),
+                  'Load (file dialog): the bar shows the file\'s name, the controls follow, no row is active and there is no delete row (it is not in the list)',
+                  `${s.name} / ${c.threshold.text} / footer ${o.footerShown}`);
+            await page.keyboard.press('Escape');
+        }
+        check(quiet.length === 0, 'during every load the page wrote no state and called no native function besides the preset ones', quiet.join(' | '));
+
+        // ── DELETE ──────────────────────────────────────────────────────────
+        console.log('-- delete: two clicks, the armed face, and what it leaves alone');
+        await page.click('#preset-next'); await page.waitForTimeout(450);  // from an out-of-list name: the list's first entry
+        b = await bar();
+        check(b.name === NAME_B, `next from a preset that is not in the list goes to the first entry ("${NAME_B}")`, b.name);
+        await page.click('#preset-name');
+        const fit = {};
+        for (const lang of ['en', 'fr', 'zh-Hans']) {
+            await page.evaluate((l) => window.__setLanguage(l), lang);
+            fit[lang] = await page.evaluate(() => {
+                const btn = document.getElementById('preset-delete');
+                const measure = () => { const r = document.createRange(); r.selectNodeContents(btn); return r.getBoundingClientRect().width; };
+                const cs = getComputedStyle(btn);
+                const box = btn.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+                const idle = { text: btn.textContent, w: measure() };
+                btn.click();                                              // arm
+                const armed = { text: btn.textContent, w: measure(), state: btn.dataset.armed };
+                return { box, idle, armed, rect: btn.getBoundingClientRect().width };
+            });
+            // disarm by closing and reopening the list
+            await page.keyboard.press('Escape');
+            const closed = await bar();
+            fit[lang].disarmedOnClose = closed.delArmed === '0' && closed.delKey === 'label.delete';
+            await page.click('#preset-name');
+        }
+        await page.evaluate(() => window.__setLanguage('en'));
+        const fitOk = Object.values(fit).every((f) => f.idle.w <= f.box + 0.5 && f.armed.w <= f.box + 0.5 && f.armed.state === '1' && f.disarmedOnClose);
+        check(fitOk && fit.en.idle.text === 'Delete' && fit.en.armed.text === 'Confirm?' && fit.fr.armed.text === 'Confirmer ?' && fit['zh-Hans'].armed.text === '确认？',
+              'both faces of the delete button fit its box in three languages, and closing the list disarms it: '
+              + Object.entries(fit).map(([l, f]) => `${l} "${f.idle.text}" ${f.idle.w.toFixed(1)} / "${f.armed.text}" ${f.armed.w.toFixed(1)} of ${f.box.toFixed(1)} px`).join('; '));
+        b = await bar();
+        check(b.model.list.length === 2 && b.name === NAME_B, 'arming and closing deleted nothing', JSON.stringify(b.model));
+
+        // Armed, then a language switch: the armed face is re-rendered from its key.
+        await page.click('#preset-delete');
+        await page.evaluate(() => window.__setLanguage('fr'));
+        const armedFr = await bar();
+        await page.evaluate(() => window.__setLanguage('en'));
+        check(armedFr.delArmed === '1' && armedFr.delText === 'Confirmer ?', 'a language switch while armed keeps the armed face, in the new language', `${armedFr.delArmed} "${armedFr.delText}"`);
+        // The armed state times out.
+        await page.waitForTimeout(3300);
+        b = await bar();
+        check(b.delArmed === '0' && b.delText === 'Delete' && b.model.list.length === 2, 'the armed state times out after 3 s and nothing is deleted', `${b.delArmed} "${b.delText}"`);
+
+        const beforeDelete = await controls();
+        await resetWatch();
+        await page.click('#preset-delete');
+        await page.click('#preset-delete'); await settle();
+        b = await bar();
+        const wd = await watch();
+        check(b.model.list.join('|') === NAME_A && b.name === 'Default' && b.items.map((i) => i.text).join('|') === NAME_A && !b.footerShown && b.items.every((i) => !i.active)
+              && wd.calls.includes('deletePreset') && JSON.stringify(await controls()) === JSON.stringify(beforeDelete) && wd.writes.length === 0,
+              `two clicks delete "${NAME_B}": the list drops it, the bar reads "Default", the delete row goes, and no control moved`,
+              `${JSON.stringify(b.model)} bar "${b.name}" footer ${b.footerShown} calls ${wd.calls.join(',')}`);
+        const delArg = await page.evaluate(() => (window.__presetModel.calls.find((c) => c.name === 'deletePreset') || { args: [] }).args[0]);
+        check(delArg === NAME_B, 'deletePreset was called with the current preset\'s name', String(delArg));
+        await page.keyboard.press('Escape');
+
+        // ── LIST mechanics ──────────────────────────────────────────────────
+        console.log('-- the list: open, close, and the settings popover');
+        await page.focus('#preset-name');
+        await page.keyboard.press('Enter');
+        b = await bar();
+        const openedByKey = b.open;
+        await page.keyboard.press('Escape');
+        b = await bar();
+        const focusBack = await page.evaluate(() => document.activeElement && document.activeElement.id);
+        check(openedByKey && !b.open && b.expanded === 'false' && focusBack === 'preset-name', 'Enter on the name opens the list; Escape closes it and returns focus to the name');
+
+        await page.click('#preset-name');
+        const kb = await (await page.$('#ratio-knob .knob-visual')).boundingBox();
+        const ratioBefore = (await controls()).ratio.scaled;
+        await page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height / 2);
+        await page.mouse.down();
+        const during = await bar();
+        await page.mouse.up();
+        check(!during.open && Math.abs((await controls()).ratio.scaled - ratioBefore) < 1e-9,
+              'a press on a dial closes the list (capture-phase pointerdown; the dial prevents the default) and does not move the dial');
+
+        await page.click('#preset-name');
+        await page.click('#gear-btn');
+        const s1 = await page.evaluate(() => ({ list: document.getElementById('preset-dropdown').classList.contains('open'), pop: !document.getElementById('settings-popover').hidden }));
+        await page.click('#preset-name');
+        const s2 = await page.evaluate(() => ({ list: document.getElementById('preset-dropdown').classList.contains('open'), pop: !document.getElementById('settings-popover').hidden }));
+        check(!s1.list && s1.pop && s2.list && !s2.pop, 'the list and the settings popover are never open together', `${JSON.stringify(s1)} ${JSON.stringify(s2)}`);
+        await page.keyboard.press('Escape');
+
+        // The dropdown stays inside the frame.
+        await page.click('#preset-name');
+        const ddRect = await page.$eval('#preset-dropdown', (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+        check(ddRect.l >= 0 && ddRect.r <= 900 && ddRect.t >= 0 && ddRect.b <= 560, `the open list lies inside the 900 x 560 frame (x ${ddRect.l.toFixed(0)}...${ddRect.r.toFixed(0)}, y ${ddRect.t.toFixed(0)}...${ddRect.b.toFixed(0)})`);
+        await page.keyboard.press('Escape');
+
+        check(pageErrors.length === 0, 'no uncaught error and no console error during the run', pageErrors.join(' | '));
+    } finally {
+        await browser.close();
+        await srv.close();
+        fs.rmSync(built.root, { recursive: true, force: true });
+    }
+
+    console.log(`ui_preset_probe: ${passed} checks passed, ${failed} failed`);
+    console.log(failed === 0 ? 'ui_preset_probe: PASS' : 'ui_preset_probe: FAIL');
+    process.exit(failed === 0 ? 0 : 1);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
