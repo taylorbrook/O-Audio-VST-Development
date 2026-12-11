@@ -1,0 +1,1125 @@
+/*
+   This file is part of O-AmbiComp, an Ouaricon Audio plugin.
+   Copyright (C) 2026  Ouaricon Audio
+
+   SPDX-License-Identifier: AGPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU Affero General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU Affero General Public License for more details.
+
+   You should have received a copy of the GNU Affero General Public License
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+// ═══════════════════════════════════════════════════════════════════════
+// O-AmbiComp page controller (from mockup v1, Stage 3 plan P12).
+//
+//   js/meters.js   ballistics step and LED mapping (pure, importable under node)
+//   js/curve.js    the compressor's static law (pure, importable under node)
+//   js/i18n.js     label and tooltip table
+//
+// The ES MODULE NAMESPACE, not window.__JUCE__: the canon block below calls
+// Juce.getNativeFunction(), which carries the promise contract.
+// ═══════════════════════════════════════════════════════════════════════
+import * as Juce from './juce/index.js';
+import { LANGUAGES, I18N, LABELS, TIP_BINDINGS, tr } from './i18n.js';
+import { stepBallistics, levelSegmentClass, reductionSegmentLit } from './meters.js';
+import { outDb } from './curve.js';
+
+// ── Module state (top block: everything init() and the binders touch) ──
+const KNOB_IDS = [
+  'threshold', 'ratio', 'attack_time', 'release_time', 'knee', 'output_gain', 'mix',
+  'sc_hpf', 'sc_lpf', 'ceiling', 'limiter_release', 'lookahead',
+];
+const SELECT_IDS = ['detector_source', 'detector_mode', 'detector_order'];
+
+// Units and decimals only. The number comes from getScaledValue(): the C++
+// NormalisableRange is the only range, and no range is mirrored here.
+const fmtDb1    = (v) => v.toFixed(1) + ' dB';
+const fmtSigned = (v) => (v >= 0 ? '+' : '') + v.toFixed(1) + ' dB';
+const fmtMs1    = (v) => v.toFixed(1) + ' ms';
+const fmtMs0    = (v) => v.toFixed(0) + ' ms';
+const fmtHz0    = (v) => v.toFixed(0) + ' Hz';
+const FORMAT = {
+  threshold:       fmtDb1,
+  ratio:           (v) => v.toFixed(1) + ':1',
+  attack_time:     fmtMs1,
+  release_time:    fmtMs0,
+  knee:            fmtDb1,
+  output_gain:     fmtSigned,
+  mix:             (v) => v.toFixed(0) + '%',
+  sc_hpf:          fmtHz0,
+  sc_lpf:          fmtHz0,
+  ceiling:         fmtDb1,
+  limiter_release: fmtMs0,
+  lookahead:       fmtMs1,
+};
+
+// "Off" for the two sidechain filters, as the engine reads them
+// (EngineParams.h: sc_hpf 0 = off; sc_lpf 0 or at the top of its range =
+// off). Half a parameter step at the bottom; the top comes from the live
+// properties, not from a number typed here.
+const FILTER_OFF_BELOW = 0.05;
+const IS_OFF = {
+  sc_hpf: (v) => v < FILTER_OFF_BELOW,
+  sc_lpf: (v, st) => v < FILTER_OFF_BELOW || v >= st.properties.end - FILTER_OFF_BELOW,
+};
+
+const KNOB_MIN_DEG   = -135;   // normalised 0 (fluted-dial contract)
+const KNOB_MAX_DEG   = 135;    // normalised 1
+const DRAG_TRAVEL_PX = 200;    // vertical px for a full sweep
+const FINE_DRAG_RATE = 0.25;   // Shift-drag
+const NUDGE_STEP     = 0.02;   // wheel / arrow key, as a share of the travel
+const WHEEL_GESTURE_MS = 250;
+
+const TOOLTIP_MARGIN   = 8;
+const TOOLTIP_DELAY_MS = 350;
+const TIPS_STORAGE_KEY = 'oac.tipsEnabled';
+
+// Meter scales (plan P15). Display scales, not parameter ranges.
+const LEVEL_MIN = -60, LEVEL_MAX = 6;
+const COMP_GR_RANGE = 24, LIM_GR_RANGE = 12;
+const METER_FLOOR_DB = -120;          // kMeterFloorDb: idle
+const LEVEL_RELEASE_DB_PER_S = 20;
+const GR_RELEASE_DB_PER_S = 12;
+const HISTORY_SIZE = 300;             // 10 s at 30 Hz
+const HISTORY_DT = 1 / 30;
+
+// Canvas cannot read var(): these mirror the :root tokens.
+const CANVAS_INK = {
+  ink:        '#3C2F2F',
+  inkSoft:    '#5C4033',
+  cream:      '#FFF8DC',
+  sage:       '#6B8E4E',
+  leaf:       '#4E6839',
+  leafFill:   'rgba(107, 142, 78, 0.18)',
+  ochre:      '#A56A1C',
+  ochreFill:  'rgba(185, 122, 43, 0.50)',
+  madder:     '#8C3B2E',
+  madderFill: 'rgba(140, 59, 46, 0.80)',
+  paper:      (a) => `rgba(245, 230, 211, ${a})`,
+  walnut:     (a) => `rgba(139, 115, 85, ${a})`,
+  madderA:    (a) => `rgba(140, 59, 46, ${a})`,
+};
+const CANVAS_FONT = "'EB Garamond', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif";
+
+const sliderState = {};        // id -> Juce SliderState
+const toggleState = {};        // id -> Juce ToggleState
+const comboState  = {};        // id -> Juce ComboBoxState
+let paramDefaults = null;      // { id: engineering default } from getParamDefaults
+
+let tooltipEl         = null;
+let tooltipTimer      = null;
+let tooltipTarget     = null;
+let tooltipSuppressed = false;
+let tipsEnabled       = true;
+
+let ambiStatus = null;         // { order, channels } from the ambiStatus event; null until it arrives
+
+// Latest meter frame (dB) and what the columns currently show.
+const meters = { levelIn: METER_FLOOR_DB, levelOut: METER_FLOOR_DB, compGr: 0, limGr: 0, env: METER_FLOOR_DB };
+const shown  = { levelIn: METER_FLOOR_DB, levelOut: METER_FLOOR_DB, compGr: 0, limGr: 0 };
+let segIn = [], segOut = [], segComp = [], segLim = [];
+let lastFrame = 0, historyClock = 0;
+
+let curve = null, dot = null, hist = null;      // { ctx, w, h } per canvas
+const history = {
+  env:  new Float32Array(HISTORY_SIZE).fill(LEVEL_MIN),
+  comp: new Float32Array(HISTORY_SIZE),
+  lim:  new Float32Array(HISTORY_SIZE),
+  index: 0,
+};
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const val = (id) => sliderState[id].getScaledValue();
+const isOn = (id) => !!toggleState[id].getValue();
+
+// Disable context menu (REQUIRED)
+document.addEventListener('contextmenu', (e) => { e.preventDefault(); return false; });
+
+// ═══════════════════════════════════════════════════════════════════════
+// Function declarations (hoisted: safe to reference from init() below)
+// ═══════════════════════════════════════════════════════════════════════
+
+function normToDeg(n) {
+  return KNOB_MIN_DEG + n * (KNOB_MAX_DEG - KNOB_MIN_DEG);
+}
+
+// Inverse of getNormalisedValue(), from the LIVE properties pushed by the
+// C++ NormalisableRange (start / end / skew).
+function scaledToNorm(st, scaled) {
+  const p = st.properties || {};
+  const span = p.end - p.start;
+  if (!isFinite(span) || span === 0) return 0;
+  const skew = p.skew > 0 ? p.skew : 1;
+  const proportion = Math.min(1, Math.max(0, (scaled - p.start) / span));
+  return skew === 1 ? proportion : Math.pow(proportion, skew);
+}
+
+// ── Knobs (fluted dial; only the index turns) ──────────────────────────
+function updateKnobVisual(id) {
+  const st = sliderState[id];
+  if (!st) return;
+
+  const scaled = st.getScaledValue();           // never a JS range map
+  const text = FORMAT[id](scaled);
+  const off = IS_OFF[id] ? IS_OFF[id](scaled, st) : false;
+
+  const knob = document.getElementById(id + '-knob');
+  if (knob) {
+    const hit = knob.querySelector('.knob-visual');
+    if (hit) hit.style.setProperty('--fd-rot', normToDeg(st.getNormalisedValue()) + 'deg');
+  }
+
+  // Two child spans on the filter readouts: this path writes the NUMBER
+  // span only. The Off span is a [data-i18n] node owned by the language
+  // sweep. Never textContent on the parent.
+  const numEl = document.getElementById(id + '-num');
+  const offEl = document.getElementById(id + '-off');
+  let spoken = text;
+  if (numEl && offEl) {
+    offEl.hidden = !off;
+    numEl.hidden = off;
+    numEl.textContent = text;
+    if (off) spoken = offEl.textContent;
+  } else {
+    const valEl = document.getElementById(id + '-value');
+    if (valEl) valEl.textContent = text;
+  }
+  if (knob) knob.setAttribute('aria-valuetext', spoken);
+}
+
+// One nudge of the wheel or an arrow key: NUDGE_STEP of the travel, and
+// never less than ONE PARAMETER STEP in scaled units. setNormalisedValue()
+// snaps to the interval, so a smaller move rounds straight back: on the
+// two skewed filter ranges a plain 0.02 from the bottom lands under half
+// a step and the knob would never leave Off.
+function stepBy(st, nudges, id) {
+  const dir = nudges > 0 ? 1 : -1;
+  let next = st.getNormalisedValue() + nudges * NUDGE_STEP;
+  const p = st.properties || {};
+  if (p.interval > 0) {
+    const oneStep = scaledToNorm(st, st.getScaledValue() + dir * p.interval);
+    if (dir > 0) next = Math.max(next, oneStep);
+    else         next = Math.min(next, oneStep);
+  }
+  st.setNormalisedValue(clamp(next, 0, 1));
+  updateKnobVisual(id);
+}
+
+function resetToDefault(st, id) {
+  // Test the TYPE: the filter defaults are 0 (Off), which is falsy.
+  if (!paramDefaults || typeof paramDefaults[id] !== 'number') return;
+  st.sliderDragStarted();
+  st.setNormalisedValue(scaledToNorm(st, paramDefaults[id]));
+  st.sliderDragEnded();
+  updateKnobVisual(id);
+}
+
+function bindKnob(id) {
+  const st = Juce.getSliderState(id);
+  sliderState[id] = st;
+
+  st.valueChangedEvent.addListener(() => updateKnobVisual(id));
+  st.propertiesChangedEvent.addListener(() => updateKnobVisual(id));
+  updateKnobVisual(id);
+
+  const knob = document.getElementById(id + '-knob');
+  if (!knob) { console.error('Missing knob element: ' + id + '-knob'); return; }
+
+  knob.setAttribute('tabindex', '0');
+  knob.setAttribute('role', 'slider');
+
+  let dragging = false, startY = 0, startNorm = 0, lastY = 0, fine = false;
+
+  // The open wheel gesture, if any. Every other interaction closes it
+  // first, so no begin / end pair nests inside it.
+  let wheelTimer = null;
+  const endWheelGesture = () => {
+    if (wheelTimer === null) return;
+    clearTimeout(wheelTimer);
+    wheelTimer = null;
+    st.sliderDragEnded();
+  };
+
+  knob.addEventListener('keydown', (e) => {
+    let dir = 0;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') dir = 1;
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') dir = -1;
+    else return;
+    endWheelGesture();
+    st.sliderDragStarted();
+    stepBy(st, dir, id);
+    st.sliderDragEnded();
+    e.preventDefault();
+  });
+
+  const onMove = (e) => {
+    if (!dragging) return;
+    if (e.shiftKey !== fine) {           // re-base when Shift flips: no jump
+      fine = e.shiftKey;
+      startY = lastY;
+      startNorm = st.getNormalisedValue();
+    }
+    lastY = e.clientY;
+    const travel = fine ? DRAG_TRAVEL_PX / FINE_DRAG_RATE : DRAG_TRAVEL_PX;
+    st.setNormalisedValue(clamp(startNorm + (startY - e.clientY) / travel, 0, 1));
+    updateKnobVisual(id);
+    e.preventDefault();
+  };
+
+  // Ends the gesture ONCE, whichever of the three events arrives first.
+  const onUp = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    st.sliderDragEnded();
+    knob.removeEventListener('pointermove', onMove);
+    knob.removeEventListener('pointerup', onUp);
+    knob.removeEventListener('pointercancel', onUp);
+    knob.removeEventListener('lostpointercapture', onUp);
+    if (e && e.pointerId !== undefined) {
+      try { knob.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
+    }
+  };
+
+  // Alt / Option-click resets. CAPTURE phase, so it runs ahead of the drag
+  // below and stops it outright.
+  knob.addEventListener('pointerdown', (e) => {
+    if (!e.altKey) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    endWheelGesture();
+    resetToDefault(st, id);
+  }, true);
+
+  knob.addEventListener('pointerdown', (e) => {
+    endWheelGesture();
+    dragging = true;
+    startY = e.clientY;
+    lastY = e.clientY;
+    fine = e.shiftKey;
+    startNorm = st.getNormalisedValue();
+    st.sliderDragStarted();
+    // Capture on the KNOB, never listeners on window: a release outside
+    // the plugin window still ends the gesture.
+    try { knob.setPointerCapture(e.pointerId); } catch (_) { /* older backends */ }
+    knob.addEventListener('pointermove', onMove);
+    knob.addEventListener('pointerup', onUp);
+    knob.addEventListener('pointercancel', onUp);
+    knob.addEventListener('lostpointercapture', onUp);
+    knob.focus({ preventScroll: true });
+    e.preventDefault();
+  });
+
+  knob.addEventListener('wheel', (e) => {
+    if (dragging) { e.preventDefault(); return; }
+    if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;   // sideways swipe is not ours
+    e.preventDefault();
+    if (wheelTimer === null) st.sliderDragStarted();
+    else clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(endWheelGesture, WHEEL_GESTURE_MS);
+    stepBy(st, e.deltaY < 0 ? 1 : -1, id);
+  }, { passive: false });
+
+  // Double-click resets to the default fetched from C++.
+  // Stage 3 T10 adds inline value entry: when it takes double-click (the
+  // O-Comp convention), this listener goes and Alt-click stays the reset.
+  knob.addEventListener('dblclick', (e) => {
+    if (e.altKey) return;
+    endWheelGesture();
+    e.preventDefault();
+    resetToDefault(st, id);
+  });
+}
+
+// ── Toggles ────────────────────────────────────────────────────────────
+// opts.fixedFace: the face is the caption itself (Bypass) and is not
+// rewritten. opts.onPaint: a pure function of the toggle state.
+function bindToggle(id, opts) {
+  const el = document.getElementById(id + '-toggle');
+  const st = Juce.getToggleState(id);
+  toggleState[id] = st;
+  if (!el) { console.error('Missing toggle element: ' + id + '-toggle'); return; }
+
+  const paint = () => {
+    const value = !!st.getValue();
+    el.classList.toggle('active', value);
+    el.setAttribute('aria-pressed', value ? 'true' : 'false');
+    if (!(opts && opts.fixedFace)) {
+      // Two calls in two branches, never a ternary inside setLabel.
+      if (value) setLabel(el, 'label.on');
+      else       setLabel(el, 'label.off');
+    }
+    if (opts && opts.onPaint) opts.onPaint(value);
+  };
+
+  st.valueChangedEvent.addListener(paint);
+  st.propertiesChangedEvent.addListener(paint);
+  el.addEventListener('click', () => st.setValue(!st.getValue()));
+  paint();
+}
+
+// ── Selects ────────────────────────────────────────────────────────────
+// The option faces are in the markup (the exact host strings; the two
+// translated ones are [data-i18n] nodes). This only moves the selection.
+function bindSelect(id) {
+  const el = document.getElementById(id + '-select');
+  const st = Juce.getComboBoxState(id);
+  comboState[id] = st;
+  if (!el) { console.error('Missing select element: ' + id + '-select'); return; }
+
+  const paint = () => {
+    const index = st.getChoiceIndex();
+    if (el.selectedIndex !== index) el.selectedIndex = index;
+    paintStatus();
+  };
+
+  st.valueChangedEvent.addListener(paint);
+  st.propertiesChangedEvent.addListener(paint);
+  el.addEventListener('change', () => st.setChoiceIndex(el.selectedIndex));
+  paint();
+}
+
+// ── Header readout line ────────────────────────────────────────────────
+// Plain: "Order 3 · 16 ch". The detector order is added only when it is
+// CLAMPED by the track order (a choice above it), or when Omni (W)
+// replaces it ("detector W"). order < 1 = the bus is not ambisonic.
+function paintStatus() {
+  const el = document.getElementById('status-line');
+  if (!el || !ambiStatus) return;                 // markup default until the first event
+  const srcSt = comboState.detector_source;
+  const ordSt = comboState.detector_order;
+  if (!srcSt || !ordSt) return;
+
+  const n = ambiStatus.order;
+  const q = ambiStatus.channels;
+  if (!(n >= 1)) { setLabel(el, 'status.notAmbisonic', { q }); return; }
+
+  const choice = ordSt.getChoiceIndex();          // 0 = Auto
+  const omni = srcSt.getChoiceIndex() === 1;
+  const clamped = choice > n;
+  const d = String(n);
+  if (omni)         setLabel(el, 'status.clamped', { n, q, d: 'W' });
+  else if (clamped) setLabel(el, 'status.clamped', { n, q, d });
+  else              setLabel(el, 'status.plain', { n, q });
+}
+
+// ── LED meters ─────────────────────────────────────────────────────────
+function buildMeter(id) {
+  const el = document.getElementById(id);
+  const n = parseInt(el.dataset.segments, 10);
+  for (let i = 0; i < n; i++) {
+    const seg = document.createElement('div');
+    seg.className = 'led-segment';
+    el.appendChild(seg);
+  }
+  return Array.from(el.children);
+}
+
+// Marks are placed from the COLUMN's border box (border 1 + padding 2),
+// so a ruler cannot drift against its segments.
+function buildRuler(rulerId, meterId, marks, fracOf, signed) {
+  const ruler = document.getElementById(rulerId);
+  const col = document.getElementById(meterId);
+  const inset = 3;
+  const innerH = col.offsetHeight - inset * 2;
+  marks.forEach((m) => {
+    const tick = document.createElement('div');
+    tick.className = 'tick';
+    tick.style.top = (inset + fracOf(m) * innerH) + 'px';
+    const s = document.createElement('span');
+    s.textContent = (signed && m > 0 ? '+' : '') + m;
+    tick.appendChild(s);
+    ruler.appendChild(tick);
+  });
+}
+
+// Level column: bottom-up (segment 0 is the lowest). The mapping is in
+// js/meters.js.
+function paintLevel(segs, db) {
+  segs.forEach((seg, i) => {
+    const zone = levelSegmentClass(i, segs.length, db, LEVEL_MIN, LEVEL_MAX);
+    const cls = zone ? 'led-segment ' + zone : 'led-segment';
+    if (seg.className !== cls) seg.className = cls;
+  });
+}
+
+// Reduction column: top-down (segment 0 is the top).
+function paintReduction(segs, gr, rangeDb, activeClass) {
+  segs.forEach((seg, i) => {
+    const cls = reductionSegmentLit(i, segs.length, gr, rangeDb) ? 'led-segment ' + activeClass : 'led-segment';
+    if (seg.className !== cls) seg.className = cls;
+  });
+}
+
+function paintCeilingMarker() {
+  const col = document.getElementById('meter-out');
+  const marker = document.getElementById('ceiling-marker');
+  if (!col || !marker || !sliderState.ceiling || !toggleState.limiter_enabled) return;
+  const innerH = col.offsetHeight - 6;
+  const y = col.offsetTop + 3 + (LEVEL_MAX - val('ceiling')) / (LEVEL_MAX - LEVEL_MIN) * innerH;
+  marker.style.top = (y - 1) + 'px';
+  marker.classList.toggle('dimmed', !isOn('limiter_enabled'));
+}
+
+const fmtLevel = (v) => (v <= -99 ? '-inf' : v.toFixed(1));
+const fmtGr = (v) => (v < 0.05 ? '0.0' : '-' + v.toFixed(1)) + ' dB';
+
+// ── Compressor law: js/curve.js (GainComputer.h shape; G-CURVE gates it) ─
+function curveParams() {
+  const T = val('threshold'), R = val('ratio'), k = val('knee');
+  const s = 1 - 1 / R;
+  const M = val('output_gain') + (isOn('auto_gain') ? -T * s * 0.5 : 0);
+  return { T, s, k, M, mix: val('mix') / 100 };
+}
+
+// ── Canvases ───────────────────────────────────────────────────────────
+// Backing store at devicePixelRatio; drawing code works in CSS pixels.
+function fitCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+const tx = (d) => (d - LEVEL_MIN) / (LEVEL_MAX - LEVEL_MIN) * curve.w;
+const ty = (d) => curve.h - (d - LEVEL_MIN) / (LEVEL_MAX - LEVEL_MIN) * curve.h;
+
+function curveReady() {
+  return curve && ['threshold', 'ratio', 'knee', 'output_gain', 'mix', 'ceiling'].every((id) => sliderState[id])
+    && toggleState.auto_gain && toggleState.limiter_enabled;
+}
+
+// Static layer: redrawn on parameter change and language change only.
+function drawTransferCurve() {
+  if (!curveReady()) return;
+  const { ctx, w, h } = curve;
+  ctx.clearRect(0, 0, w, h);
+
+  // Grid every 12 dB; the 0 dB lines are heavier.
+  ctx.lineWidth = 1;
+  for (let d = -48; d <= 0; d += 12) {
+    ctx.strokeStyle = CANVAS_INK.walnut(d === 0 ? 0.5 : 0.2);
+    const x = Math.round(tx(d)) + 0.5, y = Math.round(ty(d)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+
+  // Unity diagonal
+  ctx.strokeStyle = CANVAS_INK.walnut(0.4);
+  ctx.setLineDash([3, 4]);
+  ctx.beginPath(); ctx.moveTo(tx(LEVEL_MIN), ty(LEVEL_MIN)); ctx.lineTo(tx(LEVEL_MAX), ty(LEVEL_MAX)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Axis numerals: input along the top edge, output down the left edge.
+  ctx.fillStyle = CANVAS_INK.inkSoft;
+  ctx.font = '9px ' + CANVAS_FONT;
+  ctx.textBaseline = 'alphabetic';
+  for (let d = -48; d <= 0; d += 12) {
+    ctx.textAlign = 'center';
+    ctx.fillText(String(d), tx(d), 10);
+    ctx.textAlign = 'left';
+    if (d !== 0) ctx.fillText(String(d), 4, ty(d) - 3);
+  }
+
+  // Ceiling guide: a guide line, not a clamp on the curve.
+  const cy = Math.round(ty(val('ceiling'))) + 0.5;
+  ctx.strokeStyle = CANVAS_INK.madderA(isOn('limiter_enabled') ? 0.95 : 0.35);
+  ctx.lineWidth = 1.25;
+  ctx.setLineDash([6, 3]);
+  ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = CANVAS_INK.madder;      // text ink is kept when dimmed
+  ctx.textAlign = 'right';
+  ctx.fillText(trLabel('canvas.ceiling', uiLanguage), w - 5, cy + 10);
+
+  // The curve
+  const c = curveParams();
+  ctx.strokeStyle = CANVAS_INK.sage;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let px = 0; px <= w; px++) {
+    const x = LEVEL_MIN + (px / w) * (LEVEL_MAX - LEVEL_MIN);
+    const y = ty(outDb(x, c));
+    if (px === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+  }
+  ctx.stroke();
+}
+
+// Live layer (second canvas): the dot at (envelope, curve (envelope)).
+// Hidden while the envelope meter is at its idle floor.
+function drawDot() {
+  if (!dot || !curveReady()) return;
+  const { ctx, w, h } = dot;
+  ctx.clearRect(0, 0, w, h);
+  if (meters.env <= METER_FLOOR_DB + 0.05) return;
+  const x = clamp(meters.env, LEVEL_MIN, LEVEL_MAX);
+  const px = tx(x), py = clamp(ty(outDb(x, curveParams())), 0, h);
+  ctx.strokeStyle = CANVAS_INK.walnut(0.45);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, h); ctx.stroke();
+  ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+  ctx.fillStyle = CANVAS_INK.cream; ctx.fill();
+  ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2);
+  ctx.fillStyle = CANVAS_INK.ink; ctx.fill();
+}
+
+// History: level lane above, reduction lane below (both reductions on one
+// 0...24 dB scale, hanging from 0).
+const LANE = { levelTop: 24, levelBottom: 141, divider: 144, grTop: 150, grBottom: 224 };
+const yLevel = (d) => LANE.levelTop + (LEVEL_MAX - clamp(d, LEVEL_MIN, LEVEL_MAX)) / (LEVEL_MAX - LEVEL_MIN) * (LANE.levelBottom - LANE.levelTop);
+const yGr = (g) => LANE.grTop + clamp(g, 0, COMP_GR_RANGE) / COMP_GR_RANGE * (LANE.grBottom - LANE.grTop);
+
+function pushHistory() {
+  history.env[history.index] = meters.env;
+  history.comp[history.index] = meters.compGr;
+  history.lim[history.index] = meters.limGr;
+  history.index = (history.index + 1) % HISTORY_SIZE;
+}
+
+function drawHistory() {
+  if (!hist || !sliderState.threshold) return;
+  const { ctx, w, h } = hist;
+  ctx.clearRect(0, 0, w, h);
+  const xi = (i) => (i / (HISTORY_SIZE - 1)) * w;
+  const at = (arr, i) => arr[(history.index + i) % HISTORY_SIZE];
+
+  // Time grid every 2 s
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = CANVAS_INK.walnut(0.18);
+  ctx.font = '9px ' + CANVAS_FONT;
+  ctx.textBaseline = 'alphabetic';
+  for (let s = 2; s <= 8; s += 2) {
+    const x = Math.round(w * (1 - s / 10)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, LANE.levelTop); ctx.lineTo(x, LANE.grBottom); ctx.stroke();
+    ctx.fillStyle = CANVAS_INK.inkSoft;
+    ctx.textAlign = 'center';
+    ctx.fillText('-' + s + ' s', x, h - 4);
+  }
+
+  // Level lane: 0, -20, -40 dB
+  [0, -20, -40].forEach((d) => {
+    const y = Math.round(yLevel(d)) + 0.5;
+    ctx.strokeStyle = CANVAS_INK.walnut(d === 0 ? 0.42 : 0.18);
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  });
+
+  // Threshold guide in the level lane
+  const yT = Math.round(yLevel(val('threshold'))) + 0.5;
+  ctx.strokeStyle = CANVAS_INK.leaf;
+  ctx.globalAlpha = 0.7;
+  ctx.setLineDash([2, 4]);
+  ctx.beginPath(); ctx.moveTo(0, yT); ctx.lineTo(w, yT); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+
+  // Envelope: wash + line
+  ctx.beginPath();
+  ctx.moveTo(0, LANE.levelBottom);
+  for (let i = 0; i < HISTORY_SIZE; i++) ctx.lineTo(xi(i), yLevel(at(history.env, i)));
+  ctx.lineTo(w, LANE.levelBottom);
+  ctx.closePath();
+  ctx.fillStyle = CANVAS_INK.leafFill;
+  ctx.fill();
+  ctx.beginPath();
+  for (let i = 0; i < HISTORY_SIZE; i++) {
+    const y = yLevel(at(history.env, i));
+    if (i === 0) ctx.moveTo(xi(i), y); else ctx.lineTo(xi(i), y);
+  }
+  ctx.strokeStyle = CANVAS_INK.leaf;
+  ctx.lineWidth = 1.75;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // Level numerals and the threshold caption go over the trace.
+  ctx.font = '9px ' + CANVAS_FONT;
+  ctx.textAlign = 'right';
+  [0, -20, -40].forEach((d) => {
+    const y = Math.round(yLevel(d)) + 0.5;
+    ctx.fillStyle = CANVAS_INK.paper(0.7);
+    ctx.fillRect(w - 20, y - 11, 18, 10);
+    ctx.fillStyle = CANVAS_INK.inkSoft;
+    ctx.fillText(String(d), w - 4, y - 3);
+  });
+
+  const tLabel = trLabel('canvas.threshold', uiLanguage);
+  const tW = ctx.measureText(tLabel).width;
+  const tY = yT > LANE.levelTop + 16 ? yT - 14 : yT + 3;
+  ctx.fillStyle = CANVAS_INK.paper(0.85);
+  ctx.fillRect(4, tY, tW + 8, 11);
+  ctx.fillStyle = CANVAS_INK.leaf;
+  ctx.textAlign = 'left';
+  ctx.fillText(tLabel, 8, tY + 8.5);
+
+  // Lane divider and reduction scale
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = CANVAS_INK.walnut(0.3);
+  ctx.beginPath(); ctx.moveTo(0, LANE.divider + 0.5); ctx.lineTo(w, LANE.divider + 0.5); ctx.stroke();
+  [6, 12, 18].forEach((g) => {
+    const y = Math.round(yGr(g)) + 0.5;
+    ctx.strokeStyle = CANVAS_INK.walnut(0.18);
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    ctx.fillStyle = CANVAS_INK.inkSoft;
+    ctx.textAlign = 'right';
+    ctx.fillText(String(g), w - 4, y - 3);
+  });
+
+  // Reductions hang from 0: compressor (ochre), then limiter (madder) over it.
+  const hang = (arr, fill, line) => {
+    ctx.beginPath();
+    ctx.moveTo(0, LANE.grTop);
+    for (let i = 0; i < HISTORY_SIZE; i++) ctx.lineTo(xi(i), yGr(at(arr, i)));
+    ctx.lineTo(w, LANE.grTop);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i < HISTORY_SIZE; i++) {
+      const y = yGr(at(arr, i));
+      if (i === 0) ctx.moveTo(xi(i), y); else ctx.lineTo(xi(i), y);
+    }
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  };
+  hang(history.comp, CANVAS_INK.ochreFill, CANVAS_INK.ochre);
+  hang(history.lim, CANVAS_INK.madderFill, CANVAS_INK.madder);
+
+  ctx.strokeStyle = CANVAS_INK.walnut(0.55);
+  ctx.beginPath(); ctx.moveTo(0, LANE.grTop + 0.5); ctx.lineTo(w, LANE.grTop + 0.5); ctx.stroke();
+}
+
+// ── Render loop ────────────────────────────────────────────────────────
+function paintMeters(dt) {
+  shown.levelIn  = stepBallistics(shown.levelIn,  meters.levelIn,  dt, LEVEL_RELEASE_DB_PER_S);
+  shown.levelOut = stepBallistics(shown.levelOut, meters.levelOut, dt, LEVEL_RELEASE_DB_PER_S);
+  shown.compGr   = stepBallistics(shown.compGr,   meters.compGr,   dt, GR_RELEASE_DB_PER_S);
+  shown.limGr    = stepBallistics(shown.limGr,    meters.limGr,    dt, GR_RELEASE_DB_PER_S);
+
+  paintLevel(segIn, shown.levelIn);
+  paintLevel(segOut, shown.levelOut);
+  paintReduction(segComp, shown.compGr, COMP_GR_RANGE, 'active-comp');
+  paintReduction(segLim, shown.limGr, LIM_GR_RANGE, 'active-lim');
+
+  // Numeric readouts are unclamped.
+  document.getElementById('readout-in').textContent = fmtLevel(shown.levelIn);
+  document.getElementById('readout-out').textContent = fmtLevel(shown.levelOut);
+  document.getElementById('readout-comp-gr').textContent = fmtGr(shown.compGr);
+  document.getElementById('readout-lim-gr').textContent = fmtGr(shown.limGr);
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, lastFrame ? (now - lastFrame) / 1000 : 0);
+  lastFrame = now;
+  paintMeters(dt);
+  drawDot();
+  // The history advances on its own 30 Hz clock: the C++ timer skips an
+  // unchanged frame, and a flat trace must still scroll.
+  historyClock += dt;
+  let pushed = false;
+  while (historyClock >= HISTORY_DT) { pushHistory(); historyClock -= HISTORY_DT; pushed = true; }
+  if (pushed) drawHistory();
+  requestAnimationFrame(frame);
+}
+
+// ── Backend events (plan P11) ──────────────────────────────────────────
+// ambiMeters: [levelIn, levelOut, compGr, limGr, env] as integer tenths
+// of a dB. ambiStatus: { order, channels, latency, sampleRate }.
+function initBackendEvents() {
+  const backend = window.__JUCE__ && window.__JUCE__.backend;
+  if (!backend || !backend.addEventListener) { console.warn('No JUCE backend: meters and status are idle'); return; }
+
+  backend.addEventListener('ambiMeters', (frameData) => {
+    if (!frameData || frameData.length < 5) return;
+    meters.levelIn  = frameData[0] / 10;
+    meters.levelOut = frameData[1] / 10;
+    meters.compGr   = frameData[2] / 10;
+    meters.limGr    = frameData[3] / 10;
+    meters.env      = frameData[4] / 10;
+  });
+
+  backend.addEventListener('ambiStatus', (s) => {
+    if (!s) return;
+    ambiStatus = { order: Number(s.order), channels: Number(s.channels) };
+    paintStatus();
+  });
+}
+
+function loadParameterDefaults() {
+  let fn = null;
+  try { fn = Juce.getNativeFunction('getParamDefaults'); } catch (e) { fn = null; }
+  if (!fn) return;
+  fn().then((d) => { if (d && typeof d === 'object') paramDefaults = d; })
+      .catch((e) => console.warn('Could not read parameter defaults:', e));
+}
+
+// Tells the editor the page is bound. It answers with ambiStatus; the 30 Hz
+// meter timer behind the same call is Stage 3 T12.
+function notifyPageReady() {
+  try { Juce.getNativeFunction('pageReady')().catch(() => {}); }
+  catch (e) { console.warn('pageReady not available:', e); }
+}
+
+// ── Settings popover ───────────────────────────────────────────────────
+function initSettingsPopover() {
+  const gearBtn = document.getElementById('gear-btn');
+  const popover = document.getElementById('settings-popover');
+  if (gearBtn === null || popover === null) {
+    console.warn('settings popover missing: language selector unavailable');
+    return;
+  }
+
+  const setOpen = (open) => {
+    popover.hidden = !open;
+    gearBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
+  gearBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(popover.hidden);
+  });
+
+  // pointerdown in the capture phase, not a document mousedown: the knobs
+  // call preventDefault in their own pointerdown, which suppresses the
+  // compatibility mousedown and would leave the panel open.
+  document.addEventListener('pointerdown', (e) => {
+    if (popover.hidden) return;
+    if (popover.contains(e.target) || gearBtn.contains(e.target)) return;
+    setOpen(false);
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !popover.hidden) {
+      setOpen(false);
+      gearBtn.focus();
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// i18n runtime: the canon block, copied from O-Comp at HEAD (1.11.5), only
+// de-indented (check-i18n [6] compares it with scripts/i18n-canon.js).
+// Nothing is added inside it; the page's own language hook wraps applyI18n
+// from init().
+// ═══════════════════════════════════════════════════════════════════════
+let uiLanguage = 'en';
+let getUiLanguageNative = null;
+let setUiLanguageNative = null;
+
+// LABELS first, I18N as the fallback: a control whose tooltip title already IS
+// its label carries one key, not two copies of the same string.
+function trLabel(key, lang, vars) {
+    const entry = (typeof LABELS === 'object' && LABELS && LABELS[key]) || I18N[key];
+    if (!entry) { console.warn(`i18n: missing label key ${key}`); return key; }
+    const s = entry[lang] || entry.en;
+    const resolve = (v) => {
+        const nested = (typeof LABELS === 'object' && LABELS && LABELS[v]) || I18N[v];
+        return nested ? String((nested[lang] || nested.en).t) : String(v);
+    };
+    return vars
+        ? String(s.t).replace(/\{(\w+)\}/g, (m, n) => (n in vars ? resolve(vars[n]) : m))
+        : String(s.t);
+}
+
+function applyLabel(el) {
+    const key = el.dataset.i18n;
+    if (!key) return;
+    let vars = null;
+    try { vars = el.dataset.i18nVars ? JSON.parse(el.dataset.i18nVars) : null; }
+    catch (e) { console.warn(`i18n: bad vars on ${key}`); }
+    const s = trLabel(key, uiLanguage, vars);
+    el.dataset.label = s;
+    el.textContent   = s;
+}
+
+function applyI18nAttributes(el) {
+    const pairs = [['i18nAria', 'aria-label'], ['i18nPlaceholder', 'placeholder'], ['i18nAlt', 'alt']];
+    for (const [prop, attr] of pairs) {
+        const key = el.dataset[prop];
+        if (key) el.setAttribute(attr, trLabel(key, uiLanguage, null));
+    }
+}
+
+function setLabel(el, key, vars) {
+    if (!el) return;
+    el.dataset.i18n = key;
+    if (vars) el.dataset.i18nVars = JSON.stringify(vars); else delete el.dataset.i18nVars;
+    applyLabel(el);
+}
+
+function applyI18n(lang) {
+    uiLanguage = LANGUAGES.includes(lang) ? lang : 'en';
+    // <html lang> follows the selector: screen readers pick the French voice,
+    // and CSS hyphens:auto / quotes resolve in the page's actual language.
+    document.documentElement.lang = uiLanguage;
+    for (const [selector, key, wrapper, vars] of TIP_BINDINGS) {
+        const el = document.querySelector(selector);
+        if (!el) { console.warn(`i18n: tip target not found: ${selector}`); continue; }
+        const target = wrapper ? (el.closest(wrapper) || el) : el;
+        const s = tr(key, uiLanguage, vars);
+        target.setAttribute('data-tip-title', s.t);
+        target.setAttribute('data-tip', s.b);
+    }
+    for (const el of document.querySelectorAll('[data-i18n]')) applyLabel(el);
+    for (const el of document.querySelectorAll('[data-i18n-aria],[data-i18n-placeholder],[data-i18n-alt]'))
+        applyI18nAttributes(el);
+    const sel = document.getElementById('lang-select');
+    if (sel && sel.value !== uiLanguage) sel.value = uiLanguage;
+}
+
+// Exposed so a clamp gate can drive the language without teaching the ui-stub a
+// promise contract: page.evaluate((l) => window.__setLanguage(l), 'fr').
+window.__setLanguage = applyI18n;
+// Exposed for the same reason, and so a sibling module can write a localized
+// label without app.js having to export anything — O-Bitrot's controller is an
+// inline <script type="module">, where an export declaration has nowhere to go.
+window.__setLabel = setLabel;
+window.__reapplyI18n = () => applyI18n(uiLanguage);
+
+function initI18n() {
+    try {
+        getUiLanguageNative = Juce.getNativeFunction('getUiLanguage');
+        setUiLanguageNative = Juce.getNativeFunction('setUiLanguage');
+    } catch (e) {
+        console.warn('Language preference not available, session-only:', e);
+    }
+
+    // Paint the default SYNCHRONOUSLY first. Never blank, never a flash.
+    try { applyI18n('en'); } catch (e) { console.error('i18n init failed:', e); }
+
+    if (getUiLanguageNative) {
+        getUiLanguageNative()
+            .then((code) => applyI18n(code))
+            .catch((e) => console.warn('Could not read language preference:', e));
+    }
+
+    const sel = document.getElementById('lang-select');
+    if (sel) sel.addEventListener('change', (e) => {
+        applyI18n(e.target.value);
+        if (setUiLanguageNative) setUiLanguageNative(uiLanguage).catch(() => {});
+    });
+}
+
+// Runs after every language sweep: canvas text and the spoken value of
+// the two filter knobs are not [data-i18n] nodes.
+function afterLanguageApplied() {
+  drawTransferCurve();
+  drawHistory();
+  KNOB_IDS.forEach(updateKnobVisual);
+}
+
+// ── Tooltips (canon renderer, O-ReverseDelay form) ─────────────────────
+// Reads data-tip-title / data-tip off the anchor; both are written only by
+// applyI18n() from TIP_BINDINGS.
+function handleTooltipOver(e) {
+  const target = e.target.closest ? e.target.closest('[data-tip]') : null;
+  if (!target || target === tooltipTarget) return;
+
+  tooltipTarget = target;
+  clearTimeout(tooltipTimer);
+
+  if (tooltipSuppressed) return;
+  tooltipTimer = setTimeout(() => showTooltip(target), TOOLTIP_DELAY_MS);
+}
+
+function handleTooltipOut(e) {
+  const target = e.target.closest ? e.target.closest('[data-tip]') : null;
+  if (!target) return;
+  // Moving between children of the same control is not a real exit.
+  if (e.relatedTarget && target.contains(e.relatedTarget)) return;
+  hideTooltip();
+}
+
+function showTooltip(target) {
+  if (!tooltipEl || tooltipSuppressed || target !== tooltipTarget) return;
+  // The switch is a SHOW gate: the renderer is delegated on document.
+  if (!tipsEnabled && !target.hasAttribute('data-tip-always')) return;
+
+  const title = target.getAttribute('data-tip-title');
+  const body  = target.getAttribute('data-tip');
+
+  // textContent throughout: the copy stays inert.
+  tooltipEl.textContent = '';
+
+  if (title) {
+    const titleEl = document.createElement('div');
+    titleEl.className = 'tooltip-title';
+    titleEl.textContent = title;
+    tooltipEl.appendChild(titleEl);
+  }
+
+  const bodyEl = document.createElement('div');
+  bodyEl.className = 'tooltip-body';
+  bodyEl.textContent = body;
+  tooltipEl.appendChild(bodyEl);
+
+  const anchor = target.getBoundingClientRect();
+
+  // MEASURE-THEN-PIN: a fixed box with left set and width auto shrinks to
+  // the space on its right. Release the width, measure from the left edge,
+  // pin it, then place.
+  tooltipEl.style.width = '';
+  tooltipEl.style.left  = '0px';
+  tooltipEl.style.top   = '0px';
+
+  const width = tooltipEl.getBoundingClientRect().width;
+  tooltipEl.style.width = `${width}px`;
+  const height = tooltipEl.getBoundingClientRect().height;
+
+  // Prefer above; flip below only when there is no room at the top.
+  let top = anchor.top - height - TOOLTIP_MARGIN;
+  let placement = 'above';
+  if (top < TOOLTIP_MARGIN) {
+    top = anchor.bottom + TOOLTIP_MARGIN;
+    placement = 'below';
+  }
+
+  const anchorCentreX = anchor.left + anchor.width / 2;
+  const maxLeft = window.innerWidth - width - TOOLTIP_MARGIN;
+  const left = Math.max(TOOLTIP_MARGIN, Math.min(maxLeft, anchorCentreX - width / 2));
+
+  tooltipEl.style.left = `${left}px`;
+  tooltipEl.style.top  = `${top}px`;
+  tooltipEl.dataset.placement = placement;
+
+  const arrowX = Math.max(10, Math.min(width - 10, anchorCentreX - left));
+  tooltipEl.style.setProperty('--arrow-x', `${arrowX}px`);
+
+  tooltipEl.classList.add('visible');
+  tooltipEl.setAttribute('aria-hidden', 'false');
+}
+
+function hideTooltip() {
+  clearTimeout(tooltipTimer);
+  tooltipTarget = null;
+  if (!tooltipEl) return;
+  tooltipEl.classList.remove('visible');
+  tooltipEl.setAttribute('aria-hidden', 'true');
+}
+
+// The hover-help switch. Default ON; stored in localStorage.
+function applyTipsEnabled(on) {
+  tipsEnabled = !!on;
+  if (!tipsEnabled) hideTooltip();
+  const btn = document.getElementById('tips-toggle');
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', tipsEnabled ? 'true' : 'false');
+  if (tipsEnabled) setLabel(btn, 'ui.on');
+  else             setLabel(btn, 'ui.off');
+}
+
+function initTipsToggle() {
+  const btn = document.getElementById('tips-toggle');
+  if (!btn) { console.error('Missing tips-toggle element'); return; }
+  let stored = null;
+  try { stored = localStorage.getItem(TIPS_STORAGE_KEY); } catch (e) { stored = null; }
+  // Anything that is not the literal string "false" resolves to ON.
+  applyTipsEnabled(stored !== 'false');
+  btn.addEventListener('click', () => {
+    applyTipsEnabled(!tipsEnabled);
+    try { localStorage.setItem(TIPS_STORAGE_KEY, String(tipsEnabled)); }
+    catch (e) { /* private mode: the switch still works, it just forgets */ }
+  });
+}
+
+function initTooltips() {
+  tooltipEl = document.getElementById('tooltip');
+  if (!tooltipEl) { console.warn('Tooltip element not found: tooltips disabled'); return; }
+
+  document.addEventListener('mouseover', handleTooltipOver);
+  document.addEventListener('mouseout', handleTooltipOut);
+
+  // Any press begins a click or a drag: the tip goes and stays away until
+  // release. Capture phase, because the knobs preventDefault their own.
+  document.addEventListener('pointerdown', () => {
+    tooltipSuppressed = true;
+    hideTooltip();
+  }, true);
+  document.addEventListener('pointerup', () => { tooltipSuppressed = false; }, true);
+  document.addEventListener('pointercancel', () => { tooltipSuppressed = false; }, true);
+}
+
+// ── Entry point ────────────────────────────────────────────────────────
+function init() {
+  segIn = buildMeter('meter-in');
+  segOut = buildMeter('meter-out');
+  segComp = buildMeter('meter-comp-gr');
+  segLim = buildMeter('meter-lim-gr');
+
+  const levelFrac = (d) => (LEVEL_MAX - d) / (LEVEL_MAX - LEVEL_MIN);
+  buildRuler('ruler-in', 'meter-in', [6, 0, -12, -24, -36, -48, -60], levelFrac, true);
+  buildRuler('ruler-out', 'meter-out', [6, 0, -12, -24, -36, -48, -60], levelFrac, true);
+  buildRuler('ruler-comp-gr', 'meter-comp-gr', [0, 6, 12, 18, 24], (g) => g / COMP_GR_RANGE, false);
+  buildRuler('ruler-lim-gr', 'meter-lim-gr', [0, 3, 6, 9, 12], (g) => g / LIM_GR_RANGE, false);
+
+  curve = fitCanvas(document.getElementById('transferCurveCanvas'));
+  dot = fitCanvas(document.getElementById('transferDotCanvas'));
+  hist = fitCanvas(document.getElementById('historyCanvas'));
+
+  // The page's language hook, installed BEFORE initI18n(): the canon
+  // region is byte-compared, so the hook wraps applyI18n from here.
+  {
+    const canonApplyI18n = applyI18n;
+    applyI18n = (lang) => { canonApplyI18n(lang); afterLanguageApplied(); };
+    window.__setLanguage = applyI18n;
+  }
+
+  // Language first: the toggles below write their faces through setLabel.
+  try { initSettingsPopover(); } catch (e) { console.error('settings popover init failed:', e); }
+  try { initI18n(); }           catch (e) { console.error('i18n init failed:', e); }
+
+  KNOB_IDS.forEach((id) => bindKnob(id));
+  SELECT_IDS.forEach((id) => bindSelect(id));
+  bindToggle('auto_gain');
+  bindToggle('sc_listen');
+  bindToggle('bypass', { fixedFace: true });
+  bindToggle('limiter_enabled', {
+    // A pure function of the toggle state: no debounce, nothing that acts
+    // on a transient value during a preset load.
+    onPaint: (value) => {
+      document.getElementById('sec-lim').classList.toggle('dimmed', !value);
+      paintCeilingMarker();
+      drawTransferCurve();
+    },
+  });
+
+  // The static curve repaints on parameter change, not per frame.
+  ['threshold', 'ratio', 'knee', 'output_gain', 'mix', 'ceiling'].forEach((id) => {
+    sliderState[id].valueChangedEvent.addListener(drawTransferCurve);
+    sliderState[id].propertiesChangedEvent.addListener(drawTransferCurve);
+  });
+  toggleState.auto_gain.valueChangedEvent.addListener(drawTransferCurve);
+  sliderState.ceiling.valueChangedEvent.addListener(paintCeilingMarker);
+  sliderState.ceiling.propertiesChangedEvent.addListener(paintCeilingMarker);
+
+  loadParameterDefaults();       // async; nothing else waits on it
+
+  try { initTooltips(); }   catch (e) { console.error('tooltip init failed:', e); }
+  try { initTipsToggle(); } catch (e) { console.error('tips toggle init failed:', e); }
+
+  initBackendEvents();
+  paintCeilingMarker();
+  drawTransferCurve();
+  drawHistory();
+
+  // Canvas text keeps the fallback face until the font has loaded.
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load("11px 'EB Garamond'").then(() => { drawTransferCurve(); drawHistory(); });
+  }
+
+  requestAnimationFrame(frame);
+  notifyPageReady();
+}
+
+// Single call, at the BOTTOM of the module: every binding above is initialised.
+init();

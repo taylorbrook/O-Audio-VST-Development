@@ -415,6 +415,35 @@ const TERMS = {
     'orbit':                    ['orbite'],
     'latency':                  ['latence'],
 
+    // ── ambisonic dynamics (O-AmbiComp Stage 3, 2026-12-10) ─────────────────
+    // Two kinds of row. PORTED: faces two reviewed tables already ship
+    // (O-Comp, O-MultiBandCompressor, O-Contrabass, O-SpectralShaper), settled
+    // here so a third author cannot render them differently; every existing
+    // site already conforms. [ASSUMED]: new renderings, standard technical
+    // usage, not checked against a terminology base and not yet read by the
+    // developer. 'knee' / 'makeup' / 'makeup gain' / 'threshold' / 'ratio' /
+    // 'bypass' / 'order' / 'latency' are settled above and are not repeated.
+    // "Sidechain" stays the loan, as in O-Comp's reviewed caption; SC is its
+    // abbreviation and PH / PB are passe-haut / passe-bas ('lp filter' above).
+    'compressor':               ['compresseur'],                    // [ASSUMED]
+    'limiter':                  ['limiteur'],                       // [ASSUMED]
+    'detector':                 ['détecteur'],                      // ported: O-Comp section caption
+    'sidechain':                ['sidechain'],                      // ported: O-Comp section caption (the loan)
+    'detector / sidechain':     ['détecteur / sidechain'],          // ported: O-Comp, O-MultiBandCompressor (reviewed)
+    'sc hpf':                   ['sc ph'],                          // ported: O-Comp, O-MultiBandCompressor (reviewed)
+    'sc lpf':                   ['sc pb'],                          // ported: O-Comp, O-MultiBandCompressor (reviewed)
+    'sc listen':                ['écoute sc'],                      // ported: O-Comp, O-MultiBandCompressor (reviewed)
+    'auto makeup':              ['compensation auto', 'compens. auto'],   // root ported from O-MultiBandCompressor's tooltip title; Compens. auto pairs with the 'makeup' caption Compens. on the same page
+    'gr':                       ['rg'],                             // ported: O-MultiBandCompressor (réduction de gain)
+    'gain reduction':           ['réduction de gain'],              // ported: O-Comp canvas caption
+    'transfer curve':           ['courbe de transfert'],            // ported: O-Comp (reviewed)
+    'ceiling':                  ['plafond'],                        // ported: O-Contrabass limiter ceiling
+    'lookahead':                ['anticipation'],                   // ported: O-SpectralShaper
+    'true peak':                ['crête vraie'],                    // [ASSUMED] crête as in O-Gain / O-simpleAmbisonics 'Peak'
+    'field energy':             ['énergie du champ sonore', 'énergie du champ'],   // [ASSUMED] champ sonore as in 'soundfield'; the short form is a select face
+    'omni':                     ['omnidirectionnel', 'omni'],       // [ASSUMED] the order-0 component
+    'omni (w)':                 ['omni (w)'],                       // [ASSUMED] W is the channel letter and stays as written (sameAsEn in the table)
+
     // ── pedagogic family (O-simple*) ────────────────────────────────────────
     'lesson presets':           ['préréglages de leçon', 'leçons'],
     'concept presets':          ['préréglages pédagogiques'],

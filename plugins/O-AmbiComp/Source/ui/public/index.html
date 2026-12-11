@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<!--
+  This file is part of O-AmbiComp, an Ouaricon Audio plugin.
+  Copyright (C) 2026  Ouaricon Audio
+
+  SPDX-License-Identifier: AGPL-3.0-or-later
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<!--
+  O-AmbiComp page, from mockup v1 (finalised 2026-12-10). Frame 900 x 560, fixed.
+
+  Controller: js/app.js, with js/meters.js, js/curve.js and js/i18n.js.
+  Served beside it: css/eb-garamond.css + fonts (modules/ui/eb-garamond),
+  css/fluted-dial.css (modules/ui/fluted-dial), js/juce/index.js,
+  paper-bg.jpg, shell.png. Headless: scripts/serve-ui.js.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ouaricon AmbiComp</title>
+
+  <!-- Module stylesheets BEFORE the page's own rules, so the page wins ties. -->
+  <link rel="stylesheet" href="css/eb-garamond.css" />
+  <link rel="stylesheet" href="css/fluted-dial.css" />
+  <style>
+    /* Palette: O-Comp 1.11 tokens, plus the two inks this plugin adds
+       (ochre = compressor reduction, madder = everything the limiter owns).
+       Canvas cannot read var(): the canvas colours are mirrored in CANVAS_INK. */
+    :root {
+      --ink:        #3C2F2F;
+      --ink-soft:   #5C4033;
+      --text-muted: #715D45;
+      --paper:      #F5E6D3;
+      --paper-rgb:  245, 230, 211;
+      --paper-ground: #E7CFB0;
+      --cream:      #FFF8DC;
+      --cream-rgb:  255, 248, 220;
+      --tan-hi:     #E8D5BF;
+      --tan:        #D4C4B0;
+      --btn-idle:   #D5C4AD;
+      --btn-hover:  #C0AD94;
+      --walnut:     #8B7355;
+      --walnut-rgb: 139, 115, 85;
+      --moss:       #8BA870;
+      --moss-rgb:   139, 168, 112;
+      --sage:       #6B8E4E;
+      --leaf-fill:  #4E6839;
+      --amber:      #C9A27B;
+
+      --ochre:      #B97A2B;   /* compressor GR ink */
+      --ochre-fill: #8A5A1F;   /* lit toggles under paper text (4.8:1) */
+      --ochre-led:  #E3A84F;
+      --ochre-led-rgb: 227, 168, 79;
+      --madder:     #8C3B2E;   /* limiter ink: GR, ceiling guide and marker */
+      --madder-led: #C9553F;
+
+      --font-serif: 'EB Garamond', 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
+
+      /* fluted-dial tokens (modules/ui/fluted-dial), mapped as O-Comp 1.11.5
+         maps them. Cap and dark flute keep the module's wheat fallbacks.
+         --fd-turn is left at the module's 0.05 s and zeroed under reduced motion. */
+      --fd-flute-a: var(--tan-hi);
+      --fd-rim:     var(--walnut);
+      --fd-ink:     var(--ink);
+    }
+
+    /* CRITICAL: WebView constraints */
+    html, body { height: 100%; margin: 0; padding: 0; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: default;
+      overflow: hidden;
+      background: var(--paper-ground);
+    }
+
+    /* FIXED PLUGIN FRAME 900 x 560 (v1-ui.yaml window; setSize (900, 560)). */
+    .plugin-frame {
+      width: 900px;
+      height: 560px;
+      position: relative;
+      overflow: hidden;
+
+      background-color: var(--paper-ground);
+      background-image:
+        linear-gradient(rgba(var(--paper-rgb), 0.40), rgba(var(--paper-rgb), 0.40)),
+        url('paper-bg.jpg');
+      background-size: cover;
+      background-position: center;
+      color: var(--ink);
+      font-family: var(--font-serif);
+    }
+
+    .container { width: 100%; height: 100%; position: relative; }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    .header-left {
+      position: absolute;
+      left: 16px;
+      top: 15px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title {
+      font-size: 16px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      line-height: 22px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    /* Order / channels, plus the detector order only when it is clamped by
+       the track order or replaced by Omni (W). WIDTH PINNED at the widest
+       form (French, clamped, order 7, 64 channels), so nothing moves with the
+       language or the track. Not .knob-value: that class is the knob census. */
+    .status-line {
+      width: 164px;
+      height: 16px;
+      line-height: 16px;
+      padding-left: 12px;
+      border-left: 1px solid rgba(var(--walnut-rgb), 0.55);
+      font-size: 12px;
+      font-style: italic;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .header-rule {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      top: 43px;
+      height: 1px;
+      background: rgba(var(--walnut-rgb), 0.38);
+    }
+
+    /* Preset bar (O-Comp) */
+    .preset-bar {
+      position: absolute;
+      left: 532px;
+      top: 15px;
+      width: 250px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(var(--moss-rgb), 0.25);
+      border: 1px solid var(--walnut);
+      border-radius: 3px;
+      padding: 2px 4px;
+      box-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+      z-index: 10;
+    }
+
+    .preset-nav-btn {
+      width: 18px;
+      height: 16px;
+      padding: 0;
+      background: var(--btn-idle);
+      border: 1px solid var(--walnut);
+      border-radius: 2px;
+      font-family: var(--font-serif);
+      font-size: 11px;
+      font-weight: bold;
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.1s;
+    }
+    .preset-nav-btn:hover { background: var(--btn-hover); }
+
+    .preset-name-container { position: relative; flex: 1 1 auto; min-width: 0; }
+
+    .preset-name {
+      display: block;
+      height: 16px;
+      line-height: 14px;
+      text-align: center;
+      font-size: 10px;
+      color: var(--ink);
+      padding: 1px 4px;
+      background: var(--paper);
+      border-radius: 2px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .preset-name:hover { background: var(--cream); }
+
+    .preset-dropdown {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: 132px;
+      max-height: 200px;
+      overflow-y: auto;
+      background: var(--paper);
+      border: 1px solid var(--walnut);
+      border-radius: 3px;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.2);
+      z-index: 100;
+      margin-top: 4px;
+    }
+    .preset-dropdown.open { display: block; }
+    .preset-dropdown-header {
+      padding: 3px 8px;
+      font-size: 9px;
+      line-height: 1.1111;
+      color: var(--ink-soft);
+      font-weight: bold;
+      background: rgba(var(--walnut-rgb), 0.15);
+      border-bottom: 1px solid rgba(var(--walnut-rgb), 0.3);
+    }
+    .preset-dropdown-item {
+      padding: 4px 8px;
+      font-size: 10px;
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .preset-dropdown-item:hover { background: rgba(var(--moss-rgb), 0.3); }
+    .preset-dropdown-item.active { background: rgba(var(--moss-rgb), 0.5); font-weight: bold; }
+
+    .preset-action-btn {
+      width: 34px;
+      height: 16px;
+      padding: 0;
+      flex: 0 0 auto;
+      background: var(--btn-idle);
+      border: 1px solid var(--walnut);
+      border-radius: 2px;
+      font-family: var(--font-serif);
+      font-size: 9px;
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.1s;
+    }
+    .preset-action-btn:hover { background: var(--btn-hover); }
+
+    /* Settings cluster (O-Comp). At the right edge here, so the panel opens
+       down and is anchored RIGHT. */
+    .settings-cluster {
+      position: absolute;
+      top: 15px;
+      left: 862px;
+      z-index: 60;
+    }
+
+    .gear-btn {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      background: var(--btn-idle);
+      border: 1px solid var(--walnut);
+      border-radius: 2px;
+      color: var(--ink);
+      font-family: var(--font-serif);
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.1s;
+    }
+    .gear-btn:hover { background: var(--btn-hover); }
+    .gear-btn[aria-expanded="true"] { background: var(--leaf-fill); border-color: var(--leaf-fill); color: var(--paper); }
+    .gear-btn:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+
+    .settings-popover {
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      z-index: 61;
+      width: 176px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: var(--paper);
+      border: 1px solid var(--walnut);
+      border-radius: 4px;
+      box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.2);
+    }
+    .settings-popover[hidden] { display: none; }
+
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+    .settings-label {
+      font-size: 9px;
+      line-height: 1.1111;
+      color: var(--ink-soft);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .settings-select {
+      flex: 0 0 auto;
+      padding: 2px 4px;
+      background: rgba(var(--cream-rgb), 0.8);
+      border: 1px solid var(--walnut);
+      border-radius: 2px;
+      color: var(--ink);
+      font-family: var(--font-serif);
+      font-size: 10px;
+      line-height: 1.2;
+      cursor: pointer;
+      outline: none;
+    }
+    .settings-select:focus-visible { outline: 2px solid var(--sage); outline-offset: 1px; }
+
+    .settings-toggle {
+      padding: 2px 4px;
+      background: rgba(var(--cream-rgb), 0.8);
+      border: 1px solid var(--walnut);
+      border-radius: 2px;
+      color: var(--ink);
+      font-family: var(--font-serif);
+      font-size: 10px;
+      line-height: 1.2;
+      outline: none;
+      flex: 0 0 auto;
+      min-width: 42px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .settings-toggle[aria-pressed="true"] { background: var(--leaf-fill); border-color: var(--leaf-fill); color: var(--paper); }
+    .settings-toggle:focus-visible { outline: 2px solid var(--sage); outline-offset: 1px; }
+
+    /* ── Sections ───────────────────────────────────────────────────────── */
+    /* The 1 px edge is an inset shadow, not a border: absolutely positioned
+       children are measured from the padding box, and a border would shift
+       every coordinate below by one pixel. */
+    .section {
+      position: absolute;
+      top: 50px;
+      height: 240px;
+      border-radius: 4px;
+      background: rgba(var(--paper-rgb), 0.36);
+      box-shadow: inset 0 0 0 1px rgba(var(--walnut-rgb), 0.5);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .section-caption {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      top: 8px;
+      height: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      line-height: 13px;
+      font-weight: bold;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .section-caption::after {
+      content: '';
+      flex: 1 1 auto;
+      height: 1px;
+      background: rgba(var(--walnut-rgb), 0.45);
+    }
+
+    /* One knob or toggle with its caption line and readout line. */
+    .control-group {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    /* Every caption is as wide as its column and no wider: a face that does
+       not fit is shortened in js/i18n.js, never allowed to overhang. */
+    .param-label {
+      width: 100%;
+      height: 12px;
+      line-height: 12px;
+      font-size: 11px;
+      color: var(--ink);
+      text-align: center;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .value-display {
+      width: 100%;
+      height: 11px;
+      line-height: 11px;
+      font-size: 9px;
+      color: var(--ink);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Knob: the suite's fluted dial (modules/ui/fluted-dial, placement B).
+       .knob-container is the bound element (data-param, role, tabindex, drag);
+       .knob-visual is its 52 px hit box; the drawn dial is a 46 px child at
+       the same centre, inset (52 - 46) / 2, so its dot scale (r 27.5) stays
+       inside the column. Only .fluted-dial-pointer turns, through --fd-rot
+       written on .knob-visual. The page sets no background, border or shadow
+       on the dial: the module stylesheet draws it. */
+    .knob-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+      outline: none;
+      border-radius: 50%;
+    }
+    .knob-container:focus-visible { outline: 2px solid var(--sage); outline-offset: 1px; }
+
+    .knob-visual { width: 52px; height: 52px; position: relative; transition: opacity 0.2s ease; }
+
+    .knob-visual > .fluted-dial { position: absolute; inset: 3px; }
+
+    /* Toggle (O-Comp .toggle-button.sc-toggle, 56 x 24). The 52 px slot
+       centres the button on the knob centre line, so captions share one line
+       per row. */
+    .toggle-slot { width: 100%; height: 52px; display: flex; align-items: center; justify-content: center; }
+
+    .toggle-button {
+      width: 56px;
+      height: 24px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--walnut);
+      border-radius: 4px;
+      background: linear-gradient(to bottom, var(--tan-hi), var(--tan));
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-serif);
+      font-size: 9px;
+      font-weight: bold;
+      line-height: 1;
+      letter-spacing: 0.5px;
+      color: var(--ink);
+      white-space: nowrap;
+      transition: all 0.15s ease;
+      box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.5),
+        0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+    .toggle-button:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+
+    .toggle-button.active {
+      background: var(--leaf-fill);
+      border-color: var(--leaf-fill);
+      color: var(--paper);
+      box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.3),
+        0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    /* LIT: states the user must not forget are on (SC Listen, Bypass). */
+    .toggle-button.lit.active {
+      background: var(--ochre-fill);
+      border-color: var(--ochre-fill);
+      color: var(--paper);
+      box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.3),
+        0 0 0 1px rgba(var(--ochre-led-rgb), 0.9),
+        0 0 9px 1px rgba(var(--ochre-led-rgb), 0.85);
+    }
+
+    .toggle-button.header-toggle {
+      position: absolute;
+      left: 792px;
+      top: 15px;
+      width: 60px;
+      height: 22px;
+      font-size: 10px;
+      font-weight: normal;
+      border-radius: 3px;
+    }
+
+    /* Detector selects: caption left, select right. The SELECT is pinned
+       (appearance:none exposes the caption width), never content-sized. */
+    .select-row {
+      position: absolute;
+      left: 13px;
+      width: 186px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .select-row .param-label { width: 70px; text-align: left; }
+
+    .sc-select {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 108px;
+      height: 22px;
+      padding: 0 18px 0 7px;
+      border: 1px solid var(--walnut);
+      border-radius: 3px;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0.5 0.5 L4 4.2 L7.5 0.5' fill='none' stroke='%233C2F2F' stroke-width='1.2'/%3E%3C/svg%3E") no-repeat right 6px center,
+        linear-gradient(to bottom, var(--tan-hi), var(--tan));
+      color: var(--ink);
+      font-size: 10px;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5), 0 1px 2px rgba(0, 0, 0, 0.15);
+    }
+    .sc-select:focus-visible { outline: 2px solid var(--sage); outline-offset: 1px; }
+
+    /* ── LED meters ─────────────────────────────────────────────────────── */
+    .led-meter {
+      position: absolute;
+      display: flex;
+      flex-direction: column-reverse;   /* level: bottom-up */
+      gap: 2px;
+      background: rgba(var(--walnut-rgb), 0.1);
+      border: 1px solid var(--walnut);
+      padding: 2px 3px;
+      border-radius: 2px;
+      transition: opacity 0.2s ease;
+    }
+    .led-meter.top-down { flex-direction: column; }
+
+    .led-segment {
+      width: 100%;
+      height: 12px;
+      flex: 0 0 auto;
+      background: var(--walnut);
+      border-radius: 1px;
+      transition: background 0.1s ease;
+    }
+    .led-meter.top-down .led-segment { height: 5px; }
+
+    .led-segment.active-low  { background: var(--moss);  box-shadow: 0 0 4px var(--moss); }
+    .led-segment.active-mid  { background: var(--sage);  box-shadow: 0 0 4px var(--sage); }
+    .led-segment.active-high { background: var(--amber); box-shadow: 0 0 4px var(--amber); }
+    .led-segment.active-over { background: var(--madder-led); box-shadow: 0 0 4px var(--madder-led); }
+    .led-segment.active-comp { background: var(--ochre-led);  box-shadow: 0 0 4px var(--ochre-led); }
+    .led-segment.active-lim  { background: var(--madder-led); box-shadow: 0 0 4px var(--madder-led); }
+
+    .meter-label {
+      position: absolute;
+      height: 11px;
+      line-height: 11px;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    /* Numeric meter readouts. Their own class on purpose: .knob-value is the
+       tooltip clamp gate's knob census. */
+    .meter-readout {
+      position: absolute;
+      height: 11px;
+      line-height: 11px;
+      font-size: 9px;
+      font-weight: bold;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Ruler: same top and height as its column; marks are placed by script
+       from the column's border box (border 1 + padding 2). */
+    .ruler { position: absolute; pointer-events: none; }
+    .ruler .tick {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      font-size: 9px;
+      line-height: 9px;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .ruler .tick::before {
+      content: '';
+      position: absolute;
+      top: -0.5px;
+      width: 3px;
+      height: 1px;
+      background: var(--walnut);
+      transition: opacity 0.2s ease;
+    }
+    .ruler .tick span { position: absolute; top: -5px; }
+    .ruler.side-right .tick::before { left: 0; }
+    .ruler.side-right .tick span { left: 6px; }
+    .ruler.side-left .tick::before { right: 0; }
+    .ruler.side-left .tick span { right: 6px; }
+
+    /* Ceiling marker on the Out column. */
+    .ceiling-marker {
+      position: absolute;
+      left: 863px;
+      width: 24px;
+      height: 2px;
+      background: var(--madder);
+      border-radius: 1px;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 2;
+    }
+    .ceiling-marker::after {
+      content: '';
+      position: absolute;
+      right: -6px;
+      top: -3px;
+      border-style: solid;
+      border-width: 4px 6px 4px 0;
+      border-color: transparent var(--madder) transparent transparent;
+    }
+
+    /* ── Limiter off: graphics dimmed, text ink kept, controls editable ─── */
+    .section.dimmed {
+      background: rgba(var(--paper-rgb), 0.16);
+      box-shadow: inset 0 0 0 1px rgba(var(--walnut-rgb), 0.26);
+    }
+    .section.dimmed .knob-visual,
+    .section.dimmed .led-meter { opacity: 0.4; }
+    .section.dimmed .ruler .tick::before { opacity: 0.4; }
+    .section.dimmed .section-caption::after { opacity: 0.5; }
+    .ceiling-marker.dimmed { opacity: 0.35; }
+
+    /* ── Display panels (O-Comp .viz-panel) ─────────────────────────────── */
+    .viz-panel {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.6);
+      border: 2px solid var(--walnut);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    /* Two layered canvases in the transfer panel: the static curve below, the
+       live dot above. Both fill the panel's padding box. */
+    .viz-panel canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+    .shell-background {
+      position: absolute;
+      inset: 0;
+      background-image: url('shell.png');
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      opacity: 0.5;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    .viz-label {
+      position: absolute;
+      font-size: 9px;
+      line-height: 1.1111;
+      color: var(--ink);
+      background: rgba(var(--paper-rgb), 0.8);
+      padding: 2px 8px;
+      border-radius: 2px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .viz-legend {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 8px;
+      background: rgba(var(--paper-rgb), 0.8);
+      border-radius: 2px;
+      font-size: 9px;
+      line-height: 14px;
+      color: var(--ink);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    .viz-legend .item { display: flex; align-items: center; gap: 5px; }
+    /* Each legend face is WIDTH PINNED at its widest language (en / fr / zh:
+       34.0 / 39.0 / 19.0, 61.0 / 62.2 / 57.0, 43.8 / 45.8 / 57.0 px), so the
+       swatches and the right-anchored box do not move with the language. */
+    .viz-legend .item > span { display: block; flex: 0 0 auto; overflow: hidden; }
+    .viz-legend .item > span[data-i18n="legend.env"]  { width: 40px; }
+    .viz-legend .item > span[data-i18n="legend.comp"] { width: 63px; }
+    .viz-legend .item > span[data-i18n="legend.lim"]  { width: 58px; }
+    .viz-legend i { display: block; width: 12px; }
+    .viz-legend .sw-env  { height: 0; border-top: 2px solid #4E6839; }
+    .viz-legend .sw-comp { height: 7px; background: rgba(185, 122, 43, 0.6); border-top: 1px solid #A56A1C; }
+    .viz-legend .sw-lim  { height: 7px; background: rgba(140, 59, 46, 0.85); border-top: 1px solid #8C3B2E; }
+
+    /* ── Tooltip (canon renderer, O-ReverseDelay form) ──────────────────── */
+    /* position: fixed anchors the tip to the viewport; it lives outside the
+       frame so the frame's overflow cannot clip it. */
+    .tooltip {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 1000;
+      max-width: 230px;
+      padding: 7px 10px;
+      background: var(--paper);
+      border: 1px solid var(--walnut);
+      border-radius: 3px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      font-family: var(--font-serif);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 110ms ease-out;
+    }
+    .tooltip.visible { opacity: 1; }
+
+    .tooltip-title {
+      font-size: 10px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--leaf-fill);
+      margin-bottom: 3px;
+    }
+    .tooltip-body {
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+    .tooltip::after {
+      content: '';
+      position: absolute;
+      left: var(--arrow-x, 50%);
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+    }
+    .tooltip[data-placement="above"]::after { top: 100%; border-top-color: var(--walnut); }
+    .tooltip[data-placement="below"]::after { bottom: 100%; border-bottom-color: var(--walnut); }
+
+    /* ── Reduced motion: one counterpart for every transition on the page,
+       and for the module's index turn (through its --fd-turn token). ───── */
+    @media (prefers-reduced-motion: reduce) {
+      :root { --fd-turn: 0s; }
+      .preset-nav-btn,
+      .preset-action-btn,
+      .gear-btn,
+      .settings-toggle,
+      .section,
+      .knob-visual,
+      .fluted-dial-pointer,
+      .toggle-button,
+      .led-meter,
+      .led-segment,
+      .ruler .tick::before,
+      .ceiling-marker,
+      .tooltip { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- FIXED PLUGIN FRAME 900 x 560 -->
+  <div class="plugin-frame" id="plugin-frame">
+    <div class="container">
+
+      <!-- ═════════ Header ═════════ -->
+      <div class="header-left">
+        <div class="title">Ouaricon AmbiComp</div>
+        <!-- Three forms, written by paintStatus() through setLabel:
+             status.plain / status.clamped / status.notAmbisonic. -->
+        <div class="status-line" id="status-line" data-i18n="status.plain" data-i18n-vars='{"n":3,"q":16}'>Order 3 · 16 ch</div>
+      </div>
+
+      <!-- Preset bar: markup only here; wired to PresetManager 1.1.1 in Stage 3 T17. -->
+      <div class="preset-bar">
+        <button type="button" class="preset-nav-btn" id="preset-prev" data-i18n-aria="aria.prevPreset" aria-label="Previous preset">&lt;</button>
+        <div class="preset-name-container">
+          <span class="preset-name" id="preset-name" data-i18n-aria="aria.browsePresets" aria-label="Click to browse presets">Default</span>
+          <div class="preset-dropdown" id="preset-dropdown">
+            <div class="preset-dropdown-header" data-i18n="label.factory">Factory</div>
+            <div class="preset-dropdown-item active">Default</div>
+          </div>
+        </div>
+        <button type="button" class="preset-nav-btn" id="preset-next" data-i18n-aria="aria.nextPreset" aria-label="Next preset">&gt;</button>
+        <button type="button" class="preset-action-btn" id="preset-load" data-i18n="label.load">Load</button>
+        <button type="button" class="preset-action-btn" id="preset-save" data-i18n="label.save">Save</button>
+      </div>
+
+      <button type="button" class="toggle-button header-toggle lit" id="bypass-toggle" data-param="bypass"
+              data-i18n="label.bypass" aria-pressed="false">Bypass</button>
+
+      <!-- Settings: language + the ONE hover-help switch. data-tip-always on
+           the gear and the switch, so the way back to hover help is itself
+           explained while hover help is off. -->
+      <div class="settings-cluster">
+        <button type="button" class="gear-btn" id="gear-btn"
+                aria-haspopup="dialog" aria-expanded="false"
+                data-i18n-aria="aria.settings" aria-label="Settings" data-tip-always>&#9881;</button>
+        <div class="settings-popover" id="settings-popover" role="dialog"
+             data-i18n-aria="aria.settings" aria-label="Settings" hidden>
+          <label class="settings-row" for="lang-select">
+            <span class="settings-label" data-i18n="label.language">Language</span>
+            <select class="settings-select" id="lang-select" data-i18n-aria="aria.langSelect" aria-label="Interface language">
+              <option value="en">English</option>
+              <option value="fr">Fran&ccedil;ais</option>
+              <option value="zh-Hans">&#31616;&#20307;&#20013;&#25991;</option>
+            </select>
+          </label>
+          <div class="settings-row">
+            <span class="settings-label" data-i18n="label.hoverHelp">Hover help</span>
+            <button type="button" class="settings-toggle" id="tips-toggle"
+                    aria-pressed="true" data-i18n-aria="aria.helpToggle" aria-label="Toggle hover help"
+                    data-i18n="ui.on" data-tip-always>On</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-rule"></div>
+
+      <!-- ═════════ Level in (left edge) ═════════ -->
+      <div class="meter-label" style="left: 16px; top: 50px; width: 42px;" data-i18n="label.in">In</div>
+      <div class="led-meter" id="meter-in" data-segments="33" style="left: 16px; top: 64px; width: 18px; height: 466px;"></div>
+      <div class="ruler side-right" id="ruler-in" style="left: 36px; top: 64px; width: 22px; height: 466px;"></div>
+      <div class="meter-readout" id="readout-in" style="left: 16px; top: 533px; width: 42px;">0.0</div>
+
+      <!-- ═════════ Compressor ═════════ -->
+      <div class="section" id="sec-comp" style="left: 66px; width: 332px;">
+        <div class="section-caption"><span data-i18n="sec.comp">Compressor</span></div>
+
+        <div class="control-group" style="left: 12px; top: 32px; width: 66px;">
+          <div class="knob-container" id="threshold-knob" data-param="threshold" data-i18n-aria="label.threshold" aria-label="Threshold">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.threshold">Threshold</div>
+          <div class="value-display knob-value" id="threshold-value">-18.0 dB</div>
+        </div>
+
+        <div class="control-group" style="left: 78px; top: 32px; width: 66px;">
+          <div class="knob-container" id="ratio-knob" data-param="ratio" data-i18n-aria="label.ratio" aria-label="Ratio">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.ratio">Ratio</div>
+          <div class="value-display knob-value" id="ratio-value">3.0:1</div>
+        </div>
+
+        <div class="control-group" style="left: 144px; top: 32px; width: 66px;">
+          <div class="knob-container" id="attack_time-knob" data-param="attack_time" data-i18n-aria="label.attack" aria-label="Attack">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.attack">Attack</div>
+          <div class="value-display knob-value" id="attack_time-value">10.0 ms</div>
+        </div>
+
+        <div class="control-group" style="left: 210px; top: 32px; width: 66px;">
+          <div class="knob-container" id="release_time-knob" data-param="release_time" data-i18n-aria="label.release" aria-label="Release">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.release">Release</div>
+          <div class="value-display knob-value" id="release_time-value">120 ms</div>
+        </div>
+
+        <div class="control-group" style="left: 12px; top: 134px; width: 66px;">
+          <div class="knob-container" id="knee-knob" data-param="knee" data-i18n-aria="label.knee" aria-label="Knee">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.knee">Knee</div>
+          <div class="value-display knob-value" id="knee-value">6.0 dB</div>
+        </div>
+
+        <div class="control-group" style="left: 78px; top: 134px; width: 66px;">
+          <div class="knob-container" id="output_gain-knob" data-param="output_gain" data-i18n-aria="label.makeup" aria-label="Makeup">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.makeup">Makeup</div>
+          <div class="value-display knob-value" id="output_gain-value">+0.0 dB</div>
+        </div>
+
+        <div class="control-group" style="left: 144px; top: 134px; width: 66px;">
+          <div class="toggle-slot">
+            <button type="button" class="toggle-button" id="auto_gain-toggle" data-param="auto_gain"
+                    data-i18n="label.off" data-i18n-aria="label.autoMakeup" aria-label="Auto Makeup"
+                    aria-pressed="false">OFF</button>
+          </div>
+          <div class="param-label" data-i18n="label.autoMakeup">Auto Makeup</div>
+        </div>
+
+        <div class="control-group" style="left: 210px; top: 134px; width: 66px;">
+          <div class="knob-container" id="mix-knob" data-param="mix" data-i18n-aria="label.mix" aria-label="Mix">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.mix">Mix</div>
+          <div class="value-display knob-value" id="mix-value">100%</div>
+        </div>
+
+        <!-- Compressor gain reduction: 0...24 dB, top-down, 24 segments -->
+        <div class="meter-label" style="right: 12px; top: 24px; width: 48px; text-align: right;" data-i18n="label.gr">GR</div>
+        <div class="led-meter top-down" id="meter-comp-gr" data-segments="24" style="left: 304px; top: 38px; width: 16px; height: 172px;"></div>
+        <div class="ruler side-left" id="ruler-comp-gr" style="left: 280px; top: 38px; width: 22px; height: 172px;"></div>
+        <div class="meter-readout" id="readout-comp-gr" style="right: 12px; top: 213px; width: 48px; text-align: right;">0.0 dB</div>
+      </div>
+
+      <!-- ═════════ Detector / Sidechain ═════════ -->
+      <div class="section" id="sec-det" style="left: 408px; width: 212px;">
+        <div class="section-caption"><span data-i18n="sec.det">Detector / Sidechain</span></div>
+
+        <!-- Option faces are the exact host strings. RMS, Peak, Auto and the
+             digits are not translated (I18N_EXEMPT rows); Field energy and
+             Omni (W) are. -->
+        <div class="select-row" style="top: 32px;">
+          <div class="param-label" data-i18n="label.source">Source</div>
+          <select class="sc-select" id="detector_source-select" data-param="detector_source" data-i18n-aria="label.source" aria-label="Source">
+            <option value="0" data-i18n="choice.fieldEnergy">Field energy</option>
+            <option value="1" data-i18n="choice.omni">Omni (W)</option>
+          </select>
+        </div>
+
+        <div class="select-row" style="top: 64px;">
+          <div class="param-label" data-i18n="label.mode">Mode</div>
+          <select class="sc-select" id="detector_mode-select" data-param="detector_mode" data-i18n-aria="label.mode" aria-label="Mode">
+            <option value="0">RMS</option>
+            <option value="1">Peak</option>
+          </select>
+        </div>
+
+        <div class="select-row" style="top: 96px;">
+          <div class="param-label" data-i18n="label.order">Order</div>
+          <select class="sc-select" id="detector_order-select" data-param="detector_order" data-i18n-aria="label.order" aria-label="Order">
+            <option value="0">Auto</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+          </select>
+        </div>
+
+        <!-- Second row, 66 px dial pitch (v1 test page: 62). Dial centres at
+             x = 41 and 107, toggle 144...200: neighbouring dot scales clear
+             each other by 8.6 px and the toggle by 8.3 px. -->
+
+        <div class="control-group" style="left: 10px; top: 134px; width: 62px;">
+          <div class="knob-container" id="sc_hpf-knob" data-param="sc_hpf" data-i18n-aria="label.scHpf" aria-label="SC HPF">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.scHpf">SC HPF</div>
+          <div class="value-display knob-value" id="sc_hpf-value"><span id="sc_hpf-num" hidden>0 Hz</span><span id="sc_hpf-off" data-i18n="label.freqOff">Off</span></div>
+        </div>
+
+        <div class="control-group" style="left: 76px; top: 134px; width: 62px;">
+          <div class="knob-container" id="sc_lpf-knob" data-param="sc_lpf" data-i18n-aria="label.scLpf" aria-label="SC LPF">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.scLpf">SC LPF</div>
+          <div class="value-display knob-value" id="sc_lpf-value"><span id="sc_lpf-num" hidden>0 Hz</span><span id="sc_lpf-off" data-i18n="label.freqOff">Off</span></div>
+        </div>
+
+        <div class="control-group" style="left: 141px; top: 134px; width: 62px;">
+          <div class="toggle-slot">
+            <button type="button" class="toggle-button lit" id="sc_listen-toggle" data-param="sc_listen"
+                    data-i18n="label.off" data-i18n-aria="label.scListen" aria-label="SC Listen"
+                    aria-pressed="false">OFF</button>
+          </div>
+          <div class="param-label" data-i18n="label.scListen">SC Listen</div>
+        </div>
+      </div>
+
+      <!-- ═════════ Limiter ═════════ -->
+      <div class="section" id="sec-lim" style="left: 630px; width: 204px;">
+        <div class="section-caption"><span data-i18n="sec.lim">Limiter</span></div>
+
+        <div class="control-group" style="left: 12px; top: 32px; width: 68px;">
+          <div class="toggle-slot">
+            <button type="button" class="toggle-button active" id="limiter_enabled-toggle" data-param="limiter_enabled"
+                    data-i18n="label.on" data-i18n-aria="label.active" aria-label="Active"
+                    aria-pressed="true">ON</button>
+          </div>
+          <div class="param-label" data-i18n="label.active">Active</div>
+        </div>
+
+        <div class="control-group" style="left: 80px; top: 32px; width: 68px;">
+          <div class="knob-container" id="ceiling-knob" data-param="ceiling" data-i18n-aria="label.ceiling" aria-label="Ceiling">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.ceiling">Ceiling</div>
+          <div class="value-display knob-value" id="ceiling-value">-1.0 dB</div>
+        </div>
+
+        <div class="control-group" style="left: 12px; top: 134px; width: 68px;">
+          <div class="knob-container" id="limiter_release-knob" data-param="limiter_release" data-i18n-aria="label.release" aria-label="Release">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.release">Release</div>
+          <div class="value-display knob-value" id="limiter_release-value">100 ms</div>
+        </div>
+
+        <div class="control-group" style="left: 80px; top: 134px; width: 68px;">
+          <div class="knob-container" id="lookahead-knob" data-param="lookahead" data-i18n-aria="label.lookahead" aria-label="Lookahead">
+            <div class="knob-visual">
+              <div class="fluted-dial">
+                <svg class="fluted-dial-scale" width="62" height="62" viewBox="-31 -31 62 62" aria-hidden="true"><circle cx="-19.45" cy="19.45" r="2"/><circle cx="-27.5" cy="0" r="1.2"/><circle cx="-19.45" cy="-19.45" r="1.2"/><circle cx="0" cy="-27.5" r="2"/><circle cx="19.45" cy="-19.45" r="1.2"/><circle cx="27.5" cy="0" r="1.2"/><circle cx="19.45" cy="19.45" r="2"/></svg>
+                <div class="fluted-dial-cap"></div>
+                <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="param-label" data-i18n="label.lookahead">Lookahead</div>
+          <div class="value-display knob-value" id="lookahead-value">3.0 ms</div>
+        </div>
+
+        <!-- Limiter gain reduction: 0...12 dB, top-down, 24 segments -->
+        <div class="meter-label" style="right: 12px; top: 24px; width: 48px; text-align: right;" data-i18n="label.gr">GR</div>
+        <div class="led-meter top-down" id="meter-lim-gr" data-segments="24" style="left: 176px; top: 38px; width: 16px; height: 172px;"></div>
+        <div class="ruler side-left" id="ruler-lim-gr" style="left: 152px; top: 38px; width: 22px; height: 172px;"></div>
+        <div class="meter-readout" id="readout-lim-gr" style="right: 12px; top: 213px; width: 48px; text-align: right;">0.0 dB</div>
+      </div>
+
+      <!-- ═════════ Level out (right edge) ═════════ -->
+      <div class="meter-label" style="left: 842px; top: 50px; width: 42px; text-align: right;" data-i18n="label.out">Out</div>
+      <div class="ruler side-left" id="ruler-out" style="left: 842px; top: 64px; width: 22px; height: 466px;"></div>
+      <div class="led-meter" id="meter-out" data-segments="33" style="left: 866px; top: 64px; width: 18px; height: 466px;"></div>
+      <div class="ceiling-marker" id="ceiling-marker" style="top: 98px;"></div>
+      <div class="meter-readout" id="readout-out" style="left: 842px; top: 533px; width: 42px; text-align: right;">0.0</div>
+
+      <!-- ═════════ Centre band: transfer curve + history ═════════ -->
+      <!-- Two layered canvases: the static curve, and the live dot over it. -->
+      <div class="viz-panel" id="panel-transfer" style="left: 66px; top: 302px; width: 242px; height: 242px;">
+        <div class="shell-background"></div>
+        <canvas id="transferCurveCanvas"></canvas>
+        <canvas id="transferDotCanvas"></canvas>
+        <div class="viz-label" style="right: 5px; bottom: 5px;" data-i18n="label.transferCurve">Transfer Curve</div>
+      </div>
+
+      <div class="viz-panel" id="panel-history" style="left: 318px; top: 302px; width: 516px; height: 242px;">
+        <canvas id="historyCanvas"></canvas>
+        <div class="viz-label" style="left: 5px; top: 4px;" data-i18n="label.history">History · 10 s</div>
+        <div class="viz-legend">
+          <span class="item"><i class="sw-env"></i><span data-i18n="legend.env">Envelope</span></span>
+          <span class="item"><i class="sw-comp"></i><span data-i18n="legend.comp">Compressor GR</span></span>
+          <span class="item"><i class="sw-lim"></i><span data-i18n="legend.lim">Limiter GR</span></span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- One tooltip node, outside the frame so the frame cannot clip it. -->
+  <div class="tooltip" id="tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

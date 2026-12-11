@@ -548,6 +548,34 @@ const TERMS = {
     'beam':                       ['波束'],
     'orbit':                      ['环绕', '环形', '轨道'],   // 环绕 = the moving source of O-simpleAmbisonics; 环形 is O-Orbit's ring-path face (label.pathOrbit), 轨道 O-Strata's orbit control (label.orbit) — both were settled before this section and stay accepted
     'latency':                    ['延迟'],
+    // ── ambisonic dynamics (O-AmbiComp Stage 3, 2026-12-10) ─────────────────
+    // Two kinds of row. PORTED: faces that back-translated ('bt') tables already
+    // ship (O-Comp, O-MultiBandCompressor), settled here so a third author cannot
+    // render them differently; every existing site already conforms. [ASSUMED]:
+    // new renderings, standard technical usage, not checked against a
+    // terminology base and not back-translated. 'ceiling' 上限 / 'lookahead' 前瞻 /
+    // 'bypass' 旁通 / 'knee' 拐点 / 'threshold' 阈值 / 'ratio' 比率 / 'order' 阶数 /
+    // 'envelope' 包络 / 'auto-gain' 自动增益 are settled above and are not
+    // repeated. SC stays Latin with one U+0020 before the Han, as O-Comp ships
+    // it; W in 'omni (w)' is the channel letter and stays Latin likewise.
+    'compressor':                 ['压缩器'],              // [ASSUMED]
+    'limiter':                    ['限制器'],              // [ASSUMED]
+    'detector':                   ['检测器'],              // ported: O-Comp section caption
+    'sidechain':                  ['侧链'],                // ported: O-Comp section caption
+    'detector / sidechain':       ['检测器 / 侧链'],       // ported: O-Comp, O-MultiBandCompressor ('bt')
+    'sc hpf':                     ['SC 高通'],             // ported: O-Comp, O-MultiBandCompressor ('bt')
+    'sc lpf':                     ['SC 低通'],             // ported: O-Comp, O-MultiBandCompressor ('bt')
+    'sc listen':                  ['SC 监听'],             // ported: O-Comp, O-MultiBandCompressor ('bt')
+    'makeup':                     ['补偿'],                // ported: O-MultiBandCompressor caption
+    'makeup gain':                ['补偿增益'],            // ported: the wording of O-Comp's Output tooltip body
+    'auto makeup':                ['自动补偿', '自动补偿增益'],   // the 6-character form is O-MultiBandCompressor's tooltip title; 自动补偿 pairs with the 'makeup' caption 补偿
+    'gr':                         ['增益衰减'],            // ported: O-MultiBandCompressor. NOT bare 衰减, which is 'decay' above
+    'gain reduction':             ['增益衰减'],            // ported: O-Comp canvas caption
+    'transfer curve':             ['传输曲线'],            // ported: O-Comp ('bt')
+    'true peak':                  ['真峰值'],              // [ASSUMED] 峰值 as in 'sample peak' 采样峰值
+    'field energy':               ['声场能量'],            // [ASSUMED] 'soundfield' 声场 + 'energy' 能量
+    'omni':                       ['全向'],                // [ASSUMED] the order-0 component
+    'omni (w)':                   ['全向 (W)'],            // [ASSUMED]
     // ── transport, tempo and sequencing ─────────────────────────────────────
     'tempo':                      ['速度', '节奏速度'],   // the BPM sense; 速度 is what Chinese DAWs print for tempo
     'tempo sync':                 ['节拍同步'],

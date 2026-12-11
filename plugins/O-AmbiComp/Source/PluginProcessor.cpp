@@ -339,14 +339,24 @@ void AmbiCompProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, 
 }
 
 //==============================================================================
+// OAMBICOMP_PING_EDITOR (CMake option, default OFF) swaps the WebView editor
+// for the Stage 1 ping editor, for the host checklist (Stage 3 plan, P4).
 #if JUCE_WEB_BROWSER
-#include "PluginEditor.h"
+ #if OAMBICOMP_PING_EDITOR
+  #include "PingEditor.h"
+ #else
+  #include "PluginEditor.h"
+ #endif
 #endif
 
 juce::AudioProcessorEditor* AmbiCompProcessor::createEditor()
 {
    #if JUCE_WEB_BROWSER
+    #if OAMBICOMP_PING_EDITOR
+    return new AmbiCompPingEditor (*this);
+    #else
     return new AmbiCompEditor (*this);
+    #endif
    #else
     // Console targets build with JUCE_WEB_BROWSER=0 and no editor sources.
     // They never open an editor; this keeps the TU linkable.

@@ -20,17 +20,21 @@
 /*
   ==============================================================================
 
-    O-AmbiComp - Stage 1 editor (temporary)
+    O-AmbiComp - WebView editor
     Ouaricon Audio
     Developer: Taylor Brook
 
-    A GenericAudioProcessorEditor under one status line. The status line
-    exists for the host checklist (checks 3, 4 and 5): it shows the order and
-    channel count the host negotiated, the reported latency, and on which
-    buffer channel each ping of the test file arrived.
+    The page under Source/ui/public in a WebBrowserComponent, 900 x 560, fixed.
+    One relay and one attachment per row of AmbiComp::kParams, held in three
+    arrays by type (12 slider, 4 toggle, 3 combo): the table is the single
+    definition, and no parameter has a named member here.
 
-    English only, default LookAndFeel, no WebView. Replaced wholesale by the
-    WebView editor at Stage 3.
+    0.5.0 (Stage 3, Phase 3.1): page, relays, attachments, the preset and
+    language functions, getParamDefaults, pageReady (sends ambiStatus once).
+    The 30 Hz meter transport is the next phase.
+
+    The Stage 1 editor lives on as Source/PingEditor.h behind the CMake option
+    OAMBICOMP_PING_EDITOR.
 
   ==============================================================================
 */
@@ -38,12 +42,15 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
-#include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_gui_extra/juce_gui_extra.h>
+
+#include <memory>
+#include <optional>
+#include <vector>
 
 #include "PluginProcessor.h"
 
-class AmbiCompEditor : public juce::AudioProcessorEditor,
-                       private juce::Timer
+class AmbiCompEditor : public juce::AudioProcessorEditor
 {
 public:
     explicit AmbiCompEditor (AmbiCompProcessor&);
@@ -53,20 +60,44 @@ public:
     void resized() override;
 
 private:
-    void timerCallback() override;
-    juce::String buildStatusText() const;
+    // Native functions the page calls (registered on the options in the
+    // constructor; an unregistered name never settles its promise).
+    juce::WebBrowserComponent::Options withNativeFunctions (juce::WebBrowserComponent::Options);
 
-    static constexpr int kWidth        = 520;
-    static constexpr int kHeight       = 640;
-    static constexpr int kStatusHeight = 28;
-    static constexpr int kPadding      = 8;
-    static constexpr int kButtonWidth  = 92;
+    // ambiStatus { order, channels, latency, sampleRate }.
+    void emitStatus();
+
+    std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url);
 
     AmbiCompProcessor& processorRef;
 
-    juce::GenericAudioProcessorEditor genericEditor;
-    juce::Label status;
-    juce::TextButton resetPingButton { "Reset ping" };
+    // ========================================================================
+    // MEMBER DECLARATION ORDER: relays -> webView -> attachments.
+    // Members are destroyed in REVERSE order: the attachments go first (they
+    // call into the WebView while they are torn down), the relays last.
+    // ========================================================================
+
+    // 1. RELAYS FIRST (no dependencies). Filled in the constructor by one loop
+    //    over AmbiComp::kParams: Float -> slider, Bool -> toggle, Choice -> combo.
+    std::vector<std::unique_ptr<juce::WebSliderRelay>>       sliderRelays;   // 12
+    std::vector<std::unique_ptr<juce::WebToggleButtonRelay>> toggleRelays;   //  4
+    std::vector<std::unique_ptr<juce::WebComboBoxRelay>>     comboRelays;    //  3
+
+    // 2. WEBVIEW SECOND. Null when WebView2 cannot start (Windows): every use
+    //    outside the constructor is guarded with `if (webView != nullptr)`.
+    std::unique_ptr<juce::WebBrowserComponent> webView;
+
+    // Windows only: shown instead of the WebView when WebView2 cannot start.
+    std::unique_ptr<juce::HyperlinkButton> webView2RuntimeLink;
+
+    // 3. ATTACHMENTS LAST, same loop, same order as the relays.
+    std::vector<std::unique_ptr<juce::WebSliderParameterAttachment>>       sliderAttachments;
+    std::vector<std::unique_ptr<juce::WebToggleButtonParameterAttachment>> toggleAttachments;
+    std::vector<std::unique_ptr<juce::WebComboBoxParameterAttachment>>     comboAttachments;
+
+    // Preset load / save dialogs. One native dialog at a time.
+    std::unique_ptr<juce::FileChooser> fileChooser;
+    bool presetDialogInFlight = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AmbiCompEditor)
 };
