@@ -57,7 +57,7 @@
       "quick_id": "261211-cp1",
       "client_id": null,
       "description": "Fluted-dial rollout A-arc: convert O-ReverseDelay's arc knobs to modules/ui/fluted-dial, removing the value arc; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump, CHANGELOG, STATUS, PLUGINS.md row, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tag",
-      "status": "pending",
+      "status": "complete",
       "depends_on": [],
       "planned_files": [],
       "directory": ".planning/quick/261211-cp1-fluted-dial-rollout-a-arc-reversedelay",
@@ -66,7 +66,7 @@
       "dispatched_branch": null,
       "dispatched_base": null,
       "wave": 0,
-      "commit": null,
+      "commit": "38671acc",
       "failure_reason": null
     }
   ]
