@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 Phase: Milestone v1.6 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-11 - Fluted-dial rollout: batch 261211-9iw complete (A3, A4, B2; 40 plugins on modules/ui/fluted-dial 1.2.0); batch 261211-cox planned (C2, D2, M, A-arc), none executed yet
+Last activity: 2026-12-11 - Fluted-dial rollout: batch 261211-cox C2 complete (43 plugins on modules/ui/fluted-dial 1.2.0); D2 executing; A-arc and M planned
 
 ## Carry-Forward
 
@@ -653,6 +653,7 @@ v1.6 roadmap decisions (2026-11-17):
 | 261211-9ix | Fluted-dial rollout A3: O-ParametricEQ 0.12.2 (dials 34 px in 40 px click areas), O-MultiBandCompressor 1.15.1 (32 / 24 / 38 px in 36 / 28 / 44 px) - seed knobs replaced by module dials; keyboard focus rings moved out 1 px to clear the dots; built, installed, DAW check pending, no tags | 2026-12-11 | 00199bb5, 45a5d241 | complete | [261211-9ix-fluted-dial-rollout-a3-eq-and-multiband](./quick/261211-9ix-fluted-dial-rollout-a3-eq-and-multiband/) |
 | 261211-9iy | Fluted-dial rollout A4: O-Granulator 1.2.1 (136 dials), O-GranulatorInstrument 1.3.4 (185 dials) - seed knobs and stream-coloured value arcs replaced by module dials, 36 px in 40 px click areas and 52 px macros; dark flutes and bone cap kept, dots in the caption colour on the dark panels, brown index; bipolar dials keep the centre tick and leave out the centre dot; modulation rings unchanged; built, installed, DAW check pending, no tags | 2026-12-11 | a4f52247, 372ed846 | complete | [261211-9iy-fluted-dial-rollout-a4-granulators](./quick/261211-9iy-fluted-dial-rollout-a4-granulators/) |
 | 261211-9iz | Fluted-dial rollout B2: O-Bells 4.9.6, O-Lyrica 2.6.9, O-IntonationPad 2.11.5, O-MicrotonalSampler 1.29.5 - vine knobs and value arcs replaced by module dials (38 px in 44 px click areas; IntonationPad 38 / 36 px in 52 / 44 px); A4 REF knob left for the module batch; built, installed, DAW check pending, no tags | 2026-12-11 | 86058ae2, 57d8e800, a90d9701, 530608c1 | complete | [261211-9iz-fluted-dial-rollout-b2-vine-instruments](./quick/261211-9iz-fluted-dial-rollout-b2-vine-instruments/) |
+| 261211-coy | Fluted-dial rollout C2: O-GrainScatter 3.6.1 (40 px in 48 px click areas, sweep 280 -> 270 degrees), O-TextureForge 1.9.1 (44 / 38 / 30 px, bundle rebuilt with webpack), O-Formant 1.34.5 (47 / 38 / 30 px in 55 / 44 / 38 px) - conic knobs replaced by module dials; Formant A4 REF knob left for the module batch; built, installed, DAW check pending, no tags | 2026-12-11 | 264790cd, b7f761b4, 9ccb1576 | complete | [261211-coy-fluted-dial-rollout-c2-conic-knobs](./quick/261211-coy-fluted-dial-rollout-c2-conic-knobs/) |
 
 ## Session Continuity
 

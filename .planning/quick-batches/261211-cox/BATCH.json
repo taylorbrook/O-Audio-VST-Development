@@ -9,7 +9,7 @@
       "quick_id": "261211-coy",
       "client_id": null,
       "description": "Fluted-dial rollout C2: convert the conic no-stem knobs of O-Formant, O-GrainScatter and O-TextureForge to modules/ui/fluted-dial 1.2.0 using the C1 recipe; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
-      "status": "pending",
+      "status": "complete",
       "depends_on": [],
       "planned_files": [],
       "directory": ".planning/quick/261211-coy-fluted-dial-rollout-c2-conic-knobs",
@@ -18,7 +18,7 @@
       "dispatched_branch": null,
       "dispatched_base": null,
       "wave": 0,
-      "commit": null,
+      "commit": "9ccb1576",
       "failure_reason": null
     },
     {
