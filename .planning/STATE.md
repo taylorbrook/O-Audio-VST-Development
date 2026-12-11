@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 Phase: Milestone v1.6 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-11 - Fluted-dial rollout: batch 261211-0wg B1 and C1 complete (27 plugins on modules/ui/fluted-dial 1.2.0); D1 executing
+Last activity: 2026-12-11 - Fluted-dial rollout: batch 261211-0wg complete (B1, C1, D1; 32 plugins on modules/ui/fluted-dial 1.2.0); batch 261211-9iw (A3, A4, B2) in progress
 
 ## Carry-Forward
 
@@ -649,6 +649,7 @@ v1.6 roadmap decisions (2026-11-17):
 | 261210-lcl | Fluted-dial rollout A2: O-simpleWavetable 1.0.5, O-simpleAmbisonics 1.0.3, O-simpleReverb 3.0.2, O-simpleDrumMachine 1.0.1, O-simpleBeatmaker 1.6.1 - seed knobs replaced by module dials (92 px hero dials with 11 dots; bipolar dials keep the centre triangle and leave out the centre dot; stepped dials keep pips, no scale); click areas unchanged; built, installed, DAW check pending, no tags | 2026-12-11 | 1c2717e1, 49fd6948, 9b245310, 8e11397d, d0b30298 | complete | [261210-lcl-fluted-dial-rollout-a2-o-simple-synths](./quick/261210-lcl-fluted-dial-rollout-a2-o-simple-synths/) |
 | 261211-0wh | Fluted-dial rollout B1: O-Chorus 1.10.4, O-DigiDelay 1.9.5, O-Freeze 2.9.3, O-Detune 1.10.4, O-Strata 1.1.6, O-Prism 1.31.1 - vine knobs and their value arcs replaced by module dials at the same centres inside unchanged click areas (Chorus Rate / Depth / Voices leave out the top dot under the title; Detune Blend leaves out the centre dot; Prism / Strata footer dots in the footer caption colour); built, installed, DAW check pending, no tags | 2026-12-11 | b4d52e84, a01e90b6, 2e2c6df8, 12a5a060, 2b69fc43, dc853c6c | complete | [261211-0wh-fluted-dial-rollout-b1-vine-knobs](./quick/261211-0wh-fluted-dial-rollout-b1-vine-knobs/) |
 | 261211-0wi | Fluted-dial rollout C1: O-Emulator 1.5.2, O-Tremolo 1.11.3, O-Bass 1.8.5, O-Bitrot 1.17.4, O-Orbit 1.4.7, O-SpectralShaper 1.10.4 - conic knobs replaced by module dials at the same centres inside unchanged click areas; no dial body turns any more (Orbit, SpectralShaper); Tremolo / Bass index sweep 280 -> 270 degrees; Bitrot Crush Env Amt keeps its centre tick and leaves out the centre dot; built, installed, DAW check pending, no tags | 2026-12-11 | 57cc69f3, 5cadece0, 7645a052, 102bc192, 5addd3ac, f0f0dd66 | complete | [261211-0wi-fluted-dial-rollout-c1-conic-knobs](./quick/261211-0wi-fluted-dial-rollout-c1-conic-knobs/) |
+| 261211-0wj | Fluted-dial rollout D1: O-Bassoon 1.6.3, O-Reed 1.7.4, O-Contrabass 1.12.6, O-Wind 1.22.4, O-Bowed 1.10.5 - 131 arc knobs (svg track / fill arcs, Wind Effects vines) replaced by module dials at the same centres inside unchanged click areas, house -135..+135 sweep; Contrabass macro 70 px with 11 dots; Bowed humanize Rate dials leave out the dot under the Amt readout; built, installed, DAW check pending, no tags | 2026-12-11 | f126aa77, 1c73b46c, d7a6d2be, 10a5f0f8, bcc33627 | complete | [261211-0wj-fluted-dial-rollout-d1-arc-knobs](./quick/261211-0wj-fluted-dial-rollout-d1-arc-knobs/) |
 
 ## Session Continuity
 

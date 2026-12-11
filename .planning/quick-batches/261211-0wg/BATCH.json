@@ -41,7 +41,7 @@
       "quick_id": "261211-0wj",
       "client_id": null,
       "description": "Fluted-dial rollout D1: convert the knobs (svg track/fill value arcs removed, plain .knob styles replaced) of O-Bassoon, O-Bowed, O-Contrabass, O-Reed and O-Wind to modules/ui/fluted-dial 1.2.0; smaller drawn dial at the same centre inside the unchanged click area wherever a dot comes within 1.0 px of anything; hover lifts body and cap only; brown ink index and dots; patch bump per plugin, CHANGELOG, STATUS, PLUGINS.md rows, registry used_by, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
-      "status": "pending",
+      "status": "complete",
       "depends_on": [],
       "planned_files": [],
       "directory": ".planning/quick/261211-0wj-fluted-dial-rollout-d1-arc-knobs",
@@ -50,7 +50,7 @@
       "dispatched_branch": null,
       "dispatched_base": null,
       "wave": 0,
-      "commit": null,
+      "commit": "bcc33627",
       "failure_reason": null
     }
   ]
