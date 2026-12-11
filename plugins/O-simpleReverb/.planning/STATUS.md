@@ -3,8 +3,8 @@ plugin: O-simpleReverb
 stage: improve
 stage_name: complete
 status: family_retrofit_complete
-version: 3.0.1
-last_updated: 2026-10-15
+version: 3.0.2
+last_updated: 2026-12-11
 complexity_score: 4.2
 parameter_count: 8
 plugin_code: OuSr

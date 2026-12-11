@@ -2,6 +2,23 @@
 
 All notable changes to O-simpleReverb (formerly O-SimpleReverb, and before that OuariconSimpleReverb) will be documented in this file.
 
+## [3.0.2] — 2026-12-11
+
+**New dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- All 6 dials are now the suite's fluted dial from the shared fluted-dial module 1.2.0: fluted rim, smooth cap, ink index line, printed dot scale with larger dots at minimum, centre and maximum. The rim, cap and scale stay still; only the index turns. Replaces the segmented seed knob and its stem.
+- The dials draw at 46 px at the same centres inside their unchanged 54 px click areas, so the printed scales clear the Low Cut in / out switch above Low Cut and the engine tag above Size.
+- Character is bipolar: it keeps its brown centre-detent triangle, and its scale leaves out the centre dot the triangle stands for.
+- Hovering or pressing a dial lifts its body, cap and index only (1.05 / 0.98); the printed scale never moves. A bypassed Low Cut dims its scale with the rest of the dial. Captions, readouts and click areas do not move.
+
+### Testing
+
+- check-ui-labels 1641 PASS lines (unchanged from 3.0.1); check-i18n --strict-v2 passes; dial-scale selftest passes; frame-probe 36 / 36, header-fit-probe, lesson-row-budget and tooltip-clamp-probe all pass.
+- Renders at the shipping frame (1180 x 780), 1x and 4x, in en / fr / zh-Hans, at rest and in the 38 gate states (Low Cut in and out, every reverb type): every box outside the dials moves 0 px; the closest dot sits 2.0 px from the Low Cut switch (Low Cut's top dot).
+- Drag, host value changes (index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1), value entry, double-click, Alt-click and the wheel on Decay, Character and Low Cut give the same values as 3.0.1; on hover and press no dot moves (0 px).
+
 ## [3.0.1] — 2026-10-19
 
 ### Changed
