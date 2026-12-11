@@ -2,6 +2,19 @@
 
 All notable changes to O-Tapestop are documented here.
 
+## [1.7.5] — 2026-12-10
+
+**The hover lift moves the dial only. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+- Hovering a dial still lifts it slightly and pressing still sinks it, but only the dial itself (fluted rim, cap and index line) moves. The printed dot scale around it stays still. In 1.7.4 the dots grew with the dial, and the DEPTH dial's top dot touched the MOTION caption while hovered.
+
+### Testing
+- check-ui-labels 297 PASS, ui_tooltip_clamp_check 153 PASS, check-i18n --strict-v2 all pass, dial-scale selftest 4/4 (all as in 1.7.4).
+- At rest, identical to 1.7.4: six states (Stop / Scratch / Motion, each with Sync and Free) × English / French / Chinese × 1x / 4x, 0 differing pixels; every dial, caption, readout and dot box moves 0 px.
+- Hover and press on all 11 dials, in every state and language: every dot stays within 0.01 px of its rest position (measured 0 px), during the lift and after it; 1.7.4 moved them up to 1.81 px. Nearest dot to anything while a dial is hovered: 1.8 px (the DEPTH dial's top dot under the MOTION caption), the same as at rest; it was -0.01 px in 1.7.4.
+- Drag (50 → 68 %), host-side changes (index at -135 / -67.5 / +135 degrees), double-click value entry on the dial and on the readout, Alt-click reset on the dial and on the readout, wheel, arrow-key nudge, hover help and the hovered dial's hit area all behave as in 1.7.4.
+
 ## [1.7.4] — 2026-12-10
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

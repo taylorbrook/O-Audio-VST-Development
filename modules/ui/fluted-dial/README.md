@@ -30,7 +30,7 @@ There is no CMake helper; the stylesheet is embedded like eb-garamond's.
    <link rel="stylesheet" href="css/fluted-dial.css" />
    <link rel="stylesheet" href="css/styles.css" />
    ```
-4. **Add the class and the children** (`snippets/dial.html`): the dial element gains `fluted-dial`; its children are the generated scale SVG, `.fluted-dial-cap`, and `.fluted-dial-pointer > .fluted-dial-index`.
+4. **Add the class and the children** (`snippets/dial.html`): the dial element gains `fluted-dial`; its children are the generated scale SVG, `.fluted-dial-cap`, and `.fluted-dial-pointer > .fluted-dial-index`. If the knob lifts on hover or press, use placement A-lift instead (below).
 5. **Re-point the rotation write.** Wherever the plugin turned a stem, a body or a vine, it now writes
    ```js
    el.style.setProperty('--fd-rot', (-135 + 270 * normalised) + 'deg');
@@ -98,15 +98,20 @@ The scale's top edge sits `r + big` above the dial centre, so a 56 px dial with 
 ## Placement
 
 - **A, the hit element is the dial.** Put `fluted-dial` on the knob element that already has its size (O-Tapestop). The scale is centred on it.
+- **A-lift, the knob lifts on hover or press** (O-Tapestop 1.7.5; every seed-house knob with a hover or press transform).
+  - The hit element keeps its size, cursor, focus, data-param, the `--fd-rot` write and every handler, but not the `fluted-dial` class.
+  - Its children are `.fluted-dial` (the body: `position:absolute; inset:0` plus the plugin's transition, holding the cap and the pointer), then the scale SVG LAST, so the dots paint over the body's shadow.
+  - The plugin aims its state rules at the body: `.knob:hover > .fluted-dial` / `.knob:active > .fluted-dial`. The rim, cap and index lift; the dot scale never moves.
+  - Keep the scale inside the hit element rather than in a wrapper around it when the plugin's JS treats the knob's parent as its cell. O-Tapestop's Alt-click capture listener uses `knob.parentElement`.
 - **B, the dial is a child of a larger hit element.** Add `.hit > .fluted-dial { position: absolute; inset: N; }` with N = (hit size - dial size) / 2. The drawn dial and its scale shrink at the same centre; the drag area does not change (O-Comp).
 
-**Hover caveat.** In placement A the scale lives inside the knob, so a plugin's `:hover` / `:active` transform on the knob scales the dots with it (O-Tapestop's 1.05 lift moves the top dot about 1.8 px). Budget for it, or move the transform onto the cap only.
+**Hover / press lift.** Suite rule (2026-12-10): a lift may scale the body and cap, never the dot scale. The scale must never sit inside an element that transforms. With a lift, use A-lift, or keep the scale outside the knob as O-Marimba does. In placement B, move the scale out of `.fluted-dial` to follow it inside the hit element. (In placement A, O-Tapestop 1.7.4's whole-knob lift moved the top dot 1.8 px.) Proof: with the pointer on the dial, during the transition and after it, every `.fluted-dial-scale circle` rect equals its rest rect.
 
 **Clearance rule.** Every dot must stay at least **1.0 px** from every caption, readout, rule, meter, panel border and control, in every language the plugin ships, at the shipping frame. If it does not, shrink the drawn dial at the same centre (placement B), keeping the hit element's size. Never move or shrink a caption to make room.
 
 ## Conversion recipes
 
-- **Family A, seed knob** (conic segments + rotating stem, e.g. O-Tapestop): delete the knob rule's own `background`, `border` and `box-shadow` (they override the module), delete the stem rule, keep size / cursor / hover / focus; replace the stem child with the module children; the stem's transform write becomes the `--fd-rot` write.
+- **Family A, seed knob** (conic segments + rotating stem, e.g. O-Tapestop): delete the knob rule's own `background`, `border` and `box-shadow` (they override the module), delete the stem rule, keep size, cursor and focus on the knob; use placement A-lift; move the knob's hover and press transforms and their transition onto `.knob > .fluted-dial`; replace the stem child with the module children; the stem's transform write becomes the `--fd-rot` write.
 - **Family A-arc** (O-ReverseDelay 1.23.0: `--arc` conic value ring on `::before`, parchment cap on `::after`, short tick): remove the pseudo-element ring and cap and the tick; decide with the user whether the value arc goes (it does for vine arcs).
 - **Family B, vine arc** (SVG track + `stroke-dashoffset` vine, e.g. O-Comp): the value arc is removed. Delete the descendant-svg rotation rule (it would turn the scale), the track and vine rules and the arc-length constant; replace the svg with a `.fluted-dial` child (placement B); the dash-offset write becomes the `--fd-rot` write.
 - **Already fluted** (O-AnalogSaturation, O-Marimba, O-AnalogEQ): rename `.knob-cap / .knob-pointer / .knob-indicator / .knob-scale` to the module classes, map `--knob-rot` to `--fd-rot`, and set the reference overrides above; prove it against a before render. O-Marimba's scale stays outside its hover-scaled knob; O-AnalogEQ's concentric dual knob needs a ring-marker addition (module 1.1.0).

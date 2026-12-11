@@ -1,5 +1,5 @@
 ---
-version: 1.7.4
+version: 1.7.5
 plugin: O-Tapestop
 stage: 4
 phase: verify

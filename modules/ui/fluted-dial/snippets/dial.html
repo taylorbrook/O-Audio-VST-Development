@@ -33,13 +33,37 @@
          el.style.setProperty('--fd-rot', (-135 + 270 * normalised) + 'deg');
      Nothing else turns.
 
-  PLACEMENT A: the hit element IS the dial (example: a 56 px seed knob, scale
-  --size 56 --r 34).
+  PLACEMENT A: the hit element IS the dial, for a knob with NO hover or press
+  transform (example: a 56 px seed knob, scale --size 56 --r 34).
 -->
 <div class="knob fluted-dial" id="knob-MIX" data-param="MIX">
   <svg class="fluted-dial-scale" width="76" height="76" viewBox="-38 -38 76 76" aria-hidden="true"><circle cx="-24.04" cy="24.04" r="2.2"/><circle cx="-34" cy="0" r="1.3"/><circle cx="-24.04" cy="-24.04" r="1.3"/><circle cx="0" cy="-34" r="2.2"/><circle cx="24.04" cy="-24.04" r="1.3"/><circle cx="34" cy="0" r="1.3"/><circle cx="24.04" cy="24.04" r="2.2"/></svg>
   <div class="fluted-dial-cap"></div>
   <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+</div>
+
+<!--
+  PLACEMENT A-LIFT: the knob lifts on hover or press (O-Tapestop 1.7.5). A lift
+  may scale the dial body and cap, never the dot scale. The hit element keeps
+  its id, data-param, size, cursor, focus, the --fd-rot write and every
+  handler, but NOT the fluted-dial class. Its children: the .fluted-dial body
+  (cap + pointer), then the scale SVG LAST, so the dots paint over the body's
+  shadow. The plugin CSS moves the lift and its transition onto the body:
+      .knob > .fluted-dial {
+        position: absolute;
+        inset: 0;
+        transition: transform 0.1s ease;
+      }
+      .knob:hover > .fluted-dial { transform: scale(1.05); }
+      .knob:active > .fluted-dial { transform: scale(0.98); }
+  and the .knob rule itself keeps no transform or transition.
+-->
+<div class="knob" id="knob-MIX" data-param="MIX">
+  <div class="fluted-dial">
+    <div class="fluted-dial-cap"></div>
+    <div class="fluted-dial-pointer"><div class="fluted-dial-index"></div></div>
+  </div>
+  <svg class="fluted-dial-scale" width="76" height="76" viewBox="-38 -38 76 76" aria-hidden="true"><circle cx="-24.04" cy="24.04" r="2.2"/><circle cx="-34" cy="0" r="1.3"/><circle cx="-24.04" cy="-24.04" r="1.3"/><circle cx="0" cy="-34" r="2.2"/><circle cx="24.04" cy="-24.04" r="1.3"/><circle cx="34" cy="0" r="1.3"/><circle cx="24.04" cy="24.04" r="2.2"/></svg>
 </div>
 
 <!--

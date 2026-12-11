@@ -67,7 +67,7 @@ dependencies: []
 # Tracking
 used_by:
   - plugin: O-Tapestop
-    version: 1.7.4
+    version: 1.7.5
   - plugin: O-Comp
     version: 1.11.5
 

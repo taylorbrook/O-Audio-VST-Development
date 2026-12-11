@@ -883,21 +883,28 @@ body {
 }
 
 /* ── Knob (house 56 × 56) ─────────────────────────────────────────────────── */
-/* v1.7.4 — the fluted dial from modules/ui/fluted-dial: this element carries
-   .fluted-dial, which draws the rim; the cap, index and dot scale are its
-   children. Only .fluted-dial-pointer turns (--fd-rot, set in app.js
-   updateKnobVisual). Size, cursor, hover / active lift and focus stay here. */
+/* v1.7.5 — fluted-dial placement A-lift: .knob stays the hit element and keeps
+   size, cursor, focus and every handler (--fd-rot is written on it in app.js).
+   The hover / press lift moves onto its .fluted-dial body: rim, cap and index
+   lift; the printed dot scale is the knob's last child and never transforms
+   (suite rule, 2026-12-10). The body stays hit-testable, so the hovered hit
+   area is still 1.05x. Only .fluted-dial-pointer turns. */
 .knob {
   position: relative;
   width: 56px;
   height: 56px;
   border-radius: 50%;
   cursor: ns-resize;
+}
+
+.knob > .fluted-dial {
+  position: absolute;
+  inset: 0;
   transition: transform 0.1s ease;
 }
 
-.knob:hover  { transform: scale(1.05); }
-.knob:active { transform: scale(0.98); }
+.knob:hover > .fluted-dial { transform: scale(1.05); }
+.knob:active > .fluted-dial { transform: scale(0.98); }
 
 .knob:focus-visible {
   outline: 2px dotted var(--green-mid);
