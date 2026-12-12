@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.64
+version: 1.5.65
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -365,7 +365,7 @@ modules:
       - plugin: O-Contrabass
         version: 1.12.7
       - plugin: O-Formant
-        version: 1.34.3
+        version: 1.34.6
       - plugin: O-IntonationPad
         version: 2.11.6
       - plugin: O-Lyrica
@@ -935,7 +935,7 @@ modules:
       - plugin: O-TextureForge
         version: 1.9.1
       - plugin: O-Formant
-        version: 1.34.5
+        version: 1.34.6
       - plugin: O-Texture
         version: 0.6.4
       - plugin: O-Gain

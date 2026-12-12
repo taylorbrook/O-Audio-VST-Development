@@ -2,6 +2,21 @@
 
 All notable changes to O-Formant will be documented in this file.
 
+## [1.34.6] — 2026-12-11
+
+**New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The Tuning tab's A4 REF knob is now the suite's fluted dial, edited in place in the plugin's own copy of the shared tuning panel to match scala-tuning-engine 3.4.0: fluted rim, smooth cap, brown ink index line and a printed 7-dot scale with larger dots at 400 Hz, 440 Hz and 480 Hz. It replaces the plain parchment knob and its indicator bar.
+- Only the index turns, about the knob centre by construction, so the WR-19 pivot correction of the old bar is no longer needed. Size (50 px), position, caption, readout and drag are unchanged.
+
+### Testing
+
+- Gate counts equal 1.34.5: check-ui-labels 718 PASS, ui_tip_render_check 1794 PASS; check-i18n --strict-v2 passes.
+- Renders at 800 x 600, 1x and 4x, in en / fr / zh-Hans, in 54 views that show the knob (every tuning gate state and each visualization mode): every box outside the knob moves 0 px; the closest dot sits 9.5 px from the A4 REF caption below it. A same-session pixel compare against the previous build differs outside the knob in two 3-pixel cells only (at most 3/255), both of which also flicker between two loads of the previous build.
+- Drag gives the same values and master-tune calls as 1.34.5; host values 400 / 420 / 480 Hz put the index at -135 / -67.5 / +135 deg. Double-click, Alt-click and the wheel still do nothing on this knob, and its tooltip is unchanged.
+
 ## [1.34.5] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**
