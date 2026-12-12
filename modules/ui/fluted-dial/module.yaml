@@ -147,7 +147,7 @@ used_by:
   - plugin: O-GranulatorInstrument
     version: 1.3.4
   - plugin: O-Bells
-    version: 4.9.6
+    version: 4.9.7
   - plugin: O-Lyrica
     version: 2.6.9
   - plugin: O-IntonationPad

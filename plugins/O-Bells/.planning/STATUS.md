@@ -3,7 +3,7 @@ plugin: O-Bells
 stage: 4
 phase: verify
 status: complete
-version: 4.9.6
+version: 4.9.7
 last_updated: 2026-04-26
 complexity_score: 5.0
 staged_implementation: true

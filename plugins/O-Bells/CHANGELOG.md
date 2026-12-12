@@ -2,6 +2,22 @@
 
 All notable changes to O-Bells will be documented in this file.
 
+## [4.9.7] - 2026-12-11
+
+**New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The Tuning tab's A4 REF knob is now the suite's fluted dial, edited in place in the plugin's own copy of the shared tuning panel to match scala-tuning-engine 3.4.0: fluted rim, smooth cap, brown ink index line and a printed 7-dot scale with larger dots at 400 Hz, 440 Hz and 480 Hz. It replaces the plain parchment knob and its indicator bar.
+- Only the index turns, now about the knob centre (the old bar pivoted 3 px above it). Size (50 px), position, caption, readout and drag are unchanged.
+
+### Testing
+
+- Gate counts equal 4.9.6: check-ui-labels 634 PASS, ui_tip_render_check 1523 PASS; check-i18n --strict-v2 passes.
+- Renders at 800 x 600, 1x and 4x, in en / fr / zh-Hans, in 48 views that show the knob (every tuning gate state and each visualization mode): every box outside the knob moves 0 px; the closest dot sits 9.5 px from the A4 REF caption below it. A same-session pixel compare against the previous build is unchanged outside the knob at 1x and 4x.
+- In the matrix visualization the panel widens and the knob runs past the right edge of the tuning tab, as it did in 4.9.6: its own click area is clipped by 23 px there, so the right-hand dots are hidden with it. No dots are omitted for this; the layout is unchanged.
+- Drag gives the same values and master-tune calls as 4.9.6; host values 400 / 420 / 480 Hz put the index at -135 / -67.5 / +135 deg. Double-click, Alt-click and the wheel still do nothing on this knob, and its tooltip is unchanged.
+
 ## [4.9.6] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**
