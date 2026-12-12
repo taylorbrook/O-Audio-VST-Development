@@ -200,17 +200,17 @@ T14, T15 and T16 are independent of each other.
 - `stages/4-polish/LISTENING-MATERIAL.md`: source, DOI or URL, licence as read on the page at download, attribution line, checksum. No audio in the repo.
 - Depends on: T13.
 
-**T16. [ ] CHANGELOG header and 1.0.0 notes (R)**
+**T16. [x] CHANGELOG header and 1.0.0 notes (R)**
 - `plugins/O-AmbiComp/CHANGELOG.md`: O-Comp's header (through the "adheres to Semantic Versioning" line, which `/publish` step 4b anchors on) and no entry.
 - `stages/4-polish/RELEASE-NOTES-1.0.0.md` per P10: features; gate figures taken from the T18 run (rotation invariance worst case, ceiling worst case, CPU at 64 channels); Notes: the limiter uses the 4× true-peak definition and a 16× meter can read up to +0.446 dB over the ceiling; SC Listen is not limited; presets leave Makeup, Bypass and SC Listen alone; listening material and its limit at fourth order (D8); Windows state after T20.
 - Depends on: T13 (figures filled after T18).
 
-**T17. [ ] Registry, PLUGINS.md (R)**
+**T17. [x] Registry, PLUGINS.md (R)**
 - `modules/registry.yaml`: the four O-AmbiComp `used_by` rows to 0.9.0 by hand (blob = HEAD + our hunks; the file carries other sessions' edits). `regen-registry-used-by.sh` is not run.
 - `PLUGINS.md` row: `📦 Installed | 0.9.0`, today's date (our row only).
 - Depends on: T13.
 
-**T18. [ ] Install 0.9.0, validate, rebuild the ping variant (R)**
+**T18. [x] Install 0.9.0, validate, rebuild the ping variant (R)**
 - `rm -rf ~/Library/O-AmbiComp/Presets/Factory` first (ghost factory files from development builds).
 - `./scripts/build-and-install.sh O-AmbiComp`. `auval -a | grep -i ambicomp`, `auval` `[4,4] [9,9] [16,16]`, pluginval 10 on VST3 + AU with editor tests.
 - After the first host or validator load: nine `.json` files and `.factory-version` = 0.9.0 under `~/Library/O-AmbiComp/Presets/Factory`.
@@ -218,7 +218,7 @@ T14, T15 and T16 are independent of each other.
 - Rebuild `build-ping` from the same sources and reinstall the Ping bundles; both variants listed by `auval -a`.
 - Depends on: T14–T17.
 
-**T19. [ ] Verify checklist, SUMMARY, commit (R; G writes SUMMARY)**
+**T19. [x] Verify checklist, SUMMARY, commit (R; G writes SUMMARY)**
 - `stages/4-polish/VERIFY-CHECKLIST.md`: one ordered session. Order: ping variant first (host checks 5–6, COMPAT-03 in Reaper at orders 1–7 and on a Logic Quad track), then the installed 0.9.x (Stage 3 hands-on, eleven items; preset bar with real files: load each factory preset, save, overwrite refused on a factory name, delete, Makeup held across a load; names in three languages), then listening (Stage 2 list, eight items, on the T15 material), then the French sheet. Each item with its source file, the expected result and what a failure triggers.
 - `stages/4-polish/SUMMARY.md`: what was built, every gate figure, review counts, deviations, the D1–D8 record, the `/publish` instruction (`/publish O-AmbiComp --version major`, notes from RELEASE-NOTES-1.0.0.md, after verify), removal of the Ping bundles and `build-ping/` after the session.
 - Commit: `docs: O-AmbiComp 0.9.0 - Stage 4 …`, paths `plugins/O-AmbiComp modules/registry.yaml PLUGINS.md`. STATUS.md and REQUIREMENTS.md are updated by verify.

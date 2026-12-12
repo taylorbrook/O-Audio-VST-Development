@@ -2,12 +2,12 @@
 plugin: O-AmbiComp
 stage: 4
 phase: execute
-status: stage_4_execute_stopped_at_t3_host_checks_2_to_4_user
+status: stage_4_execute_t1_t19_done_0_9_0_installed_t20_windows_dispatch_waits_for_push
 last_updated: 2026-12-11
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: user_host_checks_2_to_4_then_plugin_execute_4_polish
+next_action: user_push_main_for_t20_then_plugin_verify_4_polish
 next_stage: 4
 ready_for_implementation: true
 contract_checksums:
@@ -22,9 +22,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 4 of 4 (Polish) — execute stopped at T3 (user: host checks 2–4 on the ping variant); Stage 3 verified on the automated side, hands-on checks deferred to the Stage 4 verify session (user)
-Status: 0.7.1 installed (VST3 + AU, dev branding); Stage 3 hands-on list, Stage 2 listening checklist and Stage 1 host checks 2–6 still pending (human)
-Progress: [###############.....] 75%
+Stage: 4 of 4 (Polish) — execute done through T19, 0.9.0 installed and gated; T20 (Windows validate-only dispatch) waits for the user's push; Stage 3 verified on the automated side, hands-on checks deferred to the Stage 4 verify session (user)
+Status: 0.9.0 installed (VST3 + AU, dev branding) beside the ping variant `O-AmbiComp-Ping-dev` (`OuAp`, same sources); host checks 2–4 passed; the rest of the hands-on work is one session from `stages/4-polish/VERIFY-CHECKLIST.md`
+Progress: [##################..] 90%
 
 ## Completed So Far
 
@@ -80,15 +80,16 @@ Progress: [###############.....] 75%
 | discuss | ✓ | 2026-12-11 | |
 | research | ✓ | 2026-12-11 | |
 | plan | ✓ | 2026-12-11 | |
-| execute | ⏸ T1–T2 done, stopped at T3 | 2026-12-11 | host checks 2–4 (user) |
+| execute | ✓ T1–T19 | 2026-12-11 | T20 (Windows validate-only) waits for the push |
 | verify | | | |
 
 ## Next Steps
 
-0. **Host checks 2–4 (user, now):** on `O-AmbiComp-Ping-dev` (`aufx OuAp OuDv`), procedure and result table in `stages/4-polish/HOST-CHECKS.md`, ping files in `~/Desktop/O-AmbiComp-verify/ping/`. Then `/plugin-execute O-AmbiComp 4-polish` resumes at T4 (code review). Items 1–3 below run in ONE session at Stage 4 verify (user decision 2026-12-11), from a checklist that execute prepares; host checks 2–4 move ahead of it (D4)
-1. **Stage 3 hands-on (user, Reaper unless noted):** eleven items in `stages/3-gui/VERIFICATION.md` → Human Verification, on the installed `O-AmbiComp-dev` 0.7.1. First: a 2048 or 4096 buffer with a steady signal — meters and GR history steady, dot gone about 0.5 s after the transport stops (the one part of 0.7.1 no gate runs through the real editor timer). A failure becomes a 0.7.x fix
-2. **Listening checklist (user, Reaper):** eight items in `stages/2-dsp/VERIFICATION.md` → Human Verification; can be run on 0.7.1 (audio unchanged from 0.4.0). Thinnest margin: SC Listen on → off (κ 1.93 of 2.0)
-3. **Host checks 2–6 (user, before release):** need a build with `-DOAMBICOMP_PING_EDITOR=ON` (the installed 0.7.1 has no ping readout). Procedure in `stages/1-foundation/SUMMARY.md` → Host checklist; ping files in `~/Desktop/O-AmbiComp-ping/`
+0. **Push `main` (user), then T20:** the validate-only Windows dispatch of the release workflow for O-AmbiComp (first MSVC compile of the plugin and `ambi-core`). An MSVC failure is 0.9.1
+1. **`/plugin-verify O-AmbiComp 4-polish`:** one session from `stages/4-polish/VERIFY-CHECKLIST.md` — A host matrix on the ping variant (COMPAT-03, checks 5–6), B interface (twelve items), C presets (eight), D listening (ten, material in `~/Desktop/O-AmbiComp-verify/listening/`), E French sheet (96 entries). Open decision at C5: a save under a factory name is refused silently (IN-17)
+2. **After verify:** remove the ping variant and `build-ping/`; `/publish O-AmbiComp --version major` with `stages/4-polish/RELEASE-NOTES-1.0.0.md`
+
+**Stage 4 execute (2026-12-11):** T1–T19, four commits (ping variant, CODE_REVIEW.md, 0.8.0, 0.9.0). **Host checks 2–4 passed** (user; Logic offers the AU only on a surround strip and needs `ping-4-quad.wav`). **Review:** five seams and a refutation pass, 0 Critical / 8 Warning / 34 Info; all eight Warnings fixed in 0.8.0 with a gate each — a NaN input no longer leaves the sidechain filters dead (fault 12), `reset()` overridden (fault 13), the 14 G-CLICK sweep rows really sweep (κ 1.00–1.11 of 2.0; fault 14), meter backlog on editor open, Save dialog folder, decimal comma, captions over the curve, settings tooltips beside the popover; ping capture compiled only into the ping variant. The 687 earlier rows unchanged. **0.9.0:** nine factory presets from `Source/FactoryPresets.h`, Makeup / Bypass / SC Listen excluded, names in three languages, harness home redirect. Harness 750 / 750; F1–F14 0 unexpected (136 / 204 / 83 / 132 / 7 / 33 / 60 / 1 / 5 / 6 / 4 / 3 / 1 / 14); preset rotation error ≤ 2.25e-07, ceiling −0.016 … −0.020 dB; G-RT 0; G-CPU 2.872 %; auval `[4,4] [9,9] [16,16]` on both variants; pluginval 10 VST3 + AU with editor tests; nine factory files with sentinel 0.9.0. Deviation: F1 fails 24 of 27 preset ROT rows ("Ceiling Only" has ratio 1). Details in `stages/4-polish/SUMMARY.md`
 
 **Stage 4 execute, Phase 4.0 (2026-12-11):** gate 3→4 passed (build, pluginval 10; review checkpoint skipped, T4–T5 are the review). T1 `CMAKE`: with `OAMBICOMP_PING_EDITOR=ON` the plugin takes code `OuAp`, product name `O-AmbiComp-Ping`, bundle ID `com.ouaricon.O-AmbiComp-Ping`; option-off reconfigure in `build/` left ninja with no work and the VST3 / AU binaries equal to the installed 0.7.1 by SHA-256; `resolve-target.sh` prints `O-AmbiComp` twice; `build-ping/` ignored. T2: ping variant built in `build-ping/` from the 0.7.1 sources and installed beside 0.7.1; `auval -a` lists `OuAc` and `OuAp`, `auval -v` passes on both (`[4,4] [9,9] [16,16]`); seven ping files regenerated. **STOP at T3.**
 

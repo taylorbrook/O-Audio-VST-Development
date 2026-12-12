@@ -165,7 +165,7 @@ modules:
     reuse_score: 9
     used_by:
       - plugin: O-AmbiComp
-        version: 0.4.0
+        version: 0.9.0
       - plugin: O-AnalogEQ
         version: 1.5.7
       - plugin: O-Bass
@@ -695,7 +695,7 @@ modules:
     reuse_score: 8
     used_by:
       - plugin: O-AmbiComp
-        version: 0.7.0
+        version: 0.9.0
       - plugin: O-AnalogSaturation
         version: 1.8.3
       - plugin: O-Bass
@@ -820,7 +820,7 @@ modules:
     reuse_score: 9
     used_by:
       - plugin: O-AmbiComp
-        version: 0.4.0
+        version: 0.9.0
 
   - name: fluted-dial
     path: ui/fluted-dial
@@ -855,7 +855,7 @@ modules:
       - plugin: O-AnalogSaturation
         version: 2.0.4
       - plugin: O-AmbiComp
-        version: 0.7.0
+        version: 0.9.0
       - plugin: O-Marimba
         version: 1.16.8
       - plugin: O-simpleFM
