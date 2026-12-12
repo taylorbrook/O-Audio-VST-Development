@@ -26,4 +26,4 @@ For the changes prompt of `/publish O-AmbiComp --version major`. The figures are
 - **Processing load:** about 2.9 % of one core at 64 channels, 48 kHz (Apple M4 Max), everything on.
 - **Listening tests** used real recordings at orders 1, 3 and 4 (Karinding FOA, CC BY 4.0; IEM / sonible Ambient Scene Database, Public Domain Mark; EigenScape, CC BY 4.0). No openly licensed recording above fourth order was found; orders 5 to 7 were tested with synthetic scenes.
 - **Windows:** [fill from T20 — validate-only run: Windows build and pluginval 10].
-- **French and Chinese:** [fill after the verify session — French reviewed by the developer; Chinese is machine translation].
+- **French and Chinese:** the French text was read and accepted by the developer; the Chinese text is machine translation.

@@ -26,7 +26,7 @@ lastUpdated: 2026-12-11
 | FUNC-05 | Detector choice: Field energy (default) or Omni (W); RMS or Peak | should | complete | stage-2 |
 | FUNC-06 | Detector Order ("effective order") limits which orders drive the detector without truncating the audio path | should | complete | stage-2 |
 | FUNC-07 | Latency-aligned dry/wet mix and latency-compensated bypass | should | complete | stage-2 |
-| FUNC-08 | Factory presets (none set Makeup) | nice | pending | stage-4 |
+| FUNC-08 | Factory presets (none set Makeup) | nice | complete | stage-4 |
 
 ### DSP (DSP)
 
@@ -61,7 +61,7 @@ lastUpdated: 2026-12-11
 |----|-------------|----------|--------|-------------|
 | COMPAT-01 | Passes pluginval validation (VST3 and AU) | must | complete | stage-1 |
 | COMPAT-02 | Bus layouts accepted by channel count (any of 4…64, in == out); Quad accepted as first order | must | complete | stage-1 |
-| COMPAT-03 | Loads on a 64-channel Reaper track (VST3) at orders 1–7; first order on a Logic Quad track (AU) | must | pending | stage-4 |
+| COMPAT-03 | Loads on a 64-channel Reaper track (VST3) at orders 1–7; first order on a Logic Quad track (AU) | must | complete | stage-4 |
 
 ### Quality (QUAL)
 
@@ -151,8 +151,8 @@ lastUpdated: 2026-12-11
 ### COMPAT-03: Hosts
 
 **Acceptance Criteria:**
-- [ ] Reaper: VST3 processes correctly at orders 1–7 (channel ping test confirms order)
-- [ ] Logic: AU loads on a Quad track; channel order confirmed with a ping test
+- [x] Reaper: VST3 processes correctly at orders 1–7 (channel ping test confirms order)
+- [x] Logic: AU loads on a Quad track; channel order confirmed with a ping test
 
 ### QUAL-01: No artifacts
 

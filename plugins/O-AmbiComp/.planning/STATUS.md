@@ -1,19 +1,19 @@
 ---
 plugin: O-AmbiComp
 stage: 4
-phase: execute
-status: stage_4_execute_t1_t19_done_0_9_0_installed_t20_windows_dispatch_waits_for_push
-last_updated: 2026-12-11
+phase: verify
+status: stage_4_verify_partial_c4_c7_and_windows_dispatch_open
+last_updated: 2026-12-12
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
-next_action: user_push_main_for_t20_then_plugin_verify_4_polish
+next_action: user_runs_c4_c7_and_pushes_main_for_t20_then_publish_major
 next_stage: 4
 ready_for_implementation: true
 contract_checksums:
   brief: sha256:3934ae5557bd79b7a66e8e73081c517b6e505584a66210dc3dfa2ec08e1e5f48
   parameter_spec: sha256:1fc357f5ad0ecbc66dba3eda739fb780e78cf7c622d9e11bc5e54e0cfba9ac75
-  requirements: sha256:f9be291e7e564d6506c424c3505285e29f9e4398c52ab2d2e19ef7eac14854b0
+  requirements: sha256:c3a2c9723d67c5168d7721e1649b63e1c0000c32f70d6a4187e0ff36b225c277
   architecture: sha256:af999843043bad094b6c3ac06e66443e729296807fb440224101798240e02a4d
   roadmap: sha256:612188a03571a0718781308e4bcabfd6fea99ede065180c303686575ebab782e
 ---
@@ -22,9 +22,9 @@ contract_checksums:
 
 ## Current Position
 
-Stage: 4 of 4 (Polish) — execute done through T19, 0.9.0 installed and gated; T20 (Windows validate-only dispatch) waits for the user's push; Stage 3 verified on the automated side, hands-on checks deferred to the Stage 4 verify session (user)
-Status: 0.9.0 installed (VST3 + AU, dev branding) beside the ping variant `O-AmbiComp-Ping-dev` (`OuAp`, same sources); host checks 2–4 passed; the rest of the hands-on work is one session from `stages/4-polish/VERIFY-CHECKLIST.md`
-Progress: [##################..] 90%
+Stage: 4 of 4 (Polish) — verify PARTIAL: automated side complete on 0.9.0, 24 of 24 requirements complete; hands-on session passed except the preset-save items C4–C7 (and the user-preset half of B8), which were not run; T20 (Windows validate-only dispatch) waits for the user's push
+Status: 0.9.0 installed (VST3 + AU, dev branding); ping variant and `build-ping/` removed; French reviewed (96 of 96); `/publish O-AmbiComp --version major` is the user's call
+Progress: [###################.] 95%
 
 ## Completed So Far
 
@@ -81,13 +81,15 @@ Progress: [##################..] 90%
 | research | ✓ | 2026-12-11 | |
 | plan | ✓ | 2026-12-11 | |
 | execute | ✓ T1–T19 | 2026-12-11 | T20 (Windows validate-only) waits for the push |
-| verify | | | |
+| verify | ⚠ partial | 2026-12-12 | C4–C7 and T20 open |
 
 ## Next Steps
 
-0. **Push `main` (user), then T20:** the validate-only Windows dispatch of the release workflow for O-AmbiComp (first MSVC compile of the plugin and `ambi-core`). An MSVC failure is 0.9.1
-1. **`/plugin-verify O-AmbiComp 4-polish`:** one session from `stages/4-polish/VERIFY-CHECKLIST.md` — A host matrix on the ping variant (COMPAT-03, checks 5–6), B interface (twelve items), C presets (eight), D listening (ten, material in `~/Desktop/O-AmbiComp-verify/listening/`), E French sheet (96 entries). Open decision at C5: a save under a factory name is refused silently (IN-17)
-2. **After verify:** remove the ping variant and `build-ping/`; `/publish O-AmbiComp --version major` with `stages/4-polish/RELEASE-NOTES-1.0.0.md`
+0. **C4–C7 (user, about two minutes in Reaper, `O-AmbiComp-dev`):** save "Test" in the User folder and delete it; save as "Parallel" (refused, silently — decided: ships as it is); save "Export" to the Desktop (WR-05); a "/" in a name shows as "_"; a user preset's name does not change with the language (B8). A failure is a 0.9.1 page or editor fix
+1. **Push `main` (user), then T20:** the validate-only Windows dispatch of the release workflow for O-AmbiComp (first MSVC compile of the plugin and `ambi-core`). An MSVC failure is 0.9.1. Fill the Windows line of `stages/4-polish/RELEASE-NOTES-1.0.0.md`
+2. **`/publish O-AmbiComp --version major`** with `stages/4-polish/RELEASE-NOTES-1.0.0.md` at the changes prompt
+
+**Stage 4 verify (2026-12-11 / 12):** PARTIAL. Forced recompile of the 0.9.0 sources: AU binary identical to the installed one, VST3 differs by 32 bytes inside the code signature (the installed dev VST3 carries a stale seal on `moduleinfo.json`, as do other installed dev plugins; reported, not fixed). Harness 750 / 750; F1–F14 136 / 204 / 83 / 132 / 7 / 33 / 60 / 1 / 5 / 6 / 4 / 3 / 1 / 14, 0 unexpected; preset rotation error ≤ 2.25e-07, ceiling −0.016 … −0.020 dB; G-RT 0; **G-CPU 2.656 %**; G-CURVE; auval on `OuAc` and `OuAp`; pluginval 10 VST3 + AU; all 14 UI gates. **Hands-on (user):** A host matrix, B interface, C1–C3 and C8, D listening pass; French sheet accepted whole — 96 flags flipped in `js/i18n.js` (no string changed, no version change). **Found:** the first report was "all pass", but `~/Library/O-AmbiComp/Presets/User` had never been created, so no Save dialog had been opened; the user confirmed C4–C6 were not run (C7 and half of B8 depend on a saved preset). **Decisions:** IN-17 (silent refusal) ships as it is; T20 left pending. COMPAT-03 and FUNC-08 complete (24 of 24). Ping variant removed. Details in `stages/4-polish/VERIFICATION.md`
 
 **Stage 4 execute (2026-12-11):** T1–T19, four commits (ping variant, CODE_REVIEW.md, 0.8.0, 0.9.0). **Host checks 2–4 passed** (user; Logic offers the AU only on a surround strip and needs `ping-4-quad.wav`). **Review:** five seams and a refutation pass, 0 Critical / 8 Warning / 34 Info; all eight Warnings fixed in 0.8.0 with a gate each — a NaN input no longer leaves the sidechain filters dead (fault 12), `reset()` overridden (fault 13), the 14 G-CLICK sweep rows really sweep (κ 1.00–1.11 of 2.0; fault 14), meter backlog on editor open, Save dialog folder, decimal comma, captions over the curve, settings tooltips beside the popover; ping capture compiled only into the ping variant. The 687 earlier rows unchanged. **0.9.0:** nine factory presets from `Source/FactoryPresets.h`, Makeup / Bypass / SC Listen excluded, names in three languages, harness home redirect. Harness 750 / 750; F1–F14 0 unexpected (136 / 204 / 83 / 132 / 7 / 33 / 60 / 1 / 5 / 6 / 4 / 3 / 1 / 14); preset rotation error ≤ 2.25e-07, ceiling −0.016 … −0.020 dB; G-RT 0; G-CPU 2.872 %; auval `[4,4] [9,9] [16,16]` on both variants; pluginval 10 VST3 + AU with editor tests; nine factory files with sentinel 0.9.0. Deviation: F1 fails 24 of 27 preset ROT rows ("Ceiling Only" has ratio 1). Details in `stages/4-polish/SUMMARY.md`
 
@@ -165,6 +167,8 @@ Progress: [##################..] 90%
 - plugins/O-AmbiComp/.planning/stages/4-polish/CONTEXT.md
 - plugins/O-AmbiComp/.planning/stages/4-polish/RESEARCH.md
 - plugins/O-AmbiComp/.planning/stages/4-polish/PLAN.md
+- plugins/O-AmbiComp/.planning/stages/4-polish/SUMMARY.md
+- plugins/O-AmbiComp/.planning/stages/4-polish/VERIFICATION.md
 
 **Research (do not redo):** `research/ambisonics-processing-effects-deep-dive.md` (+ `research/ambisonics-processing-numerics/`); Stage 0 numerics in `plugins/O-AmbiComp/.planning/research/stage0-numerics/`
 
