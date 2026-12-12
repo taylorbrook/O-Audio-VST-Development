@@ -2,6 +2,21 @@
 
 All notable changes to O-Lyrica are documented in this file.
 
+## [2.6.10] - 2026-12-11
+
+**New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The Tuning tab's A4 REF knob is now the suite's fluted dial, built into the page, matching the shared tuning panel (scala-tuning-engine 3.4.0): fluted rim, smooth cap, brown ink index line and a printed 7-dot scale with larger dots at 400 Hz, 440 Hz and 480 Hz. It replaces the shaded walnut-rimmed knob and its indicator bar.
+- Only the index turns, now about the knob centre (the old bar pivoted 2 px below it). Size (60 px), position, caption, readout and drag are unchanged.
+
+### Testing
+
+- Gate counts equal 2.6.9: check-ui-labels 677 PASS; check-i18n --strict-v2 passes.
+- Renders at 700 x 450, 1x and 4x, in en / fr / zh-Hans, in 39 views that show the knob (every tuning gate state and each visualization mode): every box outside the knob moves 0 px; the closest dot sits 9.8 px from the A4 REF caption below it. A same-session pixel compare against the previous build is unchanged outside the knob at 1x and 4x.
+- Drag, Alt-click reset, double-click value entry (on the knob and on the readout) and host values give the same readouts and parameter values as 2.6.9; host values at 0, 0.25 and 1 put the index at -135 / -67.5 / +135 deg. The wheel still does nothing on this knob, and its tooltip is unchanged.
+
 ## [2.6.9] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

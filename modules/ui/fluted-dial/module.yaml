@@ -149,7 +149,7 @@ used_by:
   - plugin: O-Bells
     version: 4.9.7
   - plugin: O-Lyrica
-    version: 2.6.9
+    version: 2.6.10
   - plugin: O-IntonationPad
     version: 2.11.6
   - plugin: O-MicrotonalSampler

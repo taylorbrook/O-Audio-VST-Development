@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.63
+version: 1.5.64
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -369,7 +369,7 @@ modules:
       - plugin: O-IntonationPad
         version: 2.11.6
       - plugin: O-Lyrica
-        version: 2.6.7
+        version: 2.6.10
       - plugin: O-Marimba
         version: 1.16.3
       - plugin: O-MicrotonalSampler
@@ -925,7 +925,7 @@ modules:
       - plugin: O-Bells
         version: 4.9.7
       - plugin: O-Lyrica
-        version: 2.6.9
+        version: 2.6.10
       - plugin: O-IntonationPad
         version: 2.11.6
       - plugin: O-MicrotonalSampler
