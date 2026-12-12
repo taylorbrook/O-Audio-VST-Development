@@ -21,15 +21,9 @@
   ==============================================================================
 
     HarmonicGenerator.cpp
-    O-Bass - Chebyshev Waveshaper Implementation
+    O-Bass - Level-independent harmonic generator (v1.9.0)
 
-    Generates 2nd and 3rd harmonics using Chebyshev polynomials for controlled
-    harmonic generation. Output is bandpassed to 30-500Hz for psychoacoustic
-    bass enhancement.
-
-    Note: Oversampling is disabled due to JUCE compatibility issues with
-    Logic Pro (causes "Sample Rate XXXXX" crash). Processing occurs at native
-    sample rate with gentler waveshaping to minimize aliasing.
+    See HarmonicGenerator.h for the design.
 
   ==============================================================================
 */
@@ -38,54 +32,46 @@
 #include <cmath>
 
 //==============================================================================
-// Chebyshev Polynomials T2, T3
-// For input x in [-1, 1], Tn(cos(theta)) = cos(n*theta)
-// This generates the nth harmonic when applied to a sinusoidal input
-
-inline float T2(float x) { return 2.0f * x * x - 1.0f; }
-inline float T3(float x) { return 4.0f * x * x * x - 3.0f * x; }
-
-//==============================================================================
-HarmonicGenerator::HarmonicGenerator()
-{
-    // No oversampling - processing at native sample rate
-}
-
-//==============================================================================
 void HarmonicGenerator::prepare(const juce::dsp::ProcessSpec& spec)
 {
     sampleRate = spec.sampleRate;
-    blockSize = static_cast<int>(spec.maximumBlockSize);
 
-    // Prepare bandpass filters
-    juce::dsp::ProcessSpec monoSpec { sampleRate, static_cast<juce::uint32>(blockSize), 1 };
-    outputBandpassLow.prepare(monoSpec);
-    outputBandpassHigh.prepare(monoSpec);
+    attackCoef  = std::exp(-1.0f / (kEnvAttackSec  * static_cast<float>(sampleRate)));
+    releaseCoef = std::exp(-1.0f / (kEnvReleaseSec * static_cast<float>(sampleRate)));
 
-    // Set filter coefficients - bandpass 30-500Hz for bass harmonics
-    auto hpCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate, 30.0f, 0.707f);
-    outputBandpassLow.coefficients = hpCoeffs;
+    juce::dsp::ProcessSpec monoSpec { sampleRate, spec.maximumBlockSize, 1 };
+    bandHighpass.prepare(monoSpec);
+    bandLowpass.prepare(monoSpec);
+    bandHighpass.setType(juce::dsp::StateVariableTPTFilterType::highpass);
+    bandLowpass.setType(juce::dsp::StateVariableTPTFilterType::lowpass);
 
-    auto lpCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate, 500.0f, 0.707f);
-    outputBandpassHigh.coefficients = lpCoeffs;
+    const float fc = crossoverHz > 0.0f ? crossoverHz : 80.0f;
+    crossoverHz = -1.0f;  // force the cutoffs to be applied at this sample rate
+    setCrossoverFrequency(fc);
 
-    // Reset to clear any garbage state
-    outputBandpassLow.reset();
-    outputBandpassHigh.reset();
+    reset();
 }
 
 //==============================================================================
 void HarmonicGenerator::reset()
 {
-    outputBandpassLow.reset();
-    outputBandpassHigh.reset();
+    envelope = 0.0f;
+    bandHighpass.reset();
+    bandLowpass.reset();
 }
 
 //==============================================================================
-void HarmonicGenerator::setMode(Mode newMode)
+void HarmonicGenerator::setCrossoverFrequency(float freqHz)
 {
-    // Mode stored for potential future oversampling implementation
-    activeMode.store(newMode, std::memory_order_release);
+    freqHz = juce::jlimit(20.0f, 400.0f, freqHz);
+    if (std::abs(freqHz - crossoverHz) < 0.01f)
+        return;
+
+    crossoverHz = freqHz;
+
+    const float nyquistLimit = static_cast<float>(sampleRate) * 0.45f;
+    bandHighpass.setCutoffFrequency(juce::jmin(freqHz, nyquistLimit));
+    bandLowpass.setCutoffFrequency(juce::jmin(freqHz * kLowpassRatio, kLowpassMaxHz, nyquistLimit));
 }
 
 //==============================================================================
@@ -95,57 +81,36 @@ void HarmonicGenerator::process(juce::AudioBuffer<float>& monoBuffer)
     if (numSamples == 0 || monoBuffer.getNumChannels() < 1)
         return;
 
-    // OVERSAMPLING BYPASSED: JUCE Oversampling causes Logic Pro crash
-    // ("Sample Rate XXXXX" error - memory corruption from oversampler internals)
-    // Process directly at native sample rate with gentler waveshaping to minimize aliasing
-
     float* data = monoBuffer.getWritePointer(0);
 
-    // Process waveshaping at native rate (no oversampling)
-    processOversampled(data, numSamples);
-
-    // Apply output bandpass filter (40-300Hz) at original sample rate
-    for (int i = 0; i < numSamples; ++i)
-    {
-        data[i] = outputBandpassLow.processSample(data[i]);
-        data[i] = outputBandpassHigh.processSample(data[i]);
-    }
-}
-
-//==============================================================================
-void HarmonicGenerator::processOversampled(float* data, int numSamples)
-{
-    // Generate harmonics using Chebyshev polynomials
-    // Output is ONLY the harmonic content (added to dry signal in CleanModeProcessor)
     for (int i = 0; i < numSamples; ++i)
     {
         float x = data[i];
+        if (! std::isfinite(x))
+            x = 0.0f;
 
-        // Safety: skip processing if input is invalid
-        if (std::isnan(x) || std::isinf(x))
-        {
-            data[i] = 0.0f;
-            continue;
-        }
+        // Peak envelope: fast attack, slow release.
+        const float a = std::abs(x);
+        const float coef = a > envelope ? attackCoef : releaseCoef;
+        envelope = coef * (envelope - a) + a;
 
-        // Soft clip input to [-1, 1] for Chebyshev polynomials
-        float clipped = std::tanh(x * kInputDrive);
+        // Normalise to [-1, 1] so the Chebyshev terms give a level-independent recipe.
+        const float e = juce::jmax(envelope * kEnvHeadroom, kEnvFloor);
+        const float u = juce::jlimit(-1.0f, 1.0f, x / e);
+        const float u2 = u * u;
 
-        // Generate 2nd and 3rd harmonics (most important for psychoacoustic bass)
-        float h2 = T2(clipped) * kH2Weight;  // 2nd harmonic - adds warmth
-        float h3 = T3(clipped) * kH3Weight;  // 3rd harmonic - adds presence
+        const float t2 = 2.0f * u2 - 1.0f;
+        const float t3 = (4.0f * u2 - 3.0f) * u;
+        const float t4 = 8.0f * u2 * (u2 - 1.0f) + 1.0f;
 
-        // Output is the harmonic content only (will be mixed with dry)
-        float harmonics = (h2 + h3) * kHarmonicMix;
+        float h = e * (kH2Weight * t2 + kH3Weight * t3 + kH4Weight * t4);
 
-        // Soft limit
-        data[i] = std::tanh(harmonics);
+        h = bandHighpass.processSample(0, h);
+        h = bandLowpass.processSample(0, h);
+
+        data[i] = h;
     }
-}
 
-//==============================================================================
-int HarmonicGenerator::getLatencyInSamples() const
-{
-    // Oversampling disabled - no latency
-    return 0;
+    bandHighpass.snapToZero();
+    bandLowpass.snapToZero();
 }

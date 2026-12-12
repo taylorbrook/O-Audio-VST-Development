@@ -1,5 +1,35 @@
 # O-Bass Changelog
 
+## [1.9.0] - 2026-12-12
+
+**Enhance now adds harmonics you can hear, the same amount at any input level.** Sound change: existing sessions and factory presets keep their settings but sound stronger. No parameter, range, preset-file or state-format change.
+
+### Changed
+
+- **New harmonic generator.** The low band is divided by its own envelope, shaped (Chebyshev T2, T3, T4) and multiplied by the envelope again, so a bass note gets the same 2nd, 3rd and 4th harmonics relative to its fundamental whether it is loud or quiet. Weights 1 / 0.7 / 0.4.
+- **Harmonics are added on top of the signal.** They are high-passed at the crossover and low-passed at five times the crossover (1.2 kHz at most), instead of a fixed 30-500 Hz band.
+- **Enhance curve.** 0 % adds nothing. For a steady 60 Hz note at the 80 Hz crossover, the 2nd harmonic sits 15.7 dB below the fundamental at 25 %, 6.7 dB below at 50 % and 2.4 dB above at 100 %.
+- **The low band stays stereo and is no longer saturated.** Before, everything below the crossover was summed to mono and passed through a soft clipper even at Enhance 0 %. The harmonics themselves are mono, on both channels.
+- The crossover-dependent intensity boost (1.0-1.7x) is removed; the new generator does not need it.
+
+### Fixed
+
+- **Enhance no longer moves the fundamental.** Root cause: the old "harmonics" signal was mostly the fundamental with inverted polarity (the 3rd Chebyshev term 4x^3 - 3x has a linear part), so mixing it in first cancelled the note and then overshot. In a model of 1.8.5, a 100 Hz note at -12 dBFS lost 12.5 dB at Enhance 50 %, and a 60 Hz note lost 5 dB at 25 % and gained 6.5 dB at 100 %. The fundamental now stays within 0.2 dB at every setting.
+- **The effect no longer depends on input level.** In 1.8.5 the 2nd harmonic was about 9 dB weaker, relative to the note, at -24 dBFS than at -12 dBFS, and a note at -3 dBFS barely changed.
+- **Two notes at once no longer produce a sum tone louder than the notes.** With 50 Hz + 65 Hz in, the 15 Hz difference tone drops from -25 to -50 dBFS (model).
+
+### Notes
+
+- High Enhance settings add level (about +6 dB RMS at 100 % on a note below the crossover). On hot signals the output soft clip engages and the LIMIT light shows it; turn Output down.
+- High Fidelity mode still delays the low band, and so the harmonics, by the FIR length (about 46 ms at 44.1 kHz) with no latency reported. Not changed here.
+- Factory presets are not re-voiced yet.
+
+### Testing
+
+- New `tests/enhance-gate` renders sines through the processor (48 kHz, 512-sample blocks): Enhance 0 % and bypass add nothing (harmonics below -130 dBFS), fundamental within 0.2 dB at every setting, 2nd harmonic rises with Enhance, harmonic levels identical at -24 and -14 dBFS, low-band stereo difference kept. PASS, 0 failures. The gate was not run against 1.8.5.
+- auval passes; pluginval strictness 10 (VST3, GUI tests skipped) passes.
+- Not yet listened to in a DAW.
+
 ## [1.8.5] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

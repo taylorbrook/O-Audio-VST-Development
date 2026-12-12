@@ -2,11 +2,12 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.8.0
+- **Version:** 1.9.0
 - **Type:** Audio Effect (Bass Enhancer)
 
 ## Lifecycle Timeline
 
+- **2026-12-12 (v1.9.0):** Enhance rebuilt. Envelope-normalised Chebyshev generator (T2/T3/T4, level-independent), harmonics band-passed crossover to 5x crossover and added on top; low band left stereo and unsaturated; Enhance 0 % is a true null. Root cause of the weak effect: the old wet path carried an inverted fundamental that cancelled the note. `tests/enhance-gate` added. Open: re-voice factory presets; High Fidelity low-band delay.
 - **2026-11-02 (v1.8.4):** Moved to the preset-manager module 1.1.0 (`ouaricon_add_module`); local header and JS removed. `tests/preset-gate/gate.py` compares preset and state outcomes with the 1.8.3 header. Factory bank now has a version sentinel. An old `Aggressive Colored.json` can remain in existing banks; it is not in the factory table.
 - **2026-09-26 (v1.8.0):** UI pass, design review 260924-nho Phase C (R4/R5). `:root` palette
   tokens, 0 hex outside `:root` (was 133); text on the bare paper image is `--ink`, state fills opaque
@@ -27,16 +28,15 @@
 
 Bass enhancement plugin with crossover filtering and Chebyshev harmonic generation. Features:
 - Crossover filter separating low and high frequency bands
-- Mono summing for bass frequencies (phase coherence)
-- Harmonic generation using Chebyshev polynomials (2nd + 3rd harmonics)
+- Level-independent harmonic generation from the mono sum of the low band (2nd, 3rd, 4th harmonics), added on top of the untouched signal
 - WebView-based UI with preset management
 
 ## DSP Components
 
 - **CrossoverFilter** - Separates audio into low/high bands with selectable latency modes
-- **MonoSummer** - Converts bass frequencies to mono for phase coherence
-- **CleanModeProcessor** - Orchestrates enhancement pipeline
-- **HarmonicGenerator** - Adds harmonics using Chebyshev polynomials (T2, T3)
+- **MonoSummer** - Mono sum of the low band, the generator input
+- **CleanModeProcessor** - Wraps the generator; maps Enhance to harmonic gain
+- **HarmonicGenerator** - Envelope-normalised Chebyshev shaper (T2, T3, T4) with a crossover-tracking band-pass
 - **EnvelopeFollower** - (Reserved for future use)
 - **PitchTracker** - (Reserved for future use - disabled due to RT performance)
 

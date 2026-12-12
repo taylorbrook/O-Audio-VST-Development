@@ -152,10 +152,6 @@ private:
 
     // Helper methods
     void updateLatencyReport();
-    void recombineBands(juce::AudioBuffer<float>& output,
-                        const juce::AudioBuffer<float>& lowBand,
-                        const juce::AudioBuffer<float>& highBand);
-    float calculateHighBandEnergy(const juce::AudioBuffer<float>& highBand);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OBassAudioProcessor)
 };

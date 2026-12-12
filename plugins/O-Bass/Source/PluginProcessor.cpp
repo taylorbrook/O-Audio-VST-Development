@@ -256,15 +256,7 @@ void OBassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     float crossoverHz = crossoverParam->load();
     crossover.setCutoffFrequency(crossoverHz);
 
-    // Calculate frequency-dependent intensity scale
-    // Lower crossover frequencies need more enhancement for psychoacoustic perception
-    // 40Hz -> scale 1.7 (strong boost for sub-bass)
-    // 200Hz -> scale 1.0 (no boost, upper bass is more audible)
-    float normalized = juce::jlimit(0.0f, 1.0f, (crossoverHz - 40.0f) / 160.0f);
-    float intensityScale = 1.0f + std::sqrt(1.0f - normalized) * 0.7f;
-
-    // Apply intensity scale to processor
-    cleanModeProcessor.setIntensityScale(intensityScale);
+    cleanModeProcessor.setCrossoverFrequency(crossoverHz);
 
     // Split into low and high bands
     crossover.process(buffer, lowBandBuffer, highBandBuffer);
@@ -273,30 +265,37 @@ void OBassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     juce::AudioBuffer<float> lowBandView(lowBandBuffer.getArrayOfWritePointers(), 2, numSamples);
     juce::AudioBuffer<float> monoView(monoBuffer.getArrayOfWritePointers(), 1, numSamples);
 
-    // Sum low band to mono for harmonic processing
+    // Mono copy of the low band feeds the harmonic generator. The low band
+    // itself is left untouched (and stereo) since v1.9.0.
     monoSummer.sumToMono(lowBandView, monoView);
 
-    // Get smoothed enhance value
-    float smoothedEnhanceValue = smoothedEnhance.skip(numSamples);
-
-    // Set enhance amount on clean processor only
-    cleanModeProcessor.setEnhanceAmount(smoothedEnhanceValue);
-
-    // Calculate high-band energy for spectral blending
-    float highEnergy = calculateHighBandEnergy(highBandBuffer);
-    cleanModeProcessor.setHighBandEnergy(highEnergy);
-
-    // Clean Mode processing - harmonic generation with 4x oversampling
-    // Fixed in v1.0.1: Added buffer size validation to prevent memory corruption
+    // Mono low band in, harmonics only out
     cleanModeProcessor.process(monoView);
 
-    // Expand back to stereo
-    monoSummer.expandToStereo(monoView, lowBandView);
+    // Enhance -> harmonic gain, ramped across the block (click-free, and an
+    // exact 0 at Enhance 0 % or in bypass)
+    const float gainStart = CleanModeProcessor::enhanceToGain(smoothedEnhance.getCurrentValue());
+    const float gainEnd   = CleanModeProcessor::enhanceToGain(smoothedEnhance.skip(numSamples));
+    const float gainStep  = (gainEnd - gainStart) / static_cast<float>(numSamples > 0 ? numSamples : 1);
 
-    // Create view for high band and recombine
+    // Output = low + high + harmonics (the same mono harmonics on every channel)
     {
-        juce::AudioBuffer<float> hbView(highBandBuffer.getArrayOfWritePointers(), 2, numSamples);
-        recombineBands(buffer, lowBandView, hbView);
+        const float* harmonics = monoView.getReadPointer(0);
+
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+        {
+            auto* out = buffer.getWritePointer(ch);
+            const int srcCh = juce::jmin(ch, 1);
+            const auto* low = lowBandBuffer.getReadPointer(srcCh);
+            const auto* high = highBandBuffer.getReadPointer(srcCh);
+            float g = gainStart;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                out[i] = low[i] + high[i] + harmonics[i] * g;
+                g += gainStep;
+            }
+        }
     }
 
     // Apply output gain with soft clipping
@@ -419,28 +418,6 @@ void OBassAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 // Helper Methods
 //==============================================================================
 
-void OBassAudioProcessor::recombineBands(juce::AudioBuffer<float>& output,
-                                          const juce::AudioBuffer<float>& lowBand,
-                                          const juce::AudioBuffer<float>& highBand)
-{
-    // LR4 crossover sums flat (both bands at -6dB at crossover)
-    // Simply add low + high
-    const int numSamples = output.getNumSamples();
-    const int numChannels = output.getNumChannels();
-
-    for (int ch = 0; ch < numChannels; ++ch)
-    {
-        auto* out = output.getWritePointer(ch);
-        const auto* low = lowBand.getReadPointer(ch);
-        const auto* high = highBand.getReadPointer(ch);
-
-        for (int i = 0; i < numSamples; ++i)
-        {
-            out[i] = low[i] + high[i];
-        }
-    }
-}
-
 void OBassAudioProcessor::updateLatencyReport()
 {
     // DISABLED: Latency reporting causes Logic Pro crash ("Sample Rate XXXXX" error)
@@ -455,27 +432,6 @@ void OBassAudioProcessor::setLatencyMode(CrossoverFilter::Mode mode)
 {
     crossover.setMode(mode);
     updateLatencyReport();
-}
-
-float OBassAudioProcessor::calculateHighBandEnergy(const juce::AudioBuffer<float>& highBand)
-{
-    const int numSamples = highBand.getNumSamples();
-    const int numChannels = highBand.getNumChannels();
-
-    // Safety: avoid division by zero
-    if (numSamples == 0 || numChannels == 0)
-        return 0.0f;
-
-    float sum = 0.0f;
-    for (int ch = 0; ch < numChannels; ++ch)
-    {
-        const float* data = highBand.getReadPointer(ch);
-        for (int i = 0; i < numSamples; ++i)
-            sum += data[i] * data[i];  // RMS
-    }
-
-    // Normalize and convert to 0-1 range (assume typical energy level)
-    return juce::jmin(1.0f, std::sqrt(sum / static_cast<float>(numSamples * numChannels)) * 5.0f);
 }
 
 // Factory function - creates plugin instance

@@ -21,13 +21,20 @@
   ==============================================================================
 
     HarmonicGenerator.h
-    O-Bass - Chebyshev Waveshaper for Bass Enhancement
+    O-Bass - Level-independent harmonic generator (v1.9.0)
 
-    Generates controlled harmonics (2nd, 3rd) using Chebyshev polynomials.
-    Output is bandpassed to psychoacoustically useful range (30-500Hz).
+    The low band is divided by its own envelope, shaped with the Chebyshev
+    polynomials T2, T3 and T4, and multiplied by the envelope again. A sine at
+    any level therefore yields the same recipe of 2nd, 3rd and 4th harmonics
+    relative to its fundamental. The result is high-passed at the crossover
+    (removes DC, fundamental leakage and difference tones) and low-passed at
+    about five times the crossover.
 
-    Note: Oversampling is disabled due to JUCE compatibility issues with
-    Logic Pro. See CODE_REVIEW.md Priority 4 for investigation status.
+    The output is harmonics ONLY. The caller adds it on top of the untouched
+    signal; nothing here is mixed with the dry low band.
+
+    Runs at the native sample rate: the input is band-limited to the crossover
+    (at most 200 Hz), so T4 reaches 800 Hz and aliasing is not a concern.
 
   ==============================================================================
 */
@@ -41,44 +48,51 @@ class HarmonicGenerator {
 public:
     enum class Mode { LowLatency, HighFidelity };
 
-    // DSP Constants - tuned for dramatic psychoacoustic bass enhancement
-    // Input drive multiplier for soft clipping (higher = more saturation)
-    static constexpr float kInputDrive = 4.0f;
-    // 2nd harmonic weight - adds warmth and perceived loudness
-    static constexpr float kH2Weight = 0.8f;
-    // 3rd harmonic weight - adds presence and definition
-    static constexpr float kH3Weight = 0.5f;
-    // Overall harmonic mix level before final soft clip
-    static constexpr float kHarmonicMix = 1.2f;
+    // Harmonic recipe, relative to the 2nd harmonic.
+    static constexpr float kH2Weight = 1.0f;
+    static constexpr float kH3Weight = 0.7f;
+    static constexpr float kH4Weight = 0.4f;
 
-    HarmonicGenerator();
+    // Envelope follower time constants (seconds, 1/e).
+    static constexpr float kEnvAttackSec  = 0.001f;
+    static constexpr float kEnvReleaseSec = 0.080f;
+    // Headroom so the normalised signal sits just inside [-1, 1].
+    static constexpr float kEnvHeadroom = 1.05f;
+    // Below this envelope the generator fades to silence (-120 dBFS).
+    static constexpr float kEnvFloor = 1.0e-6f;
+
+    // Harmonic band: high-pass at the crossover, low-pass at this multiple of it.
+    static constexpr float kLowpassRatio = 5.0f;
+    static constexpr float kLowpassMaxHz = 1200.0f;
+
+    HarmonicGenerator() = default;
     ~HarmonicGenerator() = default;
 
-    // Lifecycle
     void prepare(const juce::dsp::ProcessSpec& spec);
     void reset();
 
-    // Configuration
-    void setMode(Mode newMode);
+    void setMode(Mode newMode) { activeMode.store(newMode, std::memory_order_release); }
     Mode getMode() const { return activeMode.load(std::memory_order_acquire); }
 
-    // Processing - in-place mono buffer processing
+    /** Crossover frequency in Hz; sets the harmonic band. Alloc-free. */
+    void setCrossoverFrequency(float freqHz);
+
+    /** In-place: mono low band in, harmonics only out. */
     void process(juce::AudioBuffer<float>& monoBuffer);
 
-    // Latency reporting (currently returns 0 - oversampling disabled)
-    int getLatencyInSamples() const;
+    int getLatencyInSamples() const { return 0; }
 
 private:
     std::atomic<Mode> activeMode { Mode::LowLatency };
     double sampleRate = 44100.0;
-    int blockSize = 512;
 
-    // Output bandpass filter (30-500Hz) to limit harmonics to useful range
-    juce::dsp::IIR::Filter<float> outputBandpassLow;
-    juce::dsp::IIR::Filter<float> outputBandpassHigh;
+    float envelope = 0.0f;
+    float attackCoef = 0.0f;
+    float releaseCoef = 0.0f;
+    float crossoverHz = -1.0f;
 
-    // Internal processing
-    void processOversampled(float* data, int numSamples);
+    juce::dsp::StateVariableTPTFilter<float> bandHighpass;
+    juce::dsp::StateVariableTPTFilter<float> bandLowpass;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HarmonicGenerator)
 };

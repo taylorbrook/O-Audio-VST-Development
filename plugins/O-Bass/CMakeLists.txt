@@ -7,7 +7,7 @@ juce_add_plugin(O-Bass
     PLUGIN_CODE OBas
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Bass${OUARICON_DEV_SUFFIX}"
-    VERSION 1.8.5
+    VERSION 1.9.0
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -112,4 +112,9 @@ if(OUARICON_BUILD_TESTS)
     # Preset + state gate (v1.8.4), run by tests/preset-gate/gate.py
     ouaricon_add_processor_console(O-Bass ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/preset-gate/main.cpp preset-gate)
+
+    # Enhance gate (v1.9.0): renders sines through the processor and checks the
+    # harmonic levels. Run build/.../O-Bass-enhance-gate; exit code 1 on failure.
+    ouaricon_add_processor_console(O-Bass ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/enhance-gate/main.cpp enhance-gate)
 endif()
