@@ -1,5 +1,5 @@
 name: reverb-unit
-version: 1.2.0
+version: 1.3.0
 category: effects
 description: |
   Compact 8-channel FDN plate reverb module for embedding in VST instruments.
@@ -8,7 +8,7 @@ description: |
   4-LFO delay modulation and octave-up shimmer. Adds a 50 ms enable/mix ramp
   (switching off fades the tail instead of cutting it) and a mono fold-down.
 
-  UI: clickable REVERB title for bypass and 6 seed-style knobs in the same
+  UI: clickable REVERB title for bypass and 6 fluted dials (modules/ui/fluted-dial) in the same
   505x71px rack strip as compressor-unit 1.3.0 (shared strip contract: host
   --font-serif, 76px bypass, 64px column pitch, 9px floor, AA off-states).
 
@@ -35,6 +35,7 @@ requirements:
     - juce_core
     - juce_audio_processors
     - juce_dsp
+  host_ui: "1.3.0: the knobs are fluted dials. The host page must serve /css/fluted-dial.css (modules/ui/fluted-dial/css/fluted-dial.css, binary-data symbol fluteddial_css) and link it"
   cpp_standard: 17
 
 sources:
@@ -53,6 +54,12 @@ tags:
 reuse_score: 9
 
 changelog:
+  - version: 1.3.0
+    date: 2026-12-11
+    changes:
+      - "LOOK, UI only: the 6 knobs are the shared fluted dial (modules/ui/fluted-dial 1.2.0), drawn 32 px at the centre of each unchanged 40 px click area with a printed 7-dot scale (REV_DIAL_SCALE, dial-scale.js --size 32 --r 19) in the strip caption colour #B8A08C. The seed face, its conic builder and the orbiting indicator dot are gone"
+      - "updateKnobVisual() writes --fd-rot on #<prefix><param>_knob (same angle); the hover lift moves to .rev-knob-container:hover > .fluted-dial so the dots never move; --fd-turn: 0s"
+      - "HOST REQUIREMENT: serve and link /css/fluted-dial.css (O-Marimba already does). O-Granulator / O-GranulatorInstrument link the C++ only and never serve this file. DSP / C++ unchanged"
   - version: 1.2.0
     date: 2026-11-05
     changes:

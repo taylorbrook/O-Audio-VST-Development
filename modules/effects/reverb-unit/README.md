@@ -63,6 +63,11 @@ Relays: one `WebToggleButtonRelay` (`<prefix>enabled`) and six
 `WebSliderRelay`s. Serve the file at `/modules/reverb-unit.js` from
 `getResource()`.
 
+**Fluted dials (1.3.0).** The six knobs are the shared fluted dial from
+`modules/ui/fluted-dial`, drawn 32 px inside their 40 px click areas with a
+printed 7-dot scale in the strip caption colour. The host page must serve
+`modules/ui/fluted-dial/css/fluted-dial.css` as `/css/fluted-dial.css` and link it.
+
 **Localization.** The captions are stable hooks: the title is
 `.rev-bypass-toggle`, and each knob caption is
 `[data-param="<name>"] .rev-label`. A host keys them with literal
