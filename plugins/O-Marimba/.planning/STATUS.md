@@ -1,6 +1,6 @@
 ---
 plugin: O-Marimba
-version: 1.16.7
+version: 1.16.8
 stage: 4
 phase: verify
 status: complete

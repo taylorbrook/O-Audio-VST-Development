@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.16.8] - 2026-12-11
+
+**New effects-tab dials. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The four EQ, four compressor and six reverb dials on the Effects tab are now the suite's fluted dial, drawn by analog-eq-unit 1.5.0, compressor-unit 1.5.0 and reverb-unit 1.3.0.
+- Compressor and reverb dials are drawn 32 px at the same centres inside their unchanged 40 px click areas: fluted rim, smooth cap, brown ink index and a printed 7-dot scale. Hovering lifts the body only; the scale never moves.
+- The EQ keeps its 46 px frequency ring, now fluted with its green marker, around a smooth gain cap with a brown index; its 11 notches become 11 printed dots.
+- The printed dots read in the strips' caption colour. A bypassed strip or a disabled band still dims its dials. Captions, readouts and click areas do not move.
+
+### Testing
+
+- Gate counts equal 1.16.7: check-ui-labels 214 PASS; check-i18n --strict-v2 passes.
+- Renders at the editor frame (600 x 400), 1x and 4x, in en / fr / zh-Hans, in 15 views that show the Effects tab (compressor, reverb, LF band and EQ bypass toggled): every box outside the dials moves 0 px. Closest dots: compressor 1.9 px and reverb 1.9 px from the strip's top border, EQ 3.5 px from the band button above it. A same-session pixel compare against the previous build is unchanged outside the dials at 1x and 4x.
+- Drag, double-click value entry, Alt-click reset and host values give the same values and readouts as 1.16.7 on Threshold, Size and the LF dual dial (outer drag turns only the ring marker, inner drag only the cap index); host values put the index at -135 / -67.5 / +135 deg for 0 / 0.25 / 1.
+
 ## [1.16.7] - 2026-12-10
 
 **Dials now drawn by the shared fluted-dial module 1.1.0. No visible change.**
