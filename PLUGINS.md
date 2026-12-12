@@ -53,7 +53,7 @@ Ouaricon Plugins:
 | O-Gain | 📦 Installed | 1.10.2 | Audio Effect (Gain Staging Utility) | 2026-12-11 |
 | O-Formant | 📦 Installed | 1.34.5 | Synth (Physical Model Vocal) | 2026-12-11 |
 | O-Bowed | 📦 Installed | 1.10.6 | Synth (Physical Model Bowed String) | 2026-12-11 |
-| O-Reed | 📦 Installed | 1.7.4 | Synth (Physical Modeling Reed Wind) | 2026-12-11 |
+| O-Reed | 📦 Installed | 1.7.5 | Synth (Physical Modeling Reed Wind) | 2026-12-11 |
 | O-Wind | 📦 Installed | 1.22.4 | Synth (Physical Model Flute) | 2026-12-11 |
 | O-Contrabass | 📦 Installed | 1.12.7 | Synth (Physical Model Bowed Bass) | 2026-12-11 |
 | O-Bassoon | 📦 Installed | 1.6.4 | Synth (Physical Model Bassoon) | 2026-12-11 |

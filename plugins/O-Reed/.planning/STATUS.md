@@ -5,7 +5,7 @@ phase: verify
 status: complete
 gsd_phase: verified
 last_updated: 2026-04-26
-version: 1.7.4
+version: 1.7.5
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

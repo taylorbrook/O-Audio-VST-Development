@@ -131,7 +131,7 @@ used_by:
   - plugin: O-Bassoon
     version: 1.6.4
   - plugin: O-Reed
-    version: 1.7.4
+    version: 1.7.5
   - plugin: O-Contrabass
     version: 1.12.7
   - plugin: O-Wind

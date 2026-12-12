@@ -1,5 +1,20 @@
 # O-Reed Changelog
 
+## [1.7.5] - 2026-12-11
+
+**New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The Tuning tab's A4 REF knob is now the suite's fluted dial, drawn by the shared tuning panel (scala-tuning-engine 3.4.0): fluted rim, smooth cap, brown ink index line and a printed 7-dot scale with larger dots at 400 Hz, 440 Hz and 480 Hz. It replaces the plain parchment knob and its indicator bar.
+- Only the index turns, now about the knob centre (the old bar pivoted 3 px above it). Size, position, caption, readout and drag are unchanged.
+
+### Testing
+
+- Gate counts equal 1.7.4: check-ui-labels 214 PASS, ui_tip_render_check 758 PASS; check-i18n --strict-v2 passes.
+- Renders at the editor frame (900 x 600), 1x and 4x, in en / fr / zh-Hans, in 24 views that show the knob (every gate state and each visualization mode): every box outside the knob moves 0 px; the closest dot sits 9.5 px from the A4 REF caption below it. 1x renders differ by up to 65 px at up to 4/255 in the header strip (y 0-64), far from the dial; the old-vs-old control shows the same flicker there (up to 65 px, 4/255), so it is render noise, not this change. 0 px movement everywhere.
+- Drag gives the same values and master-tune calls as 1.7.4; host values 400 / 420 / 480 Hz put the index at -135 / -67.5 / +135 deg. Double-click, Alt-click and the wheel still do nothing on this knob.
+
 ## [1.7.4] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**
