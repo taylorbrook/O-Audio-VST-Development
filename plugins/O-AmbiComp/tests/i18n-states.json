@@ -32,7 +32,11 @@
     "eval": "(() => { const dd = document.getElementById('preset-dropdown'); if (dd.classList.contains('open')) document.getElementById('preset-name').click(); if (document.getElementById('settings-popover').hidden) document.getElementById('gear-btn').click(); })()"
   },
   {
-    "name": "preset dropdown open (heading, the stub's three user presets, the delete row; the settings popover closed). The stub's current preset is put on a listed name first, so the delete row is shown",
+    "name": "preset dropdown open (heading, the stub's list: the nine factory names and its two user presets; the delete row; the settings popover closed). The stub's current preset is put on a listed name first, so the delete row is shown (the stub answers isFactoryPreset with false for every name)",
     "eval": "(async () => { if (!document.getElementById('settings-popover').hidden) document.getElementById('gear-btn').click(); const dd = document.getElementById('preset-dropdown'); if (dd.querySelector('.preset-dropdown-item.active') === null) { document.getElementById('preset-next').click(); await new Promise((r) => setTimeout(r, 150)); } if (!dd.classList.contains('open')) document.getElementById('preset-name').click(); })()"
+  },
+  {
+    "name": "factory preset names: the widest face in the bar and in the open list (Low-Order Detector, fr \"Détecteur d’ordre bas\"; the settings popover closed). Loaded by a click on its row, as a user does; the list is opened again afterwards",
+    "eval": "(async () => { if (!document.getElementById('settings-popover').hidden) document.getElementById('gear-btn').click(); const dd = document.getElementById('preset-dropdown'); const name = document.getElementById('preset-name'); if (!dd.classList.contains('open')) name.click(); dd.querySelector('.preset-dropdown-item[data-preset=\"Low-Order Detector\"]').click(); await new Promise((r) => setTimeout(r, 150)); if (!dd.classList.contains('open')) name.click(); })()"
   }
 ]

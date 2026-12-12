@@ -444,6 +444,26 @@ const TERMS = {
     'omni':                     ['omnidirectionnel', 'omni'],       // [ASSUMED] the order-0 component
     'omni (w)':                 ['omni (w)'],                       // [ASSUMED] W is the channel letter and stays as written (sameAsEn in the table)
 
+    // ── factory preset names (O-AmbiComp Stage 4, 2026-12-11) ───────────────
+    // The first factory names shown translated in the suite (the file names
+    // stay English). All [ASSUMED]: not yet read by the developer. Vocabulary
+    // first, then the whole names the lint meets. "Field" in a preset name is
+    // a sound-field recording ('soundfield' champ sonore above), not the
+    // O-Octagon 'Field' caption, which is why the bare word is not keyed.
+    'default':                  ['par défaut'],                     // [ASSUMED] the preset that holds every default value
+    'field recording':          ['prise de son du champ sonore', 'champ sonore'],   // [ASSUMED] an ambisonic recording of a real scene; the short form is a preset-name face
+    'bed':                      ['ambiance'],                       // [ASSUMED] an ambience bed under a mix; NOT nappe, which is a synth pad ('looped pad')
+    'glue':                     ['colle'],                          // [ASSUMED] bus-glue compression (l'effet de colle)
+    'parallel':                 ['parallèle'],                      // [ASSUMED] parallel compression (compression parallèle)
+    'catch':                    ['capture'],                        // [ASSUMED] catching peaks with a fast compressor
+    'field gentle':             ['champ sonore doux'],              // [ASSUMED]
+    'field firm':               ['champ sonore ferme'],             // [ASSUMED]
+    'bed glue':                 ['colle d\'ambiance'],              // [ASSUMED]
+    'ceiling only':             ['plafond seul'],                   // [ASSUMED] 'ceiling' plafond; the limiter alone
+    'omni detector':            ['détecteur omni'],                 // [ASSUMED] 'detector' + 'omni' above
+    'low-order detector':       ['détecteur d\'ordre bas'],         // [ASSUMED] 'order' ordre; the detector reads the first-order components only
+    'peak catch':               ['capture des crêtes'],             // [ASSUMED] crête as in 'true peak'
+
     // ── pedagogic family (O-simple*) ────────────────────────────────────────
     'lesson presets':           ['préréglages de leçon', 'leçons'],
     'concept presets':          ['préréglages pédagogiques'],

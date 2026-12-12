@@ -504,6 +504,55 @@ inline void rowsGBlk (int fault)
 //==============================================================================
 // G-ROT (engine tier): || T(Rx) - R T(x) ||_F / || T(x) ||_F.
 
+// The gate of every G-ROT row (Phase 2.1, 2.3 and the preset rows).
+inline constexpr double kRotGate = 1.0e-5;
+
+using RotationSet = std::vector<std::array<double, ouaricon::ambi::kNumRotElems>>;
+
+// One error per rotation. results[0] is T(x), results[r + 1] is T(R_r x);
+// every result has q channels of numSamples. den receives || T(x) ||_F^2; an
+// error reads 1e9 when that is 0.
+inline std::vector<double> rotationErrors (const std::vector<RenderResult>& results, const RotationSet& rot,
+                                           int order, int numSamples, double& den)
+{
+    const int q = (order + 1) * (order + 1);
+    const auto& y0 = results[0].data;
+
+    den = 0.0;
+
+    for (int c = 0; c < q; ++c)
+        for (float v : y0[static_cast<size_t> (c)])
+            den += static_cast<double> (v) * static_cast<double> (v);
+
+    std::vector<double> errs;
+    double fin[tk::kTkMaxChannels] = {}, fout[tk::kTkMaxChannels] = {};
+
+    for (int r = 0; r < kNumRotations; ++r)
+    {
+        const auto&   yr = results[static_cast<size_t> (r + 1)].data;
+        const double* R  = rot[static_cast<size_t> (r)].data();
+        double num = 0.0;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            for (int c = 0; c < q; ++c)
+                fin[c] = static_cast<double> (y0[static_cast<size_t> (c)][static_cast<size_t> (i)]);
+
+            ouaricon::ambi::ShRotation::apply<double> (R, order, fin, fout);
+
+            for (int c = 0; c < q; ++c)
+            {
+                const double d = static_cast<double> (yr[static_cast<size_t> (c)][static_cast<size_t> (i)]) - fout[c];
+                num += d * d;
+            }
+        }
+
+        errs.push_back (den > 0.0 ? std::sqrt (num / den) : 1.0e9);
+    }
+
+    return errs;
+}
+
 inline void rowsGRot (int fault)
 {
     const Expect ex  = expectFor (fault, "G-ROT");
@@ -516,7 +565,7 @@ inline void rowsGRot (int fault)
     {
         const int q = (order + 1) * (order + 1);
 
-        std::vector<std::array<double, ouaricon::ambi::kNumRotElems>> rot (static_cast<size_t> (kNumRotations));
+        RotationSet rot (static_cast<size_t> (kNumRotations));
 
         for (int r = 0; r < kNumRotations; ++r)
             buildRotation (order, r, rot[static_cast<size_t> (r)].data());
@@ -563,48 +612,19 @@ inline void rowsGRot (int fault)
                     continue;
                 }
 
-                const auto& y0 = results[0].data;
                 double den = 0.0;
-
-                for (int c = 0; c < q; ++c)
-                    for (float v : y0[static_cast<size_t> (c)])
-                        den += static_cast<double> (v) * static_cast<double> (v);
-
-                std::vector<double> errs;
+                const auto errs = rotationErrors (results, rot, order, kStimSamples, den);
                 double worst = 0.0;
-                double fin[tk::kTkMaxChannels] = {}, fout[tk::kTkMaxChannels] = {};
 
-                for (int r = 0; r < kNumRotations; ++r)
-                {
-                    const auto&   yr = results[static_cast<size_t> (r + 1)].data;
-                    const double* R  = rot[static_cast<size_t> (r)].data();
-                    double num = 0.0;
-
-                    for (int i = 0; i < kStimSamples; ++i)
-                    {
-                        for (int c = 0; c < q; ++c)
-                            fin[c] = static_cast<double> (y0[static_cast<size_t> (c)][static_cast<size_t> (i)]);
-
-                        ouaricon::ambi::ShRotation::apply<double> (R, order, fin, fout);
-
-                        for (int c = 0; c < q; ++c)
-                        {
-                            const double d = static_cast<double> (yr[static_cast<size_t> (c)][static_cast<size_t> (i)]) - fout[c];
-                            num += d * d;
-                        }
-                    }
-
-                    const double err = den > 0.0 ? std::sqrt (num / den) : 1.0e9;
-                    errs.push_back (err);
+                for (double err : errs)
                     worst = std::max (worst, err);
-                }
 
                 // F1 control minimum: 1e-3, a hundred times the gate. The plan
                 // PREDICTED >= 1e-2 for this control; S3 at P-typical reads
                 // just under that at order 1 (runner decision, recorded as a
                 // deviation). A reading below the prediction says so.
-                const bool pass   = worst <= 1.0e-5 && minGr >= 6.0 && den > 0.0;
-                const bool stated = fault == 1 ? worst >= 1.0e-3 : worst > 1.0e-5;
+                const bool pass   = worst <= kRotGate && minGr >= 6.0 && den > 0.0;
+                const bool stated = fault == 1 ? worst >= 1.0e-3 : worst > kRotGate;
 
                 verdict (name, ex, faultActsAtOrder (inj, order), pass, stated,
                          fmt ("max=%.3g over %d rotations (gate 1e-5), GR=%.1f dB%s", worst, kNumRotations, minGr,

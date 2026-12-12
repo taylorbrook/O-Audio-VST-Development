@@ -402,6 +402,27 @@ export const LABELS = Object.freeze({
     'ui.on':           { en: { t: 'On' }, fr: { t: 'Marche', reviewed: false }, 'zh-Hans': { t: '开', reviewed: 'mt' } },
     'ui.off':          { en: { t: 'Off' }, fr: { t: 'Arrêt', reviewed: false }, 'zh-Hans': { t: '关', reviewed: 'mt' } },
 
+    // ── Factory preset names (Stage 4, plan D3) ─────────────────────────────
+    // The FACE of a factory preset in the bar and in the list. The file name,
+    // data-preset and every value sent to the native side stay English; the
+    // list keeps the English sort order in every language. Written by
+    // labelPreset() in app.js, one literal line per name; the name set is
+    // compared with Source/FactoryPresets.h by tests/ui_preset_probe.js.
+    // Faces follow the glossaries' "factory preset names" rows. The name box
+    // holds 112 px of text in every language (Load and Save are fixed at
+    // 34 px); the widest face, the French "Détecteur d’ordre bas", measures
+    // 81.3 px and is put in the bar and in the open list by the last state
+    // of tests/i18n-states.json.
+    'preset.default':          { en: { t: 'Default' }, fr: { t: 'Par défaut', reviewed: false }, 'zh-Hans': { t: '默认', reviewed: 'mt' } },
+    'preset.fieldGentle':      { en: { t: 'Field Gentle' }, fr: { t: 'Champ sonore doux', reviewed: false }, 'zh-Hans': { t: '声场柔和', reviewed: 'mt' } },
+    'preset.fieldFirm':        { en: { t: 'Field Firm' }, fr: { t: 'Champ sonore ferme', reviewed: false }, 'zh-Hans': { t: '声场紧实', reviewed: 'mt' } },
+    'preset.bedGlue':          { en: { t: 'Bed Glue' }, fr: { t: 'Colle d’ambiance', reviewed: false }, 'zh-Hans': { t: '声床粘合', reviewed: 'mt' } },
+    'preset.parallel':         { en: { t: 'Parallel' }, fr: { t: 'Parallèle', reviewed: false }, 'zh-Hans': { t: '并行', reviewed: 'mt' } },
+    'preset.ceilingOnly':      { en: { t: 'Ceiling Only' }, fr: { t: 'Plafond seul', reviewed: false }, 'zh-Hans': { t: '仅上限', reviewed: 'mt' } },
+    'preset.omniDetector':     { en: { t: 'Omni Detector' }, fr: { t: 'Détecteur omni', reviewed: false }, 'zh-Hans': { t: '全向检测器', reviewed: 'mt' } },
+    'preset.lowOrderDetector': { en: { t: 'Low-Order Detector' }, fr: { t: 'Détecteur d’ordre bas', reviewed: false }, 'zh-Hans': { t: '低阶检测器', reviewed: 'mt' } },
+    'preset.peakCatch':        { en: { t: 'Peak Catch' }, fr: { t: 'Capture des crêtes', reviewed: false }, 'zh-Hans': { t: '峰值捕捉', reviewed: 'mt' } },
+
     // ── Accessible names ────────────────────────────────────────────────────
     'aria.settings':      { en: { t: 'Settings' }, fr: { t: 'Réglages', reviewed: false }, 'zh-Hans': { t: '设置', reviewed: 'mt' } },
     'aria.langSelect':    { en: { t: 'Interface language' }, fr: { t: 'Langue de l’interface', reviewed: false }, 'zh-Hans': { t: '界面语言', reviewed: 'mt' } },
@@ -421,9 +442,6 @@ export const LABELS = Object.freeze({
 export const I18N_EXEMPT = [
     ['Ouaricon AmbiComp',
      'the product display name in div.title and in the document title: a product name is never translated'],
-
-    ['Default',
-     'the preset name placeholder: a preset name IS its JSON filename, so translating it breaks recall'],
 
     // Plan P5: these choice faces are byte-identical to the host strings in
     // AmbiCompParamIds.h and read the same in every language.

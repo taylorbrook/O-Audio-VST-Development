@@ -119,6 +119,55 @@ AmbiCompProcessor::AmbiCompProcessor()
     bypassParameter = parameters.getParameter (AmbiComp::ParamIDs::bypass);
     jassert (bypassParameter != nullptr);
 
+    // Factory presets (FactoryPresets.h). The exclusions come FIRST: they
+    // must be in place before anything is saved or applied.
+    const std::vector<AmbiComp::FactoryPreset>* table = &AmbiComp::factoryPresets();
+    bool exclude = true;
+
+   #if OAMBICOMP_TEST_FAULTS
+    if (testFactoryTable != nullptr)
+    {
+        table   = testFactoryTable;         // F11: a bad table, no exclusions
+        exclude = false;
+    }
+   #endif
+
+    if (exclude)
+    {
+        juce::StringArray excluded;
+
+        for (const char* id : AmbiComp::kPresetExcludedIds)
+            excluded.add (id);
+
+        presetManager.setExcludedParameters (excluded);
+    }
+
+    // The table is in plain units; the file holds normalised values. Each
+    // parameter converts its own (skewed ranges, choices as k / (N - 1)).
+    std::vector<OuariconPresetManager::FactoryPresetDef> defs;
+    defs.reserve (table->size());
+
+    for (const auto& preset : *table)
+    {
+        OuariconPresetManager::FactoryPresetDef def;
+        def.name = preset.name;
+
+        for (const auto& value : preset.values)
+        {
+            auto* const param = parameters.getParameter (value.id);
+            jassert (param != nullptr);
+
+            if (param != nullptr)
+                def.parameters[value.id] = param->convertTo0to1 (value.plain);
+        }
+
+        defs.push_back (std::move (def));
+    }
+
+    // Writes only when the version sentinel differs (first construction of
+    // each plugin version).
+    presetManager.initializeFactoryPresets (defs);
+
    #if OAMBICOMP_PING_EDITOR
     resetPing();
    #endif

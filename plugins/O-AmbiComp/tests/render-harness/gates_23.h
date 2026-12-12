@@ -108,6 +108,10 @@ namespace oac
 inline constexpr int kPhase23Rows = 206;
 
 inline constexpr int    kLimOrders[] = { 1, 3, 7 };
+
+// The gate of G-CEIL a and of the preset ceiling rows: 4x per-order norm of
+// the output against the set ceiling, dB.
+inline constexpr double kCeilAGateDb = 0.01;
 inline constexpr double kPlus12      = 3.9810717055349722;      // 10^(12/20)
 
 // The contract's 4x interpolator and the independent 16x reference.
@@ -222,7 +226,7 @@ inline void rowsGCeilA()
                 const double worstAll = std::max (worst[0], std::max (worst[1], worst[2]));
 
                 // S4: W is exactly zero and the signal is limited all the same.
-                const bool pass = shapes && worstAll <= 0.01 && minGr >= 3.0 && (st != 3 || wPeak == 0.0);
+                const bool pass = shapes && worstAll <= kCeilAGateDb && minGr >= 3.0 && (st != 3 || wPeak == 0.0);
 
                 row (name, pass,
                      fmt ("4x per-order norm re ceiling, worst of 3 ceilings: 1.5 ms %+.4f, 3 ms %+.4f, 5 ms %+.4f dB (gate +0.01); limiter GR >= %.1f dB%s",
@@ -502,7 +506,7 @@ inline void rowsGRot23 (int fault)
     {
         const int q = (order + 1) * (order + 1);
 
-        std::vector<std::array<double, ouaricon::ambi::kNumRotElems>> rot (static_cast<size_t> (kNumRotations));
+        RotationSet rot (static_cast<size_t> (kNumRotations));
 
         for (int r = 0; r < kNumRotations; ++r)
             buildRotation (order, r, rot[static_cast<size_t> (r)].data());
@@ -551,40 +555,12 @@ inline void rowsGRot23 (int fault)
                     continue;
                 }
 
-                const auto& y0 = results[0].data;
-                double den = 0.0;
+                double den = 0.0, worst = 0.0;
 
-                for (int c = 0; c < q; ++c)
-                    for (float v : y0[static_cast<size_t> (c)])
-                        den += static_cast<double> (v) * static_cast<double> (v);
+                for (double err : rotationErrors (results, rot, order, kStimSamples, den))
+                    worst = std::max (worst, err);
 
-                double worst = 0.0;
-                double fin[tk::kTkMaxChannels] = {}, fout[tk::kTkMaxChannels] = {};
-
-                for (int r = 0; r < kNumRotations; ++r)
-                {
-                    const auto&   yr = results[static_cast<size_t> (r + 1)].data;
-                    const double* R  = rot[static_cast<size_t> (r)].data();
-                    double num = 0.0;
-
-                    for (int i = 0; i < kStimSamples; ++i)
-                    {
-                        for (int c = 0; c < q; ++c)
-                            fin[c] = static_cast<double> (y0[static_cast<size_t> (c)][static_cast<size_t> (i)]);
-
-                        ouaricon::ambi::ShRotation::apply<double> (R, order, fin, fout);
-
-                        for (int c = 0; c < q; ++c)
-                        {
-                            const double d = static_cast<double> (yr[static_cast<size_t> (c)][static_cast<size_t> (i)]) - fout[c];
-                            num += d * d;
-                        }
-                    }
-
-                    worst = std::max (worst, den > 0.0 ? std::sqrt (num / den) : 1.0e9);
-                }
-
-                const bool pass = worst <= 1.0e-5 && den > 0.0 && minLim >= 3.0 && (! heavy || minComp >= 6.0);
+                const bool pass = worst <= kRotGate && den > 0.0 && minLim >= 3.0 && (! heavy || minComp >= 6.0);
 
                 verdict (name, ex, true, pass, false,
                          fmt ("max=%.3g over %d rotations (gate 1e-5), limiter GR >= %.1f dB%s", worst, kNumRotations, minLim,

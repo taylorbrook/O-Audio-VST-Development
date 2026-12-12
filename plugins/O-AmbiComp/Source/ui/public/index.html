@@ -240,9 +240,13 @@
       background: rgba(var(--walnut-rgb), 0.15);
       border-bottom: 1px solid rgba(var(--walnut-rgb), 0.3);
     }
+    /* line-height is fixed at the Latin face's own 11 px: a factory name is
+       shown translated, and a Chinese row would otherwise stand 3 px taller
+       (nine rows then pass the list's 200 px and scroll). */
     .preset-dropdown-item {
       padding: 4px 8px;
       font-size: 10px;
+      line-height: 11px;
       color: var(--ink);
       cursor: pointer;
       white-space: nowrap;
@@ -902,7 +906,7 @@
         <button type="button" class="preset-nav-btn" id="preset-prev" data-i18n-aria="aria.prevPreset" aria-label="Previous preset">&lt;</button>
         <div class="preset-name-container">
           <span class="preset-name" id="preset-name" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false"
-                data-i18n-aria="aria.browsePresets" aria-label="Click to browse presets">Default</span>
+                data-i18n="preset.default" data-i18n-aria="aria.browsePresets" aria-label="Click to browse presets">Default</span>
           <div class="preset-dropdown" id="preset-dropdown">
             <div class="preset-dropdown-list" id="preset-list" role="listbox"></div>
             <div class="preset-dropdown-footer" id="preset-footer" hidden>

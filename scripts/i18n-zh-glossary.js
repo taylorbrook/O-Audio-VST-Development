@@ -576,6 +576,24 @@ const TERMS = {
     'field energy':               ['声场能量'],            // [ASSUMED] 'soundfield' 声场 + 'energy' 能量
     'omni':                       ['全向'],                // [ASSUMED] the order-0 component
     'omni (w)':                   ['全向 (W)'],            // [ASSUMED]
+    // ── factory preset names (O-AmbiComp Stage 4, 2026-12-11) ───────────────
+    // The first factory names shown translated in the suite (the file names
+    // stay English). All [ASSUMED], machine drafts. Vocabulary first, then the
+    // whole names the lint meets. "Field" in a preset name is a sound-field
+    // recording ('soundfield' 声场 above); the bare word is not keyed.
+    'default':                    ['默认'],                // [ASSUMED] the preset that holds every default value
+    'field recording':            ['声场录音', '声场'],    // [ASSUMED] an ambisonic recording of a real scene; the short form is a preset-name face
+    'bed':                        ['声床'],                // [ASSUMED] an ambience bed under a mix
+    'glue':                       ['粘合'],                // [ASSUMED] bus-glue compression
+    'parallel':                   ['并行'],                // [ASSUMED] parallel compression (并行压缩)
+    'catch':                      ['捕捉'],                // [ASSUMED] catching peaks with a fast compressor
+    'field gentle':               ['声场柔和'],            // [ASSUMED]
+    'field firm':                 ['声场紧实'],            // [ASSUMED]
+    'bed glue':                   ['声床粘合'],            // [ASSUMED]
+    'ceiling only':               ['仅上限'],              // [ASSUMED] 'ceiling' 上限; the limiter alone
+    'omni detector':              ['全向检测器'],          // [ASSUMED] 'omni' 全向 + 'detector' 检测器
+    'low-order detector':         ['低阶检测器'],          // [ASSUMED] 'order' 阶; the detector reads the first-order components only
+    'peak catch':                 ['峰值捕捉'],            // [ASSUMED] 峰值 as in 'true peak' 真峰值
     // ── transport, tempo and sequencing ─────────────────────────────────────
     'tempo':                      ['速度', '节奏速度'],   // the BPM sense; 速度 is what Chinese DAWs print for tempo
     'tempo sync':                 ['节拍同步'],

@@ -399,7 +399,7 @@ inline int defaultLimiterPin = -1;
 // One render.
 struct RenderSpec
 {
-    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold | mblock | mopen | preset
+    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold | mblock | mopen | preset | pfile
     std::string stim    = "noise";          // see stimuli.h
     std::string setting = "asis";           // neutral | typical | heavy | limit | asis
 
@@ -857,7 +857,7 @@ inline std::string firstError (const std::vector<RenderResult>& results)
 //
 //   F1 per-channel compressor     F2 swap ACN 1 <-> 3     F3 N3D scaling
 //   F4 one sample on ACN 5        F5 detector without the (2n + 1) weights
-//   F6 - F10 and F12 - F14: see the table below (F11 is reserved)
+//   F6 - F14: see the table below
 //
 // Row keys: G-ROT, G-DIR.a, G-DIR.b, G-PROF.profile, G-PROF.front, G-SKEW,
 // G-NULL, G-CAL, G-GAIN.i, G-GAIN.ii, G-GAIN.iii, G-BLK, G-FLOOR, M-METER.
@@ -953,7 +953,7 @@ inline Expect expectFor (int fault, const std::string& gate)
         { 10, "M-LEVEL.det",     Expect::MustFail },        // reads the detector feed, >= 6 dB off
         { 10, "M-LEVEL.default", Expect::PassDocumented },  // one pass serves both
 
-        // Review fixes of 0.7.1. F11 is reserved (factory-preset table).
+        // Review fixes of 0.7.1 (F11 is below).
         // F12: the sidechain filter state scrub removed (ScFilterBank.h).
         // F13: the processor's reset() does nothing. F14 lives in the
         // harness: the sweep writes on the old modulo condition, i.e. never.
@@ -961,6 +961,17 @@ inline Expect expectFor (int fault, const std::string& gate)
         { 13, "P-RESET",            Expect::MustFail },     // the pre-reset tail comes out
         { 14, "G-CLICK.sweep",      Expect::MustFail },     // the sweep render equals held A
         { 14, "G-CLICK.sweep.flat", Expect::MustFail },
+
+        // Stage 4, Phase 4.2 (gates_40.h): the factory presets. F11: the
+        // processor builds its bank from a bad table (an output_gain key, a
+        // "/" in a name, detector_order 1.5) and does not set the preset
+        // exclusions. F1 and F6 gain the preset rows that run the gates
+        // they already fail. "Ceiling Only" has ratio 1, where F1 changes
+        // nothing: its G-PRESET-ROT rows render clean (gates_40.h).
+        { 11, "G-PRESET-TABLE", Expect::MustFail },         // the three defects, and only those
+        { 11, "G-PRESET-FILE",  Expect::MustFail },         // values off the table; Makeup, Bypass, SC Listen moved
+        { 1,  "G-PRESET-ROT",   Expect::MustFail },         // >= 1e-3, as G-ROT
+        { 6,  "G-PRESET-CEIL",  Expect::MustFail },         // the per-order norm passes the ceiling
     };
 
     for (const auto& e : table)

@@ -1082,8 +1082,41 @@ function setPresetDropdownOpen(open) {
   if (!open) disarmDelete();
 }
 
-// The list is rebuilt from getPresetList() on every refresh. Preset names
-// are file names and are written with textContent, never translated.
+// The FACE of a preset name (Stage 4, plan D3). A factory preset is shown in
+// the page's language; a user preset is shown as its file name. Only the face
+// changes: data-preset, the session state and every value sent to the native
+// side stay the English file name, and the list keeps the English sort order.
+//
+// One literal setLabel line per factory name: check-i18n [13] rejects a
+// computed key and [15] a LABELS key no literal call references. The names
+// are those of Source/FactoryPresets.h; tests/ui_preset_probe.js compares the
+// two sets. A user preset cannot take a factory name (savePreset refuses).
+//
+// The last branch removes the key BEFORE it writes the name. The bar's name
+// element is reused, setLabel leaves data-i18n on it, and applyI18n rewrites
+// every keyed element on a language change: a user preset shown after a
+// factory one would be overwritten with the factory label.
+function labelPreset(el, name) {
+  if (!el) return;
+  if (name === 'Default') setLabel(el, 'preset.default');
+  else if (name === 'Field Gentle') setLabel(el, 'preset.fieldGentle');
+  else if (name === 'Field Firm') setLabel(el, 'preset.fieldFirm');
+  else if (name === 'Bed Glue') setLabel(el, 'preset.bedGlue');
+  else if (name === 'Parallel') setLabel(el, 'preset.parallel');
+  else if (name === 'Ceiling Only') setLabel(el, 'preset.ceilingOnly');
+  else if (name === 'Omni Detector') setLabel(el, 'preset.omniDetector');
+  else if (name === 'Low-Order Detector') setLabel(el, 'preset.lowOrderDetector');
+  else if (name === 'Peak Catch') setLabel(el, 'preset.peakCatch');
+  else {
+    delete el.dataset.i18n;
+    delete el.dataset.i18nVars;
+    delete el.dataset.label;
+    el.textContent = name;
+  }
+}
+
+// The list is rebuilt from getPresetList() on every refresh. A row's face
+// goes through labelPreset(); data-preset is the file name it loads.
 function buildPresetList(list) {
   if (!presetListEl) return;
   presetListEl.textContent = '';
@@ -1106,7 +1139,7 @@ function buildPresetList(list) {
     const item = document.createElement('div');
     item.className = 'preset-dropdown-item';
     item.setAttribute('role', 'option');
-    item.textContent = name;
+    labelPreset(item, name);
     item.dataset.preset = name;
     if (name === current) item.classList.add('active');
     item.addEventListener('click', async (e) => {
@@ -1178,8 +1211,17 @@ async function initPresetBar() {
     presetListEl     = document.getElementById('preset-list');
     if (!presetNameEl || !presetDropdownEl || !presetListEl) { console.error('preset bar markup missing'); return; }
 
+    // PresetManager touches its displayElement in one place, _updateDisplay():
+    // a truthiness test and `displayElement.textContent = currentPreset`. The
+    // adapter routes that write through labelPreset(); the getter answers
+    // with what the bar shows.
+    const presetNameFace = {
+      get textContent() { return presetNameEl.textContent; },
+      set textContent(name) { labelPreset(presetNameEl, name); },
+    };
+
     presetManager = new PresetManager({
-      displayElement: presetNameEl,
+      displayElement: presetNameFace,
       prevButton:     document.getElementById('preset-prev'),
       nextButton:     document.getElementById('preset-next'),
       saveButton:     document.getElementById('preset-save'),

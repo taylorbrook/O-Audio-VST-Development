@@ -102,6 +102,7 @@ const EXPECTED_STATES = [
     'auto_gain ON', 'sc_listen ON', 'limiter OFF', 'bypass ON',
     'header: order 7 / 64 ch', 'header: clamped detector order', 'header: not ambisonic',
     'settings popover open', 'preset dropdown open',
+    'factory preset names',
 ];
 const pluginRoot = path.join(repoRoot, 'plugins', PLUGIN);
 const read = (rel) => fs.readFileSync(path.join(pluginRoot, rel), 'utf8');

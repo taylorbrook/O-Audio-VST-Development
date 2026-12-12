@@ -124,13 +124,13 @@ Roles: **V** = review agents, **S** = dsp-agent (no Bash), **G** = gui-agent, **
 
 ### Phase 4.2 — Factory presets (0.9.0)
 
-**T8. [ ] Harness home redirect (R)**
+**T8. [x] Harness home redirect (R)**
 - `tests/render-harness/main.cpp`: on entry, without the marker variable: make a directory under `$TMPDIR`, set `CFFIXED_USER_HOME`, `HOME` and the marker, `execv` self. Then assert `juce::File::getSpecialLocation (userHomeDirectory)` equals it before any processor exists; exit 3 otherwise. Child jobs inherit it. Correct the header comment at `main.cpp:112`.
 - Checks: full harness unchanged (same row count, same figures); after the run `~/Library/O-AmbiComp` still does not exist.
 - This task lands before T9 so no harness run ever writes the real bank.
 - Depends on: T7.
 
-**T9. [ ] `FactoryPresets.h`, processor wiring (S)**
+**T9. [x] `FactoryPresets.h`, processor wiring (S)**
 - `Source/FactoryPresets.h` per P4. Values (plain units; everything else at its default):
 
   | Name | Values |
@@ -149,7 +149,7 @@ Roles: **V** = review agents, **S** = dsp-agent (no Bash), **G** = gui-agent, **
 - `VERSION 0.9.0` in the same change (the sentinel hides a table edit under an unchanged version).
 - Depends on: T8.
 
-**T10. [ ] Preset gate rows and fault 11 (S writes, R runs)**
+**T10. [x] Preset gate rows and fault 11 (S writes, R runs)**
 - New `tests/render-harness/gates_40.h`, phase `40`:
 
   | Row | Tier | Checks |
@@ -165,21 +165,21 @@ Roles: **V** = review agents, **S** = dsp-agent (no Bash), **G** = gui-agent, **
 - A preset that fails ROT or CEIL is a **STOP** (the engine, not the preset, is at fault).
 - Depends on: T9.
 
-**T11. [ ] Page: localised factory names (G)**
+**T11. [x] Page: localised factory names (G)**
 - `scripts/i18n-{fr,zh}-glossary.js`: rows for the preset vocabulary first (field recording, bed, glue, parallel, ceiling, catch), re-read immediately before the edit; added rows only.
 - `js/i18n.js`: nine `preset.*` LABELS in en / fr (`reviewed: false`) / zh (`'mt'`); remove the `Default` exemption.
 - `js/app.js`: `labelPreset (el, name)` ladder with one literal `setLabel` line per name; the fallback branch deletes `data-i18n` before writing the plain name. Used for the bar (an adapter object whose `textContent` setter calls it, passed as `displayElement`) and for each list item in `buildPresetList`. `data-preset` and every value sent to the native side stay the English file name.
 - Name-set gate: a node check (in `tests/ui_preset_probe.js`) that the names in the ladder equal the names parsed from `Source/FactoryPresets.h`, with a control (one name removed from a scratch copy fails).
 - Depends on: T9.
 
-**T12. [ ] UI gates for the preset bar (G writes, R runs)**
+**T12. [x] UI gates for the preset bar (G writes, R runs)**
 - `tests/ui_preset_probe.js`: the model's "pass every relay through its default" skips the three excluded IDs; factory rows: no delete control on a factory preset, translated face with English `data-preset`, factory → user preset → language change leaves the user's name intact (the `data-i18n` trap), prev / next walk the English sort order.
 - `tests/ui-stub`: the stub's preset list carries the nine factory names.
 - `tests/i18n-states.json`: one state appended **last** that shows the widest factory name in the bar and the open list; the state-count pin moved.
 - Checks: check-i18n (all rules, repo-wide green), both lints, check-ui-labels in every state and language (bar and list do not clip at the widest language; `nowrap` on the name so a too-narrow bar is measurable), tooltip clamp, contrast, binding probe, boot-all-uis. Negative controls on scratch copies under `$S` (with the gitignored `modules/*.js` and fonts copied in).
 - Depends on: T10, T11.
 
-**T13. [ ] Sweep and commit 0.9.0 (R)**
+**T13. [x] Sweep and commit 0.9.0 (R)**
 - Full harness and controls F1–F11, G-RT 0, G-CPU ≤ 5 %, every UI gate of T12, Windows WebView2 gate.
 - Commit: `feat: O-AmbiComp 0.9.0 - factory presets …`, paths `plugins/O-AmbiComp scripts/i18n-fr-glossary.js scripts/i18n-zh-glossary.js` (glossaries: our hunks only). Not installed yet.
 - Depends on: T12.
@@ -188,12 +188,12 @@ Roles: **V** = review agents, **S** = dsp-agent (no Bash), **G** = gui-agent, **
 
 T14, T15 and T16 are independent of each other.
 
-**T14. [ ] French review sheet (R)**
+**T14. [x] French review sheet (R)**
 - A node script under `$S` imports `js/i18n.js` and prints key, context (bound selector or label element), English, French for every `reviewed: false` entry (87 + the nine preset names) to `~/Desktop/O-AmbiComp-verify/french-review.md`.
 - Check: row count equals check-i18n's unreviewed count. Flags are flipped by key after the user's read, in verify, not here.
 - Depends on: T13.
 
-**T15. [ ] Listening material (R)**
+**T15. [x] Listening material (R)**
 - To `~/Desktop/O-AmbiComp-verify/listening/`, by range request where a zip holds more than is needed: two Karinding FOA takes (Zenodo 24384943), the Phaidra train station scene (`o:104735`), one EigenScape file (Zenodo 2628463; BusyStreet or TrainStation, 2.16 GB). Downloads in the background.
 - Check each file's header (channels, rate, bit depth) against RESEARCH §6. Third order: settle the channel order of the Phaidra file by a decode check; if it cannot be settled, use the first 16 channels of the EigenScape file and say so.
 - Orders 5–7: synthetic encodes from the harness stimuli, written as WAV for the session.

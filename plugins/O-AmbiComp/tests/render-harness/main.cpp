@@ -60,11 +60,16 @@
         M-BLOCK (meter hold across long host blocks, 0.7.1), M-OPEN (the
         first frame of a newly opened editor)
 
+      Stage 4, Phase 4.2 (gates_40.h): the factory presets
+        G-PRESET-TABLE (the table of Source/FactoryPresets.h), G-PRESET-FILE
+        (the bank the processor writes, loads, the excluded parameters),
+        G-PRESET-ROT and G-PRESET-CEIL (G-ROT and G-CEIL a at each preset)
+
     CLI
         (none)                  every row of every phase except G-CPU
-        --fault N               negative control N (1..14 without 11, which
-                                is reserved and rejected), every phase
-        --phase s1|21|22|23|30  only that phase's rows (with or without --fault)
+        --fault N               negative control N (1..14), every phase
+        --phase s1|21|22|23|30|40
+                                only that phase's rows (with or without --fault)
         --cpu                   G-CPU alone: nothing else may share the machine
         --dump-curve FILE       no row runs: writes the compressor's static
                                 law (GainComputer.h gainReductionDb and
@@ -107,7 +112,8 @@
         6  limiter detector = sqrt (e)     7  every ramp of length 0
         8  sidechain corner clamp removed  9  lookahead warm-up of 1 sample
        10  level-in meter takes the detector feed (the 0.4.0 behaviour)
-       11  RESERVED (factory-preset table control); rejected by the CLI
+       11  factory bank from a bad table (an output_gain key, a "/" in a
+           name, detector_order 1.5) and the preset exclusions not set
        12  sidechain filter state scrub removed
        13  processor reset() does nothing
        14  sweep writes on the old modulo condition (harness side: no value
@@ -118,8 +124,21 @@
     so; every other row must pass. The exit code is 0 when exactly the
     expected rows fail.
 
-    No file is written outside $TMPDIR. The processor constructs no preset
-    file (no factory presets yet), so no home redirection is needed.
+    HOME REDIRECT. The processor constructor writes the factory bank under
+    ~/Library/O-AmbiComp/Presets (once per plugin version) and the preset
+    rows save a user preset there. The harness never touches the real one.
+    JUCE resolves the home directory with NSHomeDirectory(), which honours
+    CFFIXED_USER_HOME only when it is set at launch, so main() re-executes
+    itself once: without OAMBICOMP_HARNESS_HOME in the environment it makes
+    a directory under $TMPDIR, sets CFFIXED_USER_HOME, HOME and that marker
+    to it and calls execv on itself. Every process of a run (the parent and
+    each --job child, which inherits the environment) then checks that
+    juce::File::userHomeDirectory IS that directory before any processor
+    exists, and exits 3 otherwise. The process that made the directory
+    removes it on exit (OAMBICOMP_HARNESS_KEEP_HOME=1 keeps it and prints
+    its path).
+
+    No file is written outside $TMPDIR.
 
   ==============================================================================
 */
@@ -131,6 +150,7 @@
 #include "gates_22.h"
 #include "gates_23.h"
 #include "gates_30.h"
+#include "gates_40.h"
 
 #include <iterator>
 
@@ -636,6 +656,7 @@ int childJob (const juce::File& jobFile)
         else if (s.tier == "mblock")    { code = runMeterBlockChild (ro.data); }   // M-BLOCK: readings as one channel
         else if (s.tier == "mopen")     { code = runMeterOpenChild (ro.data); }    // M-OPEN: readings as one channel
         else if (s.tier == "preset")    { code = renderResetTier (s, ro); }        // P-RESET
+        else if (s.tier == "pfile")     { code = runPresetFileChild (s, ro.data); } // G-PRESET-FILE: readings as one channel
 
         if (code != 0)
             return code;
@@ -1528,7 +1549,8 @@ const char* faultDescription (int fault)
 {
     switch (fault)
     {
-        case 1:  return "F1 per-channel compressor. Must fail: G-ROT (>= 1e-3; the plan predicted >= 1e-2), G-DIR a and b, G-PROF profile, G-GAIN i.";
+        case 1:  return "F1 per-channel compressor. Must fail: G-ROT (>= 1e-3; the plan predicted >= 1e-2), G-DIR a and b, G-PROF profile, G-GAIN i, "
+                        "G-PRESET-ROT (not 'Ceiling Only': ratio 1, rendered clean).";
         case 2:  return "F2 swap of output channels 1 and 3. Must fail: G-DIR a and b, G-ROT, G-NULL, G-SKEW (on channels 1 and 3). "
                         "Passes as documented: G-PROF profile.";
         case 3:  return "F3 N3D scaling at the output. Must fail: G-PROF profile and front (ACN3 / W = sqrt 3), G-NULL (channels >= 1). "
@@ -1537,7 +1559,7 @@ const char* faultDescription (int fault)
         case 5:  return "F5 detector without the (2n + 1) weights. Must fail: G-CAL (reads s / sqrt (N + 1)). "
                         "Passes as documented: G-ROT.";
         case 6:  return "F6 limiter detector = sqrt (e) at four phases. Must fail: G-CEIL beams on S3, both the SH-channel "
-                        "row and the beam-family row. Passes as documented: the Phase 2.3 G-ROT rows.";
+                        "row and the beam-family row; G-PRESET-CEIL. Passes as documented: the Phase 2.3 G-ROT rows.";
         case 7:  return "F7 every ramp of length 0. Must fail: the G-CLICK step rows of Phase 2.2 (kappa ratio at or above each "
                         "row's stated minimum), the G-CLICK gain-tap rows for mode / order / source (the event is no longer "
                         "below F7), the Phase 2.3 'limiter on -> off' rows (>= 10) and the G-CLICK sweep rows for threshold, "
@@ -1551,6 +1573,8 @@ const char* faultDescription (int fault)
         case 10: return "F10 level-in meter takes the detector feed (the 0.4.0 behaviour). Must fail: M-LEVEL with sc_hpf 2 kHz, "
                         "Omni (W) and detector order 1, at orders 3 and 7 (6 rows; each reads the computed detector-feed level). "
                         "Passes as documented: the two M-LEVEL default rows.";
+        case 11: return "F11 factory bank from a bad table (an output_gain key, a \"/\" in a name, detector_order 1.5) and the "
+                        "preset exclusions not set. Must fail: G-PRESET-TABLE (those three defects) and the three G-PRESET-FILE rows.";
         case 12: return "F12 sidechain filter state scrub removed. Must fail: the three G-NAN recover rows (the gain reduction "
                         "reads 0 dB after the non-finite sample and SC Listen keeps putting out NaN).";
         case 13: return "F13 processor reset() does nothing. Must fail: P-RESET (the tail of the tone comes out after reset()).";
@@ -1635,6 +1659,83 @@ static int dumpCurve (const juce::File& file)
 //==============================================================================
 int main (int argc, char** argv)
 {
+    // Home redirect (see the header): re-exec once with a per-run home under
+    // $TMPDIR, then verify before ANY processor exists. execv keeps the pid,
+    // so the owner variable names the one process that made the directory.
+    static constexpr const char* kHomeMarker = "OAMBICOMP_HARNESS_HOME";
+    static constexpr const char* kHomeOwner  = "OAMBICOMP_HARNESS_HOME_OWNER";
+    static constexpr const char* kHomePrefix = "o-ambicomp-harness-home-";
+
+    if (std::getenv (kHomeMarker) == nullptr)
+    {
+        const char* const base = std::getenv ("TMPDIR");
+        std::string tmpl = std::string (base != nullptr && *base != 0 ? base : "/tmp");
+
+        if (tmpl.back() != '/')
+            tmpl += '/';
+
+        tmpl += std::string (kHomePrefix) + "XXXXXX";
+
+        if (mkdtemp (tmpl.data()) == nullptr)
+        {
+            std::printf ("FATAL: cannot create a home directory under %s\n", tmpl.c_str());
+            return 3;
+        }
+
+        const auto self = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString();
+
+        setenv (kHomeMarker, tmpl.c_str(), 1);
+        setenv (kHomeOwner, std::to_string (static_cast<long long> (getpid())).c_str(), 1);
+        setenv ("CFFIXED_USER_HOME", tmpl.c_str(), 1);
+        setenv ("HOME", tmpl.c_str(), 1);
+
+        std::fflush (stdout);
+        execv (self.c_str(), argv);
+
+        std::printf ("FATAL: re-exec of %s failed\n", self.c_str());
+        rmdir (tmpl.c_str());
+        return 3;
+    }
+
+    const juce::File harnessHome (juce::String::fromUTF8 (std::getenv (kHomeMarker)));
+
+    // Removed on every return path of the process that made it, and only a
+    // directory of this run's own naming.
+    struct HomeCleanup
+    {
+        juce::File dir;
+        bool owned = false;
+
+        ~HomeCleanup()
+        {
+            if (! owned || ! dir.isDirectory() || ! dir.getFileName().startsWith (kHomePrefix))
+                return;
+
+            if (const char* const keep = std::getenv ("OAMBICOMP_HARNESS_KEEP_HOME"); keep != nullptr && *keep != 0)
+            {
+                std::printf ("home kept: %s\n", dir.getFullPathName().toRawUTF8());
+                return;
+            }
+
+            dir.deleteRecursively();
+        }
+    } homeCleanup;
+
+    {
+        const char* const owner = std::getenv (kHomeOwner);
+
+        homeCleanup.dir   = harnessHome;
+        homeCleanup.owned = owner != nullptr && std::string (owner) == std::to_string (static_cast<long long> (getpid()));
+    }
+
+    if (juce::File::getSpecialLocation (juce::File::userHomeDirectory) != harnessHome || ! harnessHome.isDirectory())
+    {
+        std::printf ("FATAL: the home redirect did not take (home is %s, wanted %s): refusing to run\n",
+                     juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName().toRawUTF8(),
+                     harnessHome.getFullPathName().toRawUTF8());
+        return 3;
+    }
+
     juce::ScopedJuceInitialiser_GUI juceInit;
 
     juce::StringArray args;
@@ -1670,12 +1771,13 @@ int main (int argc, char** argv)
         if (args[i] == "--fault" && i + 1 < args.size())
         {
             fault = args[++i].getIntValue();
-            usage = usage || fault < 1 || fault > 14 || fault == 11;       // 11 is reserved
+            usage = usage || fault < 1 || fault > 14;
         }
         else if (args[i] == "--phase" && i + 1 < args.size())
         {
             phase = args[++i];
-            usage = usage || ! (phase == "s1" || phase == "21" || phase == "22" || phase == "23" || phase == "30");
+            usage = usage || ! (phase == "s1" || phase == "21" || phase == "22" || phase == "23" || phase == "30"
+                                 || phase == "40");
         }
         else if (args[i] == "--cpu")
         {
@@ -1689,7 +1791,7 @@ int main (int argc, char** argv)
 
     if (usage || (cpuOnly && (fault != 0 || phase.isNotEmpty())))
     {
-        std::printf ("usage: O-AmbiComp-render-test [--fault 1..14 (11 is reserved)] [--phase s1|21|22|23|30]\n"
+        std::printf ("usage: O-AmbiComp-render-test [--fault 1..14] [--phase s1|21|22|23|30|40]\n"
                      "       O-AmbiComp-render-test --cpu\n"
                      "       O-AmbiComp-render-test --dump-curve <file.json>\n");
         return 100;
@@ -1700,6 +1802,7 @@ int main (int argc, char** argv)
     const bool run22 = phase.isEmpty() || phase == "22";
     const bool run23 = phase.isEmpty() || phase == "23";
     const bool run30 = phase.isEmpty() || phase == "30";
+    const bool run40 = phase.isEmpty() || phase == "40";
 
     // Scratch under $TMPDIR, never under the home directory.
     {
@@ -1722,7 +1825,7 @@ int main (int argc, char** argv)
 
     selfExe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
 
-    std::printf ("O-AmbiComp render harness (Stage 3, Phase 3.0) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d, phase=%s\n",
+    std::printf ("O-AmbiComp render harness (Stage 4, Phase 4.2) - version %s, fs=%.0f, prepared block=%d, seed=0x%llx, fault=%d, phase=%s\n",
                  JucePlugin_VersionString, kFs, kPreparedBlock, (unsigned long long) kSeed, fault,
                  cpuOnly ? "G-CPU only" : (phase.isEmpty() ? "all" : phase.toRawUTF8()));
 
@@ -1742,7 +1845,7 @@ int main (int argc, char** argv)
 
     std::printf ("G-CPU is not part of this run: it must not share the machine with other renders. Run it alone with --cpu.\n");
 
-    int stage1Rows = 0, phase21Rows = 0, phase22Rows = 0, phase23Rows = 0, phase30Rows = 0;
+    int stage1Rows = 0, phase21Rows = 0, phase22Rows = 0, phase23Rows = 0, phase30Rows = 0, phase40Rows = 0;
     bool countsOk = true;
 
     if (runS1)
@@ -1832,10 +1935,34 @@ int main (int argc, char** argv)
         std::printf ("\nPhase 3.0 rows: %d (must be %d)\n", phase30Rows, kPhase30Rows);
     }
 
+    if (run40)
+    {
+        // Stage 4, Phase 4.2 (factory presets): the limiter state is the
+        // preset's. The ranges are the contract's, as P2 reads them.
+        defaultLimiterPin = -1;
+
+        std::vector<PresetParamRange> ranges;
+
+        for (const auto& s : contract())
+        {
+            if (s.type == 'f')       ranges.push_back ({ s.id, (double) s.lo, (double) s.hi, (double) s.step });
+            else if (s.type == 'c')  ranges.push_back ({ s.id, 0.0, (double) s.choices.size() - 1.0, 1.0 });
+            else                     ranges.push_back ({ s.id, 0.0, 1.0, 1.0 });
+        }
+
+        const int before = rowsPrinted;
+        runGates40 (fault, ranges);
+
+        phase40Rows = rowsPrinted - before;
+        countsOk    = countsOk && phase40Rows == kPhase40Rows;
+        std::printf ("\nPhase 4.2 rows: %d (must be %d)\n", phase40Rows, kPhase40Rows);
+    }
+
     tmpDir.deleteRecursively();
 
-    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d, Phase 2.2: %d, Phase 2.3: %d, Phase 3.0: %d)%s\n", rowsPrinted,
-                 stage1Rows, phase21Rows, phase22Rows, phase23Rows, phase30Rows, phase.isEmpty() ? "" : "  [one phase only]");
+    std::printf ("\nrows: %d (Stage 1: %d, Phase 2.1: %d, Phase 2.2: %d, Phase 2.3: %d, Phase 3.0: %d, Phase 4.2: %d)%s\n", rowsPrinted,
+                 stage1Rows, phase21Rows, phase22Rows, phase23Rows, phase30Rows, phase40Rows,
+                 phase.isEmpty() ? "" : "  [one phase only]");
 
     if (! countsOk)
     {

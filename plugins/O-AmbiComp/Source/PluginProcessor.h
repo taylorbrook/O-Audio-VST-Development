@@ -53,6 +53,7 @@
 #include "OuariconPresetManager.h"
 
 #include "AmbiCompParamIds.h"
+#include "FactoryPresets.h"
 #include "UiMeterHold.h"
 #include "dsp/AmbiCompEngine.h"
 
@@ -95,10 +96,14 @@ public:
 
     juce::AudioProcessorValueTreeState parameters;
 
-    // Preset management. The plugin has no factory presets and the
-    // constructor does not call initializeFactoryPresets(), so it touches no
-    // file. Once factory presets exist, that call writes the factory bank on
-    // the first construction per plugin version.
+    // Preset management. The constructor excludes output_gain, bypass and
+    // sc_listen from presets (not saved, not reset, not applied: a preset
+    // load leaves Makeup, Bypass and SC Listen where they are) and then
+    // calls initializeFactoryPresets() with the table of FactoryPresets.h.
+    // That call writes the factory bank (one .json per preset and the
+    // .factory-version sentinel under ~/Library/O-AmbiComp/Presets/Factory)
+    // on the first construction of each plugin version, and nothing after
+    // that. The render harness redirects the home directory for this reason.
     OuariconPresetManager presetManager;
 
     // The UI language, O-Comp's form: an index behind the codec below, saved
@@ -201,6 +206,12 @@ public:
 
     // The harness reaches the engine's taps through this.
     AmbiComp::Engine& getEngineForTest() noexcept   { return engine; }
+
+    // F11 (factory-preset control). Read by the constructor, so it is set
+    // before the processor exists: when not null, the factory bank is built
+    // from this table instead of AmbiComp::factoryPresets() and the preset
+    // exclusions are NOT set.
+    static inline const std::vector<AmbiComp::FactoryPreset>* testFactoryTable = nullptr;
    #endif
 
 private:
