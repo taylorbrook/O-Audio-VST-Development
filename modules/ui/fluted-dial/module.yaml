@@ -153,7 +153,7 @@ used_by:
   - plugin: O-IntonationPad
     version: 2.11.6
   - plugin: O-MicrotonalSampler
-    version: 1.29.5
+    version: 1.29.6
   - plugin: O-GrainScatter
     version: 3.6.1
   - plugin: O-TextureForge

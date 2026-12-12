@@ -1,5 +1,21 @@
 # O-MicrotonalSampler Changelog
 
+## [1.29.6] - 2026-12-11
+
+**New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The Tuning tab's A4 REF knob is now the suite's fluted dial, edited in place in the plugin's own copy of the shared tuning panel to match scala-tuning-engine 3.4.0: fluted rim, smooth cap, brown ink index line and a printed 7-dot scale with larger dots at 400 Hz, 440 Hz and 480 Hz. It replaces the plain parchment knob and its indicator bar.
+- Only the index turns, now about the knob centre (the old bar pivoted 3 px above it). Size (50 px), position, caption, readout and drag are unchanged.
+
+### Testing
+
+- Gate counts equal 1.29.5: check-ui-labels 1847 PASS (with the same 4 pre-existing French [8] lines), ui_tip_render_check 501 PASS, ui_frontend_check 34 PASS; check-i18n --strict-v2 passes.
+- Renders at 900 x 640, 720 x 480, 1600 x 1080, 1x and 4x, in en / fr / zh-Hans, in 159 views that show the knob (every tuning gate state and each visualization mode): every box outside the knob moves 0 px; the closest dot sits 11.9 px from the A4 REF caption below it. A same-session pixel compare against the previous build differs outside the knob only in places where two loads of the previous build also differ from each other: the paper texture under the header and footer, and anti-aliasing on a few footer dial and caption edges. At 720 x 480 it reads at most 16/255 against 16/255 old-against-old, at 1600 x 1080 1/255 against 1/255; at 900 x 640 it reads up to 14/255 in the header paper texture at 4x, where the old-against-old control reads 11/255, and four fresh loads of each build give identical pixels there and in the other places checked.
+- At 720 x 480 the knob sits under the footer control strip until the tuning panel is scrolled, so the scripted press lands on the footer in the previous build too; at the other two sizes the drag moves the knob.
+- Drag gives the same values and master-tune calls as 1.29.5; host values 400 / 420 / 480 Hz put the index at -135 / -67.5 / +135 deg. Double-click, Alt-click and the wheel still do nothing on this knob.
+
 ## [1.29.5] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**
