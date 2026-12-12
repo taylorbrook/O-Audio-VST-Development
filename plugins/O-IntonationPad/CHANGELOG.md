@@ -1,5 +1,21 @@
 # O-IntonationPad Changelog
 
+## [2.11.6] - 2026-12-11
+
+**New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The Tuning tab's A4 REF knob is now the suite's fluted dial, edited in place in the plugin's own copy of the shared tuning panel to match scala-tuning-engine 3.4.0: fluted rim, smooth cap, brown ink index line and a printed 7-dot scale with larger dots at 400 Hz, 440 Hz and 480 Hz. It replaces the plain parchment knob and its indicator bar.
+- Only the index turns, now about the knob centre (the old bar pivoted 3 px above it). Size (50 px), position, caption, readout and drag are unchanged.
+
+### Testing
+
+- Gate counts equal 2.11.5: check-ui-labels 845 PASS; check-i18n --strict-v2 passes.
+- Renders at 800 x 500, 1x and 4x, in en / fr / zh-Hans, in 42 views that show the knob (every tuning gate state and each visualization mode): every box outside the knob moves 0 px; the closest dot sits 9.5 px from the A4 REF caption below it. A same-session pixel compare against the previous build differs by 1 pixel, by 1/255, in the interval list at the far left of the circle view, 450 px from the knob; the same pixel flips between two loads of the 2.11.5 page too, so it is a text-raster flake, not this change. Nothing moves.
+- In the matrix visualization the panel widens and the knob runs past the right edge of the scrolling tuning tab, as it did in 2.11.5: its own click area is clipped by 15 px there, so the right-hand dots are hidden with it. No dots are omitted for this; the layout is unchanged.
+- Drag and host values from the A4 parameter give the same readouts and parameter values as 2.11.5; host values at 0, 0.25 and 1 put the index at -135 / -67.5 / +135 deg through both the drag path and the host-sync listener. Double-click, Alt-click and the wheel still do nothing on this knob, and its tooltip is unchanged.
+
 ## [2.11.5] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

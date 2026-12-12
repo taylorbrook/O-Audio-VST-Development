@@ -38,7 +38,7 @@ Ouaricon Plugins:
 | O-Lyrica | 📦 Installed | 2.6.9 | Synth (Physical Modeling Harp) | 2026-12-11 |
 | O-MultiBandCompressor | 📦 Installed | 1.15.1 | Audio Effect (Dynamics) | 2026-12-11 |
 | O-Bass | 📦 Installed | 1.8.5 | Audio Effect (Bass Enhancer) | 2026-12-11 |
-| O-IntonationPad | 📦 Installed | 2.11.5 | Synth (Wavetable Pad) | 2026-12-11 |
+| O-IntonationPad | 📦 Installed | 2.11.6 | Synth (Wavetable Pad) | 2026-12-11 |
 | O-Detune | 📦 Installed | 1.10.4 | Audio Effect (Detuning) | 2026-12-11 |
 | O-Freeze | 📦 Installed | 2.9.3 | Audio Effect (Granular + Spectral Freeze) | 2026-12-11 |
 | O-FreqPulse | 📦 Installed | 1.20.2 | Audio Effect (Spectral Sequencer) | 2026-10-19 |

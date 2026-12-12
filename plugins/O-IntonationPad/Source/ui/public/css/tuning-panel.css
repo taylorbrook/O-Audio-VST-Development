@@ -569,25 +569,15 @@
     display: inline-block;
 }
 
+/* A4 REF knob: the shared fluted dial (modules/ui/fluted-dial; the page serves and links
+   /css/fluted-dial.css), edit mirrored from scala-tuning-engine 3.4.0. Only its index turns, with no easing. */
 .ref-knob {
     width: 50px;
     height: 50px;
-    background: radial-gradient(circle at 30% 30%, var(--cornsilk), var(--parchment));
-    border: 2px solid var(--tuning-border);
     border-radius: 50%;
     position: relative;
     cursor: ns-resize;
-}
-
-.ref-knob-indicator {
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    width: 2px;
-    height: 12px;
-    background: var(--tuning-text);
-    transform-origin: bottom center;
-    margin-left: -1px;
+    --fd-turn: 0s;
 }
 
 .ref-knob-label {
