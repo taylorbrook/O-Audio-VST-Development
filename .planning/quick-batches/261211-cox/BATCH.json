@@ -41,7 +41,7 @@
       "quick_id": "261211-cp0",
       "client_id": null,
       "description": "Fluted-dial rollout M: convert the knobs drawn by shared modules to modules/ui/fluted-dial - modules/effects analog-eq-unit, compressor-unit and reverb-unit, and the tuning panel's A4 REF knob (#ref-pitch-knob, shared tuning module plus the local copies) - with a module version bump each, then re-embed and rebuild every consuming plugin with a patch bump, CHANGELOG, STATUS, PLUGINS.md row, registry rows, gates, before/after probes en/fr/zh-Hans, build + install, no tags",
-      "status": "pending",
+      "status": "complete",
       "depends_on": [],
       "planned_files": [],
       "directory": ".planning/quick/261211-cp0-fluted-dial-rollout-m-module-drawn-knobs",
@@ -50,7 +50,7 @@
       "dispatched_branch": null,
       "dispatched_base": null,
       "wave": 0,
-      "commit": null,
+      "commit": "bf3db5c8",
       "failure_reason": null
     },
     {

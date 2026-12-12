@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 Phase: Milestone v1.6 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-11 - Fluted-dial rollout: every plugin-drawn knob converted (47 plugins on modules/ui/fluted-dial 1.2.0); M (module-drawn knobs: effect units, A4 REF) run A executing
+Last activity: 2026-12-11 - Fluted-dial rollout complete: every rotary control in 48 plugins is drawn by modules/ui/fluted-dial 1.2.0 (O-AmbiComp excluded, another session); DAW checks pending, no tags
 
 ## Carry-Forward
 
@@ -656,6 +656,7 @@ v1.6 roadmap decisions (2026-11-17):
 | 261211-coy | Fluted-dial rollout C2: O-GrainScatter 3.6.1 (40 px in 48 px click areas, sweep 280 -> 270 degrees), O-TextureForge 1.9.1 (44 / 38 / 30 px, bundle rebuilt with webpack), O-Formant 1.34.5 (47 / 38 / 30 px in 55 / 44 / 38 px) - conic knobs replaced by module dials; Formant A4 REF knob left for the module batch; built, installed, DAW check pending, no tags | 2026-12-11 | 264790cd, b7f761b4, 9ccb1576 | complete | [261211-coy-fluted-dial-rollout-c2-conic-knobs](./quick/261211-coy-fluted-dial-rollout-c2-conic-knobs/) |
 | 261211-coz | Fluted-dial rollout D2: O-Texture 0.6.4 (64 px, 11 dots), O-Gain 1.10.2 (44 px in 48 px, 36 px), O-Polystutter 1.19.2 (32 / 26 px in 42 / 32 px click areas) - arc knobs replaced by module dials; release-branded O-Gain 1.9.5 and O-Polystutter 1.15.0 bundles backed up before the install sweep; built, installed, DAW check pending, no tags | 2026-12-11 | f8e6bf16, acfa7587, 8625a7ec | complete | [261211-coz-fluted-dial-rollout-d2-arc-knobs](./quick/261211-coz-fluted-dial-rollout-d2-arc-knobs/) |
 | 261211-cp1 | Fluted-dial rollout A-arc: O-ReverseDelay 1.23.1 - 22 arc knobs replaced by module dials, value arc removed (62 and 56 px at full size with the focus ring moved in to the dial edge; Window dials 38 px in 46 px click areas); built, installed, DAW check pending, no tag | 2026-12-11 | 38671acc | complete | [261211-cp1-fluted-dial-rollout-a-arc-reversedelay](./quick/261211-cp1-fluted-dial-rollout-a-arc-reversedelay/) |
+| 261211-cp0 | Fluted-dial rollout M: module-drawn knobs - scala-tuning-engine 3.4.0 (A4 REF knob, 50 px, index turns about the centre), compressor-unit 1.5.0, reverb-unit 1.3.0, analog-eq-unit 1.5.0; consumers O-Bassoon 1.6.4, O-Bowed 1.10.6, O-Contrabass 1.12.7, O-Reed 1.7.5, O-Wind 1.22.5, O-Marimba 1.16.8 (14 effect-unit dials), and the A4 REF knob edited in place in O-Bells 4.9.7, O-IntonationPad 2.11.6, O-MicrotonalSampler 1.29.6, O-Lyrica 2.6.10, O-Formant 1.34.6; suite sweep finds no rotary control drawn the old way; built, installed, DAW check pending, no tags | 2026-12-11 | 6624875f, 40b80039, ab1c3a66, 66dbca89, 63dba828, c97666c1, db85bfa5, 2a0e1522, 329e28ad, 567ce934, 88ee3731, 45674332, 168586ee, e1b3fa69, bf3db5c8 | complete | [261211-cp0-fluted-dial-rollout-m-module-drawn-knobs](./quick/261211-cp0-fluted-dial-rollout-m-module-drawn-knobs/) |
 
 ## Session Continuity
 
