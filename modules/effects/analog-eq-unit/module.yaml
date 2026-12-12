@@ -1,5 +1,5 @@
 name: analog-eq-unit
-version: 1.4.1
+version: 1.5.0
 category: effects
 description: |
   4-band analog-style parametric EQ module with low/high shelves and two mid bells.
@@ -7,7 +7,7 @@ description: |
   for effects tabs in VST instruments. Same DSP as Ouaricon Analog Equalizer.
 
   v1.1.0: Compact single-row layout with EQ bypass toggle as title/label.
-  Features signature dual-ring knobs: outer ring controls frequency, inner dial
+  Features signature dual-ring fluted dials (modules/ui/fluted-dial): outer ring controls frequency, inner dial
   controls gain. Click position detection determines which parameter to adjust.
 
 provides:
@@ -62,6 +62,7 @@ requirements:
   juce_modules:
     - juce_core
     - juce_audio_processors
+  host_ui: "1.5.0: the dual knobs are fluted dials. The host page must serve /css/fluted-dial.css (modules/ui/fluted-dial/css/fluted-dial.css, binary-data symbol fluteddial_css) and link it"
     - juce_dsp
   cpp_standard: 20
 
@@ -81,6 +82,13 @@ tags:
 reuse_score: 9
 
 changelog:
+  - version: 1.5.0
+    date: 2026-12-11
+    changes:
+      - "LOOK, UI only: the 4 dual knobs are the shared fluted dial (modules/ui/fluted-dial 1.2.0, concentric dual dial): .knob-outer.fluted-dial is the fluted 46 px frequency ring with a green .fluted-dial-marker; .knob-inner.fluted-dial-cap is the smooth gain cap (inset 9 px, 28 px) with a brown .fluted-dial-index. The green radial ring, the seed conic face, the ring indicator and the pointer are gone"
+      - "The 11 notches become an 11-dot printed scale (EQ_DIAL_SCALE, dial-scale.js --size 46 --r 26.5 --dots 11, 60 px like the notch svg; class freq-notches-compact fluted-dial-scale, so the disabled / bypassed dims still reach it) in the strip caption colour #B8A08C, larger dots at -135 / 0 / +135 where the long notches were. r 26.5 keeps every dot 1.5 px clear of the ring and of the keyboard focus ring of the band button above it"
+      - "Neither the ring nor the cap turns: updateKnobRotation() writes --fd-rot on each (same angle -135 + n * 270), and only its .fluted-dial-pointer turns. Ring identity tokens on .dual-knob-container (flute-b #A9B182, rim #6B8E4E, marker #3C5C1A, the O-AnalogEQ 1.5.9 precedent); 1.4.1 marker 3 x 7 and pointer 2 x 7 geometry carried over"
+      - "HOST REQUIREMENT: serve and link /css/fluted-dial.css (O-Marimba already does). Ring hit test, drag, value entry, Alt-click reset, tooltip and DSP / C++ unchanged"
   - version: 1.4.1
     date: 2026-11-25
     changes:

@@ -25,14 +25,16 @@ Each EQ band features a distinctive dual-ring knob that controls two parameters:
 ```
     ╭─────────────╮
     │  ┌───────┐  │  ← Outer Ring: FREQUENCY
-    │  │ ┌───┐ │  │     - Green gradient border
-    │  │ │   │ │  │     - SVG notches for visual reference
+    │  │ ┌───┐ │  │     - Fluted green ring, green marker
+    │  │ │   │ │  │     - Printed 11-dot scale around it
     │  │ │ ● │ │  │  ← Inner Dial: GAIN
-    │  │ │   │ │  │     - Seed/wheat conic pattern
-    │  │ └───┘ │  │     - Dark pointer indicator
+    │  │ │   │ │  │     - Smooth wheat cap
+    │  │ └───┘ │  │     - Brown index line
     │  └───────┘  │
     ╰─────────────╯
 ```
+
+Since 1.5.0 both layers are drawn by the shared fluted-dial module (concentric dual dial): neither the ring nor the cap turns; only the marker and the index do. The host page must serve `modules/ui/fluted-dial/css/fluted-dial.css` as `/css/fluted-dial.css` and link it.
 
 **Interaction:**
 - Click **outer ring** (>60% from center) → adjust frequency
@@ -273,6 +275,9 @@ window.__JUCE__.backend.addEventListener('eqOutputLevel', (level) => {
 ```
 
 ## Version History
+
+### 1.5.0 (2026-12-11)
+- The dual knobs are the shared fluted dial: a fluted 46 px frequency ring with its green marker around a smooth gain cap with a brown index; the 11 notches become an 11-dot printed scale in the strip caption colour. Only the marker and the index turn. The host must serve and link `/css/fluted-dial.css`. DSP and C++ unchanged.
 
 ### 1.4.1 (2026-11-25)
 - Real-time safety: parameter atomics cached in the constructor (no per-block String building / map lookups); coefficients written in place from `IIR::ArrayCoefficients` (no `Coefficients::make*` allocation on the audio thread); biquad coefficients installed before the filters are prepared (no first-block state re-malloc). Output bit-identical to 1.4.0.

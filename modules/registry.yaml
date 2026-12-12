@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.58
+version: 1.5.59
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -544,13 +544,13 @@ modules:
 
   - name: analog-eq-unit
     path: effects/analog-eq-unit
-    version: 1.4.1
+    version: 1.5.0
     description: |
       4-band analog-style parametric EQ module with low/high shelves and two
       mid bells. Includes optional analog saturation for warmth. Designed as
       an embeddable unit for effects tabs in VST instruments. Same DSP as
-      Ouaricon Analog Equalizer. Features signature dual-ring knobs where
-      outer ring controls frequency and inner dial controls gain.
+      Ouaricon Analog Equalizer. Features signature dual-ring fluted dials
+      (modules/ui/fluted-dial) where outer ring controls frequency and inner dial controls gain.
     category: effects
     provides:
       - cpp-class: AnalogEQUnit
