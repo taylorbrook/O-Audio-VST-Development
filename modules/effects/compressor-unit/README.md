@@ -12,7 +12,7 @@ A 400x100px rack-mount style compressor strip with the essential controls from O
 - **Fixed 6dB Soft Knee**: Musical response without parameter overload
 - **Clickable Bypass**: Title acts as ON/OFF toggle
 - **GR Meter**: Vertical LED strip showing gain reduction
-- **Naturalist Aesthetic**: Seed-style knobs matching Ouaricon design language
+- **Naturalist Aesthetic**: fluted dials from the shared `modules/ui/fluted-dial` module (1.5.0; the host serves and links `/css/fluted-dial.css`)
 
 ## Parameters
 
@@ -127,6 +127,10 @@ Uses the same compression algorithm as Ouaricon Compressor:
 4. **Feed-forward Topology**: Predictable, clean compression character
 
 ## Changelog
+
+### v1.5.0 (2026-12-11)
+- The knobs are the shared fluted dial: fluted body, smooth cap, brown ink index and a printed 7-dot scale in the strip caption colour, drawn 32 px inside the unchanged 40 px click areas. Only the index turns (`--fd-rot` on the knob container); hovering lifts the body, never the dots.
+- The host page must serve `modules/ui/fluted-dial/css/fluted-dial.css` as `/css/fluted-dial.css` and link it. DSP and C++ unchanged.
 
 ### v1.4.1 (2026-11-25)
 - Real-time safety: `bind(apvts, prefix)` resolves the six parameter atomics once and `process(buffer)` reads them. Before, every block built `prefix + "threshold"` etc. Strings (heap) and did map lookups. The old `process(buffer, apvts, prefix)` still compiles and binds on its first call. Output is bit-identical to 1.4.0 (O-Marimba rt-gate `[comp-bits]`).

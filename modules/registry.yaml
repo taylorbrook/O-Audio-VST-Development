@@ -9,7 +9,7 @@
 # - Modules: Working code (CMake import with configuration)
 
 # NOTE: `version` and `last_updated` MUST be bumped on every edit. scripts/regen-registry-used-by.sh bumps them automatically when used_by content changes; bump minor/major by hand for significant changes.
-version: 1.5.56
+version: 1.5.57
 last_updated: 2026-12-11
 schema_version: 1.0.0
 
@@ -594,13 +594,13 @@ modules:
 
   - name: compressor-unit
     path: effects/compressor-unit
-    version: 1.4.1
+    version: 1.5.0
     description: |
       Compact dynamics compressor module for embedding in VST instruments.
       Same DSP as Ouaricon Compressor with simplified controls: Threshold,
       Ratio, Attack, Release. Fixed 6dB soft knee for musical response.
-      Features clickable title for bypass toggle, canonical 10-segment seed
-      knobs in Ouaricon naturalist aesthetic, and vertical GR LED strip.
+      Features clickable title for bypass toggle, fluted dials
+      (modules/ui/fluted-dial) in Ouaricon naturalist aesthetic, and vertical GR LED strip.
     category: effects
     provides:
       - cpp-class: CompressorUnit

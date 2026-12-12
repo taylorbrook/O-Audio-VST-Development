@@ -1,13 +1,13 @@
 name: compressor-unit
-version: 1.4.1
+version: 1.5.0
 category: effects
 description: |
   Compact dynamics compressor module for embedding in VST instruments.
   Same DSP as Ouaricon Compressor with simplified controls: Threshold,
   Ratio, Attack, Release. Fixed 6dB soft knee for musical response.
 
-  Features clickable title for bypass toggle, 4 seed-style knobs in
-  naturalist aesthetic, and vertical GR LED strip. Designed for 400x100px
+  Features clickable title for bypass toggle, 4 fluted dials
+  (modules/ui/fluted-dial) in naturalist aesthetic, and vertical GR LED strip. Designed for 400x100px
   rack-mount strip layout.
 
 provides:
@@ -42,6 +42,7 @@ requirements:
     - juce_audio_processors
     - juce_dsp
   cpp_standard: 20
+  host_ui: "1.5.0: the knobs are fluted dials. The host page must serve /css/fluted-dial.css (modules/ui/fluted-dial/css/fluted-dial.css, binary-data symbol fluteddial_css) and link it"
 
 sources:
   cpp:
@@ -59,6 +60,13 @@ tags:
 reuse_score: 9
 
 changelog:
+  - version: 1.5.0
+    date: 2026-12-11
+    changes:
+      - "LOOK, UI only: the 4 knobs are the shared fluted dial (modules/ui/fluted-dial 1.2.0): fluted body, smooth cap, brown ink index and a printed 7-dot scale (COMP_DIAL_SCALE, dial-scale.js --size 32 --r 19), drawn 32 px at the centre of each unchanged 40 px click area (inset 4) so the scale clears the strip border. The 10-segment seed face, its conic builder and the orbiting indicator dot are gone"
+      - "Dots read in the strip caption colour #B8A08C (--fd-scale-ink on .comp-unit-compact; brown ink is about 1.3:1 on #221C14); --fd-turn: 0s"
+      - "updateKnobVisual() writes --fd-rot on #<prefix><param>_knob with the same angle (n * 270 - 135); the _indicator id is gone. The hover lift scale(1.03) moves to .comp-knob-container:hover > .fluted-dial, so the printed dots never move"
+      - "HOST REQUIREMENT: serve and link /css/fluted-dial.css (O-Marimba already does). Drag, value entry, Alt-click reset, bypass dimming and the DSP / C++ are unchanged"
   - version: 1.4.1
     date: 2026-11-25
     changes:
