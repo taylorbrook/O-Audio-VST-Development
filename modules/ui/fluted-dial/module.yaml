@@ -137,7 +137,7 @@ used_by:
   - plugin: O-Wind
     version: 1.22.4
   - plugin: O-Bowed
-    version: 1.10.5
+    version: 1.10.6
   - plugin: O-ParametricEQ
     version: 0.12.2
   - plugin: O-MultiBandCompressor
