@@ -133,7 +133,7 @@ used_by:
   - plugin: O-Reed
     version: 1.7.4
   - plugin: O-Contrabass
-    version: 1.12.6
+    version: 1.12.7
   - plugin: O-Wind
     version: 1.22.4
   - plugin: O-Bowed

@@ -4,6 +4,21 @@ All notable changes to the O-Contrabass physical-model bowed-contrabass synth.
 Format loosely follows [Keep a Changelog]. **v1.0.0 is the first shipped product
 version** — the pre-release `1.x-dev` engine track collapses into it.
 
+## [1.12.7] - 2026-12-11
+
+**New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
+
+### Changed
+
+- The Tuning tab's A4 REF knob is now the suite's fluted dial, drawn by the shared tuning panel (scala-tuning-engine 3.4.0): fluted rim, smooth cap, brown ink index line and a printed 7-dot scale with larger dots at 400 Hz, 440 Hz and 480 Hz. It replaces the plain parchment knob and its indicator bar.
+- Only the index turns, now about the knob centre (the old bar pivoted 3 px above it). Size, position, caption, readout and drag are unchanged.
+
+### Testing
+
+- Gate counts equal 1.12.6: check-ui-labels 172 PASS, ui_frontend_check 37 PASS; check-i18n --strict-v2 passes.
+- Renders at the editor frame (1000 x 650), 1x and 4x, in en / fr / zh-Hans, in 24 views that show the knob (every gate state and each visualization mode): every box outside the knob moves 0 px; the closest dot sits 9.5 px from the A4 REF caption below it. 4x renders of state 3 (settings popover open) differ by at most 2/255 over the popover and header (x 296-784, y 40-144), far from the dial. Adding six invisible 2 px boxes inside the 1.12.6 knob reproduces exactly the same pixels, so Chromium re-rasterises that area whenever the page's paint list changes; nothing visible moved or changed. The old-vs-old control is clean. 0 px movement everywhere.
+- Drag gives the same values and master-tune calls as 1.12.6; host values 400 / 420 / 480 Hz put the index at -135 / -67.5 / +135 deg. Double-click, Alt-click and the wheel still do nothing on this knob.
+
 ## [1.12.6] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**
