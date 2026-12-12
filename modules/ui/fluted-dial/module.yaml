@@ -135,7 +135,7 @@ used_by:
   - plugin: O-Contrabass
     version: 1.12.7
   - plugin: O-Wind
-    version: 1.22.4
+    version: 1.22.5
   - plugin: O-Bowed
     version: 1.10.6
   - plugin: O-ParametricEQ
