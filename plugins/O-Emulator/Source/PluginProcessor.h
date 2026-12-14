@@ -110,6 +110,7 @@ public:
     std::uint64_t getFeederAbsoluteSamplesForTest() const noexcept { return engine.getAbsoluteSamplesForTest(); }
     int getUpsampleFillForTest() const noexcept { return engine.getUpsampleFillForTest(); }
     float getOutputLpHzForTest(int console) const noexcept { return engine.getOutputLpHzForTest(console); }
+    long long getBlhStarvedForTest(int console) const noexcept { return engine.getBlhStarvedForTest(console); }
 #endif
 
 private:

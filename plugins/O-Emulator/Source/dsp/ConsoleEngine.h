@@ -285,6 +285,10 @@ public:
     {
         return pipelines[juce::jlimit (0, 4, console)].outputStage.getLpCutoffForTest();
     }
+    long long getBlhStarvedForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].resampler.getBlhStarvedForTest();
+    }
 #endif
 
 private:

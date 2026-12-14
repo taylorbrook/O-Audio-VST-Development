@@ -2,6 +2,28 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.6.0] - 2026-12-14
+
+**NES, Game Boy and Genesis sound the same at every session rate.** MINOR: no parameter, range, state or latency change; SNES and PS1 are bit-identical to 1.5.2.
+
+### Changed
+
+- **Band-limited zero-order hold.** The three hold consoles used to point-sample their DAC staircase at the host rate, so the hold's images (k·Fc ± f) folded around the *host* Nyquist: a 44.1 k session got a different set of in-band aliases than a 96 k one (for example, the 38 kHz image of a 5 kHz tone on NES landed at 6 kHz at 44.1 k, about 18 dB down). The staircase is now filtered by a fixed continuous-time kernel before it is sampled: a linear-phase band-limited step at each console edge, at its exact fractional time (Kaiser-windowed sinc defined in seconds: 21 kHz, half-width 0.30 ms, β 7.5; flat to 17 kHz, −0.1 dB at 18 kHz, at least 79 dB down from 26 kHz). The in-band images that ARE the console sound (below about 20 kHz) stay; only the fold-back is gone.
+- **Latency and wet/dry alignment unchanged.** The kernel is symmetric, so it adds no group delay to the continuous staircase the old path sampled. Its 0.30 ms look-ahead peeks console samples already queued in the upsample ring and never consumes them, so the priming, the reported latency (140 at 48 k) and the dry-path delay are unchanged.
+
+### Root cause
+
+`ConsoleResampler::upsample` (zoh mode) repeated the held console sample at every host sample, so the output was the staircase sampled with no anti-imaging filter, and its fold-back pattern depended on the host rate.
+
+### Testing
+
+- Render harness ALL PASS. New gates:
+  - **ZR1**: the upsampler alone, console-domain multitone at each ZOH console rate, pulled at 44.1 / 48 / 96 k. 1/3-octave bands 50 Hz-16 kHz match within 0.00 dB (budget 0.25). Negative control on the pre-1.6.0 hold: NES 28.5, GB 34.0, Genesis 24.5 dB (must be ≥ 10).
+  - **ZR2**: the whole plugin end to end (crush 0, age 0): NES 1.92, GB 1.76, Genesis 1.83 dB (budget 2.5, floor −30 dB re total). Negative control: Genesis 8.5 dB. NES's 1-bit DPCM and GB's 4-bit codec noise bury the fold-back end to end, so ZR1 carries their control. The residual is the existing host-rate front end (8th-order AA and output LP are bilinear, so they warp differently near 12-16 kHz at 44.1 k), the same on both paths.
+  - **ZR-S**: the kernel's look-ahead never starves at age 100 / crush 50 on all three consoles at all three rates (0 reads).
+- SNES canonical (2798e18f…) and PS1 + reverb (8742db25…) digests are bit-identical to 1.5.2. The switch-matrix digest moved, as it should (it runs through NES/GB/Genesis): 7466614b… retired, eb4459b6… recorded.
+- P1 CPU ratio 0.019 (was 0.020). M2 output corners: NES/GB/Genesis centroids 1-3 % lower (images above 21 kHz removed).
+
 ## [1.5.2] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

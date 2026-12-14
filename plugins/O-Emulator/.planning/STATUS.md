@@ -1,10 +1,10 @@
 ---
-version: 1.5.2
+version: 1.6.0
 plugin: O-Emulator
 stage: 4
 phase: verify
 status: stage_4_polish_verify_partial_human_gates_pending
-last_updated: 2026-12-11
+last_updated: 2026-12-14
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -163,7 +163,11 @@ Progress: [###################.] 98%
 - Audits: bridge 10↔10 with exact name-set match, index.html 0 direct calls, `__JUCE__` 0 authored, one binary-data target, 16 factory JSON + sentinel 1.0.0, install clean (no alternate-variant orphans), PLUGINS.md single row
 - 6 human gates + factory-preset audition pending in Logic Pro; UI-01 flips to complete when they pass
 
-## Next Steps
+## Improvement — v1.6.0 (2026-12-14)
+
+- Band-limited zero-order hold for NES / GB / Genesis (`Source/dsp/BandLimitedHold.h`, `ConsoleResampler::upsampleZohBandLimited`): fixed 21 kHz linear-phase kernel at the exact console-edge times, so the hold images no longer fold around the host Nyquist. Latency, priming and wet/dry alignment unchanged; SNES/PS1 bit-identical.
+- Harness gates ZR1 (upsampler alone, 0.00 dB across 44.1/48/96 k; legacy control 24-34 dB), ZR2 (end to end, ≤ 1.92 dB, floor −30 dB; Genesis control 8.5 dB), ZR-S (look-ahead starvation 0 at age 100). Switch-matrix anchor re-recorded (eb4459b6e36815ea).
+- Built + installed; listening check in a DAW (NES/GB/Genesis at 44.1 k vs 96 k) pending.
 
 1. Run the 6 human gates in Logic Pro (checklist in `stages/4-polish/VERIFICATION.md`) + audition the 16 factory presets
 2. Report results — pass flips UI-01 → complete, stage 4 → ✅ VERIFIED, plugin complete

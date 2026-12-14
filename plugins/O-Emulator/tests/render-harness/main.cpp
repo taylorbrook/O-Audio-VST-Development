@@ -154,6 +154,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -257,6 +258,18 @@ namespace
     constexpr juce::uint64 kDigestAnchor101SwitchMatrix  = 0x7466614b057cdcf3ULL;   // recorded at the v1.0.1 commit
 
     //==========================================================================
+    // ── v1.6.0 re-anchor (band-limited hold — /improve) ──────────────────────
+    //
+    // NES / GB / Genesis now render their zero-order hold band-limited, so
+    // the switch-matrix digest (which runs through all three) MOVED. The
+    // SNES canonical and PS1+reverb anchors are Gaussian-only renders and
+    // MUST stay bit-identical — that is the "Gaussian untouched" proof, so
+    // kDigestAnchor101CanonicalSnes / kDigestAnchor101Ps1Reverb stay live.
+
+    constexpr juce::uint64 kDigestAnchor101SwitchMatrixRetired160 = kDigestAnchor101SwitchMatrix;
+    constexpr juce::uint64 kDigestAnchor160SwitchMatrix = 0xeb4459b6e36815eaULL;   // recorded at the v1.6.0 commit
+
+    //==========================================================================
     int failures = 0;
 
     void check (const char* name, bool ok, const juce::String& detail = {})
@@ -343,6 +356,26 @@ namespace
             return 0.0f;
         return 0.5f * (float) std::sin (2.0 * juce::MathConstants<double>::pi
                                         * 210.0 * (double) n / gBurstFs);
+    }
+
+    /** Rate for multitoneAt (same bare-function-pointer constraint). */
+    double gToneFs = 48000.0;
+
+    /** v1.6.0 ZR excitation: 12 fixed-FREQUENCY tones (Hz, not bins — the
+        same signal at every host rate), −24.4 dBFS each, peak <= 0.72, so
+        the codecs run unclipped at crush 0. Phases spread to keep the crest
+        down. */
+    float multitoneAt (int ch, int n)
+    {
+        juce::ignoreUnused (ch);
+        static constexpr double kHz[12] { 150.0, 410.0, 870.0, 1330.0, 2210.0, 3170.0,
+                                          4430.0, 5710.0, 7230.0, 8890.0, 10370.0, 12130.0 };
+        const double t = (double) n / gToneFs;
+        double acc = 0.0;
+        for (int k = 0; k < 12; ++k)
+            acc += std::sin (2.0 * juce::MathConstants<double>::pi * kHz[k] * t
+                             + 0.7 * (double) (k * k));
+        return (float) (0.06 * acc);
     }
 
     using InputFn = float (*) (int ch, int n);
@@ -710,6 +743,52 @@ namespace
             return den > 0.0 ? num / den : 0.0;
         }
     };
+
+    /** v1.6.0 ZR: 1/3-octave band powers over [50 Hz, 16 kHz] of a segment
+        of FIXED DURATION (seconds, not samples), Hann-windowed and zero-
+        padded to a power of two, normalised by N_fft·Σw² — so a tone reads
+        A²/4 and a noise floor reads PSD·B/2 at EVERY host rate. */
+    std::vector<double> thirdOctavePowers (const std::vector<float>& x, double fs,
+                                           double fromSec, double lenSec)
+    {
+        const int off = (int) std::lround (fromSec * fs);
+        const int L   = (int) std::lround (lenSec * fs);
+        int order = 1;
+        while ((1 << order) < L)
+            ++order;
+        const int N = 1 << order;
+
+        juce::dsp::FFT fft (order);
+        std::vector<float> buf ((size_t) (2 * N), 0.0f);
+        double w2 = 0.0;
+        for (int n = 0; n < L; ++n)
+        {
+            const double w = 0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi
+                                                   * (double) n / (double) (L - 1));
+            w2 += w * w;
+            buf[(size_t) n] = (float) (w * (double) x[(size_t) (off + n)]);
+        }
+        fft.performRealOnlyForwardTransform (buf.data());
+
+        std::vector<double> bands;
+        const double norm = (double) N * w2;
+        for (double lo = 50.0; lo < 16000.0 * 0.999; lo *= std::cbrt (2.0))
+        {
+            const double hi = juce::jmin (16000.0, lo * std::cbrt (2.0));
+            double e = 0.0;
+            for (int k = 0; k <= N / 2; ++k)
+            {
+                const double f = (double) k * fs / (double) N;
+                if (f >= lo && f < hi)
+                {
+                    const double re = buf[(size_t) (2 * k)], im = buf[(size_t) (2 * k + 1)];
+                    e += re * re + im * im;
+                }
+            }
+            bands.push_back (e / norm);
+        }
+        return bands;
+    }
 
     Spectrum analyze (const std::vector<float>& x, int off, double fs, int order = 14)
     {
@@ -2184,6 +2263,7 @@ int main()
         // liveness, and distinctness from every other anchor.
         const bool live = buf.getMagnitude (0, 0, kRenderSamples) > 1.0e-4f;
         check ("D3 retired anchor moved", live
+                   && digest != kDigestAnchor101SwitchMatrixRetired160
                    && digest != kDigestAnchor23SwitchMatrixRetired24
                    && digest != kDigestAnchor24SwitchMatrixRetired101
                    && digest != kDigestAnchor21CanonicalSnesRetired24
@@ -2194,18 +2274,208 @@ int main()
                                         : "digest UNCHANGED from 2.4 — v1.0.1 age paths inert")
                     : juce::String ("SILENT, probe vacuous"));
 
-        if (kDigestAnchor101SwitchMatrix != 0)
+        if (kDigestAnchor160SwitchMatrix != 0)
         {
-            check ("D3 v1.0.1 anchor", digest == kDigestAnchor101SwitchMatrix,
+            check ("D3 v1.6.0 anchor", digest == kDigestAnchor160SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor101SwitchMatrix));
+                       (unsigned long long) kDigestAnchor160SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor101SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.0.1 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor160SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.6.0 commit\n",
                          (unsigned long long) digest);
         }
+    }
+
+    //==========================================================================
+    // ZR — v1.6.0 ZOH rate invariance: the same signal at 44.1 k, 48 k and
+    // 96 k must give matching 1/3-octave band powers over [50 Hz, 16 kHz]
+    // (worst band |Δ dB| of 44.1 k and 48 k vs 96 k; each band floored re the
+    // render's in-band total). NEGATIVE CONTROL: the same measurement through
+    // the pre-1.6.0 point-sampled hold (ConsoleResampler::legacyZohForTest)
+    // must FAIL by a wide margin — proof the probe sees fold-back at all.
+    //
+    // ZR1 — the upsampler ALONE (ConsoleResampler, zoh): a console-domain
+    //       multitone queued at each ZOH console rate, pulled at the three
+    //       host rates. Isolates the hold exactly — tight budget.
+    // ZR2 — end to end (whole plugin, crush 0, age 0, reverb 0, mix 100,
+    //       fixed-Hz multitone input). Looser budget: the host-rate IIRs
+    //       (8th-order AA, output LP — bilinear, warp differently at 44.1 k
+    //       near 12-16 kHz) and the codec noise floors are rate-dependent in
+    //       their own right and are NOT this gate's subject. NES (1-bit
+    //       DPCM) and GB (4-bit) bury the fold-back under their own codec
+    //       noise end to end, so ZR2's negative control discriminates on
+    //       Genesis; ZR1 carries the control for all three.
+    // ZR-S — look-ahead starvation stays 0 at age 100 + crush 50 (max drift
+    //       drains the ring the kernel peeks) at all three rates.
+    {
+        const double rates[3] = { 44100.0, 48000.0, 96000.0 };
+        const char* names[3]  = { "NES", "GB", "Genesis" };
+        const double consoleHz[3] = { 33144.0, 16384.0, 26320.0 };   // ConsoleEngine kConsoleSpecs
+        const bool dump = std::getenv ("OEMU_ZR_DUMP") != nullptr;
+
+        auto worstOf = [&] (std::vector<double> (&bands)[3], double floorDb,
+                            const char* tag, juce::String& where)
+        {
+            double tot = 0.0;
+            for (double b : bands[2]) tot += b;
+            const double floorP = tot * std::pow (10.0, floorDb / 10.0);
+
+            if (dump)
+                for (int r = 0; r < 3; ++r)
+                {
+                    std::printf ("    %s %.1fk:", tag, rates[r] / 1000.0);
+                    for (double b : bands[r])
+                        std::printf (" %5.1f", 10.0 * std::log10 (juce::jmax (b, 1.0e-30) / tot));
+                    std::printf ("\n");
+                }
+
+            double worst = 0.0;
+            for (int r = 0; r < 2; ++r)
+                for (size_t b = 0; b < bands[2].size(); ++b)
+                {
+                    const double d = std::abs (10.0 * std::log10 (juce::jmax (bands[r][b], floorP)
+                                                                  / juce::jmax (bands[2][b], floorP)));
+                    if (d > worst)
+                    {
+                        worst = d;
+                        where = juce::String (rates[r] / 1000.0, 1) + "k band "
+                              + juce::String ((int) b);
+                    }
+                }
+            return worst;
+        };
+
+        // ── ZR1: upsampler alone ─────────────────────────────────────────────
+        const double kTol1Db = 0.25, kCtrl1Db = 10.0, kFloor1Db = -70.0;
+
+        auto zr1 = [&] (int c, bool legacy, juce::String& where)
+        {
+            oemu::ConsoleResampler::legacyZohForTest = legacy;
+            std::vector<double> bands[3];
+
+            for (int r = 0; r < 3; ++r)
+            {
+                const double fs = rates[r];
+                auto rs = std::make_unique<oemu::ConsoleResampler>();
+                rs->prepare (fs, consoleHz[c], (float) (0.45 * consoleHz[c]), 24,
+                             oemu::ConsoleResampler::UpsampleMode::zoh);
+
+                const int total = (int) std::lround (2.4 * fs);
+                std::vector<float> outL ((size_t) total), outR ((size_t) total);
+                gToneFs = consoleHz[c];
+                int j = 0;
+
+                for (int n = 0; n + 32 <= total; n += 32)
+                {
+                    while (rs->getUpFillForTest() < 48)
+                    {
+                        const float v = multitoneAt (0, j++);
+                        rs->pushConsoleSample (v, v);
+                    }
+                    rs->upsample (outL.data() + n, outR.data() + n, 32);
+                }
+
+                bands[r] = thirdOctavePowers (outL, fs, 0.2, 2.0);
+            }
+
+            oemu::ConsoleResampler::legacyZohForTest = false;
+            return worstOf (bands, kFloor1Db,
+                            (juce::String ("ZR1 ") + names[c] + (legacy ? " OLD" : " new")).toRawUTF8(),
+                            where);
+        };
+
+        // ── ZR2: end to end ──────────────────────────────────────────────────
+        // Floor −30 dB re total: below it the end-to-end spectrum is codec
+        // distortion whose fine structure follows the host-rate FRONT END
+        // (measured at v1.6.0: GB 50-63 Hz at −34..−38 dB differs 4.6 dB
+        // between 48 k and 96 k on the OLD path too — not the hold). The
+        // 12.7-16 kHz band carries ~1.8 dB of output-LP / AA bilinear warp
+        // at 44.1 k on BOTH paths — hence 2.5 dB. ZR1 is the exact gate.
+        const double kTol2Db = 2.5, kCtrl2Db = 6.0, kFloor2Db = -30.0;
+
+        auto zr2 = [&] (int c, bool legacy, juce::String& where)
+        {
+            oemu::ConsoleResampler::legacyZohForTest = legacy;
+            std::vector<double> bands[3];
+
+            for (int r = 0; r < 3; ++r)
+            {
+                const double fs = rates[r];
+                gToneFs = fs;
+                auto p = makeProcAtRate (fs);
+                setParam (*p, "console", (float) (2 + c));
+                setParam (*p, "crush", 0.0f);
+                setParam (*p, "age", 0.0f);
+
+                juce::AudioBuffer<float> out;
+                renderInto (*p, out, (int) std::lround (2.6 * fs), { 512 }, multitoneAt);
+                bands[r] = thirdOctavePowers (channelToVector (out, 0), fs, 0.4, 2.0);
+            }
+
+            oemu::ConsoleResampler::legacyZohForTest = false;
+            return worstOf (bands, kFloor2Db,
+                            (juce::String ("ZR2 ") + names[c] + (legacy ? " OLD" : " new")).toRawUTF8(),
+                            where);
+        };
+
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            const bool e2e = pass == 1;
+            const double tol = e2e ? kTol2Db : kTol1Db;
+            const double ctl = e2e ? kCtrl2Db : kCtrl1Db;
+
+            bool ok = true, ctrlOk = ! e2e;   // ZR1: every console must fail; ZR2: any
+            double ctrlBest = 0.0;
+            juce::String detail, ctrlDetail;
+
+            for (int c = 0; c < 3; ++c)
+            {
+                juce::String whereNew, whereOld;
+                const double dNew = e2e ? zr2 (c, false, whereNew) : zr1 (c, false, whereNew);
+                const double dOld = e2e ? zr2 (c, true,  whereOld) : zr1 (c, true,  whereOld);
+
+                ok = ok && dNew <= tol;
+                if (e2e) ctrlOk = ctrlOk || dOld >= ctl;
+                else     ctrlOk = ctrlOk && dOld >= ctl;
+                ctrlBest = juce::jmax (ctrlBest, dOld);
+
+                detail     << names[c] << " " << juce::String (dNew, 2) << " (" << whereNew << ") ";
+                ctrlDetail << names[c] << " " << juce::String (dOld, 2) << " (" << whereOld << ") ";
+            }
+
+            const char* nm = e2e ? "ZR2 ZOH rate-invariance end-to-end <16k"
+                                 : "ZR1 ZOH rate-invariance upsampler <16k";
+            const char* nmC = e2e ? "ZR2 negative control (legacy hold, any console fails)"
+                                  : "ZR1 negative control (legacy hold, every console fails)";
+
+            check (nm, ok, detail + "dB worst vs 96k, budget " + juce::String (tol, 2)
+                               + ", floor " + juce::String ((int) (e2e ? kFloor2Db : kFloor1Db)) + " dB");
+            check (nmC, ctrlOk, ctrlDetail + "dB — must be >= " + juce::String (ctl, 1)
+                                    + (ctrlOk ? "" : " — PROBE BLIND TO FOLD-BACK"));
+        }
+
+        // ZR-S starvation at max drift.
+        long long starved = 0;
+        juce::String sDetail;
+        for (double fs : rates)
+        {
+            for (int c = 2; c <= 4; ++c)
+            {
+                auto p = makeProcAtRate (fs);
+                setParam (*p, "console", (float) c);
+                setParam (*p, "crush", 50.0f);
+                setParam (*p, "age", 100.0f);
+
+                juce::AudioBuffer<float> out;
+                renderInto (*p, out, (int) std::lround (4.0 * fs), { 512 }, noiseHalfAt);
+                starved += p->getBlhStarvedForTest (c);
+            }
+        }
+        check ("ZR-S look-ahead never starved", starved == 0,
+               juce::String ("starved segment reads ") + juce::String (starved)
+                   + " (3 ZOH consoles x 44.1/48/96k, age 100, 4 s)");
     }
 
     std::printf ("%s (%d failure%s)\n", failures == 0 ? "ALL PASS" : "FAILED",

@@ -34,8 +34,15 @@
              precedent O-MicrotonalSampler SampleLoader).
 
       UP:    4-tap S-DSP Gaussian at a RUNNING-DOUBLE phase, never reset per
-             block (PERF-02 phase continuity). Later phases add the ZOH
-             configs (NES/GB/Genesis).
+             block (PERF-02 phase continuity) — SNES/PS1. NES/GB/Genesis use
+             the zero-order hold, rendered BAND-LIMITED since v1.6.0
+             (BandLimitedHold.h): the continuous staircase is filtered by a
+             fixed 21 kHz linear-phase kernel at the exact fractional edge
+             times, so the hold's images no longer fold around the HOST
+             Nyquist and the sound is the same at 44.1 k and 96 k. The kernel
+             needs up to 0.30 ms of the FUTURE staircase; it PEEKS the unread
+             console samples already queued in the upsample ring (never
+             consumes them), so priming, latency and alignment are unchanged.
 
     The upsample ring is PRIMED with zeros at prepare() so the wet path's
     structural delay lands on the reported latency figure (alignment computed
@@ -54,6 +61,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include "BandLimitedHold.h"
 #include "FixedChunkFeeder.h"
 #include "GaussianInterpolator.h"
 
@@ -65,8 +73,10 @@ class ConsoleResampler
 public:
     /** Console -> host interpolation character (ARCHITECTURE resampler spec):
         gaussian = S-DSP 4-tap (SNES/PS1, the dark rolloff); zoh = zero-order
-        hold (NES/GB/Genesis — the aliasing images ARE the sound; the output
-        stage LP then dulls them as the real RC filters did). */
+        hold (NES/GB/Genesis — the hold's in-band images ARE the sound; since
+        v1.6.0 they are band-limited at a fixed 21 kHz so none fold around
+        the host Nyquist; the output stage LP then dulls them as the real RC
+        filters did). */
     enum class UpsampleMode { gaussian, zoh };
 
     /** Upsample ring capacity (power of two). Fill sits near the priming
@@ -109,12 +119,20 @@ public:
     /** Queue one decoded console-domain stereo sample for the upsampler. */
     void pushConsoleSample (float l, float r) noexcept;
 
-    /** Produce `numHost` host-rate samples through the 4-tap Gaussian. */
+    /** Produce `numHost` host-rate samples (Gaussian or band-limited hold). */
     void upsample (float* outL, float* outR, int numHost) noexcept;
 
 #if OUARICON_RENDER_HARNESS
     int getUpFillForTest() const noexcept { return upFill; }
     int getDownFillForTest() const noexcept { return downFill; }
+
+    /** Look-ahead starvation count: kernel segment reads that reached past
+        the queued console samples (must stay 0). */
+    long long getBlhStarvedForTest() const noexcept { return blhStarved; }
+
+    /** NEGATIVE CONTROL ONLY: route zoh mode through the pre-1.6.0
+        point-sampled hold. Process-wide; the harness sets it around a render. */
+    static inline bool legacyZohForTest = false;
 #endif
 
 private:
@@ -152,6 +170,27 @@ private:
     /** ZOH mode's held sample pair (the most recently consumed console
         sample — sample repeat between advances). */
     float zohL = 0.0f, zohR = 0.0f;
+
+    // ── Band-limited hold (zoh mode, v1.6.0) ─────────────────────────────────
+    /** Past consumed console samples (index histW−1 = the held one). */
+    static constexpr int kBlhHist = 32;
+    static_assert ((kBlhHist & (kBlhHist - 1)) == 0, "history walk uses & (kBlhHist - 1)");
+
+    /** Segments per side the kernel can touch: ceil(halfWidth·Fc) + 1,
+        computed in prepare(); NES (the fastest ZOH console) needs 11. */
+    static constexpr int kBlhMaxSide = 16;
+
+    float blhHist[2][kBlhHist] {};
+    int blhHistW = 0;
+    int blhSide = 0;
+    double blhInvHalfWidthConsole = 0.0;   // 1 / (halfWidth in console samples)
+
+#if OUARICON_RENDER_HARNESS
+    long long blhStarved = 0;
+#endif
+
+    void upsampleZohLegacy (float* outL, float* outR, int numHost) noexcept;
+    void upsampleZohBandLimited (float* outL, float* outR, int numHost) noexcept;
 
     /** Console samples per host sample; the phase accumulator is a running
         double, reset only in prepare()/reset(). */

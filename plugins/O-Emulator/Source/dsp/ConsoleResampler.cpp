@@ -72,6 +72,15 @@ void ConsoleResampler::prepare (double hostRate, double consoleRate,
     driftFactor = 1.0;
 
     GaussianInterpolator::warmTable();   // magic-static init OFF the audio thread
+    BandLimitedHold::warmTable();        // ditto (zoh mode, v1.6.0)
+
+    // Band-limited hold geometry: the kernel half-width in console samples,
+    // and how many staircase segments each side of "now" it can touch.
+    const double halfWidthConsole = BandLimitedHold::kHalfWidthSec * consoleRate;
+    blhInvHalfWidthConsole = 1.0 / halfWidthConsole;
+    blhSide = (int) std::ceil (halfWidthConsole) + 1;
+    jassert (blhSide <= kBlhMaxSide && blhSide < kBlhHist);
+    blhSide = juce::jmin (blhSide, kBlhMaxSide);
 
     reset();
 }
@@ -108,6 +117,12 @@ void ConsoleResampler::reset()
     upPhase = 0.0;
     zohL = 0.0f;
     zohR = 0.0f;
+
+    std::memset (blhHist, 0, sizeof (blhHist));
+    blhHistW = 0;
+#if OUARICON_RENDER_HARNESS
+    blhStarved = 0;
+#endif
 
     // Latency alignment: pre-queue zeros so the console stream reaches the
     // Gaussian exactly when the reported latency says it should.
@@ -220,33 +235,14 @@ void ConsoleResampler::upsample (float* outL, float* outR, int numHost) noexcept
 
     if (mode == UpsampleMode::zoh)
     {
-        // Zero-order hold: sample repeat, no interpolation (2A03/GB/YM2612
-        // had none) — the images fold in by design.
-        for (int i = 0; i < numHost; ++i)
+#if OUARICON_RENDER_HARNESS
+        if (legacyZohForTest)
         {
-            upPhase += inc;
-
-            while (upPhase >= 1.0)
-            {
-                upPhase -= 1.0;
-
-                if (upFill > 0)
-                {
-                    zohL = upRing[0][upRead];
-                    zohR = upRing[1][upRead];
-                    upRead = (upRead + 1) & (kUpCap - 1);
-                    --upFill;
-                }
-                else
-                {
-                    jassertfalse;   // priming makes this unreachable
-                }
-            }
-
-            outL[i] = zohL;
-            outR[i] = zohR;
+            upsampleZohLegacy (outL, outR, numHost);
+            return;
         }
-
+#endif
+        upsampleZohBandLimited (outL, outR, numHost);
         return;
     }
 
@@ -280,6 +276,127 @@ void ConsoleResampler::upsample (float* outL, float* outR, int numHost) noexcept
 
         outL[i] = gauss[0].interpolate (upPhase);
         outR[i] = gauss[1].interpolate (upPhase);
+    }
+}
+
+void ConsoleResampler::upsampleZohLegacy (float* outL, float* outR, int numHost) noexcept
+{
+    // Pre-1.6.0 path: the staircase POINT-SAMPLED at the host times — the
+    // hold images fold around the host Nyquist. Kept for the harness's
+    // negative control only (reached solely through legacyZohForTest).
+    const double inc = 1.0 / ratio;
+
+    for (int i = 0; i < numHost; ++i)
+    {
+        upPhase += inc;
+
+        while (upPhase >= 1.0)
+        {
+            upPhase -= 1.0;
+
+            if (upFill > 0)
+            {
+                zohL = upRing[0][upRead];
+                zohR = upRing[1][upRead];
+                upRead = (upRead + 1) & (kUpCap - 1);
+                --upFill;
+            }
+            else
+            {
+                jassertfalse;   // priming makes this unreachable
+            }
+        }
+
+        outL[i] = zohL;
+        outR[i] = zohR;
+    }
+}
+
+void ConsoleResampler::upsampleZohBandLimited (float* outL, float* outR, int numHost) noexcept
+{
+    // y(now) = Σ_m x_{k+m} · [C(τ_{m+1}) − C(τ_m)],  τ_m = m − p (console
+    // samples, relative to now), where x_k is the HELD sample, which became
+    // active p = upPhase console samples ago (the exact fractional edge time
+    // — the same edge times the old point-sampled hold switched on). m <= 0
+    // reads the consumed history, m >= 1 PEEKS the unread ring.
+    const double inc = 1.0 / ratio;
+    const int side = blhSide;
+
+    for (int i = 0; i < numHost; ++i)
+    {
+        upPhase += inc;
+
+        while (upPhase >= 1.0)
+        {
+            upPhase -= 1.0;
+
+            if (upFill > 0)
+            {
+                zohL = upRing[0][upRead];
+                zohR = upRing[1][upRead];
+                upRead = (upRead + 1) & (kUpCap - 1);
+                --upFill;
+            }
+            else
+            {
+                jassertfalse;   // priming makes this unreachable
+            }
+
+            blhHist[0][blhHistW] = zohL;
+            blhHist[1][blhHistW] = zohR;
+            blhHistW = (blhHistW + 1) & (kBlhHist - 1);
+        }
+
+        const double p = upPhase;
+
+        // Segment boundaries b = −side … side+1; weights telescope to 1.
+        double cPrev = BandLimitedHold::cumulative (((double) -side - p) * blhInvHalfWidthConsole);
+        double accL = 0.0, accR = 0.0;
+        float lastL = zohL, lastR = zohR;
+
+        for (int m = -side; m <= side; ++m)
+        {
+            const double cNext = BandLimitedHold::cumulative (((double) (m + 1) - p)
+                                                              * blhInvHalfWidthConsole);
+            const double w = cNext - cPrev;
+            cPrev = cNext;
+
+            float xl, xr;
+
+            if (m <= 0)
+            {
+                const int h = (blhHistW - 1 + m) & (kBlhHist - 1);
+                xl = blhHist[0][h];
+                xr = blhHist[1][h];
+            }
+            else if (m <= upFill)
+            {
+                const int r = (upRead + m - 1) & (kUpCap - 1);
+                xl = lastL = upRing[0][r];
+                xr = lastR = upRing[1][r];
+            }
+            else
+            {
+                // Ring ran short of the kernel's look-ahead (priming makes
+                // this unreachable at the supported rates): hold the last
+                // queued value — bounded, merely less band-limited.
+                xl = lastL;
+                xr = lastR;
+#if OUARICON_RENDER_HARNESS
+                if (w != 0.0)
+                    ++blhStarved;
+#endif
+            }
+
+            if (w != 0.0)
+            {
+                accL += w * (double) xl;
+                accR += w * (double) xr;
+            }
+        }
+
+        outL[i] = (float) accL;
+        outR[i] = (float) accR;
     }
 }
 
