@@ -162,14 +162,24 @@
     height: 1px;
     background: rgba(139,115,85,0.4);
   }
+  /* v1.12.1: one line, sized to the header's budget. At 25px / 3px the
+     wordmark's max-content is 222 px but the over-full .hdr (see the v1.1.0
+     pin note below) shrank it to its min-content, 166 px, so it broke at the
+     hyphen ("O-" / "EMULATOR"). nowrap + flex:none stops the break; 19px /
+     1.5px brings the one-line width back to 160.7 px (+8 px gap to the band),
+     so .hdr-right goes 118.1 -> 115.3 px and the plate still sets on 3 lines
+     in EN / FR / zh-Hans. */
   .wordmark {
-    font-size: 25px;
+    flex: none;
+    white-space: nowrap;
+    margin-right: 8px;
+    font-size: 19px;
     font-weight: 500;
-    letter-spacing: 3px;
+    letter-spacing: 1.5px;
     color: var(--brown-text);
     text-shadow: 1px 1px 2px rgba(255,255,255,0.5);
   }
-  .wordmark .fleuron { font-size: 15px; color: rgba(60,47,47,0.55); margin-right: 8px; vertical-align: 3px; }
+  .wordmark .fleuron { font-size: 12px; color: rgba(60,47,47,0.55); margin-right: 6px; vertical-align: 2px; }
   /* ============ preset band (Stage 4 — preset-manager v1.0.6) ============
      Prev/next + name plate + save/load/delete, no menu in v1.0. Element IDs
      are exactly the ones preset-manager.js binds; #preset-name stays

@@ -2,6 +2,14 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.12.1] - 2026-12-15
+
+**The title sits on one line.** PATCH, UI only: no DSP, parameter, state or latency change.
+
+### Fixed
+
+- **"O-EMULATOR" no longer breaks after the hyphen.** Root cause: the 570 px header holds the wordmark, the 286 px preset band and the brand block, which need ~670 px at the old 25 px / 3 px title. Flex shrink took the wordmark down to its min-content (166 px), and the hyphen was a legal break point. The wordmark is now `white-space: nowrap; flex: none`, at 19 px / 1.5 px letter-spacing (fleuron 15 → 12 px) with an 8 px gap before the band. That keeps it to 160.7 px, so the rest of the header barely moves: `.hdr-right` goes 118.1 → 115.3 px and the plate stays on 3 lines in EN, FR and zh-Hans (measured in Chromium).
+
 ## [1.12.0] - 2026-12-15
 
 **The Age bed now sounds like a console on a TV rather than a tape machine.** The 60/120/180 Hz mains hum is replaced by video buzz: a band-limited 59.94 Hz frame-rate pulse with rich harmonics, plus a faint 15.734 kHz line whine. The pitch drift is removed, because these consoles run off a crystal. MINOR: no parameter ID, range or state change, and the reported latency is unchanged. Every render at Age > 5 % moves (the default is 20 %).
