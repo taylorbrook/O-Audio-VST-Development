@@ -1,5 +1,5 @@
 ---
-version: 1.7.0
+version: 1.8.0
 plugin: O-Emulator
 stage: 4
 phase: verify

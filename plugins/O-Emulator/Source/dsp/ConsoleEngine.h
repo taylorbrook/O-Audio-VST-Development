@@ -101,6 +101,7 @@
 #include "GenesisDac.h"
 #include "OutputStage.h"
 #include "SpuAdpcmCodec.h"
+#include "ReverbResampling.h"
 #include "SpuReverb.h"
 #include "WaveQuantizer.h"
 
@@ -119,122 +120,8 @@ struct ConsoleSpec
     OutputStage::ClipMode clip;              // per-console clip character
     ConsoleResampler::UpsampleMode upsample; // Gaussian vs zero-order hold
     GaussianInterpolator::Rom gaussRom;      // which chip's ROM (gaussian mode only)
-};
-
-//==============================================================================
-/** Console-domain -> 22050 Hz linear decimator feeding the reverb. Push-
-    driven, templated tick callback (no std::function on the audio thread).
-    GB's 16384 Hz domain makes step < 1, so the while loop (multiple ticks
-    per input sample) is load-bearing. */
-struct ReverbSend
-{
-    void prepare (double consoleRate)
-    {
-        step = consoleRate / SpuReverb::kRate;
-        reset();
-    }
-
-    void reset() noexcept
-    {
-        rel = step;
-        prevL = prevR = curL = curR = 0.0f;
-    }
-
-    template <typename TickFn>
-    void push (float l, float r, TickFn&& tick) noexcept
-    {
-        prevL = curL;  prevR = curR;
-        curL = l;      curR = r;
-
-        rel -= 1.0;
-        while (rel <= 0.0)
-        {
-            const float frac = (float) (rel + 1.0);
-            tick (prevL + frac * (curL - prevL),
-                  prevR + frac * (curR - prevR));
-            rel += step;
-        }
-    }
-
-    double step = 1.0;
-    double rel = 1.0;
-    float prevL = 0.0f, prevR = 0.0f, curL = 0.0f, curR = 0.0f;
-};
-
-//==============================================================================
-/** 22050 Hz -> host-rate linear upsampler with a PRIMED alignment ring (the
-    reverb return joins the direct path time-aligned — L119). */
-struct ReverbReturn
-{
-    static constexpr int kCap = 256;
-    static_assert ((kCap & (kCap - 1)) == 0, "ring walk uses & (kCap - 1)");
-
-    void prepare (double hostRate, int primeCount) noexcept
-    {
-        inc = SpuReverb::kRate / hostRate;
-        prime = juce::jlimit (0, kCap - 16, primeCount);
-        reset();
-    }
-
-    void reset() noexcept
-    {
-        for (auto& ch : ring)
-            for (auto& v : ch)
-                v = 0.0f;
-
-        w = rd = fill = 0;
-        phase = 0.0;
-        prevL = prevR = curL = curR = 0.0f;
-
-        for (int i = 0; i < prime; ++i)
-            push (0.0f, 0.0f);
-    }
-
-    void push (float l, float r) noexcept
-    {
-        jassert (fill < kCap);
-        if (fill >= kCap)
-            return;
-
-        ring[0][w] = l;
-        ring[1][w] = r;
-        w = (w + 1) & (kCap - 1);
-        ++fill;
-    }
-
-    void pull (float& l, float& r) noexcept
-    {
-        phase += inc;
-        while (phase >= 1.0)
-        {
-            phase -= 1.0;
-            prevL = curL;
-            prevR = curR;
-
-            if (fill > 0)
-            {
-                curL = ring[0][rd];
-                curR = ring[1][rd];
-                rd = (rd + 1) & (kCap - 1);
-                --fill;
-            }
-            else
-            {
-                jassertfalse;
-                curL = curR = 0.0f;
-            }
-        }
-
-        l = prevL + (float) phase * (curL - prevL);
-        r = prevR + (float) phase * (curR - prevR);
-    }
-
-    float ring[2][kCap] {};
-    int w = 0, rd = 0, fill = 0;
-    float prevL = 0.0f, prevR = 0.0f, curL = 0.0f, curR = 0.0f;
-    double phase = 0.0;
-    double inc = 0.459375;
-    int prime = 0;
+    int reverbSendHalf;                      // v1.8.0 send kernel half-width, console
+                                             // samples (0 = identity, PS1's own 22.05 k)
 };
 
 //==============================================================================
@@ -293,6 +180,26 @@ public:
     int getGaussRomForTest (int console) const noexcept
     {
         return pipelines[juce::jlimit (0, 4, console)].resampler.getGaussRomForTest();
+    }
+    static const ConsoleSpec& getConsoleSpecForTest (int console) noexcept
+    {
+        return kConsoleSpecs[juce::jlimit (0, 4, console)];
+    }
+    double getRetPrimeUnclampedForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].retPrimeUnclamped;
+    }
+    int getRetPrimeForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].ret.prime;
+    }
+    int getRetMinFillForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].ret.minFillForTest;
+    }
+    long long getRetUnderflowsForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].ret.underflowsForTest;
     }
 #endif
 
@@ -353,6 +260,13 @@ private:
         ReverbSend send;
         ReverbReturn ret;
 
+        /** Return-ring priming before the clamp, ticks (v1.8.0 budget gate). */
+        double retPrimeUnclamped = 0.0;
+
+        /** Return-ring priming floor, ticks: covers the push / pull drain
+            inside one fixed chunk (measured by the RB1 gate). */
+        static constexpr int kMinRetPrime = 1;
+
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> driveGain;
 
         // ── Micro-fade state (Task 18) ──────────────────────────────────────
@@ -380,15 +294,15 @@ private:
 
     static constexpr ConsoleSpec kConsoleSpecs[5] = {
         { 32000.0, 10000.0f, BrrCodec::kBlockLen,      OutputStage::ClipMode::soft,
-          ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::snes }, // SNES
+          ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::snes, 24 }, // SNES
         { 22050.0, 12000.0f, SpuAdpcmCodec::kBlockLen, OutputStage::ClipMode::hard,
-          ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::ps1 },  // PS1
+          ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::ps1, 0 },  // PS1
         { 33144.0, 14000.0f, 0,                        OutputStage::ClipMode::hard,
-          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes },      // NES
+          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes, 40 },      // NES
         { 16384.0,  8000.0f, 0,                        OutputStage::ClipMode::crunchy,
-          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes },      // Game Boy
+          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes, 20 },      // Game Boy
         { 26320.0, 12000.0f, 0,                        OutputStage::ClipMode::hard,
-          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes },      // Genesis
+          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes, 32 },      // Genesis
     };
 
     FixedChunkFeeder feeder;

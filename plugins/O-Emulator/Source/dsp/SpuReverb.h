@@ -92,6 +92,10 @@ public:
     /** NEGATIVE CONTROL ONLY: the v1.6.2 self-derived register set, unity
         output. Process-wide; the harness sets it around a render. */
     static inline bool legacyHallForTest = false;
+
+    /** PROBE ONLY (v1.8.0 alignment gate): the tick passes its input straight
+        through, so wet − dry is the send + return chain alone. */
+    static inline bool identityForTest = false;
 #endif
 
 private:

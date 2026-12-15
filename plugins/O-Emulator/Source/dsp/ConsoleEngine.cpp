@@ -135,15 +135,21 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
     outputStage.prepare (ps, spec.outputLpHz, spec.clip);
 
     // ── Reverb send/return alignment (L119) ──────────────────────────────────
-    send.prepare (spec.rate);
+    // v1.8.0: the band-limited send / return keep the v1.7.0 emit and pop
+    // schedule and add a known delay on top (their getExtraDelay…); it comes
+    // out of the return ring's priming, so the alignment and the reported
+    // latency are unchanged.
+    send.prepare (spec.rate, spec.reverbSendHalf);
+    ret.prepare (hostRate, 0);
 
     const double directHost  = ((double) prime + upsampleHist) * hostPerConsole;
-    const double sendHost    = 1.0 * hostPerConsole;
-    const double retHistHost = 1.0 * hostPerReverb;
+    const double sendHost    = (1.0 + send.getExtraDelayConsole()) * hostPerConsole;
+    const double retHistHost = (1.0 + ret.getExtraDelayTicks()) * hostPerReverb;
 
-    const int retPrime = juce::jlimit (4, ReverbReturn::kCap - 16,
-                                       (int) std::lround ((directHost - sendHost - retHistHost)
-                                                          / hostPerReverb));
+    retPrimeUnclamped = (directHost - sendHost - retHistHost) / hostPerReverb;
+
+    const int retPrime = juce::jlimit (kMinRetPrime, ReverbReturn::kCap - 16,
+                                       (int) std::lround (retPrimeUnclamped));
     ret.prepare (hostRate, retPrime);
 
     // ── Control smoothing + micro-fade constants ─────────────────────────────

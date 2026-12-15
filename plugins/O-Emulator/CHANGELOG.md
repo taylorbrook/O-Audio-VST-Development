@@ -2,6 +2,35 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.8.0] - 2026-12-14
+
+**High frequencies no longer fold down into the reverb. The send is band-limited, and the return now uses the SPU's own 39-tap upsampling FIR.** MINOR: no parameter, range, state or latency change. Only the reverb path changes, so renders with Reverb at 0 are bit-identical to 1.7.0.
+
+### Fixed
+
+- **Reverb send aliasing.** The send from the console domain to the 22 050 Hz reverb was a two-point linear interpolator with no anti-aliasing. SNES (32 kHz), NES (33.1 kHz) and Genesis (26.3 kHz) carry content up to about 16 kHz, and anything above 11.025 kHz folded down: a 14 kHz tone came back from the reverb at 8.05 kHz, only 5–9 dB down. Game Boy (16.4 kHz, upsampled) had the matching imaging problem. The send is now a Kaiser-windowed sinc at the console rate with a 100 dB stop band from 11.025 kHz (Game Boy: 9.0 kHz, where its own band starts to image). The half-width is fixed per console (SNES 24, NES 40, Genesis 32, GB 20 console samples), so the send sounds the same at every host rate. Measured from the kernel, the −0.1 dB / −3 dB points are 7.45 / 8.5 kHz on SNES, 8.8 / 9.5 kHz on NES and Genesis, and 6.8 / 7.5 kHz on Game Boy. The fixed latency budget caps the kernel length, and with it how steep these edges can be. PS1 already runs at 22 050 Hz, so its send stays an exact identity.
+
+### Changed
+
+- **Reverb return: the hardware FIR.** The return is the PS1 SPU's own output upsampler: the 39-tap half-band FIR from psx-spx "Reverb Buffer Resampling" (https://psx-spx.consoledev.net/soundprocessingunitspu/), used verbatim and scaled per phase by 4000h (the centre-tap phase is an exact identity). It upsamples 22 050 → 44 100 Hz, and a short Kaiser sinc then takes 44.1 kHz to the host rate, bypassed when the host runs at exactly 44.1 kHz. That sinc has half-width 8 where its images could alias below 20 kHz (host ≤ 50 kHz) and half-width 4 above that, where the images are ultrasonic. Return response now follows the hardware: −0.09 dB at 8 kHz, −2.17 dB at 10 kHz, −6.0 dB at 11.025 kHz.
+- **Design choice.** The hardware FIR is used on the return only. In the send it would still let a 14 kHz tone through at −38 dB, because it attenuates only 38.5 dB at 14 kHz relative to 44.1 kHz. The real chip only ever fed it 44.1 kHz SPU audio, never the other consoles' domains.
+
+### Alignment
+
+- Both stages keep the 1.7.0 emit/pop schedule and add a known delay on top: (half − 1) console samples for the send, and 8.5 + half/2 ticks for the return. ConsoleEngine subtracts that from the return ring's priming. The reported latency is unchanged, and the return stays aligned with the direct path to within a tick's rounding, as before. The narrowest margin is PS1 at 128–192 kHz: the unclamped priming is 1.5 ticks, and the priming floor `kMinRetPrime` drops from 4 to 1. RB1 measured no underflow at any rate.
+- R1's threshold-detected first reflection now reads +2128 instead of +2151 (expected 2159, window unchanged). The linear-phase FIRs pre-ring by about ±11 ticks, so the detector trips earlier. The phase-delay measurement (RB2) confirms the return itself has not moved.
+
+### Testing
+
+- Render harness ALL PASS. New gates:
+  - **RS0**: the compiled FIR hashes to the FNV-1a-64 of the taps extracted mechanically from the fetched page (99e0c060ca2de82f). Compile-time checks: sum 7FFEh, symmetric half-band, centre 4000h.
+  - **RS1** (the fold gate): a 14 kHz tone into the send goes through the real Hall and the return. Its 8.05 kHz fold product, measured against an in-band 8.05 kHz tone at the same level, reads SNES −105.7, NES −109.0 and Genesis −110.3 dB at both 44.1 and 48 kHz; Game Boy's 7 kHz image reads −114 dB. The bar is −96 dB, the SPU reverb RAM's 16-bit floor. Negative control: the 1.7.0 linear pair reads −5.4 to −10.7 dB and fails every case.
+  - **RS2**: the PS1 return at 44.1 kHz matches |H(f)| of the psx-spx taps at 1, 5, 8 and 10 kHz to 0.000 dB. Send + return gain at 1 kHz is within 0.0004 dB of unity on all four filtered consoles.
+  - **RB1**: 5 consoles × 10 host rates (32–192 kHz), 2 s at Reverb 100 % with mixed block sizes. No clamped priming and zero underflows.
+  - **RB2**: with the reverb tick as an identity, the wet − dry 1 kHz phase delay matches 1.7.0 within 0.66 ticks across 5 consoles × 4 rates.
+- Digests re-anchored: PS1 + reverb c8d9381f… → a0fba20b…; switch matrix 43f24e83… → f94732fd…. With the harness-only legacy linear send/return (`legacyLinearForTest`), the same renders reproduce c8d9381f and 43f24e83 bit for bit. Stacked with the older legacy scopes, they still reproduce v1.0.1, v1.6.1 and v1.6.2.
+- Not yet listened to.
+
 ## [1.7.0] - 2026-12-14
 
 **SNES and PS1 now use the real hardware data: each chip's own Gaussian ROM table, and the PS1 reverb runs the published Hall preset.** MINOR: no parameter, range, state or latency change. NES, Game Boy and Genesis are untouched. Wet level at Reverb 100 % is matched to 1.6.2.

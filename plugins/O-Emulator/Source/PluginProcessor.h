@@ -112,6 +112,7 @@ public:
     float getOutputLpHzForTest(int console) const noexcept { return engine.getOutputLpHzForTest(console); }
     long long getBlhStarvedForTest(int console) const noexcept { return engine.getBlhStarvedForTest(console); }
     int getGaussRomForTest(int console) const noexcept { return engine.getGaussRomForTest(console); }
+    const oemu::ConsoleEngine& getEngineForTest() const noexcept { return engine; }
 #endif
 
 private:

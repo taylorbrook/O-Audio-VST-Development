@@ -153,6 +153,13 @@ void SpuReverb::reset() noexcept
 void SpuReverb::processTick (float inL, float inR, float& outL, float& outR) noexcept
 {
 #if OUARICON_RENDER_HARNESS
+    if (identityForTest)
+    {
+        outL = inL;
+        outR = inR;
+        return;
+    }
+
     const Preset& P = legacyHallForTest ? kLegacyHall162 : kHall;
 #else
     constexpr const Preset& P = kHall;

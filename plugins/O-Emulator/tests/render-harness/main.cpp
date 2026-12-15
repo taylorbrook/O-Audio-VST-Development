@@ -330,6 +330,35 @@ namespace
     };
 
     //==========================================================================
+    // ── v1.8.0 re-anchor (band-limited reverb send / return — /improve) ──────
+    //
+    // The reverb send (Kaiser sinc) and return (psx-spx 39-tap half-band +
+    // sinc to host) replace the two-point linear pair: every reverb-engaged
+    // digest (PS1+reverb, switch matrix) MOVED. Proof the move is the
+    // resampling ALONE: with ReverbSend/ReverbReturn::legacyLinearForTest the
+    // same renders must reproduce the v1.7.0 anchors bit for bit (and, with
+    // the older legacy scopes, everything before that).
+
+    constexpr juce::uint64 kDigestAnchor170Ps1ReverbRetired180    = kDigestAnchor170Ps1Reverb;
+    constexpr juce::uint64 kDigestAnchor170SwitchMatrixRetired180 = kDigestAnchor170SwitchMatrix;
+
+    constexpr juce::uint64 kDigestAnchor180Ps1Reverb    = 0xa0fba20b85eaf8bdULL;   // recorded at the v1.8.0 commit
+    constexpr juce::uint64 kDigestAnchor180SwitchMatrix = 0xf94732fdb311c043ULL;   // recorded at the v1.8.0 commit
+
+    /** The v1.8.0 negative control: v1.7.0 linear send + return. Set before
+        the processor is made (prepare reads it for the delay accounting). */
+    struct LegacyReverbResampleScope
+    {
+        LegacyReverbResampleScope()  { set (true); }
+        ~LegacyReverbResampleScope() { set (false); }
+        static void set (bool on)
+        {
+            oemu::ReverbSend::legacyLinearForTest = on;
+            oemu::ReverbReturn::legacyLinearForTest = on;
+        }
+    };
+
+    //==========================================================================
     int failures = 0;
 
     void check (const char* name, bool ok, const juce::String& detail = {})
@@ -2408,6 +2437,7 @@ int main()
             std::vector<float> legacyFlat;
             {
                 LegacyDataScope legacy;
+                LegacyReverbResampleScope legacyRev;
                 auto lp = makeProc();
                 setParam (*lp, "console", 1.0f);
                 setParam (*lp, "reverb", 60.0f);
@@ -2419,16 +2449,35 @@ int main()
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
-        if (kDigestAnchor170Ps1Reverb != 0)
+        // v1.8.0: band-limited send / return moved it; the legacy linear pair
+        // alone must reproduce the retired v1.7.0 anchor (move = resampling only).
+        check ("D2 v1.7.0 anchor moved (v1.8.0 reverb resampling)",
+               digest != kDigestAnchor170Ps1ReverbRetired180);
         {
-            check ("D2 v1.7.0 anchor", digest == kDigestAnchor170Ps1Reverb,
+            std::vector<float> legacyFlat;
+            {
+                LegacyReverbResampleScope legacyRev;
+                auto lp = makeProc();
+                setParam (*lp, "console", 1.0f);
+                setParam (*lp, "reverb", 60.0f);
+                renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
+            }
+            const juce::uint64 legacyDigest = fnv1a64 (legacyFlat);
+            check ("D2 legacy linear send/return reproduce v1.7.0 anchor (move = resampling only)",
+                   legacyDigest == kDigestAnchor170Ps1ReverbRetired180,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor180Ps1Reverb != 0)
+        {
+            check ("D2 v1.8.0 anchor", digest == kDigestAnchor180Ps1Reverb,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor170Ps1Reverb));
+                       (unsigned long long) kDigestAnchor180Ps1Reverb));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor170Ps1Reverb unrecorded — RECORD "
-                         "%016llx at the v1.7.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor180Ps1Reverb unrecorded — RECORD "
+                         "%016llx at the v1.8.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2467,6 +2516,7 @@ int main()
         // the matrix runs SNES/PS1 + reverb) must reproduce the v1.6.1 anchor.
         {
             LegacyDataScope legacyData;
+            LegacyReverbResampleScope legacyRev;
             oemu::DpcmCodec::legacyTickForTest = true;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
@@ -2480,6 +2530,7 @@ int main()
         // v1.7.0: legacy fit + legacy Hall alone must reproduce v1.6.2.
         {
             LegacyDataScope legacyData;
+            LegacyReverbResampleScope legacyRev;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
 
@@ -2509,16 +2560,30 @@ int main()
                                         : "digest UNCHANGED from 2.4 — v1.0.1 age paths inert")
                     : juce::String ("SILENT, probe vacuous"));
 
-        if (kDigestAnchor170SwitchMatrix != 0)
+        // v1.8.0: band-limited reverb send / return moved it; the legacy
+        // linear pair alone must reproduce v1.7.0.
+        check ("D3 v1.7.0 anchor moved (v1.8.0 reverb resampling)",
+               digest != kDigestAnchor170SwitchMatrixRetired180);
         {
-            check ("D3 v1.7.0 anchor", digest == kDigestAnchor170SwitchMatrix,
+            LegacyReverbResampleScope legacyRev;
+            juce::AudioBuffer<float> legacyBuf;
+            const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
+
+            check ("D3 legacy linear send/return reproduce v1.7.0 anchor (move = resampling only)",
+                   legacyDigest == kDigestAnchor170SwitchMatrixRetired180,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor180SwitchMatrix != 0)
+        {
+            check ("D3 v1.8.0 anchor", digest == kDigestAnchor180SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor170SwitchMatrix));
+                       (unsigned long long) kDigestAnchor180SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor170SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.7.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor180SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.8.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2982,6 +3047,309 @@ int main()
                << juce::String (maxStep * 64.0f, 2) << "/64 (<= 2)";
 
         check ("SG2 NES silence after signal + click-free resume", ok, detail);
+    }
+
+    //==========================================================================
+    // RS / RB — v1.8.0 band-limited reverb send / return.
+    //
+    // RS0 the return's 39-tap FIR is the psx-spx "Reverb Buffer Resampling"
+    //     table: FNV-1a-64 of the int16 taps matches the hash of the list
+    //     extracted mechanically from the fetched page (99e0c060ca2de82f).
+    // RS1 THE FOLD GATE: a 14 kHz tone into the send (SNES 32 k, NES 33 k,
+    //     Genesis 26 k; host 48 k and 44.1 k) through the real Hall and the
+    //     return. Its fold-down product at 22 050 − 14 000 = 8 050 Hz must sit
+    //     ≥ 96 dB below an 8 050 Hz tone of the same level entered at the
+    //     reverb rate (identity send) through the same Hall and return —
+    //     below the SPU reverb RAM's own 16-bit floor. GB (16 k,
+    //     upsampled): its 7 kHz tone's image at 16 384 − 7 000 = 9 384 Hz, same
+    //     bar. NEGATIVE CONTROL: the v1.7.0 linear pair must fail it.
+    // RS2 the return carries the hardware's shape: PS1 (identity send) at
+    //     44.1 k host is the half-band alone, so its gain at 1/5/8/10 kHz must
+    //     equal |H(f)| of the psx-spx taps (±0.02 dB). Send passband: 1 kHz
+    //     through SNES/NES/Genesis/GB send + return within 0.02 dB of unity.
+    // RB1 budget: every console × host rate in {32 … 192 k} primes the
+    //     return ring without clamping (unclamped ≥ kMinRetPrime) and a 2 s
+    //     render with mixed block sizes at reverb 100 % never underflows it.
+    // RB2 alignment: with the reverb tick an identity, wet − dry is the send
+    //     + return chain alone; its 1 kHz phase delay must match the v1.7.0
+    //     linear chain's within one reverb tick (priming rounds to a tick).
+    {
+        // ── RS0 ───────────────────────────────────────────────────────────────
+        {
+            juce::uint64 h = 1469598103934665603ull;
+            for (auto c : oemu::SpuReverbFir::kCoeffs)
+            {
+                const auto u = (std::uint16_t) c;
+                for (auto b : { (unsigned) (u & 0xFF), (unsigned) (u >> 8) })
+                {
+                    h ^= b;
+                    h *= 1099511628211ull;
+                }
+            }
+            check ("RS0 return FIR == psx-spx 'Reverb Buffer Resampling' (39 taps)",
+                   h == 0x99e0c060ca2de82fULL,
+                   juce::String::formatted ("fnv1a64 %016llx", (unsigned long long) h));
+        }
+
+        // Windowed single-frequency level (Blackman-Harris), max over ±3 bins.
+        auto levelAt = [] (const std::vector<float>& x, int from, int len, double fs, double f)
+        {
+            double best = 0.0, wsum = 0.0;
+            std::vector<double> w ((size_t) len);
+            for (int n = 0; n < len; ++n)
+            {
+                const double a = juce::MathConstants<double>::twoPi * (double) n / (double) (len - 1);
+                w[(size_t) n] = 0.35875 - 0.48829 * std::cos (a) + 0.14128 * std::cos (2 * a)
+                              - 0.01168 * std::cos (3 * a);
+                wsum += w[(size_t) n];
+            }
+            for (int b = -3; b <= 3; ++b)
+            {
+                const double fb = f + (double) b * fs / (double) len;
+                double re = 0.0, im = 0.0;
+                for (int n = 0; n < len; ++n)
+                {
+                    const double ph = juce::MathConstants<double>::twoPi * fb * (double) n / fs;
+                    const double v = w[(size_t) n] * (double) x[(size_t) (from + n)];
+                    re += v * std::cos (ph);
+                    im -= v * std::sin (ph);
+                }
+                best = juce::jmax (best, 2.0 * std::sqrt (re * re + im * im) / wsum);
+            }
+            return best;
+        };
+
+        // Unit chain: console-rate tone -> send -> tick -> return -> host.
+        auto runChain = [] (double consoleRate, int half, double hostRate, double toneHz,
+                            bool legacy, bool identity, std::vector<float>& out, double seconds)
+        {
+            oemu::ReverbSend::legacyLinearForTest = legacy;
+            oemu::ReverbReturn::legacyLinearForTest = legacy;
+
+            oemu::ReverbSend send;
+            send.prepare (consoleRate, half);
+            oemu::ReverbReturn ret;
+            ret.prepare (hostRate, 64);
+            auto rev = std::make_unique<oemu::SpuReverb>();
+            rev->reset();
+
+            const int total = (int) (hostRate * seconds);
+            out.assign ((size_t) total, 0.0f);
+
+            double acc = 0.0;
+            long long cn = 0;
+            for (int h0 = 0; h0 < total; h0 += 32)
+            {
+                acc += 32.0 * consoleRate / hostRate;
+                while (acc >= 1.0)
+                {
+                    acc -= 1.0;
+                    const float x = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi
+                                                             * toneHz * (double) cn / consoleRate);
+                    ++cn;
+                    send.push (x, x, [&] (float sl, float sr)
+                    {
+                        float rl = sl, rr = sr;
+                        if (! identity)
+                            rev->processTick (sl, sr, rl, rr);
+                        ret.push (rl, rr);
+                    });
+                }
+                for (int i = 0; i < 32 && h0 + i < total; ++i)
+                {
+                    float l, r;
+                    ret.pull (l, r);
+                    out[(size_t) (h0 + i)] = l;
+                }
+            }
+
+            oemu::ReverbSend::legacyLinearForTest = false;
+            oemu::ReverbReturn::legacyLinearForTest = false;
+        };
+
+        // ── RS1 ───────────────────────────────────────────────────────────────
+        {
+            struct FoldCase { const char* name; int console; double tone, product; };
+            const FoldCase cases[] = { { "SNES", 0, 14000.0, 22050.0 - 14000.0 },
+                                       { "NES",  2, 14000.0, 22050.0 - 14000.0 },
+                                       { "Genesis", 4, 14000.0, 22050.0 - 14000.0 },
+                                       { "GB",   3, 7000.0,  16384.0 - 7000.0 } };
+            constexpr int kLen = 65536;
+
+            auto rejectionDb = [&] (const FoldCase& fc, double hostRate, bool legacy)
+            {
+                const auto& sp = oemu::ConsoleEngine::getConsoleSpecForTest (fc.console);
+                std::vector<float> fold, ref;
+                runChain (sp.rate, sp.reverbSendHalf, hostRate, fc.tone,    legacy, false, fold, 3.0);
+                // Reference: an in-band tone at the product frequency, entered at
+                // the reverb rate (PS1's identity send), through the same Hall
+                // and return — what that frequency "should" read in the return.
+                runChain (oemu::SpuReverb::kRate, 0, hostRate, fc.product, legacy, false, ref, 3.0);
+                const int from = (int) fold.size() - kLen;
+                const double a = levelAt (fold, from, kLen, hostRate, fc.product);
+                const double b = levelAt (ref,  from, kLen, hostRate, fc.product);
+                return 20.0 * std::log10 (juce::jmax (a, 1.0e-30) / juce::jmax (b, 1.0e-30));
+            };
+
+            bool ok = true, controlFails = true;
+            juce::String detail;
+            for (double hostRate : { 48000.0, 44100.0 })
+            {
+                for (const auto& fc : cases)
+                {
+                    const double nu = rejectionDb (fc, hostRate, false);
+                    const double old = rejectionDb (fc, hostRate, true);
+                    ok = ok && nu <= -96.0;
+                    controlFails = controlFails && old > -96.0;
+                    detail << fc.name << "@" << juce::String (hostRate / 1000.0, 1) << "k "
+                           << juce::String (nu, 1) << " dB (old " << juce::String (old, 1) << "); ";
+                }
+            }
+            check ("RS1 14 kHz into the send: fold product <= -96 dB in the return (GB: 7 kHz image)",
+                   ok, detail);
+            check ("RS1 negative control (v1.7.0 linear pair fails every case)", controlFails);
+        }
+
+        // ── RS2 ───────────────────────────────────────────────────────────────
+        {
+            constexpr int kLen = 32768;
+            bool ok = true;
+            juce::String detail;
+
+            for (double f : { 1000.0, 5000.0, 8000.0, 10000.0 })
+            {
+                std::vector<float> y;
+                runChain (22050.0, 0, 44100.0, f, false, true, y, 1.5);
+                const double g = levelAt (y, (int) y.size() - kLen, kLen, 44100.0, f) / 0.5;
+
+                double re = 0.0, im = 0.0;
+                for (int i = 0; i < oemu::SpuReverbFir::kTaps; ++i)
+                {
+                    const double ph = juce::MathConstants<double>::twoPi * f * (double) i / 44100.0;
+                    re += oemu::SpuReverbFir::kCoeffs[i] * std::cos (ph);
+                    im -= oemu::SpuReverbFir::kCoeffs[i] * std::sin (ph);
+                }
+                const double hw = std::sqrt (re * re + im * im) / 32768.0;
+                const double err = 20.0 * std::log10 (g / hw);
+                ok = ok && std::abs (err) <= 0.02;
+                detail << juce::String (f / 1000.0, 0) << "k " << juce::String (20.0 * std::log10 (g), 3)
+                       << " dB (psx-spx " << juce::String (20.0 * std::log10 (hw), 3) << "); ";
+            }
+            check ("RS2 PS1 return = psx-spx half-band response (+-0.02 dB)", ok, detail);
+
+            bool flat = true;
+            juce::String fd;
+            for (int c : { 0, 2, 3, 4 })
+            {
+                const auto& sp = oemu::ConsoleEngine::getConsoleSpecForTest (c);
+                std::vector<float> y;
+                runChain (sp.rate, sp.reverbSendHalf, 48000.0, 1000.0, false, true, y, 1.5);
+                const double gDb = 20.0 * std::log10 (levelAt (y, (int) y.size() - kLen, kLen, 48000.0, 1000.0) / 0.5);
+                flat = flat && std::abs (gDb) <= 0.02;
+                fd << "console " << c << " " << juce::String (gDb, 4) << " dB; ";
+            }
+            check ("RS2 send + return unity at 1 kHz (+-0.02 dB)", flat, fd);
+        }
+
+        // ── RB1 ───────────────────────────────────────────────────────────────
+        {
+            bool ok = true;
+            juce::String detail;
+            const double rates[] = { 32000.0, 44100.0, 48000.0, 50000.0, 64000.0, 88200.0, 96000.0,
+                                     128000.0, 176400.0, 192000.0 };
+
+            for (double fs : rates)
+            {
+                double worstPrime = 1.0e9;
+                int worstFill = 1 << 30;
+                long long under = 0;
+
+                for (int c = 0; c < 5; ++c)
+                {
+                    auto p = makeProcAtRate (fs);
+                    setParam (*p, "console", (float) c);
+                    setParam (*p, "reverb", 100.0f);
+
+                    juce::AudioBuffer<float> buf;
+                    renderInto (*p, buf, (int) (2.0 * fs), { 512, 1, 37, 256, 13, 512, 3 }, noiseAt);
+
+                    const auto& e = p->getEngineForTest();
+                    worstPrime = juce::jmin (worstPrime, e.getRetPrimeUnclampedForTest (c));
+                    worstFill  = juce::jmin (worstFill,  e.getRetMinFillForTest (c));
+                    under += e.getRetUnderflowsForTest (c);
+                }
+
+                ok = ok && worstPrime >= 1.0 && under == 0;
+                detail << juce::String (fs / 1000.0, 1) << "k prime " << juce::String (worstPrime, 2)
+                       << " minFill " << worstFill << " under " << (int) under << "; ";
+            }
+            check ("RB1 return priming fits the latency budget, no underflow (5 consoles x 10 rates)",
+                   ok, detail);
+        }
+
+        // ── RB2 ───────────────────────────────────────────────────────────────
+        {
+            static double sToneFs = 48000.0;
+            InputFn tone1k = [] (int, int n)
+            {
+                return 0.05f * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0
+                                                 * (double) n / sToneFs);
+            };
+
+            auto phaseOfReturn = [&] (double fs, int console, bool legacy)
+            {
+                sToneFs = fs;
+                oemu::SpuReverb::identityForTest = true;
+                oemu::ReverbSend::legacyLinearForTest = legacy;
+                oemu::ReverbReturn::legacyLinearForTest = legacy;
+
+                juce::AudioBuffer<float> dry, wet;
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    auto p = makeProcAtRate (fs);
+                    setParam (*p, "console", (float) console);
+                    setParam (*p, "age", 0.0f);
+                    setParam (*p, "reverb", pass == 0 ? 0.0f : 100.0f);
+                    renderInto (*p, pass == 0 ? dry : wet, (int) fs, { 512 }, tone1k);
+                }
+
+                oemu::SpuReverb::identityForTest = false;
+                oemu::ReverbSend::legacyLinearForTest = false;
+                oemu::ReverbReturn::legacyLinearForTest = false;
+
+                const int len = (int) (fs / 2.0);
+                const int from = (int) fs - len;
+                double re = 0.0, im = 0.0;
+                for (int n = from; n < from + len; ++n)
+                {
+                    const double d = (double) wet.getSample (0, n) - (double) dry.getSample (0, n);
+                    const double ph = juce::MathConstants<double>::twoPi * 1000.0 * (double) n / fs;
+                    re += d * std::cos (ph);
+                    im -= d * std::sin (ph);
+                }
+                return std::atan2 (im, re);
+            };
+
+            bool ok = true;
+            juce::String detail;
+            double worst = 0.0;
+            for (double fs : { 44100.0, 48000.0, 96000.0, 192000.0 })
+            {
+                for (int c = 0; c < 5; ++c)
+                {
+                    double d = phaseOfReturn (fs, c, true) - phaseOfReturn (fs, c, false);
+                    while (d >  juce::MathConstants<double>::pi) d -= juce::MathConstants<double>::twoPi;
+                    while (d < -juce::MathConstants<double>::pi) d += juce::MathConstants<double>::twoPi;
+                    const double ticks = d / (juce::MathConstants<double>::twoPi * 1000.0) * oemu::SpuReverb::kRate;
+                    ok = ok && std::abs (ticks) <= 1.0;
+                    worst = std::abs (ticks) > std::abs (worst) ? ticks : worst;
+                    detail << juce::String (ticks, 2) << " ";
+                }
+                detail << "| ";
+            }
+            check ("RB2 return aligned as v1.7.0 (|new - old| <= 1 tick, 5 consoles x 4 rates)",
+                   ok, juce::String ("worst ") + juce::String (worst, 3) + " ticks: " + detail);
+        }
     }
 
     std::printf ("%s (%d failure%s)\n", failures == 0 ? "ALL PASS" : "FAILED",
