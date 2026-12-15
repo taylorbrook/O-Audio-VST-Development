@@ -22,11 +22,17 @@
 
     O-Emulator — GenesisDac (Stage 2, Task 12)
 
-    YM2612 DAC channel: 8-bit mid-tread quantization + the LADDER EFFECT per
-    the Nuked-OPN2-validated model (ARCHITECTURE "Ladder Effect"): after
-    quantization, `q >= 0 ? q + 1 : q` — the voltage gap between −1 and 0 is
-    twice the linear step. The distortion is level-dependent: inaudible loud,
-    gritty on quiet material and fades.
+    YM2612 DAC channel: 8-bit mid-tread quantization + the LADDER EFFECT.
+    v1.9.0: the model is jsgroth "Emulating the YM2612: Part 5 - Analog
+    Output" (2025-04-08), the non-cycle-accurate equivalent of Nuked-OPN2's
+    two components aggregated over each channel's 4 DAC slots: "add +4 to
+    non-negative samples and -3 to negative samples", in 9-BIT units. The
+    DAC channel's 8-bit code d sits at 9-bit value 2d (Part 1:
+    (s - 128) << 6 in 14-bit), so the -1 -> 0 code gap is 2 + 7 = 9 9-bit
+    units — 4.5 linear code steps (v1.0.0-1.8.0 used +1 at 8-bit scale, a
+    2-step gap: the slot-sum component was missing). Level-dependent:
+    inaudible loud, gritty on quiet material and fades. Absent on YM3438
+    consoles — this models a Model 1 (YM2612) board.
 
     Crush lowers the effective DAC update rate (26.3 kHz -> ~8 kHz) via a
     fractional sample-hold accumulator inside the fixed 26320 Hz domain,
@@ -78,18 +84,29 @@ public:
             acc -= 1.0;
 
             int q = juce::jlimit (-128, 127, (int) std::lrint (x * 127.5f));
-            q = q >= 0 ? q + 1 : q;   // ladder: −1→0 gap doubled
 
-            // v1.6.1: referenced to the zero code (which the ladder lifts to
-            // +1), so 0 in is EXACTLY 0 out — the old +1/127.5 DC step was a
-            // −42 dBFS thump through the DC blocker at every start/reset. A
-            // constant shift: the doubled −1→0 gap is kept, and the output
-            // stage clips the rails as before.
-            held = (float) (q - 1) / 127.5f;
+            if (legacyLadderForTest)
+            {
+                // v1.0.0-1.8.0 (+1 at 8-bit scale) — negative control only.
+                q = q >= 0 ? q + 1 : q;
+                held = (float) (q - 1) / 127.5f;
+            }
+            else
+            {
+                // 9-bit: 2q, then +4 / -3 (Part 5). Referenced to the zero
+                // code (v1.6.1: 0 in is EXACTLY 0 out, no start/reset thump)
+                // by subtracting its +4: q >= 0 -> 2q, q < 0 -> 2q - 7. Full
+                // scale 254 / -263 of 255; the output stage clips the rails.
+                const int v = q >= 0 ? 2 * q : 2 * q - 7;
+                held = (float) v / 255.0f;
+            }
         }
 
         return held;   // zero-order hold between updates (the rate-crush grit)
     }
+
+    /** Negative control: the v1.8.0 ladder (+1 at 8-bit scale). */
+    static inline bool legacyLadderForTest = false;
 
 private:
     double domainRate = 26320.0;

@@ -41,7 +41,7 @@ Every feature above has a Core Components and Implementation Risks entry below.
   | PS1 | 22050 Hz effective source-domain (SPU output 44.1 kHz; era-typical sample rates 11–22 kHz — use 22050 as the "console domain") | SPU-ADPCM 4-bit (28-sample / 16-byte blocks, filters 0–4) | 4-tap Gaussian (SPU table, near-identical to SNES) | Mild LP + hard clip at int16 rails |
   | NES | 33144 Hz (DPCM timer rate $0 max ≈ 33.1 kHz; Crush lowers effective rate down the 16-entry timer table toward ~4.2 kHz) | DPCM 1-bit delta (7-bit counter, ±2 steps) | Zero-order hold (no interpolation on 2A03) | RC LP ~14 kHz + DC-shifted 7-bit DAC |
   | Game Boy | 16384 Hz (wave channel practical playback region) | 4-bit linear quantization (wave-channel style, per-step DAC) | Zero-order hold | Strong LP (small DAC + output net ~8 kHz) + crunchy clip |
-  | Genesis | 26320 Hz (YM2612 native output rate ≈ 53.267/2 kHz internally; DAC sample playback Z80-driven — use 26320 Hz domain, Crush lowers effective DAC update rate) | 8-bit linear quantization | Zero-order hold | Ladder-effect nonlinearity + LP ~12 kHz |
+  | Genesis | 26320 Hz (YM2612 native output rate ≈ 53.267/2 kHz internally; DAC sample playback Z80-driven — use 26320 Hz domain, Crush lowers effective DAC update rate) | 8-bit linear quantization | Zero-order hold | Ladder-effect nonlinearity + LP 3390 Hz first-order (Model 1 VA2; v1.9.0, was ~12 kHz) |
 - All five engines are pre-allocated in `prepareToPlay`; console switch never allocates (PERF-01).
 
 ### BRR Codec (SNES)
@@ -288,7 +288,9 @@ All five parameters are smoothed (`SmoothedValue`, ~20 ms) except `console` (dis
 
 ### Ladder Effect (Genesis)
 
-**Algorithm (Nuked-OPN2 validated model):** after 8-bit quantization in signed integer domain: `q >= 0 ? q + 1 : q` — doubles the −1→0 gap. Distortion is level-dependent: inaudible on loud material, gritty on quiet material and fades.
+**Algorithm (v1.9.0, jsgroth "Emulating the YM2612: Part 5 - Analog Output"):** the slot-aggregated form of Nuked-OPN2's two components, in 9-bit units. The 8-bit DAC code d sits at 9-bit 2d; add +4 to non-negative and −3 to negative values. The −1→0 code gap is 9 units = 4.5 linear code steps. Zero-referenced in code (0 in → exactly 0 out): `q >= 0 ? 2q : 2q − 7`, over 255. Distortion is level-dependent: inaudible on loud material, gritty on quiet material and fades. Absent on YM3438 consoles.
+
+*v1.0.0–1.8.0 used `q >= 0 ? q + 1 : q` at 8-bit scale (a 2-step gap): it was missing the slot-sum component.*
 
 ### Fixed-Chunk Processing / Block-Size Invariance
 

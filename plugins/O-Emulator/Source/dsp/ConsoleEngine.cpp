@@ -78,7 +78,8 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
                                        float crushPct)
 {
     consoleIndex = consoleIdx;
-    baseLpHz = spec.outputLpHz;
+    baseLpHz = (consoleIdx == 4 && legacyGenesisLpForTest) ? kGenesisLpHzLegacy
+                                                            : spec.outputLpHz;
 
     const double hostPerConsole = hostRate / spec.rate;
     const double hostPerReverb  = hostRate / SpuReverb::kRate;
@@ -132,7 +133,9 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
 
     const juce::dsp::ProcessSpec ps { hostRate,
                                       (juce::uint32) FixedChunkFeeder::kChunk, 2u };
-    outputStage.prepare (ps, spec.outputLpHz, spec.clip);
+    // Genesis v1.9.0: magnitude-matched one-pole (rate-invariant low RC corner).
+    outputStage.prepare (ps, baseLpHz, spec.clip,
+                         consoleIdx == 4 && ! legacyGenesisLpForTest);
 
     // ── Reverb send/return alignment (L119) ──────────────────────────────────
     // v1.8.0: the band-limited send / return keep the v1.7.0 emit and pop

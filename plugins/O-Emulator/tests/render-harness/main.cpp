@@ -151,6 +151,9 @@
 #include "PluginProcessor.h"
 #include "dsp/GaussianInterpolator.h"
 #include "dsp/SpuReverb.h"
+#include "dsp/GenesisDac.h"
+#include "dsp/OutputStage.h"
+#include "dsp/ConsoleEngine.h"
 
 #include <algorithm>
 #include <array>
@@ -355,6 +358,31 @@ namespace
         {
             oemu::ReverbSend::legacyLinearForTest = on;
             oemu::ReverbReturn::legacyLinearForTest = on;
+        }
+    };
+
+    //==========================================================================
+    // ── v1.9.0 re-anchor (Genesis Model 1 corner + Part 5 ladder — /improve) ─
+    //
+    // Genesis output LP 12 kHz -> 3390 Hz first-order and the ladder from +1
+    // at 8-bit scale to +4 / -3 at 9-bit (jsgroth "Emulating the YM2612:
+    // Part 5"): the switch matrix (it runs through Genesis) MOVED. Proof the
+    // move is these two ALONE: with LegacyGenesisScope the same render must
+    // reproduce the v1.8.0 anchor bit for bit. SNES / PS1 anchors untouched.
+
+    constexpr juce::uint64 kDigestAnchor180SwitchMatrixRetired190 = kDigestAnchor180SwitchMatrix;
+    constexpr juce::uint64 kDigestAnchor190SwitchMatrix = 0xf2de73855b0b9765ULL;   // recorded at the v1.9.0 commit
+
+    /** The v1.9.0 negative control: v1.8.0 Genesis corner + ladder. Set
+        before the processor is made (prepare reads the corner flag). */
+    struct LegacyGenesisScope
+    {
+        LegacyGenesisScope()  { set (true); }
+        ~LegacyGenesisScope() { set (false); }
+        static void set (bool on)
+        {
+            oemu::ConsoleEngine::legacyGenesisLpForTest = on;
+            oemu::GenesisDac::legacyLadderForTest = on;
         }
     };
 
@@ -1655,8 +1683,9 @@ int main()
 
             // ARCHITECTURE Pipeline Manager table (the binding contract this
             // checks, same role as P0 for parameter-spec.md).
+            // Genesis v1.9.0: 3390 Hz (jsgroth Part 5 Model 1 VA2).
             const float expectedLpHz[5] = { 10000.0f, 12000.0f, 14000.0f,
-                                            8000.0f, 12000.0f };
+                                            8000.0f, 3390.0f };
 
             for (int c = 0; c < 5; ++c)
             {
@@ -2345,6 +2374,109 @@ int main()
     }
 
     //==========================================================================
+    // GL1 — v1.9.0 Genesis ladder vs its published source (jsgroth "Emulating
+    // the YM2612: Part 5 - Analog Output"): in 9-bit units the DAC code d is
+    // 2d (Part 1: (s - 128) << 6 in 14-bit) and the slot-aggregated ladder
+    // adds "+4 to non-negative samples and -3 to negative samples". The DAC
+    // is driven with each code's exact centre as DC (update rate = domain,
+    // so every sample updates) and the held output, x255 and with the
+    // zero code's +4 added back, must equal 2d + (d >= 0 ? 4 : -3) for EVERY
+    // code -128..127. Derived claim the article states outright: the -1 -> 0
+    // gap is 9 units = 4.5 linear code steps. NEGATIVE CONTROL: the v1.8.0
+    // ladder (+1 at 8-bit) must fail the same table (its gap is 2 steps).
+    {
+        auto runTable = [] (bool legacy, int& firstBad, double& gapSteps)
+        {
+            oemu::GenesisDac::legacyLadderForTest = legacy;
+            oemu::GenesisDac dac;
+            dac.prepare (26320.0);
+
+            firstBad = 999;
+            double outAt[256] {};
+            for (int d = -128; d <= 127; ++d)
+            {
+                const float x = (float) d / 127.5f;
+                const float y = dac.processSample (x);
+                outAt[d + 128] = (double) y;
+
+                const double units = (double) y * 255.0 + 4.0;
+                const double expected = 2.0 * d + (d >= 0 ? 4.0 : -3.0);
+                if (std::abs (units - expected) > 1.0e-3 && firstBad == 999)
+                    firstBad = d;
+            }
+            oemu::GenesisDac::legacyLadderForTest = false;
+
+            const double linStep = outAt[128 + 2] - outAt[128 + 1];   // 0 -> +1 .. +1 -> +2
+            gapSteps = (outAt[128] - outAt[127]) / linStep;           // -1 -> 0
+        };
+
+        int badNew = 0, badOld = 0;
+        double gapNew = 0.0, gapOld = 0.0;
+        runTable (false, badNew, gapNew);
+        runTable (true,  badOld, gapOld);
+
+        check ("GL1 Genesis ladder = Part 5 (+4 / -3 at 9-bit, all 256 codes)",
+               badNew == 999,
+               badNew == 999 ? juce::String ("all codes match")
+                             : "first mismatch at code " + juce::String (badNew));
+        check ("GL1 -1 -> 0 gap = 4.5 linear steps (Part 5: 9 9-bit units)",
+               std::abs (gapNew - 4.5) < 1.0e-3, juce::String (gapNew, 4));
+        check ("GL1 negative control (v1.8.0 ladder fails the table)",
+               badOld != 999 && std::abs (gapOld - 4.5) > 1.0,
+               "legacy gap " + juce::String (gapOld, 4) + " steps, first mismatch code "
+                   + juce::String (badOld));
+
+        // 0 in is exactly 0 out (v1.6.1 contract survives the new ladder).
+        oemu::GenesisDac dac0;
+        dac0.prepare (26320.0);
+        check ("GL1 zero code -> exact 0", dac0.processSample (0.0f) == 0.0f);
+    }
+
+    //==========================================================================
+    // GL2 — v1.9.0 Genesis output corner = a first-order analog RC at 3390 Hz
+    // (jsgroth Part 5, Model 1 VA2) at EVERY host rate. Sine gain through the
+    // Genesis OutputStage (hard clip, -20 dBFS: linear) at 250 Hz .. 16 kHz,
+    // 44.1 / 48 / 96 k, vs 1 / sqrt(1 + (f / fc)^2); budget 1 dB.
+    // NEGATIVE CONTROL: the same corner through the TPT (bilinear, zero at
+    // Nyquist) misses by > 3 dB at 16 kHz / 44.1 k — the warp this gate sees.
+    {
+        auto gainDb = [] (double fs, double f, bool matched)
+        {
+            oemu::OutputStage st;
+            st.prepare ({ fs, 512u, 2u }, 3390.0f, oemu::OutputStage::ClipMode::hard, matched);
+            const int settle = (int) fs / 10, n = (int) fs / 2;
+            double acc = 0.0;
+            for (int i = 0; i < settle + n; ++i)
+            {
+                const float x = 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * f * i / fs);
+                const float y = st.processColor (0, x);
+                if (i >= settle) acc += (double) y * y;
+            }
+            return 10.0 * std::log10 (acc / n / (0.01 * 0.5));
+        };
+
+        const double rates[3] = { 44100.0, 48000.0, 96000.0 };
+        const double freqs[6] = { 250.0, 1000.0, 3390.0, 6000.0, 10000.0, 16000.0 };
+        double worst = 0.0;
+        juce::String at;
+        for (double fs : rates)
+            for (double f : freqs)
+            {
+                const double analog = -10.0 * std::log10 (1.0 + (f / 3390.0) * (f / 3390.0));
+                const double err = std::abs (gainDb (fs, f, true) - analog);
+                if (err > worst) { worst = err; at = juce::String (f, 0) + " Hz @ " + juce::String (fs / 1000.0, 1) + "k"; }
+            }
+
+        check ("GL2 Genesis corner tracks the 3390 Hz analog RC (3 rates, <= 1 dB)",
+               worst <= 1.0, juce::String (worst, 2) + " dB worst at " + at);
+
+        const double ctrl = std::abs (gainDb (44100.0, 16000.0, false)
+                                      + 10.0 * std::log10 (1.0 + (16000.0 / 3390.0) * (16000.0 / 3390.0)));
+        check ("GL2 negative control (TPT misses by > 3 dB at 16 kHz / 44.1 k)",
+               ctrl > 3.0, juce::String (ctrl, 2) + " dB");
+    }
+
+    //==========================================================================
     // D — digest anchors (plan decision #1). Canonical render: baseline
     // (SNES, crush 50, mix 100), flat {512}. Excitation is FULL-SCALE noiseAt
     // — the SAME signal the Stage-1 anchor was recorded with, so the
@@ -2517,6 +2649,7 @@ int main()
         {
             LegacyDataScope legacyData;
             LegacyReverbResampleScope legacyRev;
+            LegacyGenesisScope legacyGen;
             oemu::DpcmCodec::legacyTickForTest = true;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
@@ -2531,6 +2664,7 @@ int main()
         {
             LegacyDataScope legacyData;
             LegacyReverbResampleScope legacyRev;
+            LegacyGenesisScope legacyGen;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
 
@@ -2566,6 +2700,7 @@ int main()
                digest != kDigestAnchor170SwitchMatrixRetired180);
         {
             LegacyReverbResampleScope legacyRev;
+            LegacyGenesisScope legacyGen;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
 
@@ -2574,16 +2709,30 @@ int main()
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
-        if (kDigestAnchor180SwitchMatrix != 0)
+        // v1.9.0: Genesis corner + ladder moved it; the legacy pair alone
+        // must reproduce v1.8.0.
+        check ("D3 v1.8.0 anchor moved (v1.9.0 Genesis corner + ladder)",
+               digest != kDigestAnchor180SwitchMatrixRetired190);
         {
-            check ("D3 v1.8.0 anchor", digest == kDigestAnchor180SwitchMatrix,
+            LegacyGenesisScope legacyGen;
+            juce::AudioBuffer<float> legacyBuf;
+            const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
+
+            check ("D3 legacy Genesis corner + ladder reproduce v1.8.0 anchor (move = Genesis only)",
+                   legacyDigest == kDigestAnchor180SwitchMatrixRetired190,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor190SwitchMatrix != 0)
+        {
+            check ("D3 v1.9.0 anchor", digest == kDigestAnchor190SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor180SwitchMatrix));
+                       (unsigned long long) kDigestAnchor190SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor180SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.8.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor190SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.9.0 commit\n",
                          (unsigned long long) digest);
         }
     }

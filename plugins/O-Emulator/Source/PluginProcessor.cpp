@@ -103,6 +103,12 @@ OEmulatorAudioProcessor::OEmulatorAudioProcessor()
     // case-insensitively, so the browser order is alphabetical regardless of
     // declaration order here. Renaming a shipped factory preset strands its
     // old .json permanently — adding is safe, renaming is not.
+    //
+    // v1.9.0: Genesis presets re-voiced for the Model 1 3390 Hz corner — Age
+    // dulls the corner by 2^(-2 age), and the old values were authored on a
+    // 12 kHz base, so wear stacked on an already dark board. Ages lowered
+    // (Signature 10 -> 5, Arcade Floor 50 -> 30, Parallel Grit 35 -> 15);
+    // crush / reverb / mix kept.
     std::vector<OuariconPresetManager::FactoryPresetDef> factoryPresets {
         { "Crush Extreme",
           { { "console", 2.0f }, { "crush", 100.0f }, { "age", 30.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
@@ -111,9 +117,9 @@ OEmulatorAudioProcessor::OEmulatorAudioProcessor()
         { "GB Signature",
           { { "console", 3.0f }, { "crush", 40.0f }, { "age", 12.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
         { "Genesis Arcade Floor",
-          { { "console", 4.0f }, { "crush", 70.0f }, { "age", 50.0f }, { "reverb", 25.0f }, { "mix", 100.0f } } },
+          { { "console", 4.0f }, { "crush", 70.0f }, { "age", 30.0f }, { "reverb", 25.0f }, { "mix", 100.0f } } },
         { "Genesis Signature",
-          { { "console", 4.0f }, { "crush", 45.0f }, { "age", 10.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
+          { { "console", 4.0f }, { "crush", 45.0f }, { "age",  5.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
         { "Lo-Fi Drums",
           { { "console", 0.0f }, { "crush", 55.0f }, { "age", 25.0f }, { "reverb", 8.0f }, { "mix", 100.0f } } },
         { "NES Basement",
@@ -121,7 +127,7 @@ OEmulatorAudioProcessor::OEmulatorAudioProcessor()
         { "NES Signature",
           { { "console", 2.0f }, { "crush", 45.0f }, { "age", 15.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
         { "Parallel Grit",
-          { { "console", 4.0f }, { "crush", 85.0f }, { "age", 35.0f }, { "reverb", 0.0f }, { "mix", 45.0f } } },
+          { { "console", 4.0f }, { "crush", 85.0f }, { "age", 15.0f }, { "reverb", 0.0f }, { "mix", 45.0f } } },
         { "PS1 Demo Disc",
           { { "console", 1.0f }, { "crush", 70.0f }, { "age", 45.0f }, { "reverb", 55.0f }, { "mix", 100.0f } } },
         { "PS1 Signature",

@@ -2,6 +2,31 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.9.0] - 2026-12-15
+
+**Genesis now follows the Model 1 board: a 3390 Hz first-order output filter and the full YM2612 ladder effect, both checked against jsgroth's "Emulating the YM2612: Part 5 - Analog Output".** MINOR: no parameter, range, state or latency change. Only the Genesis path changes, so SNES, PS1, NES and Game Boy renders are bit-identical to 1.8.0.
+
+### Fixed
+
+- **Genesis output filter: 12 kHz → 3390 Hz.** The article: "A first-order 3.39 KHz or 2.84 KHz low-pass filter is most accurate to the consoles that are considered to have the best audio quality" (Model 1 VA0–VA6). Its examples use a "3390 Hz first-order Butterworth IIR filter", and jsgroth's emulator jgenesis defaults to 3390 Hz (`MODEL_1_VA2_LPF_CUTOFF`). The 12 kHz corner had no source. Age still dulls the corner by up to 4× (about 850 Hz at Age 100).
+- **Genesis ladder effect: the slot-sum part was missing.** The old model added +1 to non-negative 8-bit codes, a −1→0 gap of 2 code steps. The article gives Nuked-OPN2's model in two parts: the doubled −1/0 voltage gap, and the three "silence" slots in each channel's 4-slot DAC group, which output −1 or +1 by the sample's sign. Summed over the group, it says to "add +4 to non-negative samples and -3 to negative samples", in 9-bit units. The DAC channel's 8-bit code d sits at 9-bit 2d (Part 1: `(s - 128) << 6` in 14-bit), so the −1→0 gap is now 9 units, or 4.5 code steps. Quiet material is grittier and louder (+2 to +4 dB on a −40 dBFS saw); loud material is within ±0.4 dB. 0 in is still exactly 0 out (zero-referenced as in 1.6.1); negative full scale reaches −263/255 and the hard clip holds the rail.
+- **The question this release started from:** was the +1 offset twice too large, because the chip's output is 9-bit, not 8-bit? Taking only the first of the two parts, yes. The article's complete model makes the gap larger, not smaller, so that model is used.
+
+### Changed
+
+- **Genesis output LP is a magnitude-matched one-pole.** At 3390 Hz the bilinear TPT's zero at Nyquist warps the top octave by host rate: at 44.1 kHz it read 5.3 dB below the analog RC at 16 kHz, which failed ZR2. The pole is now exp(−2π·fc/fs), with the zero placed so the DC gain is 1 and the Nyquist gain equals the analog RC's. It stays within 0.95 dB of the analog response from 250 Hz to 16 kHz at 44.1, 48 and 96 kHz. Other consoles keep the TPT.
+- **Genesis presets re-voiced.** Age values were authored on a 12 kHz base, and on 3390 Hz the wear stacked on an already dark board. Genesis Signature Age 10 → 5, Genesis Arcade Floor 50 → 30, Parallel Grit 35 → 15. Crush, Reverb and Mix are unchanged. Factory files are rewritten on the version change.
+
+### Testing
+
+- Render harness ALL PASS. New gates:
+  - **GL1**: all 256 DAC codes, read back in 9-bit units, equal 2d + (+4 / −3). The −1→0 gap is 4.5000 steps, and 0 in gives exactly 0 out. Negative control: the 1.8.0 ladder fails the table, with a gap of 2.0000 steps.
+  - **GL2**: the Genesis output stage tracks a 3390 Hz analog RC within 0.95 dB at 6 frequencies × 3 host rates. Negative control: the same corner through the TPT misses by 5.31 dB at 16 kHz / 44.1 kHz.
+- M2 contract table: Genesis corner 12000 → 3390.
+- ZR2 (end-to-end rate invariance): Genesis 1.04 dB worst against a 2.5 dB budget. With the TPT at 3390 Hz it failed at 4.02 dB.
+- Digest re-anchored: switch matrix f94732fd… → f2de7385…. With the harness-only `LegacyGenesisScope` (12 kHz TPT + old ladder), the same render reproduces f94732fd bit for bit. Stacked with the older legacy scopes, it still reproduces v1.6.1, v1.6.2 and v1.7.0. SNES canonical and PS1+reverb anchors are unchanged.
+- Not yet listened to.
+
 ## [1.8.0] - 2026-12-14
 
 **High frequencies no longer fold down into the reverb. The send is band-limited, and the return now uses the SPU's own 39-tap upsampling FIR.** MINOR: no parameter, range, state or latency change. Only the reverb path changes, so renders with Reverb at 0 are bit-identical to 1.7.0.

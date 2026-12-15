@@ -56,10 +56,21 @@ public:
         crunchy = sharp-knee cubic with flat tops (Game Boy). */
     enum class ClipMode { soft, hard, crunchy };
 
-    void prepare (const juce::dsp::ProcessSpec& spec, float lpCutoffHz, ClipMode mode)
+    /** matchedLp (v1.9.0, Genesis): the DAC LP runs as a magnitude-matched
+        one-pole instead of the TPT. A low analog RC corner through the
+        bilinear TPT inherits its zero AT Nyquist — at 3390 Hz the 44.1 k
+        render sat ~5 dB below the 96 k one at 16 kHz (ZR2). Matched: pole
+        exp(-2 pi fc / fs), zero chosen so DC = 1 and the Nyquist gain equals
+        the analog RC's 1 / sqrt(1 + (fs / 2fc)^2) — the response tracks the
+        analog RC at every host rate. */
+    void prepare (const juce::dsp::ProcessSpec& spec, float lpCutoffHz, ClipMode mode,
+                  bool matchedLp = false)
     {
         clipMode = mode;
         currentLpHz = lpCutoffHz;
+        useMatched = matchedLp;
+        hostRate = spec.sampleRate;
+        updateMatched (lpCutoffHz);
 
         lp.prepare (spec);
         lp.setType (juce::dsp::FirstOrderTPTFilterType::lowpass);
@@ -83,6 +94,7 @@ public:
         {
             currentLpHz = hz;
             lp.setCutoffFrequency (hz);
+            updateMatched (hz);
         }
     }
 
@@ -90,6 +102,7 @@ public:
     {
         lp.reset();
         dc.reset();
+        resetMatched();
     }
 
     /** DAC LP + per-console clip. Soft (tanh) is transparent below ~-10 dBFS
@@ -98,7 +111,17 @@ public:
         (1.5y − 0.5y³, clamped — flat tops with a harder onset than tanh). */
     float processColor (int channel, float x) noexcept
     {
-        const float y = lp.processSample (channel, x);
+        float y;
+        if (useMatched)
+        {
+            y = mb0 * x + mb1 * mx1[channel] + mp * my1[channel];
+            mx1[channel] = x;
+            my1[channel] = y;
+        }
+        else
+        {
+            y = lp.processSample (channel, x);
+        }
 
         switch (clipMode)
         {
@@ -141,6 +164,7 @@ public:
         {
             lp.reset();
             dc.reset();
+            resetMatched();
         }
     }
 
@@ -152,7 +176,28 @@ public:
 #endif
 
 private:
+    void updateMatched (float fcHz) noexcept
+    {
+        const double fc = juce::jlimit (1.0, 0.49 * hostRate, (double) fcHz);
+        const double p  = std::exp (-juce::MathConstants<double>::twoPi * fc / hostRate);
+        const double r  = 0.5 * hostRate / fc;
+        const double gNy = 1.0 / std::sqrt (1.0 + r * r);
+        mp  = (float) p;
+        mb0 = (float) (0.5 * ((1.0 - p) + gNy * (1.0 + p)));
+        mb1 = (float) (0.5 * ((1.0 - p) - gNy * (1.0 + p)));
+    }
+
+    void resetMatched() noexcept
+    {
+        mx1[0] = mx1[1] = 0.0f;
+        my1[0] = my1[1] = 0.0f;
+    }
+
     juce::dsp::FirstOrderTPTFilter<float> lp, dc;
+    bool useMatched = false;
+    double hostRate = 48000.0;
+    float mb0 = 1.0f, mb1 = 0.0f, mp = 0.0f;
+    float mx1[2] {}, my1[2] {};
     ClipMode clipMode = ClipMode::soft;
     float currentLpHz = 0.0f;
 };

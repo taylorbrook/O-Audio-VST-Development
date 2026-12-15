@@ -162,6 +162,10 @@ public:
     /** In-place wet processing of channels 0/1. */
     void process (juce::AudioBuffer<float>& buffer) noexcept;
 
+    /** Negative control: the v1.8.0 Genesis output corner (12 kHz). Set
+        before prepare (the pipelines read it there). */
+    static inline bool legacyGenesisLpForTest = false;
+
 #if OUARICON_RENDER_HARNESS
     int getChunkPhaseForTest() const noexcept { return feeder.getChunkPhaseForTest(); }
     std::uint64_t getAbsoluteSamplesForTest() const noexcept { return feeder.getAbsoluteSamplesForTest(); }
@@ -292,6 +296,9 @@ private:
         Pipeline::maxDriftOffsetHost (what the priming really absorbs). */
     static constexpr double kMinDriftOffsetHost = 8.0;
 
+    static constexpr float kGenesisLpHz       = 3390.0f;
+    static constexpr float kGenesisLpHzLegacy = 12000.0f;   // v1.0.0-1.8.0
+
     static constexpr ConsoleSpec kConsoleSpecs[5] = {
         { 32000.0, 10000.0f, BrrCodec::kBlockLen,      OutputStage::ClipMode::soft,
           ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::snes, 24 }, // SNES
@@ -301,7 +308,12 @@ private:
           ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes, 40 },      // NES
         { 16384.0,  8000.0f, 0,                        OutputStage::ClipMode::crunchy,
           ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes, 20 },      // Game Boy
-        { 26320.0, 12000.0f, 0,                        OutputStage::ClipMode::hard,
+        // Genesis v1.9.0: 3390 Hz first-order — Model 1 VA2 board RC per
+        // jsgroth "Emulating the YM2612: Part 5" ("a first-order 3.39 KHz or
+        // 2.84 KHz low-pass filter is most accurate"; jgenesis default
+        // MODEL_1_VA2_LPF_CUTOFF = 3390). OutputStage's LP is first-order
+        // TPT. Was 12 kHz (v1.0.0-1.8.0).
+        { 26320.0, kGenesisLpHz, 0,                    OutputStage::ClipMode::hard,
           ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes, 32 },      // Genesis
     };
 
