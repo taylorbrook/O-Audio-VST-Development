@@ -149,6 +149,8 @@
 
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
+#include "dsp/GaussianInterpolator.h"
+#include "dsp/SpuReverb.h"
 
 #include <algorithm>
 #include <array>
@@ -294,6 +296,38 @@ namespace
 
     constexpr juce::uint64 kDigestAnchor161SwitchMatrixRetired162 = kDigestAnchor161SwitchMatrix;
     constexpr juce::uint64 kDigestAnchor162SwitchMatrix = 0xdd9e69e42920428aULL;   // recorded at the v1.6.2 commit
+
+    //==========================================================================
+    // ── v1.7.0 re-anchor (published Gaussian ROMs + psx-spx Hall — /improve) ─
+    //
+    // SNES and PS1 now read their own verbatim Gaussian ROM tables (fullsnes /
+    // psx-spx) instead of the shared closed-form fit, and the SPU reverb runs
+    // the verbatim psx-spx Hall preset with a vLOUT trim: SNES canonical,
+    // PS1+reverb and the switch matrix all MOVED. Proof the moves are the
+    // data ALONE: with GaussianInterpolator::legacyFitForTest +
+    // SpuReverb::legacyHallForTest the same renders must reproduce the
+    // v1.0.1 / v1.6.2 anchors bit for bit (and, with legacy NES ticks too,
+    // the switch matrix still reproduces v1.6.1).
+
+    constexpr juce::uint64 kDigestAnchor101CanonicalSnesRetired170 = kDigestAnchor101CanonicalSnes;
+    constexpr juce::uint64 kDigestAnchor101Ps1ReverbRetired170     = kDigestAnchor101Ps1Reverb;
+    constexpr juce::uint64 kDigestAnchor162SwitchMatrixRetired170  = kDigestAnchor162SwitchMatrix;
+
+    constexpr juce::uint64 kDigestAnchor170CanonicalSnes = 0x20ccdf7a60b1860dULL;   // recorded at the v1.7.0 commit
+    constexpr juce::uint64 kDigestAnchor170Ps1Reverb     = 0xc8d9381f1ca8d300ULL;   // recorded at the v1.7.0 commit
+    constexpr juce::uint64 kDigestAnchor170SwitchMatrix  = 0x43f24e839babb91bULL;   // recorded at the v1.7.0 commit
+
+    /** Sets both v1.7.0 data negative controls for one scope. */
+    struct LegacyDataScope
+    {
+        LegacyDataScope()  { set (true); }
+        ~LegacyDataScope() { set (false); }
+        static void set (bool on)
+        {
+            oemu::GaussianInterpolator::legacyFitForTest = on;
+            oemu::SpuReverb::legacyHallForTest = on;
+        }
+    };
 
     //==========================================================================
     int failures = 0;
@@ -1311,10 +1345,12 @@ int main()
     // reverb return exactly (the direct path is value-identical in both
     // renders; the return is 0.0 until the first reflection). Criteria:
     //   - first reflection lands in the comb-delay window after the ALIGNED
-    //     direct arrival (comb1 = 353 ticks ≈ 16 ms ≈ 768 host samples; the
-    //     window [300, 1800] also bounds the L119 alignment error)
-    //   - early tail live; late tail (1.6-2.0 s) far below it (short murky
-    //     decay, RT60 ≈ 0.9 s)
+    //     direct arrival. v1.7.0 (psx-spx Hall): L comb 1 =
+    //     SpuReverb::kFirstReflectionTicks = 992 ticks ≈ 45.0 ms ≈ 2159.5
+    //     host samples; the window keeps the pre-1.7.0 margins (−468 / +1032,
+    //     which also bound the L119 alignment error) around it
+    //   - early tail live; late tail (1.6-2.0 s) far below it (Hall decays
+    //     ~32 dB/s, RT60 ≈ 1.9 s)
     {
         auto wet = makeProc();
         setParam (*wet, "crush", 0.0f);
@@ -1347,11 +1383,15 @@ int main()
 
         const bool tailLive  = early > 1.0e-4;
         const bool decays    = late < 0.1 * early;
-        const bool combDelay = firstTail >= n0 + 300 && firstTail <= n0 + 1800;
+        const int expectFirst = (int) std::lround (oemu::SpuReverb::kFirstReflectionTicks
+                                                   * kFs / oemu::SpuReverb::kRate);
+        const int winLo = expectFirst - 468, winHi = expectFirst + 1032;
+        const bool combDelay = firstTail >= n0 + winLo && firstTail <= n0 + winHi;
 
         check ("R1 DSP-04 IR-tail", tailLive && decays && combDelay,
                juce::String ("first reflection @+") + juce::String (firstTail - n0)
-                   + " (window [300, 1800]), early RMS " + juce::String (early, 6)
+                   + " (window [" + juce::String (winLo) + ", " + juce::String (winHi)
+                   + "], expect " + juce::String (expectFirst) + "), early RMS " + juce::String (early, 6)
                    + ", late RMS " + juce::String (late, 7)
                    + " (< 0.1x early)"
                    + (tailLive ? "" : " — NO TAIL, probe vacuous"));
@@ -2176,6 +2216,106 @@ int main()
     }
 
     //==========================================================================
+    // GT1 — v1.7.0 Gaussian ROM tables vs their published sources. Each
+    // compiled int16 table must hash to the FNV-1a-64 recorded when it was
+    // mechanically extracted from the fetched doc (fullsnes / psx-spx), hit
+    // the doc's anchor entries, satisfy the doc's OWN stated 4-tap sum range
+    // (an independent check on the transcription: fullsnes 7FFh..801h,
+    // psx-spx 7F7Fh..7F81h), be monotone, and be scaled exactly by the
+    // chip's shift (SAR 11 / SAR 15). Wiring: SNES pipeline reads the SNES
+    // ROM, PS1 the PS1 ROM.
+    {
+        using GI = oemu::GaussianInterpolator;
+
+        struct RomSpec
+        {
+            const char* name;
+            GI::Rom rom;
+            const std::array<int16_t, 512>* t;
+            juce::uint64 fnv;
+            int g0, g255, g256, g511, sumLo, sumHi;
+        };
+        const RomSpec specs[] = {
+            { "SNES", GI::Rom::snes, &GI::kSnesRom, 0xb1216dfae1423abeULL,
+              0, 0x172, 0x176, 0x519, 0x7FF, 0x801 },
+            { "PS1",  GI::Rom::ps1,  &GI::kPs1Rom,  0x229d8f8355032a87ULL,
+              -1, 0x12C7, 0x1307, 0x59B3, 0x7F7F, 0x7F81 },
+        };
+
+        for (const auto& sp : specs)
+        {
+            const auto& t = *sp.t;
+
+            juce::uint64 h = 0xcbf29ce484222325ULL;
+            for (int16_t v : t)
+                for (int b = 0; b < 2; ++b)
+                {
+                    h ^= (juce::uint64) (((uint16_t) v >> (8 * b)) & 0xFF);
+                    h *= 0x100000001b3ULL;
+                }
+
+            int sumMin = 1 << 30, sumMax = -(1 << 30);
+            for (int i = 0; i < 256; ++i)
+            {
+                const int sum = t[(size_t) i] + t[(size_t) (255 - i)]
+                              + t[(size_t) (256 + i)] + t[(size_t) (511 - i)];
+                sumMin = juce::jmin (sumMin, sum);
+                sumMax = juce::jmax (sumMax, sum);
+            }
+
+            bool monotone = true;
+            for (int k = 0; k < 511; ++k)
+                monotone = monotone && t[(size_t) k] <= t[(size_t) (k + 1)];
+
+            const auto& f = GI::table (sp.rom);
+            bool scaled = true;
+            for (size_t k = 0; k < 512; ++k)
+                scaled = scaled && f[k] == (float) ((double) t[k] / GI::romScale (sp.rom));
+
+            const bool anchors = t[0] == sp.g0 && t[255] == sp.g255
+                              && t[256] == sp.g256 && t[511] == sp.g511;
+
+            check ((juce::String ("GT1 ") + sp.name + " Gaussian ROM vs source").toRawUTF8(),
+                   h == sp.fnv && anchors && sumMin >= sp.sumLo && sumMax <= sp.sumHi
+                       && monotone && scaled,
+                   juce::String::formatted ("fnv %016llx (want %016llx), 4-tap sums %X..%X "
+                                            "(doc %X..%X), anchors %s, monotone %s, scale %s",
+                                            (unsigned long long) h, (unsigned long long) sp.fnv,
+                                            sumMin, sumMax, sp.sumLo, sp.sumHi,
+                                            anchors ? "ok" : "BAD", monotone ? "yes" : "NO",
+                                            scaled ? "exact" : "BAD"));
+        }
+
+        // Kernel: a unit impulse walked through the history returns the four
+        // taps of row i (g[i], g[256+i], g[511-i], g[255-i]) — PS1 table.
+        {
+            GI gi;
+            gi.setRom (GI::Rom::ps1);
+            const auto& f = GI::table (GI::Rom::ps1);
+            const int i = 77;
+            const double frac = (i + 0.5) / 256.0;
+            float got[4];
+            gi.reset();
+            gi.push (1.0f); got[0] = gi.interpolate (frac);   // impulse = newest  -> g[i]
+            gi.push (0.0f); got[1] = gi.interpolate (frac);   // s[n-1]            -> g[256+i]
+            gi.push (0.0f); got[2] = gi.interpolate (frac);   // s[n-2]            -> g[511-i]
+            gi.push (0.0f); got[3] = gi.interpolate (frac);   // s[n-3]            -> g[255-i]
+            const bool ok = got[0] == f[(size_t) i] && got[1] == f[(size_t) (256 + i)]
+                         && got[2] == f[(size_t) (511 - i)] && got[3] == f[(size_t) (255 - i)];
+            check ("GT1 kernel taps index the selected ROM", ok);
+        }
+
+        {
+            auto p = makeProc();
+            const int snesRom = p->getGaussRomForTest (0);
+            const int ps1Rom  = p->getGaussRomForTest (1);
+            check ("GT1 wiring: SNES pipeline -> SNES ROM, PS1 pipeline -> PS1 ROM",
+                   snesRom == (int) GI::Rom::snes && ps1Rom == (int) GI::Rom::ps1,
+                   juce::String::formatted ("SNES %d, PS1 %d", snesRom, ps1Rom));
+        }
+    }
+
+    //==========================================================================
     // D — digest anchors (plan decision #1). Canonical render: baseline
     // (SNES, crush 50, mix 100), flat {512}. Excitation is FULL-SCALE noiseAt
     // — the SAME signal the Stage-1 anchor was recorded with, so the
@@ -2203,16 +2343,33 @@ int main()
                    ? juce::String ("Stage-1, 2.1 and 2.4 anchors all retired+moved")
                    : juce::String ("digest UNCHANGED from 2.4 — v1.0.1 AGE REWORK NOT IN THE WET PATH"));
 
-        if (kDigestAnchor101CanonicalSnes != 0)
+        // v1.7.0: the verbatim S-DSP ROM moved it; the legacy fit must
+        // reproduce the retired v1.0.1 anchor (move = table only).
+        check ("D v1.0.1 anchor moved (v1.7.0 ROM)",
+               digest != kDigestAnchor101CanonicalSnesRetired170);
         {
-            check ("D v1.0.1 anchor", digest == kDigestAnchor101CanonicalSnes,
+            std::vector<float> legacyFlat;
+            {
+                LegacyDataScope legacy;
+                auto lp = makeProc();
+                renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
+            }
+            const juce::uint64 legacyDigest = fnv1a64 (legacyFlat);
+            check ("D legacy fit reproduces v1.0.1 anchor (move = ROM table only)",
+                   legacyDigest == kDigestAnchor101CanonicalSnesRetired170,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor170CanonicalSnes != 0)
+        {
+            check ("D v1.7.0 anchor", digest == kDigestAnchor170CanonicalSnes,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor101CanonicalSnes));
+                       (unsigned long long) kDigestAnchor170CanonicalSnes));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor101CanonicalSnes unrecorded — RECORD "
-                         "%016llx at the v1.0.1 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor170CanonicalSnes unrecorded — RECORD "
+                         "%016llx at the v1.7.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2243,16 +2400,35 @@ int main()
                    ? juce::String ("2.2 and 2.4 anchors retired+moved")
                    : juce::String ("digest UNCHANGED from 2.4 — v1.0.1 age rework inert on PS1"));
 
-        if (kDigestAnchor101Ps1Reverb != 0)
+        // v1.7.0: PS1 ROM + psx-spx Hall moved it; legacy fit + legacy Hall
+        // must reproduce the retired v1.0.1 anchor (move = data only).
+        check ("D2 v1.0.1 anchor moved (v1.7.0 ROM + Hall)",
+               digest != kDigestAnchor101Ps1ReverbRetired170);
         {
-            check ("D2 v1.0.1 anchor", digest == kDigestAnchor101Ps1Reverb,
+            std::vector<float> legacyFlat;
+            {
+                LegacyDataScope legacy;
+                auto lp = makeProc();
+                setParam (*lp, "console", 1.0f);
+                setParam (*lp, "reverb", 60.0f);
+                renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
+            }
+            const juce::uint64 legacyDigest = fnv1a64 (legacyFlat);
+            check ("D2 legacy fit + Hall reproduce v1.0.1 anchor (move = data only)",
+                   legacyDigest == kDigestAnchor101Ps1ReverbRetired170,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor170Ps1Reverb != 0)
+        {
+            check ("D2 v1.7.0 anchor", digest == kDigestAnchor170Ps1Reverb,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor101Ps1Reverb));
+                       (unsigned long long) kDigestAnchor170Ps1Reverb));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor101Ps1Reverb unrecorded — RECORD "
-                         "%016llx at the v1.0.1 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor170Ps1Reverb unrecorded — RECORD "
+                         "%016llx at the v1.7.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2287,15 +2463,28 @@ int main()
         juce::AudioBuffer<float> buf;
         const juce::uint64 digest = renderMatrix (buf);
 
-        // v1.6.2: whole-sample NES ticks must reproduce the v1.6.1 anchor.
+        // v1.6.2: whole-sample NES ticks (plus the v1.7.0 legacy data, since
+        // the matrix runs SNES/PS1 + reverb) must reproduce the v1.6.1 anchor.
         {
+            LegacyDataScope legacyData;
             oemu::DpcmCodec::legacyTickForTest = true;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
             oemu::DpcmCodec::legacyTickForTest = false;
 
-            check ("D3 legacy ticks reproduce v1.6.1 anchor (move = tick timing only)",
+            check ("D3 legacy ticks + data reproduce v1.6.1 anchor (move = tick timing only)",
                    legacyDigest == kDigestAnchor161SwitchMatrixRetired162,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        // v1.7.0: legacy fit + legacy Hall alone must reproduce v1.6.2.
+        {
+            LegacyDataScope legacyData;
+            juce::AudioBuffer<float> legacyBuf;
+            const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
+
+            check ("D3 legacy fit + Hall reproduce v1.6.2 anchor (move = data only)",
+                   legacyDigest == kDigestAnchor162SwitchMatrixRetired170,
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
@@ -2306,6 +2495,7 @@ int main()
         // liveness, and distinctness from every other anchor.
         const bool live = buf.getMagnitude (0, 0, kRenderSamples) > 1.0e-4f;
         check ("D3 retired anchor moved", live
+                   && digest != kDigestAnchor162SwitchMatrixRetired170
                    && digest != kDigestAnchor161SwitchMatrixRetired162
                    && digest != kDigestAnchor160SwitchMatrixRetired161
                    && digest != kDigestAnchor101SwitchMatrixRetired160
@@ -2319,16 +2509,16 @@ int main()
                                         : "digest UNCHANGED from 2.4 — v1.0.1 age paths inert")
                     : juce::String ("SILENT, probe vacuous"));
 
-        if (kDigestAnchor162SwitchMatrix != 0)
+        if (kDigestAnchor170SwitchMatrix != 0)
         {
-            check ("D3 v1.6.2 anchor", digest == kDigestAnchor162SwitchMatrix,
+            check ("D3 v1.7.0 anchor", digest == kDigestAnchor170SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor162SwitchMatrix));
+                       (unsigned long long) kDigestAnchor170SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor162SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.6.2 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor170SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.7.0 commit\n",
                          (unsigned long long) digest);
         }
     }

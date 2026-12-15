@@ -118,6 +118,7 @@ struct ConsoleSpec
     int codecBlockLen;                       // structural codec delay
     OutputStage::ClipMode clip;              // per-console clip character
     ConsoleResampler::UpsampleMode upsample; // Gaussian vs zero-order hold
+    GaussianInterpolator::Rom gaussRom;      // which chip's ROM (gaussian mode only)
 };
 
 //==============================================================================
@@ -289,6 +290,10 @@ public:
     {
         return pipelines[juce::jlimit (0, 4, console)].resampler.getBlhStarvedForTest();
     }
+    int getGaussRomForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].resampler.getGaussRomForTest();
+    }
 #endif
 
 private:
@@ -375,15 +380,15 @@ private:
 
     static constexpr ConsoleSpec kConsoleSpecs[5] = {
         { 32000.0, 10000.0f, BrrCodec::kBlockLen,      OutputStage::ClipMode::soft,
-          ConsoleResampler::UpsampleMode::gaussian },                                 // SNES
+          ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::snes }, // SNES
         { 22050.0, 12000.0f, SpuAdpcmCodec::kBlockLen, OutputStage::ClipMode::hard,
-          ConsoleResampler::UpsampleMode::gaussian },                                 // PS1
+          ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::ps1 },  // PS1
         { 33144.0, 14000.0f, 0,                        OutputStage::ClipMode::hard,
-          ConsoleResampler::UpsampleMode::zoh },                                      // NES
+          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes },      // NES
         { 16384.0,  8000.0f, 0,                        OutputStage::ClipMode::crunchy,
-          ConsoleResampler::UpsampleMode::zoh },                                      // Game Boy
+          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes },      // Game Boy
         { 26320.0, 12000.0f, 0,                        OutputStage::ClipMode::hard,
-          ConsoleResampler::UpsampleMode::zoh },                                      // Genesis
+          ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes },      // Genesis
     };
 
     FixedChunkFeeder feeder;

@@ -117,7 +117,7 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
     maxDriftOffsetHost = juce::jlimit (2.0, 64.0,
                                        (double) (prime - 4) * hostPerConsole);
 
-    resampler.prepare (hostRate, spec.rate, aaCutoff, prime, spec.upsample);
+    resampler.prepare (hostRate, spec.rate, aaCutoff, prime, spec.upsample, spec.gaussRom);
 
     brr[0].reset();
     brr[1].reset();

@@ -27,7 +27,8 @@ namespace oemu
 
 void ConsoleResampler::prepare (double hostRate, double consoleRate,
                                 float aaCutoffHz, int primeConsoleSamples,
-                                UpsampleMode upsampleMode)
+                                UpsampleMode upsampleMode,
+                                GaussianInterpolator::Rom gaussRom)
 {
     jassert (hostRate > 0.0 && consoleRate > 0.0);
 
@@ -72,6 +73,8 @@ void ConsoleResampler::prepare (double hostRate, double consoleRate,
     driftFactor = 1.0;
 
     GaussianInterpolator::warmTable();   // magic-static init OFF the audio thread
+    gauss[0].setRom (gaussRom);          // v1.7.0: SNES and PS1 have their own ROMs
+    gauss[1].setRom (gaussRom);
     BandLimitedHold::warmTable();        // ditto (zoh mode, v1.6.0)
 
     // Band-limited hold geometry: the kernel half-width in console samples,

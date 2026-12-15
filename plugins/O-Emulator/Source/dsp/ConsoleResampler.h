@@ -72,7 +72,8 @@ class ConsoleResampler
 {
 public:
     /** Console -> host interpolation character (ARCHITECTURE resampler spec):
-        gaussian = S-DSP 4-tap (SNES/PS1, the dark rolloff); zoh = zero-order
+        gaussian = 4-tap Gaussian (SNES/PS1, the dark rolloff;
+        each chip's own ROM table since v1.7.0); zoh = zero-order
         hold (NES/GB/Genesis — the hold's in-band images ARE the sound; since
         v1.6.0 they are band-limited at a fixed 21 kHz so none fold around
         the host Nyquist; the output stage LP then dulls them as the real RC
@@ -88,7 +89,8 @@ public:
         the latency-alignment term computed by ConsoleEngine. */
     void prepare (double hostRate, double consoleRate,
                   float aaCutoffHz, int primeConsoleSamples,
-                  UpsampleMode upsampleMode);
+                  UpsampleMode upsampleMode,
+                  GaussianInterpolator::Rom gaussRom = GaussianInterpolator::Rom::snes);
 
     void reset();
 
@@ -134,6 +136,12 @@ public:
     /** Look-ahead starvation count: kernel segment reads that reached past
         the queued console samples (must stay 0). */
     long long getBlhStarvedForTest() const noexcept { return blhStarved; }
+
+    /** Gaussian ROM in use (both channels), as int: 0 SNES, 1 PS1, −1 mismatch. */
+    int getGaussRomForTest() const noexcept
+    {
+        return gauss[0].getRom() == gauss[1].getRom() ? (int) gauss[0].getRom() : -1;
+    }
 
     /** NEGATIVE CONTROL ONLY: route zoh mode through the pre-1.6.0
         point-sampled hold. Process-wide; the harness sets it around a render. */

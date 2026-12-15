@@ -2,6 +2,31 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.7.0] - 2026-12-14
+
+**SNES and PS1 now use the real hardware data: each chip's own Gaussian ROM table, and the PS1 reverb runs the published Hall preset.** MINOR: no parameter, range, state or latency change. NES, Game Boy and Genesis are untouched. Wet level at Reverb 100 % is matched to 1.6.2.
+
+### Changed
+
+- **SNES Gaussian table.** The S-DSP's 512-entry ROM, copied verbatim from fullsnes ("SNES APU DSP BRR Pitch", https://problemkaputt.de/fullsnes.htm; same table as anomie's S-DSP doc). It replaces the closed-form fit. The fit was already close: the response averaged over all 256 phases is within 0.26 dB up to 0.45 × the console rate.
+- **PS1 Gaussian table.** The PS1 now has its own SPU ROM, copied verbatim from psx-spx ("SPU ADPCM Pitch", https://problemkaputt.de/psx-spx.htm), scaled by the chip's SAR 15. Until now PS1 shared the SNES fit. The PS1 table is the brighter of the two: +0.6 dB at 0.2 × 22.05 kHz, +1.3 dB at 0.3 × and +2.2 dB at 0.4 × compared with 1.6.2.
+- **PS1 reverb: verbatim psx-spx Hall.** The topology is unchanged. The register set is the psx-spx "Hall (size=ADE0h bytes)" preset: all 32 offsets and volumes, including vLIN = vRIN = 8000h (−1.0, the preset inverts the wet). Registers are in 8-byte units, so one unit is 4 ticks. The first reflection moves from 16 ms to 45 ms, the wall loops from 65–77 ms to about 185 ms, and RT60 from about 0.9 s to about 1.9 s.
+- **Reverb return level.** vLOUT/vROUT are set by the game, not by the preset, so they are the one value not taken from the source. At unity output, Hall measures +12.0 dB wetter than 1.6.2 on the same noise (RMS 0.2846 vs 0.0712). vLOUT = 2000h (0.25) matches it within 0.01 dB.
+
+### Verification
+
+- Both tables were extracted mechanically from the fetched pages, not retyped. Each doc states its own 4-tap sum range, and the extracted tables meet it exactly: SNES 7FFh..801h, PS1 7F7Fh..7F81h. Anchors: SNES g[511] = 519h, PS1 g[0] = −1 and g[511] = 59B3h. FNV-1a-64 of the int16 values: SNES b1216dfae1423abe, PS1 229d8f8355032a87.
+- Hall: compile-time checks confirm that every read (wall, comb, APF, [mX−2]) resolves to its intended writer under the existing topology, and that all offsets fit in the preset's ADE0h work area. Stability by construction: |1 − vIIR| + |vIIR·vWALL| = 0.25 + 0.375 = 0.625 < 1, and the APF gains are 0.75 / 0.72.
+- GPL hygiene: only hardware-constant data was taken from the docs. No emulator code was used.
+
+### Testing
+
+- Render harness ALL PASS. New gate:
+  - **GT1**: each compiled table hashes to the FNV recorded from the source, meets the doc's stated sum range, hits the anchors, is monotone, and is scaled exactly. The kernel taps index the selected ROM. The SNES pipeline reads the SNES ROM and the PS1 pipeline reads the PS1 ROM.
+- R1 window now keys on `SpuReverb::kFirstReflectionTicks` (992 ticks → 2159 host samples at 48 k, margins unchanged): first reflection at +2151, late/early tail 0.009 (< 0.1). R2 60 s stability at reverb 100 % + crush 100 %: finite, peak 1.11, no growth (RMS 0.473 → 0.472).
+- Digests re-anchored: SNES canonical 2798e18f… → 20ccdf7a…; PS1 + reverb 8742db25… → c8d9381f…; switch matrix dd9e69e4… → 43f24e83…. The moves come from the data alone: with the harness-only legacy fit and legacy Hall, the same renders reproduce 2798e18f, 8742db25 and dd9e69e4 bit for bit. Adding legacy NES ticks reproduces v1.6.1's 9e1cd4de.
+- auval PASS; pluginval 10 PASS on VST3 and AU. Not yet listened to.
+
 ## [1.6.2] - 2026-12-14
 
 **NES DPCM steps land at their true times, so a steady tone no longer grows inharmonic sidebands at any Crush setting.** PATCH: no parameter, range, state or latency change. SNES and PS1 are bit-identical to 1.6.1. GB and Genesis are bit-identical by construction, because their edge offset is always 0. Genesis keeps its jitter, which is authentic to the Z80 drivers.
