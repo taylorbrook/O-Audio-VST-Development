@@ -1,5 +1,5 @@
 ---
-version: 1.6.0
+version: 1.6.1
 plugin: O-Emulator
 stage: 4
 phase: verify
@@ -168,6 +168,12 @@ Progress: [###################.] 98%
 - Band-limited zero-order hold for NES / GB / Genesis (`Source/dsp/BandLimitedHold.h`, `ConsoleResampler::upsampleZohBandLimited`): fixed 21 kHz linear-phase kernel at the exact console-edge times, so the hold images no longer fold around the host Nyquist. Latency, priming and wet/dry alignment unchanged; SNES/PS1 bit-identical.
 - Harness gates ZR1 (upsampler alone, 0.00 dB across 44.1/48/96 k; legacy control 24-34 dB), ZR2 (end to end, ≤ 1.92 dB, floor −30 dB; Genesis control 8.5 dB), ZR-S (look-ahead starvation 0 at age 100). Switch-matrix anchor re-recorded (eb4459b6e36815ea).
 - Built + installed; listening check in a DAW (NES/GB/Genesis at 44.1 k vs 96 k) pending.
+
+## Improvement — v1.6.1 (2026-12-14)
+
+- Exact silence: NES DPCM hold-on-silence (counter parks on 64 after 10 ms of sub-LSB input; pre-parked from reset; resume = ordinary ±2 step), GB `WaveQuantizer` and `GenesisDac` decode relative to their zero code (start/reset thump removed), `OutputStage::settleIfSilent` clears LP/DC states on an all-zero chunk with residue < −240 dB (JUCE snapToZero is a no-op on arm64).
+- Harness gates SG1 (5 consoles × crush 0/50/100, bit-zero from sample 0) and SG2 (NES post-burst tail bit-zero, codec resume ≤ 2/64). ZR2 NES floor −20 dB (DPCM intermod bands are a chaotic realization; ZR1 stays the exact NES gate). Switch-matrix anchor re-recorded (9e1cd4dee30f8849); SNES/PS1 anchors bit-identical.
+- Listening check pending: NES idle silence at Crush 0/100, resume on a quiet fade-in, GB/Genesis no thump on insert or console switch.
 
 1. Run the 6 human gates in Logic Pro (checklist in `stages/4-polish/VERIFICATION.md`) + audition the 16 factory presets
 2. Report results — pass flips UI-01 → complete, stage 4 → ✅ VERIFIED, plugin complete

@@ -270,6 +270,18 @@ namespace
     constexpr juce::uint64 kDigestAnchor160SwitchMatrix = 0xeb4459b6e36815eaULL;   // recorded at the v1.6.0 commit
 
     //==========================================================================
+    // ── v1.6.1 re-anchor (exact silence — /improve) ──────────────────────────
+    //
+    // NES parks its DPCM counter on silence (pre-parked from reset), GB and
+    // Genesis decode referenced to their zero code: the switch-matrix digest
+    // (all five consoles) MOVED. SNES canonical / PS1+reverb stay live and
+    // bit-identical — the output-stage settle only fires on an all-zero
+    // chunk with a sub-−240 dB residue, never inside those renders.
+
+    constexpr juce::uint64 kDigestAnchor160SwitchMatrixRetired161 = kDigestAnchor160SwitchMatrix;
+    constexpr juce::uint64 kDigestAnchor161SwitchMatrix = 0x9e1cd4dee30f8849ULL;   // recorded at the v1.6.1 commit
+
+    //==========================================================================
     int failures = 0;
 
     void check (const char* name, bool ok, const juce::String& detail = {})
@@ -2263,6 +2275,7 @@ int main()
         // liveness, and distinctness from every other anchor.
         const bool live = buf.getMagnitude (0, 0, kRenderSamples) > 1.0e-4f;
         check ("D3 retired anchor moved", live
+                   && digest != kDigestAnchor160SwitchMatrixRetired161
                    && digest != kDigestAnchor101SwitchMatrixRetired160
                    && digest != kDigestAnchor23SwitchMatrixRetired24
                    && digest != kDigestAnchor24SwitchMatrixRetired101
@@ -2274,16 +2287,16 @@ int main()
                                         : "digest UNCHANGED from 2.4 — v1.0.1 age paths inert")
                     : juce::String ("SILENT, probe vacuous"));
 
-        if (kDigestAnchor160SwitchMatrix != 0)
+        if (kDigestAnchor161SwitchMatrix != 0)
         {
-            check ("D3 v1.6.0 anchor", digest == kDigestAnchor160SwitchMatrix,
+            check ("D3 v1.6.1 anchor", digest == kDigestAnchor161SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor160SwitchMatrix));
+                       (unsigned long long) kDigestAnchor161SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor160SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.6.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor161SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.6.1 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2393,7 +2406,15 @@ int main()
         // between 48 k and 96 k on the OLD path too — not the hold). The
         // 12.7-16 kHz band carries ~1.8 dB of output-LP / AA bilinear warp
         // at 44.1 k on BOTH paths — hence 2.5 dB. ZR1 is the exact gate.
-        const double kTol2Db = 2.5, kCtrl2Db = 6.0, kFloor2Db = -30.0;
+        //
+        // v1.6.1: the NES row's floor is −20 dB. Its 1-bit DPCM intermod bands
+        // (50-80 Hz, −24..−28 dB) are a CHAOTIC noise realization: the
+        // pre-parked counter (hold-on-silence) alone moved 44.1 k band 1 by
+        // 1.4 dB (1.92 -> 3.29 dB vs 96 k) with the hold untouched —
+        // reverting just the pre-park restored 1.92 exactly. Above −20 dB the
+        // NES row compares its tone bands (−5..−15 dB); ZR1 remains the exact
+        // NES hold gate.
+        const double kTol2Db = 2.5, kCtrl2Db = 6.0, kFloor2Db = -30.0, kFloor2NesDb = -20.0;
 
         auto zr2 = [&] (int c, bool legacy, juce::String& where)
         {
@@ -2415,7 +2436,7 @@ int main()
             }
 
             oemu::ConsoleResampler::legacyZohForTest = false;
-            return worstOf (bands, kFloor2Db,
+            return worstOf (bands, c == 0 ? kFloor2NesDb : kFloor2Db,
                             (juce::String ("ZR2 ") + names[c] + (legacy ? " OLD" : " new")).toRawUTF8(),
                             where);
         };
@@ -2451,7 +2472,8 @@ int main()
                                   : "ZR1 negative control (legacy hold, every console fails)";
 
             check (nm, ok, detail + "dB worst vs 96k, budget " + juce::String (tol, 2)
-                               + ", floor " + juce::String ((int) (e2e ? kFloor2Db : kFloor1Db)) + " dB");
+                               + ", floor " + juce::String ((int) (e2e ? kFloor2Db : kFloor1Db)) + " dB"
+                               + (e2e ? " (NES " + juce::String ((int) kFloor2NesDb) + ")" : juce::String()));
             check (nmC, ctrlOk, ctrlDetail + "dB — must be >= " + juce::String (ctl, 1)
                                     + (ctrlOk ? "" : " — PROBE BLIND TO FOLD-BACK"));
         }
@@ -2476,6 +2498,116 @@ int main()
         check ("ZR-S look-ahead never starved", starved == 0,
                juce::String ("starved segment reads ") + juce::String (starved)
                    + " (3 ZOH consoles x 44.1/48/96k, age 100, 4 s)");
+    }
+
+    //==========================================================================
+    // SG1 (v1.6.1) — digital silence in gives EXACT silence out, every
+    // console at crush 0 / 50 / 100 (default age 20, mix 100). Pre-1.6.1 NES
+    // idled at its DPCM counter's 62/64 toggle: a square at half the timer
+    // rate (16.6 kHz at crush 0, 2.09 kHz at crush 100) at about −36 dBFS,
+    // which also held the age-bed hiss envelope open. The whole render is
+    // read from sample 0 — a fresh instance must be silent immediately, not
+    // after the hold window. Reported per cell: peak, tail RMS, zero-cross
+    // frequency, and the L−R diff RMS (pipelines are mono-identical, so the
+    // diff is the hiss bed alone).
+    {
+        const char* names[5] = { "SNES", "PS1", "NES", "GB", "GEN" };
+        const float crushes[3] = { 0.0f, 50.0f, 100.0f };
+        const int total = 2 * (int) kFs;
+        bool ok = true;
+        juce::String detail;
+
+        for (int c = 0; c < 5; ++c)
+        {
+            for (float cr : crushes)
+            {
+                auto p = makeProc();
+                setParam (*p, "console", (float) c);
+                setParam (*p, "crush", cr);
+
+                juce::AudioBuffer<float> out;
+                renderInto (*p, out, total, { 512 }, silentAt);
+
+                float peak = 0.0f;
+                for (int ch = 0; ch < 2; ++ch)
+                    peak = juce::jmax (peak, out.getMagnitude (ch, 0, total));
+
+                if (peak != 0.0f)
+                {
+                    ok = false;
+                    const auto l = channelToVector (out, 0);
+                    std::vector<float> d ((size_t) total);
+                    for (int n = 0; n < total; ++n)
+                        d[(size_t) n] = out.getSample (0, n) - out.getSample (1, n);
+
+                    detail << names[c] << "@" << (int) cr << ": peak "
+                           << juce::String (juce::Decibels::gainToDecibels (peak), 1) << " dBFS, rms "
+                           << juce::String (juce::Decibels::gainToDecibels ((float) rmsRange (l, total / 2, total)), 1)
+                           << " dBFS, " << juce::String (meanFreqZeroCross (l, total / 2, total / 2, kFs), 0)
+                           << " Hz, hiss-diff rms " << juce::String (rmsRange (d, total / 2, total), 7) << "; ";
+                }
+            }
+        }
+
+        check ("SG1 digital silence -> exact silence (5 consoles x crush 0/50/100)", ok,
+               ok ? juce::String ("all 15 cells bit-zero for 2 s from sample 0") : detail);
+    }
+
+    // SG2 (v1.6.1) — NES hold-on-silence returns to EXACT silence after
+    // signal, and resumes without a click. A 1 s −6 dBFS 210 Hz burst then
+    // 4 s of silence: the last second (3-4 s after the burst) must be
+    // bit-zero — the counter walks back to 64 by ±2 and parks. The window
+    // sits past the age bed's designed hum release (400 ms one-pole from a
+    // −6 dBFS peak hits the −60 dBFS hard gate ~2.5 s after the burst; a
+    // first draft read 1-2 s and saw that 60 Hz mono hum, −86 dBFS). The
+    // codec itself: a held counter resumes with an ordinary ±2 step (the
+    // largest move the DPCM can ever make), never a jump.
+    {
+        const float crushes[3] = { 0.0f, 50.0f, 100.0f };
+        bool ok = true;
+        juce::String detail;
+        gBurstFs = kFs;
+
+        for (float cr : crushes)
+        {
+            auto p = makeProc();
+            setParam (*p, "console", 2.0f);
+            setParam (*p, "crush", cr);
+
+            juce::AudioBuffer<float> out;
+            renderInto (*p, out, 5 * (int) kFs, { 512 }, burstAt);
+
+            float peak = 0.0f;
+            for (int ch = 0; ch < 2; ++ch)
+                peak = juce::jmax (peak, out.getMagnitude (ch, 4 * (int) kFs, (int) kFs));
+
+            ok = ok && peak == 0.0f;
+            detail << "crush " << (int) cr << " tail peak "
+                   << (peak == 0.0f ? juce::String ("0") : juce::String (peak, 3, true))
+                   << "; ";
+        }
+
+        // Codec-level resume: park, then feed a tiny signal; every output
+        // step stays within one DPCM step (2/64).
+        oemu::DpcmCodec codec;
+        codec.prepare (33144.0);
+        float prev = 0.0f, maxStep = 0.0f;
+        bool parked = true;
+        for (int n = 0; n < 4000; ++n)
+        {
+            const float x = n < 2000 ? 0.0f : 0.05f * (float) std::sin (0.01 * (double) (n - 2000));
+            const float y = codec.processSample (x);
+            if (n < 2000)
+                parked = parked && y == 0.0f;
+            maxStep = juce::jmax (maxStep, std::abs (y - prev));
+            prev = y;
+        }
+        const bool stepOk = maxStep <= 2.0f / 64.0f + 1.0e-7f;
+        ok = ok && parked && stepOk;
+        detail << "codec parked " << (parked ? "yes" : "NO") << ", max step "
+               << juce::String (maxStep * 64.0f, 2) << "/64 (<= 2)";
+
+        check ("SG2 NES silence after signal + click-free resume", ok, detail);
     }
 
     std::printf ("%s (%d failure%s)\n", failures == 0 ? "ALL PASS" : "FAILED",

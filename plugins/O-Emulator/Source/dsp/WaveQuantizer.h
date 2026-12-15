@@ -58,12 +58,20 @@ public:
         levels = lv >= 16 ? 16 : (lv >= 8 ? 8 : 4);
         half   = levels / 2;
         scale  = (float) half - 0.5f;
+        zeroLsb = kDacErrorLsb[(size_t) half];
     }
 
     float processSample (float x) noexcept
     {
         const int q = juce::jlimit (-half, half - 1, (int) std::lrint (x * scale));
-        return ((float) q + kDacErrorLsb[(size_t) (q + half)]) / scale;
+
+        // v1.6.1: referenced to the zero code's own output, so 0 in is
+        // EXACTLY 0 out. The q=0 level carries its DAC error (−0.26 LSB at
+        // 16 levels), a DC step the 10 Hz blocker turned into a thump at
+        // every start/reset. A constant shift: steady state is unchanged
+        // (the blocker already removed it), every level's relative error is
+        // kept.
+        return ((float) q + (kDacErrorLsb[(size_t) (q + half)] - zeroLsb)) / scale;
     }
 
 private:
@@ -76,6 +84,7 @@ private:
     int levels = 16;
     int half = 8;
     float scale = 7.5f;
+    float zeroLsb = kDacErrorLsb[8];
 };
 
 } // namespace oemu

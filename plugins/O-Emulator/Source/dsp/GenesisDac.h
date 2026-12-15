@@ -80,8 +80,12 @@ public:
             int q = juce::jlimit (-128, 127, (int) std::lrint (x * 127.5f));
             q = q >= 0 ? q + 1 : q;   // ladder: −1→0 gap doubled
 
-            // May reach 128/127.5 ≈ 1.004 — the output stage clips the rails.
-            held = (float) q / 127.5f;
+            // v1.6.1: referenced to the zero code (which the ladder lifts to
+            // +1), so 0 in is EXACTLY 0 out — the old +1/127.5 DC step was a
+            // −42 dBFS thump through the DC blocker at every start/reset. A
+            // constant shift: the doubled −1→0 gap is kept, and the output
+            // stage clips the rails as before.
+            held = (float) (q - 1) / 127.5f;
         }
 
         return held;   // zero-order hold between updates (the rate-crush grit)

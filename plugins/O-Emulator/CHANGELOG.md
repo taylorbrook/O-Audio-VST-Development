@@ -2,6 +2,30 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.6.1] - 2026-12-14
+
+**Digital silence in is now exact silence out, on every console at every Crush.** PATCH: no parameter, range, state or latency change; SNES and PS1 are bit-identical to 1.6.0.
+
+### Fixed
+
+- **NES idle tone.** With no input the DPCM counter toggled 62 ↔ 64 forever: a square at half the timer rate, about −36 dBFS (16.6 kHz at Crush 0, 4.18 kHz at Crush 50, 2.09 kHz at Crush 100; measured RMS −44.9 / −37.3 / −36.7 dBFS after the DAC low-pass), which also held the age bed's hiss envelope open. The counter now parks: after 10 ms of input under the 1-LSB threshold (target = midpoint), the toggle is skipped while the counter sits on 64, so the output is exactly 0. The counter is always even, so after signal it walks back to 64 by ±2 and parks with no DC offset. Any non-silent sample resumes the toggle on the next tick with an ordinary ±2 step (the smallest move the DPCM can make), so there is no click. A fresh or reset instance starts parked. Side effect: input below about −42 dBFS also goes silent after 10 ms instead of carrying the idle tone.
+- **GB and Genesis start-up thump.** Both codecs decoded zero input to a DC offset (GB: the zero level's DAC error, −0.26 LSB at 16 levels; Genesis: the ladder lifts code 0 to +1), and the 10 Hz DC blocker turned that step into a thump at every start and reset: peak −25.8 dBFS on GB (−22.0 at 4 levels) and −42.1 dBFS on Genesis. Both now decode relative to their own zero code. This is a constant shift, so steady-state sound is unchanged (the blocker already removed the offset), and every level keeps its relative DAC error. Genesis's negative rail now reaches −129/127.5 before the output stage's clip, which was already there.
+- **Tails reach exact zero on Apple Silicon.** JUCE's `snapToZero()` is Intel-only (`JUCE_SNAP_TO_ZERO` compiles to nothing on arm64), so the output stage's LP and DC-blocker states decayed to about 1e-35 and stayed there: silence after signal was never bit-zero. When a chunk's input is all exactly 0 and the residual output is below −240 dB, the output stage now clears those states. It never fires while signal flows.
+
+### Root cause
+
+`DpcmCodec::processSample` stepped ±2 on every tick with no equal case (hardware behaviour, which never rests). `WaveQuantizer` and `GenesisDac` mapped 0 to a non-zero level. `OutputStage::snapToZero` relied on a JUCE macro that is a no-op on arm64.
+
+### Testing
+
+- Confirmed by render before the change (1.6.0 DSP, new gate): NES idle tone at 16 572 / 4 182 / 2 091 Hz with the hiss bed open (L−R diff RMS 0.9–1.9e-5); GB and Genesis onset thumps as above; SNES and PS1 already bit-zero.
+- Render harness ALL PASS. New gates:
+  - **SG1**: digital silence, 5 consoles × Crush 0 / 50 / 100, default age: all 15 cells bit-zero for 2 s from sample 0 (1.6.0: 9 of 15 failed).
+  - **SG2**: NES, 1 s −6 dBFS burst then silence: the window 3–4 s after the burst is bit-zero at Crush 0 / 50 / 100. The window sits past the age bed's designed 400 ms hum release, which reaches its hard gate about 2.5 s after the burst. Codec level: parked output is exactly 0 and the largest step on resume is 2/64.
+- SNES canonical (2798e18f…) and PS1 + reverb (8742db25…) are bit-identical to 1.6.0. The switch-matrix digest moved, as expected (it runs through NES, GB and Genesis): eb4459b6… retired, 9e1cd4de… recorded.
+- ZR2 NES row: floor raised to −20 dB re total (other consoles stay at −30). Its 50–80 Hz bands are 1-bit DPCM intermod noise at −24 to −28 dB, which behaves chaotically: the pre-parked start state alone moved 44.1 k band 1 from 1.92 to 3.29 dB with the hold untouched, and reverting only the pre-park restored 1.92 exactly. The NES row now compares its tone bands (0.41 dB). ZR1 remains the exact NES hold gate, and Genesis still carries the ZR2 negative control (8.49 dB).
+- G2 age bed, M2 output corners and P1 CPU (0.020) pass unchanged.
+
 ## [1.6.0] - 2026-12-14
 
 **NES, Game Boy and Genesis sound the same at every session rate.** MINOR: no parameter, range, state or latency change; SNES and PS1 are bit-identical to 1.5.2.

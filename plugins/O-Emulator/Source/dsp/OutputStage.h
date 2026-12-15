@@ -128,6 +128,22 @@ public:
         dc.snapToZero();
     }
 
+    /** v1.6.1: lands a decayed tail on EXACT zero. JUCE's snapToZero() above
+        is a no-op on arm64 (JUCE_SNAP_TO_ZERO is Intel-only), so on Apple
+        Silicon the LP / DC-blocker states decayed to ~1e-35 and stayed there
+        — silence after signal was never bit-zero. Called once per chunk:
+        when the chunk's input was all exactly 0 and what the states still
+        put out is under −240 dB, clear them. Never fires while signal flows,
+        so every non-silent render is bit-identical. */
+    void settleIfSilent (bool inputAllZero, float outputPeak) noexcept
+    {
+        if (inputAllZero && outputPeak < 1.0e-12f)
+        {
+            lp.reset();
+            dc.reset();
+        }
+    }
+
 #if OUARICON_RENDER_HARNESS
     /** The LIVE DAC-LP corner as prepare() configured it — probe M2 reads
         this from every pipeline (a contract check against the ARCHITECTURE

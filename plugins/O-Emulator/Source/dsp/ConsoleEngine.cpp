@@ -297,13 +297,19 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
     }
 
     // ── Output stage: DAC LP (age-dulled) + per-console clip + DC blocker ───
+    bool inputAllZero = true;
+    float outPeak = 0.0f;
+
     for (int i = 0; i < FixedChunkFeeder::kChunk; ++i)
     {
+        inputAllZero = inputAllZero && outL[i] == 0.0f && outR[i] == 0.0f;
         outL[i] = outputStage.processDcBlock (0, outputStage.processColor (0, outL[i]));
         outR[i] = outputStage.processDcBlock (1, outputStage.processColor (1, outR[i]));
+        outPeak = juce::jmax (outPeak, std::abs (outL[i]), std::abs (outR[i]));
     }
 
     outputStage.snapToZero();
+    outputStage.settleIfSilent (inputAllZero, outPeak);   // v1.6.1 — exact-zero tails on arm64
 
     // ── Micro-fade dip applied to the finished chunk (the engine's age bed
     //    is added AFTER this, so hiss/hum ride through the dip — authentic).

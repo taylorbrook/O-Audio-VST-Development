@@ -36,7 +36,15 @@
     Counter starts at midpoint 64 (documented deviation: hardware $4011
     resets to 0, but a −1.0 onset ramp on every engine reset would thump
     through the console crossfade; the midpoint start is silent-in/silent-out
-    while preserving every in-signal DPCM behavior). Signal-dependent DC from
+    while preserving every in-signal DPCM behavior).
+
+    Hold-on-silence (v1.6.1, documented deviation): hardware toggles the
+    counter forever, so idle NES output was a 62/64 square at half the timer
+    rate (~−36 dBFS: 16.6 kHz at Crush 0, 2.09 kHz at Crush 100) that also
+    held the age bed's hiss envelope open. After 10 ms of sub-LSB input the
+    counter parks on 64 instead; signal resumes the toggle on the next tick.
+
+    Signal-dependent DC from
     slew asymmetry is real and removed structurally by the output stage's
     10 Hz blocker (verified at the mixer boundary by probe M4).
 
@@ -68,6 +76,7 @@ public:
     void prepare (double consoleRate)
     {
         domainRate = consoleRate;
+        holdAfter = juce::jmax (1, (int) std::lround (kHoldWindowSec * consoleRate));
         setRateIndex (15);
         reset();
     }
@@ -76,6 +85,7 @@ public:
     {
         counter = 64;   // midpoint start — see header
         acc = 0.0;
+        silentRun = holdAfter;   // fresh state = silent history: parked from sample 0
     }
 
     /** Crush's table walk: 15 (full rate) down to 0 (~4.2 kHz). */
@@ -86,16 +96,30 @@ public:
 
     float processSample (float x) noexcept
     {
+        // ±1.0 float -> 0..127 unipolar target (the NES's DAC domain).
+        const int target = juce::jlimit (0, 127, (int) std::lrint ((x + 1.0f) * 64.0f));
+
+        // Hold-on-silence (v1.6.1): count console samples whose target is
+        // the midpoint (input under the 1-LSB threshold). Counted per sample,
+        // not per tick, so the window is the same at every Crush rate.
+        silentRun = target == 64 ? juce::jmin (silentRun + 1, holdAfter) : 0;
+
         acc += step;   // step <= 1 by construction: at most one tick per sample
         if (acc >= 1.0)
         {
             acc -= 1.0;
 
-            // ±1.0 float -> 0..127 unipolar target (the NES's DAC domain).
-            const int target = juce::jlimit (0, 127, (int) std::lrint ((x + 1.0f) * 64.0f));
-
-            counter += (target > counter) ? 2 : -2;
-            counter = juce::jlimit (0, 126, counter);
+            // Parked: the window has elapsed AND the counter sits on the
+            // midpoint, so the 62/64 idle toggle is skipped and the output is
+            // exactly 0. Off the midpoint it keeps walking by ±2 (the counter
+            // is always even, so it lands on 64 exactly). Any non-silent
+            // sample clears silentRun; the next tick resumes with an ordinary
+            // ±2 step — no larger than any DPCM move, so no click.
+            if (! (silentRun >= holdAfter && counter == 64))
+            {
+                counter += (target > counter) ? 2 : -2;
+                counter = juce::jlimit (0, 126, counter);
+            }
         }
 
         // Held between ticks; unipolar -> bipolar (spec: counter/64 − 1); the
@@ -104,7 +128,13 @@ public:
     }
 
 private:
+    /** Silence must last this long before the counter parks (v1.6.1). Long
+        enough that a signal's zero crossings never trip it. */
+    static constexpr double kHoldWindowSec = 0.010;
+
     double domainRate = 33144.0;
+    int holdAfter = 331;
+    int silentRun = 331;
     double step = 1.0;
     double acc = 0.0;
     int counter = 64;
