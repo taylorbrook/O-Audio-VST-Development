@@ -76,6 +76,28 @@ struct CrushCurve
     static float ps1DriveDb (float crushPct) noexcept    { return snesDriveDb (crushPct); }
     static int   ps1ShiftFloor (float crushPct) noexcept { return snesShiftFloor (crushPct); }
 
+    // ── Source sample rate (v1.11.0, SNES / PS1) ─────────────────────────────
+    // Crush now sets the rate the sample was stored at — the degradation real
+    // games had — log-linear (equal octaves per crush %). The shift floor and
+    // the AA-open are retired on these two consoles (no encoder raised its
+    // shift floor; the AA now follows the source Nyquist); the drive above
+    // is kept.
+
+    /** SNES: 32 kHz at 0 % -> 8 kHz at 100 % (two octaves; 16 kHz at 50 %). */
+    static double snesSourceRateHz (float crushPct) noexcept
+    {
+        const double c = (double) juce::jlimit (0.0f, 100.0f, crushPct) * 0.01;
+        return 32000.0 * std::exp2 (-2.0 * c);
+    }
+
+    /** PS1: 22.05 kHz at 0 % -> 8 kHz at 100 % (~1.46 octaves; 11.025 kHz
+        near 68 %). */
+    static double ps1SourceRateHz (float crushPct) noexcept
+    {
+        const double c = (double) juce::jlimit (0.0f, 100.0f, crushPct) * 0.01;
+        return 22050.0 * std::pow (8000.0 / 22050.0, c);
+    }
+
     // ── NES row (Phase 2.3) ──────────────────────────────────────────────────
     // Crush walks DOWN the 16-entry NTSC DPCM timer table: index 15
     // (33.1 kHz) at 0 % to index 0 (~4.2 kHz) at 100 % (ARCHITECTURE "Crush

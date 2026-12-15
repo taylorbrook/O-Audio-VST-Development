@@ -116,6 +116,15 @@ OEmulatorAudioProcessor::OEmulatorAudioProcessor()
     // (level within 0.4-0.8 dB of 1.9.0, still 16 levels), GB Pocket Speaker
     // 75 -> 78 (held under the 80 % AA-open step; ~2 dB quieter than 1.9.0).
     // SNES presets measured within 0.55 dB of 1.9.0 without the tanh — kept.
+    //
+    // v1.11.0: on SNES / PS1 crush now sets the SOURCE SAMPLE RATE (SNES
+    // 32 k -> 8 k, PS1 22.05 k -> 8 k, log; the drive still rides it). Each
+    // SNES / PS1 preset re-voiced by target rate, level held within 2 dB of
+    // 1.10.0 (harness PV): Lo-Fi Drums 55 -> 70 (12.1 kHz), SNES Signature
+    // 35 -> 50 (16 kHz), SNES Worn Cart 65 -> 80 (10.6 kHz), PS1 Demo Disc
+    // 70 -> 68 (11.025 kHz, the classic PS1 rate). Kept, now meaning a rate:
+    // Subtle Glue 15 (26 kHz), PS1 Signature 40 (14.7 kHz), Reverb Chamber
+    // 20 (18 kHz), Tape Wash 30 (16.3 kHz).
     std::vector<OuariconPresetManager::FactoryPresetDef> factoryPresets {
         { "Crush Extreme",
           { { "console", 2.0f }, { "crush", 100.0f }, { "age", 30.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
@@ -128,7 +137,7 @@ OEmulatorAudioProcessor::OEmulatorAudioProcessor()
         { "Genesis Signature",
           { { "console", 4.0f }, { "crush", 45.0f }, { "age",  5.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
         { "Lo-Fi Drums",
-          { { "console", 0.0f }, { "crush", 55.0f }, { "age", 25.0f }, { "reverb", 8.0f }, { "mix", 100.0f } } },
+          { { "console", 0.0f }, { "crush", 70.0f }, { "age", 25.0f }, { "reverb", 8.0f }, { "mix", 100.0f } } },
         { "NES Basement",
           { { "console", 2.0f }, { "crush", 80.0f }, { "age", 70.0f }, { "reverb", 10.0f }, { "mix", 100.0f } } },
         { "NES Signature",
@@ -136,15 +145,15 @@ OEmulatorAudioProcessor::OEmulatorAudioProcessor()
         { "Parallel Grit",
           { { "console", 4.0f }, { "crush", 85.0f }, { "age", 15.0f }, { "reverb", 0.0f }, { "mix", 45.0f } } },
         { "PS1 Demo Disc",
-          { { "console", 1.0f }, { "crush", 70.0f }, { "age", 45.0f }, { "reverb", 55.0f }, { "mix", 100.0f } } },
+          { { "console", 1.0f }, { "crush", 68.0f }, { "age", 45.0f }, { "reverb", 55.0f }, { "mix", 100.0f } } },
         { "PS1 Signature",
           { { "console", 1.0f }, { "crush", 40.0f }, { "age", 8.0f }, { "reverb", 30.0f }, { "mix", 100.0f } } },
         { "Reverb Chamber",
           { { "console", 1.0f }, { "crush", 20.0f }, { "age", 10.0f }, { "reverb", 85.0f }, { "mix", 100.0f } } },
         { "SNES Signature",
-          { { "console", 0.0f }, { "crush", 35.0f }, { "age", 10.0f }, { "reverb", 12.0f }, { "mix", 100.0f } } },
+          { { "console", 0.0f }, { "crush", 50.0f }, { "age", 10.0f }, { "reverb", 12.0f }, { "mix", 100.0f } } },
         { "SNES Worn Cart",
-          { { "console", 0.0f }, { "crush", 65.0f }, { "age", 60.0f }, { "reverb", 20.0f }, { "mix", 100.0f } } },
+          { { "console", 0.0f }, { "crush", 80.0f }, { "age", 60.0f }, { "reverb", 20.0f }, { "mix", 100.0f } } },
         { "Subtle Glue",
           { { "console", 0.0f }, { "crush", 15.0f }, { "age", 5.0f }, { "reverb", 0.0f }, { "mix", 35.0f } } },
         { "Tape Wash",

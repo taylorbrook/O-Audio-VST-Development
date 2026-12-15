@@ -160,6 +160,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <complex>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -414,6 +415,34 @@ namespace
             oemu::ConsoleEngine::legacyColourForTest = on;
             oemu::WaveQuantizer::legacyDacTableForTest = on;
         }
+    };
+
+    //==========================================================================
+    // ── v1.11.0 re-anchor (SNES / PS1 crush = source sample rate — /improve) ─
+    //
+    // SNES and PS1 now run AA -> crush-set source rate -> codec -> Gaussian
+    // pitch counter -> fixed mixer rate -> clean sinc to host, the shift floor
+    // and AA-open retired; the reported latency rose (PS1's 28-sample block
+    // at 8 kHz), so NES / GB / Genesis prime deeper too. Every anchor MOVED.
+    // Proof the moves are this change ALONE: with LegacyCrushScope the same
+    // renders reproduce the v1.10.0 anchors bit for bit (and, stacked with
+    // the older scopes, everything before).
+
+    constexpr juce::uint64 kDigestAnchor1100CanonicalSnesRetired1110 = kDigestAnchor1100CanonicalSnes;
+    constexpr juce::uint64 kDigestAnchor180Ps1ReverbRetired1110      = kDigestAnchor180Ps1Reverb;
+    constexpr juce::uint64 kDigestAnchor1100SwitchMatrixRetired1110  = kDigestAnchor1100SwitchMatrix;
+
+    constexpr juce::uint64 kDigestAnchor1110CanonicalSnes = 0xfd6fd0ab0294f5baULL;   // recorded at the v1.11.0 commit
+    constexpr juce::uint64 kDigestAnchor1110Ps1Reverb     = 0x8da90ea0293bf182ULL;   // recorded at the v1.11.0 commit
+    constexpr juce::uint64 kDigestAnchor1110SwitchMatrix  = 0x77eb0d3b3a511465ULL;   // recorded at the v1.11.0 commit
+
+    /** The v1.11.0 negative control: the ≤ 1.10.0 SNES / PS1 crush and
+        latency. Set before the processor is made (prepare reads it). */
+    struct LegacyCrushScope
+    {
+        LegacyCrushScope()  { set (true); }
+        ~LegacyCrushScope() { set (false); }
+        static void set (bool on) { oemu::ConsoleEngine::legacyCrushForTest = on; }
     };
 
     //==========================================================================
@@ -2764,6 +2793,388 @@ int main()
     }
 
     //==========================================================================
+    // SR — v1.11.0 SNES / PS1 crush = source sample rate.
+    //
+    //   SR1 mapping     — pitch register at crush 0 / 50 / 100 (SNES 1000h /
+    //                     800h / 400h = 32 / 16 / 8 kHz; PS1 800h / 4D2h /
+    //                     2E7h = 22.05 / 13.28 / 8.0 kHz); shift floor and
+    //                     AA-open steps retired (0 at crush 100); the legacy
+    //                     scope routes back to the console-rate path.
+    //   SR2 band        — codecs bypassed, crush 100 (8 kHz source): a 6 kHz
+    //                     tone is removed (<= -60 dB) and leaves no alias at
+    //                     fs − 6 kHz (<= -60 dB); 1 kHz passes (>= -6 dB); at
+    //                     crush 0 the 6 kHz tone passes. NEGATIVE CONTROL: the
+    //                     legacy crush passes 6 kHz at crush 100.
+    //   SR3 delay       — phase of 500 / 1500 Hz through crush 0 / 50 / 100
+    //                     agree within 0.05 host samples (SNES, PS1 × 44.1 /
+    //                     48 / 96 k): the latency is constant across crush.
+    //   SR4 sweep       — crush stepped 0 -> 100 -> 0 -> 50 -> 100 -> 25 -> 0
+    //                     on a 440 Hz sine: zero-crossing pitch within
+    //                     ±1 cent in every 50 ms window (no Doppler), and no
+    //                     click: local 1 ms-frame kappa (peak |d2| vs the
+    //                     frames 5 ms either side) <= 2; NEGATIVE CONTROL: a
+    //                     spliced −40 dBFS step reads > 2.
+    //   SR5 invariance  — crush sweeps on SNES then PS1 (codec + reverb +
+    //                     age on) bit-identical across block regimes.
+    //   SR6 latency     — reported latency <= 8.0 ms, and constant in ms
+    //                     (±0.1 ms) across 44.1 – 192 kHz once the fixed
+    //                     32-sample chunk feeder is taken out.
+    {
+        const double savedHz = gLmHz, savedFs = gLmFs;
+        const float savedAmp = gLmAmp;
+        const char* names[2] = { "SNES", "PS1" };
+
+        auto makeSr = [&] (int console, double fs, float crush)
+        {
+            auto p = makeProcAtRate (fs);
+            setParam (*p, "console", (float) console);
+            setParam (*p, "crush", crush);
+            setParam (*p, "age", 0.0f);
+            setParam (*p, "reverb", 0.0f);
+            setParam (*p, "mix", 100.0f);
+            return p;
+        };
+
+        /** Hann-windowed complex amplitude of x at hz over [from, from+len). */
+        auto toneAt = [] (const float* x, int from, int len, double fs, double hz)
+        {
+            double re = 0.0, im = 0.0, wsum = 0.0;
+            const double w0 = juce::MathConstants<double>::twoPi * hz / fs;
+            for (int i = 0; i < len; ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi
+                                                       * (double) i / (double) len);
+                const double ph = w0 * (double) (from + i);
+                re += w * (double) x[from + i] * std::cos (ph);
+                im -= w * (double) x[from + i] * std::sin (ph);
+                wsum += w;
+            }
+            return std::complex<double> (2.0 * re / wsum, 2.0 * im / wsum);
+        };
+
+        auto renderTone = [&] (int console, double fs, float crush, double hz, float amp,
+                               juce::AudioBuffer<float>& out)
+        {
+            gLmHz = hz; gLmFs = fs; gLmAmp = amp;
+            auto p = makeSr (console, fs, crush);
+            renderInto (*p, out, (int) (fs * 0.6) + 16384, { 512 }, lmSineAt);
+            return p;
+        };
+
+        // ── SR1 ──────────────────────────────────────────────────────────────
+        {
+            const int want[2][3] = { { 4096, 2048, 1024 }, { 2048, 1234, 743 } };
+            const float crushes[3] = { 0.0f, 50.0f, 100.0f };
+            bool ok = true;
+            juce::String d;
+
+            for (int c = 0; c < 2; ++c)
+                for (int k = 0; k < 3; ++k)
+                {
+                    auto p = makeSr (c, 48000.0, crushes[k]);
+                    juce::AudioBuffer<float> b;
+                    renderInto (*p, b, 4096, { 512 }, noiseAt);
+                    const auto& e = p->getEngineForTest();
+                    const int got = e.getSourcePitchTargetForTest (c);
+                    const bool stepsRetired = e.getShiftFloorStepForTest (c) == 0
+                                           && e.getAaIndexStepForTest (c) == 0;
+                    ok = ok && e.usesSourceRateForTest (c) && got == want[c][k] && stepsRetired;
+                    d << names[c] << "@" << (int) crushes[k] << " "
+                      << juce::String::toHexString (got) << (stepsRetired ? "" : " STEPS!") << "; ";
+                }
+
+            {
+                LegacyCrushScope legacy;
+                auto p = makeSr (0, 48000.0, 100.0f);
+                const auto& e = p->getEngineForTest();
+                ok = ok && ! e.usesSourceRateForTest (0) && ! e.usesSourceRateForTest (1);
+            }
+
+            check ("SR1 crush -> pitch register (SNES 1000h..400h, PS1 800h..2E7h), steps retired", ok, d);
+        }
+
+        // ── SR2 ──────────────────────────────────────────────────────────────
+        {
+            oemu::ConsoleEngine::codecBypassForTest = true;
+            const double fs = 48000.0;
+            const int from = (int) (fs * 0.3), len = 16384;
+            bool ok = true;
+            juce::String d;
+
+            auto db = [] (std::complex<double> a, double ref)
+            {
+                return 20.0 * std::log10 (juce::jmax (1.0e-12, std::abs (a) / ref));
+            };
+
+            for (int c = 0; c < 2; ++c)
+            {
+                juce::AudioBuffer<float> b;
+
+                auto p = renderTone (c, fs, 100.0f, 6000.0, 0.5f, b);
+                const auto& e = p->getEngineForTest();
+                const double srcFs = (double) e.getSourcePitchForTest (c)
+                                   * oemu::ConsoleEngine::sourceConfig (c).mixerRate / 4096.0;
+                const double gone  = db (toneAt (b.getReadPointer (0), from, len, fs, 6000.0), 0.5);
+                const double alias = db (toneAt (b.getReadPointer (0), from, len, fs, srcFs - 6000.0), 0.5);
+
+                renderTone (c, fs, 100.0f, 1000.0, 0.5f, b);
+                const double pass1k = db (toneAt (b.getReadPointer (0), from, len, fs, 1000.0), 0.5);
+                const double image = db (toneAt (b.getReadPointer (0), from, len, fs, srcFs - 1000.0), 0.5);
+
+                renderTone (c, fs, 0.0f, 6000.0, 0.5f, b);
+                const double pass6k = db (toneAt (b.getReadPointer (0), from, len, fs, 6000.0), 0.5);
+
+                ok = ok && gone <= -60.0 && alias <= -60.0 && pass1k >= -6.0 && pass6k >= -6.0;
+                d << names[c] << ": 6k@100 " << juce::String (gone, 1) << " alias "
+                  << juce::String (alias, 1) << ", 1k@100 " << juce::String (pass1k, 1)
+                  << " (Gaussian image " << juce::String (image, 1) << "), 6k@0 "
+                  << juce::String (pass6k, 1) << " dB; ";
+            }
+
+            check ("SR2 crush 100: band follows the 8 kHz source (6 kHz <= -60 dB, alias <= -60 dB, 1 kHz passes)",
+                   ok, d);
+
+            double legacy6k = 0.0;
+            {
+                LegacyCrushScope legacy;
+                juce::AudioBuffer<float> b;
+                renderTone (0, fs, 100.0f, 6000.0, 0.5f, b);
+                legacy6k = db (toneAt (b.getReadPointer (0), from, len, fs, 6000.0), 0.5);
+            }
+            check ("SR2 negative control (legacy crush 100 keeps 6 kHz)", legacy6k > -10.0,
+                   juce::String (legacy6k, 1) + " dB");
+
+            oemu::ConsoleEngine::codecBypassForTest = false;
+        }
+
+        // ── SR3 ──────────────────────────────────────────────────────────────
+        {
+            oemu::ConsoleEngine::codecBypassForTest = true;
+            const double rates[3] = { 44100.0, 48000.0, 96000.0 };
+            const double hzs[2] = { 500.0, 1500.0 };
+            const float crushes[3] = { 0.0f, 50.0f, 100.0f };
+            double worst = 0.0;
+            juce::String where;
+
+            for (int c = 0; c < 2; ++c)
+                for (double fs : rates)
+                    for (double hz : hzs)
+                    {
+                        const int from = (int) (fs * 0.3), len = (int) (fs * 0.25);
+                        std::complex<double> ref;
+                        for (int k = 0; k < 3; ++k)
+                        {
+                            juce::AudioBuffer<float> b;
+                            renderTone (c, fs, crushes[k], hz, 0.25f, b);
+                            const auto h = toneAt (b.getReadPointer (0), from, len, fs, hz);
+                            if (k == 0) { ref = h; continue; }
+                            const double dt = std::abs (std::arg (h / ref))
+                                            / (juce::MathConstants<double>::twoPi * hz) * fs;
+                            if (dt > worst)
+                            {
+                                worst = dt;
+                                where = juce::String (names[c]) + " " + juce::String (hz, 0) + " Hz @ "
+                                      + juce::String (fs / 1000.0, 1) + "k crush "
+                                      + juce::String ((int) crushes[k]);
+                            }
+                        }
+                    }
+
+            check ("SR3 delay constant across crush (<= 0.05 host samples)", worst <= 0.05,
+                   "worst " + juce::String (worst, 4) + " samples (" + where + ")");
+            oemu::ConsoleEngine::codecBypassForTest = false;
+        }
+
+        // ── SR4 ──────────────────────────────────────────────────────────────
+        {
+            oemu::ConsoleEngine::codecBypassForTest = true;
+            const double fs = 48000.0;
+            const int total = 60000;
+            const std::vector<TimelineEvent> ev {
+                { 0, "crush", 0.0f }, { 8000, "crush", 100.0f }, { 16000, "crush", 0.0f },
+                { 24000, "crush", 50.0f }, { 32000, "crush", 100.0f }, { 40000, "crush", 25.0f },
+                { 48000, "crush", 0.0f } };
+
+            // Local click measure (pattern_click_kappa_masked_by_level_change):
+            // per 1 ms frame the peak |second difference|, against the larger
+            // of the frames 5 ms either side. A click is an isolated spike
+            // (kappa >> 1); a glide (rate, drive, Gaussian images moving)
+            // evolves over tens of ms (kappa ~ 1).
+            auto worstKappa = [] (const juce::AudioBuffer<float>& b, int from, int to, int frame)
+            {
+                std::vector<double> m;
+                for (int f0 = from; f0 + frame <= to; f0 += frame)
+                {
+                    double v = 0.0;
+                    for (int ch = 0; ch < 2; ++ch)
+                    {
+                        const float* x = b.getReadPointer (ch);
+                        for (int n = juce::jmax (2, f0); n < f0 + frame; ++n)
+                            v = juce::jmax (v, (double) std::abs (x[n] - 2.0f * x[n - 1] + x[n - 2]));
+                    }
+                    m.push_back (v);
+                }
+                double worst = 0.0;
+                for (size_t i = 5; i + 5 < m.size(); ++i)
+                    worst = juce::jmax (worst, m[i] / juce::jmax (1.0e-7, juce::jmax (m[i - 5], m[i + 5])));
+                return worst;
+            };
+
+            bool ok = true;
+            juce::String d;
+            const int frame = (int) (fs * 0.001);
+
+            for (int c = 0; c < 2; ++c)
+            {
+                // 0.12 peak: under the rail even at crush 100's +12 dB drive,
+                // so clipping harmonics cannot pose as clicks.
+                gLmHz = 440.0; gLmFs = fs; gLmAmp = 0.12f;
+
+                auto p = makeSr (c, fs, 0.0f);
+                juce::AudioBuffer<float> b;
+                renderTimeline (*p, b, total, { 512 }, lmSineAt, ev);
+                const bool landed = p->getEngineForTest().getSourcePitchTargetForTest (c)
+                                    == (c == 0 ? 4096 : 2048);
+
+                std::vector<float> x = channelToVector (b, 0);
+                double worstC = 0.0;
+                for (int from = 4000; from + 2400 <= total; from += 1200)
+                {
+                    const double f = meanFreqZeroCross (x, from, 2400, fs);
+                    worstC = juce::jmax (worstC, std::abs (1200.0 * std::log2 (f / 440.0)));
+                }
+
+                const double kappa = worstKappa (b, 4000, total, frame);
+
+                // Negative control: the same render with a 0.01 step (−40 dBFS,
+                // −22 dB re the sine) spliced in mid-glide must read as a click
+                // — the gate's stated sensitivity against moving images.
+                juce::AudioBuffer<float> clicked (b);
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int n = 8600; n < total; ++n)
+                        clicked.setSample (ch, n, clicked.getSample (ch, n) + 0.01f);
+                const double kappaNeg = worstKappa (clicked, 4000, total, frame);
+
+                ok = ok && landed && worstC <= 1.0 && kappa <= 2.0 && kappaNeg > 2.0;
+                d << names[c] << ": pitch " << juce::String (worstC, 3) << " c, kappa "
+                  << juce::String (kappa, 2) << " (spliced click " << juce::String (kappaNeg, 2) << ")"
+                  << (landed ? "" : " (pitch did not land)") << "; ";
+            }
+
+            check ("SR4 crush sweep: no pitch shift (<= 1 cent), no click (local kappa <= 2; a spliced -40 dBFS step reads > 2)", ok, d);
+            oemu::ConsoleEngine::codecBypassForTest = false;
+        }
+
+        // ── SR5 ──────────────────────────────────────────────────────────────
+        {
+            const std::vector<TimelineEvent> ev {
+                { 3000, "crush", 100.0f }, { 7000, "crush", 10.0f }, { 11000, "crush", 70.0f },
+                { 15000, "console", 1.0f }, { 19000, "crush", 0.0f }, { 23000, "crush", 100.0f },
+                { 27000, "crush", 35.0f } };
+
+            auto digestFor = [&] (const std::vector<int>& sizes)
+            {
+                auto p = makeProc();
+                setParam (*p, "crush", 40.0f);
+                setParam (*p, "reverb", 30.0f);
+                juce::AudioBuffer<float> b;
+                renderTimeline (*p, b, kRenderSamples, sizes, noiseAt, ev);
+                std::vector<float> flat;
+                for (int n = 0; n < kRenderSamples; ++n)
+                    for (int ch = 0; ch < 2; ++ch)
+                        flat.push_back (b.getSample (ch, n));
+                return fnv1a64 (flat);
+            };
+
+            const auto ref = digestFor ({ 512 });
+            const bool ok = digestFor ({ 4096 }) == ref
+                         && digestFor ({ 1, 7, 64, 333, 4096 }) == ref
+                         && digestFor ({ 13 }) == ref;
+            check ("SR5 crush sweeps (SNES -> PS1, codec + reverb + age) block-size invariant", ok,
+                   juce::String::formatted ("ref %016llx", (unsigned long long) ref));
+        }
+
+        // ── SR6 ──────────────────────────────────────────────────────────────
+        {
+            double lo = 1.0e9, hi = 0.0;
+            bool ok = true;
+            juce::String d;
+            for (double fs : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
+            {
+                auto p = makeProcAtRate (fs);
+                const int lat = p->getLatencySamples();
+                const double ms = 1000.0 * (double) lat / fs;
+                // The fixed 32-sample chunk feeder is the one term that is
+                // samples, not time; the rest must be rate-invariant.
+                const double msPath = 1000.0 * (double) (lat - 32) / fs;
+                lo = juce::jmin (lo, msPath);
+                hi = juce::jmax (hi, juce::jmax (msPath, ms - 1000.0 * 32.0 / 44100.0));
+                ok = ok && lat <= 4096;
+                d << juce::String (fs / 1000.0, 1) << "k " << lat << " (" << juce::String (ms, 2) << " ms); ";
+            }
+            check ("SR6 latency <= 8.0 ms, rate-invariant past the 32-sample feeder (+-0.1 ms)",
+                   ok && hi <= 8.0 && hi - lo <= 0.2, d + "path spread " + juce::String (hi - lo, 3) + " ms");
+        }
+
+        // ── PV: SNES / PS1 factory presets re-voiced (mirrors the table in
+        //    PluginProcessor.cpp — keep them in step). 1.10.0 values through
+        //    LegacyCrushScope vs the 1.11.0 values: level within ±2 dB on the
+        //    12-tone excitation; centroid printed (the new crush is darker
+        //    by design — it now sets the source rate). ─────────────────────
+        {
+            struct P { const char* name; int console; float oldCrush, newCrush, age, reverb, mix; };
+            const P presets[] = {
+                { "Lo-Fi Drums",    0, 55, 70, 25,  8, 100 }, { "SNES Signature", 0, 35, 50, 10, 12, 100 },
+                { "SNES Worn Cart", 0, 65, 80, 60, 20, 100 }, { "Subtle Glue",    0, 15, 15,  5,  0,  35 },
+                { "PS1 Demo Disc",  1, 70, 68, 45, 55, 100 }, { "PS1 Signature",  1, 40, 40,  8, 30, 100 },
+                { "Reverb Chamber", 1, 20, 20, 10, 85, 100 }, { "Tape Wash",      1, 30, 30, 65, 40,  85 } };
+
+            struct M { double rms, centroid; };
+            auto measure = [&] (const P& pr, float crush, bool legacy)
+            {
+                if (legacy) LegacyCrushScope::set (true);
+                gToneFs = 48000.0;
+                auto p = makeProc();
+                setParam (*p, "console", (float) pr.console);
+                setParam (*p, "crush", crush);
+                setParam (*p, "age", pr.age);
+                setParam (*p, "reverb", pr.reverb);
+                setParam (*p, "mix", pr.mix);
+                juce::AudioBuffer<float> b;
+                renderInto (*p, b, 48000, { 512 }, multitoneAt);
+                if (legacy) LegacyCrushScope::set (false);
+                auto x = channelToVector (b, 0);
+                const auto sp = analyze (x, 16000, 48000.0);
+                return M { 20.0 * std::log10 (juce::jmax (1.0e-9, rmsRange (x, 16000, 48000))),
+                           sp.centroid (50.0, 20000.0) };
+            };
+
+            double worst = 0.0;
+            juce::String d;
+            for (const auto& pr : presets)
+            {
+                const auto o = measure (pr, pr.oldCrush, true);
+                const auto n = measure (pr, pr.newCrush, false);
+                const double hz = pr.console == 0 ? oemu::CrushCurve::snesSourceRateHz (pr.newCrush)
+                                                  : oemu::CrushCurve::ps1SourceRateHz (pr.newCrush);
+                std::printf ("    PV %-15s crush %3.0f -> %3.0f (source %5.0f Hz): level %+.2f dB, "
+                             "centroid %4.0f -> %4.0f Hz\n", pr.name, pr.oldCrush, pr.newCrush, hz,
+                             n.rms - o.rms, o.centroid, n.centroid);
+                if (std::abs (n.rms - o.rms) > std::abs (worst))
+                {
+                    worst = n.rms - o.rms;
+                    d = juce::String (pr.name);
+                }
+            }
+
+            check ("PV SNES / PS1 presets re-voiced: level within +-2 dB of 1.10.0", std::abs (worst) <= 2.0,
+                   "worst " + juce::String (worst, 2) + " dB (" + d + ")");
+        }
+
+        gLmHz = savedHz; gLmFs = savedFs; gLmAmp = savedAmp;
+    }
+
+    //==========================================================================
     // D — digest anchors (plan decision #1). Canonical render: baseline
     // (SNES, crush 50, mix 100), flat {512}. Excitation is FULL-SCALE noiseAt
     // — the SAME signal the Stage-1 anchor was recorded with, so the
@@ -2798,6 +3209,7 @@ int main()
         {
             std::vector<float> legacyFlat;
             {
+                LegacyCrushScope legacyCrush;
                 LegacyDataScope legacy;
                 LegacyColourScope legacyCol;
                 auto lp = makeProc();
@@ -2816,6 +3228,7 @@ int main()
         {
             std::vector<float> legacyFlat;
             {
+                LegacyCrushScope legacyCrush;
                 LegacyColourScope legacyCol;
                 auto lp = makeProc();
                 renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
@@ -2826,16 +3239,33 @@ int main()
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
-        if (kDigestAnchor1100CanonicalSnes != 0)
+        // v1.11.0: crush = source sample rate moved it; the legacy crush
+        // alone must reproduce the retired v1.10.0 anchor.
+        check ("D v1.10.0 anchor moved (v1.11.0 source-rate crush)",
+               digest != kDigestAnchor1100CanonicalSnesRetired1110);
         {
-            check ("D v1.10.0 anchor", digest == kDigestAnchor1100CanonicalSnes,
+            std::vector<float> legacyFlat;
+            {
+                LegacyCrushScope legacyCrush;
+                auto lp = makeProc();
+                renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
+            }
+            const juce::uint64 legacyDigest = fnv1a64 (legacyFlat);
+            check ("D legacy crush reproduces v1.10.0 anchor (move = source-rate crush only)",
+                   legacyDigest == kDigestAnchor1100CanonicalSnesRetired1110,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor1110CanonicalSnes != 0)
+        {
+            check ("D v1.11.0 anchor", digest == kDigestAnchor1110CanonicalSnes,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor1100CanonicalSnes));
+                       (unsigned long long) kDigestAnchor1110CanonicalSnes));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor1100CanonicalSnes unrecorded — RECORD "
-                         "%016llx at the v1.10.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor1110CanonicalSnes unrecorded — RECORD "
+                         "%016llx at the v1.11.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2873,6 +3303,7 @@ int main()
         {
             std::vector<float> legacyFlat;
             {
+                LegacyCrushScope legacyCrush;
                 LegacyDataScope legacy;
                 LegacyReverbResampleScope legacyRev;
                 auto lp = makeProc();
@@ -2893,6 +3324,7 @@ int main()
         {
             std::vector<float> legacyFlat;
             {
+                LegacyCrushScope legacyCrush;
                 LegacyReverbResampleScope legacyRev;
                 auto lp = makeProc();
                 setParam (*lp, "console", 1.0f);
@@ -2905,16 +3337,35 @@ int main()
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
-        if (kDigestAnchor180Ps1Reverb != 0)
+        // v1.11.0: crush = source sample rate moved it; the legacy crush
+        // alone must reproduce the retired v1.8.0 anchor.
+        check ("D2 v1.8.0 anchor moved (v1.11.0 source-rate crush)",
+               digest != kDigestAnchor180Ps1ReverbRetired1110);
         {
-            check ("D2 v1.8.0 anchor", digest == kDigestAnchor180Ps1Reverb,
+            std::vector<float> legacyFlat;
+            {
+                LegacyCrushScope legacyCrush;
+                auto lp = makeProc();
+                setParam (*lp, "console", 1.0f);
+                setParam (*lp, "reverb", 60.0f);
+                renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
+            }
+            const juce::uint64 legacyDigest = fnv1a64 (legacyFlat);
+            check ("D2 legacy crush reproduces v1.8.0 anchor (move = source-rate crush only)",
+                   legacyDigest == kDigestAnchor180Ps1ReverbRetired1110,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor1110Ps1Reverb != 0)
+        {
+            check ("D2 v1.11.0 anchor", digest == kDigestAnchor1110Ps1Reverb,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor180Ps1Reverb));
+                       (unsigned long long) kDigestAnchor1110Ps1Reverb));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor180Ps1Reverb unrecorded — RECORD "
-                         "%016llx at the v1.8.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor1110Ps1Reverb unrecorded — RECORD "
+                         "%016llx at the v1.11.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2952,6 +3403,7 @@ int main()
         // v1.6.2: whole-sample NES ticks (plus the v1.7.0 legacy data, since
         // the matrix runs SNES/PS1 + reverb) must reproduce the v1.6.1 anchor.
         {
+            LegacyCrushScope legacyCrush;
             LegacyDataScope legacyData;
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
@@ -2968,6 +3420,7 @@ int main()
 
         // v1.7.0: legacy fit + legacy Hall alone must reproduce v1.6.2.
         {
+            LegacyCrushScope legacyCrush;
             LegacyDataScope legacyData;
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
@@ -3006,6 +3459,7 @@ int main()
         check ("D3 v1.7.0 anchor moved (v1.8.0 reverb resampling)",
                digest != kDigestAnchor170SwitchMatrixRetired180);
         {
+            LegacyCrushScope legacyCrush;
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
             LegacyColourScope legacyCol;
@@ -3022,6 +3476,7 @@ int main()
         check ("D3 v1.8.0 anchor moved (v1.9.0 Genesis corner + ladder)",
                digest != kDigestAnchor180SwitchMatrixRetired190);
         {
+            LegacyCrushScope legacyCrush;
             LegacyGenesisScope legacyGen;
             LegacyColourScope legacyCol;
             juce::AudioBuffer<float> legacyBuf;
@@ -3037,6 +3492,7 @@ int main()
         check ("D3 v1.9.0 anchor moved (v1.10.0 output colour)",
                digest != kDigestAnchor190SwitchMatrixRetired1100);
         {
+            LegacyCrushScope legacyCrush;
             LegacyColourScope legacyCol;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
@@ -3046,16 +3502,31 @@ int main()
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
-        if (kDigestAnchor1100SwitchMatrix != 0)
+        // v1.11.0: crush = source sample rate (SNES / PS1) and the deeper
+        // priming on NES / GB / Genesis moved it; the legacy crush alone
+        // must reproduce v1.10.0.
+        check ("D3 v1.10.0 anchor moved (v1.11.0 source-rate crush)",
+               digest != kDigestAnchor1100SwitchMatrixRetired1110);
         {
-            check ("D3 v1.10.0 anchor", digest == kDigestAnchor1100SwitchMatrix,
+            LegacyCrushScope legacyCrush;
+            juce::AudioBuffer<float> legacyBuf;
+            const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
+
+            check ("D3 legacy crush reproduces v1.10.0 anchor (move = source-rate crush only)",
+                   legacyDigest == kDigestAnchor1100SwitchMatrixRetired1110,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor1110SwitchMatrix != 0)
+        {
+            check ("D3 v1.11.0 anchor", digest == kDigestAnchor1110SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor1100SwitchMatrix));
+                       (unsigned long long) kDigestAnchor1110SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor1100SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.10.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor1110SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.11.0 commit\n",
                          (unsigned long long) digest);
         }
     }

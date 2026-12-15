@@ -2,6 +2,46 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.11.0] - 2026-12-15
+
+**On SNES and PS1, Crush now sets the source sample rate, which is how real games lost quality: a sample stored at 8–32 kHz, played by a voice that steps it to the console's fixed mixer rate.** The chain is host → anti-alias sinc at the source Nyquist → source rate → codec round trip → 4-tap Gaussian on the chip's pitch counter → mixer rate (32 kHz SNES, 44.1 kHz PS1) → clean sinc reconstruction to host. MINOR: no parameter ID, range or state change. Crush means something new on SNES and PS1, the reported latency rises, and every render moves. NES, Game Boy and Genesis sound the same but now sit behind the larger latency.
+
+### Changed
+
+- **SNES / PS1 Crush = source sample rate.** SNES: 32 kHz at 0 % to 8 kHz at 100 % (16 kHz at 50 %). PS1: 22.05 kHz to 8 kHz (11.025 kHz near 68 %). Both maps are log, equal octaves per percent. The rate is the chip's integer pitch register: SNES 1000h→400h on a 32 kHz mixer, PS1 800h→2E7h on 44.1 kHz. The Gaussian index is `(counter >> 4) & 0xFF`, as on the hardware, so the dark, imaged sound of a low-rate sample comes from the authentic interpolator rather than from a filter.
+- **Shift floor and AA-open retired on SNES / PS1.** No real encoder raised its shift floor. The AA-open (≥ 80 %) was nearly a no-op at 32 kHz. The anti-alias filter now follows the source Nyquist: a Kaiser-windowed sinc with its centre at fs/2, flat to ~0.40·fs, and ~70 dB down from ~0.60·fs. **Drive is kept** (0 → +12 dB across Crush). NES, Game Boy and Genesis keep their crush rows unchanged.
+- **Click-free, constant-delay rate changes.** The writer (source samples are taken where the pitch counter crosses each 1000h) and the voice (the same counter, D ticks later) share one counter. A rate change therefore moves no audio in time: no Doppler, no click and no micro-fade needed. The pitch glides on the integer register (15 ms). Delay is the same at every Crush value and block size.
+- **Reverb fed at the mixer rate**, after the Gaussian, as the hardware's reverb input is. SNES keeps its 24-tap-half send kernel at 32 kHz. PS1 gets a 32-half Kaiser kernel from 44.1 kHz (stop band from 11.025 kHz). The return is unchanged and stays aligned (RB2 worst −0.65 tick).
+- **Latency: 140 → 362 samples at 48 kHz (2.9 → 7.5 ms), still one constant figure for every console.** PS1's 28-sample SPU block at 8 kHz (3.5 ms) is the floor: the encoder needs the whole block before it can choose a filter and shift. On top of that come the AA look-ahead at 8 kHz, the 44.1 kHz send, and the age-drift rail. NES, GB and Genesis prime onto the new figure, which changes their renders only by delay (their priming stays under the ring cap). `kMaxWetLatencySamples` 1024 → 4096 (192 kHz needs 1343).
+- **Age drift kept at its ≤ 1.10.0 depth:** the SNES rail is 64 and the PS1 rail 26 host samples at 48 kHz, now scaled in time so the wobble is the same at every host rate. It is applied as a bounded time offset on the reconstruction read (G4: 9.06 cents at age 100).
+- **SNES / PS1 presets re-voiced by target source rate,** with level held within 2 dB of 1.10.0 (harness PV, 12-tone excitation):
+  - Lo-Fi Drums 55 → 70 (12.1 kHz, +0.13 dB)
+  - SNES Signature 35 → 50 (16 kHz, +0.49 dB)
+  - SNES Worn Cart 65 → 80 (10.6 kHz, +0.33 dB)
+  - PS1 Demo Disc 70 → 68 (11.025 kHz, −1.72 dB)
+  - Kept, but now meaning a rate: Subtle Glue 15 (26 kHz, +1.32 dB), PS1 Signature 40 (14.7 kHz, −0.93 dB), Reverb Chamber 20 (18 kHz, −0.83 dB), Tape Wash 30 (16.3 kHz, −0.38 dB).
+  - All eight are darker by design: SNES Signature's centroid moves 2366 → 1401 Hz. Factory files are rewritten on the version change.
+- **Crush tooltip** rewritten for the per-console meaning (en; fr marked `reviewed: false`, zh-Hans `'mt'`, pending review).
+
+### Testing
+
+- Render harness ALL PASS. New gates:
+  - **SR1**: Crush → pitch register: SNES 1000h / 800h / 400h, PS1 800h / 4D2h / 2E7h at 0 / 50 / 100 %. Shift-floor and AA-open steps are 0. The legacy scope routes back to the console-rate path.
+  - **SR2** (codecs bypassed, crush 100, 8 kHz source): a 6 kHz tone reads −113.8 dB on SNES and −102.3 dB on PS1. Its alias at fs − 6 kHz reads −70.0 and −69.3 dB, against a −60 dB budget. 1 kHz passes, and its Gaussian image at 7 kHz is −58.6 dB (SNES) and −49.1 dB (PS1). At crush 0, 6 kHz passes. **Negative control:** the 1.10.0 crush at 100 keeps 6 kHz at +4.4 dB.
+  - **SR3**: phase delay at 500 and 1500 Hz through crush 0 / 50 / 100, SNES and PS1 × 44.1 / 48 / 96 kHz, agrees to 0.017 host samples (budget 0.05).
+  - **SR4**: Crush is stepped 0 → 100 → 0 → 50 → 100 → 25 → 0 on a 440 Hz sine. Zero-crossing pitch holds within 0.020 cent (budget 1). Local 1 ms κ is 1.66 (SNES) and 1.61 (PS1), budget 2. **Negative control:** a spliced −40 dBFS step reads 4.13 / 4.89.
+  - **SR5**: Crush sweeps on SNES, then PS1, with codec, reverb and age on: bit-identical across {512}, {4096}, {1,7,64,333,4096} and {13}.
+  - **SR6**: latency 7.57 / 7.54 / 7.20 / 7.18 / 7.01 / 6.99 ms at 44.1 – 192 kHz. With the fixed 32-sample feeder taken out the spread is 0.050 ms.
+  - **PV**: preset levels against 1.10.0, worst −1.72 dB (budget ±2).
+- Every existing gate still passes: Z / Z2 xcorr 363 / 362 vs 362, RB1 / RB2 reverb priming and alignment, G4 drift, AN / AN2 / AN3 invariance, P1 CPU 0.015.
+- Digests re-anchored:
+  - SNES canonical ba74223b… → fd6fd0ab…
+  - PS1+reverb a0fba20b… → 8da90ea0…
+  - Switch matrix e9519d80… → 77eb0d3b…
+  - With the harness-only `LegacyCrushScope` (`ConsoleEngine::legacyCrushForTest`: the 1.10.0 SNES / PS1 path and latency), the same renders reproduce all three 1.10.0 anchors bit for bit. Stacked with the older scopes, they still reproduce v1.0.1, v1.6.1, v1.6.2, v1.7.0, v1.8.0 and v1.9.0.
+- auval PASS; pluginval strictness 10 SUCCESS (VST3).
+- Not yet listened to.
+
 ## [1.10.0] - 2026-12-15
 
 **The output stage no longer adds colour that the hardware lacks. SNES loses its tanh. Game Boy loses its 1.5× cubic clip and its made-up DAC error table, and gains the DMG output capacitor from Pan Docs.** MINOR: no parameter, range, state or latency change. PS1, NES and Genesis renders are unchanged; PS1+reverb is bit-identical to 1.9.0.

@@ -195,13 +195,13 @@ export const I18N = Object.freeze({
     // its place over a second sentence about the curve.
     'tip.crush': {
         en: { t: "Crush",
-              b: "How hard the signal is driven through the console's codec: encoder gain, coarser quantisation steps, and past 80 % the anti-alias filter opening for deliberate aliasing. At 0 the signal still makes the full codec round trip, so this thins the colour rather than bypassing it. 0 to 100 %." },
+              b: "How hard the console's codec degrades the signal, with more drive into it. SNES and PS1: a lower sample rate (32 to 8 kHz on SNES, 22.05 to 8 kHz on PS1). NES, Game Boy and Genesis: coarser steps and slower updates. At 0 the signal still makes the full codec round trip, so this thins the colour rather than bypassing it. 0 to 100 %." },
         fr: { t: "Broyage",
-              b: "À quel point le signal est poussé dans le codec de la console : le gain d’encodage, des pas de quantification plus grossiers et, au-delà de 80 %, l’ouverture du filtre anti-repliement pour un repliement volontaire. À 0 le signal traverse quand même tout le codec : ce réglage atténue la couleur, il ne la contourne pas. 0 à 100 %.",
-              reviewed: true },
+              b: "À quel point le codec de la console dégrade le signal, avec plus de gain en entrée. SNES et PS1 : une fréquence d’échantillonnage plus basse (de 32 à 8 kHz sur SNES, de 22,05 à 8 kHz sur PS1). NES, Game Boy et Genesis : des pas plus grossiers et des mises à jour plus lentes. À 0 le signal traverse quand même tout le codec : ce réglage atténue la couleur, il ne la contourne pas. 0 à 100 %.",
+              reviewed: false },
         'zh-Hans': { t: '压碎',
-              b: '信号被多用力地推过控制台的编解码器：编码器增益、更粗的量化步进，超过 80% 后还会打开抗混叠滤波器以获得刻意的混叠。为 0 时信号仍然走完整个编解码往返，因此这个旋钮是让色彩变淡，而不是把它旁通。0 到 100%。',
-              reviewed: 'bt' },
+              b: '控制台编解码器对信号的劣化程度，推入的增益也随之增大。SNES 与 PS1：采样率更低（SNES 从 32 降到 8 kHz，PS1 从 22.05 降到 8 kHz）。NES、Game Boy 与 Genesis：更粗的步进和更慢的更新。为 0 时信号仍然走完整个编解码往返，因此这个旋钮是让色彩变淡，而不是把它旁通。0 到 100%。',
+              reviewed: 'mt' },
     },
 
     // age — 0..100 %, default 20. The noise floor ramps in above ~5 %, which is

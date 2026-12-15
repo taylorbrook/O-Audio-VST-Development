@@ -33,9 +33,23 @@ namespace
 //==============================================================================
 // Pipeline
 
+int ConsoleEngine::Pipeline::sourcePitchFor (float crushPct) const noexcept
+{
+    const auto cfg = sourceConfig (consoleIndex);
+    const double hz = consoleIndex == 1 ? CrushCurve::ps1SourceRateHz (crushPct)
+                                        : CrushCurve::snesSourceRateHz (crushPct);
+    return SourceRatePath::pitchFor (cfg, hz);
+}
+
 ConsoleEngine::StepSet ConsoleEngine::Pipeline::computeSteps (float crushPct) const noexcept
 {
     StepSet s;
+
+    // v1.11.0: no integer steps on the source-rate path — shift floor 0,
+    // nominal AA set; the rate itself glides (SourceRatePath).
+    if (sourceRate)
+        return s;
+
     s.aaIndex = CrushCurve::aaOpenIndex (crushPct);
 
     switch (consoleIndex)
@@ -83,6 +97,7 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
                                        float crushPct)
 {
     consoleIndex = consoleIdx;
+    sourceRate = consoleIdx <= 1 && ! legacyCrushForTest;
     baseLpHz = (consoleIdx == 4 && legacyGenesisLpForTest) ? kGenesisLpHzLegacy
                                                             : spec.outputLpHz;
 
@@ -125,6 +140,13 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
 
     resampler.prepare (hostRate, spec.rate, aaCutoff, prime, spec.upsample, spec.gaussRom);
 
+    if (sourceRate)
+    {
+        srp.prepare (sourceConfig (consoleIdx), hostRate,
+                     reportedLatencySamples - FixedChunkFeeder::getLatencySamples());
+        maxDriftOffsetHost = srp.getDriftRailHost();
+    }
+
     brr[0].reset();
     brr[1].reset();
     spu[0].reset();
@@ -156,11 +178,28 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
     // schedule and add a known delay on top (their getExtraDelay…); it comes
     // out of the return ring's priming, so the alignment and the reported
     // latency are unchanged.
-    send.prepare (spec.rate, spec.reverbSendHalf);
     ret.prepare (hostRate, 0);
 
-    const double directHost  = ((double) prime + upsampleHist) * hostPerConsole;
-    const double sendHost    = (1.0 + send.getExtraDelayConsole()) * hostPerConsole;
+    double directHost, sendHost;
+
+    if (sourceRate)
+    {
+        // v1.11.0: the send is fed at the MIXER rate (after the Gaussian), as
+        // the hardware's reverb input; PS1's 44.1 kHz mix needs a 2:1 kernel.
+        const auto cfg = sourceConfig (consoleIdx);
+        const double hostPerMixer = hostRate / cfg.mixerRate;
+        send.prepare (cfg.mixerRate, consoleIdx == 1 ? kPs1MixerSendHalf : spec.reverbSendHalf);
+
+        directHost = srp.getDirectHostFromTick();
+        sendHost   = (1.0 + send.getExtraDelayConsole()) * hostPerMixer;
+    }
+    else
+    {
+        send.prepare (spec.rate, spec.reverbSendHalf);
+        directHost = ((double) prime + upsampleHist) * hostPerConsole;
+        sendHost   = (1.0 + send.getExtraDelayConsole()) * hostPerConsole;
+    }
+
     const double retHistHost = (1.0 + ret.getExtraDelayTicks()) * hostPerReverb;
 
     retPrimeUnclamped = (directHost - sendHost - retHistHost) / hostPerReverb;
@@ -183,6 +222,12 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
 
     applySteps (computeSteps (crushPct));
     pending = applied;
+
+    if (sourceRate)
+        srp.reset (sourcePitchFor (crushPct));
+
+    std::memset (bypassRing, 0, sizeof (bypassRing));
+    bypassW = 0;
 }
 
 void ConsoleEngine::Pipeline::reset (float crushPct) noexcept
@@ -206,6 +251,12 @@ void ConsoleEngine::Pipeline::reset (float crushPct) noexcept
     fadePos = -1;
     applySteps (computeSteps (crushPct));   // immediate — nothing rendered yet
     pending = applied;
+
+    if (sourceRate)
+        srp.reset (sourcePitchFor (crushPct));
+
+    std::memset (bypassRing, 0, sizeof (bypassRing));
+    bypassW = 0;
 }
 
 void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
@@ -233,8 +284,6 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
         gen[1].setUpdateRateHz (hz);
     }
 
-    resampler.setDriftRatioFactor (driftFactor);
-
     // ── Integer steps: 5 ms equal-gain micro-fade state machine (Task 18).
     //    Fade down, apply EVERYTHING pending at the trough, fade up. ─────────
     const StepSet target = computeSteps (crushPct);
@@ -255,79 +304,135 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
     if (fadePos == fadeHalfChunks)
         applySteps (pending);                // gain ~0 here — the step is inaudible
 
-    // ── AA + decimation (in place on the caller's chunk buffers) ────────────
-    const int nConsole = resampler.downsample (inL, inR, FixedChunkFeeder::kChunk,
-                                               consoleBuf[0], consoleBuf[1],
-                                               kConsoleCap);
-
-    // ── Drive -> int16-rail clip -> codec round trip -> upsample queue ──────
-    for (int i = 0; i < nConsole; ++i)
+    if (sourceRate)
     {
-        const float xl = juce::jlimit (-1.0f, 1.0f, consoleBuf[0][i] * drive);
-        const float xr = juce::jlimit (-1.0f, 1.0f, consoleBuf[1][i] * drive);
+        // ── v1.11.0 SNES / PS1: crush sets the source sample rate ───────────
+        srp.setTargetPitch (sourcePitchFor (crushPct));
 
-        float yl, yr;
-        float edge = 0.0f;   // exact step time within the slot (NES DPCM, v1.6.2)
-        switch (consoleIndex)
+        const int codecL = sourceConfig (consoleIndex).codecLatency;
+
+        auto codec = [this, drive, codecL] (float xl, float xr, float& yl, float& yr) noexcept
         {
-            case 0:
+            xl = juce::jlimit (-1.0f, 1.0f, xl * drive);
+            xr = juce::jlimit (-1.0f, 1.0f, xr * drive);
+
+            if (codecBypassForTest)
+            {
+                // Identity with the codec's own block delay (alignment holds).
+                bypassRing[0][bypassW] = xl;
+                bypassRing[1][bypassW] = xr;
+                const int rd = (bypassW - codecL) & (kBypassCap - 1);
+                yl = bypassRing[0][rd];
+                yr = bypassRing[1][rd];
+                bypassW = (bypassW + 1) & (kBypassCap - 1);
+                return;
+            }
+
+            if (consoleIndex == 0)
+            {
                 yl = brr[0].processSample (xl);
                 yr = brr[1].processSample (xr);
-                // v1.10.0: the S-DSP mixer's int16 clamp, at console rate
-                // before the Gaussian upsampler (replaces the host-rate
-                // tanh). The BRR decoder already saturates each sample to
-                // int16, so on the dry path this is the identity — kept as
-                // the explicit rail the hardware mixer applies.
-                if (! legacyColourForTest)
-                {
-                    yl = juce::jlimit (-1.0f, kInt16Max, yl);
-                    yr = juce::jlimit (-1.0f, kInt16Max, yr);
-                }
-                break;
-            case 1:
+            }
+            else
+            {
                 yl = spu[0].processSample (xl);
                 yr = spu[1].processSample (xr);
-                break;
-            case 2:
-                yl = dpcm[0].processSample (xl);
-                yr = dpcm[1].processSample (xr);
-                // Both channels share the timer (same rate, same reset), so
-                // their ticks coincide; one edge serves the stereo frame.
-                jassert (juce::exactlyEqual (dpcm[0].getLastEdge(), dpcm[1].getLastEdge()));
-                edge = dpcm[0].getLastEdge();
-                break;
-            case 3:
-                yl = gbq[0].processSample (xl);
-                yr = gbq[1].processSample (xr);
-                break;
-            case 4:
-            default:
-                yl = gen[0].processSample (xl);
-                yr = gen[1].processSample (xr);
-                break;
-        }
+            }
+        };
 
-        if (codecBypassForTest)
+        auto tick = [this, sendGain, reverbActive, &reverb] (float zl, float zr) noexcept
         {
-            yl = xl;
-            yr = xr;
-            edge = 0.0f;
+            if (reverbActive)
+                send.push (zl * sendGain, zr * sendGain,
+                           [this, &reverb] (float sl, float sr)
+                           {
+                               float rl, rr;
+                               reverb.processTick (sl, sr, rl, rr);
+                               ret.push (rl, rr);
+                           });
+        };
+
+        srp.processChunk (inL, inR, outL, outR, FixedChunkFeeder::kChunk,
+                          driftFactor, codec, tick);
+    }
+    else
+    {
+        resampler.setDriftRatioFactor (driftFactor);
+
+        // ── AA + decimation (in place on the caller's chunk buffers) ────────────
+        const int nConsole = resampler.downsample (inL, inR, FixedChunkFeeder::kChunk,
+                                                   consoleBuf[0], consoleBuf[1],
+                                                   kConsoleCap);
+
+        // ── Drive -> int16-rail clip -> codec round trip -> upsample queue ──────
+        for (int i = 0; i < nConsole; ++i)
+        {
+            const float xl = juce::jlimit (-1.0f, 1.0f, consoleBuf[0][i] * drive);
+            const float xr = juce::jlimit (-1.0f, 1.0f, consoleBuf[1][i] * drive);
+
+            float yl, yr;
+            float edge = 0.0f;   // exact step time within the slot (NES DPCM, v1.6.2)
+            switch (consoleIndex)
+            {
+                case 0:
+                    yl = brr[0].processSample (xl);
+                    yr = brr[1].processSample (xr);
+                    // v1.10.0: the S-DSP mixer's int16 clamp, at console rate
+                    // before the Gaussian upsampler (replaces the host-rate
+                    // tanh). The BRR decoder already saturates each sample to
+                    // int16, so on the dry path this is the identity — kept as
+                    // the explicit rail the hardware mixer applies.
+                    if (! legacyColourForTest)
+                    {
+                        yl = juce::jlimit (-1.0f, kInt16Max, yl);
+                        yr = juce::jlimit (-1.0f, kInt16Max, yr);
+                    }
+                    break;
+                case 1:
+                    yl = spu[0].processSample (xl);
+                    yr = spu[1].processSample (xr);
+                    break;
+                case 2:
+                    yl = dpcm[0].processSample (xl);
+                    yr = dpcm[1].processSample (xr);
+                    // Both channels share the timer (same rate, same reset), so
+                    // their ticks coincide; one edge serves the stereo frame.
+                    jassert (juce::exactlyEqual (dpcm[0].getLastEdge(), dpcm[1].getLastEdge()));
+                    edge = dpcm[0].getLastEdge();
+                    break;
+                case 3:
+                    yl = gbq[0].processSample (xl);
+                    yr = gbq[1].processSample (xr);
+                    break;
+                case 4:
+                default:
+                    yl = gen[0].processSample (xl);
+                    yr = gen[1].processSample (xr);
+                    break;
+            }
+
+            if (codecBypassForTest)
+            {
+                yl = xl;
+                yr = xr;
+                edge = 0.0f;
+            }
+
+            resampler.pushConsoleSample (yl, yr, edge);
+
+            if (reverbActive)
+                send.push (yl * sendGain, yr * sendGain,
+                           [this, &reverb] (float sl, float sr)
+                           {
+                               float rl, rr;
+                               reverb.processTick (sl, sr, rl, rr);
+                               ret.push (rl, rr);
+                           });
         }
 
-        resampler.pushConsoleSample (yl, yr, edge);
-
-        if (reverbActive)
-            send.push (yl * sendGain, yr * sendGain,
-                       [this, &reverb] (float sl, float sr)
-                       {
-                           float rl, rr;
-                           reverb.processTick (sl, sr, rl, rr);
-                           ret.push (rl, rr);
-                       });
+        // ── Upsample back to host rate (Gaussian or ZOH per console) ────────────
+        resampler.upsample (outL, outR, FixedChunkFeeder::kChunk);
     }
-
-    // ── Upsample back to host rate (Gaussian or ZOH per console) ────────────
-    resampler.upsample (outL, outR, FixedChunkFeeder::kChunk);
 
     // ── Reverb return joins pre-output-stage (exact-inactive gate) ──────────
     if (reverbActive)

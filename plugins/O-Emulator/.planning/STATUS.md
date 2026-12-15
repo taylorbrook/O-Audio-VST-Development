@@ -1,5 +1,5 @@
 ---
-version: 1.10.0
+version: 1.11.0
 plugin: O-Emulator
 stage: 4
 phase: verify
@@ -174,6 +174,12 @@ Progress: [###################.] 98%
 - Exact silence: NES DPCM hold-on-silence (counter parks on 64 after 10 ms of sub-LSB input; pre-parked from reset; resume = ordinary ±2 step), GB `WaveQuantizer` and `GenesisDac` decode relative to their zero code (start/reset thump removed), `OutputStage::settleIfSilent` clears LP/DC states on an all-zero chunk with residue < −240 dB (JUCE snapToZero is a no-op on arm64).
 - Harness gates SG1 (5 consoles × crush 0/50/100, bit-zero from sample 0) and SG2 (NES post-burst tail bit-zero, codec resume ≤ 2/64). ZR2 NES floor −20 dB (DPCM intermod bands are a chaotic realization; ZR1 stays the exact NES gate). Switch-matrix anchor re-recorded (9e1cd4dee30f8849); SNES/PS1 anchors bit-identical.
 - Listening check pending: NES idle silence at Crush 0/100, resume on a quiet fade-in, GB/Genesis no thump on insert or console switch.
+
+## Improvement — v1.11.0 (2026-12-15)
+
+- SNES / PS1 Crush rebuilt around the SOURCE SAMPLE RATE (`Source/dsp/SourceRatePath.h`): AA sinc at the source Nyquist → 32→8 kHz (SNES) / 22.05→8 kHz (PS1) → codec → Gaussian on the chip's pitch counter → 32 k / 44.1 k mixer → clean sinc to host. Shift floor + AA-open retired on these two; drive kept. Shared counter = constant delay, click-free glides.
+- Latency 140 → 362 at 48 kHz (7.5 ms; PS1 28-sample block at 8 kHz). Harness SR1–SR6 + PV gates; anchors fd6fd0ab / 8da90ea0 / 77eb0d3b; `LegacyCrushScope` reproduces 1.10.0 bit-exact. 8 SNES/PS1 presets re-voiced (4 values changed).
+- Listening check pending: Crush sweep on SNES / PS1 (glide, darkness at 8 kHz), re-voiced presets, PDC in Logic with the larger latency.
 
 1. Run the 6 human gates in Logic Pro (checklist in `stages/4-polish/VERIFICATION.md`) + audition the 16 factory presets
 2. Report results — pass flips UI-01 → complete, stage 4 → ✅ VERIFIED, plugin complete

@@ -68,6 +68,19 @@
       peaks >= −12 dBFS, proportional below, hard ZERO under −60 dBFS peaks
       (the gate offset lets the release land on exact silence).
 
+    ── SNES / PS1 source-rate crush (v1.11.0) ────────────────────────────────
+    SNES and PS1 no longer run this console-rate skeleton. Crush sets the
+    rate the sample was stored at (SNES 32 → 8 kHz, PS1 22.05 → 8 kHz) and
+    the chain is host → AA sinc at the source Nyquist → source rate → codec
+    round trip → 4-tap Gaussian on the chip's pitch counter → fixed mixer
+    rate (32 k / 44.1 k) → clean sinc to host (SourceRatePath.h). Drive is
+    kept; the shift floor and AA-open are retired on these two (no encoder
+    raised its shift floor). Rate changes glide on the integer pitch register
+    and move no audio in time: latency is constant (computeLatencySamples
+    covers PS1's 28-sample block at 8 kHz) and nothing needs a micro-fade.
+    The reverb is fed at the mixer rate, as the hardware's. NES / GB /
+    Genesis keep the skeleton below and prime onto the larger figure.
+
     ── Crush integer steps (Task 18) ─────────────────────────────────────────
     Shift floor / NES rate index / GB levels / AA-open set are INTEGER steps.
     Each pipeline runs a 5 ms equal-gain micro-fade (linear V-dip) on any
@@ -101,6 +114,7 @@
 #include "GenesisDac.h"
 #include "OutputStage.h"
 #include "SpuAdpcmCodec.h"
+#include "SourceRatePath.h"
 #include "ReverbResampling.h"
 #include "SpuReverb.h"
 #include "WaveQuantizer.h"
@@ -142,8 +156,73 @@ public:
         const int gaussHist  = (int) std::ceil (3.0 * hostRate / 22050.0);
         const int driftHeadroom = (int) std::ceil (24.0 * hostRate / 48000.0);
 
-        return aaGroupDelayBudget + FixedChunkFeeder::getLatencySamples()
-             + codecWorst + gaussHist + driftHeadroom;
+        const int legacy = aaGroupDelayBudget + FixedChunkFeeder::getLatencySamples()
+                         + codecWorst + gaussHist + driftHeadroom;
+
+        if (legacyCrushForTest)
+            return legacy;
+
+        // v1.11.0: the SNES / PS1 source-rate paths need the codec block and
+        // the AA look-ahead at the LOWEST source rate (8 kHz) — PS1's 28-sample
+        // SPU block dominates. One constant figure for every console and
+        // crush value; NES / GB / Genesis prime onto it as before.
+        const int srcNeed = FixedChunkFeeder::getLatencySamples()
+                          + juce::jmax (sourceLatencyNeed (0, hostRate),
+                                        sourceLatencyNeed (1, hostRate));
+
+        return juce::jmax (legacy, srcNeed);
+    }
+
+    /** Wet latency (excluding the feeder) one source-rate console needs: the
+        path's own figure, or more if the reverb send + return (whose delay
+        comes out of the direct path's tail, after the voice) need it. */
+    static int sourceLatencyNeed (int console, double hostRate) noexcept
+    {
+        const auto cfg = sourceConfig (console);
+        const double hpm = hostRate / cfg.mixerRate;
+        const double hostPerReverb = hostRate / SpuReverb::kRate;
+
+        const int half = console == 1 ? kPs1MixerSendHalf : kConsoleSpecs[console].reverbSendHalf;
+        const double sendHost = (double) half * hpm;                         // (1 + half − 1) ticks
+        const double retHist = (1.0 + 8.5 + 0.5 * ReverbReturn::kMaxHalfU     // worst return kernel
+                                + (double) Pipeline::kMinRetPrime + 1.0) * hostPerReverb;
+
+        const int reverbNeed = SourceRatePath::aaLagHost (cfg, hostRate)
+                             + (int) std::ceil ((double) SourceRatePath::readerDelayTicks (cfg) * hpm
+                                                + sendHost + retHist);
+
+        return juce::jmax (SourceRatePath::requiredLatencyHost (cfg, hostRate), reverbNeed);
+    }
+
+    /** v1.11.0 source-rate path configuration (SNES = 0, PS1 = 1). */
+    static SourceRatePath::Config sourceConfig (int console) noexcept
+    {
+        SourceRatePath::Config c;
+        if (console == 1)
+        {
+            // PS1 SPU: voices mix at 44.1 kHz, pitch 1000h = 44.1 kHz; the
+            // samples sit at 22.05 kHz (crush 0) down to ~8 kHz.
+            c.mixerRate = 44100.0;
+            c.maxSourceRate = 22050.0;
+            c.minSourceRate = 8000.0;
+            c.codecLatency = SpuAdpcmCodec::kBlockLen;
+            c.driftRailSec = 26.0 / 48000.0;   // the ≤ 1.10.0 PS1 wobble depth
+            c.rom = GaussianInterpolator::Rom::ps1;
+            c.int16Clamp = false;              // PS1 clips at the output stage
+        }
+        else
+        {
+            // SNES S-DSP: 32 kHz mixer, pitch 1000h = 32 kHz; samples at
+            // 32 kHz (crush 0) down to 8 kHz.
+            c.mixerRate = 32000.0;
+            c.maxSourceRate = 32000.0;
+            c.minSourceRate = 8000.0;
+            c.codecLatency = BrrCodec::kBlockLen;
+            c.driftRailSec = 64.0 / 48000.0;   // the ≤ 1.10.0 SNES wobble depth
+            c.rom = GaussianInterpolator::Rom::snes;
+            c.int16Clamp = true;               // S-DSP mixer int16 clamp
+        }
+        return c;
     }
 
     void prepare (double hostRate, int maxBlockSize, int reportedLatencySamples);
@@ -178,6 +257,11 @@ public:
         run). Lets the LM gate measure the chain's gain and colour without
         codec quantisation (GB 4-bit, Genesis ladder) in the reading. */
     static inline bool codecBypassForTest = false;
+
+    /** Negative control: the ≤ 1.10.0 SNES / PS1 crush (console-rate
+        domain, drive + shift floor + AA-open, Gaussian straight to host) and
+        the ≤ 1.10.0 latency figure. Set before prepare. */
+    static inline bool legacyCrushForTest = false;
 
 #if OUARICON_RENDER_HARNESS
     int getChunkPhaseForTest() const noexcept { return feeder.getChunkPhaseForTest(); }
@@ -217,6 +301,26 @@ public:
     int getRetPrimeForTest (int console) const noexcept
     {
         return pipelines[juce::jlimit (0, 4, console)].ret.prime;
+    }
+    bool usesSourceRateForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].sourceRate;
+    }
+    int getSourcePitchForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].srp.getPitchNow();
+    }
+    int getSourcePitchTargetForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].srp.getPitchTarget();
+    }
+    int getShiftFloorStepForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].applied.codecStep;
+    }
+    int getAaIndexStepForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].applied.aaIndex;
     }
     int getRetMinFillForTest (int console) const noexcept
     {
@@ -276,6 +380,19 @@ private:
         double maxDriftOffsetHost = 8.0;
 
         ConsoleResampler resampler;
+
+        /** v1.11.0: SNES / PS1 run the source-rate path (crush = sample
+            rate) instead of the console-rate resampler. */
+        bool sourceRate = false;
+        SourceRatePath srp;
+        int sourcePitchFor (float crushPct) const noexcept;
+
+        /** codecBypassForTest on the source-rate path: the codec's own
+            block delay, kept so the alignment holds. */
+        static constexpr int kBypassCap = 64;
+        float bypassRing[2][kBypassCap] {};
+        int bypassW = 0;
+
         BrrCodec brr[2];
         SpuAdpcmCodec spu[2];
         DpcmCodec dpcm[2];
@@ -316,6 +433,10 @@ private:
         samples (the priming FLOOR); the per-pipeline rail actually used is
         Pipeline::maxDriftOffsetHost (what the priming really absorbs). */
     static constexpr double kMinDriftOffsetHost = 8.0;
+
+    /** v1.11.0: PS1 reverb send kernel half-width at the 44.1 kHz mixer
+        rate (2:1 to the 22.05 kHz reverb; stop band from 11.025 kHz). */
+    static constexpr int kPs1MixerSendHalf = 32;
 
     static constexpr float kGenesisLpHz       = 3390.0f;
     static constexpr float kGenesisLpHzLegacy = 12000.0f;   // v1.0.0-1.8.0

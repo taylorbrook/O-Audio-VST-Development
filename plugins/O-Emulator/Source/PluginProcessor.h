@@ -122,9 +122,10 @@ private:
     // DryWetMixer MUST be constructed with the max wet latency — a default-
     // constructed mixer sizes its Thiran delay to 0 and setWetLatency()
     // becomes a silent no-op (RESEARCH §1.2 ctor gotcha; O-Bitrot does it
-    // right, O-Prism carries the latent bug). 1024 covers the 192 kHz
-    // worst-case figure (~319) with ~3x margin.
-    static constexpr int kMaxWetLatencySamples = 1024;
+    // right, O-Prism carries the latent bug). v1.11.0: the source-rate path
+    // (PS1 28-sample block at 8 kHz) puts the figure near 7.2 ms — ~1380 at
+    // 192 kHz; 4096 covers 384 kHz with margin.
+    static constexpr int kMaxWetLatencySamples = 4096;
 
     oemu::ConsoleEngine engine;
     juce::dsp::DryWetMixer<float> dryWetMixer { kMaxWetLatencySamples };
