@@ -2,6 +2,36 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.10.0] - 2026-12-15
+
+**The output stage no longer adds colour that the hardware lacks. SNES loses its tanh. Game Boy loses its 1.5× cubic clip and its made-up DAC error table, and gains the DMG output capacitor from Pan Docs.** MINOR: no parameter, range, state or latency change. PS1, NES and Genesis renders are unchanged; PS1+reverb is bit-identical to 1.9.0.
+
+### Fixed
+
+- **SNES: tanh → int16 clamp at console rate.** The host-rate `tanh` added a third harmonic at every level: −34.2 dB at −6 dBFS, measured. The S-DSP mixer clamps to int16, so the clamp now sits in the 32 kHz domain before the Gaussian upsampler, and the host-rate stage has no clip. The BRR decoder already saturates every sample to int16, so on the dry path this clamp does nothing; the audible change is the removed tanh. SNES H3 at −6 dBFS now reads −156 dB. The reverb return joins after the upsampler, so the SNES wet sum with Reverb up is no longer limited at host rate and can pass 0 dBFS on the float bus. PS1, NES, GB and Genesis still clamp after the return.
+- **Game Boy: 1.5y − 0.5y³ → unity-gain hard clamp.** The old curve had 1.5× small-signal gain, which made Game Boy about 3.5 dB hot at every level, and it rounded everything above that. It is now the same unity clamp at the rail that PS1, NES and Genesis use.
+- **Game Boy: invented DAC error table dropped.** The ±0.5 LSB per-level offsets were authored constants with no source. Pan Docs: the 0–15 code "is linearly translated by the DAC into an analog value between -1 and 1". The levels are now exactly linear.
+- **Game Boy: DMG output capacitor added.** It replaces the 10 Hz DC blocker on the Game Boy path. The recursion is taken verbatim from Pan Docs "Audio Details": `out = in − cap; cap = in − out · 0.999958`, applied at 4 194 304 Hz. At other rates the factor is 0.999958^(4194304 / rate), which gives 0.99601 at 44.1 kHz, the page's own "0.996" example. The corner is −ln(0.999958) · 4194304 / 2π = **28.04 Hz** (the page does not state a corner; this is derived from its constant). The other consoles keep the 10 Hz blocker.
+
+### Changed
+
+- **Game Boy presets re-voiced.** Without the 1.5× gain, the two GB presets came out 2.4–3.7 dB quieter. Crush, which is the drive into the 4-bit DAC and its rail, brings the level back the authentic way:
+  - **GB Signature:** crush 40 → 65. Level is within −0.4 dB (noise) and −0.8 dB (tones) of 1.9.0, still 16 levels. The null residual against 1.9.0 improves from −9.4 to −13.1 dB, so it is closer to the old sound.
+  - **GB Pocket Speaker:** crush 75 → 78. It is held under the 80 % AA-open step, so it is still about 2 dB quieter than 1.9.0.
+  - Factory files are rewritten on the version change.
+- **SNES presets unchanged.** Without the tanh they measure +0.03 to +0.54 dB louder than 1.9.0 and their peaks are no longer rounded; at that size, no re-voice was needed.
+
+### Testing
+
+- Render harness ALL PASS. New gates:
+  - **LM1 (chain level)**: a −20 dBFS sine at crush 0, age 0 and mix 100, through all five consoles with the codec round trips bypassed (harness-only `codecBypassForTest`), at 440 Hz and 1 kHz × 44.1, 48 and 96 kHz. Worst spread is **0.37 dB** (1 kHz, where Genesis's 3390 Hz board LP is −0.39 dB) against a 0.5 dB budget; at 440 Hz it is 0.07 dB. In 1.9.0 it was 3.78 dB.
+  - **Scope decision: LM1 bypasses the codecs.** End to end at −20 dBFS the consoles read SNES −0.02, PS1 −0.06, NES −0.01, GB **+2.65** and Genesis **+1.36** dB (440 Hz). Both outliers come from the codecs, not from gain. GB's 4-bit DAC sees a 0.75-LSB sine at −20 dBFS, and rounding inflates its RMS: +2.7 dB here, +1.5 at −18 and +0.2 at −6 dBFS. Genesis carries the published +4 / −3 ladder from 1.9.0, which adds +3.9 dB at −30 and +0.2 at −6 dBFS. The harness prints the end-to-end figures for information.
+  - **LM2**: SNES H3 of a −6 dBFS 440 Hz sine with the codecs bypassed is ≤ −90 dB; measured −156.2 dB.
+  - **LM3**: the DMG capacitor matches Pan Docs. The factor at 44.1 kHz is 0.99601, the gain at 28.04 Hz is −2.99 / −2.99 / −3.00 dB, and the gain at 440 Hz is within 0.01 dB of unity, at 44.1 / 48 / 96 kHz. The live output-stage table is checked: SNES none, the other four hard, and only GB on the DMG cap.
+  - **Negative control** (`LegacyColourScope`): the 1.9.0 colour fails LM1 with a 3.78 dB spread and LM2 with H3 at −34.2 dB.
+- Digests re-anchored: SNES canonical 20ccdf7a… → ba74223b…; switch matrix f2de7385… → e9519d80…. With `LegacyColourScope` the same renders reproduce 20ccdf7a and f2de7385 bit for bit. Stacked with the older legacy scopes, they still reproduce v1.0.1, v1.6.1, v1.6.2, v1.7.0 and v1.8.0. PS1+reverb a0fba20b is unchanged.
+- Not yet listened to.
+
 ## [1.9.0] - 2026-12-15
 
 **Genesis now follows the Model 1 board: a 3390 Hz first-order output filter and the full YM2612 ladder effect, both checked against jsgroth's "Emulating the YM2612: Part 5 - Analog Output".** MINOR: no parameter, range, state or latency change. Only the Genesis path changes, so SNES, PS1, NES and Game Boy renders are bit-identical to 1.8.0.

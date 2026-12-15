@@ -25,6 +25,11 @@
 namespace oemu
 {
 
+namespace
+{
+    constexpr float kInt16Max = 32767.0f / 32768.0f;
+}
+
 //==============================================================================
 // Pipeline
 
@@ -134,8 +139,17 @@ void ConsoleEngine::Pipeline::prepare (const ConsoleSpec& spec, int consoleIdx,
     const juce::dsp::ProcessSpec ps { hostRate,
                                       (juce::uint32) FixedChunkFeeder::kChunk, 2u };
     // Genesis v1.9.0: magnitude-matched one-pole (rate-invariant low RC corner).
-    outputStage.prepare (ps, baseLpHz, spec.clip,
-                         consoleIdx == 4 && ! legacyGenesisLpForTest);
+    // v1.10.0: Game Boy's last stage is the DMG output capacitor (Pan Docs).
+    auto clip = spec.clip;
+    if (legacyColourForTest && consoleIdx == 0) clip = OutputStage::ClipMode::soft;
+    if (legacyColourForTest && consoleIdx == 3) clip = OutputStage::ClipMode::crunchy;
+
+    const auto hp = (consoleIdx == 3 && ! legacyColourForTest)
+                        ? OutputStage::HighPassMode::dmgCap
+                        : OutputStage::HighPassMode::tpt10Hz;
+
+    outputStage.prepare (ps, baseLpHz, clip,
+                         consoleIdx == 4 && ! legacyGenesisLpForTest, hp);
 
     // ── Reverb send/return alignment (L119) ──────────────────────────────────
     // v1.8.0: the band-limited send / return keep the v1.7.0 emit and pop
@@ -259,6 +273,16 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
             case 0:
                 yl = brr[0].processSample (xl);
                 yr = brr[1].processSample (xr);
+                // v1.10.0: the S-DSP mixer's int16 clamp, at console rate
+                // before the Gaussian upsampler (replaces the host-rate
+                // tanh). The BRR decoder already saturates each sample to
+                // int16, so on the dry path this is the identity — kept as
+                // the explicit rail the hardware mixer applies.
+                if (! legacyColourForTest)
+                {
+                    yl = juce::jlimit (-1.0f, kInt16Max, yl);
+                    yr = juce::jlimit (-1.0f, kInt16Max, yr);
+                }
                 break;
             case 1:
                 yl = spu[0].processSample (xl);
@@ -281,6 +305,13 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
                 yl = gen[0].processSample (xl);
                 yr = gen[1].processSample (xr);
                 break;
+        }
+
+        if (codecBypassForTest)
+        {
+            yl = xl;
+            yr = xr;
+            edge = 0.0f;
         }
 
         resampler.pushConsoleSample (yl, yr, edge);
@@ -558,7 +589,7 @@ void ConsoleEngine::processChunk (float* inL, float* inR,
         // min(1, 4·env − 0.004): full bed at peaks >= ~−12 dBFS, proportional
         // below, and a hard ZERO below −60 dBFS peaks — the gate offset lets
         // the release reach exact silence instead of an asymptotic hiss tail
-        // (and GB's DAC-error DC kick at start-up can't crack the bed open).
+        // (and no start-up DC kick can crack the bed open).
         const float hissScale = juce::jlimit (0.0f, 1.0f, 4.0f * hissEnv - 0.004f);
         const float humScale  = juce::jlimit (0.0f, 1.0f, 4.0f * humEnv - 0.004f);
 

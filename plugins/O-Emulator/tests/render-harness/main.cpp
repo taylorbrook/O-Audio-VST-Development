@@ -387,6 +387,36 @@ namespace
     };
 
     //==========================================================================
+    // ── v1.10.0 re-anchor (invented output colour removed — /improve) ────────
+    //
+    // SNES tanh -> console-rate int16 clamp (no host-rate clip); Game Boy
+    // 1.5y − 0.5y³ -> unity clamp, DAC error table dropped, 10 Hz blocker ->
+    // DMG capacitor. SNES canonical and the switch matrix MOVED; PS1+reverb
+    // is untouched (bit-identical). Proof the moves are the colour ALONE:
+    // with LegacyColourScope the same renders reproduce the v1.7.0 SNES and
+    // v1.9.0 switch-matrix anchors bit for bit.
+
+    constexpr juce::uint64 kDigestAnchor170CanonicalSnesRetired1100 = kDigestAnchor170CanonicalSnes;
+    constexpr juce::uint64 kDigestAnchor190SwitchMatrixRetired1100  = kDigestAnchor190SwitchMatrix;
+
+    constexpr juce::uint64 kDigestAnchor1100CanonicalSnes = 0xba74223ba6f45c15ULL;   // recorded at the v1.10.0 commit
+    constexpr juce::uint64 kDigestAnchor1100SwitchMatrix  = 0xe9519d8048dd92f9ULL;   // recorded at the v1.10.0 commit
+
+    /** The v1.10.0 negative control: the 1.9.0 invented output colour (SNES
+        tanh, GB 1.5y − 0.5y³ + 10 Hz blocker, GB DAC error table). Set
+        before the processor is made (prepare reads the clip / HP flags). */
+    struct LegacyColourScope
+    {
+        LegacyColourScope()  { set (true); }
+        ~LegacyColourScope() { set (false); }
+        static void set (bool on)
+        {
+            oemu::ConsoleEngine::legacyColourForTest = on;
+            oemu::WaveQuantizer::legacyDacTableForTest = on;
+        }
+    };
+
+    //==========================================================================
     int failures = 0;
 
     void check (const char* name, bool ok, const juce::String& detail = {})
@@ -493,6 +523,18 @@ namespace
             acc += std::sin (2.0 * juce::MathConstants<double>::pi * kHz[k] * t
                              + 0.7 * (double) (k * k));
         return (float) (0.06 * acc);
+    }
+
+    /** v1.10.0 LM excitation: −20 dBFS (0.1 peak) sine at gLmHz. */
+    double gLmHz = 1000.0;
+    double gLmFs = 48000.0;
+    float gLmAmp = 0.1f;
+
+    float lmSineAt (int ch, int n)
+    {
+        juce::ignoreUnused (ch);
+        return gLmAmp * (float) std::sin (2.0 * juce::MathConstants<double>::pi
+                                        * gLmHz * (double) n / gLmFs);
     }
 
     using InputFn = float (*) (int ch, int n);
@@ -979,6 +1021,251 @@ int main()
                            && juce::approximatelyEqual (fp->range.end, 100.0f));
             }
         }
+    }
+
+    //==========================================================================
+    // LM — v1.10.0 output-stage colour removed.
+    //
+    // LM1 chain gain: a −20 dBFS sine (crush 0, age 0, reverb 0, mix 100)
+    //     through all five consoles with the codec round trips bypassed
+    //     (ConsoleEngine::codecBypassForTest — AA, console-rate clamp,
+    //     resampler, output LP, clip and high-pass all still run). Spread of
+    //     RMS (max − min, dB) <= 0.5 at 440 Hz and 1 kHz, 44.1 / 48 / 96 k.
+    //     Codecs are excluded because their level error at −20 dBFS is the
+    //     hardware's own (GB 4-bit: a 0.75-LSB sine reads +2.7 dB by
+    //     rounding; Genesis: the published +4 / −3 ladder, +1.4 dB) and
+    //     falls to ~0.2 dB by −6 dBFS — a codec, not a gain stage. The
+    //     end-to-end figures print for information.
+    // LM2 SNES colour: H3 of a −6 dBFS 440 Hz sine, codec bypassed, <= −90 dB
+    //     re the fundamental (tanh read about −34 dB at half scale).
+    // LM3 DMG capacitor: OutputStage's Game Boy high-pass vs Pan Docs — factor
+    //     0.999958^(4194304/44100) = 0.996 (the page's own example), −3.01 dB
+    //     ±0.1 at the 28.04 Hz corner and within 0.02 dB of unity at 440 Hz,
+    //     at 44.1 / 48 / 96 k.
+    // Negative control (LegacyColourScope): LM1 must fail (GB 1.5× ≈ +3.5 dB)
+    // and LM2 must fail (tanh H3).
+    {
+        const char* names[5] = { "SNES", "PS1", "NES", "GB", "Genesis" };
+        const double rates[3] = { 44100.0, 48000.0, 96000.0 };
+        const double hzs[2] = { 440.0, 1000.0 };
+
+        auto render = [&] (int c, double fs, double hz, float amp, juce::AudioBuffer<float>& out,
+                           int& settle, int& len)
+        {
+            gLmFs = fs;
+            gLmHz = hz;
+            gLmAmp = amp;
+            auto p = makeProcAtRate (fs);
+            setParam (*p, "console", (float) c);
+            setParam (*p, "crush", 0.0f);
+            setParam (*p, "age", 0.0f);
+            setParam (*p, "reverb", 0.0f);
+            setParam (*p, "mix", 100.0f);
+
+            settle = (int) std::lround (0.5 * fs);   // latency + 28 Hz HPF settle
+            len = (int) std::lround (1.0 * fs);      // 1 s: integer cycles at 440 / 1000 Hz
+            renderInto (*p, out, settle + len, { 512 }, lmSineAt);
+        };
+
+        auto levelDb = [&] (int c, double fs, double hz)
+        {
+            juce::AudioBuffer<float> out;
+            int settle = 0, len = 0;
+            render (c, fs, hz, 0.1f, out, settle, len);
+            double acc = 0.0;
+            for (int n = settle; n < settle + len; ++n)
+                acc += (double) out.getSample (0, n) * (double) out.getSample (0, n);
+            const double rms = std::sqrt (acc / (double) len);
+            return 20.0 * std::log10 (juce::jmax (rms, 1.0e-12) / (0.1 / std::sqrt (2.0)));
+        };
+
+        auto h3Db = [&] (int c, double fs)
+        {
+            juce::AudioBuffer<float> out;
+            int settle = 0, len = 0;
+            render (c, fs, 440.0, 0.5f, out, settle, len);
+            auto amp = [&] (double f)
+            {
+                double re = 0.0, im = 0.0;
+                for (int n = settle; n < settle + len; ++n)
+                {
+                    const double w = juce::MathConstants<double>::twoPi * f * (double) n / fs;
+                    re += (double) out.getSample (0, n) * std::cos (w);
+                    im += (double) out.getSample (0, n) * std::sin (w);
+                }
+                return std::sqrt (re * re + im * im);
+            };
+            return 20.0 * std::log10 (juce::jmax (amp (1320.0), 1.0e-15) / amp (440.0));
+        };
+
+        auto lm1 = [&] (bool print, juce::String& detail)
+        {
+            double worst = 0.0;
+            for (double hz : hzs)
+                for (double fs : rates)
+                {
+                    double lo = 1.0e9, hi = -1.0e9;
+                    if (print) std::printf ("    LM1 chain %4.0f Hz @ %.1fk:", hz, fs / 1000.0);
+                    for (int c = 0; c < 5; ++c)
+                    {
+                        const double d = levelDb (c, fs, hz);
+                        if (print) std::printf ("  %s %+.2f", names[c], d);
+                        lo = juce::jmin (lo, d);
+                        hi = juce::jmax (hi, d);
+                    }
+                    if (print) std::printf ("  (spread %.2f)\n", hi - lo);
+                    if (hi - lo > worst)
+                    {
+                        worst = hi - lo;
+                        detail = juce::String (hz, 0) + " Hz @ " + juce::String (fs / 1000.0, 1) + "k";
+                    }
+                }
+            return worst;
+        };
+
+        // ── LM1 / LM2 (codecs bypassed) ──────────────────────────────────────
+        oemu::ConsoleEngine::codecBypassForTest = true;
+
+        juce::String where;
+        const double spread = lm1 (true, where);
+        check ("LM1 -20 dBFS chain level spread, 5 consoles <= 0.5 dB (codecs bypassed)",
+               spread <= 0.5, "worst " + juce::String (spread, 2) + " dB at " + where);
+
+        double h3Worst = -1.0e9;
+        for (double fs : rates)
+            h3Worst = juce::jmax (h3Worst, h3Db (0, fs));
+        check ("LM2 SNES H3 (-6 dBFS 440 Hz) <= -90 dB re fundamental",
+               h3Worst <= -90.0, juce::String (h3Worst, 1) + " dB worst of 3 rates");
+
+        double spreadOld = 0.0, h3Old = 0.0;
+        {
+            LegacyColourScope legacy;
+            juce::String w;
+            spreadOld = lm1 (false, w);
+            h3Old = h3Db (0, 48000.0);
+        }
+        check ("LM negative control (1.9.0 colour fails LM1 and LM2)",
+               spreadOld > 0.5 && h3Old > -60.0,
+               "spread " + juce::String (spreadOld, 2) + " dB, SNES H3 " + juce::String (h3Old, 1) + " dB");
+
+        oemu::ConsoleEngine::codecBypassForTest = false;
+
+        // ── End to end (information — codec level effects included) ──────────
+        for (double hz : hzs)
+        {
+            std::printf ("    LM e2e   %4.0f Hz @ 48.0k:", hz);
+            for (int c = 0; c < 5; ++c)
+                std::printf ("  %s %+.2f", names[c], levelDb (c, 48000.0, hz));
+            std::printf ("  (info: codec level effects, not gated)\n");
+        }
+
+        // ── LM3: DMG capacitor vs Pan Docs ───────────────────────────────────
+        {
+            const double fc = -std::log (0.999958) * 4194304.0 / juce::MathConstants<double>::twoPi;
+            const double k441 = std::pow (0.999958, 4194304.0 / 44100.0);
+            bool ok = std::abs (k441 - 0.996) < 0.0005;
+            juce::String d = "k@44.1k " + juce::String (k441, 5) + ", fc " + juce::String (fc, 2) + " Hz;";
+
+            for (double fs : rates)
+            {
+                auto gainAt = [&] (double f)
+                {
+                    oemu::OutputStage os;
+                    os.prepare ({ fs, 512u, 2u }, 0.45f * (float) fs,
+                                oemu::OutputStage::ClipMode::hard, false,
+                                oemu::OutputStage::HighPassMode::dmgCap);
+                    const int settle = (int) std::lround (1.0 * fs);
+                    const int len = (int) std::lround (4.0 * fs);
+                    double accIn = 0.0, accOut = 0.0;
+                    for (int n = 0; n < settle + len; ++n)
+                    {
+                        const float x = 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi
+                                                                  * f * (double) n / fs);
+                        const float y = os.processDcBlock (0, x);
+                        if (n >= settle) { accIn += (double) x * x; accOut += (double) y * y; }
+                    }
+                    return 10.0 * std::log10 (accOut / accIn);
+                };
+                const double gc = gainAt (fc);
+                const double g440 = gainAt (440.0);
+                ok = ok && std::abs (gc + 3.01) <= 0.1 && std::abs (g440) <= 0.02;
+                d << " " << juce::String (fs / 1000.0, 1) << "k: " << juce::String (gc, 2)
+                  << " @fc, " << juce::String (g440, 3) << " @440";
+            }
+
+            check ("LM3 GB DMG capacitor HPF = Pan Docs (0.999958 @ 4194304 Hz, 28.04 Hz)", ok, d);
+
+            // Wired: the live pipelines carry the 1.10.0 table — SNES no
+            // host-rate clip, PS1 / NES / GB / Genesis unity clamp; only GB
+            // ends on the DMG capacitor.
+            using CM = oemu::OutputStage::ClipMode;
+            using HP = oemu::OutputStage::HighPassMode;
+            auto p = makeProc();
+            const auto& eng = p->getEngineForTest();
+            const CM wantClip[5] = { CM::none, CM::hard, CM::hard, CM::hard, CM::hard };
+            bool wired = true;
+            for (int c = 0; c < 5; ++c)
+                wired = wired && eng.getClipModeForTest (c) == wantClip[c]
+                              && eng.getHighPassModeForTest (c) == (c == 3 ? HP::dmgCap : HP::tpt10Hz);
+            check ("LM3 output-stage table wired (SNES none, others hard; GB DMG cap)", wired);
+        }
+
+        // Preset audit (information, OEMU_PRESET_DUMP): level of the
+        // affected factory presets, 1.9.0 colour vs 1.10.0, on half-scale
+        // noise and the ZR multitone (peak 0.72).
+        if (std::getenv ("OEMU_PRESET_DUMP") != nullptr)
+        {
+            // crOld = 1.9.0 value (rendered with the legacy colour), crNew =
+            // the shipped 1.10.0 value. OEMU_CRUSH overrides crNew to audition.
+            struct Pr { const char* n; float c, crOld, crNew, a, rv, mx; };
+            const Pr prs[] = {
+                { "GB Pocket Speaker", 3, 75, 78, 55, 0, 100 }, { "GB Signature", 3, 40, 65, 12, 0, 100 },
+                { "Lo-Fi Drums", 0, 55, 55, 25, 8, 100 }, { "SNES Signature", 0, 35, 35, 10, 12, 100 },
+                { "SNES Worn Cart", 0, 65, 65, 60, 20, 100 }, { "Subtle Glue", 0, 15, 15, 5, 0, 35 },
+            };
+            const float crushOverride = std::getenv ("OEMU_CRUSH") ? (float) std::atof (std::getenv ("OEMU_CRUSH")) : -1.0f;
+            for (const auto& pr : prs)
+                for (int sig = 0; sig < 2; ++sig)
+                {
+                    double rmsDb[2], pkDb[2], resid = 0.0, tot = 0.0;
+                    std::vector<float> outs[2];
+                    for (int legacy = 1; legacy >= 0; --legacy)
+                    {
+                        if (legacy) LegacyColourScope::set (true);
+                        gToneFs = 48000.0;
+                        auto p = makeProcAtRate (48000.0);
+                        setParam (*p, "console", pr.c);
+                        setParam (*p, "crush", legacy ? pr.crOld
+                                                      : (crushOverride >= 0.0f ? crushOverride : pr.crNew));
+                        setParam (*p, "age", pr.a);
+                        setParam (*p, "reverb", pr.rv);
+                        setParam (*p, "mix", pr.mx);
+                        juce::AudioBuffer<float> out;
+                        renderInto (*p, out, 96000, { 512 }, sig == 0 ? noiseHalfAt : multitoneAt);
+                        LegacyColourScope::set (false);
+                        outs[legacy] = channelToVector (out, 0);
+                        double acc = 0.0, pk = 0.0;
+                        for (int n = 24000; n < 96000; ++n)
+                        {
+                            const double v = outs[legacy][(size_t) n];
+                            acc += v * v; pk = juce::jmax (pk, std::abs (v));
+                        }
+                        rmsDb[legacy] = 10.0 * std::log10 (acc / 72000.0);
+                        pkDb[legacy] = 20.0 * std::log10 (pk);
+                    }
+                    for (int n = 24000; n < 96000; ++n)
+                    {
+                        const double d = (double) outs[0][(size_t) n] - outs[1][(size_t) n];
+                        resid += d * d; tot += (double) outs[1][(size_t) n] * outs[1][(size_t) n];
+                    }
+                    std::printf ("    PRESET %-18s %-5s old rms %6.2f pk %6.2f | new rms %6.2f pk %6.2f | d %+5.2f dB, null resid %6.1f dB\n",
+                                 pr.n, sig == 0 ? "noise" : "tones", rmsDb[1], pkDb[1], rmsDb[0], pkDb[0],
+                                 rmsDb[0] - rmsDb[1], 10.0 * std::log10 (resid / tot));
+                }
+        }
+
+        if (std::getenv ("OEMU_LM_ONLY") != nullptr)
+            return failures == 0 ? 0 : 1;
     }
 
     //==========================================================================
@@ -2512,6 +2799,7 @@ int main()
             std::vector<float> legacyFlat;
             {
                 LegacyDataScope legacy;
+                LegacyColourScope legacyCol;
                 auto lp = makeProc();
                 renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
             }
@@ -2521,16 +2809,33 @@ int main()
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
-        if (kDigestAnchor170CanonicalSnes != 0)
+        // v1.10.0: removing the SNES tanh moved it; the legacy colour alone
+        // must reproduce the retired v1.7.0 anchor (move = colour only).
+        check ("D v1.7.0 anchor moved (v1.10.0 output colour)",
+               digest != kDigestAnchor170CanonicalSnesRetired1100);
         {
-            check ("D v1.7.0 anchor", digest == kDigestAnchor170CanonicalSnes,
+            std::vector<float> legacyFlat;
+            {
+                LegacyColourScope legacyCol;
+                auto lp = makeProc();
+                renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
+            }
+            const juce::uint64 legacyDigest = fnv1a64 (legacyFlat);
+            check ("D legacy colour reproduces v1.7.0 anchor (move = output colour only)",
+                   legacyDigest == kDigestAnchor170CanonicalSnesRetired1100,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor1100CanonicalSnes != 0)
+        {
+            check ("D v1.10.0 anchor", digest == kDigestAnchor1100CanonicalSnes,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor170CanonicalSnes));
+                       (unsigned long long) kDigestAnchor1100CanonicalSnes));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor170CanonicalSnes unrecorded — RECORD "
-                         "%016llx at the v1.7.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor1100CanonicalSnes unrecorded — RECORD "
+                         "%016llx at the v1.10.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2650,6 +2955,7 @@ int main()
             LegacyDataScope legacyData;
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
+            LegacyColourScope legacyCol;
             oemu::DpcmCodec::legacyTickForTest = true;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
@@ -2665,6 +2971,7 @@ int main()
             LegacyDataScope legacyData;
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
+            LegacyColourScope legacyCol;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
 
@@ -2701,6 +3008,7 @@ int main()
         {
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
+            LegacyColourScope legacyCol;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
 
@@ -2715,6 +3023,7 @@ int main()
                digest != kDigestAnchor180SwitchMatrixRetired190);
         {
             LegacyGenesisScope legacyGen;
+            LegacyColourScope legacyCol;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
 
@@ -2723,16 +3032,30 @@ int main()
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
-        if (kDigestAnchor190SwitchMatrix != 0)
+        // v1.10.0: SNES + GB output colour moved it; the legacy colour alone
+        // must reproduce v1.9.0.
+        check ("D3 v1.9.0 anchor moved (v1.10.0 output colour)",
+               digest != kDigestAnchor190SwitchMatrixRetired1100);
         {
-            check ("D3 v1.9.0 anchor", digest == kDigestAnchor190SwitchMatrix,
+            LegacyColourScope legacyCol;
+            juce::AudioBuffer<float> legacyBuf;
+            const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
+
+            check ("D3 legacy colour reproduces v1.9.0 anchor (move = output colour only)",
+                   legacyDigest == kDigestAnchor190SwitchMatrixRetired1100,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor1100SwitchMatrix != 0)
+        {
+            check ("D3 v1.10.0 anchor", digest == kDigestAnchor1100SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor190SwitchMatrix));
+                       (unsigned long long) kDigestAnchor1100SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor190SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.9.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor1100SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.10.0 commit\n",
                          (unsigned long long) digest);
         }
     }

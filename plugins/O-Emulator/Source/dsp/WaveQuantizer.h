@@ -22,18 +22,18 @@
 
     O-Emulator — WaveQuantizer (Stage 2, Task 12)
 
-    Game Boy wave-channel quantization: 4-bit mid-tread over ±1.0 with a
-    FIXED per-level DAC error table (±0.5 LSB pseudo-random level offsets —
-    the non-ideal GB DAC ladder, ARCHITECTURE "Wave Quantizer"). The
+    Game Boy wave-channel quantization: 4-bit mid-tread over ±1.0, LINEAR
+    levels (v1.10.0). Pan Docs "Audio Details": the 0..15 code "is linearly
+    translated by the DAC into an analog value between -1 and 1". The
     zero-order hold lives in the resampler's ZOH upsample mode, not here.
 
     Crush reduces the level count 16 -> 8 -> 4 at the top of the range
-    (CrushCurve GB row); reduced-level modes index the FIRST `levels` entries
-    of the same error table.
+    (CrushCurve GB row).
 
-    The error values are authored constants shaped to the spec's ±0.5 LSB
-    bound (unit GB DACs vary anyway — there is no canonical table to
-    transcribe). Stateless — reset() exists for interface symmetry.
+    Until 1.9.0 each level carried a fixed ±0.5 LSB "DAC error" offset from
+    an authored table with no source. It is kept only behind
+    legacyDacTableForTest (the harness's negative control, which reproduces
+    the 1.9.0 digests). Stateless — reset() exists for interface symmetry.
 
   ==============================================================================
 */
@@ -65,6 +65,9 @@ public:
     {
         const int q = juce::jlimit (-half, half - 1, (int) std::lrint (x * scale));
 
+        if (! legacyDacTableForTest)
+            return (float) q / scale;
+
         // v1.6.1: referenced to the zero code's own output, so 0 in is
         // EXACTLY 0 out. The q=0 level carries its DAC error (−0.26 LSB at
         // 16 levels), a DC step the 10 Hz blocker turned into a thump at
@@ -74,8 +77,11 @@ public:
         return ((float) q + (kDacErrorLsb[(size_t) (q + half)] - zeroLsb)) / scale;
     }
 
+    /** Negative control: the pre-1.10.0 authored error table. */
+    static inline bool legacyDacTableForTest = false;
+
 private:
-    /** Fixed per-level DAC error, LSB units, |e| <= 0.5 (spec bound). */
+    /** LEGACY (≤ 1.9.0) fixed per-level DAC error, LSB units, |e| <= 0.5 (spec bound). */
     static constexpr float kDacErrorLsb[16] = {
         +0.21f, -0.34f, +0.08f, +0.42f, -0.17f, +0.29f, -0.45f, +0.03f,
         -0.26f, +0.38f, -0.09f, +0.15f, -0.41f, +0.24f, -0.12f, +0.33f

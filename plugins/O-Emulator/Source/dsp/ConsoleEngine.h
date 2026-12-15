@@ -166,6 +166,19 @@ public:
         before prepare (the pipelines read it there). */
     static inline bool legacyGenesisLpForTest = false;
 
+    /** Negative control: the ≤ 1.9.0 invented output colour — SNES tanh at
+        host rate (no console-rate clamp), Game Boy 1.5y − 0.5y³ clip and
+        10 Hz DC blocker instead of the DMG capacitor. Set before prepare.
+        (The GB DAC error table has its own flag, WaveQuantizer::
+        legacyDacTableForTest.) */
+    static inline bool legacyColourForTest = false;
+
+    /** Harness-only: every codec round trip becomes the identity (the input
+        clamp, SNES console-rate clamp, resampler and output stage still
+        run). Lets the LM gate measure the chain's gain and colour without
+        codec quantisation (GB 4-bit, Genesis ladder) in the reading. */
+    static inline bool codecBypassForTest = false;
+
 #if OUARICON_RENDER_HARNESS
     int getChunkPhaseForTest() const noexcept { return feeder.getChunkPhaseForTest(); }
     std::uint64_t getAbsoluteSamplesForTest() const noexcept { return feeder.getAbsoluteSamplesForTest(); }
@@ -176,6 +189,14 @@ public:
     float getOutputLpHzForTest (int console) const noexcept
     {
         return pipelines[juce::jlimit (0, 4, console)].outputStage.getLpCutoffForTest();
+    }
+    OutputStage::ClipMode getClipModeForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].outputStage.getClipModeForTest();
+    }
+    OutputStage::HighPassMode getHighPassModeForTest (int console) const noexcept
+    {
+        return pipelines[juce::jlimit (0, 4, console)].outputStage.getHighPassModeForTest();
     }
     long long getBlhStarvedForTest (int console) const noexcept
     {
@@ -300,13 +321,16 @@ private:
     static constexpr float kGenesisLpHzLegacy = 12000.0f;   // v1.0.0-1.8.0
 
     static constexpr ConsoleSpec kConsoleSpecs[5] = {
-        { 32000.0, 10000.0f, BrrCodec::kBlockLen,      OutputStage::ClipMode::soft,
+        // v1.10.0: SNES clamps at console rate (processChunk), none at host rate;
+    // Game Boy clamps at unity (were SNES tanh / GB 1.5y − 0.5y³ — see
+    // legacyColourForTest).
+    { 32000.0, 10000.0f, BrrCodec::kBlockLen,      OutputStage::ClipMode::none,
           ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::snes, 24 }, // SNES
         { 22050.0, 12000.0f, SpuAdpcmCodec::kBlockLen, OutputStage::ClipMode::hard,
           ConsoleResampler::UpsampleMode::gaussian, GaussianInterpolator::Rom::ps1, 0 },  // PS1
         { 33144.0, 14000.0f, 0,                        OutputStage::ClipMode::hard,
           ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes, 40 },      // NES
-        { 16384.0,  8000.0f, 0,                        OutputStage::ClipMode::crunchy,
+        { 16384.0,  8000.0f, 0,                        OutputStage::ClipMode::hard,
           ConsoleResampler::UpsampleMode::zoh, GaussianInterpolator::Rom::snes, 20 },      // Game Boy
         // Genesis v1.9.0: 3390 Hz first-order — Model 1 VA2 board RC per
         // jsgroth "Emulating the YM2612: Part 5" ("a first-order 3.39 KHz or

@@ -109,13 +109,20 @@ OEmulatorAudioProcessor::OEmulatorAudioProcessor()
     // 12 kHz base, so wear stacked on an already dark board. Ages lowered
     // (Signature 10 -> 5, Arcade Floor 50 -> 30, Parallel Grit 35 -> 15);
     // crush / reverb / mix kept.
+    //
+    // v1.10.0: Game Boy presets re-voiced for the unity-gain output (the
+    // 1.5y - 0.5y^3 clip ran ~3.5 dB hot). Crush (= drive into the 4-bit DAC
+    // and its rail) takes the level back authentically: GB Signature 40 -> 65
+    // (level within 0.4-0.8 dB of 1.9.0, still 16 levels), GB Pocket Speaker
+    // 75 -> 78 (held under the 80 % AA-open step; ~2 dB quieter than 1.9.0).
+    // SNES presets measured within 0.55 dB of 1.9.0 without the tanh — kept.
     std::vector<OuariconPresetManager::FactoryPresetDef> factoryPresets {
         { "Crush Extreme",
           { { "console", 2.0f }, { "crush", 100.0f }, { "age", 30.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
         { "GB Pocket Speaker",
-          { { "console", 3.0f }, { "crush", 75.0f }, { "age", 55.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
+          { { "console", 3.0f }, { "crush", 78.0f }, { "age", 55.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
         { "GB Signature",
-          { { "console", 3.0f }, { "crush", 40.0f }, { "age", 12.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
+          { { "console", 3.0f }, { "crush", 65.0f }, { "age", 12.0f }, { "reverb", 0.0f }, { "mix", 100.0f } } },
         { "Genesis Arcade Floor",
           { { "console", 4.0f }, { "crush", 70.0f }, { "age", 30.0f }, { "reverb", 25.0f }, { "mix", 100.0f } } },
         { "Genesis Signature",

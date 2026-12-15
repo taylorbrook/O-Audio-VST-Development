@@ -37,10 +37,10 @@ Every feature above has a Core Components and Implementation Risks entry below.
 - **Configuration:**
   | Console | Internal rate | Codec | Output interpolation | Output stage |
   |---------|--------------|-------|---------------------|--------------|
-  | SNES | 32000 Hz | BRR 4-bit ADPCM (16-sample / 9-byte blocks, filters 0–3) | 4-tap Gaussian (S-DSP 512-entry table) | Gentle LP (~10 kHz post-DAC) + soft clip |
+  | SNES | 32000 Hz | BRR 4-bit ADPCM (16-sample / 9-byte blocks, filters 0–3) | 4-tap Gaussian (S-DSP 512-entry table) | Gentle LP (~10 kHz post-DAC); int16 clamp at console rate before the upsampler, as the S-DSP mixer (v1.10.0, was host-rate soft clip) |
   | PS1 | 22050 Hz effective source-domain (SPU output 44.1 kHz; era-typical sample rates 11–22 kHz — use 22050 as the "console domain") | SPU-ADPCM 4-bit (28-sample / 16-byte blocks, filters 0–4) | 4-tap Gaussian (SPU table, near-identical to SNES) | Mild LP + hard clip at int16 rails |
   | NES | 33144 Hz (DPCM timer rate $0 max ≈ 33.1 kHz; Crush lowers effective rate down the 16-entry timer table toward ~4.2 kHz) | DPCM 1-bit delta (7-bit counter, ±2 steps) | Zero-order hold (no interpolation on 2A03) | RC LP ~14 kHz + DC-shifted 7-bit DAC |
-  | Game Boy | 16384 Hz (wave channel practical playback region) | 4-bit linear quantization (wave-channel style, per-step DAC) | Zero-order hold | Strong LP (small DAC + output net ~8 kHz) + crunchy clip |
+  | Game Boy | 16384 Hz (wave channel practical playback region) | 4-bit linear quantization (wave-channel style, per-step DAC) | Zero-order hold | Strong LP (small DAC + output net ~8 kHz) + unity hard clamp + DMG output-capacitor HPF, 28.04 Hz per Pan Docs (v1.10.0, was 1.5y − 0.5y³ crunchy clip + 10 Hz blocker) |
   | Genesis | 26320 Hz (YM2612 native output rate ≈ 53.267/2 kHz internally; DAC sample playback Z80-driven — use 26320 Hz domain, Crush lowers effective DAC update rate) | 8-bit linear quantization | Zero-order hold | Ladder-effect nonlinearity + LP 3390 Hz first-order (Model 1 VA2; v1.9.0, was ~12 kHz) |
 - All five engines are pre-allocated in `prepareToPlay`; console switch never allocates (PERF-01).
 
@@ -81,7 +81,8 @@ Every feature above has a Core Components and Implementation Risks entry below.
 - **Purpose:** 4-bit wave-channel quantization with per-step DAC character.
 - **Parameters Affected:** `console` (=GB), `crush`
 - **Configuration:**
-  - Mid-tread 16-level quantizer over ±1.0 with slight per-level DAC error table (small fixed pseudo-random level offsets, ±0.5 LSB) for the non-ideal GB DAC ladder.
+  - Mid-tread 16-level quantizer over ±1.0, linear levels (Pan Docs: the DAC maps 0–15 linearly onto −1..1).
+  - *v1.0.0–1.9.0 added an authored ±0.5 LSB per-level "DAC error" table with no source; dropped in v1.10.0.*
   - Zero-order hold at the GB domain rate.
 
 ### 8-bit DAC (Genesis)
@@ -122,7 +123,8 @@ Every feature above has a Core Components and Implementation Risks entry below.
 - **Parameters Affected:** `console`, `age` (dulling lowers LP cutoff), `crush` (drive into clip)
 - **Configuration:**
   - Per-console LP corner (see Pipeline Manager table). Age 0→100% scales corner by 1.0→0.45 (dulling).
-  - Headroom clip: hard clip at int16 rails inside codec domain (already inherent to codecs); output-stage soft/hard clip per console character.
+  - Headroom clip: hard clip at int16 rails inside codec domain (already inherent to codecs); output stage is unity gain — hard clamp at the rails (PS1/NES/GB/Genesis) or none at host rate (SNES, clamped at console rate). v1.10.0 removed the invented SNES tanh and GB 1.5y − 0.5y³.
+  - Last stage: 10 Hz DC blocker, except Game Boy — the DMG output capacitor verbatim from Pan Docs ("Audio Details" › Mixer: `out = in − cap; cap = in − out · 0.999958` at 4194304 Hz, factor 0.999958^(4194304/rate), corner 28.04 Hz).
   - Runs at HOST rate (post-upsample) — filters at host rate avoid the oversampled-corner-shift trap (memory: filters inside a rate-switched path shift corners; keep them in one fixed domain).
 
 ### Age Model
