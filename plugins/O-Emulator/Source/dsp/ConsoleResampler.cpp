@@ -110,6 +110,7 @@ void ConsoleResampler::reset()
 
     std::memset (downFifo, 0, sizeof (downFifo));
     std::memset (upRing, 0, sizeof (upRing));
+    std::memset (upEdge, 0, sizeof (upEdge));
     downFill = 0;
     upWrite = 0;
     upRead = 0;
@@ -119,6 +120,7 @@ void ConsoleResampler::reset()
     zohR = 0.0f;
 
     std::memset (blhHist, 0, sizeof (blhHist));
+    std::memset (blhEdgeHist, 0, sizeof (blhEdgeHist));
     blhHistW = 0;
 #if OUARICON_RENDER_HARNESS
     blhStarved = 0;
@@ -217,7 +219,7 @@ void ConsoleResampler::setAaOpenIndex (int k) noexcept
             aa[ch][s].coefficients = aaSets[k][s];   // refcount-only swap
 }
 
-void ConsoleResampler::pushConsoleSample (float l, float r) noexcept
+void ConsoleResampler::pushConsoleSample (float l, float r, float edge) noexcept
 {
     jassert (upFill < kUpCap);
     if (upFill >= kUpCap)
@@ -225,6 +227,7 @@ void ConsoleResampler::pushConsoleSample (float l, float r) noexcept
 
     upRing[0][upWrite] = l;
     upRing[1][upWrite] = r;
+    upEdge[upWrite] = edge;
     upWrite = (upWrite + 1) & (kUpCap - 1);
     ++upFill;
 }
@@ -319,8 +322,25 @@ void ConsoleResampler::upsampleZohBandLimited (float* outL, float* outR, int num
     // active p = upPhase console samples ago (the exact fractional edge time
     // — the same edge times the old point-sampled hold switched on). m <= 0
     // reads the consumed history, m >= 1 PEEKS the unread ring.
+    //
+    // v1.6.2: segment m's lower boundary is m + e_m − p, where e_m ∈ (−1, 0]
+    // is the edge offset queued with the sample (NES DPCM: the timer tick's
+    // exact time). e = 0 everywhere reproduces the grid boundaries bit for
+    // bit ((m + 0.0) − p == m − p). Boundaries stay monotonic: consecutive
+    // ones differ by 1 + e_{m+1} − e_m > 0. The extreme boundaries keep the
+    // kernel covered: −side + e − p <= −side < −halfWidth, and the top one
+    // (side + 1 + e − p > side − 1 >= halfWidth) reads C = 1 either way.
     const double inc = 1.0 / ratio;
     const int side = blhSide;
+
+    auto edgeAt = [this] (int m) noexcept -> double
+    {
+        if (m <= 0)
+            return (double) blhEdgeHist[(blhHistW - 1 + m) & (kBlhHist - 1)];
+        if (m <= upFill)
+            return (double) upEdge[(upRead + m - 1) & (kUpCap - 1)];
+        return 0.0;   // past the queue: the starved branch holds anyway
+    };
 
     for (int i = 0; i < numHost; ++i)
     {
@@ -330,10 +350,13 @@ void ConsoleResampler::upsampleZohBandLimited (float* outL, float* outR, int num
         {
             upPhase -= 1.0;
 
+            float edge = 0.0f;
+
             if (upFill > 0)
             {
                 zohL = upRing[0][upRead];
                 zohR = upRing[1][upRead];
+                edge = upEdge[upRead];
                 upRead = (upRead + 1) & (kUpCap - 1);
                 --upFill;
             }
@@ -344,19 +367,21 @@ void ConsoleResampler::upsampleZohBandLimited (float* outL, float* outR, int num
 
             blhHist[0][blhHistW] = zohL;
             blhHist[1][blhHistW] = zohR;
+            blhEdgeHist[blhHistW] = edge;
             blhHistW = (blhHistW + 1) & (kBlhHist - 1);
         }
 
         const double p = upPhase;
 
         // Segment boundaries b = −side … side+1; weights telescope to 1.
-        double cPrev = BandLimitedHold::cumulative (((double) -side - p) * blhInvHalfWidthConsole);
+        double cPrev = BandLimitedHold::cumulative (((double) -side + edgeAt (-side) - p)
+                                                    * blhInvHalfWidthConsole);
         double accL = 0.0, accR = 0.0;
         float lastL = zohL, lastR = zohR;
 
         for (int m = -side; m <= side; ++m)
         {
-            const double cNext = BandLimitedHold::cumulative (((double) (m + 1) - p)
+            const double cNext = BandLimitedHold::cumulative (((double) (m + 1) + edgeAt (m + 1) - p)
                                                               * blhInvHalfWidthConsole);
             const double w = cNext - cPrev;
             cPrev = cNext;

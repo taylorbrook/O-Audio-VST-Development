@@ -244,6 +244,7 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
         const float xr = juce::jlimit (-1.0f, 1.0f, consoleBuf[1][i] * drive);
 
         float yl, yr;
+        float edge = 0.0f;   // exact step time within the slot (NES DPCM, v1.6.2)
         switch (consoleIndex)
         {
             case 0:
@@ -257,6 +258,10 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
             case 2:
                 yl = dpcm[0].processSample (xl);
                 yr = dpcm[1].processSample (xr);
+                // Both channels share the timer (same rate, same reset), so
+                // their ticks coincide; one edge serves the stereo frame.
+                jassert (juce::exactlyEqual (dpcm[0].getLastEdge(), dpcm[1].getLastEdge()));
+                edge = dpcm[0].getLastEdge();
                 break;
             case 3:
                 yl = gbq[0].processSample (xl);
@@ -269,7 +274,7 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
                 break;
         }
 
-        resampler.pushConsoleSample (yl, yr);
+        resampler.pushConsoleSample (yl, yr, edge);
 
         if (reverbActive)
             send.push (yl * sendGain, yr * sendGain,

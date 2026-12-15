@@ -2,6 +2,30 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.6.2] - 2026-12-14
+
+**NES DPCM steps land at their true times, so a steady tone no longer grows inharmonic sidebands at any Crush setting.** PATCH: no parameter, range, state or latency change. SNES and PS1 are bit-identical to 1.6.1. GB and Genesis are bit-identical by construction, because their edge offset is always 0. Genesis keeps its jitter, which is authentic to the Z80 drivers.
+
+### Fixed
+
+- **DPCM timer jitter.** The 2A03's DPCM timer is crystal-clocked, so its ticks are evenly spaced. The emulation ticked on whole 33 144 Hz console samples, so at every rate that does not divide that domain the hold lengths alternated, for example 1 and 2 samples at 21 306.8 Hz. That pattern modulated the output and spread energy off the tone's harmonic grid: 17–31 dB below the signal at Crush rates 0–14. Each tick is now computed at its exact fractional time. The counter decides on the input interpolated linearly to that instant, and the band-limited hold places the step at that instant instead of on the next console sample. Input and output stay time-aligned, so the reported latency and the dry/wet alignment are unchanged.
+
+### Root cause
+
+`DpcmCodec::processSample` advanced its tick accumulator once per console sample and applied the tick on that sample, so every tick's time was rounded up to the sample grid. `ConsoleResampler`'s band-limited hold only knew integer segment boundaries, so it could not place a step between samples.
+
+### Changed (internal)
+
+- `DpcmCodec::getLastEdge()` reports each tick's offset within its sample, in (−1, 0] console samples. `ConsoleResampler::pushConsoleSample` takes that offset (default 0) and queues it with the sample. The band-limited hold uses `m + e_m − p` as the lower boundary of segment m. When e = 0 the arithmetic is the same as before, bit for bit.
+
+### Testing
+
+- Render harness ALL PASS. New gate:
+  - **DJ1**: the codec plus the upsampler alone. A console-domain sine at f = R/32 and amplitude 0.1 is run at each of the 16 rate indices and pulled at 44.1, 48 and 96 kHz: 48 cells. With evenly spaced ticks the counter locks into a 32-tick cycle, so all output energy, including the hold images, lies on multiples of f. The gate measures energy off that grid (Blackman-Harris window, 64 k points, 20 Hz–20 kHz). New code: worst −77.0 dB, and every cell locks (m = 1); the budget is −55 dB. Negative control with whole-sample ticks (`DpcmCodec::legacyTickForTest`): −17 to −31 dB at indices 0–14, and none of them lock; the control must read at least −40 dB. Index 15 (33 143.9 Hz) slips only once every 10 s, so it is exempt from the control.
+- D3 switch-matrix digest moved: 9e1cd4de… retired, dd9e69e4… recorded. Proof that the move is the tick timing alone: the same timeline rendered with legacy ticks reproduces 9e1cd4de… exactly.
+- SNES canonical (2798e18f…) and PS1 + reverb (8742db25…) are bit-identical. ZR1 0.00 dB on all three consoles, ZR2 NES 0.31 dB (was 0.41), ZR-S 0 starved, SG1/SG2 bit-zero, P1 CPU 0.019.
+- auval PASS; pluginval 10 PASS on VST3 and AU. Not yet listened to.
+
 ## [1.6.1] - 2026-12-14
 
 **Digital silence in is now exact silence out, on every console at every Crush.** PATCH: no parameter, range, state or latency change; SNES and PS1 are bit-identical to 1.6.0.

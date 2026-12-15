@@ -116,8 +116,13 @@ public:
         nominal path, bit-identical to no drift. */
     void setDriftRatioFactor (double f) noexcept { driftFactor = f; }
 
-    /** Queue one decoded console-domain stereo sample for the upsampler. */
-    void pushConsoleSample (float l, float r) noexcept;
+    /** Queue one decoded console-domain stereo sample for the upsampler.
+        @param edge  zoh mode (v1.6.2): where this sample's value really
+                     starts, console samples relative to its grid slot,
+                     in (−1, 0]. 0 = on the grid (every console but NES
+                     DPCM at a non-dividing timer rate). Gaussian mode
+                     ignores it. */
+    void pushConsoleSample (float l, float r, float edge = 0.0f) noexcept;
 
     /** Produce `numHost` host-rate samples (Gaussian or band-limited hold). */
     void upsample (float* outL, float* outR, int numHost) noexcept;
@@ -165,6 +170,7 @@ private:
 
     GaussianInterpolator gauss[2];
     float upRing[2][kUpCap] {};
+    float upEdge[kUpCap] {};   // zoh: per-frame edge offset (v1.6.2)
     int upWrite = 0, upRead = 0, upFill = 0;
 
     /** ZOH mode's held sample pair (the most recently consumed console
@@ -181,6 +187,7 @@ private:
     static constexpr int kBlhMaxSide = 16;
 
     float blhHist[2][kBlhHist] {};
+    float blhEdgeHist[kBlhHist] {};
     int blhHistW = 0;
     int blhSide = 0;
     double blhInvHalfWidthConsole = 0.0;   // 1 / (halfWidth in console samples)

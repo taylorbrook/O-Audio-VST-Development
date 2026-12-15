@@ -282,6 +282,20 @@ namespace
     constexpr juce::uint64 kDigestAnchor161SwitchMatrix = 0x9e1cd4dee30f8849ULL;   // recorded at the v1.6.1 commit
 
     //==========================================================================
+    // ── v1.6.2 re-anchor (NES DPCM exact tick times — /improve) ──────────────
+    //
+    // NES DPCM ticks now land at their exact fractional times (decision on
+    // the input interpolated to the tick, step placed there by the band-
+    // limited hold): the switch-matrix digest (it runs through NES) MOVED.
+    // Proof the move is the tick timing ALONE: the same timeline rendered
+    // with DpcmCodec::legacyTickForTest must still reproduce the v1.6.1
+    // anchor bit for bit (GB / Genesis edges are 0, so their boundaries are
+    // unchanged by construction). SNES canonical / PS1+reverb stay live.
+
+    constexpr juce::uint64 kDigestAnchor161SwitchMatrixRetired162 = kDigestAnchor161SwitchMatrix;
+    constexpr juce::uint64 kDigestAnchor162SwitchMatrix = 0xdd9e69e42920428aULL;   // recorded at the v1.6.2 commit
+
+    //==========================================================================
     int failures = 0;
 
     void check (const char* name, bool ok, const juce::String& detail = {})
@@ -2249,24 +2263,41 @@ int main()
     // this digest), crush + reverb engaged, full-scale noise, flat {512}.
     // 0-sentinel RECORD pattern.
     {
-        auto p = makeProc();
-        setParam (*p, "crush", 65.0f);
-        setParam (*p, "reverb", 40.0f);
+        auto renderMatrix = [&] (juce::AudioBuffer<float>& buf)
+        {
+            auto p = makeProc();
+            setParam (*p, "crush", 65.0f);
+            setParam (*p, "reverb", 40.0f);
+
+            renderTimeline (*p, buf, kRenderSamples, { 512 }, noiseAt,
+                            { { 6000,  "console", 2.0f },     // SNES -> NES (fade)
+                              { 12000, "console", 3.0f },     // -> GB
+                              { 18000, "console", 4.0f },     // -> Genesis
+                              { 24000, "console", 1.0f } });  // -> PS1
+
+            std::vector<float> flat;
+            flat.reserve ((size_t) kRenderSamples * 2);
+            for (int n = 0; n < kRenderSamples; ++n)
+                for (int ch = 0; ch < 2; ++ch)
+                    flat.push_back (buf.getSample (ch, n));
+
+            return fnv1a64 (flat);
+        };
 
         juce::AudioBuffer<float> buf;
-        renderTimeline (*p, buf, kRenderSamples, { 512 }, noiseAt,
-                        { { 6000,  "console", 2.0f },     // SNES -> NES (fade)
-                          { 12000, "console", 3.0f },     // -> GB
-                          { 18000, "console", 4.0f },     // -> Genesis
-                          { 24000, "console", 1.0f } });  // -> PS1
+        const juce::uint64 digest = renderMatrix (buf);
 
-        std::vector<float> flat;
-        flat.reserve ((size_t) kRenderSamples * 2);
-        for (int n = 0; n < kRenderSamples; ++n)
-            for (int ch = 0; ch < 2; ++ch)
-                flat.push_back (buf.getSample (ch, n));
+        // v1.6.2: whole-sample NES ticks must reproduce the v1.6.1 anchor.
+        {
+            oemu::DpcmCodec::legacyTickForTest = true;
+            juce::AudioBuffer<float> legacyBuf;
+            const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
+            oemu::DpcmCodec::legacyTickForTest = false;
 
-        const juce::uint64 digest = fnv1a64 (flat);
+            check ("D3 legacy ticks reproduce v1.6.1 anchor (move = tick timing only)",
+                   legacyDigest == kDigestAnchor161SwitchMatrixRetired162,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
 
         std::printf ("  digest-2.3: fnv1a64=%016llx (5-console switch matrix, flat 512)\n",
                      (unsigned long long) digest);
@@ -2275,6 +2306,7 @@ int main()
         // liveness, and distinctness from every other anchor.
         const bool live = buf.getMagnitude (0, 0, kRenderSamples) > 1.0e-4f;
         check ("D3 retired anchor moved", live
+                   && digest != kDigestAnchor161SwitchMatrixRetired162
                    && digest != kDigestAnchor160SwitchMatrixRetired161
                    && digest != kDigestAnchor101SwitchMatrixRetired160
                    && digest != kDigestAnchor23SwitchMatrixRetired24
@@ -2287,16 +2319,16 @@ int main()
                                         : "digest UNCHANGED from 2.4 — v1.0.1 age paths inert")
                     : juce::String ("SILENT, probe vacuous"));
 
-        if (kDigestAnchor161SwitchMatrix != 0)
+        if (kDigestAnchor162SwitchMatrix != 0)
         {
-            check ("D3 v1.6.1 anchor", digest == kDigestAnchor161SwitchMatrix,
+            check ("D3 v1.6.2 anchor", digest == kDigestAnchor162SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor161SwitchMatrix));
+                       (unsigned long long) kDigestAnchor162SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor161SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.6.1 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor162SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.6.2 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -2498,6 +2530,158 @@ int main()
         check ("ZR-S look-ahead never starved", starved == 0,
                juce::String ("starved segment reads ") + juce::String (starved)
                    + " (3 ZOH consoles x 44.1/48/96k, age 100, 4 s)");
+    }
+
+    //==========================================================================
+    // DJ1 (v1.6.2) — NES DPCM tick timing. The 2A03 timer is crystal-clocked:
+    // its ticks are evenly spaced, so a steady sine at f = R/32 (R = the timer
+    // rate) drives the counter into a limit cycle of 32·m ticks, and the held
+    // staircase's whole spectrum — tone, DPCM harmonics AND the hold images
+    // k·R ± n·f — sits on multiples of f/m. Pre-1.6.2 ticks landed on whole
+    // 33144 Hz console samples, so at every rate that doesn't divide the
+    // domain the hold lengths jittered (e.g. 1 / 2 samples at 21306.8 Hz) and
+    // spread energy OFF that grid. Measured: codec + band-limited upsampler
+    // alone (the plugin's own classes), console-domain sine at amplitude 0.1
+    // (no slope overload), each of the 16 rate indices, pulled at 44.1 / 48 /
+    // 96 k; Blackman-Harris over 65536 samples after 0.4 s settle. Metric:
+    // energy farther than 6 bins from every multiple of f/m, 20 Hz-20 kHz,
+    // re the in-band total (mask half-width capped at a quarter of the grid
+    // spacing, so the fine fallback grid at 96 k can't cover the whole band).
+    // m is read from the codec's own tick sequence (counter value after each
+    // step; 1..8); the exact-tick path MUST lock. No lock (m0 in the table)
+    // falls back to the f/8 grid, the loosest one.
+    // NEGATIVE CONTROL: DpcmCodec::legacyTickForTest (whole-sample ticks,
+    // edge 0) must read off-grid energy well above budget at every rate that
+    // doesn't divide the domain (index 15, 33143.9 Hz, slips once per 10 s —
+    // exempt from the control).
+    {
+        const double rates[3] = { 44100.0, 48000.0, 96000.0 };
+        const double consoleHz = 33144.0;   // ConsoleEngine kConsoleSpecs NES
+        const double kBudgetDb = -55.0, kCtrlDb = -40.0;
+        constexpr int order = 16, N = 1 << order;
+
+        auto offGridDb = [&] (int idx, double fs, bool legacy, int& cycleOut)
+        {
+            oemu::DpcmCodec::legacyTickForTest = legacy;
+
+            oemu::DpcmCodec codec;
+            codec.prepare (consoleHz);
+            codec.setRateIndex (idx);
+
+            auto rs = std::make_unique<oemu::ConsoleResampler>();
+            rs->prepare (fs, consoleHz, (float) (0.45 * consoleHz), 24,
+                         oemu::ConsoleResampler::UpsampleMode::zoh);
+
+            const double R = oemu::DpcmCodec::kNtscRatesHz[(size_t) idx];
+            const double f = R / 32.0;
+            const int settle = (int) std::lround (0.4 * fs);
+            const int total = settle + N + 64;
+            std::vector<float> outL ((size_t) total), outR ((size_t) total);
+            std::vector<float> ticks;
+            float last = 0.0f;
+            long long j = 0;
+
+            for (int n = 0; n + 32 <= total; n += 32)
+            {
+                while (rs->getUpFillForTest() < 48)
+                {
+                    const float x = (float) (0.1 * std::sin (2.0 * juce::MathConstants<double>::pi
+                                                             * f * (double) j / consoleHz));
+                    ++j;
+                    const float y = codec.processSample (x);
+                    if (y != last)   // every tick moves the counter ±2 (never parks on a sine)
+                        ticks.push_back (y);
+                    last = y;
+                    rs->pushConsoleSample (y, y, codec.getLastEdge());
+                }
+                rs->upsample (outL.data() + n, outR.data() + n, 32);
+            }
+
+            oemu::DpcmCodec::legacyTickForTest = false;
+
+            // Limit-cycle length from the steady half of the tick sequence.
+            int m = 0;
+            const size_t h = ticks.size() / 2;
+            for (int c = 1; c <= 8 && m == 0; ++c)
+            {
+                const size_t P = (size_t) (32 * c);
+                bool same = ticks.size() > h + 4 * P;
+                for (size_t k = h; same && k + P < ticks.size(); ++k)
+                    same = ticks[k] == ticks[k + P];
+                if (same) m = c;
+            }
+            cycleOut = m;
+
+            // Blackman-Harris 4-term (sidelobes −92 dB), mean removed.
+            juce::dsp::FFT fft (order);
+            std::vector<float> buf ((size_t) (2 * N), 0.0f);
+            double mean = 0.0;
+            for (int n = 0; n < N; ++n) mean += outL[(size_t) (settle + n)];
+            mean /= (double) N;
+            for (int n = 0; n < N; ++n)
+            {
+                const double a = 2.0 * juce::MathConstants<double>::pi * (double) n / (double) (N - 1);
+                const double w = 0.35875 - 0.48829 * std::cos (a) + 0.14128 * std::cos (2 * a)
+                               - 0.01168 * std::cos (3 * a);
+                buf[(size_t) n] = (float) (w * ((double) outL[(size_t) (settle + n)] - mean));
+            }
+            fft.performRealOnlyForwardTransform (buf.data());
+
+            const double grid = f / (double) (m > 0 ? m : 8), binHz = fs / (double) N;
+            const double tolHz = juce::jmin (6.0 * binHz, 0.25 * grid);
+            double tot = 0.0, off = 0.0;
+            for (int k = 1; k <= N / 2; ++k)
+            {
+                const double fr = (double) k * binHz;
+                if (fr < 20.0 || fr > 20000.0)
+                    continue;
+                const double re = buf[(size_t) (2 * k)], im = buf[(size_t) (2 * k + 1)];
+                const double e = re * re + im * im;
+                tot += e;
+                if (std::abs (fr - std::round (fr / grid) * grid) > tolHz)
+                    off += e;
+            }
+            return 10.0 * std::log10 (juce::jmax (off, 1.0e-30) / tot);
+        };
+
+        bool ok = true, ctrlOk = true;
+        double worst = -1000.0, ctrlLeast = 1000.0;
+        juce::String where, ctrlWhere, rows;
+
+        for (int idx = 0; idx < 16; ++idx)
+        {
+            rows << "    idx " << juce::String (idx).paddedLeft (' ', 2) << " "
+                 << juce::String (oemu::DpcmCodec::kNtscRatesHz[(size_t) idx], 1).paddedLeft (' ', 7) << " Hz:";
+
+            for (double fs : rates)
+            {
+                int mNew = 0, mOld = 0;
+                const double dNew = offGridDb (idx, fs, false, mNew);
+                const double dOld = offGridDb (idx, fs, true, mOld);
+
+                if (dNew > worst) { worst = dNew; where = "idx " + juce::String (idx) + " @ " + juce::String (fs / 1000.0, 1) + "k"; }
+                ok = ok && dNew <= kBudgetDb && mNew > 0;
+
+                if (idx < 15)
+                {
+                    if (dOld < ctrlLeast) { ctrlLeast = dOld; ctrlWhere = "idx " + juce::String (idx) + " @ " + juce::String (fs / 1000.0, 1) + "k"; }
+                    ctrlOk = ctrlOk && dOld >= kCtrlDb;
+                }
+
+                rows << "  " << juce::String (dNew, 1) << " (m" << mNew << ") / old "
+                     << juce::String (dOld, 1) << " (m" << mOld << ")";
+            }
+            rows << "\n";
+        }
+
+        std::printf ("  DJ1 off-grid energy, dB re in-band total (44.1k | 48k | 96k):\n%s",
+                     rows.toRawUTF8());
+        check ("DJ1 DPCM exact tick times: no off-grid sidebands, 16 rates x 3 host rates", ok,
+               "worst " + juce::String (worst, 1) + " dB (" + where + "), budget "
+                   + juce::String (kBudgetDb, 0) + " dB");
+        check ("DJ1 negative control (whole-sample ticks, idx 0-14 fail)", ctrlOk,
+               "least " + juce::String (ctrlLeast, 1) + " dB (" + ctrlWhere + ") — must be >= "
+                   + juce::String (kCtrlDb, 0) + (ctrlOk ? "" : " — PROBE BLIND TO TICK JITTER"));
     }
 
     //==========================================================================
