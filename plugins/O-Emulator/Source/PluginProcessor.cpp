@@ -25,8 +25,8 @@
     Developer: Taylor Brook
 
     Stage 2 COMPLETE (Phase 2.4): all five console pipelines, SPU reverb,
-    click-safe crossfaded switching, age model (noise/hum bed, dulling,
-    drift) and the full crush macro (drive, integer steps with micro-fades,
+    click-safe crossfaded switching, age model (noise/video-buzz bed, dulling;
+    drift retired in v1.12.0) and the full crush macro (drive, integer steps with micro-fades,
     AA-open). The APVTS parameters below are the BINDING contract from
     .planning/parameter-spec.md — IDs, types, ranges and defaults are frozen.
     All five macros are live.

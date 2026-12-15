@@ -462,7 +462,7 @@ void ConsoleEngine::Pipeline::processChunk (float* inL, float* inR,
     outputStage.settleIfSilent (inputAllZero, outPeak);   // v1.6.1 — exact-zero tails on arm64
 
     // ── Micro-fade dip applied to the finished chunk (the engine's age bed
-    //    is added AFTER this, so hiss/hum ride through the dip — authentic).
+    //    is added AFTER this, so hiss/buzz ride through the dip — authentic).
     //    Linear (equal-gain) V: 1 -> 0 over the first half, 0 -> 1 over the
     //    second; the trough coincides with applySteps above. ────────────────
     if (fadePos >= 0)
@@ -532,10 +532,10 @@ void ConsoleEngine::prepare (double hostRate, int maxBlockSize, int reportedLate
     driftOffsetHost = 0.0;
 
     // Program envelope (v1.0.1): rate-compensated attack/release in seconds.
-    hissEnv = humEnv = 0.0f;
+    hissEnv = buzzEnv = 0.0f;
     envAtkCoeff = (float) (1.0 - std::exp (-1.0 / (0.005 * chunkRate)));
     envRelHissCoeff = (float) (1.0 - std::exp (-1.0 / (0.150 * chunkRate)));
-    envRelHumCoeff = (float) (1.0 - std::exp (-1.0 / (0.400 * chunkRate)));
+    envRelBuzzCoeff = (float) (1.0 - std::exp (-1.0 / (0.400 * chunkRate)));
 
     activePipeline = 0;
     pendingPipeline = 0;
@@ -560,7 +560,7 @@ void ConsoleEngine::reset()
     driftWalk = 0.0;
     driftSlow = 0.0;
     driftOffsetHost = 0.0;
-    hissEnv = humEnv = 0.0f;
+    hissEnv = buzzEnv = 0.0f;
     activePipeline = pendingPipeline;
 }
 
@@ -616,6 +616,12 @@ void ConsoleEngine::processChunk (float* inL, float* inR,
     //    deviation, capped at ±15 cents. Offset bounded by construction —
     //    no rail bounce. Factor is EXACTLY 1.0 at age 0 (target 0, offset 0,
     //    delta 0), so drift-free renders take the bit-nominal path. ─────────
+    //    v1.12.0: RETIRED — consoles are crystal-clocked. The walk runs only
+    //    under legacyAgeForTest (the flag is fixed before prepare, so the
+    //    legacy stream is still consumed on every chunk when it runs). ──────
+    double driftFactor = 1.0;
+
+    if (legacyAgeForTest)
     {
         driftRng ^= driftRng << 13;
         driftRng ^= driftRng >> 17;
@@ -625,27 +631,27 @@ void ConsoleEngine::processChunk (float* inL, float* inR,
         driftWalk = juce::jlimit (-1.0, 1.0,
                                   driftWalk * driftWalkCoeff + rnd * driftWalkGain);
         driftSlow += driftSmoothCoeff * (driftWalk - driftSlow);
+
+        const double driftAmp = 0.85 * pipelines[activePipeline].maxDriftOffsetHost
+                              * (double) ageVal * 0.01;
+        const double driftTarget = driftAmp * std::tanh (1.25 * driftSlow);
+
+        const double kMaxDelta = kMaxDriftFrac * (double) FixedChunkFeeder::kChunk;
+        double offsetDelta = juce::jlimit (-kMaxDelta, kMaxDelta,
+                                           driftServoCoeff * (driftTarget - driftOffsetHost));
+
+        // Snap the decay tail so an age-0 hold settles on the exact nominal path.
+        if (driftTarget == 0.0 && std::abs (driftOffsetHost + offsetDelta) < 1.0e-3)
+        {
+            driftOffsetHost = 0.0;
+            offsetDelta = 0.0;
+        }
+
+        driftFactor = offsetDelta != 0.0
+                          ? 1.0 + offsetDelta / (double) FixedChunkFeeder::kChunk
+                          : 1.0;
+        driftOffsetHost += offsetDelta;
     }
-
-    const double driftAmp = 0.85 * pipelines[activePipeline].maxDriftOffsetHost
-                          * (double) ageVal * 0.01;
-    const double driftTarget = driftAmp * std::tanh (1.25 * driftSlow);
-
-    const double kMaxDelta = kMaxDriftFrac * (double) FixedChunkFeeder::kChunk;
-    double offsetDelta = juce::jlimit (-kMaxDelta, kMaxDelta,
-                                       driftServoCoeff * (driftTarget - driftOffsetHost));
-
-    // Snap the decay tail so an age-0 hold settles on the exact nominal path.
-    if (driftTarget == 0.0 && std::abs (driftOffsetHost + offsetDelta) < 1.0e-3)
-    {
-        driftOffsetHost = 0.0;
-        offsetDelta = 0.0;
-    }
-
-    const double driftFactor = offsetDelta != 0.0
-                                   ? 1.0 + offsetDelta / (double) FixedChunkFeeder::kChunk
-                                   : 1.0;
-    driftOffsetHost += offsetDelta;
 
     // ── Render (single pipeline, or two during a crossfade) ─────────────────
     if (crossfader.isFading())
@@ -672,8 +678,8 @@ void ConsoleEngine::processChunk (float* inL, float* inR,
                                                 sendGain, reverbEverActive, reverb);
     }
 
-    // ── Age bed (Task 16, v1.0.1 program-dependent): ONE bed, engine level,
-    //    wet path only — hiss/hum ride on top of whatever the pipeline(s)
+    // ── Age bed (Task 16, v1.0.1 program-dependent; v1.12.0 video buzz):
+    //    ONE bed, engine level, wet path only — hiss/buzz ride on top of whatever the pipeline(s)
     //    produced, scaled by a follower on the pre-bed wet peak so the bed
     //    breathes with the program and silence stays silent. RNG streams
     //    advance unconditionally inside. ──────────────────────────────────────
@@ -689,17 +695,17 @@ void ConsoleEngine::processChunk (float* inL, float* inR,
             peak = (peak > 0.0f) ? 8.0f : 0.0f;   // +inf/big -> cap, NaN/neg -> 0
 
         hissEnv += (peak > hissEnv ? envAtkCoeff : envRelHissCoeff) * (peak - hissEnv);
-        humEnv  += (peak > humEnv  ? envAtkCoeff : envRelHumCoeff)  * (peak - humEnv);
+        buzzEnv  += (peak > buzzEnv  ? envAtkCoeff : envRelBuzzCoeff)  * (peak - buzzEnv);
 
         // min(1, 4·env − 0.004): full bed at peaks >= ~−12 dBFS, proportional
         // below, and a hard ZERO below −60 dBFS peaks — the gate offset lets
         // the release reach exact silence instead of an asymptotic hiss tail
         // (and no start-up DC kick can crack the bed open).
         const float hissScale = juce::jlimit (0.0f, 1.0f, 4.0f * hissEnv - 0.004f);
-        const float humScale  = juce::jlimit (0.0f, 1.0f, 4.0f * humEnv - 0.004f);
+        const float buzzScale  = juce::jlimit (0.0f, 1.0f, 4.0f * buzzEnv - 0.004f);
 
         ageModel.processChunk (outL, outR, FixedChunkFeeder::kChunk, ageVal,
-                               hissScale, humScale);
+                               hissScale, buzzScale);
     }
 
     anyChunkProcessed = true;

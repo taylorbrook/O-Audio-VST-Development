@@ -1,5 +1,5 @@
 ---
-version: 1.11.0
+version: 1.12.0
 plugin: O-Emulator
 stage: 4
 phase: verify
@@ -174,6 +174,12 @@ Progress: [###################.] 98%
 - Exact silence: NES DPCM hold-on-silence (counter parks on 64 after 10 ms of sub-LSB input; pre-parked from reset; resume = ordinary ±2 step), GB `WaveQuantizer` and `GenesisDac` decode relative to their zero code (start/reset thump removed), `OutputStage::settleIfSilent` clears LP/DC states on an all-zero chunk with residue < −240 dB (JUCE snapToZero is a no-op on arm64).
 - Harness gates SG1 (5 consoles × crush 0/50/100, bit-zero from sample 0) and SG2 (NES post-burst tail bit-zero, codec resume ≤ 2/64). ZR2 NES floor −20 dB (DPCM intermod bands are a chaotic realization; ZR1 stays the exact NES gate). Switch-matrix anchor re-recorded (9e1cd4dee30f8849); SNES/PS1 anchors bit-identical.
 - Listening check pending: NES idle silence at Crush 0/100, resume on a quiet fade-in, GB/Genesis no thump on insert or console switch.
+
+## Improvement — v1.12.0 (2026-12-15)
+
+- Age bed: 60/120/180 Hz mains hum → video buzz (band-limited 59.94 Hz frame pulse, closed-form r^k harmonic sum, N 125 / 7.49 kHz, + 15.734 kHz line whine −15 dB re pulse), same −80 → −54 dB map and program gating. Pitch drift retired (crystal clock); drift code kept only behind `legacyAgeForTest`. Drift-headroom latency term dropped — reported latency identical at 13 rates (L12).
+- Harness: G4 → crystal clock, VB1–VB5 + L12 new; anchors 185233f8 / 9acf02b2 / e5719e62; `LegacyAgeScope` reproduces 1.11.0 bit-exact.
+- Listening check pending: high-Age presets (NES Basement 70, Tape Wash 65, SNES Worn Cart 60, GB Pocket Speaker 55, PS1 Demo Disc 45). FR/zh tooltip copy for Age/Mix awaiting review.
 
 ## Improvement — v1.11.0 (2026-12-15)
 

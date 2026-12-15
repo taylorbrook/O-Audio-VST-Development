@@ -209,13 +209,13 @@ export const I18N = Object.freeze({
     // sentence, not the -78 dB figure behind it.
     'tip.age': {
         en: { t: "Age",
-              b: "The condition of the hardware: hiss, mains hum, a duller output filter, and a slow wander in the resampling ratio that detunes by up to 15 cents. The noise bed stays silent near the bottom of the range and only comes in above about 5 %. 0 to 100 %." },
+              b: "The condition of the hardware: hiss, video buzz (the 59.94 Hz frame pulse with a faint 15.7 kHz line whine) and a duller output filter. The pitch never wanders: these consoles run off a crystal. The noise bed stays silent near the bottom of the range and only comes in above about 5 %. 0 to 100 %." },
         fr: { t: "Âge",
-              b: "L’état de la machine : souffle, ronflement secteur, un filtre de sortie plus sourd et une lente dérive du rapport de rééchantillonnage qui désaccorde jusqu’à 15 cents. Le bruit de fond reste inaudible en bas de la course et n’apparaît qu’au-delà d’environ 5 %. 0 à 100 %.",
-              reviewed: true },
+              b: "L’état de la machine : souffle, bourdonnement vidéo (l’impulsion de trame à 59,94 Hz et un léger sifflement de ligne à 15,7 kHz) et un filtre de sortie plus sourd. La hauteur ne dérive jamais : ces consoles sont cadencées par un quartz. Le bruit de fond reste inaudible en bas de la course et n’apparaît qu’au-delà d’environ 5 %. 0 à 100 %.",
+              reviewed: false },
         'zh-Hans': { t: '老化',
-              b: '硬件的状况：嘶声、市电哼声、更闷的输出滤波器，以及重采样比率的缓慢游移，最多可失谐 15 音分。噪声底在行程底端保持安静，大约 5% 以上才进来。0 到 100%。',
-              reviewed: 'bt' },
+              b: '硬件的状况：嘶声、视频嗡声（59.94 Hz 帧频脉冲，外加微弱的 15.7 kHz 行频啸叫）以及更闷的输出滤波器。音高从不游移：这些主机由晶振定时。噪声底在行程底端保持安静，大约 5% 以上才进来。0 到 100%。',
+              reviewed: 'mt' },
     },
 
     // reverb — 0..100 %, default 0. Available in EVERY console mode, which is
@@ -235,13 +235,13 @@ export const I18N = Object.freeze({
     // that surprises people: at 0 % the hiss goes too.
     'tip.mix': {
         en: { t: "Mix",
-              b: "Blends the emulated signal against the untouched input. The dry path is delay-compensated, so at 0 % the input passes through unchanged — and the hiss and hum of the Age control go with it, because they live on the wet path only. 0 to 100 %." },
+              b: "Blends the emulated signal against the untouched input. The dry path is delay-compensated, so at 0 % the input passes through unchanged — and the hiss and buzz of the Age control go with it, because they live on the wet path only. 0 to 100 %." },
         fr: { t: "Mix",
-              b: "Équilibre le signal émulé et l’entrée intacte. Le trajet direct est compensé en latence : à 0 % l’entrée ressort inchangée, et le souffle et le ronflement du réglage Âge disparaissent eux aussi, car ils n’existent que sur le trajet traité. 0 à 100 %.",
-              reviewed: true },
+              b: "Équilibre le signal émulé et l’entrée intacte. Le trajet direct est compensé en latence : à 0 % l’entrée ressort inchangée, et le souffle et le bourdonnement du réglage Âge disparaissent eux aussi, car ils n’existent que sur le trajet traité. 0 à 100 %.",
+              reviewed: false },
         'zh-Hans': { t: '混合',
-              b: '在模拟出的信号与未经处理的输入之间调和。干路径经过延迟补偿，因此在 0% 时输入原样通过 — 老化控件的嘶声与哼声也随之消失，因为它们只存在于湿路径上。0 到 100%。',
-              reviewed: 'bt' },
+              b: '在模拟出的信号与未经处理的输入之间调和。干路径经过延迟补偿，因此在 0% 时输入原样通过 — 老化控件的嘶声与嗡声也随之消失，因为它们只存在于湿路径上。0 到 100%。',
+              reviewed: 'mt' },
     },
 
     // ── The two chrome controls ─────────────────────────────────────────────

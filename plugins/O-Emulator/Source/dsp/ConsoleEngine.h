@@ -29,7 +29,7 @@
            -> codec round-trip -> [reverb send] -> upsample -> [+ return]
            -> output stage (LP × age dulling + clip) -> DC blocker
            -> [micro-fade dip on integer-step changes]
-        ... crossfader ... -> AGE BED (noise + hum, engine-level) -> mixer
+        ... crossfader ... -> AGE BED (noise + video buzz, engine-level) -> mixer
 
     ── Age model (Tasks 16/17) ───────────────────────────────────────────────
     - Bed (AgeModel): injected ONCE at engine level after the pipeline/
@@ -42,7 +42,14 @@
       OCTAVES over age (×1.0 -> ×0.25), per chunk, gated on the controlling
       value (OutputStage::setLpCutoffHz). The v1.0.0 map (×(1 − 0.55·age/100))
       was near-inaudible below age 60.
-    - Drift (v1.0.1 redesign): the wobble is generated in the OFFSET domain,
+    - Drift: RETIRED in v1.12.0 — the consoles run off a crystal, so the
+      read rate is exact at every age (driftFactor is 1.0, the nominal
+      bit path). The ≤ 1.11.0 design below runs only behind
+      legacyAgeForTest (negative control). The +24-sample headroom term
+      left the reported figure with it (inert: srcNeed dominates); the
+      priming FLOOR (kMinDriftOffsetHost) is kept, so NES / GB / Genesis
+      prime exactly as before.
+      ≤ 1.11.0 (v1.0.1 redesign): the wobble is generated in the OFFSET domain,
       not the rate domain. A ~1.2 Hz-decorrelated random walk (own RNG
       stream, advanced unconditionally per chunk, σ normalized at prepare so
       depth is rate-invariant) is tanh-bounded into a time-offset TARGET of
@@ -62,7 +69,7 @@
       reported latency.
     - Program envelope (v1.0.1): per-chunk peak of the wet pre-bed output,
       one-pole follower at the chunk rate (5 ms attack; 150 ms hiss release,
-      400 ms hum release, all rate-compensated), NaN-guarded
+      400 ms buzz release, all rate-compensated), NaN-guarded
       (pattern_envelope_follower_state_sticky_nan). scale =
       min(1, max(0, 4·env − 0.004)) multiplies the bed gains — full bed at
       peaks >= −12 dBFS, proportional below, hard ZERO under −60 dBFS peaks
@@ -162,6 +169,13 @@ public:
         if (legacyCrushForTest)
             return legacy;
 
+        // v1.12.0: the drift is retired (consoles are crystal-clocked), so
+        // the skeleton's figure loses its drift-headroom term. Inert on the
+        // reported figure — srcNeed dominates at every rate (harness L12
+        // pins it against the ≤ 1.11.0 figure) — and kept behind
+        // legacyAgeForTest so the negative control is the old formula.
+        const int skeleton = legacyAgeForTest ? legacy : legacy - driftHeadroom;
+
         // v1.11.0: the SNES / PS1 source-rate paths need the codec block and
         // the AA look-ahead at the LOWEST source rate (8 kHz) — PS1's 28-sample
         // SPU block dominates. One constant figure for every console and
@@ -170,7 +184,7 @@ public:
                           + juce::jmax (sourceLatencyNeed (0, hostRate),
                                         sourceLatencyNeed (1, hostRate));
 
-        return juce::jmax (legacy, srcNeed);
+        return juce::jmax (skeleton, srcNeed);
     }
 
     /** Wet latency (excluding the feeder) one source-rate console needs: the
@@ -262,6 +276,12 @@ public:
         domain, drive + shift floor + AA-open, Gaussian straight to host) and
         the ≤ 1.10.0 latency figure. Set before prepare. */
     static inline bool legacyCrushForTest = false;
+
+    /** Negative control: the ≤ 1.11.0 age model — the offset-servo pitch
+        drift (own RNG stream, ~4-12 cents at age 100) and the drift-headroom
+        latency term. Pair with AgeModel::legacyHumForTest for the old bed.
+        Set before prepare. */
+    static inline bool legacyAgeForTest = false;
 
 #if OUARICON_RENDER_HARNESS
     int getChunkPhaseForTest() const noexcept { return feeder.getChunkPhaseForTest(); }
@@ -496,10 +516,10 @@ private:
     // ── Program envelope for the age bed (v1.0.1): chunk-rate one-pole
     //    followers over the wet pre-bed chunk peak ────────────────────────────
     float hissEnv = 0.0f;
-    float humEnv = 0.0f;
+    float buzzEnv = 0.0f;
     float envAtkCoeff = 0.35f;        // prepare: 5 ms at the chunk rate
     float envRelHissCoeff = 0.0044f;  // prepare: 150 ms
-    float envRelHumCoeff = 0.0017f;   // prepare: 400 ms
+    float envRelBuzzCoeff = 0.0017f;   // prepare: 400 ms
 
     bool reverbEverActive = false;
 

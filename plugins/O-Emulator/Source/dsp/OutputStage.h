@@ -32,7 +32,7 @@
                   capacitor HPF verbatim from Pan Docs (~28 Hz)
 
     color and dcBlock are exposed SEPARATELY because Phase 2.4's Age bed
-    injects between them (noise/hum ride ON TOP of the output LP, then the DC
+    injects between them (noise/buzz ride ON TOP of the output LP, then the DC
     blocker runs last before the mixer — ARCHITECTURE Processing Order 6/7).
 
     Per-sample TPT recursions need a manual snapToZero() — the engine calls it

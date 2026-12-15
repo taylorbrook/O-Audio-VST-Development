@@ -446,6 +446,38 @@ namespace
     };
 
     //==========================================================================
+    // ── v1.12.0 re-anchor (Age bed = video buzz, drift retired — /improve) ───
+    //
+    // Every canonical render runs at the default age 20, so the bed (now the
+    // 59.94 Hz band-limited pulse + 15.734 kHz line whine instead of the
+    // 60/120/180 Hz mains stack) and the drift (now off) are inside every
+    // digest: all three anchors MOVED. Proof the moves are this change ALONE:
+    // with LegacyAgeScope the same renders reproduce the v1.11.0 anchors bit
+    // for bit, and every older legacy-reproduce render stacks it too.
+
+    constexpr juce::uint64 kDigestAnchor1110CanonicalSnesRetired1120 = kDigestAnchor1110CanonicalSnes;
+    constexpr juce::uint64 kDigestAnchor1110Ps1ReverbRetired1120     = kDigestAnchor1110Ps1Reverb;
+    constexpr juce::uint64 kDigestAnchor1110SwitchMatrixRetired1120  = kDigestAnchor1110SwitchMatrix;
+
+    constexpr juce::uint64 kDigestAnchor1120CanonicalSnes = 0x185233f8595bf284ULL;   // recorded at the v1.12.0 commit
+    constexpr juce::uint64 kDigestAnchor1120Ps1Reverb     = 0x9acf02b250ab297fULL;   // recorded at the v1.12.0 commit
+    constexpr juce::uint64 kDigestAnchor1120SwitchMatrix  = 0xe5719e628a050e24ULL;   // recorded at the v1.12.0 commit
+
+    /** The v1.12.0 negative control: the ≤ 1.11.0 age model — mains hum
+        stack, offset-servo pitch drift and its latency headroom term. Set
+        before the processor is made. */
+    struct LegacyAgeScope
+    {
+        LegacyAgeScope()  { set (true); }
+        ~LegacyAgeScope() { set (false); }
+        static void set (bool on)
+        {
+            oemu::ConsoleEngine::legacyAgeForTest = on;
+            oemu::AgeModel::legacyHumForTest = on;
+        }
+    };
+
+    //==========================================================================
     int failures = 0;
 
     void check (const char* name, bool ok, const juce::String& detail = {})
@@ -2374,9 +2406,12 @@ int main()
     }
 
     //==========================================================================
-    // G4 — DSP-05 drift: bounded (±15 cents + measurement slack) and ALIVE at
-    // age 100, absent at age 0. Interpolated zero-crossing mean frequency per
-    // 0.25 s window (integer-lag methods can't resolve a sub-percent wobble).
+    // G4 — v1.12.0 CRYSTAL CLOCK: the drift is retired, so the pitch must be
+    // as steady at age 100 as at age 0 (< 0.5 cent apart, both < 3 cents
+    // absolute — the interpolated zero-crossing metric's own floor).
+    // NEGATIVE CONTROL: the ≤ 1.11.0 drift (LegacyAgeScope) must read > 1
+    // cent at age 100 — proof the probe sees a wobble when there is one.
+    // Interpolated zero-crossing mean frequency per 0.125 s window.
     {
         auto renderPitch = [] (float agePct, std::vector<double>& centsDev)
         {
@@ -2389,9 +2424,6 @@ int main()
             renderInto (*p, out, total, { 512 }, sineAt);
             const auto v = channelToVector (out, 0);
 
-            // 0.125 s windows: short enough that a drift episode between two
-            // offset-rail flips is not diluted away
-            // (pattern_metric_window_vs_modulation_period).
             centsDev.clear();
             for (int off = 24000; off + 6000 <= total; off += 6000)
             {
@@ -2401,24 +2433,225 @@ int main()
             }
         };
 
-        std::vector<double> dev0, dev100;
+        auto maxAbs = [] (const std::vector<double>& d)
+        {
+            double m = 0.0;
+            for (const double x : d) m = juce::jmax (m, std::abs (x));
+            return m;
+        };
+
+        std::vector<double> dev0, dev100, devLegacy;
         renderPitch (0.0f, dev0);
         renderPitch (100.0f, dev100);
+        {
+            LegacyAgeScope legacyAge;
+            renderPitch (100.0f, devLegacy);
+        }
 
-        double max0 = 0.0, max100 = 0.0;
-        for (const double d : dev0)   max0   = juce::jmax (max0,   std::abs (d));
-        for (const double d : dev100) max100 = juce::jmax (max100, std::abs (d));
+        const double max0 = maxAbs (dev0), max100 = maxAbs (dev100), maxLeg = maxAbs (devLegacy);
 
-        const bool stable0  = ! dev0.empty() && max0 < 3.0;
-        const bool bounded  = ! dev100.empty() && max100 < 25.0;
-        const bool alive    = max100 > 1.0;
+        const bool measured = ! dev0.empty() && ! dev100.empty() && ! devLegacy.empty();
+        const bool steady   = max0 < 3.0 && max100 < 3.0 && std::abs (max100 - max0) < 0.5;
+        const bool control  = maxLeg > 1.0;
 
-        check ("G4 drift bounded+live", stable0 && bounded && alive,
-               juce::String ("age0 max |dev| ") + juce::String (max0, 2)
-                   + "c, age100 " + juce::String (max100, 2)
-                   + "c (need 1..25)"
-                   + (alive ? "" : " — DRIFT DOES NOT REACH THE RESAMPLER")
-                   + (stable0 ? "" : " — WOBBLE AT AGE 0"));
+        check ("G4 crystal clock (no drift at age 100; legacy drift seen)",
+               measured && steady && control,
+               juce::String ("age0 max |dev| ") + juce::String (max0, 3)
+                   + "c, age100 " + juce::String (max100, 3)
+                   + "c, legacy age100 " + juce::String (maxLeg, 2) + "c"
+                   + (steady ? "" : " — PITCH WANDERS AT AGE 100")
+                   + (control ? "" : " — CONTROL INERT, probe blind to drift"));
+    }
+
+    //==========================================================================
+    // VB — v1.12.0 video buzz, AgeModel in isolation (hiss scale 0 so the
+    // buzz is the whole output; age 100, buzz scale 1).
+    //   VB1 frame rate: mean pulse spacing reads 59.94 Hz (not 60).
+    //   VB2 rich + band-limited: harmonics 1..N follow r^k within 0.5 dB,
+    //       every one of 1..50 within 20 dB of h1; nothing above N·59.94
+    //       (h N+5, N+20 <= -100 dB re h1).
+    //   VB3 line whine: 15 734.264 Hz at -15 ± 0.5 dB re the pulse power.
+    //   VB4 level + rates: total RMS = the old hum level (-54 dB at age 100,
+    //       within 0.1 dB of the legacy stack) at 16 k / 22.05 k / 44.1 k /
+    //       48 k / 96 k / 192 k; no harmonic above 0.45·fs, whine only where
+    //       it fits.
+    //   VB5 engine: the whine reaches the plugin output at age 100 in the
+    //       post-burst window and is absent at age 0.
+    //   NEGATIVE CONTROL: the legacy 60/120/180 stack fails VB2 (h5 absent).
+    {
+        auto renderBed = [] (double fs, double seconds, bool legacy)
+        {
+            oemu::AgeModel::legacyHumForTest = legacy;
+            oemu::AgeModel m;
+            m.prepare (fs);
+            const int total = (int) (seconds * fs);
+            std::vector<float> l ((size_t) total, 0.0f), r ((size_t) total, 0.0f);
+            for (int i = 0; i < total; i += 64)
+                m.processChunk (l.data() + i, r.data() + i, juce::jmin (64, total - i),
+                                100.0f, 0.0f, 1.0f);
+            oemu::AgeModel::legacyHumForTest = false;
+            return std::make_pair (l, m);
+        };
+
+        auto amp = [] (const std::vector<float>& x, int from, int len, double fs, double hz)
+        {
+            double re = 0.0, im = 0.0, wsum = 0.0;
+            const double w0 = juce::MathConstants<double>::twoPi * hz / fs;
+            for (int i = 0; i < len; ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi
+                                                       * (double) i / (double) len);
+                const double ph = w0 * (double) (from + i);
+                re += w * (double) x[(size_t) (from + i)] * std::cos (ph);
+                im -= w * (double) x[(size_t) (from + i)] * std::sin (ph);
+                wsum += w;
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / wsum;
+        };
+
+        auto rmsOf = [] (const std::vector<float>& x)
+        {
+            double a = 0.0;
+            for (const float v : x) a += (double) v * (double) v;
+            return std::sqrt (a / (double) x.size());
+        };
+
+        auto db = [] (double v) { return 20.0 * std::log10 (juce::jmax (1.0e-15, v)); };
+
+        const double fs = 48000.0;
+        const double f0 = oemu::AgeModel::kFrameHz;
+        auto [bed, model] = renderBed (fs, 4.0, false);
+        const int N = model.getBuzzHarmonicsForTest();
+        const double r = std::pow (oemu::AgeModel::kBuzzRolloffAtTop,
+                                   1.0 / (double) oemu::AgeModel::kBuzzHarmonics);
+
+        // VB1 — pulse spacing over ~3 s.
+        double rate = 0.0;
+        {
+            const int per = (int) std::ceil (fs / f0) + 2;
+            std::vector<double> peaks;
+            for (int start = 0; start + per < (int) bed.size(); )
+            {
+                int best = start;
+                for (int i = start; i < start + per - 2 && i < (int) bed.size(); ++i)
+                    if (bed[(size_t) i] > bed[(size_t) best]) best = i;
+                // parabolic refinement
+                double pk = (double) best;
+                if (best > 0 && best + 1 < (int) bed.size())
+                {
+                    const double ym = bed[(size_t) best - 1], y0 = bed[(size_t) best], yp = bed[(size_t) best + 1];
+                    const double den = ym - 2.0 * y0 + yp;
+                    if (den != 0.0) pk += 0.5 * (ym - yp) / den;
+                }
+                peaks.push_back (pk);
+                start = best + per / 2;
+            }
+            if (peaks.size() > 20)
+                rate = fs * (double) (peaks.size() - 2) / (peaks[peaks.size() - 1] - peaks[1]);
+        }
+        const bool vb1 = std::abs (rate - f0) < 0.01;
+        check ("VB1 frame-rate pulse at 59.94 Hz", vb1,
+               juce::String ("pulse rate ") + juce::String (rate, 4) + " Hz (60 Hz would read 60.0000)");
+
+        // VB2 — harmonic envelope + band limit. 2 s Hann window.
+        const int from = (int) fs, len = 2 * (int) fs;
+        const double h1 = amp (bed, from, len, fs, f0);
+        double worstShape = 0.0, weakest = 0.0;
+        for (int k = 1; k <= N; ++k)
+        {
+            const double hk = amp (bed, from, len, fs, k * f0);
+            const double rel = db (hk / h1);
+            const double want = db (std::pow (r, (double) (k - 1)));
+            worstShape = juce::jmax (worstShape, std::abs (rel - want));
+            if (k <= 50) weakest = juce::jmin (weakest, rel);
+        }
+        const double above5  = db (amp (bed, from, len, fs, (N + 5) * f0) / h1);
+        const double above20 = db (amp (bed, from, len, fs, (N + 20) * f0) / h1);
+        const bool vb2 = worstShape < 0.5 && weakest > -20.0 && above5 <= -100.0 && above20 <= -100.0;
+        check ("VB2 rich + band-limited harmonic train", vb2,
+               juce::String ("N ") + juce::String (N) + " (top " + juce::String (N * f0, 0)
+                   + " Hz), shape err " + juce::String (worstShape, 3) + " dB, weakest of h1..50 "
+                   + juce::String (weakest, 1) + " dB, h(N+5) " + juce::String (above5, 1)
+                   + " dB, h(N+20) " + juce::String (above20, 1) + " dB");
+
+        // VB3 — whine power vs pulse power.
+        const double aw = amp (bed, from, len, fs, oemu::AgeModel::kLineHz);
+        const double totRms = rmsOf (bed);
+        const double whinePow = 0.5 * aw * aw;
+        const double whineRe = 10.0 * std::log10 (whinePow / (totRms * totRms - whinePow));
+        const bool vb3 = std::abs (whineRe - oemu::AgeModel::kWhineDbRePulse) < 0.5;
+        check ("VB3 15.734 kHz line whine -15 dB re pulse", vb3,
+               juce::String (whineRe, 2) + " dB");
+
+        // VB4 — level at every rate vs the legacy hum.
+        bool vb4 = true;
+        juce::String d4;
+        const double legacyDb = db (rmsOf (renderBed (48000.0, 1.0, true).first));
+        d4 << "legacy hum " << juce::String (legacyDb, 2) << " dB; ";
+        for (const double rfs : { 16000.0, 22050.0, 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            auto [b, m] = renderBed (rfs, 1.0, false);
+            const double lv = db (rmsOf (b));
+            const int n = m.getBuzzHarmonicsForTest();
+            const bool whineOk = m.hasWhineForTest() == (oemu::AgeModel::kLineHz < 0.45 * rfs);
+            const bool bandOk = n * f0 < 0.45 * rfs;
+            const bool ok = std::abs (lv - legacyDb) < 0.1 && whineOk && bandOk;
+            vb4 = vb4 && ok;
+            d4 << juce::String (rfs / 1000.0, 2) << "k " << juce::String (lv, 2) << " dB N" << n
+               << (m.hasWhineForTest() ? "+w" : "") << (ok ? "" : " BAD") << "; ";
+        }
+        check ("VB4 bed level = legacy hum level, band-limited at every rate", vb4, d4);
+
+        // VB5 — engine: whine at the plugin output.
+        {
+            auto whineAtAge = [&] (float age)
+            {
+                gBurstFs = kFs;
+                auto p = makeProc();
+                setParam (*p, "age", age);
+                const int end = (int) kFs, total = end + (int) (0.1 * kFs);
+                juce::AudioBuffer<float> out;
+                renderInto (*p, out, total, { 512 }, burstAt);
+                const auto v = channelToVector (out, 0);
+                return amp (v, end + 2400, 1800, kFs, oemu::AgeModel::kLineHz);
+            };
+            const double w100 = whineAtAge (100.0f), w0 = whineAtAge (0.0f);
+            const bool vb5 = db (w100) > -85.0 && db (w0) < db (w100) - 30.0;
+            check ("VB5 whine reaches the output at age 100, absent at 0", vb5,
+                   juce::String ("age100 ") + juce::String (db (w100), 1) + " dB, age0 "
+                       + juce::String (db (w0), 1) + " dB");
+        }
+
+        // Negative control — legacy stack has no 5th harmonic.
+        {
+            auto [lb, lm] = renderBed (fs, 4.0, true);
+            const double lh1 = amp (lb, from, len, fs, 60.0);
+            const double lh5 = db (amp (lb, from, len, fs, 300.0) / lh1);
+            check ("VB negative control (legacy 60/120/180 stack fails VB2: no h5)",
+                   lh5 < -60.0, juce::String ("legacy h5 ") + juce::String (lh5, 1) + " dB");
+        }
+    }
+
+    //==========================================================================
+    // L12 — v1.12.0: dropping the drift-headroom term leaves the REPORTED
+    // latency unchanged at every rate (the source-rate figure dominates).
+    // If this ever fails, the term must come back (the brief's condition).
+    {
+        bool ok = true;
+        juce::String d;
+        for (const double fs : { 8000.0, 11025.0, 16000.0, 22050.0, 32000.0, 44100.0, 48000.0,
+                                 88200.0, 96000.0, 176400.0, 192000.0, 352800.0, 384000.0 })
+        {
+            const int now = oemu::ConsoleEngine::computeLatencySamples (fs);
+            int old = 0;
+            {
+                LegacyAgeScope legacyAge;
+                old = oemu::ConsoleEngine::computeLatencySamples (fs);
+            }
+            if (now != old) { ok = false; d << juce::String (fs, 0) << ": " << old << " -> " << now << "; "; }
+        }
+        check ("L12 reported latency unchanged without the drift headroom (13 rates)", ok,
+               ok ? juce::String ("identical at 8 k .. 384 k") : d);
     }
 
     //==========================================================================
@@ -3210,6 +3443,7 @@ int main()
             std::vector<float> legacyFlat;
             {
                 LegacyCrushScope legacyCrush;
+                LegacyAgeScope legacyAge;
                 LegacyDataScope legacy;
                 LegacyColourScope legacyCol;
                 auto lp = makeProc();
@@ -3229,6 +3463,7 @@ int main()
             std::vector<float> legacyFlat;
             {
                 LegacyCrushScope legacyCrush;
+                LegacyAgeScope legacyAge;
                 LegacyColourScope legacyCol;
                 auto lp = makeProc();
                 renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
@@ -3247,6 +3482,7 @@ int main()
             std::vector<float> legacyFlat;
             {
                 LegacyCrushScope legacyCrush;
+                LegacyAgeScope legacyAge;
                 auto lp = makeProc();
                 renderInterleaved (*lp, legacyFlat, kRenderSamples, noiseAt);
             }
@@ -3258,14 +3494,32 @@ int main()
 
         if (kDigestAnchor1110CanonicalSnes != 0)
         {
-            check ("D v1.11.0 anchor", digest == kDigestAnchor1110CanonicalSnes,
+            check ("D v1.11.0 anchor moved (v1.12.0 video buzz, drift retired)",
+                   digest != kDigestAnchor1110CanonicalSnesRetired1120);
+        }
+        {
+            std::vector<float> legacyFlatAge;
+            {
+                LegacyAgeScope legacyAge;
+                auto lp = makeProc();
+                renderInterleaved (*lp, legacyFlatAge, kRenderSamples, noiseAt);
+            }
+            const juce::uint64 legacyDigest = fnv1a64 (legacyFlatAge);
+            check ("D legacy age reproduces v1.11.0 anchor (move = age model only)",
+                   legacyDigest == kDigestAnchor1110CanonicalSnesRetired1120,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor1120CanonicalSnes != 0)
+        {
+            check ("D v1.12.0 anchor", digest == kDigestAnchor1120CanonicalSnes,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor1110CanonicalSnes));
+                       (unsigned long long) kDigestAnchor1120CanonicalSnes));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor1110CanonicalSnes unrecorded — RECORD "
-                         "%016llx at the v1.11.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor1120CanonicalSnes unrecorded — RECORD "
+                         "%016llx at the v1.12.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -3304,6 +3558,7 @@ int main()
             std::vector<float> legacyFlat;
             {
                 LegacyCrushScope legacyCrush;
+                LegacyAgeScope legacyAge;
                 LegacyDataScope legacy;
                 LegacyReverbResampleScope legacyRev;
                 auto lp = makeProc();
@@ -3325,6 +3580,7 @@ int main()
             std::vector<float> legacyFlat;
             {
                 LegacyCrushScope legacyCrush;
+                LegacyAgeScope legacyAge;
                 LegacyReverbResampleScope legacyRev;
                 auto lp = makeProc();
                 setParam (*lp, "console", 1.0f);
@@ -3345,6 +3601,7 @@ int main()
             std::vector<float> legacyFlat;
             {
                 LegacyCrushScope legacyCrush;
+                LegacyAgeScope legacyAge;
                 auto lp = makeProc();
                 setParam (*lp, "console", 1.0f);
                 setParam (*lp, "reverb", 60.0f);
@@ -3358,14 +3615,34 @@ int main()
 
         if (kDigestAnchor1110Ps1Reverb != 0)
         {
-            check ("D2 v1.11.0 anchor", digest == kDigestAnchor1110Ps1Reverb,
+            check ("D2 v1.11.0 anchor moved (v1.12.0 video buzz, drift retired)",
+                   digest != kDigestAnchor1110Ps1ReverbRetired1120);
+        }
+        {
+            std::vector<float> legacyFlatAge;
+            {
+                LegacyAgeScope legacyAge;
+                auto lp = makeProc();
+                setParam (*lp, "console", 1.0f);
+                setParam (*lp, "reverb", 60.0f);
+                renderInterleaved (*lp, legacyFlatAge, kRenderSamples, noiseAt);
+            }
+            const juce::uint64 legacyDigest = fnv1a64 (legacyFlatAge);
+            check ("D2 legacy age reproduces v1.11.0 anchor (move = age model only)",
+                   legacyDigest == kDigestAnchor1110Ps1ReverbRetired1120,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor1120Ps1Reverb != 0)
+        {
+            check ("D2 v1.12.0 anchor", digest == kDigestAnchor1120Ps1Reverb,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor1110Ps1Reverb));
+                       (unsigned long long) kDigestAnchor1120Ps1Reverb));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor1110Ps1Reverb unrecorded — RECORD "
-                         "%016llx at the v1.11.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor1120Ps1Reverb unrecorded — RECORD "
+                         "%016llx at the v1.12.0 commit\n",
                          (unsigned long long) digest);
         }
     }
@@ -3404,6 +3681,7 @@ int main()
         // the matrix runs SNES/PS1 + reverb) must reproduce the v1.6.1 anchor.
         {
             LegacyCrushScope legacyCrush;
+            LegacyAgeScope legacyAge;
             LegacyDataScope legacyData;
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
@@ -3421,6 +3699,7 @@ int main()
         // v1.7.0: legacy fit + legacy Hall alone must reproduce v1.6.2.
         {
             LegacyCrushScope legacyCrush;
+            LegacyAgeScope legacyAge;
             LegacyDataScope legacyData;
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
@@ -3460,6 +3739,7 @@ int main()
                digest != kDigestAnchor170SwitchMatrixRetired180);
         {
             LegacyCrushScope legacyCrush;
+            LegacyAgeScope legacyAge;
             LegacyReverbResampleScope legacyRev;
             LegacyGenesisScope legacyGen;
             LegacyColourScope legacyCol;
@@ -3477,6 +3757,7 @@ int main()
                digest != kDigestAnchor180SwitchMatrixRetired190);
         {
             LegacyCrushScope legacyCrush;
+            LegacyAgeScope legacyAge;
             LegacyGenesisScope legacyGen;
             LegacyColourScope legacyCol;
             juce::AudioBuffer<float> legacyBuf;
@@ -3493,6 +3774,7 @@ int main()
                digest != kDigestAnchor190SwitchMatrixRetired1100);
         {
             LegacyCrushScope legacyCrush;
+            LegacyAgeScope legacyAge;
             LegacyColourScope legacyCol;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
@@ -3509,6 +3791,7 @@ int main()
                digest != kDigestAnchor1100SwitchMatrixRetired1110);
         {
             LegacyCrushScope legacyCrush;
+            LegacyAgeScope legacyAge;
             juce::AudioBuffer<float> legacyBuf;
             const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
 
@@ -3517,16 +3800,30 @@ int main()
                    juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
         }
 
-        if (kDigestAnchor1110SwitchMatrix != 0)
+        // v1.12.0: video buzz + retired drift moved it; the legacy age model
+        // alone must reproduce v1.11.0.
+        check ("D3 v1.11.0 anchor moved (v1.12.0 video buzz, drift retired)",
+               digest != kDigestAnchor1110SwitchMatrixRetired1120);
         {
-            check ("D3 v1.11.0 anchor", digest == kDigestAnchor1110SwitchMatrix,
+            LegacyAgeScope legacyAge;
+            juce::AudioBuffer<float> legacyBuf;
+            const juce::uint64 legacyDigest = renderMatrix (legacyBuf);
+
+            check ("D3 legacy age reproduces v1.11.0 anchor (move = age model only)",
+                   legacyDigest == kDigestAnchor1110SwitchMatrixRetired1120,
+                   juce::String::formatted ("%016llx", (unsigned long long) legacyDigest));
+        }
+
+        if (kDigestAnchor1120SwitchMatrix != 0)
+        {
+            check ("D3 v1.12.0 anchor", digest == kDigestAnchor1120SwitchMatrix,
                    juce::String::formatted ("expected %016llx",
-                       (unsigned long long) kDigestAnchor1110SwitchMatrix));
+                       (unsigned long long) kDigestAnchor1120SwitchMatrix));
         }
         else
         {
-            std::printf ("  [NOTE] kDigestAnchor1110SwitchMatrix unrecorded — RECORD "
-                         "%016llx at the v1.11.0 commit\n",
+            std::printf ("  [NOTE] kDigestAnchor1120SwitchMatrix unrecorded — RECORD "
+                         "%016llx at the v1.12.0 commit\n",
                          (unsigned long long) digest);
         }
     }

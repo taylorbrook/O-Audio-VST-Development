@@ -2,6 +2,34 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.12.0] - 2026-12-15
+
+**The Age bed now sounds like a console on a TV rather than a tape machine.** The 60/120/180 Hz mains hum is replaced by video buzz: a band-limited 59.94 Hz frame-rate pulse with rich harmonics, plus a faint 15.734 kHz line whine. The pitch drift is removed, because these consoles run off a crystal. MINOR: no parameter ID, range or state change, and the reported latency is unchanged. Every render at Age > 5 % moves (the default is 20 %).
+
+### Changed
+
+- **Mains hum → video buzz.** The pulse is the NTSC field rate (60/1.001 = 59.94 Hz). Harmonics k = 1…N are weighted r^k and summed in closed form, Re[z(1 − z^N)/(1 − z)] with z = r·e^{iθ}. That makes the train band-limited by construction at O(1) cost per sample. N = 125 puts the top harmonic at 7.49 kHz, and N is lowered when 0.45·fs is below that (120 at 16 kHz). r^N = −40 dB, which gives a peaky pulse that is −16 dB by 3 kHz. The line whine is 4.5 MHz / 286 = 15 734.264 Hz at −15 dB in power relative to the pulse. It is dropped at host rates where it would sit above 0.45·fs (≤ 32 kHz). The pair is RMS-normalised, so the old dB map holds: −80 → −54 dB across the Age range, common to both channels, behind the same program-dependent gate (buzz follower, 400 ms release, exact silence under −60 dBFS).
+- **Pitch drift retired.** The read rate is now exact at every Age: the drift factor is 1.0, the nominal bit path. The ≤ 1.11.0 offset-servo walk (own RNG stream, ~4–12 cents at Age 100) runs only behind the harness negative control `ConsoleEngine::legacyAgeForTest`. The hiss streams keep their per-purpose, unconditional-per-sample RNG discipline.
+- **Latency.** The +24-sample drift-headroom term is gone from the skeleton figure. The reported latency is unchanged at every rate, because the source-rate figure dominates (gate L12 checks 13 rates from 8 k to 384 k). The priming floor (`kMinDriftOffsetHost`) is kept, so NES / GB / Genesis prime exactly as before.
+- **Tooltips.** The Age and Mix copy is updated in EN / FR / zh-Hans (hum → buzz, drift sentence → crystal clock). FR is marked `reviewed: false` and zh-Hans `'mt'`, pending review.
+
+### Testing
+
+- Render harness: 122 PASS, 0 FAIL.
+  - **G4 is rewritten as a crystal-clock check:** max deviation 0.004 c at Age 0 and 0.044 c at Age 100. The legacy drift negative control reads 9.06 c.
+  - **New VB1–VB5 gates:**
+    - VB1: the pulse rate reads 59.9402 Hz.
+    - VB2: the harmonic shape error is 0.000 dB, the weakest of h1…50 is −15.7 dB, and h(N+5) is −175.7 dB.
+    - VB3: the whine reads −14.99 dB.
+    - VB4: the level matches the legacy hum (−54.00 dB) within 0.05 dB at 16 k to 192 k.
+    - VB5: the whine reaches the plugin output at −68.9 dB at Age 100 and is absent at Age 0.
+    - Negative control: the legacy stack has no 5th harmonic.
+  - **L12:** latency is identical at 13 rates.
+- Re-anchored: D `185233f8`, D2 `9acf02b2`, D3 `e5719e62`. With `LegacyAgeScope`, the same renders reproduce the v1.11.0 anchors `fd6fd0ab` / `8da90ea0` / `77eb0d3b` bit for bit, and every older legacy-reproduce render stacks the scope and still passes.
+- ZR-S (look-ahead starvation at Age 100) now runs drift-free, so it is less demanding than before.
+- i18n: fr-lint, zh-lint, check-i18n and the tooltip render gate all pass.
+- **Not yet listened to.** The high-Age presets need a listen: NES Basement (70), Tape Wash (65), SNES Worn Cart (60), GB Pocket Speaker (55), PS1 Demo Disc (45). Their preset values are unchanged.
+
 ## [1.11.0] - 2026-12-15
 
 **On SNES and PS1, Crush now sets the source sample rate, which is how real games lost quality: a sample stored at 8–32 kHz, played by a voice that steps it to the console's fixed mixer rate.** The chain is host → anti-alias sinc at the source Nyquist → source rate → codec round trip → 4-tap Gaussian on the chip's pitch counter → mixer rate (32 kHz SNES, 44.1 kHz PS1) → clean sinc reconstruction to host. MINOR: no parameter ID, range or state change. Crush means something new on SNES and PS1, the reported latency rises, and every render moves. NES, Game Boy and Genesis sound the same but now sit behind the larger latency.
