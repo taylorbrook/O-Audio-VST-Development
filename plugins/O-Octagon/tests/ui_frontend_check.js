@@ -257,8 +257,10 @@ head(3, 'bridge closure in BOTH directions; the surface is exactly THIRTEEN (P65
     // v1.16.0 adds exactly ONE: applyFactoryRoom — the Venue rail's Default / Ring pair, built
     // in C++ (VenueModel::applyFactoryRoom) so the ring's geometry has one home. Its result
     // rides getVenueGeometry like every other venue write.
-    check(registered.size === 28,
-        `PluginEditor.cpp registers exactly 28 native functions — ${registered.size}: ${[...registered].sort().join(', ')}`);
+    // v1.18.0 adds exactly ONE: setBounceOrderMatch — the persisted Bounce 1–8 switch. Its read
+    // side rides getStatus (bounceOrderMatch / bounceOrderApplies), the setStereoBinaural shape.
+    check(registered.size === 29,
+        `PluginEditor.cpp registers exactly 29 native functions — ${registered.size}: ${[...registered].sort().join(', ')}`);
     check(setsEqual(called, registered),
         `JS calls == C++ registers${setsEqual(called, registered) ? ''
             : ` — called-not-registered: [${diff(called, registered)}], registered-not-called: [${diff(registered, called)}]`}`);

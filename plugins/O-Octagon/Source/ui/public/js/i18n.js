@@ -938,6 +938,20 @@ export const I18N = Object.freeze({
                 + '这是为按 1 到 8 布线的扩声系统准备的一键修正。',
               reviewed: 'bt' },
     },
+    // v1.18.0 — FR / zh-Hans unreviewed ('mt'): no reverse pass yet.
+    'oo-bounce': {
+        en: { t: 'Bounce 1–8',
+              b: 'On: an offline surround bounce in Logic writes file channel n = what output n plays. Logic otherwise files channels 3–6 in a different order from its outputs. Turn off before Freeze or Bounce in Place — those play back by role and would come back swapped. Acts only on the AU in Logic on a 7.1 bus.' },
+        fr: { t: 'Export 1–8',
+              b: 'Activé : un export surround hors ligne dans Logic écrit sur le canal n du fichier ce que joue la sortie n. Sinon, Logic range les canaux 3 à 6 du fichier dans un autre ordre que ses sorties. À désactiver avant un Freeze ou un Bounce in Place — ils sont relus par rôle et reviendraient permutés. N’agit que sur l’AU dans Logic, sur un bus 7.1.',
+              reviewed: false },
+        'zh-Hans': { t: '导出 1–8',
+              b: '开启时，Logic 中的离线环绕导出会把输出 n 播放的内容写入文件第 n 声道。'
+                + '否则 Logic 写入文件的第 3–6 声道顺序与其输出不同。'
+                + '冻结或原位导出前请关闭——它们按角色回放，会被调换。'
+                + '仅在 Logic 中、7.1 总线上的 AU 生效。',
+              reviewed: 'mt' },
+    },
     'oo-roles': {
         en: { t: 'Roles',
               b: 'Restore the factory surround-role labels.' },
@@ -1580,6 +1594,7 @@ export const TIP_BINDINGS = [
     ['#btn-preset-load',       'preset-load'],
     ['#btn-oo-direct',         'oo-direct'],
     ['#btn-oo-roles',          'oo-roles'],
+    ['#btn-oo-bounce',         'oo-bounce'],
     ['#btn-room-placeholder',  'room-placeholder'],
     ['#btn-room-ring',         'room-ring'],
     ['.ping-grid',             'ping-grid'],

@@ -1099,6 +1099,20 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
    The dashed border is what says "empty". */
 .scene-btn.is-slot:disabled { text-decoration: none; }
 
+/* v1.18.0 — Bounce 1–8. Benign state, so NOT the alert fill the STORE and
+   Headphones toggles share (those guard a rig). On = ink border + ink text;
+   off = the dim ink every idle .vbtn reads in. Where it cannot act (not the AU
+   in Logic on 7.1) the border goes dashed — a shape change, not an opacity
+   change, so the caption keeps its AA contrast. */
+.vbtn.bounce-toggle[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.vbtn.bounce-toggle[data-applies="false"] {
+  border-style: dashed;
+}
+
 /* The armed STORE toggle (D22). State lives in aria-pressed and NOWHERE ELSE —
    the word STORE is HTML-authored and JS never rewrites it. */
 .store-toggle {

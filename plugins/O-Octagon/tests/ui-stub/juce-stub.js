@@ -486,6 +486,10 @@ let status = {
   stereoBus: false,
   binauralActive: false,
   stereoBinaural: true,
+
+  // ── v1.18.0 — Bounce 1–8 ──
+  bounceOrderMatch: true,
+  bounceOrderApplies: true,
 };
 
 // ── SliderState ────────────────────────────────────────────────────────────
@@ -1127,6 +1131,12 @@ const NATIVE_FNS = {
     status.stereoBinaural = want === true;
     status.binauralActive = status.stereoBinaural && status.stereoBus === true;
     return status.stereoBinaural;
+  },
+
+  // ── v1.18.0 — 28 -> 29: the bounce-order preference, never refused ──
+  setBounceOrderMatch: (want) => {
+    status.bounceOrderMatch = want === true;
+    return status.bounceOrderMatch;
   },
 
   // ── Phase 3.3 ──

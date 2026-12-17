@@ -600,6 +600,11 @@ OctagonEditor::OctagonEditor (OOctagonProcessor& p)
             obj->setProperty ("binauralActive",    processorRef.isBinauralActive());
             obj->setProperty ("stereoBinaural",    processorRef.isStereoBinauralEnabled());
 
+            // v1.18.0 — the bounce-order switch: the stored preference, and whether it can act
+            // in this host/bus at all (AU, Logic, 7.1).
+            obj->setProperty ("bounceOrderMatch",  processorRef.isBounceOrderMatchEnabled());
+            obj->setProperty ("bounceOrderApplies", processorRef.isBounceOrderApplicable());
+
             complete (juce::var (obj));
         });
 
@@ -1552,6 +1557,19 @@ OctagonEditor::OctagonEditor (OOctagonProcessor& p)
             processorRef.setStereoBinauralEnabled (want);
 
             complete (juce::var (processorRef.isStereoBinauralEnabled()));
+        });
+
+    // v1.18.0 — "Bounce file = outputs 1-8". A plain setter, never refused, the
+    // setStereoBinaural shape: the stored preference is echoed, and the page
+    // renders from getStatus().bounceOrderMatch on the poll.
+    options = options.withNativeFunction ("setBounceOrderMatch",
+        [this] (auto& args, auto complete)
+        {
+            const bool want = args.size() > 0 && static_cast<bool> (args[0]);
+
+            processorRef.setBounceOrderMatchEnabled (want);
+
+            complete (juce::var (processorRef.isBounceOrderMatchEnabled()));
         });
 
     // THERE IS DELIBERATELY NO getMonitorArmed. getStatus already carries

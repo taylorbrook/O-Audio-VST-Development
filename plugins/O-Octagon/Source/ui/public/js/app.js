@@ -1043,6 +1043,16 @@ function renderFieldLegend() {
 // P42 closes, and it costs nothing extra: the poll already exists for the
 // banner and the counter already exists for the solver's dirty check.
 
+// v1.18.0 — the Bounce 1–8 switch. aria-pressed = the stored preference;
+// data-applies = whether it can act here (AU in Logic on 7.1). Absent fields
+// (an older stub) read as the defaults: on, and applicable.
+function renderBounceOrder(status) {
+  const btn = document.getElementById("btn-oo-bounce");
+  if (btn === null) return;
+  btn.setAttribute("aria-pressed", status.bounceOrderMatch !== false ? "true" : "false");
+  btn.dataset.applies = status.bounceOrderApplies !== false ? "true" : "false";
+}
+
 function applyStatus(status) {
   if (status === null || typeof status !== "object") return;
 
@@ -1058,6 +1068,7 @@ function applyStatus(status) {
 
   renderMapBanner(status);
   renderMonitor(status);
+  renderBounceOrder(status);
   renderSetName(status);
 
   const gen = Number(status.venueGen);

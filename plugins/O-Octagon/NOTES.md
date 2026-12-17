@@ -3,7 +3,7 @@
 ## Status
 - **Current Status:** 📦 Installed — stage-4 roll-up re-verify ✅ VERIFIED 2026-08-14, all four
   stages complete; dev-branded build (`O-Octagon-dev`), not yet released
-- **Version:** 1.17.0 (dev build installed; v1.13.0 is the public release)
+- **Version:** 1.18.0 (dev build installed; v1.13.0 is the public release)
 - **Type:** Audio Effect (8-Channel DBAP Spatializer)
 - **Build target:** `OuariconOctagon` (folder `plugins/O-Octagon`) — `PLUGIN_CODE OuOc`
 - **Complexity:** 5.0 (capped; raw 13.0) — staged implementation
@@ -523,6 +523,12 @@ fact was refused twice), and none affects a recorded result:
   88/0, geometry 64/0, ui_layout 39/39, check-i18n pass, pluginval 10 + auval pass. ui_frontend
   §28 (shared module edited by DigiDelay/simpleGrain) and §30 (GainStage reset() count 23 vs 20)
   were red BEFORE this change — files untouched here, left open.
+- **2026-12-16 (v1.18.0 — `/improve`, bounce matches playback):** In a Logic interleaved 7.1
+  bounce, channels 3–6 came out in WAVE-mask order (C Lfe Lrs Rrs), while outputs 3–6 play in
+  Emagic_Default order (Lrs Rrs C Lfe). New **Bounce 1–8** switch (on by default, saved with the
+  session): on an offline render in AU + Logic + 7.1, it swaps C↔Lrs and Lfe↔Rrs after the meters.
+  Freeze/Bounce in Place also render offline, so turn the switch off for those. auval, pluginval 10,
+  render 88/0 and unit 64/0 pass. Bounce not yet checked in Logic.
 - **2026-10-12 (v1.15.2 — `/improve`, Round 3b: B14 B15 B17 B20 B25):** the verify ping ducks
   the programme on its own raised cosine (held through auto gaps), fades on stop/abort/retarget
   from its current level, and is `kill()`ed for bypass/unmapped/`isNonRealtime()`. The fold lands at

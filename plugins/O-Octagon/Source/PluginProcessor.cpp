@@ -30,6 +30,7 @@
  #include "PluginEditor.h"
 #endif
 
+#include <algorithm>
 #include <cmath>
 
 //==============================================================================
@@ -392,6 +393,26 @@ void OOctagonProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         // v1.11.0 — the binaural arm's bus gate, derived HERE for the reason safeMode is.
         stereoBusNegotiated.store (outSet == juce::AudioChannelSet::stereo(),
                                    std::memory_order_release);
+
+        // v1.18.0 — the bounce-order swap's gate. ONLY the path the two orders were measured on:
+        // the AU in Logic on create7point1(). Reaper/VST3 writes its buffer order to both the
+        // device and the file, and SDDS / 5.1.2 have no measured bounce order — neither is touched.
+        // Indices through getChannelIndexForType(), never literals (the set is a bitset, not an
+        // order — critical_audiochannelset_is_a_bitset_not_an_order).
+        using CT = juce::AudioChannelSet::ChannelType;
+        bounceSwapIdx = { outSet.getChannelIndexForType (CT::centre),
+                          outSet.getChannelIndexForType (CT::leftSurroundRear),
+                          outSet.getChannelIndexForType (CT::LFE),
+                          outSet.getChannelIndexForType (CT::rightSurroundRear) };
+
+        const bool idxOk = std::all_of (bounceSwapIdx.begin(), bounceSwapIdx.end(),
+                                        [] (int i) { return i >= 0; });
+
+        bounceSwapEligible.store (wrapperType == wrapperType_AudioUnit
+                                      && juce::PluginHostType().isLogic()
+                                      && outSet == juce::AudioChannelSet::create7point1()
+                                      && idxOk,
+                                  std::memory_order_release);
     }
 
     // FUNC-04. Its single initialisation site, beside the others, and it needs only the rate: both
@@ -1022,6 +1043,33 @@ void OOctagonProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         if (pk > slot.load (std::memory_order_relaxed))
             slot.store (pk, std::memory_order_relaxed);
     }
+
+    // ══ v1.18.0 — BOUNCE FILE = OUTPUTS 1-8. AFTER THE METERS, AND THAT IS THE POINT ══════════
+    //
+    // Logic plays outputs in Emagic_Default_7_1 order (L R Lrs Rrs C Lfe Lss Rss) and writes an
+    // interleaved bounce in WAVE-mask order (L R C Lfe Lrs Rrs Lss Rss). File slot 3 (C) must carry
+    // what output 3 (Lrs) plays, slot 4 (Lfe) what output 4 (Rrs) plays, and vice versa: two pair
+    // swaps, in place, no scratch, no allocation. After the meter loop so the meters keep crediting
+    // each speaker by the map they were rendered against. Offline only — a live block is the
+    // device path and must stay in role order.
+    if (mapped && numOut >= 8 && isNonRealtime()
+        && bounceOrderMatch.load (std::memory_order_acquire)
+        && bounceSwapEligible.load (std::memory_order_acquire))
+    {
+        const int n = buffer.getNumSamples();
+
+        auto swapChannels = [&buffer, n] (int a, int b)
+        {
+            auto* pa = buffer.getWritePointer (a);
+            auto* pb = buffer.getWritePointer (b);
+
+            for (int s = 0; s < n; ++s)
+                std::swap (pa[s], pb[s]);
+        };
+
+        swapChannels (bounceSwapIdx[0], bounceSwapIdx[1]);   // C   <-> Lrs
+        swapChannels (bounceSwapIdx[2], bounceSwapIdx[3]);   // Lfe <-> Rrs
+    }
 }
 
 //==============================================================================
@@ -1280,6 +1328,10 @@ void OOctagonProcessor::getStateInformation (juce::MemoryBlock& destData)
         // so the argument that keeps monitorArmed out of this function does not apply to it.
         xml->setAttribute ("stereoBinaural", stereoBinaural.load (std::memory_order_acquire));
 
+        // v1.18.0 — the bounce-order preference, same idiom. Default ON; an absent attribute (any
+        // pre-1.18.0 session) restores ON.
+        xml->setAttribute ("bounceOrderMatch", bounceOrderMatch.load (std::memory_order_acquire));
+
         // v1.14.0 (B16) — THE SESSION VERSION STAMP. Nothing reads it to migrate yet; it exists so
         // that the NEXT law change can. v1.13.0 changed blur's law with no stamp to gate on, so every
         // pre-1.13 session re-reads its blur (0.5 → radius x2) and nothing can tell which sessions
@@ -1332,6 +1384,11 @@ void OOctagonProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (xml->hasAttribute ("stereoBinaural"))
             stereoBinaural.store (xml->getBoolAttribute ("stereoBinaural"),
                                   std::memory_order_release);
+
+        // v1.18.0 — pre-1.18.0 sessions have no attribute: the default (ON) stands.
+        if (xml->hasAttribute ("bounceOrderMatch"))
+            bounceOrderMatch.store (xml->getBoolAttribute ("bounceOrderMatch"),
+                                    std::memory_order_release);
 
         // v1.6.0 — same shape for the language. Pre-1.6.0 sessions have no attribute, so the
         // default (English) stands. languageIndex() clamps anything that is neither "fr" nor

@@ -1,5 +1,25 @@
 # O-Octagon Changelog
 
+## [1.18.0] — 2026-12-16
+
+### Fixed
+- **A Logic surround bounce now has the same channel order as playback.** In an interleaved 7.1 bounce, file channel n now holds what output n plays. Before this fix, file channels 3–6 held what outputs 5, 6, 3 and 4 play.
+  - Root cause: Logic uses one channel order for its outputs and another for the bounce file. It plays a 7.1 bus to its outputs in `Emagic_Default_7_1` order (L R Lrs Rrs C Lfe Lss Rss). It writes an interleaved bounce in WAVE channel-mask order (L R C Lfe Lrs Rrs Lss Rss). Both orders were measured on this plugin at 1.0.0. The plugin writes each speaker feed to one channel role, and Logic places that role on its outputs and in the file. No set of output labels can make both orders run 1–8.
+  - Fix: on an offline render (`isNonRealtime()`), the processor swaps C↔Lrs and Lfe↔Rrs after the meters and before the buffer returns. The swap is two in-place channel swaps, with no scratch buffer and no allocation. It acts only when all three hold: the wrapper is AU, the host is Logic (`PluginHostType::isLogic()`) and the output is `create7point1()`. The indices come from `getChannelIndexForType()`, which prepareToPlay() resolves. Reaper/VST3 writes the same buffer order to its outputs and to the file, so it is untouched. The 7.1-SDDS and 5.1.2 containers have no measured bounce order, so they are untouched too.
+
+### Added
+- **Bounce 1–8 switch** in the Venue rail's Output order group, next to Direct 1–8 / Roles. It is on by default and saved with the session (root XML attribute `bounceOrderMatch`). A pre-1.18.0 session opens with it on. The border goes dashed when the switch cannot act here, which means VST3, a host other than Logic, or a bus other than 7.1.
+- Bridge surface: 28 → 29 calls (`setBounceOrderMatch`). Its state is read back through `getStatus` (`bounceOrderMatch`, `bounceOrderApplies`), the same way `setStereoBinaural` works.
+
+### Caveat
+- Logic's **Freeze** and **Bounce in Place** also render offline, and Logic plays those files back by channel role. While the switch is on, they play back with outputs 3–6 swapped. Turn it off before you freeze or bounce in place. The tooltip says this in English, French and Chinese.
+- A **realtime** bounce is not detected (`isNonRealtime()` is false), so it keeps Logic's file order.
+
+### Notes
+- The French and zh-Hans tooltip text ships unreviewed (`reviewed:false` / `'mt'`).
+- Gates: auval PASS. check-i18n, check-ui-labels, fr-lint, zh-lint and ui_layout_check (39 sections) all pass. The switch shares the Direct/Roles row because a row of its own overflowed the rail by 17 px. ui_frontend_check: 42/44. [30] (GainStage `reset()` count 23 vs 20) fails the same way on the 1.17.1 backup. [28] (the shared preset-manager module contains `beginChangeGesture`) has been true since a5aaaa11 (module 1.1.1, 2026-11-03). Neither failure comes from this change.
+- Not yet checked in Logic: an actual interleaved bounce compared with the ping order.
+
 ## [1.17.1] — 2026-11-17
 
 ### Fixed

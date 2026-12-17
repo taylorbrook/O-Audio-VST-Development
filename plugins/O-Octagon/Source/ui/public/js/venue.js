@@ -1027,6 +1027,22 @@ export function createVenueScreen(deps) {
   need("btn-oo-direct").addEventListener("click", () => requestOutputOrder("direct"));
   need("btn-oo-roles").addEventListener("click", () => requestOutputOrder("roles"));
 
+  // ── v1.18.0 — Bounce file = outputs 1–8 ──────────────────────────────────
+  // The setStereoBinaural shape: never refused, so the completion's echo is the
+  // stored preference and is written straight back to aria-pressed (the 2 Hz
+  // poll would otherwise leave the click looking dead for up to 500 ms). The
+  // CURRENT state comes from the attribute, never a local boolean.
+  const bounceBtn = need("btn-oo-bounce");
+
+  bounceBtn.addEventListener("click", () => {
+    const on = bounceBtn.getAttribute("aria-pressed") === "true";
+    nativeFn("setBounceOrderMatch")(!on)
+      .then((result) => {
+        bounceBtn.setAttribute("aria-pressed", result === true ? "true" : "false");
+      })
+      .catch((err) => console.error("setBounceOrderMatch failed", err));
+  });
+
   // ── v1.16.0 — the factory rooms ──────────────────────────────────────────
   // requestOutputOrder's shape exactly: the room is built in C++
   // (applyFactoryRoom), the table and the plan converge on the venueGen poll,

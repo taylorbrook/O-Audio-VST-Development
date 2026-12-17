@@ -911,6 +911,14 @@
             <div class="rail-buttons">
               <button type="button" class="vbtn" id="btn-oo-direct" data-i18n="oo-direct">Direct 1&#8211;8</button>
               <button type="button" class="vbtn" id="btn-oo-roles" data-i18n="oo-roles">Roles</button>
+              <!-- v1.18.0 — "Bounce file = outputs 1-8". A persisted switch in
+                   the SAME row (a row of its own overflowed the rail by 17 px):
+                   state in aria-pressed, written by the getStatus poll (app.js
+                   renderBounceOrder) and the click's own echo, nowhere else.
+                   data-applies dashes its border where it cannot act (VST3,
+                   non-Logic, not 7.1). -->
+              <button type="button" class="vbtn bounce-toggle" id="btn-oo-bounce"
+                      aria-pressed="true" data-i18n="oo-bounce">Bounce 1&#8211;8</button>
             </div>
             <span class="vcell-value" id="voo-state">&#8212;</span>
           </div>

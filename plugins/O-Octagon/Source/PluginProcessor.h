@@ -295,6 +295,34 @@ public:
         return stereoBinaural.load (std::memory_order_acquire);
     }
 
+    /** v1.18.0 — "Bounce file = outputs 1-8". Message thread. Persisted, default ON.
+
+        Logic plays a 7.1 bus to its outputs in Emagic_Default_7_1 order (L R Lrs Rrs C Lfe Lss Rss)
+        but writes an interleaved surround bounce in WAVE channel-mask order (L R C Lfe Lrs Rrs Lss
+        Rss) — both MEASURED on this plugin at v1.0.0. So bounced file channels 3-6 held what outputs
+        5,6,3,4 played. With this on, an OFFLINE render on the Logic AU 7.1 path swaps C<->Lrs and
+        Lfe<->Rrs after the render, and file channel k = live output k.
+
+        Offline is the only time it acts, which is also why it is a switch: Logic's Freeze and
+        Bounce in Place render offline too, and play their files back by ROLE — they come back
+        permuted while this is on. */
+    void setBounceOrderMatchEnabled (bool shouldEnable) noexcept
+    {
+        bounceOrderMatch.store (shouldEnable, std::memory_order_release);
+    }
+
+    bool isBounceOrderMatchEnabled() const noexcept
+    {
+        return bounceOrderMatch.load (std::memory_order_acquire);
+    }
+
+    /** Whether the swap CAN act in this instance: AU in Logic, negotiated 7.1 output. Derived in
+        prepareToPlay(); the page reads it so the switch can say when it does nothing. */
+    bool isBounceOrderApplicable() const noexcept
+    {
+        return bounceSwapEligible.load (std::memory_order_acquire);
+    }
+
     /** True when the LAST BLOCK actually took the binaural arm — a 2-channel buffer, an
         unavailable map, and the preference on. Written by the audio thread; the banner reads it
         so it reports what the plugin is DOING rather than what the page asked for. */
@@ -446,6 +474,15 @@ public:
 
     /// Written by the AUDIO thread each block: the binaural arm was the one that rendered.
     std::atomic<bool> binauralActive { false };
+
+    /** v1.18.0 — see setBounceOrderMatchEnabled(). PERSISTED as a root XML attribute, default ON. */
+    std::atomic<bool> bounceOrderMatch { true };
+
+    /** v1.18.0 — derived in prepareToPlay(): AU wrapper, Logic host, output == create7point1().
+        The swap pair indices below are written in the same place, which the host guarantees is not
+        concurrent with processBlock(), so they are plain ints read under this flag's acquire. */
+    std::atomic<bool> bounceSwapEligible { false };
+    std::array<int, 4> bounceSwapIdx { -1, -1, -1, -1 };   // C, Lrs, Lfe, Rrs buffer indices
 
     /** v1.6.0 — the hover-help LANGUAGE. 0 = en, 1 = fr.
 
