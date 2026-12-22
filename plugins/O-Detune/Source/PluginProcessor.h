@@ -140,8 +140,13 @@ private:
 
     // LFO state (for multi-waveform support)
     float lfoPhase = 0.0f;
-    float noiseHeldValue = 0.0f;
+    int lastWobbleShape = -1;          // -1 = nothing rendered since prepareToPlay
+    float lastLfoValue = 0.0f;
     juce::Random random;
+
+    // Random wobble shape: glides prev -> next over one LFO cycle
+    float randomPrevTarget = 0.0f;
+    float randomNextTarget = 0.0f;
 
     // Per-voice random offsets (seeded once in prepareToPlay; scaled by random_amt)
     float voiceRandomOffsets[maxUnisonVoices] = {0};
@@ -159,13 +164,16 @@ private:
     juce::SmoothedValue<float> smoothedWidth;
     juce::SmoothedValue<float> smoothedDelay;
     juce::SmoothedValue<float> smoothedFeedback;
+    juce::SmoothedValue<float> smoothedWobbleRange;  // wobble excursion, samples
+    juce::SmoothedValue<float> lfoShapeOffset;       // absorbs the LFO step on a Shape change
+    bool snapDelaySmoothers = true;                  // first block after prepareToPlay
 
     //==============================================================================
     // Parameter layout creation
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     // DSP helper functions
-    float generateLFO(float phase, int shapeType, float& noiseHeld, juce::Random& rng);
+    float generateLFO(float phase, int shapeType) const;
     void processWidth(float& left, float& right, float widthPercent);
     void processMonoSafe(float& left, float& right);
 

@@ -1,5 +1,33 @@
 # O-Detune Changelog
 
+## [1.11.0] - 2026-12-22
+
+**Controls that did nothing now work, and Wobble Depth is in real cents. Existing sessions and presets will sound different; see Changed.**
+
+### Fixed
+
+- Pre-Delay and Feedback respond when moved, and load with a session. The section ran only once its smoothed value was above a threshold, but only the section itself advanced that value, so from 0 it stayed off until the host prepared the plugin a second time. Cassette Lo-Fi, Hybrid Wobble Unison and Supersaw Synth now play their stored 3 / 8 / 5 ms and 15 / 20 / 10 % feedback.
+- Feedback does nothing at 0 ms Pre-Delay, as its tooltip says. Once the section ran, it used to give a 50 ms echo and delay the signal by the same amount.
+- Width and Mono Safe respond after Width has settled at 100 %. Same cause. At 32 and 64-sample buffers this also held Hybrid Wobble Unison and Supersaw Synth at 100 % instead of 130 / 150 %.
+- Wobble Shape "Random" picks a new value each cycle and glides to it, so it follows Rate. It was per-sample noise smoothed almost to nothing: 1.8 cents RMS at depth 50 at any rate, now about 14.
+- Factory presets load the Rate and Focus values their source files specify. The stored values had the knob skew inverted: 70s Tape Wobble loaded 0.10 Hz and a 1.6 kHz Focus High instead of 1.5 Hz and 15 kHz.
+
+### Changed
+
+- Wobble Depth is the pitch deviation in cents at any Rate (sine and triangle, before Era scaling). It was right only near 3 Hz: at depth 100 a sine gave 3 cents at 0.1 Hz and about 360 at 10 Hz. The swing is capped by the 50 ms centre delay, so 100 cents falls short below about 0.2 Hz. **Saved sessions:** sine wobble below 3.2 Hz gets deeper and above it shallower (new = old x 3.2 / Rate; triangle 5 / Rate).
+- Unison is louder by 4.5 dB (2 voices) to 7.2 dB (7 voices), so Blend no longer drops the level as far: on noise Unison sits 1.5 to 4 dB below Wobble instead of 6 to 11 dB. On a 55 Hz bass, 7 voices reach +3 dB.
+- Rate, Depth, Era and Shape moves glide over 50 to 100 ms, since the delay swing now depends on Rate.
+
+### Compatibility
+
+- No parameter ID, range or state format changed.
+- User presets saved from a factory preset keep the Rate and Focus they were saved with (for example 0.11 Hz). They are not rewritten. With the Depth change they now wobble at their full depth at that slow rate; reload the factory preset or raise Rate to about 2 Hz to get the corrected version.
+
+### Testing
+
+- New `O-Detune-behaviour-gate` (`tests/behaviour-gate`, `-DOUARICON_BUILD_TESTS=ON`): Pre-Delay, Feedback and wobble cents at 44.1, 48, 88.2, 96 and 192 kHz; Width and Mono Safe; Random; Unison level; preset values; 0 allocations with every changed control moving each block; click checks on Rate, Shape and Pre-Delay steps; random settings with a 0 BPM host. All pass; 61 checks fail on 1.10.4.
+- `O-Detune-rt-gate`: all pass.
+
 ## [1.10.4] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

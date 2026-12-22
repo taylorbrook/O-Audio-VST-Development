@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.10.3
+- **Version:** 1.11.0
 - **Type:** Audio Effect (Detuning / Pitch Thickening)
 - **Complexity:** 5.0 (Maximum)
 
@@ -237,6 +237,17 @@ None
   (processor-level control confirmed this; now peak 0.30 at 22.05 / 32 / 38 k).
   Every rate of 44.1 kHz or more stays bit-identical.
 
+- **2026-12-22 — v1.11.0 (DSP review O-Detune-1 to 5; sounds change, approved).**
+  Pre-Delay / Width run gates read a smoothed value only the gated section
+  advanced, so both stuck: gate on target or `isSmoothing()`. Pre-Delay gate
+  ignores Feedback on purpose (at 0 ms it would be a 50 ms echo), Feedback ramps
+  to 0 with Pre-Delay, and the read-before-write line is never read below 2
+  samples. Wobble excursion = (ratio - 1) fs / (slope x rate), smoothed, capped
+  by the 50 ms centre; lines are 102 ms. Random = one target per cycle, cosine
+  glide. Unison gain sqrt(2) N^-0.75. Factory Rate / Focus normals had the skew
+  inverted; user presets saved from them keep the old values. Gate:
+  `tests/behaviour-gate`. Open: O-Detune-7 (Blend ramp runs once per channel).
+
 ---
 
-*Last updated: 2026-11-25*
+*Last updated: 2026-12-22*

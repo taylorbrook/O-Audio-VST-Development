@@ -13,7 +13,7 @@ juce_add_plugin(O-Detune
     PLUGIN_CODE OuDt
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Detune${OUARICON_DEV_SUFFIX}"
-    VERSION 1.10.4
+    VERSION 1.11.0
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -111,5 +111,10 @@ if(OUARICON_BUILD_TESTS)
     if(APPLE)
         ouaricon_add_processor_console(O-Detune ${CMAKE_CURRENT_SOURCE_DIR}/Source
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/rt-gate/main.cpp rt-gate)
+
+        # v1.11.0 behaviour gate: live Pre-Delay / Width / Mono Safe, wobble cents,
+        # Random shape, unison level, factory preset values, allocations, clicks.
+        ouaricon_add_processor_console(O-Detune ${CMAKE_CURRENT_SOURCE_DIR}/Source
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/behaviour-gate/main.cpp behaviour-gate)
     endif()
 endif()

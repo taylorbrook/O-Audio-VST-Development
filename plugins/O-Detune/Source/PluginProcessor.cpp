@@ -211,9 +211,12 @@ ODetuneAudioProcessor::ODetuneAudioProcessor()
     , presetManager(parameters, "O-Detune")
 {
     // Initialize factory presets (written to ~/Library/O-Detune/Presets/Factory/)
+    // Values are NORMALISED. Rate and Focus have skewed ranges, so their entries are
+    // ((value - min) / (max - min)) ^ skew. Until v1.11.0 they used 1/skew, which
+    // loaded e.g. 0.11 Hz where Presets/*.json says 2 Hz.
     std::vector<OuariconPresetManager::FactoryPresetDef> factoryPresets = {
         {"Default", {
-            {"blend", 0.500000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.036833f},
+            {"blend", 0.500000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.438086f},
             {"wobble_depth", 0.250000f}, {"wobble_shape", 0.000000f}, {"wobble_sync", 0.000000f},
             {"unison_voices", 0.250000f}, {"unison_detune", 0.300000f}, {"unison_dist", 0.000000f},
             {"unison_spread", 0.750000f}, {"width", 0.500000f}, {"mix", 0.500000f},
@@ -221,31 +224,31 @@ ODetuneAudioProcessor::ODetuneAudioProcessor()
             {"delay", 0.000000f}, {"feedback", 0.000000f}, {"random_amt", 0.150000f}
         }, juce::var()},
         {"70s Tape Wobble", {
-            {"blend", 0.000000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.019998f},
+            {"blend", 0.000000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.376051f},
             {"wobble_depth", 0.400000f}, {"wobble_shape", 0.000000f}, {"wobble_sync", 0.000000f},
             {"unison_voices", 0.250000f}, {"unison_detune", 0.300000f}, {"unison_dist", 0.000000f},
             {"unison_spread", 0.750000f}, {"width", 0.500000f}, {"mix", 0.600000f},
-            {"focus_low", 0.000000f}, {"focus_high", 0.361339f}, {"mono_safe", 1.000000f},
+            {"focus_low", 0.000000f}, {"focus_high", 0.912457f}, {"mono_safe", 1.000000f},
             {"delay", 0.000000f}, {"feedback", 0.000000f}, {"random_amt", 0.150000f}
         }, juce::var()},
         {"Cassette Lo-Fi", {
-            {"blend", 0.300000f}, {"wobble_era", 1.000000f}, {"wobble_rate", 0.085808f},
+            {"blend", 0.300000f}, {"wobble_era", 1.000000f}, {"wobble_rate", 0.541229f},
             {"wobble_depth", 0.500000f}, {"wobble_shape", 1.000000f}, {"wobble_sync", 0.000000f},
             {"unison_voices", 0.000000f}, {"unison_detune", 0.160000f}, {"unison_dist", 0.000000f},
             {"unison_spread", 0.500000f}, {"width", 0.450000f}, {"mix", 0.550000f},
-            {"focus_low", 0.000253f}, {"focus_high", 0.082851f}, {"mono_safe", 1.000000f},
+            {"focus_low", 0.474510f}, {"focus_high", 0.799184f}, {"mono_safe", 1.000000f},
             {"delay", 0.060000f}, {"feedback", 0.187500f}, {"random_amt", 0.300000f}
         }, juce::var()},
         {"Hybrid Wobble Unison", {
-            {"blend", 0.500000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.058770f},
+            {"blend", 0.500000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.492366f},
             {"wobble_depth", 0.300000f}, {"wobble_shape", 0.500000f}, {"wobble_sync", 0.000000f},
             {"unison_voices", 0.500000f}, {"unison_detune", 0.400000f}, {"unison_dist", 0.000000f},
             {"unison_spread", 0.800000f}, {"width", 0.650000f}, {"mix", 0.550000f},
-            {"focus_low", 0.000000f}, {"focus_high", 0.690215f}, {"mono_safe", 0.000000f},
+            {"focus_low", 0.000000f}, {"focus_high", 0.967183f}, {"mono_safe", 0.000000f},
             {"delay", 0.160000f}, {"feedback", 0.250000f}, {"random_amt", 0.250000f}
         }, juce::var()},
         {"Supersaw Synth", {
-            {"blend", 1.000000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.036833f},
+            {"blend", 1.000000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.438086f},
             {"wobble_depth", 0.000000f}, {"wobble_shape", 0.000000f}, {"wobble_sync", 0.000000f},
             {"unison_voices", 0.750000f}, {"unison_detune", 0.500000f}, {"unison_dist", 0.000000f},
             {"unison_spread", 0.900000f}, {"width", 0.750000f}, {"mix", 0.700000f},
@@ -253,11 +256,11 @@ ODetuneAudioProcessor::ODetuneAudioProcessor()
             {"delay", 0.100000f}, {"feedback", 0.125000f}, {"random_amt", 0.200000f}
         }, juce::var()},
         {"Thick Vocals", {
-            {"blend", 1.000000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.036833f},
+            {"blend", 1.000000f}, {"wobble_era", 0.500000f}, {"wobble_rate", 0.438086f},
             {"wobble_depth", 0.000000f}, {"wobble_shape", 0.000000f}, {"wobble_sync", 0.000000f},
             {"unison_voices", 0.250000f}, {"unison_detune", 0.200000f}, {"unison_dist", 0.000000f},
             {"unison_spread", 0.600000f}, {"width", 0.600000f}, {"mix", 0.450000f},
-            {"focus_low", 0.000977f}, {"focus_high", 0.161732f}, {"mono_safe", 1.000000f},
+            {"focus_low", 0.535887f}, {"focus_high", 0.848773f}, {"mono_safe", 1.000000f},
             {"delay", 0.000000f}, {"feedback", 0.000000f}, {"random_amt", 0.100000f}
         }, juce::var()}
     };
@@ -279,9 +282,9 @@ void ODetuneAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     spec.numChannels = static_cast<juce::uint32>(getTotalNumOutputChannels());
 
     // Prepare Wobble Engine
-    // Center delay: 50ms + modulation range (±100 cents = ~4.8ms)
-    // Buffer size: 60ms to accommodate modulation
-    const int maxDelaySamples = static_cast<int>((60.0 / 1000.0) * sampleRate);
+    // Center delay: 50ms. The wobble excursion is capped just below the centre
+    // delay (see processBlock), so the line must hold up to 2 x 50ms.
+    const int maxDelaySamples = static_cast<int>((102.0 / 1000.0) * sampleRate);
     wobbleDelayL.prepare(spec);
     wobbleDelayR.prepare(spec);
     wobbleDelayL.setMaximumDelayInSamples(maxDelaySamples);
@@ -350,10 +353,18 @@ void ODetuneAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     smoothedWidth.reset(sampleRate, smoothingTime);
     smoothedDelay.reset(sampleRate, smoothingTime);
     smoothedFeedback.reset(sampleRate, smoothingTime);
+    smoothedWobbleRange.reset(sampleRate, 0.1);
+    lfoShapeOffset.reset(sampleRate, smoothingTime);
+    lfoShapeOffset.setCurrentAndTargetValue(0.0f);
+
+    // Start the pre-delay and the wobble excursion at their parameter values: a
+    // ramp from 0 would be an audible pitch glide at the start of every render.
+    snapDelaySmoothers = true;
 
     // Reset LFO state
     lfoPhase = 0.0f;
-    noiseHeldValue = 0.0f;
+    lastWobbleShape = -1;
+    lastLfoValue = 0.0f;
 
     // Reset unison LFO phases (stagger for rich chorusing)
     // Initialize random offsets for Random distribution mode
@@ -362,6 +373,10 @@ void ODetuneAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
         voiceLfoPhases[i] = static_cast<float>(i) / static_cast<float>(maxUnisonVoices);
         voiceRandomOffsets[i] = (random.nextFloat() * 2.0f - 1.0f);
     }
+
+    // Random wobble shape: glide from centre to a first random target
+    randomPrevTarget = 0.0f;
+    randomNextTarget = random.nextFloat() * 2.0f - 1.0f;
 
     // Pre-allocate processing buffers (real-time safety)
     const int numChannels = getTotalNumOutputChannels();
@@ -382,7 +397,7 @@ void ODetuneAudioProcessor::releaseResources()
 // DSP Helper Functions
 
 // Multi-waveform LFO generator
-float ODetuneAudioProcessor::generateLFO(float phase, int shapeType, float& noiseHeld, juce::Random& rng)
+float ODetuneAudioProcessor::generateLFO(float phase, int shapeType) const
 {
     switch (shapeType)
     {
@@ -400,14 +415,9 @@ float ODetuneAudioProcessor::generateLFO(float phase, int shapeType, float& nois
                 return -4.0f + (t * 4.0f);
         }
 
-        case 2: // Random (smoothed noise - continuous random walk)
-        {
-            // Slow random walk: drift toward new target smoothly
-            float driftSpeed = 0.0005f;  // Very slow drift for smooth random pitch bending
-            float newTarget = rng.nextFloat() * 2.0f - 1.0f;
-            noiseHeld += (newTarget - noiseHeld) * driftSpeed;
-            return noiseHeld;
-        }
+        case 2: // Random - one new target per cycle, cosine glide between targets
+            return randomPrevTarget + (randomNextTarget - randomPrevTarget)
+                       * 0.5f * (1.0f - std::cos(phase * juce::MathConstants<float>::pi));
 
         default:
             return std::sin(phase * juce::MathConstants<float>::twoPi);
@@ -539,7 +549,20 @@ void ODetuneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     // Mono-safe forces width to 0 (mono) - parameter value preserved for restoration
     smoothedWidth.setTargetValue(monoSafe ? 0.0f : widthValue);
     smoothedDelay.setTargetValue(delayMs);
-    smoothedFeedback.setTargetValue(feedbackValue);
+
+    // Feedback follows Pre-Delay down to 0, on the same ramp, so the loop is open by
+    // the time the section switches off (cutting it late in the ramp clicks).
+    const bool preDelayOn = delayMs > 0.05f;
+    const float feedbackTarget = preDelayOn ? feedbackValue : 0.0f;
+    smoothedFeedback.setTargetValue(feedbackTarget);
+
+    const bool snapDelays = snapDelaySmoothers;
+    snapDelaySmoothers = false;
+    if (snapDelays)
+    {
+        smoothedDelay.setCurrentAndTargetValue(delayMs);
+        smoothedFeedback.setCurrentAndTargetValue(feedbackTarget);
+    }
 
     // Randomization amount (0-100%) → per-voice humanization strength (see unison stage)
     const float randomAmtNorm = randomAmt / 100.0f;
@@ -666,16 +689,45 @@ void ODetuneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
     //==============================================================================
     // 3. Pre-Delay + Feedback processing
-    float currentDelay = smoothedDelay.getCurrentValue();
-    float currentFeedback = smoothedFeedback.getCurrentValue() / 100.0f;
+    //
+    // The gate reads the TARGET, not the current value: the smoother only advances
+    // inside this section, so a gate on the current value never opens from 0.
+    // It looks at Pre-Delay alone. Feedback recirculates the pre-delay, so at 0 ms
+    // there is nothing to repeat and the signal passes through untouched.
+    if (! preDelayOn && ! smoothedDelay.isSmoothing())
+    {
+        // Idle: keep the lines fed so engaging Pre-Delay reads real history.
+        smoothedFeedback.skip(numSamples);
 
-    if (currentDelay > 0.1f || currentFeedback > 0.01f)
+        for (int sample = 0; sample < numSamples; ++sample)
+        {
+            if (numChannels >= 1)
+            {
+                preDelayL.popSample(0);
+                preDelayL.pushSample(0, buffer.getSample(0, sample));
+            }
+
+            if (numChannels >= 2)
+            {
+                preDelayR.popSample(0);
+                preDelayR.pushSample(0, buffer.getSample(1, sample));
+            }
+        }
+    }
+    else
     {
         for (int sample = 0; sample < numSamples; ++sample)
         {
             float delayMsVal = smoothedDelay.getNextValue();
             float feedback = smoothedFeedback.getNextValue() / 100.0f;
-            float delaySamples = (delayMsVal / 1000.0f) * static_cast<float>(currentSampleRate);
+
+            // The line is read before it is written, so below 2 samples the
+            // interpolator would touch the oldest slot, 50 ms back. Ramps cross that
+            // span by fading between the input and the 2-sample delay, which also
+            // joins the idle path without a step.
+            const float requestedSamples = (delayMsVal / 1000.0f) * static_cast<float>(currentSampleRate);
+            const float delaySamples = juce::jmax(2.0f, requestedSamples);
+            const float delayedGain = juce::jmin(1.0f, requestedSamples * 0.5f);
 
             if (numChannels >= 1)
             {
@@ -684,7 +736,7 @@ void ODetuneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 float delayedL = preDelayL.popSample(0);
                 float toDelayL = dataL[sample] + delayedL * feedback;
                 preDelayL.pushSample(0, toDelayL);
-                dataL[sample] = delayedL;
+                dataL[sample] += (delayedL - dataL[sample]) * delayedGain;
             }
 
             if (numChannels >= 2)
@@ -694,7 +746,7 @@ void ODetuneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 float delayedR = preDelayR.popSample(0);
                 float toDelayR = dataR[sample] + delayedR * feedback;
                 preDelayR.pushSample(0, toDelayR);
-                dataR[sample] = delayedR;
+                dataR[sample] += (delayedR - dataR[sample]) * delayedGain;
             }
         }
     }
@@ -710,20 +762,57 @@ void ODetuneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     // Pre-calculate pitch modulation parameters
     // Use era-scaled wobble depth
     float pitchRatio = std::pow(2.0f, scaledWobbleDepth / 1200.0f);
-    float modulationRange = centerDelaySamples * (pitchRatio - 1.0f);
+
+    // Pitch deviation is the SLOPE of the delay, so the excursion that gives a
+    // deviation of (pitchRatio - 1) falls with rate. The divisor is the steepest
+    // slope of a unit LFO per cycle: 2pi for sine, 4 for triangle, and pi for
+    // Random (cosine glide across the full -1..+1 span). Capped by the centre
+    // delay, so slow deep settings (100 cents below about 0.2 Hz) fall short.
+    // The rate floor covers a host that reports 0 BPM while Sync is on.
+    const float slopePerCycle = wobbleShape == 1 ? 4.0f
+                              : wobbleShape == 2 ? juce::MathConstants<float>::pi
+                                                 : juce::MathConstants<float>::twoPi;
+    const float modulationRange = juce::jmin((pitchRatio - 1.0f) * static_cast<float>(currentSampleRate)
+                                                 / (slopePerCycle * juce::jmax(0.01f, effectiveRate)),
+                                             centerDelaySamples - 4.0f);
+
+    // Smoothed: the excursion now depends on Rate and Shape as well as Depth, and
+    // a step in it is a step in the delay time, which clicks.
+    if (snapDelays)
+        smoothedWobbleRange.setCurrentAndTargetValue(modulationRange);
+    else
+        smoothedWobbleRange.setTargetValue(modulationRange);
+
+    // A Shape change moves the LFO value at once; glide the difference away.
+    if (lastWobbleShape >= 0 && wobbleShape != lastWobbleShape)
+    {
+        lfoShapeOffset.setCurrentAndTargetValue(lastLfoValue - generateLFO(lfoPhase, wobbleShape));
+        lfoShapeOffset.setTargetValue(0.0f);
+    }
+    lastWobbleShape = wobbleShape;
 
     // Process wobble modulation (both channels share same LFO phase)
     for (int sample = 0; sample < numSamples; ++sample)
     {
         // Get LFO value (-1 to +1) using multi-waveform generator
-        float lfoValue = generateLFO(lfoPhase, wobbleShape, noiseHeldValue, random);
+        const float lfoValue = generateLFO(lfoPhase, wobbleShape) + lfoShapeOffset.getNextValue();
+        lastLfoValue = lfoValue;
 
         // Advance phase
         lfoPhase += effectiveRate / static_cast<float>(currentSampleRate);
-        if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
+        if (lfoPhase >= 1.0f)
+        {
+            lfoPhase -= 1.0f;
+            randomPrevTarget = randomNextTarget;
+            randomNextTarget = random.nextFloat() * 2.0f - 1.0f;
+        }
 
         // Calculate modulated delay time
-        float delayTime = centerDelaySamples + (lfoValue * modulationRange);
+        // (the shape offset can pass +/-1 briefly, so keep the capped range in bounds)
+        const float excursionLimit = centerDelaySamples - 4.0f;
+        const float delayTime = centerDelaySamples
+                              + juce::jlimit(-excursionLimit, excursionLimit,
+                                             lfoValue * smoothedWobbleRange.getNextValue());
 
         // Process left channel
         if (numChannels >= 1)
@@ -843,7 +932,10 @@ void ODetuneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     }
 
     // Normalize and soft-limit the unison output
-    float gainCompensation = 1.0f / static_cast<float>(activeVoices);
+    // Detuned voices sum between sqrt(N) (treble, noise) and N (bass, small detune).
+    // N^-0.75 splits the difference; sqrt(2) undoes the -3 dB centre pan law.
+    const float gainCompensation = juce::MathConstants<float>::sqrt2
+                                 * std::pow(static_cast<float>(activeVoices), -0.75f);
     for (int channel = 0; channel < numChannels; ++channel)
     {
         auto* data = unisonBuffer.getWritePointer(channel);
@@ -877,8 +969,9 @@ void ODetuneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
     //==============================================================================
     // 8. Width processing (stereo spread)
-    float currentWidth = smoothedWidth.getCurrentValue();
-    if (std::abs(currentWidth - 100.0f) > 1.0f)  // Not default
+    // Gate on the TARGET and isSmoothing(): only this loop advances the smoother, so a
+    // gate on the current value sticks once Width has settled at 100.
+    if (smoothedWidth.isSmoothing() || std::abs(smoothedWidth.getTargetValue() - 100.0f) > 0.01f)
     {
         for (int sample = 0; sample < numSamples; ++sample)
         {
