@@ -483,9 +483,9 @@ modules:
     reuse_score: 8
     used_by:
       - plugin: O-Bowed
-        version: 1.10.7
+        version: 1.11.0
       - plugin: O-Contrabass
-        version: 1.12.3
+        version: 1.13.0
       - plugin: O-simplePhysicalModelSynth
         version: 1.5.0
 
