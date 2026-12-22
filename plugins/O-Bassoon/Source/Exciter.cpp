@@ -32,6 +32,8 @@
 
 void Exciter::prepare (double sampleRate)
 {
+    softGain = SOFT_GAIN * static_cast<float> (std::sqrt (48000.0 / sampleRate));
+
     // Phase 2.1 softShape — half-sine × exp envelope.
     // rev-5 (verify-phase, DSP-05 audibility): extended to 30 ms + LP-filtered to give a
     // woody pad onset audibly distinct from tonguedShape's sharp 7.5 ms noise burst.

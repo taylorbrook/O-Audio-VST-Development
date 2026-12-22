@@ -53,9 +53,9 @@ void NoiseExciter::reset () noexcept
     lpState = 0.0f;
 }
 
-float NoiseExciter::getNextSample (float breathScaled) noexcept
+float NoiseExciter::getNextSample () noexcept
 {
     const float white = rng.nextFloat() * 2.0f - 1.0f;
     lpState += lpCoeff * (white - lpState);
-    return lpState * BASE_NOISE_GAIN * breathScaled;
+    return lpState * BASE_NOISE_GAIN;
 }

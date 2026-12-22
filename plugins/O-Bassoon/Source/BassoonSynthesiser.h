@@ -53,6 +53,7 @@ public:
     {
         // Explicit-for-clarity; JUCE 8 default is true.
         setNoteStealingEnabled (true);
+        clearHeldBreath();
     }
 
     /** Sets the active voice cap. Snapshot at processBlock prologue per
@@ -63,6 +64,26 @@ public:
     }
 
     int getActiveVoiceCap() const noexcept { return activeVoiceCap; }
+
+    /** v1.7.0: the last CC2 value per MIDI channel (index 1..16), -1 = none seen.
+        JUCE only passes controllers to voices already playing on the channel, so
+        a new note could not know where the breath controller stands. */
+    using HeldBreath = std::array<float, 17>;
+    const HeldBreath& getHeldBreath() const noexcept { return heldBreath; }
+    void clearHeldBreath() noexcept { heldBreath.fill (-1.0f); }
+
+    void handleController (int midiChannel, int controllerNumber, int controllerValue) override
+    {
+        if (midiChannel >= 1 && midiChannel <= 16)
+        {
+            if (controllerNumber == 2)
+                heldBreath[(size_t) midiChannel] = juce::jlimit (0.0f, 1.0f, (float) controllerValue / 127.0f);
+            else if (controllerNumber == 121)   // Reset All Controllers
+                heldBreath[(size_t) midiChannel] = -1.0f;
+        }
+
+        juce::Synthesiser::handleController (midiChannel, controllerNumber, controllerValue);
+    }
 
 protected:
     juce::SynthesiserVoice* findFreeVoice (juce::SynthesiserSound* sound,
@@ -177,5 +198,6 @@ protected:
     }
 
 private:
+    HeldBreath heldBreath;
     int activeVoiceCap = 16;   // matches Stage 1 pre-allocated 16-voice pool
 };

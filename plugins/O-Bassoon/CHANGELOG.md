@@ -5,6 +5,37 @@ All notable changes to O-Bassoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-22
+
+**Notes now hold. Every note sounds different: louder, sustained, and responsive to Breath, velocity and Tone.** Parameter IDs, ranges, defaults and the state format are unchanged. Existing sessions and user presets keep their values but play about 9 dB louder at the onset and 35-40 dB louder once held. Levels below are dBFS RMS, C3 at velocity 100 with default settings, unless stated.
+
+### Changed
+
+- **Held notes stay at their level.** The mode bank is now driven by a periodic, band-limited excitation plus quiet breath noise. Until 1.6.4 a note was one free decay with a noise feed far too weak to hold it: -33 dB early, -61 dB after three seconds. Now -24 dB, steady. The bank uses exact harmonics, as the reference recordings do.
+- **The whole range sounds.** The formant curve has a -24 dB floor that falls away above 1.5 kHz, and partial levelling between notes. MIDI 24-94 lie within 7.4 dB; MIDI 94 used to be silent.
+- **Tone works on every note.** It tilts the spectrum by up to 6 dB per octave either way around 0.5, on all 16 partials. It changed nothing audible above about C4.
+- **Attack Character is audible.** Tongued adds a burst about 8 dB below the note, Soft about 18 dB below.
+- **Factory presets re-voiced.** Long Drone: Breath 0.60. Tongued Long Tone: Attack 20 ms. Bright Bassoon: Tone 0.85. No preset sets Output Gain any more.
+
+### Fixed
+
+- **New notes use the Breath setting.** Velocity replaced it at note-on. Breath now sets the level (power 1.5) and 0 is silent.
+- **Velocity sets the level of the note**, attack included. Velocities 10, 64 and 127 used to start equally loud.
+- **New notes keep the last breath-controller (CC2) value** on their MIDI channel instead of starting at full Breath. Reset All Controllers (CC121) clears it. Moving another expression knob no longer cancels CC2; moving Breath itself more than half a second after the last CC2 message still does.
+- **No clicks at Release 0 ms or on a voice steal.** The release lasts at least 4 ms and a stolen note fades over 4 ms.
+- **Level no longer depends on the sample rate:** 0.4 dB spread from 44.1 to 192 kHz, was 7.4 dB.
+- **Factory presets are refreshed when the plugin version changes.** A leftover guard kept every install on the presets of its first launch. Only the four factory files are rewritten; everything else in the preset folder is left alone.
+
+### Known
+
+- Velocity 127 with Breath at 1 can pass 0 dBFS from about four notes: +1.3 dB peak with 4 voices, +3.6 with 8, +5.4 with 16. At velocity 100 and default Breath, 16 voices peak at -1.4 dBFS.
+
+### Testing
+
+- New `O-Bassoon-voicing-gate` (`tests/voicing-gate`, `-DOUARICON_BUILD_TESTS=ON`) on the real processor: 54 checks, 0 failures; 41 fail on 1.6.4. With only the steal fade removed, the steal check fails (214.7 against a limit of 1.5). It redirects HOME, so the real preset folder is never touched.
+- `O-Bassoon-rt-gate`: 0 allocations on every steal, 328/328 steal picks equal to JUCE's. Its stub gained the Breath parameter that `startNote` now reads.
+- The parameter inventory is identical to 1.6.4; renders at block 64 and 2048 are bit-identical.
+
 ## [1.6.4] - 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**

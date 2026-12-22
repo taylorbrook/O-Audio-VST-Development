@@ -11,7 +11,7 @@ juce_add_plugin(O-Bassoon
     PLUGIN_CODE OBsn
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Bassoon${OUARICON_DEV_SUFFIX}"
-    VERSION "1.6.4"
+    VERSION "1.7.0"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -33,8 +33,9 @@ target_sources(O-Bassoon
         Source/BassoonSynthesiser.cpp   # Header-inline override; .cpp pair per Phase 2.3 convention
         Source/ModeBank.h
         Source/ModeBank.cpp
-        Source/Exciter.h         # Phase 2.4 retention (D6-rev-3) — Phase 2.3 voice does not call,
-        Source/Exciter.cpp       # but member declared for attack-character morph re-introduction.
+        Source/HarmonicDrive.h   # v1.7.0 — periodic excitation
+        Source/Exciter.h         # Onset burst (attack character)
+        Source/Exciter.cpp
         Source/Vibrato.h         # Phase 2.3 — per-voice sine LFO + onset envelope
         Source/Vibrato.cpp
         Source/NoiseExciter.h    # Phase 2.3 — per-voice continuous filtered-noise excitation
@@ -135,6 +136,11 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-Bassoon ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # v1.7.0: voicing gate (held level, register, Tone, Breath, velocity, CC2,
+    # clicks, headroom, factory preset refresh) on the real processor.
+    ouaricon_add_processor_console(O-Bassoon ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/voicing-gate/main.cpp voicing-gate)
 
     # v1.6.2: RT gate (voice-steal allocations + ported-vs-stock steal pick).
     # macOS only: malloc_logger hook.

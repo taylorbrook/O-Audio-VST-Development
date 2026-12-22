@@ -21,21 +21,12 @@
   ==============================================================================
 
     BassoonVoice.cpp
-    Modal Synthesis Bassoon - Synthesiser Voice (Phase 2.1 first audio)
+    Modal Synthesis Bassoon - Synthesiser Voice
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Phase 2.3: Per-Note Expression — Envelope, Breath, Vibrato, Output Gain.
-    Architectural pivot: continuous breath-driven sustain via NoiseExciter
-    replaces struck-modal-only sustain. Phase 2.2 rev-3 strike() retained at
-    startNote for attack transient; Phase 2.1 impulse Exciter member retained
-    (D6-rev-3) but NOT called from renderNextBlock — Phase 2.4 re-wires for
-    attack-character morph.
-
-    Phase 2.1 carry-forward: 16-mode parallel pole-only resonator bank,
-    raw-14-bit pitch-bend ±2 semitones, equal L+R per-sample voice write.
-    Phase 2.2 carry-forward: bassoon partial table + formant Gaussian, tone
-    SmoothedValue dispatch, 1/8 headroom scaler.
+    Signal path (v1.7.0): HarmonicDrive (reed) + NoiseExciter (air) + Exciter
+    (onset burst) -> 16-mode ModeBank -> velocity x Breath^1.5 x ADSR.
 
   ==============================================================================
 */
@@ -51,7 +42,10 @@ void BassoonVoice::prepareToPlay (double sampleRate, int /*maxBlockSize*/)
 {
     setCurrentPlaybackSampleRate (sampleRate);   // JUCE bookkeeping
     modeBank.prepare (sampleRate);
-    exciter.prepare  (sampleRate);                // D6-rev-3 retention
+    exciter.prepare  (sampleRate);
+
+    fadeBuffer.assign (static_cast<size_t> (std::ceil (sampleRate * MIN_RELEASE_MS * 0.001)) + 1, 0.0f);
+    fadePos = fadeLength = 0;
 
     // CRITICAL: setSampleRate MUST be called BEFORE setParameters
     // (JUCE 8 ADSR contract — juce_ADSR.h:115-119; recalculateRates uses
@@ -88,7 +82,8 @@ void BassoonVoice::startNote (int midiNoteNumber, float velocity,
 
     const float fBent = currentFrequencyBase * std::pow (2.0f, pitchBendSemitones / 12.0f);
     modeBank.setFundamental (fBent);
-    modeBank.strike();           // rev-3: inject modal sustain energy (state init)
+    modeBank.strike();           // start at the settled level, in phase with the drive
+    drive.reset();
 
     // Phase 2.4 (DSP-05): re-engage Exciter via attack-character morph + velocity bias.
     // attackChar snapshot at note-on; mid-onset automation does NOT affect in-flight onset.
@@ -98,18 +93,29 @@ void BassoonVoice::startNote (int midiNoteNumber, float velocity,
     // Phase 2.3: ADSR APVTS reads at note-on (one-shot)
     const float attackMs  = parameters->getRawParameterValue ("attack_time")->load();
     const float releaseMs = parameters->getRawParameterValue ("release_time")->load();
-    adsr.setParameters ({ attackMs / 1000.0f, 0.0f, 1.0f, releaseMs / 1000.0f });
+    adsr.setParameters (makeEnvelope (attackMs, releaseMs));
     adsr.noteOn();
 
     // Phase 2.3: reset Phase 2.3 systems
     vibrato.reset();
     noiseExciter.reset();
-    breathSmoother.setCurrentAndTargetValue (velocity);  // velocity-as-initial-UI-breath
-    lastUiBreath = velocity;
 
-    // Phase 2.3: CC2 state reset on every note-on
-    cc2EverActive      = false;
-    lastCC2SampleCount = 0;
+    // v1.7.0: velocity sets the note level, Breath its dynamics. Until 1.6.4 the
+    // velocity replaced the Breath setting, and the attack followed neither.
+    velocityGain = velocity;
+    lastUiBreath = parameters->getRawParameterValue ("breath")->load();
+
+    // A new note picks up where the breath controller stands (last CC2 on this
+    // channel); otherwise it would start at full Breath until the next message.
+    float heldCC2 = -1.0f;
+    if (heldBreathSource != nullptr)
+        for (int ch = 1; ch <= 16; ++ch)
+            if (isPlayingChannel (ch))
+                heldCC2 = (*heldBreathSource)[static_cast<size_t> (ch)];
+
+    cc2EverActive      = heldCC2 >= 0.0f;
+    lastCC2SampleCount = currentSampleCount;
+    breathSmoother.setCurrentAndTargetValue (cc2EverActive ? lastUiBreath * heldCC2 : lastUiBreath);
 
     // Phase 2.3: shadow init — force first setExpression dispatch
     lastAppliedAttackMs   = -1.0f;
@@ -118,6 +124,7 @@ void BassoonVoice::startNote (int midiNoteNumber, float velocity,
     lastAppliedVibDepth   = -1.0f;
     lastAppliedVibOnsetMs = -1.0f;
     lastDispatchedFrequency = 0.0f;
+    retuneCountdown         = 0;
 
     // rev-4: force first vibratoMult recompute on first per-sample iteration
     lastVibratoCents  = 1.0e9f;
@@ -132,6 +139,7 @@ void BassoonVoice::stopNote (float /*velocity*/, bool allowTailOff)
     }
     else
     {
+        captureStealFade();
         clearCurrentNote();
         adsr.reset();
         modeBank.reset();
@@ -145,15 +153,7 @@ void BassoonVoice::pitchWheelMoved (int newPitchWheelValue)
     pitchWheelValue    = newPitchWheelValue;
     pitchBendSemitones = ((static_cast<float> (pitchWheelValue) - 8192.0f) / 8192.0f)
                          * PITCH_BEND_RANGE_SEMITONES;
-
-    // Guard: only recompute coefficients if a note is currently sounding.
-    // Pitch-wheel events arriving before the first note-on must not mutate
-    // the mode bank with f0 = 0.
-    if (currentFrequencyBase > 0.0f)
-    {
-        const float fBent = currentFrequencyBase * std::pow (2.0f, pitchBendSemitones / 12.0f);
-        modeBank.setFundamental (fBent);
-    }
+    // The render loop retunes the drive and the mode bank from this value.
 }
 
 void BassoonVoice::controllerMoved (int controllerNumber, int newControllerValue)
@@ -187,7 +187,7 @@ void BassoonVoice::setExpression (float attackMs, float releaseMs,
     if (std::abs (attackMs  - lastAppliedAttackMs)  > EPS
      || std::abs (releaseMs - lastAppliedReleaseMs) > EPS)
     {
-        adsr.setParameters ({ attackMs / 1000.0f, 0.0f, 1.0f, releaseMs / 1000.0f });
+        adsr.setParameters (makeEnvelope (attackMs, releaseMs));
         lastAppliedAttackMs  = attackMs;
         lastAppliedReleaseMs = releaseMs;
     }
@@ -196,7 +196,12 @@ void BassoonVoice::setExpression (float attackMs, float releaseMs,
     if (std::abs (vibDepthCents - lastAppliedVibDepth)   > EPS) { vibrato.setDepthCents (vibDepthCents); lastAppliedVibDepth = vibDepthCents; }
     if (std::abs (vibOnsetMs    - lastAppliedVibOnsetMs) > EPS) { vibrato.setOnsetMs (vibOnsetMs);   lastAppliedVibOnsetMs = vibOnsetMs; }
 
-    // Breath UI shadow (always update — small cost; CC2-takeover gate decides effective target)
+    // Breath: only a move of the Breath parameter itself may retarget it. This
+    // dispatch also runs when any other expression parameter moves, and that must
+    // not cancel a held CC2 value.
+    if (std::abs (uiBreath - lastUiBreath) <= EPS)
+        return;
+
     lastUiBreath = uiBreath;
 
     // CC2-takeover gate: only apply UI breath if CC2 idle for >500 ms
@@ -208,61 +213,80 @@ void BassoonVoice::setExpression (float attackMs, float releaseMs,
     // else: CC2 is the active source; controllerMoved sets the smoother target
 }
 
+float BassoonVoice::renderVoiceSample (float pitchBendMult) noexcept
+{
+    // Vibrato phase advances per sample; the pow is recomputed per 0.5 cent.
+    const float vibratoCents = vibrato.getCurrentCents();
+    if (std::abs (vibratoCents - lastVibratoCents) > 0.5f)
+    {
+        cachedVibratoMult = std::pow (2.0f, vibratoCents / 1200.0f);
+        lastVibratoCents  = vibratoCents;
+    }
+    const float frequency = currentFrequencyBase * cachedVibratoMult * pitchBendMult;
+
+    // The drive follows the pitch every sample, the narrow modes every 16. A
+    // looser throttle (0.1 Hz until 1.6.4) would let upper modes drift off the
+    // harmonic that feeds them.
+    if (--retuneCountdown <= 0)
+    {
+        retuneCountdown = PITCH_INTERVAL;
+        if (std::abs (frequency - lastDispatchedFrequency) > 1.0e-5f * frequency)
+        {
+            modeBank.setFundamental (frequency);
+            lastDispatchedFrequency = frequency;
+        }
+    }
+
+    const float reed   = drive.getNextSample (static_cast<double> (frequency) / getSampleRate(),
+                                              modeBank.getNumActiveHarmonics());
+    const float noise  = noiseExciter.getNextSample() + exciter.getNextSample();
+    const float breath = std::pow (breathSmoother.getNextValue(), BREATH_CURVE);
+
+    return modeBank.processSample (reed, noise)
+         * VOICE_GAIN * velocityGain * breath * adsr.getNextSample();
+}
+
+void BassoonVoice::captureStealFade() noexcept
+{
+    const int length = static_cast<int> (fadeBuffer.size());
+    if (! adsr.isActive() || length < 2)
+        return;
+
+    // Keep what is left of an earlier fade (two steals within 4 ms).
+    const int remaining = fadeLength - fadePos;
+    for (int i = 0; i < length; ++i)
+        fadeBuffer[static_cast<size_t> (i)] = i < remaining ? fadeBuffer[static_cast<size_t> (fadePos + i)] : 0.0f;
+
+    const float pbMult = std::pow (2.0f, pitchBendSemitones / 12.0f);
+    for (int i = 0; i < length; ++i)
+        fadeBuffer[static_cast<size_t> (i)] += renderVoiceSample (pbMult)
+            * (0.5f + 0.5f * std::cos (juce::MathConstants<float>::pi * static_cast<float> (i) / static_cast<float> (length)));
+
+    fadePos    = 0;
+    fadeLength = length;
+}
+
 void BassoonVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                                     int startSample, int numSamples)
 {
+    // A stolen note's fade plays whether or not this voice has a new note.
+    for (int i = 0; i < numSamples && fadePos < fadeLength; ++i)
+    {
+        const float faded = fadeBuffer[static_cast<size_t> (fadePos++)];
+        outputBuffer.addSample (0, startSample + i, faded);
+        outputBuffer.addSample (1, startSample + i, faded);
+    }
+
     if (! adsr.isActive())
         return;
 
     // pitchBend is block-rate (pitchWheelMoved fires at MIDI cadence); compute once.
     const float pbMult = std::pow (2.0f, pitchBendSemitones / 12.0f);
 
-    // Per-sample render: vibrato → f_final dispatch (throttled) → continuous noise
-    // → modeBank → ADSR → output.
-    //
-    // rev-4 fix: vibrato.getCurrentCents() advances LFO phase by ONE step per call,
-    // so it MUST run per-sample. Previously called once per block, which collapsed
-    // the 5 Hz LFO to (5 / blockSize) Hz ≈ 0.02 Hz — effectively DC, stuck at the
-    // random initial phase set in Vibrato::reset(). Throttle |Δf|>0.1 Hz keeps
-    // modeBank coefficient recompute to <1 kHz worst-case at max excursion
-    // derivative (5 Hz × 100 cents → ~120 Hz/s).
-    //
-    // Phase 2.1 impulse Exciter call dropped (D6-rev-3 — file/member retained
-    // for Phase 2.4 attack-character morph re-introduction).
-    // Voices SUM into the buffer — host's processBlock clears it BEFORE
-    // synthesiser.renderNextBlock (PluginProcessor.cpp).
+    // Voices SUM into the buffer: processBlock clears it first.
     for (int i = 0; i < numSamples; ++i)
     {
-        // rev-4 fix: vibrato phase MUST advance per sample (LFO is per-sample);
-        // the std::pow recompute is throttled by |Δc| > 0.5 c (sub-cent
-        // resolution, well below audible threshold). Item 10 8-voice CPU
-        // dropped from ~25 % → target <20 % by collapsing pow rate from
-        // 48 kHz/voice → ~3 kHz/voice at max LFO derivative.
-        const float vibratoCents = vibrato.getCurrentCents();
-        if (std::abs (vibratoCents - lastVibratoCents) > 0.5f)
-        {
-            cachedVibratoMult = std::pow (2.0f, vibratoCents / 1200.0f);
-            lastVibratoCents  = vibratoCents;
-        }
-        const float f_final = currentFrequencyBase * cachedVibratoMult * pbMult;
-
-        if (std::abs (f_final - lastDispatchedFrequency) > 0.1f)
-        {
-            modeBank.setFundamental (f_final);
-            lastDispatchedFrequency = f_final;
-        }
-
-        // Phase 2.4 (DSP-05): additive Exciter contribution during onset window.
-        // exciter.getNextSample() auto-zeros after onset window, so only NoiseExciter
-        // sustains thereafter (OQ#8-rev-4 additive composition).
-        const float breath        = breathSmoother.getNextValue();
-        const float noiseSample   = noiseExciter.getNextSample (breath);
-        const float exciterSample = exciter.getNextSample();
-        const float excitation    = noiseSample + exciterSample;
-        const float voice         = modeBank.processSample (excitation);
-        const float env           = adsr.getNextSample();
-        const float sample        = voice * env;
-
+        const float sample = renderVoiceSample (pbMult);
         outputBuffer.addSample (0, startSample + i, sample);
         outputBuffer.addSample (1, startSample + i, sample);
     }

@@ -10,7 +10,7 @@
     O-Bassoon RT gate (v1.6.2) — console, no processor, no editor.
 
     16 BassoonVoices wired like the processor (tuning engine, NE pending
-    table, voice index, stub APVTS carrying the three params startNote reads),
+    table, voice index, stub APVTS carrying the four params startNote reads),
     filled, then notes that each force a steal, malloc_logger armed around
     renderNextBlock.
 
@@ -119,6 +119,8 @@ namespace
                                                                 juce::NormalisableRange<float> (0.0f, 2000.0f, 1.0f), 300.0f));
             l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "release_time", 1 }, "Release Time",
                                                                 juce::NormalisableRange<float> (0.0f, 3000.0f, 1.0f), 800.0f));
+            l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "breath", 1 }, "Breath",
+                                                                juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.7f));
             return l;
         }
 
@@ -214,6 +216,7 @@ namespace
             v->setTuningEngine (&tuning);
             v->setPendingTuningSource (&pending);
             v->setVoiceIndex (i);
+            v->setHeldBreathSource (&synth.getHeldBreath());
             synth.addVoice (v);
         }
         synth.addSound (new BassoonSound());

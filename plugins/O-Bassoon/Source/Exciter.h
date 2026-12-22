@@ -79,12 +79,18 @@ public:
         // Linear morph between two pre-baked shapes. tonguedShape is zero-padded
         // for indices beyond TONGUED_DURATION_MS by std::array zero-init (D2-rev-4).
         return juce::jmap (effectiveAttackChar,
-                           softShape[i], tonguedShape[i]);
+                           softGain * softShape[i], TONGUED_GAIN * tonguedShape[i]);
     }
 
     void reset() noexcept { onsetIdx = 0; active = false; }
 
 private:
+    // v1.7.0: gains into the noise-normalised bank input. Re the held note the
+    // tongued burst sits near -8 dB and the soft swell near -18 dB. SOFT_GAIN is
+    // for 48 kHz: the swell is a fixed pulse, so its drive grows with sqrt (rate).
+    static constexpr float SOFT_GAIN    = 0.3f;
+    static constexpr float TONGUED_GAIN = 6.0f;
+
     static constexpr float VELOCITY_BIAS_MAGNITUDE = 0.3f;   // OQ#4-rev-4 locked
 
     std::array<float, MAX_ONSET_SAMPLES> softShape    {};   // Phase 2.1 5 ms half-sine × exp (renamed from onsetBuffer)
@@ -93,5 +99,6 @@ private:
     int   onsetSamples        = 0;   // length of the longer of the two windows
     int   onsetIdx            = 0;
     float effectiveAttackChar = 0.0f;
+    float softGain            = SOFT_GAIN;
     bool  active              = false;
 };

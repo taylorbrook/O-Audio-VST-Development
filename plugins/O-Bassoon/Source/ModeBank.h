@@ -25,9 +25,16 @@
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Phase 2.2: bassoon-tuned near-integer partial ratios + first-formant-Gaussian
-    × 1/k roll-off amplitude shaping. `tone` parameter is wired live, scaling
-    upper-mode T60 (k > 4, zero-indexed → modes 5–15) via mix(0.3, 1.5, tone).
+    v1.7.0: the bank is driven for as long as the note is held. Every mode has
+    two inputs: a periodic drive (HarmonicDrive, the reed) and noise (breath and
+    onset burst). Each input gain is normalised to the mode's own bandwidth, so
+    a mode settles at its target amplitude at any pitch and sample rate. Until
+    1.6.4 a note was a free decay from strike() and the noise feed was 25-30 dB
+    too weak to hold it.
+
+    The modes sit on exact harmonics. A bowed or blown tone is phase-locked (the
+    recordings in research/ are harmonic to 0.03 %), and a drive at k*f0 misses
+    a stretched mode.
 
   ==============================================================================
 */
@@ -40,16 +47,18 @@
 class ModeBank
 {
 public:
-    static constexpr int   NUM_MODES   = 16;
-    static constexpr float FORMANT_F1  = 475.0f;   // Hz, first formant centre
-    static constexpr float FORMANT_BW  = 200.0f;   // Hz, formant bandwidth
+    static constexpr int    NUM_MODES  = 16;
+    static constexpr double FORMANT_F1 = 475.0;   // Hz, first formant centre
+    static constexpr double FORMANT_BW = 200.0;   // Hz, formant width (Gaussian sigma)
 
-    // rev-2: bassoon-tuned near-integer ratios; source ARCHITECTURE.md §Bassoon
-    // Partial Table — author-curated synthesis per RESEARCH §1 OQ#3-rev-2.
-    static constexpr std::array<float, NUM_MODES> PARTIAL_RATIOS = {
-         1.000f,  2.005f,  3.010f,  4.018f,  5.024f,  6.032f,  7.041f,  8.052f,
-         9.064f, 10.078f, 11.092f, 12.108f, 13.125f, 14.144f, 15.164f, 16.186f
-    };
+    // Formant floor: without it every partial above about 1 kHz vanished and
+    // MIDI 94 was silent. It falls 12 dB/oct above FLOOR_SLOPE_HZ; a flat floor
+    // is too buzzy against the reference recordings.
+    static constexpr double FORMANT_FLOOR  = 0.0630957;   // -24 dB
+    static constexpr double FLOOR_SLOPE_HZ = 1500.0;
+
+    // Register levelling: 0 = raw formant level per note, 1 = equal power.
+    static constexpr double LEVELLING = 0.75;
 
     static constexpr std::array<float, NUM_MODES> BASE_T60 = {
         2.5f, 2.2f, 2.0f, 1.8f, 1.6f, 1.4f, 1.2f, 1.0f,
@@ -57,59 +66,41 @@ public:
     };
 
     void  prepare        (double sampleRate);
-    void  setFundamental (float f0);
-    float processSample  (float excitation) noexcept;
+    void  setFundamental (double f0) noexcept;
+    float processSample  (float drive, float noise) noexcept;
     void  reset          () noexcept;
 
-    // Phase 2.2: wired live. setTone caches the latest value; applyToneChange
-    // recomputes coefficients for upper modes (k > 4) only.
+    /** Tone: a spectral tilt of +-6 dB/oct around 0.5 on every partial, plus the
+        original T60 scaling of modes 5-15 (onset ring and bandwidth). */
     void setTone         (float tone01) noexcept;
     void applyToneChange () noexcept;
 
-    // rev-3 (Phase 2.2): inject modal energy at note-on. Sets each mode's state
-    // to launch the canonical y[n] = amp·sin((n+1)θ)·R^n free-decay sinusoid
-    // (peak amplitude = amp, decay at R^n matching T60). Without this, the
-    // pole-only resonator's IR peak is only b0/sin(θ) ≈ (1-R)·amp/sin(θ),
-    // which is ~50 dB below amp for high-Q low-frequency modes — inaudible
-    // sustain. Called from BassoonVoice::startNote after setFundamental.
+    /** Starts every mode at its settled amplitude, in phase with a HarmonicDrive
+        that starts at phase 0, so a held note neither builds up nor sags. */
     void strike () noexcept;
 
+    /** Modes below the Nyquist limit at the current pitch = harmonics to drive. */
+    int getNumActiveHarmonics() const noexcept { return numActive; }
+
 private:
-    static float computeModeAmplitude (int k, float f0) noexcept;
+    void updateToneTables () noexcept;
 
-    struct ModeBiquad
+    // Double state: at 192 kHz a float 2cos(theta) cannot place a 33 Hz mode.
+    struct Mode
     {
-        float b0 = 0.0f, a1 = 0.0f, a2 = 0.0f;
-        float y1 = 0.0f, y2 = 0.0f;
+        double driveGain = 0.0, noiseGain = 0.0, a1 = 0.0, a2 = 0.0;
+        double y1 = 0.0, y2 = 0.0;
+        double amp = 0.0, sinTheta = 0.0;
 
-        // rev-2: cached per-mode state for tone-only recompute (avoids cos() in
-        // applyToneChange; preserves headroom from setFundamental).
-        float cosTheta = 0.0f;   // cos(theta_k) cached at setFundamental
-        float sinTheta = 0.0f;   // sin(theta_k) cached at setFundamental (rev-3, for strike())
-        float amp      = 0.0f;   // formant-Gaussian × 1/k roll-off cached at setFundamental
-
-        inline float processSample (float x) noexcept
-        {
-            const float y0 = b0 * x - a1 * y1 - a2 * y2;
-            y2 = y1;
-            y1 = y0;
-
-            // O-Formant-style NaN/Inf guard (FormantBiquad.h:34-39).
-            if (! std::isfinite (y1) || ! std::isfinite (y2))
-            {
-                y1 = 0.0f;
-                y2 = 0.0f;
-                return 0.0f;
-            }
-            return y0;
-        }
-
-        void reset() noexcept { y1 = 0.0f; y2 = 0.0f; }
+        // Tone/rate dependent, pitch independent
+        double R = 0.0, driveNorm = 0.0, noiseNorm = 0.0, weight = 0.0;
     };
 
-    static constexpr float NYQ_RATIO = 0.45f;
+    static constexpr double NYQ_RATIO = 0.45;
 
-    std::array<ModeBiquad, NUM_MODES> modes {};
+    std::array<Mode, NUM_MODES> modes {};
     double currentSampleRate = 48000.0;
-    float  currentTone       = 0.5f;   // matches APVTS default (D2-rev-2)
+    double currentF0         = 0.0;
+    float  currentTone       = 0.5f;   // matches APVTS default
+    int    numActive         = 0;
 };

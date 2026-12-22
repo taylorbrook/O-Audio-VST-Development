@@ -40,6 +40,9 @@
 #include "Exciter.h"
 #include "Vibrato.h"
 #include "NoiseExciter.h"
+#include "HarmonicDrive.h"
+#include <array>
+#include <vector>
 
 class BassoonVoice : public juce::SynthesiserVoice
 {
@@ -85,6 +88,9 @@ public:
     void setTuningEngine        (TuningEngine* engine)                  { tuningEngine = engine; }
     void setPendingTuningSource (Ouaricon::NoteExpression::PendingTuningTable* src) { pendingTuningSource = src; }
 
+    // v1.7.0: last CC2 per channel, owned by BassoonSynthesiser.
+    void setHeldBreathSource (const std::array<float, 17>* src) { heldBreathSource = src; }
+
     // Stage 3 / Phase 3.2 — UI feedback accessors (header-inline; no .cpp touched).
     // breathSmoother already composes ui_breath x cc2_normalised per BassoonVoice.cpp:149.
     // vibrato.getEnvelope() returns the onset progress envelope (0..1).
@@ -94,14 +100,27 @@ public:
 private:
     static constexpr float PITCH_BEND_RANGE_SEMITONES = 2.0f;
 
+    // v1.7.0 voicing
+    static constexpr float VOICE_GAIN     = 0.2f;   // C3, velocity 100, Breath 0.7: about -24 dBFS RMS
+    static constexpr float BREATH_CURVE   = 1.5f;   // Breath 0 = silence
+    static constexpr float MIN_RELEASE_MS = 4.0f;   // also the voice-steal fade
+    static constexpr int   PITCH_INTERVAL = 16;     // samples between mode-bank retunes
+
+    static juce::ADSR::Parameters makeEnvelope (float attackMs, float releaseMs) noexcept
+    {
+        return { attackMs / 1000.0f, 0.0f, 1.0f, juce::jmax (MIN_RELEASE_MS, releaseMs) / 1000.0f };
+    }
+
+    float renderVoiceSample (float pitchBendMult) noexcept;
+    void  captureStealFade() noexcept;
+
     juce::AudioProcessorValueTreeState*           parameters          = nullptr;
     TuningEngine*                                 tuningEngine        = nullptr;  // D2: global namespace
     Ouaricon::NoteExpression::PendingTuningTable* pendingTuningSource = nullptr;
 
     ModeBank   modeBank;
-    Exciter    exciter;       // Phase 2.4 retention (D6-rev-3) — not called from
-                              // renderNextBlock at Phase 2.3; member declared
-                              // verbatim for attack-character morph re-introduction.
+    HarmonicDrive drive;      // v1.7.0: periodic excitation, holds the note
+    Exciter    exciter;       // onset burst (attack character)
     juce::ADSR adsr;
 
     int   pitchWheelValue       = 8192;
@@ -113,8 +132,19 @@ private:
     NoiseExciter noiseExciter;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> breathSmoother { 0.0f };
 
-    // Phase 2.3 frequency-change throttle (vibrato + pitch-bend block-rate compose)
+    // Mode-bank retune throttle (vibrato + pitch bend)
     float lastDispatchedFrequency = 0.0f;
+    int   retuneCountdown         = 0;
+
+    // v1.7.0: velocity sets the note's level for its whole life
+    float velocityGain = 1.0f;
+
+    // v1.7.0: a stolen note is rendered ahead into this buffer with a short fade
+    // and mixed under the new one. Sized in prepareToPlay.
+    std::vector<float> fadeBuffer;
+    int fadePos = 0, fadeLength = 0;
+
+    const std::array<float, 17>* heldBreathSource = nullptr;
 
     // Phase 2.3 rev-4 vibratoMult cache: pow(2, c/1200) is hot in the per-sample
     // render loop. At max LFO derivative (5 Hz × 100c = ~3142 c/s) the cents

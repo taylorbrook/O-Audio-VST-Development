@@ -145,6 +145,7 @@ OBassoonAudioProcessor::OBassoonAudioProcessor()
         voice->setAPVTS (&parameters);
         voice->setTuningEngine (&tuningEngine);                                // D2: global namespace
         voice->setPendingTuningSource (&vst3Extensions.getPendingTable());     // module-owned table
+        voice->setHeldBreathSource (&synthesiser.getHeldBreath());             // v1.7.0: last CC2 per channel
         synthesiser.addVoice (voice);
     }
 
@@ -156,7 +157,7 @@ OBassoonAudioProcessor::OBassoonAudioProcessor()
     // Single shared sound (accepts all notes / all channels)
     synthesiser.addSound (new BassoonSound());
 
-    // Stage 4: write 4 ROADMAP factory presets to disk on first run (idempotent).
+    // Stage 4: write the 4 factory presets to disk (once per plugin version).
     initializeFactoryPresets();
 }
 
@@ -165,12 +166,10 @@ OBassoonAudioProcessor::~OBassoonAudioProcessor() = default;
 //==============================================================================
 void OBassoonAudioProcessor::initializeFactoryPresets()
 {
-    // Idempotency guard: only write if Factory dir doesn't already contain presets.
-    auto factoryDir = presetManager.getFactoryPresetsDirectory();
-    if (factoryDir.isDirectory()
-        && factoryDir.getNumberOfChildFiles (juce::File::findFiles) > 0)
-        return;
-
+    // The preset manager writes once per plugin version (.factory-version), and
+    // only the files named in FactoryPresets.cpp; the User folder is never
+    // touched. The "folder not empty" guard that stood here until 1.6.4 kept
+    // every existing install on its first bank.
     presetManager.initializeFactoryPresets (FactoryPresets::build (parameters));
 }
 
@@ -180,6 +179,7 @@ void OBassoonAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     // Modal synthesis is feed-forward; latency = 0 — do NOT call setLatencySamples.
     // (getLatencySamples is non-virtual in JUCE 8; default returns 0.)
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
+    synthesiser.clearHeldBreath();
 
     // Phase 2.1: dispatch per-voice prepare hook.
     // juce::SynthesiserVoice has no virtual prepareToPlay in JUCE 8; we add a

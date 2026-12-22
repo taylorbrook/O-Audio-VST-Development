@@ -33,53 +33,83 @@
 void ModeBank::prepare (double sampleRate)
 {
     currentSampleRate = sampleRate;
+    currentF0 = 0.0;
+    updateToneTables();
     reset();
 }
 
-void ModeBank::setFundamental (float f0)
+void ModeBank::updateToneTables() noexcept
 {
-    const float fs       = static_cast<float> (currentSampleRate);
-    const float nyqLimit = NYQ_RATIO * fs;
+    const double toneScale = 0.3 + 1.2 * static_cast<double> (currentTone);   // T60, modes 5-15
+    const double tilt      = 2.0 * static_cast<double> (currentTone) - 1.0;   // exponent, +-6 dB/oct
 
-    // rev-2: tone scale applied to upper modes (k > 4) only — D4-rev-2 lock.
-    const float toneScale = juce::jmap (currentTone, 0.0f, 1.0f, 0.3f, 1.5f);
+    for (int k = 0; k < NUM_MODES; ++k)
+    {
+        auto& m = modes[static_cast<size_t> (k)];
+        const double t60 = BASE_T60[static_cast<size_t> (k)] * (k > 4 ? toneScale : 1.0);
+
+        m.R         = std::exp (-6.91 / (t60 * currentSampleRate));
+        m.driveNorm = 1.0 - m.R;                       // sinusoid on resonance -> amp
+        m.noiseNorm = std::sqrt (1.0 - m.R * m.R);     // white noise -> amp * rms, any rate
+        m.weight    = std::pow (k + 1.0, tilt) / (1.0 + 0.5 * k);
+    }
+}
+
+void ModeBank::setFundamental (double f0) noexcept
+{
+    currentF0 = f0;
+    numActive = 0;
+
+    const double limit = NYQ_RATIO * currentSampleRate;
+    std::array<double, NUM_MODES> a {};
+    double power = 0.0;
+
+    for (int k = 0; k < NUM_MODES; ++k)
+    {
+        const double fk = f0 * (k + 1);
+        if (f0 <= 0.0 || fk > limit)
+            break;
+
+        const double dist   = (fk - FORMANT_F1) / FORMANT_BW;
+        const double above  = fk / FLOOR_SLOPE_HZ;
+        const double floor_ = FORMANT_FLOOR / (1.0 + above * above);
+        const double value  = (floor_ + (1.0 - floor_) * std::exp (-0.5 * dist * dist))
+                              * modes[static_cast<size_t> (k)].weight;
+
+        a[static_cast<size_t> (k)] = value;
+        power += value * value;
+        ++numActive;
+    }
+
+    const double level = power > 0.0 ? std::pow (power, -0.5 * LEVELLING) : 0.0;
 
     for (int k = 0; k < NUM_MODES; ++k)
     {
         auto& m = modes[static_cast<size_t> (k)];
 
-        const float f_k = f0 * PARTIAL_RATIOS[static_cast<size_t> (k)];
-
-        if (f_k > nyqLimit || f_k <= 0.0f)
+        if (k >= numActive)
         {
-            // Mute path: zero coefs AND cached state so applyToneChange skips
-            // muted modes via the m.amp == 0.0f test.
-            m.b0       = 0.0f;
-            m.a1       = 0.0f;
-            m.a2       = 0.0f;
-            m.cosTheta = 0.0f;
-            m.sinTheta = 0.0f;
-            m.amp      = 0.0f;
+            m.driveGain = m.noiseGain = m.a1 = m.a2 = m.amp = m.sinTheta = 0.0;
+            m.y1 = m.y2 = 0.0;
             continue;
         }
 
-        const float theta = juce::MathConstants<float>::twoPi * f_k / fs;
-        const float cosT  = std::cos (theta);
-        const float sinT  = std::sin (theta);
-        const float amp_k = computeModeAmplitude (k, f0);
+        const double theta = juce::MathConstants<double>::twoPi * f0 * (k + 1) / currentSampleRate;
+        const double cosT  = std::cos (theta);
 
-        // Modes 0–4 are tone-invariant (D4-rev-2); modes 5–15 scale T60 by tone.
-        const float perModeScale = (k > 4) ? toneScale : 1.0f;
-        const float tau_k        = (BASE_T60[static_cast<size_t> (k)] * perModeScale) / 6.91f;
-        const float R_k          = std::exp (-1.0f / (tau_k * fs));
+        // 1 / |H| at the mode frequency is (1 - R) * g.
+        const double g = std::sqrt (1.0 - 2.0 * m.R * (2.0 * cosT * cosT - 1.0) + m.R * m.R);
 
-        m.cosTheta = cosT;
-        m.sinTheta = sinT;
-        m.amp      = amp_k;
+        // Sign pattern + + - - ... (k(k+1)/2 parity): lowers the crest factor;
+        // eight full-level voices peak 6 dB lower than with aligned partials.
+        const double sign = ((k * (k + 1) / 2) & 1) != 0 ? -1.0 : 1.0;
 
-        m.b0 = (1.0f - R_k) * amp_k;
-        m.a1 = -2.0f * R_k * cosT;
-        m.a2 = R_k * R_k;
+        m.amp       = a[static_cast<size_t> (k)] * level * sign;
+        m.sinTheta  = std::sin (theta);
+        m.driveGain = m.amp * m.driveNorm * g;
+        m.noiseGain = m.amp * m.noiseNorm * g;
+        m.a1        = -2.0 * m.R * cosT;
+        m.a2        = m.R * m.R;
     }
 }
 
@@ -90,78 +120,48 @@ void ModeBank::setTone (float tone01) noexcept
 
 void ModeBank::applyToneChange() noexcept
 {
-    const float fs        = static_cast<float> (currentSampleRate);
-    const float toneScale = juce::jmap (currentTone, 0.0f, 1.0f, 0.3f, 1.5f);
+    updateToneTables();
 
-    // Modes 0–4 are tone-invariant — DO NOT touch (D4-rev-2 lock).
-    for (int k = 5; k < NUM_MODES; ++k)
+    if (currentF0 > 0.0)          // idle voices pick the tables up at note-on
+        setFundamental (currentF0);
+}
+
+float ModeBank::processSample (float drive, float noise) noexcept
+{
+    double sum = 0.0;
+
+    for (int k = 0; k < numActive; ++k)
     {
         auto& m = modes[static_cast<size_t> (k)];
-
-        // Skip muted modes (cached amp == 0 indicates Nyquist-muted at setFundamental).
-        if (m.amp == 0.0f)
-            continue;
-
-        const float tau_k = (BASE_T60[static_cast<size_t> (k)] * toneScale) / 6.91f;
-        const float R_k   = std::exp (-1.0f / (tau_k * fs));
-
-        m.b0 = (1.0f - R_k) * m.amp;
-        m.a1 = -2.0f * R_k * m.cosTheta;
-        m.a2 = R_k * R_k;
+        const double y = m.driveGain * drive + m.noiseGain * noise - m.a1 * m.y1 - m.a2 * m.y2;
+        m.y2 = m.y1;
+        m.y1 = y;
+        sum += y;
     }
-}
 
-float ModeBank::computeModeAmplitude (int k, float f0) noexcept
-{
-    const float f_k           = f0 * PARTIAL_RATIOS[static_cast<size_t> (k)];
-    const float dist          = (f_k - FORMANT_F1) / FORMANT_BW;
-    const float formantWeight = std::exp (-0.5f * dist * dist);
-    const float rollOff       = 1.0f / (1.0f + 0.5f * static_cast<float> (k));
-    return formantWeight * rollOff;
-}
+    if (! std::isfinite (sum))
+    {
+        for (auto& m : modes)
+            m.y1 = m.y2 = 0.0;
+        return 0.0f;
+    }
 
-float ModeBank::processSample (float excitation) noexcept
-{
-    float sum = 0.0f;
-    for (auto& m : modes)
-        sum += m.processSample (excitation);
-
-    // Per-voice headroom. rev-2 (Phase 2.2): relaxed from 1/16 to 1/8 (+6 dB)
-    // to compensate for formant-Gaussian + 1/k attenuation vs. Phase 2.1's
-    // flat-amplitude baseline (RESEARCH-rev-2 §1 OQ#5-rev-2).
-    // Phase 2.3 replaces with proper output_gain APVTS read.
-    return sum * (1.0f / 8.0f);
+    return static_cast<float> (sum);
 }
 
 void ModeBank::reset() noexcept
 {
+    currentF0 = 0.0;
     for (auto& m : modes)
-        m.reset();
+        m.y1 = m.y2 = 0.0;
 }
 
 void ModeBank::strike() noexcept
 {
-    // rev-3: inject modal energy at note-on. The pole-only IIR
-    //   y[n] = b0·x[n] - a1·y[n-1] - a2·y[n-2]
-    // with a1 = -2R·cos(θ), a2 = R² supports the homogeneous solution
-    //   y[n] = amp·sin((n+1)·θ)·R^n   (peak amplitude amp, decays at R^n).
-    // Setting y1 = amp·sin(θ), y2 = 0 launches that free-decay sinusoid;
-    // amplitude builds from amp·sin(θ) at sample 0 up to amp at sample
-    // n ≈ π/(2θ), then decays at R^n matching T60.
-    //
-    // Without strike(), the only output is b0·x[n] convolved with the IR —
-    // peak ≈ b0/sin(θ) ≈ (1-R)·amp/sin(θ), which for high-Q low-frequency
-    // modes (e.g., C3 mode 0: T60 = 2.5s, sin(θ) ≈ 0.017) is ~50 dB below
-    // amp. Effectively inaudible after the 5 ms exciter ends.
-    for (int k = 0; k < NUM_MODES; ++k)
+    // The settled response to cos(k*theta*n) is amp * sin((n+1)*k*theta).
+    for (auto& m : modes)
     {
-        auto& m = modes[static_cast<size_t> (k)];
-
-        // Skip muted modes (Nyquist-clipped or out-of-range).
-        if (m.amp == 0.0f)
-            continue;
-
         m.y1 = m.amp * m.sinTheta;
-        m.y2 = 0.0f;
+        m.y2 = 0.0;
     }
 }
