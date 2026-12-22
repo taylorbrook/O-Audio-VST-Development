@@ -2,6 +2,21 @@
 
 All notable changes to O-Bowed will be documented in this file.
 
+## [1.11.1] - 2026-12-22
+
+**Factory presets on disk are brought up to date, hosts get a real tail length, and the Sub-Harmonics help says what the control does.** The sound engine is unchanged: renders are bit-identical to 1.11.0. No parameter, range or state change.
+
+### Fixed
+
+- **Factory presets are refreshed when the plugin version changes.** Every install kept the presets of its first launch. An old install can hold other values, for example Sub-Harmonics 0.8 instead of 0.35 in Impossible Strings, so those presets sound different after this update. Only the ten factory files are rewritten: user presets and any other file in the folder are left alone, including factory presets that are no longer shipped. Edits made directly to a factory preset file are lost.
+- **The host is told how long notes ring** (it was told 0 s, so a bounce or freeze could cut the end). The value follows Infinite Sustain, Brightness and the sympathetic strings, and is the time a low E1 takes to fall by 60 dB: 13 s at the defaults, up to 8 s more with sympathetic strings, about four minutes at Infinite Sustain 1. Higher notes end sooner; notes below E1 can ring longer.
+- **Sub-Harmonics help text** (English, French, Chinese): it adds the octave below the note. It no longer promises lower octaves or a folding pitch.
+
+### Testing
+
+- `tests/voice-gate` extended with the tail length (measured at 44.1 to 192 kHz, from E1 up, across bow, Brightness, Infinite Sustain and string settings) and the preset refresh, in a temporary home folder. 1.11.0 fails 31 checks, 1.11.1 passes all 73.
+- 10 factory presets and the default, 7 notes each: byte-identical to 1.11.0.
+
 ## [1.11.0] - 2026-12-22
 
 **Sympathetic strings ring, Width works without them, and Sub-Harmonics adds a real octave below the note. Existing sounds change:** all presets and the default become slightly stereo (their mono sum is unchanged), and Sarangi, Nyckelharpa and Impossible Strings also change in tone. No parameter, range or preset value changes.

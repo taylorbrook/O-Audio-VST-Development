@@ -533,6 +533,30 @@ void OBowedAudioProcessor::renderChunk (juce::AudioBuffer<float>& fullBuffer,
                                            -2.0f, 2.0f, buffer.getNumSamples());
 }
 
+double OBowedAudioProcessor::getTailLengthSeconds() const
+{
+    // WR-09: seconds from a note-off to -60 dB at the current settings. Any
+    // thread; hosts may ask before prepareToPlay, so no cached pointers.
+    const auto value = [this] (const char* id) { return static_cast<double> (parameters.getRawParameterValue (id)->load()); };
+
+    // Main string: the slowest partial is the fundamental, and low notes ring
+    // longest, so this is a bass's low E. Its loss per period is the loop gain of
+    // WaveguideString plus the bridge lowpass. The lifting bow takes the first
+    // 15 dB or more within half a second. Notes below E1 ring longer than this.
+    constexpr double lowestHz = 41.2;
+    const double loopGain  = 0.990 + 0.0095 * value ("infiniteSustain");
+    const double bridge    = lowestHz / value ("brightness");
+    const double lossDb    = -20.0 * std::log10 (loopGain / std::sqrt (1.0 + bridge * bridge));   // > 0: loopGain <= 0.9995
+    double seconds = 0.5 + 45.0 / (lossDb * lowestHz);
+
+    // Sympathetic strings: their T60 (SympatheticStringEngine::tuneString) on top,
+    // since the fading note keeps driving them.
+    if (value ("sympatheticAmount") > 0.0 && value ("sympatheticCount") >= 1.0)
+        seconds += 0.5 * std::pow (16.0, value ("sympatheticDecay"));
+
+    return seconds;
+}
+
 bool OBowedAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     // Stereo-only output (matches BusesProperties); no input bus for synth.
@@ -808,10 +832,10 @@ void OBowedAudioProcessor::loadTuningState (const juce::var& state)
 
 void OBowedAudioProcessor::initializeFactoryPresets()
 {
-    auto factoryDir = presetManager.getFactoryPresetsDirectory();
-    if (factoryDir.isDirectory() &&
-        factoryDir.getNumberOfChildFiles(juce::File::findFiles) > 0)
-        return;
+    // The preset manager writes once per plugin version (.factory-version), and
+    // only the files named below; the User folder and every other file are left
+    // alone. The "folder not empty" guard that stood here until 1.11.0 kept every
+    // existing install on the presets of its first launch.
 
     // All values normalized 0.0-1.0
     // bowSpeed: sqrt((v-0.02)/1.98)  |  bowPressure: sqrt((v-0.01)/4.99)

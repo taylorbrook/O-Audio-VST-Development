@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.11.0
+- **Version:** 1.11.1
 - **Type:** Synth (Physical Model Bowed String)
 
 ## Lifecycle Timeline
@@ -84,11 +84,16 @@
   `SubHarmonicsGenerator` is an octave divider on the band-passed fundamental; one band-pass was not
   enough on low notes, where the harmonics added zero crossings and cancelled the sub. `voice-gate`
   extended.
+- **2026-12-22 (v1.11.1):** Factory presets are rewritten once per version (the "folder not empty"
+  guard is gone). **WR-09** closed: `getTailLengthSeconds()` is computed from Infinite Sustain,
+  Brightness and the sympathetic T60 for a note at E1, not capped (about 245 s at Infinite Sustain 1).
+  JUCE does not tell the host when the value changes; hosts read it when they ask. Sub-Harmonics tip
+  corrected. Renders bit-identical to 1.11.0.
 
 ## Known Issues
 
 Open from the v1.9.0 review (`CODE_REVIEW.md`, 2026-09-23):
-**WR-04, WR-06, WR-08, WR-09 (tail length only), WR-11, WR-12**, and IN-01, IN-03..IN-10.
+**WR-04, WR-06, WR-08, WR-11, WR-12**, and IN-01, IN-03..IN-10.
 
 - **Shared preset-manager bug: stale `<CustomState>` in the restored tree (found in v1.9.3).**
   `OuariconPresetManager::setStateFromXml` (module v1.0.7) leaves the `<CustomState>` child inside
@@ -105,7 +110,7 @@ Open from the v1.9.0 review (`CODE_REVIEW.md`, 2026-09-23):
   intervals under the temperament menu's name. The intervals are exact.
 - **Saved .kbm exports write A4 = 440.** The engine's A4 is held at 440 by design (CR-04), so "Save
   .kbm" writes 440 as the reference frequency, not the Ref Pitch value.
-- **zh-Hans `tip.tuningSystem` is at `reviewed: 'mt'`** and fr at `reviewed: false`. Both need the
+- **zh-Hans `tip.tuningSystem` and `tip.subHarm` are at `reviewed: 'mt'`** and fr at `reviewed: false`. Both need the
   normal promotion (blind back-translation for zh, a read for fr).
 
 - **Mode lock-in islands below the register floor (found in v1.9.2 measurement, pre-existing).**

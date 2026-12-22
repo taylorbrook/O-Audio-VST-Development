@@ -480,17 +480,16 @@ export const I18N = Object.freeze({
     },
     'tip.subHarm': {
         en: { t: 'Sub-Harmonics',
-              b: 'Feeds the string back through a nonlinearity that adds content an octave and '
-               + 'more below the played note. Useful for weight under a thin high register; at '
-               + 'high settings the pitch itself starts to fold down. 0.00 to 1.00.' },
+              b: 'Adds the octave below the played note, with a little saturation. Useful for '
+               + 'weight under a thin high register; at high settings that octave is about as '
+               + 'loud as the note. 0.00 to 1.00.' },
         fr: { t: 'Sous-harmoniques',
-              b: 'Réinjecte le signal de la corde dans une non-linéarité qui ajoute du contenu '
-             + 'une octave sous la note jouée, et plus bas encore. Utile pour donner du poids '
-             + 'sous un registre aigu maigre ; à réglage élevé, la hauteur elle-même commence à '
-             + 'se replier. 0,00 à 1,00.',
-              reviewed: true },
-        'zh-Hans': { t: '次谐波', b: '把弦经过一个非线性环节反馈回来，在所奏音的八度乃至更低处添加成分。用来给单薄的高音区垫上厚度；设置较高时音高本身会开始向下折叠。范围 0.00 到 1.00。',
-                    reviewed: 'bt' },
+              b: 'Ajoute l’octave en dessous de la note jouée, avec un peu de saturation. Utile '
+             + 'pour donner du poids sous un registre aigu maigre ; à réglage élevé, cette octave '
+             + 'est à peu près aussi forte que la note. 0,00 à 1,00.',
+              reviewed: false },
+        'zh-Hans': { t: '次谐波', b: '添加所奏音下方的低八度，并带一点饱和。用来给单薄的高音区垫上厚度；设置较高时，低八度与所奏音大致同样响。范围 0.00 到 1.00。',
+                    reviewed: 'mt' },
     },
 
     // ── Body ────────────────────────────────────────────────────────────────

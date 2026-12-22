@@ -20,7 +20,7 @@
 /*
   ==============================================================================
 
-    O-Bowed voice gate (v1.10.7, extended v1.11.0)
+    O-Bowed voice gate (v1.10.7, extended v1.11.0 and v1.11.1)
 
     Drives the shipping processor through processBlock.
 
@@ -48,6 +48,10 @@
     [sub]    Sub-Harmonics puts energy at f0/2 and is not a level boost.
     [limit]  Every tone control at its extreme with a chord: finite, not stuck
              at the clip level, and decaying after release.
+    [tail]   The reported tail is finite, covers the measured time to -60 dB from
+             a bass E1 up, and follows the settings.
+    [presets] An old factory folder is refreshed once per version; retired
+             presets and the User folder are left alone.
 
       O-Bowed-voice-gate                 run the checks; exit = failures
       O-Bowed-voice-gate --dump <dir>    raw float renders, all factory presets
@@ -674,6 +678,125 @@ namespace
     }
 
     //==========================================================================
+    // Seconds from the release until the output stays `down` dB below the held
+    // note (20 ms windows, both channels), or -1 if it has not by `limit`.
+    double measuredTail (double sr, std::vector<int> notes, const std::vector<std::pair<const char*, float>>& settings,
+                         double down, double limit, double* reported = nullptr)
+    {
+        Rig rig (sr, 512);
+        for (const auto& [id, v] : settings) rig.set (id, v);
+        if (reported != nullptr) *reported = rig.proc.getTailLengthSeconds();
+        const double hold = 3.0;
+        std::vector<Event> ev;
+        for (int n : notes) { ev.push_back ({ 0.0, on (n) }); ev.push_back ({ hold, off (n) }); }
+        const auto l = rig.render (hold + limit + 0.5, ev);
+        const double held = std::max (rms (l, sr, 2.0, 3.0), rms (rig.right, sr, 2.0, 3.0));
+        double last = 0.0;
+        for (double t = hold; t < hold + limit + 0.45; t += 0.02)
+            if (db (std::max (rms (l, sr, t, t + 0.02), rms (rig.right, sr, t, t + 0.02)) / held) > -down) last = t + 0.02 - hold;
+        return last > limit ? -1.0 : last;
+    }
+
+    void gateTail()
+    {
+        using Settings = std::vector<std::pair<const char*, float>>;
+        struct Case { const char* name; double sr; int note; Settings set; };
+        const Settings strings { { "sympatheticAmount", 1.0f }, { "sympatheticCount", 12.0f }, { "sympatheticDecay", 1.0f } };
+        auto with = [] (Settings a, const Settings& b) { a.insert (a.end(), b.begin(), b.end()); return a; };
+
+        std::vector<Case> cases;
+        for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            cases.push_back ({ "defaults", sr, 28, {} });
+            cases.push_back ({ "12 strings, Decay 1", sr, 28, strings });
+        }
+        for (int n : { 43, 57, 76 })
+        {
+            cases.push_back ({ "defaults", 48000.0, n, {} });
+            cases.push_back ({ "12 strings, Decay 1", 48000.0, n, strings });
+        }
+        cases.push_back ({ "Infinite Sustain 0.5", 48000.0, 28, { { "infiniteSustain", 0.5f } } });
+        cases.push_back ({ "Infinite Sustain 1", 48000.0, 28, { { "infiniteSustain", 1.0f } } });
+        cases.push_back ({ "Infinite Sustain 1, Brightness 1 kHz", 48000.0, 28, { { "infiniteSustain", 1.0f }, { "brightness", 1000.0f } } });
+        cases.push_back ({ "Infinite Sustain 1, Brightness 20 kHz, strings", 48000.0, 28, with (strings, { { "infiniteSustain", 1.0f }, { "brightness", 20000.0f } }) });
+        cases.push_back ({ "Brightness 20 kHz", 48000.0, 28, { { "brightness", 20000.0f } } });
+        // the strings outlast the note here
+        cases.push_back ({ "Brightness 100 Hz, strings", 48000.0, 28, with (strings, { { "brightness", 100.0f } }) });
+        cases.push_back ({ "Brightness 100 Hz, strings", 48000.0, 40, with (strings, { { "brightness", 100.0f } }) });
+        cases.push_back ({ "slow light bow", 48000.0, 28, { { "bowSpeed", 0.05f }, { "bowPressure", 0.1f } } });
+        cases.push_back ({ "fast heavy bow", 48000.0, 28, { { "bowSpeed", 2.0f }, { "bowPressure", 5.0f } } });
+        cases.push_back ({ "bow at 0.02", 48000.0, 28, { { "bowPosition", 0.02f } } });
+        cases.push_back ({ "bow at 0.30", 48000.0, 28, { { "bowPosition", 0.30f } } });
+        cases.push_back ({ "Sub-Harmonics 1", 48000.0, 28, { { "subHarmonics", 1.0f } } });
+        cases.push_back ({ "Reversed Friction 1", 48000.0, 28, { { "reversedFriction", 1.0f } } });
+
+        for (const auto& c : cases)
+        {
+            double reported = 0.0;
+            const double measured = measuredTail (c.sr, { c.note }, c.set, 60.0, 280.0, &reported);
+            check (std::isfinite (reported) && measured > 0.0 && reported >= measured,
+                   "[tail] %s, MIDI %d, %.0f Hz: reported %.1f s, -60 dB after %.1f s", c.name, c.note, c.sr, reported, measured);
+        }
+
+        // Not a padded constant: at a bass E1 the report is near the measurement,
+        // and it follows the settings that change the ring.
+        Rig rig;
+        const double base = rig.proc.getTailLengthSeconds();
+        const double heard = measuredTail (48000.0, { 28 }, {}, 60.0, 60.0);
+        check (base > 0.0 && base < 1.5 * heard, "[tail] defaults: reported %.1f s is within 1.5 x the measured %.1f s", base, heard);
+        rig.set ("sympatheticAmount", 1.0f);
+        const double noStrings = rig.proc.getTailLengthSeconds();
+        rig.set ("sympatheticCount", 1.0f);
+        const double mid = rig.proc.getTailLengthSeconds();
+        rig.set ("sympatheticDecay", 1.0f);
+        const double full = rig.proc.getTailLengthSeconds();
+        check (juce::exactlyEqual (noStrings, base) && std::abs (mid - base - 2.0) < 1.0e-3 && std::abs (full - base - 8.0) < 1.0e-3,
+               "[tail] Amount up with 0 strings adds %.1f s, one string %.1f s at Decay 0.5, %.1f s at Decay 1", noStrings - base, mid - base, full - base);
+    }
+
+    // The factory bank is rewritten once per plugin version; nothing else in the
+    // preset folder changes. Runs in the redirected home.
+    void gatePresets()
+    {
+        const auto presets = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/O-Bowed/Presets");
+        const auto factory = presets.getChildFile ("Factory"), user = presets.getChildFile ("User");
+        const auto sentinel = factory.getChildFile (".factory-version");
+        const char* names[] = { "Violin", "Cello", "Viola", "Double Bass", "Erhu", "Sarangi", "Nyckelharpa", "Glass Bow",
+                                "Impossible Strings", "Breath of Strings" };
+        presets.deleteRecursively();
+        { OBowedAudioProcessor p; }
+
+        std::vector<juce::String> fresh;
+        for (auto* n : names) fresh.push_back (factory.getChildFile (juce::String (n) + ".json").loadFileAsString());
+
+        // An install from before the sentinel: old values, a retired preset, user files.
+        sentinel.deleteFile();
+        const juce::String stale ("{\"parameters\": {\"subHarmonics\": 0.8}, \"version\": \"1.0.0\", \"factory\": true}");
+        const juce::String own ("{\"parameters\": {\"subHarmonics\": 0.123}}");
+        for (auto* n : names) factory.getChildFile (juce::String (n) + ".json").replaceWithText (stale);
+        factory.getChildFile ("Metal Drone.json").replaceWithText (stale);
+        user.createDirectory();
+        user.getChildFile ("Violin.json").replaceWithText (own);
+        user.getChildFile ("Mine.json").replaceWithText (own);
+
+        { OBowedAudioProcessor p; }
+        int good = 0;
+        for (size_t i = 0; i < fresh.size(); ++i)
+            good += fresh[i].isNotEmpty() && factory.getChildFile (juce::String (names[i]) + ".json").loadFileAsString() == fresh[i];
+        check (good == 10, "[presets] old install: %d of 10 factory files brought up to date", good);
+        check (factory.getChildFile ("Metal Drone.json").loadFileAsString() == stale
+                && user.getChildFile ("Violin.json").loadFileAsString() == own && user.getChildFile ("Mine.json").loadFileAsString() == own
+                && user.getNumberOfChildFiles (juce::File::findFiles) == 2 && factory.getNumberOfChildFiles (juce::File::findFiles, "*.json") == 11,
+               "[presets] a retired factory file and the User folder are untouched");
+
+        factory.getChildFile ("Violin.json").replaceWithText (own);
+        { OBowedAudioProcessor p; }
+        check (sentinel.loadFileAsString().trim() == JucePlugin_VersionString && factory.getChildFile ("Violin.json").loadFileAsString() == own,
+               "[presets] the same version does not write a second time");
+        presets.deleteRecursively();
+    }
+
+    //==========================================================================
     int dump (const juce::File& dir)
     {
         dir.createDirectory();
@@ -753,6 +876,8 @@ int main (int argc, char** argv)
     gateWidth();
     gateSub();
     gateLimit();
+    gateTail();
+    gatePresets();
 
     std::printf ("%s (%d failed)\n", failures == 0 ? "ALL PASS" : "FAILED", failures);
     return failures;
