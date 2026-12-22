@@ -43,6 +43,11 @@ public:
 
         *bandpassFilter.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeBandPass (
             sampleRate, 3464.0f, 0.87f);
+
+        // Size the filter state to the second-order layout here. A default
+        // IIR::Filter is first order, so its first reset() after the band-pass
+        // is installed allocates: that used to be the first note-on.
+        bandpassFilter.reset();
     }
 
     float processSample (float bowPressure, float bowSpeed, float noiseAmount) noexcept

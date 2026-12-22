@@ -96,6 +96,8 @@ plugins to opt into different coefficients without forking the module.
 
 ## Status
 
+- v1.0.1 (2026-12-22) — `BowModel::setBowSpeed (0)` no longer latches the bow off:
+  a held note resumes when the speed rises again. No API change.
 - v1.0.0 (2026-04-27) — initial extraction, 2 consumers (O-Bowed, O-Contrabass).
 - v1.1.0 (planned, Phase 2.3) — `SchellengGuard` class for bow-pressure clamping.
 - v1.x (deferred) — elasto-plastic friction, thermal-coupled friction, alternative

@@ -44,6 +44,14 @@ BowedStringVoice::BowedStringVoice (juce::AudioProcessorValueTreeState* apvts)
 
 void BowedStringVoice::noteStarted()
 {
+    // Stolen while still sounding: keep a short fade of the old note (v1.10.7).
+    // Must run before anything below touches the old note's state.
+    if (sounding)
+        captureStealTail();
+    sounding = true;
+    freeGain = 1.0f;
+    stringLevel = stringDcX = stringDcY = 0.0f;
+
     auto note = getCurrentlyPlayingNote();
     int midiNote = note.initialNote;
     float velocity = note.noteOnVelocity.asUnsignedFloat();
@@ -96,6 +104,8 @@ void BowedStringVoice::noteStopped (bool allowTailOff)
     {
         // Hard stop -- immediate silence
         clearCurrentNote();
+        sounding = false;
+        stealTailPos = stealTail.size();
         waveguideString.reset();
         bowModel.reset();
     }
@@ -153,6 +163,13 @@ void BowedStringVoice::prepareToPlay (double sampleRate, int maxBlockSize)
     voiceBuffer.setSize (1, maxBlockSize);
     voiceBuffer.clear();
 
+    stealTail.assign (static_cast<size_t> (juce::jmax (1, juce::roundToInt (sampleRate * kStealFadeSeconds))), 0.0f);
+    stealTailPos = stealTail.size();
+    sounding = false;
+
+    freeGainStep     = static_cast<float> (1.0 / (sampleRate * kFreeFadeSeconds));
+    stringLevelDecay = static_cast<float> (std::exp (-1.0 / (sampleRate * 0.05)));
+
     // Prepare bow noise at native rate (not oversampled)
     bowNoiseGen.prepare (sampleRate, voiceIndex);
 
@@ -178,13 +195,72 @@ void BowedStringVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
     updateParametersFromAPVTS();
 
-    // Check if voice should be cleared (bow released and string decayed)
-    if (! bowModel.isActive() && ! waveguideString.isActive())
+    // Hand the voice back once the bow is off and the string is inaudible. Waiting
+    // for the string's own isActive() (about -140 dB) kept released low notes on
+    // their voices for several seconds more (v1.10.7).
+    const bool freeing = ! bowModel.isActive() && (freeGain < 1.0f || stringLevel < kReleasedVoiceFloor);
+
+    renderMono (numSamples);
+
+    // Mix voiceBuffer into outputBuffer with panning (at native rate)
+    const auto* mono = voiceBuffer.getReadPointer (0);
+    for (int i = 0; i < numSamples; ++i)
     {
-        clearCurrentNote();
-        return;
+        float sample = mono[i];
+        if (freeing)
+        {
+            freeGain = juce::jmax (0.0f, freeGain - freeGainStep);
+            sample *= freeGain;
+        }
+        if (stealTailPos < stealTail.size())
+            sample += stealTail[stealTailPos++];
+
+        // Write to stereo output with per-voice panning
+        outputBuffer.addSample (0, startSample + i, sample * panL);
+        if (outputBuffer.getNumChannels() >= 2)
+            outputBuffer.addSample (1, startSample + i, sample * panR);
     }
 
+    if (freeGain <= 0.0f)
+    {
+        clearCurrentNote();
+        sounding = false;
+    }
+}
+
+void BowedStringVoice::captureStealTail()
+{
+    const juce::ScopedNoDenormals noDenormals;
+    const size_t length = stealTail.size();
+
+    // A steal inside an earlier steal's fade: keep what is left of that one.
+    for (size_t i = 0; i < length; ++i)
+    {
+        const size_t from = i + stealTailPos;
+        stealTail[i] = from < length ? stealTail[from] : 0.0f;
+    }
+
+    // The old note's parameters are still in place: updateParametersFromAPVTS()
+    // is not called here because getCurrentlyPlayingNote() is already the new one.
+    for (size_t done = 0; done < length;)
+    {
+        const int n = juce::jmin (voiceBuffer.getNumSamples(), static_cast<int> (length - done));
+        renderMono (n);
+
+        const auto* mono = voiceBuffer.getReadPointer (0);
+        for (int i = 0; i < n; ++i)
+        {
+            const float t = static_cast<float> (done + static_cast<size_t> (i) + 1) / static_cast<float> (length);
+            stealTail[done + static_cast<size_t> (i)] += mono[i] * freeGain * 0.5f * (1.0f + std::cos (juce::MathConstants<float>::pi * t));
+        }
+        done += static_cast<size_t> (n);
+    }
+
+    stealTailPos = 0;
+}
+
+void BowedStringVoice::renderMono (int numSamples)
+{
     // --- Block-based oversampling pathway ---
 
     // 1. Prepare mono input block of silence
@@ -279,23 +355,24 @@ void BowedStringVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     // 4. Downsample back to native rate
     oversampling.processSamplesDown (block);
 
-    // 5. Mix voiceBuffer into outputBuffer with panning + bow noise (at native rate)
+    // 5. Voice gain + bow noise (at native rate)
     for (int i = 0; i < numSamples; ++i)
     {
         // Normalize waveguide velocity units to audio range
         float sample = voiceBuffer.getSample (0, i) * 0.35f;
+
+        // String level for the released-voice hand-back (before the bow noise,
+        // which does not decay)
+        stringDcY = sample - stringDcX + 0.9995f * stringDcY;
+        stringDcX = sample;
+        stringLevel = juce::jmax (std::abs (stringDcY), stringLevel * stringLevelDecay);
 
         // Add bow noise (post-body, post-downsample)
         float noise = bowNoiseGen.processSample (effectivePressure, effectiveSpeed, bowNoiseAmount);
         sample += noise;
 
         // Safety hard-clip to prevent runaway
-        sample = juce::jlimit (-1.0f, 1.0f, sample);
-
-        // Write to stereo output with per-voice panning
-        outputBuffer.addSample (0, startSample + i, sample * panL);
-        if (outputBuffer.getNumChannels() >= 2)
-            outputBuffer.addSample (1, startSample + i, sample * panR);
+        voiceBuffer.setSample (0, i, juce::jlimit (-1.0f, 1.0f, sample));
     }
 }
 

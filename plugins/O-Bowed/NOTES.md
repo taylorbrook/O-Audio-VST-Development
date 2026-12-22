@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.10.4
+- **Version:** 1.10.7
 - **Type:** Synth (Physical Model Bowed String)
 
 ## Lifecycle Timeline
@@ -71,11 +71,18 @@
 - **2026-11-25 (v1.10.4):** `processBlock` renders oversized host blocks in prepared-size chunks (the
   2x oversampler + voiceBuffer overran past `samplesPerBlock`; O-Contrabass 1.12.3 port). Render harness
   `--oversize-block` gate: 1x1024 == 4x256 bit-exact, live control; v1.10.3 segfaults.
+- **2026-12-22 (v1.10.7):** Voice stealing enabled (it never was: note nine was dropped), ported
+  allocation-free from O-Contrabass (`BowedMPESynthesiser`, `RtMPEInstrument`), with a 4 ms fade of
+  the stolen note rendered ahead in `BowedStringVoice::captureStealTail`. Released voices free
+  themselves at about -90 dBFS on a DC-blocked level: the rails keep a slow offset after the bow
+  lifts, so the string's own energy estimate stays high for seconds. bow-friction 1.0.1 fixes CC11
+  through 0. Audio-thread allocations removed (review IN-02 and the Brightness path of CR-01). New
+  `tests/voice-gate`.
 
 ## Known Issues
 
 Open from the v1.9.0 review (`CODE_REVIEW.md`, 2026-09-23): **WR-02 / WR-03** (sympathetic loop),
-**WR-04, WR-06, WR-08, WR-09, WR-11, WR-12**, and IN-01..IN-10.
+**WR-04, WR-06, WR-08, WR-09 (tail length only), WR-11, WR-12**, and IN-01, IN-03..IN-10.
 
 - **Shared preset-manager bug: stale `<CustomState>` in the restored tree (found in v1.9.3).**
   `OuariconPresetManager::setStateFromXml` (module v1.0.7) leaves the `<CustomState>` child inside

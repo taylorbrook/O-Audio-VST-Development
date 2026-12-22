@@ -275,6 +275,10 @@ OBowedAudioProcessor::OBowedAudioProcessor()
         synthesiser.addVoice (voice);
     }
 
+    // juce::MPESynthesiser drops a note when no voice is free unless this is on
+    // (v1.10.7). The steal itself is allocation-free, see BowedMPESynthesiser.
+    synthesiser.setVoiceStealingEnabled (true);
+
     // Enable legacy mode for non-MPE controllers (standard keyboards, +/- 2 semitone bend)
     synthesiser.enableLegacyMode (2);
 

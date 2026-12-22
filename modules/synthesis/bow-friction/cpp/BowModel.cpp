@@ -48,9 +48,11 @@ void BowModel::startBow (float velocity)
     v_bow = 0.0f;
     F_bow = 0.0f;
 
-    // Map MIDI velocity (0-1) to bow speed multiplier: minimum 20% speed
-    float multiplier = 0.2f + 0.8f * velocity;
-    v_bow_target = bowSpeedParam * multiplier;
+    // Map MIDI velocity (0-1) to bow speed multiplier: minimum 20% speed.
+    // Kept for the life of the note so setBowSpeed() can rescale from any speed,
+    // including zero (v1.0.1).
+    velocityMultiplier = 0.2f + 0.8f * velocity;
+    v_bow_target = bowSpeedParam * velocityMultiplier;
     F_bow_target = bowPressureParam;
 
     // Velocity-dependent attack time: 50ms at vel=0, 5ms at vel=1
@@ -93,15 +95,14 @@ void BowModel::updateEnvelope()
 
 void BowModel::setBowSpeed (float speed)
 {
-    // Update target if bow is active (real-time parameter changes during sustain)
-    if (bowActive && bowSpeedParam > 0.0001f)
-    {
-        // Preserve the velocity multiplier ratio from startBow()
-        float ratio = v_bow_target / bowSpeedParam;
-        v_bow_target = speed * ratio;
-    }
-
     bowSpeedParam = speed;
+
+    // Update target if bow is active (real-time parameter changes during sustain).
+    // v1.0.1: the multiplier used to be recovered as v_bow_target / bowSpeedParam.
+    // At speed 0 both are 0, so the ratio was lost and every later speed was
+    // ignored until the next startBow(). A stopped bow now starts moving again.
+    if (bowActive)
+        v_bow_target = speed * velocityMultiplier;
 }
 
 void BowModel::setBowPressure (float pressure)

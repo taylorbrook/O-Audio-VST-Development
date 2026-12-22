@@ -2,6 +2,23 @@
 
 All notable changes to O-Bowed will be documented in this file.
 
+## [1.10.7] - 2026-12-22
+
+**Notes no longer drop out after eight, and a held note comes back after Expression reaches 0.** Held notes of every factory preset render bit-identical to 1.10.6. No parameter, preset or state change.
+
+### Fixed
+
+- **Notes were silently dropped once eight voices were busy, even when the earlier notes were released.** Voice stealing was never enabled, and a released low note could hold its voice for more than 13 s. A new note now takes over a voice (released notes first, then the oldest; the lowest and highest held notes are protected). The old note fades out over 4 ms while the new one starts on time.
+- **Released voices are handed back sooner**, once the string has fallen to about -90 dBFS, with a 20 ms fade: G2 after 3.3 s (was over 13 s), A3 after 1.6 s (was 6.1 s), E5 after 0.7 s (was 2.0 s). The residual bow noise after a release (about -76 dBFS in Breath of Strings and Impossible Strings) ends with it.
+- **A held note stayed silent after CC11 (Expression) reached 0**, until it was replayed. It now returns when Expression rises. Fixed in the shared bow-friction module 1.0.1.
+- **Memory allocation on the audio thread**: on every 2x sample while Brightness moved, on every new note, and on the first use of each voice. All removed. The new voice stealing does not allocate either.
+
+### Testing
+
+- New `tests/voice-gate` (`O-Bowed-voice-gate`): 1.10.6 fails 14 checks, 1.10.7 passes all. A detached 15-note scale sounds all 15 notes at 44.1, 48 and 192 kHz (1.10.6: 8). The steal causes no step larger than the held note's own (a build without the fade: 2.6 times). MIDI handling and steal choice match stock JUCE on 5 x 6000 blocks of random MIDI.
+- `voice-gate --dump` and `compare_dumps.py`: 10 factory presets and the default, 7 notes each, bit-identical while held; the release differs only below -76 dBFS (above 20 Hz).
+- Canonical render unchanged (`b7b1740f…`); `--oversize-block` still passes.
+
 ## [1.10.6] - 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**

@@ -9,7 +9,7 @@ juce_add_plugin(O-Bowed
     PLUGIN_CODE OBwd
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Bowed${OUARICON_DEV_SUFFIX}"
-    VERSION "1.10.6"
+    VERSION "1.10.7"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -25,6 +25,7 @@ target_sources(O-Bowed
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
         Source/BowedMPESynthesiser.h
+        Source/RtMPEInstrument.h
         Source/BowedStringVoice.h
         Source/BowedStringVoice.cpp
         Source/DSP/WaveguideString.h
@@ -132,6 +133,9 @@ target_compile_definitions(O-Bowed
 option(OUARICON_BUILD_TESTS "Build test harness binaries (e.g. O-Bowed-render-test)" OFF)
 if(OUARICON_BUILD_TESTS)
     add_subdirectory(tests/render-harness)
+    if(APPLE)
+        add_subdirectory(tests/voice-gate)   # v1.10.7 stealing / CC11 / allocations
+    endif()
 
     # Runtime parameter inventory (scripts/param-dump). A regex over
     # createParameterLayout() is not authoritative: IDs can be concatenated and

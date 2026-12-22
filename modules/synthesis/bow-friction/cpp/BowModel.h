@@ -45,7 +45,7 @@ public:
     void stopBow();                      // called on note-off (allowTailOff=true)
     void reset();                        // called on hard stop (allowTailOff=false)
     void updateEnvelope();               // called per-sample
-    void setBowSpeed (float speed);      // from APVTS
+    void setBowSpeed (float speed);      // from APVTS; 0 = bow stopped on the string, resumes on speed > 0
     void setBowPressure (float pressure); // from APVTS
 
     float getBowVelocity() const noexcept { return v_bow; }
@@ -60,6 +60,9 @@ private:
     float F_bow = 0.0f;          // current bow force
     float v_bow_target = 0.0f;   // target from parameter + velocity
     float F_bow_target = 0.0f;   // target from parameter
+
+    // Velocity -> speed scaling of the current note, set by startBow()
+    float velocityMultiplier = 1.0f;
 
     // Smoothing coefficients (one-pole)
     float attackCoeff = 0.0f;

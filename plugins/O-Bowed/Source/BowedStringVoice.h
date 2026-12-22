@@ -38,6 +38,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <vector>
 #include "DSP/WaveguideString.h"
 #include "BowModel.h"
 #include "HyperbolicFriction.h"
@@ -95,6 +96,15 @@ public:
 
 private:
     void updateParametersFromAPVTS();
+
+    // Render the voice (string + bow noise, mono, native rate) into
+    // voiceBuffer[0 .. numSamples). numSamples <= the prepared block size.
+    void renderMono (int numSamples);
+
+    // v1.10.7: JUCE starts a stolen voice without stopping it. Render the old
+    // note a few ms ahead with a fade-out and mix that under the new one, so the
+    // new note still starts on time.
+    void captureStealTail();
     float getBaseFrequencyFromTuning (int midiNote) const;
 
     juce::AudioProcessorValueTreeState* parameters = nullptr;
@@ -113,6 +123,22 @@ private:
     // Per-voice 2x oversampling (mono, IIR polyphase)
     juce::dsp::Oversampling<float> oversampling { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR };
     juce::AudioBuffer<float> voiceBuffer;
+
+    // Faded remainder of the note this voice was stolen from (sized in prepare)
+    static constexpr double kStealFadeSeconds = 0.004;
+    std::vector<float> stealTail;
+    size_t stealTailPos = 0;      // == stealTail.size(): nothing left to play
+    bool sounding = false;        // a note is running on this voice's DSP state
+
+    // Hand-back of a released voice. The level is a peak follower on the string
+    // after a DC blocker (the bow leaves a slow offset on the rails that the
+    // processor's DC blocker removes anyway). Under the floor, about -90 dBFS at
+    // the default Output Level, the voice fades over 20 ms and frees itself.
+    static constexpr float  kReleasedVoiceFloor = 9.0e-5f;
+    static constexpr double kFreeFadeSeconds    = 0.020;
+    float stringLevel = 0.0f, stringLevelDecay = 0.0f;
+    float stringDcX = 0.0f, stringDcY = 0.0f;
+    float freeGain = 1.0f, freeGainStep = 0.0f;   // freeGain < 1: fading out
 
     // TuningEngine (processor-owned, voice holds non-owning pointer)
     TuningEngine* tuningEngine = nullptr;

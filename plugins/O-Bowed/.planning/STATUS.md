@@ -1,6 +1,6 @@
 ---
 plugin: O-Bowed
-version: 1.10.6
+version: 1.10.7
 stage: 4
 phase: verified
 status: complete

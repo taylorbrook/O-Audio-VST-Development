@@ -164,8 +164,10 @@ void WaveguideString::updateBridgeFilterCoeffs()
 
     // Custom one-pole: H(z) = g*(1-p) / (1 - p*z^-1)
     // IIR coefficients: b0 = g*(1-p), b1 = 0, a0 = 1, a1 = -p
-    *bridgeLossFilter.coefficients = juce::dsp::IIR::Coefficients<float> (
-        g * (1.0f - p), 0.0f, 1.0f, -p);
+    // Assigned as a std::array, which reuses the storage prepare() seeded. A
+    // Coefficients temporary here heap-allocated on every 2x sample while
+    // Brightness moved, and on every note-on (v1.10.7).
+    *bridgeLossFilter.coefficients = std::array<float, 4> { g * (1.0f - p), 0.0f, 1.0f, -p };
 
     filterDirty = false;
 }

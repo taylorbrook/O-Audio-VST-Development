@@ -1,9 +1,9 @@
-# bow-friction module v1.0.0
+# bow-friction module v1.0.1
 # Hyperbolic friction junction + bow-envelope state for digital-waveguide
 # bowed-string physical models. Extracted from O-Bowed Phase 2.1b.
 
 name: bow-friction
-version: 1.0.0
+version: 1.0.1
 description: |
   Memoryless hyperbolic friction model (HyperbolicFriction) and
   bow-envelope state (BowModel) for digital-waveguide bowed-string
@@ -48,6 +48,11 @@ used_by:
     version: 1.0.0
 
 changelog:
+  - version: 1.0.1
+    date: 2026-12-22
+    changes:
+      - "Fixed: BowModel::setBowSpeed(0) latched the bow off. The velocity multiplier from startBow() is now stored instead of being recovered as v_bow_target / bowSpeedParam, so a held note resumes when the speed rises again, and a note started at speed 0 can be brought in"
+      - "No public API change. HyperbolicFriction is untouched"
   - version: 1.0.0
     date: 2026-04-27
     changes:
