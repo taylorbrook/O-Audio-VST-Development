@@ -54,8 +54,8 @@ target_compile_definitions(O-Reed-render-test PRIVATE
     JucePlugin_Manufacturer="Ouaricon"
     JucePlugin_ManufacturerCode=0x4f756172
     JucePlugin_PluginCode=0x4f526564
-    JucePlugin_VersionString="1.8.0"
-    JucePlugin_VersionCode=0x10800
+    JucePlugin_VersionString="1.8.1"
+    JucePlugin_VersionCode=0x10801
     JucePlugin_IsSynth=1
     JucePlugin_WantsMidiInput=1
     JucePlugin_ProducesMidiOutput=0
@@ -136,8 +136,8 @@ target_compile_definitions(O-Reed-behaviour-gate PRIVATE
     JucePlugin_Manufacturer="Ouaricon"
     JucePlugin_ManufacturerCode=0x4f756172
     JucePlugin_PluginCode=0x4f526564
-    JucePlugin_VersionString="1.8.0"
-    JucePlugin_VersionCode=0x10800
+    JucePlugin_VersionString="1.8.1"
+    JucePlugin_VersionCode=0x10801
     JucePlugin_IsSynth=1
     JucePlugin_WantsMidiInput=1
     JucePlugin_ProducesMidiOutput=0

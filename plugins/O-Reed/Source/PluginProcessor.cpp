@@ -559,10 +559,10 @@ void OReedAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 //==============================================================================
 void OReedAudioProcessor::initializeFactoryPresets()
 {
-    auto factoryDir = presetManager.getFactoryPresetsDirectory();
-    if (factoryDir.isDirectory() &&
-        factoryDir.getNumberOfChildFiles(juce::File::findFiles) > 0)
-        return;
+    // The preset manager writes once per plugin version (.factory-version), and
+    // only the files named below; the User folder and every other file are left
+    // alone. The "folder not empty" guard that stood here until 1.8.0 kept every
+    // existing install on the presets of its first launch.
 
     auto normalize = [this](const juce::String& paramId, float rawValue) -> float {
         if (auto* param = parameters.getParameter(paramId))

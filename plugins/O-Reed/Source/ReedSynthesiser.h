@@ -36,16 +36,40 @@
 
     Polyphonic: at Max Voices sounding notes the next one steals. The stolen
     voice fades over 5 ms on its own while the new note starts on a free voice;
-    the spare voices exist for that overlap. No allocation on any path (the
-    stock findVoiceToSteal() reallocates its scratch array on every steal).
+    the spare voices exist for that overlap.
+
+    No allocation on any path (v1.8.1): the stock findVoiceToSteal(), which
+    reallocates its scratch array on every steal, is not used, and the held
+    notes live in RtMPEInstrument's fixed list instead of JUCE's growing one.
 */
 
 #pragma once
 #include "ReedWindVoice.h"
+#include "RtMPEInstrument.h"
 
-class ReedSynthesiser : public juce::MPESynthesiser
+// Base-from-member: the instrument must exist before MPESynthesiserBase
+// takes a reference to it and registers as its listener.
+struct ReedRtInstrumentHolder
+{
+    RtMPEInstrument rtInstrument;
+};
+
+class ReedSynthesiser : private ReedRtInstrumentHolder,
+                        public juce::MPESynthesiser
 {
 public:
+    ReedSynthesiser() : juce::MPESynthesiser(rtInstrument)
+    {
+        rtInstrument.setRtListener(this);
+    }
+
+    // The base releases only its own (always empty) note list.
+    void turnOffAllVoices(bool allowTailOff) override
+    {
+        juce::MPESynthesiser::turnOffAllVoices(allowTailOff);
+        rtInstrument.releaseAllRtNotes();
+    }
+
     static constexpr int maxPolyphony = 16;
     static constexpr int numVoices    = maxPolyphony + 4;
 
@@ -94,10 +118,10 @@ protected:
 
             if (isMono())
             {
-                // instrument still lists finishedNote here, with keyState off
-                for (int i = instrument.getNumPlayingNotes(); --i >= 0;)
+                // the instrument still lists finishedNote here, with keyState off
+                for (int i = rtInstrument.getNumRtNotes(); --i >= 0;)
                 {
-                    const auto held = instrument.getNote(i);
+                    const auto held = rtInstrument.getRtNote(i);
                     if (held.keyState == juce::MPENote::keyDown
                         || held.keyState == juce::MPENote::keyDownAndSustained)
                     {

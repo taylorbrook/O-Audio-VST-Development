@@ -1,5 +1,19 @@
 # O-Reed Changelog
 
+## [1.8.1] - 2026-12-22
+
+The sound engine is unchanged from 1.8.0.
+
+### Fixed
+
+- **Existing installations now get the current factory presets.** The plugin wrote its factory presets only into an empty folder, so every update kept the ones from the first launch. They are now rewritten once per version. In presets first installed with 1.0.2, Mouthpiece Volume goes from 0.15-0.40 to 0 in all 24, and Duduk's Breath from 0.45 to 0.50; with the old files, Bass Clarinet, Duduk and Giant Clarinet did not speak at the top of the range. Only the 24 factory files are written: edits made directly to those files are replaced, while the User folder and any other file are left alone.
+- **Playing several notes no longer allocates memory on the audio thread.** JUCE's list of held notes grew and shrank as keys were pressed and released. It now has a fixed size. Stealing a voice allocates nothing.
+
+### Tests
+
+- `O-Reed-behaviour-gate` gains `bank` (updating an older installation) and `alloc` (forced steals, mono legato, pedals, all-notes-off at 2x and 4x). 1.8.0 fails both.
+- `O-Reed-render-test` runs in a private home, so it can no longer write to the real preset folder, and now checks note-on blocks for allocations.
+
 ## [1.8.0] - 2026-12-22
 
 The upper register speaks. All 24 factory presets sound from C2 to C6 (MIDI 36-84); in 1.7.5 most fell silent above about D4. **Every preset changes.** Not yet listened to.

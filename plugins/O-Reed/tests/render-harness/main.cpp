@@ -63,6 +63,7 @@
 #include <cstdlib>
 #include <execinfo.h>
 #include <pthread.h>
+#include <unistd.h>
 
 // --alloc gate: libmalloc's malloc_logger hook (O-Bells v4.7.0 recipe). It sees
 // malloc / calloc / realloc from any caller — juce::HeapBlock included, which an
@@ -98,8 +99,43 @@ static void countAllocation (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uin
     }
 }
 
+static bool homeIsInherited = false;
+
 int main (int argc, char** argv)
 {
+    // v1.8.1: the processor constructor writes the factory presets, so run in a
+    // private home. JUCE ignores HOME on macOS; CFFIXED_USER_HOME must be set at
+    // launch, hence the re-exec. A --render child inherits its parent's.
+    const bool ownsHome = std::getenv ("OREED_TEST_HOME") == nullptr;
+    if (ownsHome || std::getenv ("OREED_TEST_EXEC") != nullptr)
+    {
+        if (ownsHome)
+        {
+            char tmpl[] = "/tmp/oreed-test-XXXXXX";
+            const char* home = mkdtemp (tmpl);
+            if (home == nullptr) return 3;
+            setenv ("CFFIXED_USER_HOME", home, 1);
+            setenv ("OREED_TEST_HOME", home, 1);
+            setenv ("OREED_TEST_EXEC", "1", 1);
+            execv (argv[0], argv);
+            return 3;
+        }
+        unsetenv ("OREED_TEST_EXEC");   // children do not clean up
+    }
+    else
+    {
+        homeIsInherited = true;
+    }
+    struct Cleanup
+    {
+        ~Cleanup() { if (! homeIsInherited) juce::File (juce::String (std::getenv ("OREED_TEST_HOME"))).deleteRecursively(); }
+    } cleanup;
+    if (! juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName().contains ("oreed-test-"))
+    {
+        std::puts ("home redirect failed; refusing to run (would write factory presets into ~/Library)");
+        return 3;
+    }
+
     juce::ScopedJuceInitialiser_GUI juceInit;
 
     bool oversize = false;
@@ -181,9 +217,8 @@ int main (int argc, char** argv)
         // Unarmed warm-up block (first-block one-shots are not the finding).
         { juce::MidiBuffer w; buf.clear(); proc.processBlock (buf, w); }
 
-        // juce::MPEInstrument's private notes Array grows the first time the
-        // held-note count passes its capacity (stock JUCE, amortised, not
-        // reachable from the plugin). Note-on blocks are reported, not gated.
+        // Note-on blocks are gated too since v1.8.1 (RtMPEInstrument). Steals:
+        // O-Reed-behaviour-gate --only alloc.
         const int lat2a = proc.getLatencySamples();
         const long aNote   = runBlocks (1,  &midi);
         const long aSteady = runBlocks (100, nullptr);
@@ -204,15 +239,15 @@ int main (int argc, char** argv)
         const long aPrep4N = runBlocks (1, &midi);
         const long aPrep4  = runBlocks (100, nullptr);
 
-        const long total = aSteady + aTo4 + aTo2 + aPrep4;
+        const long total = aNote + aSteady + aTo4 + aTo2 + aPrep4N + aPrep4;
         const bool allocOk = (total == 0);
         const bool latOk   = lat4 > lat2a && lat2b == lat2a && lat4prep == lat4;
         std::printf ("ALLOC gate (prepare %d, 2 voices)\n", bs);
-        std::printf ("  note-on block        : %ld allocs  (MPEInstrument growth - reported, not gated)\n", aNote);
+        std::printf ("  note-on block        : %ld allocs\n", aNote);
         std::printf ("  steady 2x x100       : %ld allocs\n", aSteady);
         std::printf ("  switch to 4x, x100   : %ld allocs\n", aTo4);
         std::printf ("  switch to 2x, x100   : %ld allocs\n", aTo2);
-        std::printf ("  prepared-4x note-on  : %ld allocs  (reported, not gated)\n", aPrep4N);
+        std::printf ("  prepared-4x note-on  : %ld allocs\n", aPrep4N);
         std::printf ("  prepared at 4x, x100 : %ld allocs\n", aPrep4);
         std::printf ("  latency 2x / 4x / 2x / prepared-4x: %d / %d / %d / %d  (%s)\n",
                      lat2a, lat4, lat2b, lat4prep, latOk ? "follows param" : "WRONG");

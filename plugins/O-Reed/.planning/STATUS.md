@@ -5,7 +5,7 @@ phase: verify
 status: complete
 gsd_phase: verified
 last_updated: 2026-12-22
-version: 1.8.0
+version: 1.8.1
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -81,6 +81,10 @@ VST3 Note Expression microtonal support adopted via the shared `modules/tuning/n
 ## v1.8.0 -- review findings O-Reed-1 to O-Reed-7 (2026-12-22)
 
 All factory presets speak from MIDI 36 to 84. Loop voicing constants are in `Source/DSP/BoreWaveguide.h` ("Loop voicing") and `ReedModel.h`; voice allocation is in `Source/ReedSynthesiser.h`. `O-Reed-behaviour-gate` covers it (`tests/render-harness/behaviour_gate.cpp`, also `--table`, `--wav`, `--onset`, `--alias`, `--cpu`). Supersedes the Phase 24 note above: the Note Expression offset is latched per key at note-on. Open: listening pass, slow onsets of low notes, O-Reed-8 (tuning flat towards the top).
+
+## v1.8.1 -- factory presets refreshed on update, no allocation on note-on (2026-12-22)
+
+`initializeFactoryPresets()` leaves the once-per-version decision to the preset manager, so bump the version when a factory preset changes. Held notes live in `Source/RtMPEInstrument.h` (legacy mode only; its base note list is always empty, use `getNumRtNotes()` / `getRtNote()`). Sound identical to 1.8.0 (`O-Reed-behaviour-gate --hash`).
 
 ## Files Created
 - plugins/O-Reed/.planning/research/ARCHITECTURE.md

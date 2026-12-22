@@ -19,19 +19,25 @@
 */
 /*
 /*
-    O-Reed behaviour gate (v1.8.0), O-Reed-1 to O-Reed-7. Links the real processor.
+    O-Reed behaviour gate (v1.8.0, "bank" and "alloc" added in 1.8.1), O-Reed-1 to
+    O-Reed-7. Links the real processor.
 
     CLI (exit 0 = PASS, 1 = FAIL):
       O-Reed-behaviour-gate              all checks
-      O-Reed-behaviour-gate --only a,b   subset: speak os embouchure ne mono voices knobs cone release fuzz
+      O-Reed-behaviour-gate --only a,b   subset: bank speak os embouchure ne mono voices alloc knobs cone release fuzz
       --table presets=.. notes=.. [id=value ..]   level / pitch / harmonics table
       --wav <dir>                        every factory preset, C2 to C6, 24-bit WAV
       --onset | --alias | --cpu          measurements, no verdict
+      --hash                             hashes of the exact output samples, to compare two builds
+      --home <Presets dir>               first copy this preset folder into the private home; combine
+                                         with --only speak to test the files of a real installation
 
     Factory presets are written by the processor constructor, so the harness
     re-executes itself with a private home and refuses to run without it.
     Negative control: build against the 1.7.5 source with
-    -DOREED_GATE_SOURCE=<1.7.5 Source dir>; every group must fail.
+    -DOREED_GATE_SOURCE=<1.7.5 Source dir>; every group but release and fuzz
+    must fail (those two guard against regressions, 1.7.5 passes them). On 1.8.0
+    only bank and alloc fail.
 */
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -42,7 +48,33 @@
 #include <ctime>
 #include <functional>
 #include <map>
+#include <execinfo.h>
+#include <pthread.h>
 #include <unistd.h>
+
+// libmalloc's hook: sees malloc / calloc / realloc from any caller, juce::HeapBlock
+// included (operator new counting would not). Counts the armed thread only.
+extern "C"
+{
+    typedef void (malloc_logger_t) (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+    extern malloc_logger_t* malloc_logger;
+}
+static volatile bool gArmed = false;
+static volatile long gAllocs = 0;
+static volatile bool gTraced = false;
+static pthread_t     gThread;
+
+static void countAllocation (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
+{
+    if (! gArmed || (type & 2) == 0 || ! pthread_equal (pthread_self(), gThread)) return;
+    gAllocs = gAllocs + 1;
+    if (gTraced) return;
+    gTraced = true;   // first one: say where it came from
+    gArmed = false;
+    void* frames[14];
+    backtrace_symbols_fd (frames, backtrace (frames, 14), 1);
+    gArmed = true;
+}
 
 namespace
 {
@@ -60,6 +92,7 @@ struct Rig
 {
     OReedAudioProcessor p;
     double sr;
+    bool armed = false;   // count heap allocations inside processBlock
 
     explicit Rig (const juce::String& preset = {}, const Params& ov = {}, double rate = kSR) : sr (rate)
     {
@@ -104,7 +137,9 @@ struct Rig
                 if (pos >= 0 && pos < kBS) m.addEvent (e.msg, (int) pos);
             }
             b.clear();
+            gArmed = armed;
             p.processBlock (b, m);
+            gArmed = false;
             out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + kBS);
         }
         return out;
@@ -198,6 +233,52 @@ void check (bool ok, const juce::String& what)
 juce::String num (double v) { return juce::String (v, 1); }
 
 constexpr double kSpeaks = -30.0;   // dB RMS; silent notes sit below -40
+
+// An installation that already holds an older bank gets the current one, once per
+// version, and nothing but the factory files is written.
+void bank()
+{
+    const auto root    = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/O-Reed/Presets");
+    const auto factory = root.getChildFile ("Factory"), user = root.getChildFile ("User");
+    const auto stamp   = factory.getChildFile (".factory-version");
+    const auto saved   = root.getSiblingFile ("saved");
+    root.copyDirectoryTo (saved);
+
+    root.deleteRecursively();
+    { OReedAudioProcessor fresh; }
+    std::map<juce::String, juce::String> current;
+    for (const auto& f : factory.findChildFiles (juce::File::findFiles, false, "*.json"))
+        current[f.getFileName()] = f.loadFileAsString();
+    check (current.size() == 24, "a new installation gets 24 presets, got " + juce::String ((int) current.size()));
+
+    for (const bool stamped : { false, true })   // 1.7.x and older left no stamp
+    {
+        const juce::String old ("{\"parameters\": {\"breathPressure\": 0.1}, \"version\": \"1.0.0\", \"plugin\": \"O-Reed\", \"factory\": true}");
+        for (const auto& [name, text] : current) factory.getChildFile (name).replaceWithText (old);
+        if (stamped) stamp.replaceWithText ("1.0.0"); else stamp.deleteFile();
+        user.createDirectory();
+        user.getChildFile ("Duduk.json").replaceWithText ("user file");         // same name as a factory preset
+        factory.getChildFile ("Not ours.json").replaceWithText ("stranger");
+
+        { OReedAudioProcessor p; }
+        int stale = 0;
+        for (const auto& [name, text] : current) if (factory.getChildFile (name).loadFileAsString() != text) ++stale;
+        const juce::String where (stamped ? "old stamp: " : "no stamp: ");
+        check (stale == 0, where + juce::String (stale) + " of 24 factory files are still the old bank");
+        check (stamp.loadFileAsString().trim() == JucePlugin_VersionString, where + "stamp reads '" + stamp.loadFileAsString().trim() + "'");
+        check (user.getChildFile ("Duduk.json").loadFileAsString() == "user file"
+               && user.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 1, where + "the User folder was touched");
+        check (factory.getChildFile ("Not ours.json").loadFileAsString() == "stranger", where + "a file that is not a factory preset was touched");
+    }
+
+    // Same version again: no rewrite
+    factory.getChildFile ("Duduk.json").replaceWithText ("marker");
+    { OReedAudioProcessor p; }
+    check (factory.getChildFile ("Duduk.json").loadFileAsString() == "marker", "the bank is rewritten on every launch");
+
+    root.deleteRecursively();
+    saved.moveFileTo (root);
+}
 
 void speak()
 {
@@ -330,6 +411,92 @@ void voices()
     bool finite = true; for (float v : x) finite = finite && std::isfinite (v);
     check (finite, "24-note burst is not finite");
     check (rmsDb (cut (x, 3.5, 4.0)) < -80.0, "a note hangs after the burst: " + num (rmsDb (cut (x, 3.5, 4.0))) + " dB");
+}
+
+// No heap allocation inside processBlock, whatever the notes do. Each run counts
+// from its first note-on and must really have stolen (or handed over) voices.
+void alloc()
+{
+    gThread = pthread_self();
+    malloc_logger = countAllocation;
+    gAllocs = 0; gTraced = true;
+    gArmed = true; void* volatile probe = std::malloc (64); gArmed = false; std::free (probe);
+    check (gAllocs == 1, "the allocation hook is not live");
+
+    const auto cc = [] (int num7, int v) { return juce::MidiMessage::controllerEvent (1, num7, v); };
+    for (float os : { 0.0f, 1.0f })
+        for (int limit : { 0, 1, 2, 4, 16 })   // 0 = Monophonic
+        {
+            Rig rig ({}, { { "polyMode", limit > 0 ? 1.0f : 0.0f }, { "maxVoices", (float) juce::jmax (1, limit) },
+                           { "oversampling", os }, { "reedMass", 0.0f } });
+            std::vector<Ev> e;
+            // 40 keys, 3 ms apart, all held: every note past the limit steals, and at
+            // this rate steals overlap and use up the spare voices as well
+            for (int i = 0; i < 40; ++i) e.push_back ({ 0.02 + 0.003 * i, on (36 + i) });
+            for (int i = 0; i < 40; ++i) e.push_back ({ 0.30 + 0.003 * i, off (36 + i) });
+            // Steals of released and of sustained notes, a repeated key, slides, all-notes-off
+            e.push_back ({ 0.5, cc (64, 127) });
+            for (int i = 0; i < 24; ++i) { e.push_back ({ 0.51 + 0.01 * i, on (40 + i) }); e.push_back ({ 0.515 + 0.01 * i, off (40 + i) }); }
+            e.push_back ({ 0.8, cc (64, 0) });
+            for (int i = 0; i < 6; ++i) e.push_back ({ 0.82 + 0.02 * i, on (50) });
+            e.push_back ({ 0.95, cc (74, 100) }); e.push_back ({ 0.96, juce::MidiMessage::pitchWheel (1, 12000) });
+            e.push_back ({ 1.0, juce::MidiMessage::allNotesOff (1) });
+            e.push_back ({ 1.01, juce::MidiMessage::pitchWheel (1, 8192) });
+            // Then a slow chord that stays: how many of its five notes are left shows the steal
+            const std::vector<int> chord { 45, 50, 54, 59, 64 };
+            for (size_t i = 0; i < chord.size(); ++i) e.push_back ({ 1.6 + 0.1 * (double) i, on (chord[i]) });
+
+            const auto where = (limit > 0 ? "Max Voices " + juce::String (limit) : juce::String ("Monophonic")) + (os > 0 ? ", 4x: " : ", 2x: ");
+            gAllocs = 0; gTraced = false;
+            rig.armed = true;
+            const auto x = cut (rig.render (3.2, e), 2.6, 3.2);
+            check (gAllocs == 0, where + juce::String ((int) gAllocs) + " allocations on the audio thread");
+            int sounding = 0;
+            for (int n : chord) if (db (peakNear (x, hz (n), 25).amp) > -30.0) ++sounding;
+            check (sounding == juce::jlimit (1, 5, limit), where + juce::String (sounding) + " of 5 notes sound, so the run did not steal as intended");
+        }
+    malloc_logger = nullptr;
+}
+
+// FNV-1a over the float bits of a wide set of performances
+void hashes()
+{
+    const auto fnv = [] (const std::vector<float>& x)
+    {
+        juce::uint64 h = 1469598103934665603ULL;
+        for (float f : x) { juce::uint32 u; std::memcpy (&u, &f, 4); for (int i = 0; i < 4; ++i) { h ^= (u >> (8 * i)) & 255; h *= 1099511628211ULL; } }
+        return juce::String::toHexString ((juce::int64) h);
+    };
+    const auto line = [&] (const juce::String& what, const std::vector<float>& x) { std::printf ("%s  %6.1f dB  %s\n", fnv (x).toRawUTF8(), rmsDb (x), what.toRawUTF8()); std::fflush (stdout); };
+
+    std::vector<Ev> phrase;
+    double t = 0.02;
+    for (int n = 36; n <= 84; n += 6) { phrase.push_back ({ t, on (n, 40 + n) }); phrase.push_back ({ t + 0.3, off (n) }); t += 0.25; }
+    for (const auto& name : factoryPresets())
+        for (float poly : { 0.0f, 1.0f })
+        { Rig rig (name, { { "polyMode", poly } }); line (name + (poly > 0 ? " poly" : " mono"), rig.render (3.0, phrase)); }
+
+    juce::Random rng (77);
+    for (int run = 0; run < 40; ++run)   // random playing: steals, pedals, wheel, slide, pressure, all-notes-off
+    {
+        Rig rig ({}, { { "polyMode", (float) (run % 4 != 0) }, { "maxVoices", (float) (1 + run % 16) }, { "oversampling", (float) (run % 5 == 0) } },
+                 run % 3 == 0 ? 44100.0 : kSR);
+        std::vector<Ev> e;
+        for (int i = 0; i < 160; ++i)
+        {
+            const double at = 0.01 + 2.6 * rng.nextDouble();
+            const int ch = 1 + rng.nextInt (3), k = rng.nextInt (100), n = 36 + rng.nextInt (49), v = rng.nextInt (128);
+            e.push_back ({ at, k < 45 ? juce::MidiMessage::noteOn (ch, n, (juce::uint8) juce::jmax (1, v))
+                             : k < 80 ? juce::MidiMessage::noteOff (ch, n)
+                             : k < 84 ? juce::MidiMessage::controllerEvent (ch, 64, v)
+                             : k < 87 ? juce::MidiMessage::controllerEvent (ch, 66, v)
+                             : k < 91 ? juce::MidiMessage::controllerEvent (ch, 74, v)
+                             : k < 94 ? juce::MidiMessage::pitchWheel (ch, v * 128)
+                             : k < 98 ? juce::MidiMessage::channelPressureChange (ch, v)
+                                      : juce::MidiMessage::allNotesOff (ch) });
+        }
+        line ("random playing " + juce::String (run), rig.render (3.0, e));
+    }
 }
 
 void knobs()
@@ -547,7 +714,14 @@ int main (int argc, char** argv)
     }
     struct Cleanup { juce::File f; ~Cleanup() { juce::Logger::setCurrentLogger (nullptr); f.deleteRecursively(); } } cleanup { home };
 
-    juce::String mode, only; juce::File wavDir;
+    juce::String mode, only; juce::File wavDir, seed;
+    for (int i = 1; i + 1 < argc; ++i)   // before anything constructs a processor
+        if (juce::String (argv[i]) == "--home")
+        {
+            seed = juce::File (juce::String (argv[i + 1]));
+            if (! seed.isDirectory() || ! seed.copyDirectoryTo (home.getChildFile ("Library/O-Reed/Presets")))
+            { std::puts ("--home: cannot copy the preset folder"); return 3; }
+        }
     juce::StringArray names; std::vector<int> notes; Params ov; double sr = kSR; int vel = 100;
     for (int i = 1; i < argc; ++i)
     {
@@ -555,6 +729,7 @@ int main (int argc, char** argv)
         const auto k = a.upToFirstOccurrenceOf ("=", false, false), v = a.fromFirstOccurrenceOf ("=", false, false);
         if (a == "--only" && i + 1 < argc) only = argv[++i];
         else if (a == "--wav" && i + 1 < argc) { mode = a; wavDir = juce::File (juce::String (argv[++i])); }
+        else if (a == "--home" && i + 1 < argc) ++i;
         else if (a.startsWith ("--")) mode = a;
         else if (k == "notes") for (auto& s : juce::StringArray::fromTokens (v, ",", "")) notes.push_back (s.getIntValue());
         else if (k == "presets") names = v == "all" ? factoryPresets() : juce::StringArray::fromTokens (v, ",", "");
@@ -569,11 +744,12 @@ int main (int argc, char** argv)
     if (mode == "--onset") { onset (notes); return 0; }
     if (mode == "--alias") { alias (notes); return 0; }
     if (mode == "--cpu")   { cpu(); return 0; }
+    if (mode == "--hash")  { hashes(); return 0; }
     if (mode.isNotEmpty()) { std::printf ("unknown option %s\n", mode.toRawUTF8()); return 2; }
 
     const std::pair<const char*, void (*)()> groups[] = {
-        { "speak", speak }, { "os", oversamplingSwitch }, { "embouchure", embouchure }, { "ne", noteExpression },
-        { "mono", mono }, { "voices", voices }, { "knobs", knobs }, { "cone", cone }, { "release", release }, { "fuzz", fuzz } };
+        { "bank", bank }, { "speak", speak }, { "os", oversamplingSwitch }, { "embouchure", embouchure }, { "ne", noteExpression },
+        { "mono", mono }, { "voices", voices }, { "alloc", alloc }, { "knobs", knobs }, { "cone", cone }, { "release", release }, { "fuzz", fuzz } };
     const auto wanted = juce::StringArray::fromTokens (only, ",", "");
     int ran = 0;
     for (const auto& [name, fn] : groups)
