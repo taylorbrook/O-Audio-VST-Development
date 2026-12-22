@@ -43,8 +43,9 @@ public:
     void reset();
 
     /**
-     * Sum stereo buffer to mono.
-     * @param stereoInput Stereo input buffer (2 channels)
+     * Sum stereo buffer to mono. A 1-channel input is copied at full level, so a
+     * mono track gets the same result as the same signal on both channels.
+     * @param stereoInput Input buffer (1 or 2 channels)
      * @param monoOutput Pre-allocated mono buffer (1 channel, same sample count)
      */
     void sumToMono(const juce::AudioBuffer<float>& stereoInput,

@@ -42,12 +42,9 @@
 #pragma once
 #include <juce_dsp/juce_dsp.h>
 #include <juce_audio_basics/juce_audio_basics.h>
-#include <atomic>
 
 class HarmonicGenerator {
 public:
-    enum class Mode { LowLatency, HighFidelity };
-
     // Harmonic recipe, relative to the 2nd harmonic.
     static constexpr float kH2Weight = 1.0f;
     static constexpr float kH3Weight = 0.7f;
@@ -71,9 +68,6 @@ public:
     void prepare(const juce::dsp::ProcessSpec& spec);
     void reset();
 
-    void setMode(Mode newMode) { activeMode.store(newMode, std::memory_order_release); }
-    Mode getMode() const { return activeMode.load(std::memory_order_acquire); }
-
     /** Crossover frequency in Hz; sets the harmonic band. Alloc-free. */
     void setCrossoverFrequency(float freqHz);
 
@@ -83,7 +77,6 @@ public:
     int getLatencyInSamples() const { return 0; }
 
 private:
-    std::atomic<Mode> activeMode { Mode::LowLatency };
     double sampleRate = 44100.0;
 
     float envelope = 0.0f;

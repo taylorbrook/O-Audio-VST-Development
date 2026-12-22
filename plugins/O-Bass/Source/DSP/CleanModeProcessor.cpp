@@ -38,14 +38,6 @@ void CleanModeProcessor::reset()
     harmonicGenerator.reset();
 }
 
-void CleanModeProcessor::setMode(Mode mode)
-{
-    currentMode = mode;
-    harmonicGenerator.setMode(mode == Mode::HighFidelity
-        ? HarmonicGenerator::Mode::HighFidelity
-        : HarmonicGenerator::Mode::LowLatency);
-}
-
 void CleanModeProcessor::process(juce::AudioBuffer<float>& monoBuffer)
 {
     harmonicGenerator.process(monoBuffer);

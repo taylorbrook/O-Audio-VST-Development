@@ -47,6 +47,7 @@ public:
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -68,9 +69,6 @@ public:
 
     juce::AudioProcessorValueTreeState parameters;
     OuariconPresetManager presetManager;
-
-    // Public method for mode changes (called from UI/automation)
-    void setLatencyMode(CrossoverFilter::Mode mode);
 
     // Limit indicator for UI - returns 0.0 (no limiting) to 1.0 (heavy limiting)
     float getLimitIndicator() const { return limitIndicator.load(); }
@@ -123,18 +121,9 @@ private:
     MonoSummer monoSummer;
     CleanModeProcessor cleanModeProcessor;
 
-    // Intermediate buffers (pre-allocated in prepareToPlay)
+    // Intermediate buffers, one prepared block long (never resized in processBlock)
     juce::AudioBuffer<float> lowBandBuffer;   // Stereo low frequencies
-    juce::AudioBuffer<float> highBandBuffer;  // Stereo high frequencies
     juce::AudioBuffer<float> monoBuffer;      // Mono bass for processing
-
-    // State tracking
-    CrossoverFilter::Mode lastReportedMode = CrossoverFilter::Mode::LowLatency;
-
-    // WR-02: cache the last latency_mode applied in processBlock so the RT-safe
-    // atomic mode flip only fires on change (not every block). Kept in sync with
-    // the parameter in prepareToPlay so the first block after prepare is a no-op.
-    CrossoverFilter::Mode lastLatencyMode = CrossoverFilter::Mode::LowLatency;
 
     // Smoothed enhance for click-free bypass transitions
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedEnhance;
@@ -151,6 +140,8 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> outputLevelSmooth;
 
     // Helper methods
+    // Add the harmonics to one piece; numSamples must fit the band buffers.
+    void processBands(juce::AudioBuffer<float>& buffer, int start, int numSamples);
     void updateLatencyReport();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OBassAudioProcessor)

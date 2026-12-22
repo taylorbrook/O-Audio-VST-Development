@@ -32,14 +32,21 @@ void MonoSummer::reset()
 void MonoSummer::sumToMono(const juce::AudioBuffer<float>& stereoInput,
                            juce::AudioBuffer<float>& monoOutput)
 {
-    jassert(stereoInput.getNumChannels() >= 2);
+    jassert(stereoInput.getNumChannels() >= 1);
     jassert(monoOutput.getNumChannels() >= 1);
     jassert(stereoInput.getNumSamples() == monoOutput.getNumSamples());
 
     const int numSamples = stereoInput.getNumSamples();
     const float* left = stereoInput.getReadPointer(0);
-    const float* right = stereoInput.getReadPointer(1);
     float* mono = monoOutput.getWritePointer(0);
+
+    if (stereoInput.getNumChannels() < 2)
+    {
+        juce::FloatVectorOperations::copy(mono, left, numSamples);
+        return;
+    }
+
+    const float* right = stereoInput.getReadPointer(1);
 
     // Simple (L+R)/2 sum
     for (int i = 0; i < numSamples; ++i)

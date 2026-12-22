@@ -7,7 +7,7 @@ juce_add_plugin(O-Bass
     PLUGIN_CODE OBas
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Bass${OUARICON_DEV_SUFFIX}"
-    VERSION 1.9.0
+    VERSION 1.10.0
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -117,4 +117,14 @@ if(OUARICON_BUILD_TESTS)
     # harmonic levels. Run build/.../O-Bass-enhance-gate; exit code 1 on failure.
     ouaricon_add_processor_console(O-Bass ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/enhance-gate/main.cpp enhance-gate)
+
+    # Block gate: oversized and varying blocks, audio-thread heap calls, bus
+    # layouts, mono. Run build/.../O-Bass-block-gate; exit code 1 on failure.
+    ouaricon_add_processor_console(O-Bass ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/block-gate/main.cpp block-gate)
+
+    # Signal gate (v1.10.0): null, mono level, High Fidelity timing, latency.
+    # Run build/.../O-Bass-signal-gate; exit code 1 on failure.
+    ouaricon_add_processor_console(O-Bass ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/signal-gate/main.cpp signal-gate)
 endif()

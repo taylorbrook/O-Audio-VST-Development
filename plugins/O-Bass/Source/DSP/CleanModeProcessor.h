@@ -38,16 +38,12 @@
 
 class CleanModeProcessor {
 public:
-    enum class Mode { LowLatency, HighFidelity };
-
     CleanModeProcessor() = default;
     ~CleanModeProcessor() = default;
 
     void prepare(const juce::dsp::ProcessSpec& spec);
     void reset();
 
-    void setMode(Mode mode);
-    Mode getMode() const { return currentMode; }
     void setCrossoverFrequency(float freqHz) { harmonicGenerator.setCrossoverFrequency(freqHz); }
 
     /** Enhance 0..1 -> linear gain applied to the harmonics.
@@ -66,7 +62,6 @@ public:
 
 private:
     HarmonicGenerator harmonicGenerator;
-    Mode currentMode = Mode::LowLatency;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CleanModeProcessor)
 };

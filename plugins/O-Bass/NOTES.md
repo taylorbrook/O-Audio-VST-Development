@@ -2,11 +2,12 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.9.0
+- **Version:** 1.10.0
 - **Type:** Audio Effect (Bass Enhancer)
 
 ## Lifecycle Timeline
 
+- **2026-12-22 (v1.10.0):** DSP review O-Bass-1 to O-Bass-5. Output is input + harmonics (exact null in bypass and at Enhance 0 %); FIR path removed, so both `latency_mode` choices sound the same; mono harmonics +6 dB; oversized-block and mono crashes fixed; only 1->1 and 2->2 layouts. `tests/signal-gate` and `tests/block-gate` added. Open: listening check, re-voice factory presets.
 - **2026-12-12 (v1.9.0):** Enhance rebuilt. Envelope-normalised Chebyshev generator (T2/T3/T4, level-independent), harmonics band-passed crossover to 5x crossover and added on top; low band left stereo and unsaturated; Enhance 0 % is a true null. Root cause of the weak effect: the old wet path carried an inverted fundamental that cancelled the note. `tests/enhance-gate` added. Open: re-voice factory presets; High Fidelity low-band delay.
 - **2026-11-02 (v1.8.4):** Moved to the preset-manager module 1.1.0 (`ouaricon_add_module`); local header and JS removed. `tests/preset-gate/gate.py` compares preset and state outcomes with the 1.8.3 header. Factory bank now has a version sentinel. An old `Aggressive Colored.json` can remain in existing banks; it is not in the factory table.
 - **2026-09-26 (v1.8.0):** UI pass, design review 260924-nho Phase C (R4/R5). `:root` palette
@@ -27,13 +28,13 @@
 ## Description
 
 Bass enhancement plugin with crossover filtering and Chebyshev harmonic generation. Features:
-- Crossover filter separating low and high frequency bands
+- Crossover filter that picks the low band for the harmonics
 - Level-independent harmonic generation from the mono sum of the low band (2nd, 3rd, 4th harmonics), added on top of the untouched signal
 - WebView-based UI with preset management
 
 ## DSP Components
 
-- **CrossoverFilter** - Separates audio into low/high bands with selectable latency modes
+- **CrossoverFilter** - Linkwitz-Riley lowpass that feeds the generator; the dry signal does not pass through it
 - **MonoSummer** - Mono sum of the low band, the generator input
 - **CleanModeProcessor** - Wraps the generator; maps Enhance to harmonic gain
 - **HarmonicGenerator** - Envelope-normalised Chebyshev shaper (T2, T3, T4) with a crossover-tracking band-pass
@@ -45,14 +46,10 @@ Bass enhancement plugin with crossover filtering and Chebyshev harmonic generati
 - Enhance amount
 - Crossover frequency
 - Output gain
-- Latency mode (Low Latency / High Fidelity)
+- Latency mode (Low Latency / High Fidelity) - no audible effect since v1.10.0; kept for sessions and automation
 
 ## Known Issues / Limitations
 
-- **WR-02 (High Fidelity mode, by design):** switching `latency_mode` now takes effect live,
-  but in High Fidelity (FIR) mode a *crossover-frequency* change only reloads the FIR taps at
-  the next `prepareToPlay()` (deferred-update design — reloading the convolution IR is not
-  RT-safe). The IIR ↔ FIR toggle itself is immediate.
 - **Deferred code-review Info findings (v1.3.2 review, opt-in):** IN-01 (dead
   `calculateHighBandEnergy` path over partly-stale tail samples), IN-02 (factory presets
   rewritten on every construction — NOT the v1.0.3 `.factory-version` sentinel; only the

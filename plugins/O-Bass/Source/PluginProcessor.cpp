@@ -49,8 +49,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout OBassAudioProcessor::createP
         "Hz"
     ));
 
-    // latency_mode - Processing quality/latency tradeoff
-    // 0 = Low Latency (minimum-phase IIR), 1 = High Fidelity (linear-phase FIR)
+    // latency_mode - kept so sessions and automation still load. Both choices
+    // sound the same since v1.10.0, when the delayed FIR path was removed.
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID { "latency_mode", 1 },
         "Mode",
@@ -138,10 +138,8 @@ void OBassAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 
     // Pre-allocate intermediate buffers and clear them
     lowBandBuffer.setSize(2, samplesPerBlock);
-    highBandBuffer.setSize(2, samplesPerBlock);
     monoBuffer.setSize(1, samplesPerBlock);
     lowBandBuffer.clear();
-    highBandBuffer.clear();
     monoBuffer.clear();
 
     // Prepare DSP components
@@ -152,27 +150,15 @@ void OBassAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     auto* crossoverParam = parameters.getRawParameterValue("crossover_freq");
     crossover.setCutoffFrequency(crossoverParam->load());
 
-    // Set initial mode from parameter
-    auto* modeParam = parameters.getRawParameterValue("latency_mode");
-    auto mode = modeParam->load() < 0.5f ? CrossoverFilter::Mode::LowLatency
-                                          : CrossoverFilter::Mode::HighFidelity;
-    crossover.setMode(mode);
-
     // Prepare Clean Mode processor
     cleanModeProcessor.prepare(spec);
-
-    // Set initial Clean Mode from latency_mode parameter
-    auto cleanMode = modeParam->load() < 0.5f ? CleanModeProcessor::Mode::LowLatency
-                                               : CleanModeProcessor::Mode::HighFidelity;
-    cleanModeProcessor.setMode(cleanMode);
-
-    // WR-02: seed the runtime mode cache so processBlock's on-change check starts in sync
-    lastLatencyMode = mode;
 
     // Initialize smoothed enhance (20ms ramp time for click-free transitions)
     smoothedEnhance.reset(sampleRate, 0.020);
     auto* enhanceParam = parameters.getRawParameterValue("enhance");
-    smoothedEnhance.setCurrentAndTargetValue(enhanceParam->load() / 100.0f);
+    // Bypassed: start at 0, or the first 20 ms would fade out harmonics
+    const bool startBypassed = parameters.getRawParameterValue("bypass")->load() > 0.5f;
+    smoothedEnhance.setCurrentAndTargetValue(startBypassed ? 0.0f : enhanceParam->load() / 100.0f);
 
     // Initialize smoothed output gain (20ms ramp time, multiplicative for dB scale)
     outputGainSmooth.reset(sampleRate, 0.020);
@@ -190,7 +176,6 @@ void OBassAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     outputLevelSmooth.setCurrentAndTargetValue(-60.0f);
     outputLevelDB.store(-60.0f);
 
-    // Report combined latency to host
     updateLatencyReport();
 }
 
@@ -205,6 +190,53 @@ void OBassAudioProcessor::releaseResources()
     outputGainSmooth.reset(0);
     limitIndicatorSmooth.reset(0);
     outputLevelSmooth.reset(0);
+}
+
+bool OBassAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+{
+    const auto& out = layouts.getMainOutputChannelSet();
+    return layouts.getMainInputChannelSet() == out
+        && (out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo());
+}
+
+void OBassAudioProcessor::processBands(juce::AudioBuffer<float>& buffer, int start, int numSamples)
+{
+    const int numChannels = juce::jmin(buffer.getNumChannels(), 2);
+
+    // Views of exactly this piece; none of them allocates
+    juce::AudioBuffer<float> ioView(buffer.getArrayOfWritePointers(), numChannels, start, numSamples);
+    juce::AudioBuffer<float> lowBandView(lowBandBuffer.getArrayOfWritePointers(), numChannels, numSamples);
+    juce::AudioBuffer<float> monoView(monoBuffer.getArrayOfWritePointers(), 1, numSamples);
+
+    // The low band only feeds the harmonic generator. The dry signal stays as it
+    // came in, so with no harmonics the output is the input.
+    crossover.process(ioView, lowBandView);
+
+    monoSummer.sumToMono(lowBandView, monoView);
+
+    // Mono low band in, harmonics only out
+    cleanModeProcessor.process(monoView);
+
+    // Enhance -> harmonic gain, ramped across the piece (click-free, and an
+    // exact 0 at Enhance 0 % or in bypass)
+    const float gainStart = CleanModeProcessor::enhanceToGain(smoothedEnhance.getCurrentValue());
+    const float gainEnd   = CleanModeProcessor::enhanceToGain(smoothedEnhance.skip(numSamples));
+    const float gainStep  = (gainEnd - gainStart) / static_cast<float>(numSamples);
+
+    // Output = input + harmonics (the same mono harmonics on every channel)
+    const float* harmonics = monoView.getReadPointer(0);
+
+    for (int ch = 0; ch < numChannels; ++ch)
+    {
+        auto* out = ioView.getWritePointer(ch);
+        float g = gainStart;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            out[i] += harmonics[i] * g;
+            g += gainStep;
+        }
+    }
 }
 
 void OBassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
@@ -229,28 +261,6 @@ void OBassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     // Smooth the enhance value to avoid clicks on bypass toggle
     smoothedEnhance.setTargetValue(targetEnhance);
 
-    // WR-02: apply latency_mode changes at runtime. Both setMode() calls are RT-safe
-    // atomic flips (the FIR bank is pre-loaded in prepare(); only the deferred FIR
-    // *index* reload on a frequency change still waits for the next prepareToPlay()).
-    // Fire only on change so we don't churn the atomics every block.
-    auto* modeParam = parameters.getRawParameterValue("latency_mode");
-    auto currentMode = modeParam->load() < 0.5f ? CrossoverFilter::Mode::LowLatency
-                                                 : CrossoverFilter::Mode::HighFidelity;
-    if (currentMode != lastLatencyMode)
-    {
-        crossover.setMode(currentMode);
-        cleanModeProcessor.setMode(currentMode == CrossoverFilter::Mode::LowLatency
-                                       ? CleanModeProcessor::Mode::LowLatency
-                                       : CleanModeProcessor::Mode::HighFidelity);
-        lastLatencyMode = currentMode;
-    }
-
-    // Buffers are pre-allocated in prepareToPlay() - assert in debug builds only
-    // Removed runtime resize checks for performance (allocation in processBlock is RT-unsafe)
-    jassert(lowBandBuffer.getNumSamples() >= numSamples);
-    jassert(highBandBuffer.getNumSamples() >= numSamples);
-    jassert(monoBuffer.getNumSamples() >= numSamples);
-
     // Update crossover frequency from parameter
     auto* crossoverParam = parameters.getRawParameterValue("crossover_freq");
     float crossoverHz = crossoverParam->load();
@@ -258,45 +268,11 @@ void OBassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
 
     cleanModeProcessor.setCrossoverFrequency(crossoverHz);
 
-    // Split into low and high bands
-    crossover.process(buffer, lowBandBuffer, highBandBuffer);
-
-    // Create views that match the actual sample count (not allocated size)
-    juce::AudioBuffer<float> lowBandView(lowBandBuffer.getArrayOfWritePointers(), 2, numSamples);
-    juce::AudioBuffer<float> monoView(monoBuffer.getArrayOfWritePointers(), 1, numSamples);
-
-    // Mono copy of the low band feeds the harmonic generator. The low band
-    // itself is left untouched (and stereo) since v1.9.0.
-    monoSummer.sumToMono(lowBandView, monoView);
-
-    // Mono low band in, harmonics only out
-    cleanModeProcessor.process(monoView);
-
-    // Enhance -> harmonic gain, ramped across the block (click-free, and an
-    // exact 0 at Enhance 0 % or in bypass)
-    const float gainStart = CleanModeProcessor::enhanceToGain(smoothedEnhance.getCurrentValue());
-    const float gainEnd   = CleanModeProcessor::enhanceToGain(smoothedEnhance.skip(numSamples));
-    const float gainStep  = (gainEnd - gainStart) / static_cast<float>(numSamples > 0 ? numSamples : 1);
-
-    // Output = low + high + harmonics (the same mono harmonics on every channel)
-    {
-        const float* harmonics = monoView.getReadPointer(0);
-
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        {
-            auto* out = buffer.getWritePointer(ch);
-            const int srcCh = juce::jmin(ch, 1);
-            const auto* low = lowBandBuffer.getReadPointer(srcCh);
-            const auto* high = highBandBuffer.getReadPointer(srcCh);
-            float g = gainStart;
-
-            for (int i = 0; i < numSamples; ++i)
-            {
-                out[i] = low[i] + high[i] + harmonics[i] * g;
-                g += gainStep;
-            }
-        }
-    }
+    // The band buffers hold one prepared block. A host may send more than that,
+    // so work in pieces that fit.
+    const int maxChunk = monoBuffer.getNumSamples();
+    for (int start = 0; maxChunk > 0 && start < numSamples; start += maxChunk)
+        processBands(buffer, start, juce::jmin(maxChunk, numSamples - start));
 
     // Apply output gain with soft clipping
     auto* outputParam = parameters.getRawParameterValue("output");
@@ -420,18 +396,8 @@ void OBassAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 
 void OBassAudioProcessor::updateLatencyReport()
 {
-    // DISABLED: Latency reporting causes Logic Pro crash ("Sample Rate XXXXX" error)
-    // Root cause unknown - possibly related to how Logic interprets latency values.
-    // Workaround: Always report 0 latency.
-    // Impact: No DAW latency compensation, acceptable for bass enhancement.
+    // Nothing in the signal path delays the audio
     setLatencySamples(0);
-    lastReportedMode = crossover.getMode();
-}
-
-void OBassAudioProcessor::setLatencyMode(CrossoverFilter::Mode mode)
-{
-    crossover.setMode(mode);
-    updateLatencyReport();
 }
 
 // Factory function - creates plugin instance

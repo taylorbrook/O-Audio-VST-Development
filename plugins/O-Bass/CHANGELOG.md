@@ -1,5 +1,37 @@
 # O-Bass Changelog
 
+## [1.10.0] - 2026-12-22
+
+**The dry signal now passes through untouched, High Fidelity harmonics arrive with the note, and mono tracks get the full effect.** Sound change: existing sessions and factory presets keep their settings but sound different. No parameter, range, preset-file or state-format change.
+
+### Changed
+
+- **Output = input + harmonics.** The dry signal no longer passes through the crossover, so bypass and Enhance 0 % return the input exactly (with Output at 0 dB and no soft clipping). Before, both shifted the phase around the crossover, and a blend with a dry copy cancelled there. The harmonics themselves and their polarity are unchanged; how they add to a note's own partials is not. Factory presets on a synthetic bass line: RMS -0.3 to +1.1 dB, peaks 0.8 to 2.6 dB lower, single third-octave bands up to about 8 dB either way.
+- **High Fidelity sounds the same as Low Latency.** Its harmonics came from a delayed FIR low band and started about 46 ms after the note; they now start with the Low Latency ones (about 5.5 ms). The FIR is removed. The Mode parameter stays, so sessions and automation still load.
+- **Harmonics on mono tracks are 6 dB louder**, equal to the same signal on a stereo track.
+- **Only mono to mono and stereo to stereo are offered.** Mono to stereo gave harmonics without the dry signal on the right, and layouts wider than stereo overwrote every channel after the second. A session that used one of those may not reopen as before.
+
+### Fixed
+
+- **Crash when the host sends a block larger than it announced**, or a short block in High Fidelity followed by a normal one in Low Latency. Root cause: the band buffers were written without a length check, and High Fidelity resized one of them to each block. Audio is now processed in pieces that fit.
+- **Crash on mono tracks in High Fidelity.**
+- **Memory allocation on the audio thread** in High Fidelity whenever the block size changed.
+- **High Fidelity ignored the Crossover knob** in saved sessions and after a mode switch.
+- **Bypass let about 20 ms of harmonics through** when playback was prepared with bypass already on.
+
+### Notes
+
+- Output gain and the soft clip still act in bypass.
+- Factory presets are not re-voiced.
+
+### Testing
+
+- New `tests/signal-gate`: exact null, mono level, High Fidelity timing and match, latency 0, harmonic polarity. New `tests/block-gate`: oversized and varying blocks, heap calls on the audio thread, layouts, mono. Both pass; both fail or crash on 1.9.0.
+- `tests/enhance-gate` and `tests/preset-gate` pass with no change to their expectations.
+- The largest change of the fundamental in `enhance-gate` goes from 0.2 to 0.3 dB (45 Hz, Enhance 100 %; limit 0.5 dB).
+- auval passes (1-1 and 2-2 only); pluginval strictness 10 (VST3) passes.
+- Not yet listened to in a DAW.
+
 ## [1.9.0] - 2026-12-12
 
 **Enhance now adds harmonics you can hear, the same amount at any input level.** Sound change: existing sessions and factory presets keep their settings but sound stronger. No parameter, range, preset-file or state-format change.

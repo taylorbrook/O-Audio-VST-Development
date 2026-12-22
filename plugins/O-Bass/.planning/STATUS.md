@@ -1,5 +1,5 @@
 ---
-version: 1.9.0
+version: 1.10.0
 ---
 # O-Bass Status
 
@@ -17,7 +17,8 @@ Plan: Skipped (completed via improvement cycle v1.1.0-v1.3.1)
 Status: v1.0 Roadmap Complete
 Progress: [####################] 100%
 
-Last activity: 2026-01-28 - Phase 8 marked complete (polish done via improvements)
+Last activity: 2026-12-22 - v1.10.0: dry path untouched, High Fidelity harmonics on time, mono level and crash fixes (see CHANGELOG.md)
+Earlier: 2026-01-28 - Phase 8 marked complete (polish done via improvements)
 
 ## Performance Metrics
 
