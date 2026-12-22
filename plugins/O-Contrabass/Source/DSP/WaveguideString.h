@@ -30,8 +30,8 @@
 
     - Split-rail topology (canonical Smith two-port scattering): a
       bridgeDelay + neckDelay pair, each a juce::dsp::DelayLine<float,
-      Lagrange3rd> at 8192-sample capacity (covers E1 −1200 cents at
-      88.2 kHz internal SR). The bow point sits between the two rails;
+      Lagrange3rd> sized in prepare() from the sample rate (loops down to
+      kLowestPitchHz at any rate, v1.13). The bow point sits between the two rails;
       v_string_incoming is the sum of the two boundary reflections.
     - Bridge LP one-pole, F2-corrected recurrence:
           y[n] = g·(1−p)·x[n] + p·y[n−1] + leak
@@ -173,6 +173,15 @@ private:
     // range. Shared by updateDelayLengths() and setDelaySamples() so both stay in sync.
     float bridgeGroupDelaySamples() const noexcept;
 
+    // v1.13 — lowest loop frequency the rails hold at any sample rate. MIDI note 0
+    // is 8.18 Hz at A4 = 440 and 4.09 Hz at the lowest Reference Pitch (220). Below
+    // it the rails clamp and the note reads sharp. They were a fixed 8192 samples,
+    // which at 192 kHz (384 kHz internal) clamped everything under about 42 Hz.
+    static constexpr float kLowestPitchHz = 4.0f;
+
+    // Longest bridge-side share of the loop: the voice clamps β to [0.02, 0.25].
+    static constexpr float kMaxBowPosition = 0.25f;
+
     double sampleRate = 88200.0;          // internal (oversampled) rate
     float currentFrequency = 41.2f;        // E1 default
     float bowPosition = 0.10f;             // β, clamped [0.02, 0.98]
@@ -193,13 +202,21 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> stiffnessSmoothed;
     float cachedStringStiffness = 0.30f;
 
-    // Split-rail delay lines at 8192 samples each (covers E1 −1200 cents @ 88.2 kHz).
+    // Split-rail delay lines; the real capacity is set in prepare().
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> bridgeDelay { 8192 };
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> neckDelay   { 8192 };
 
+    // Rail limits for the prepared sample rate.
+    float maxBridgeSamples = 8190.0f;
+    float maxNeckSamples   = 8190.0f;
+
+    // Loop length last asked for, in samples, before filter compensation. Carries
+    // bend, detune and vibrato; updateDelayLengths() splits it across the rails.
+    float requestedLoopSamples = 88200.0f / 41.2f;
+
     // Rail lengths actually handed to the delay lines (post clamp + group-delay
-    // compensation). Cached by updateDelayLengths() / setDelaySamples() so
-    // seedFundamental() can lay one period across the true round trip.
+    // compensation). Cached by updateDelayLengths() so seedFundamental() can lay
+    // one period across the true round trip.
     float lastBridgeSamples = 4.0f;
     float lastNeckSamples   = 4.0f;
 

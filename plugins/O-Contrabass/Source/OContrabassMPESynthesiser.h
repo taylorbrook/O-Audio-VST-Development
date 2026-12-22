@@ -91,6 +91,9 @@ public:
         rtInstrument.releaseAllRtNotes();
     }
 
+    // v1.13 — live pitch-wheel range (see RtMPEInstrument::setRtPitchbendRange).
+    void setPitchbendRange (float semitones) { rtInstrument.setRtPitchbendRange (semitones); }
+
     int getNumHeldInstrumentNotes() const noexcept { return rtInstrument.getNumRtNotes(); }
 
     // Same as juce::MPESynthesiser::noteAdded, plus the onset stamp the
@@ -101,6 +104,11 @@ public:
 
         if (auto* voice = findFreeVoice (newNote, isVoiceStealingEnabled()))
         {
+            // v1.13 — the note starts at its channel's current CC11, not at the
+            // value the voice was left with by whatever it played before.
+            if (auto* v = dynamic_cast<BowedContrabassVoice*> (voice))
+                v->setExpression (getExpressionForChannel (newNote.midiChannel));
+
             stampOnset (voice);
             startVoice (voice, newNote);
         }
@@ -113,6 +121,15 @@ public:
             const float normalised = static_cast<float> (controllerValue) * OContrabassMPEConstants::inv127;
             setExpressionForChannel (midiChannel, normalised);
         }
+        else if (controllerNumber == 121) // Reset All Controllers: Expression to 127
+        {
+            setExpressionForChannel (midiChannel, 1.0f);
+        }
+    }
+
+    float getExpressionForChannel (int midiChannel) const noexcept
+    {
+        return channelExpression[(size_t) (juce::jlimit (1, 16, midiChannel) - 1)];
     }
 
 protected:
@@ -218,8 +235,19 @@ private:
     std::array<std::uint32_t, kMaxStealVoices> onsetOrder {};
     std::uint32_t onsetCounter = 0;
 
+    // Last CC11 per channel (0-1); 1 until the channel sends one.
+    static constexpr std::array<float, 16> fullExpression()
+    {
+        std::array<float, 16> a {};
+        for (auto& v : a) v = 1.0f;
+        return a;
+    }
+    std::array<float, 16> channelExpression = fullExpression();
+
     void setExpressionForChannel (int midiChannel, float normalisedValue)
     {
+        channelExpression[(size_t) (juce::jlimit (1, 16, midiChannel) - 1)] = normalisedValue;
+
         for (int i = 0; i < getNumVoices(); ++i)
         {
             if (auto* voice = dynamic_cast<BowedContrabassVoice*> (getVoice (i)))

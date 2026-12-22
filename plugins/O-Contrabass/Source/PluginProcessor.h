@@ -166,6 +166,12 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
+    // v1.13 — PITCH_BEND_RANGE choices, in semitones. The parameter stores the
+    // index, so the order is frozen.
+    static constexpr std::array<int, 8> kBendRanges { 1, 2, 3, 5, 7, 12, 24, 48 };
+    static constexpr int kDefaultBendRangeIndex = 1;   // 2 semitones
+    static constexpr int kLegacyBendRangeIndex  = 6;   // 24: fixed through v1.12, kept for old sessions
+
     // Phase 2.6b R40a — TuningEngine member declared BEFORE synth so C++ ctor
     // init order = declaration order (Risk #32 mitigation). synth.addVoice
     // passes &tuningEngine to BowedContrabassVoice; pointer must be valid at
@@ -211,6 +217,7 @@ private:
     std::atomic<float>* limiterCeilingParam = nullptr;
     std::atomic<float>* widthParam          = nullptr;
     std::atomic<float>* outputGainParam     = nullptr;
+    std::atomic<float>* bendRangeParam      = nullptr;
 
     // Stage 3 Task 8 (D6) — declared AFTER `parameters` (public, above) so the
     // APVTS reference handed to the manager is valid at construction time.

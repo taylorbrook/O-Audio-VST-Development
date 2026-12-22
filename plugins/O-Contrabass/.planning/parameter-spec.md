@@ -84,6 +84,7 @@ Source: extracted from `BRIEF.md` (2026-04-25). Refine into full `parameter-spec
 | REFERENCE_PITCH | Reference Pitch | Float | 220.0 - 880.0 | 440.0 | Hz | A4 reference frequency. |
 | TUNING_SYSTEM | Tuning System | Choice | 0 - 2 | 2 | - | Scala/TUN / MTS-ESP / 12-TET. |
 | NOTE_EXPRESSION | Note Expression | Bool | false - true | true | - | VST3 Note Expression for Dorico microtonal playback (spike-validated pattern). |
+| PITCH_BEND_RANGE | Pitch Bend Range | Choice | 1, 2, 3, 5, 7, 12, 24, 48 st (index order frozen) | 2 st | - | Pitch-wheel range (v1.13). Not stored in presets; sessions without it load at 24 st. |
 
 ## MIDI / MPE Mapping
 
@@ -108,7 +109,8 @@ Source: extracted from `BRIEF.md` (2026-04-25). Refine into full `parameter-spec
 - Output: 1
 - Output Chain (Phase 2.6a): 2
 - Microtonal: 3
-- **Total: 32**
+- Performance (v1.13): 1
+- **Total: 33**
 
 ## Design Notes
 
@@ -151,3 +153,4 @@ Extracted from `BRIEF.md` on 2026-04-26 to unblock Stage 0 planning. Will be sup
 - Phase 2.3 R28 (2026-04-29): VIBRATO_DEPTH default flipped 12.0 → 0.0 (HR-1 short-circuit; Phase 2.2 strict byte-equal regression bar). EXPRESSION_MACRO default flipped 0.50 → 0.0 (Q7a). Sha bump deferred (informally tracked in this section); next sha-bump at Phase 2.6a R39d.
 - Phase 2.6a R39d (2026-05-XX): NEW MASTER_SAT_AMOUNT + LIMITER_CEILING_DB per CONTEXT rev-11 §"Phase 2.6a — Output chain" + Q4 LOCKED limiter ceiling. Total parameter count 29 → 31.
 - v1.3.0 (2026-08-13): NEW RELEASE (0.05–20 s, skew 0.35, default 2.0 s). Total parameter count 31 → 32. Default is deliberately NOT a no-op: before v1.3 note-off left the loop gain untouched, so the released string decayed at ~0.2 dB/s and held its voice slot for minutes. Sessions and presets saved before v1.3 adopt 2.0 s on load.
+- v1.13.0 (2026-12-22): NEW PITCH_BEND_RANGE (choice, default 2 st; fixed ±24 before). Total parameter count 32 → 33.

@@ -418,6 +418,8 @@ zipper on `amount` automation if ever invoked standalone.
 - **IN-07 — Allpass decorrelation combs when summed to mono.** `StereoWidth.h:99-105`:
   `L+R = mono + allpass(mono)` colors bow noise near the 800 Hz allpass centre on mono systems. Inherent
   to the decorrelation approach.
+  **Fixed in v1.13.0:** it was a full notch (−39 dB) in the string tone too, and in both channels at
+  Width 0. The mid is now a phase-matched allpass, so the mono sum is flat.
 - **IN-08 — Per-voice hard clip during crossfade.** `BowedContrabassVoice.cpp:803-804`: `jlimit(-1,1)`
   after `*0.35`; during an equal-power crossfade two near-saturated strings can sum to ≈1.98 pre-clip →
   distortion at extreme bow force. Safety clamp; consider more headroom or a soft clip.

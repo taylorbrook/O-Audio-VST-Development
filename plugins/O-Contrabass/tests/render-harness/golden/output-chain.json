@@ -10,47 +10,47 @@
       "name": "saturator-amount-sweep",
       "startSec": 0.0,
       "endSec": 3.0,
-      "peak": 0.043225549161434,
-      "rms": 0.013040892394477
+      "peak": 0.047611724585295,
+      "rms": 0.013805467049834
     },
     {
       "name": "limiter-ceiling-stress",
       "startSec": 3.0,
       "endSec": 6.0,
-      "peak": 0.097439490258694,
-      "rms": 0.015876469505093
+      "peak": 0.116682291030884,
+      "rms": 0.016262236284637
     },
     {
       "name": "width-sweep",
       "startSec": 6.0,
       "endSec": 9.0,
-      "peak": 0.05709195882082,
-      "rms": 0.013444884945981
+      "peak": 0.066573895514011,
+      "rms": 0.014366388187464
     },
     {
       "name": "clickfree-automation",
       "startSec": 9.0,
       "endSec": 12.0,
-      "peak": 0.055794049054384,
-      "rms": 0.013257511852651
+      "peak": 0.065600045025349,
+      "rms": 0.014117588456058
     },
     {
       "name": "peak-overshoot-stress",
       "startSec": 12.0,
       "endSec": 15.0,
-      "peak": 0.16798110306263,
-      "rms": 0.02280005295073
+      "peak": 0.204340234398842,
+      "rms": 0.023349935855098
     }
   ],
   "ceilingDbProbe2": -0.3,
   "ceilingDbProbe5": -3.0,
-  "peakDbProbe2": -20.225299835205078,
-  "peakDbProbe5": -15.494791030883789,
-  "probe4MaxSampleJump": 0.004777074791491,
+  "peakDbProbe2": -18.659900665283203,
+  "peakDbProbe5": -13.792922973632812,
+  "probe4MaxSampleJump": 0.005637062713504,
   "clickfreeThreshold": 0.200000002980232,
-  "probe3Width0Rms": 0.010219971376649,
-  "probe3Width1Rms": 0.013373959502971,
-  "probe3Width0CollapseDb": -2.336206486800952,
+  "probe3Width0Rms": 0.010559757793777,
+  "probe3Width1Rms": 0.014176606729486,
+  "probe3Width0CollapseDb": -2.558366696540925,
   "pass_invariant_1_peak_under_ceiling": true,
   "pass_invariant_2_clickfree": true,
   "pass_risk_19_width0_collapse": false,

@@ -2381,6 +2381,10 @@ int main (int argc, char** argv)
         OContrabassAudioProcessor proc;
         proc.setPlayConfigDetails (/*numIns*/ 0, /*numOuts*/ 2, sampleRate, blockSize);
 
+        // v1.13: the wheel range is a parameter (default 2); this mode sweeps +/-24.
+        if (auto* p = proc.parameters.getParameter ("PITCH_BEND_RANGE"))
+            p->setValueNotifyingHost (p->convertTo0to1 (6.0f));
+
         // Mirror the standard rendering path's APVTS setup so the MPE-bent
         // voice produces sustained audio (same as --microtonal mode).
         if (auto* p = proc.parameters.getParameter ("INFINITE_SUSTAIN"))

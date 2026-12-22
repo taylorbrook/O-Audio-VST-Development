@@ -43,6 +43,8 @@
     processor ctor, before any MIDI):
       - Configuration stays on the base (enableLegacyMode / channel range /
         pitchbend range); this class reads it through the public getters.
+        Exception (v1.13): setRtPitchbendRange overrides the bend range live,
+        because the base setter releases every held note.
       - If legacy mode is ever off, MIDI falls through to the stock base
         implementation (jassert): the MPE-zone paths are not ported.
       - Tracking modes are the JUCE defaults (lastNotePlayedOnChannel); the
@@ -84,6 +86,28 @@ public:
     void setRtListener (juce::MPEInstrument::Listener* l) noexcept { rtListener = l; }
 
     int getNumRtNotes() const noexcept { return numNotes; }
+
+    // Pitch-wheel range in semitones, changeable while notes are held: bent notes
+    // are re-tuned to the new range. Audio thread, no allocation. Until the first
+    // call the base's legacy range applies.
+    void setRtPitchbendRange (float semitones)
+    {
+        const juce::ScopedLock sl (lock);
+
+        if (juce::exactlyEqual (semitones, rtBendRange))
+            return;
+
+        rtBendRange = semitones;
+
+        for (int i = numNotes; --i >= 0;)
+        {
+            auto& note = notes[(size_t) i];
+            const auto before = note.totalPitchbendInSemitones;
+            updateNoteTotalPitchbend (note);
+            if (! juce::exactlyEqual (before, note.totalPitchbendInSemitones) && rtListener != nullptr)
+                rtListener->notePitchbendChanged (note);
+        }
+    }
 
     //==========================================================================
     void processNextMidiEvent (const juce::MidiMessage& message) override
@@ -344,7 +368,8 @@ private:
 
     void updateNoteTotalPitchbend (juce::MPENote& note) const noexcept
     {
-        note.totalPitchbendInSemitones = note.pitchbend.asSignedFloat() * (float) getLegacyModePitchbendRange();
+        note.totalPitchbendInSemitones = note.pitchbend.asSignedFloat()
+                                       * (rtBendRange > 0.0f ? rtBendRange : (float) getLegacyModePitchbendRange());
     }
 
     juce::MPENote* lastNotePlayed (int midiChannel) noexcept
@@ -417,6 +442,7 @@ private:
 
     std::array<juce::MPENote, (size_t) kMaxNotes> notes {};
     int numNotes = 0;
+    float rtBendRange = 0.0f;   // 0 = follow the base's legacy range
 
     juce::MPEInstrument::Listener* rtListener = nullptr;
 

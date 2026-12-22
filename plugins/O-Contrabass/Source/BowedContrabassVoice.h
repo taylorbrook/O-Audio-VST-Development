@@ -223,6 +223,7 @@ private:
     // carry contract; HR-1 short-circuits the cents write at zero depth but
     // ALWAYS advances the phase to keep timekeeping monotonic across re-arms).
     float vibratoPhase                = 0.0f;
+    bool  vibratoDisplaced            = false;   // active string's length still carries vibrato
     // Per-note onset timer — re-armed in noteStarted() so every fresh note
     // sees the configured VIBRATO_ONSET delay before the half-cosine S-curve
     // ramp engages.

@@ -105,6 +105,7 @@ OContrabassAudioProcessorEditor::OContrabassAudioProcessorEditor(OContrabassAudi
     referencePitchRelay  = std::make_unique<juce::WebSliderRelay>("REFERENCE_PITCH");
     tuningSystemRelay    = std::make_unique<juce::WebComboBoxRelay>("TUNING_SYSTEM");
     noteExpressionRelay  = std::make_unique<juce::WebToggleButtonRelay>("NOTE_EXPRESSION");
+    pitchBendRangeRelay  = std::make_unique<juce::WebComboBoxRelay>("PITCH_BEND_RANGE");
 
     // ------------------------------------------------------------------
     // 2️⃣ Create WebView SECOND (with relay options)
@@ -628,6 +629,7 @@ OContrabassAudioProcessorEditor::OContrabassAudioProcessorEditor(OContrabassAudi
             .withOptionsFrom(*referencePitchRelay)
             .withOptionsFrom(*tuningSystemRelay)
             .withOptionsFrom(*noteExpressionRelay)
+            .withOptionsFrom(*pitchBendRangeRelay)
     );
 
     addAndMakeVisible(*webView);
@@ -707,6 +709,8 @@ OContrabassAudioProcessorEditor::OContrabassAudioProcessorEditor(OContrabassAudi
         *apvts.getParameter("TUNING_SYSTEM"), *tuningSystemRelay, nullptr);
     noteExpressionAttachment = std::make_unique<juce::WebToggleButtonParameterAttachment>(
         *apvts.getParameter("NOTE_EXPRESSION"), *noteExpressionRelay, nullptr);
+    pitchBendRangeAttachment = std::make_unique<juce::WebComboBoxParameterAttachment>(
+        *apvts.getParameter("PITCH_BEND_RANGE"), *pitchBendRangeRelay, nullptr);
 
     webView->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
 

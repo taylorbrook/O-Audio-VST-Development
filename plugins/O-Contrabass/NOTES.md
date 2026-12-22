@@ -5,13 +5,26 @@ bow-friction excitation (2× oversampled), Schelleng-calibrated bow-force limiti
 cascaded-allpass dispersion, an 8-mode body resonator, 3-band bow-noise generator, and
 a mono→stereo master chain, plus the shared Scala tuning engine + VST3 Note Expression.
 
-**Status:** 📦 Installed — **v1.12.5** (2026-11-26). Stage-2 DSP engine complete through
+**Status:** 📦 Installed — **v1.13.0** (2026-12-22). Stage-2 DSP engine complete through
 Phase 2.6c; Stage-3 WebView editor complete (mockup v1 integrated, 31 bindings, preset
 bar, full Tuning tab, three real-data visualizations); Stage-4 polish shipped as v1.0.0.
 v1.1.0 closed the DSP-07/08/09 deferrals as **measurement** corrections with no audio-path
 change (19/19 goldens byte-identical).
 
 ## Timeline
+
+- **2026-12-22 — v1.13.0 pitch, expression and bend range.** `WaveguideString`
+  keeps the last requested loop length (`requestedLoopSamples`) and
+  `updateDelayLengths()` splits that, so bend and detune survive Position,
+  Brightness, CC74 and Macro moves. Rails sized from the sample rate
+  (`kLowestPitchHz` = 4). Per-channel CC11 lives in `OContrabassMPESynthesiser`
+  and scales the note-on seed. `PITCH_BEND_RANGE` is a choice (index order
+  frozen), excluded from presets, and `setStateInformation` gives pre-1.13
+  sessions ±24. `StereoWidth` is now mono-safe: mid = first-order allpass P at
+  800 Hz, side = width·(x − P²x)/2, always 90° apart, so L + R is flat and
+  |L| = |R|. A dry mid would not work: it is in phase with the side below 800 Hz
+  and pulls the bass to the left. Gate: `tests/voice-gate`. All 21 goldens
+  re-baselined. **Not yet listened to.**
 
 - **2026-11-26 — v1.12.5 held-note list no longer allocates.** `RtMPEInstrument` (fixed-array legacy-mode port of `juce::MPEInstrument`) replaces the synth's default instrument; rt-gate 0 vs 682 render allocations, 1828/1828 listener callbacks and audio identical to the stock pipeline.
 - **2026-11-26 — v1.12.4 voice steal no longer allocates.** `OContrabassMPESynthesiser` overrides `findVoiceToSteal` with an array-free port of the JUCE MPE policy; rt-gate 0 vs 192 allocations, 192/192 picks match, bit-identical.
@@ -209,7 +222,7 @@ change (19/19 goldens byte-identical).
   ROLI-style whole-instrument glissando on the master channel won't respond.
   **Decision (2026-07-08):** acceptable for this Stage-2 build; a proper lower-zone
   layout (with legacy as an explicit fallback) is deferred to Stage 3, where the editor
-  can expose MPE configuration. Legacy pitch-bend range is ±24 semitones, channels 1–16.
+  can expose MPE configuration. Legacy pitch-bend range is `PITCH_BEND_RANGE` (v1.13; ±24 fixed before), channels 1–16.
 
 - **Legacy-mode Y/Z stickiness across notes on a channel (risk #44).** In MPE
   legacy mode, JUCE's `MPEInstrument` keeps `lastValueReceivedOnChannel` for the
@@ -224,8 +237,8 @@ change (19/19 goldens byte-identical).
   CODE_REVIEW.md, not addressed in this pass:
   - IN-01: `outputGainSmoothed.reset(1.0f)` wrong overload (same class as WR-12/13;
     harmless — `prepareToPlay` reseeds — but a trivial follow-up).
-  - IN-04/IN-07: mono-bus width/decorrelation collapse + allpass combing when summed to
-    mono (inherent to the decorrelation approach).
+  - IN-04: mono-bus width/decorrelation collapse. (IN-07, the 800 Hz notch in the mono
+    sum, was fixed in v1.13.0.)
   - IN-05: zero-latency limiter overshoots the ceiling on transients (topology tradeoff;
     no look-ahead).
   - IN-06: saturator cubic has no oversampling → aliasing on bright content.

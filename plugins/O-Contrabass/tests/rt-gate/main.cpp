@@ -249,8 +249,8 @@ namespace
 
 
     // Full stock JUCE pipeline: juce::MPESynthesiser with its default
-    // MPEInstrument and stock steal, plus the same CC11 handler as
-    // OContrabassMPESynthesiser (v1.12.3 behaviour).
+    // MPEInstrument and stock steal, plus the same CC11 / CC121 handling as
+    // OContrabassMPESynthesiser.
     struct StockJuce : juce::MPESynthesiser
     {
         mutable StealStats st;
@@ -263,10 +263,30 @@ namespace
             return v;
         }
 
+        // v1.13: OContrabassMPESynthesiser starts a note at its channel's CC11.
+        // Stock noteAdded picks and starts in one call, so find its pick first
+        // (hook disarmed: this extra steal query is the gate's, not JUCE's).
+        std::array<float, 16> channelExpression;
+        StockJuce() { channelExpression.fill (1.0f); }
+
+        void noteAdded (juce::MPENote n) override
+        {
+            const bool wasArmed = mlog::armed;
+            mlog::armed = false;
+            auto* v = findFreeVoice (n, false);
+            if (v == nullptr) v = juce::MPESynthesiser::findVoiceToSteal (n);
+            if (auto* c = dynamic_cast<BowedContrabassVoice*> (v))
+                c->setExpression (channelExpression[(size_t) n.midiChannel - 1]);
+            mlog::armed = wasArmed;
+            juce::MPESynthesiser::noteAdded (n);
+        }
+
         void handleController (int midiChannel, int controllerNumber, int controllerValue) override
         {
-            if (controllerNumber != 11) return;
-            const float normalised = static_cast<float> (controllerValue) * OContrabassMPEConstants::inv127;
+            if (controllerNumber != 11 && controllerNumber != 121) return;
+            const float normalised = controllerNumber == 121 ? 1.0f
+                                   : static_cast<float> (controllerValue) * OContrabassMPEConstants::inv127;
+            channelExpression[(size_t) midiChannel - 1] = normalised;
             for (int i = 0; i < getNumVoices(); ++i)
                 if (auto* voice = dynamic_cast<BowedContrabassVoice*> (getVoice (i)))
                     if (voice->isActive() && voice->getCurrentlyPlayingNote().midiChannel == midiChannel)

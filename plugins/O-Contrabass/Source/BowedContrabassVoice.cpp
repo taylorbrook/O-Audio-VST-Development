@@ -152,6 +152,7 @@ void BowedContrabassVoice::noteStarted()
     detuneSmoothed[newStringIndex].setCurrentAndTargetValue (targetSamples);
     strings[newStringIndex].trigger (currentFrequency);
     strings[newStringIndex].setDelaySamples (targetSamples);
+    vibratoDisplaced = false;
 
     // v1.2 — seed the string so it speaks immediately. trigger() zeroes both
     // rails; without a seed the string had to accumulate to Helmholtz motion
@@ -186,7 +187,8 @@ void BowedContrabassVoice::noteStarted()
     // disappears once the search is constrained to +/-6 semitones.
     {
         const float bowSpeedNow = parameters->getRawParameterValue ("BOW_SPEED")->load();
-        strings[newStringIndex].seedFundamental (kSeedGain * velocity * bowSpeedNow);
+        // v1.13 — times CC11, which scales the bow speed the same way.
+        strings[newStringIndex].seedFundamental (kSeedGain * velocity * bowSpeedNow * mpeExpression);
         sSeedApplied.fetch_add (1, std::memory_order_relaxed);
     }
 
@@ -810,10 +812,16 @@ void BowedContrabassVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuff
                     const float vibFactor      = std::exp (vibCents * kVibFactorScale);
                     const float modulatedDelay = detuneSamples * vibFactor;
                     strings[s].setDelaySamples (modulatedDelay);
+                    vibratoDisplaced = true;
                 }
-                else if (detuneSmoothed[s].isSmoothing())
+                else if (detuneSmoothed[s].isSmoothing()
+                         || (vibratoDisplaced && s == activeStringIndex))
                 {
+                    // vibratoDisplaced: vibrato just stopped mid-cycle — put the
+                    // string back on its unmodulated length (v1.13).
                     strings[s].setDelaySamples (detuneSmoothed[s].getNextValue());
+                    if (s == activeStringIndex)
+                        vibratoDisplaced = false;
                 }
                 else
                 {
@@ -851,10 +859,16 @@ void BowedContrabassVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuff
                     const float vibFactor      = std::exp (vibCents * kVibFactorScale);
                     const float modulatedDelay = detuneSamples * vibFactor;
                     strings[s].setDelaySamples (modulatedDelay);
+                    vibratoDisplaced = true;
                 }
-                else if (detuneSmoothed[s].isSmoothing())
+                else if (detuneSmoothed[s].isSmoothing()
+                         || (vibratoDisplaced && s == activeStringIndex))
                 {
+                    // vibratoDisplaced: vibrato just stopped mid-cycle — put the
+                    // string back on its unmodulated length (v1.13).
                     strings[s].setDelaySamples (detuneSmoothed[s].getNextValue());
+                    if (s == activeStringIndex)
+                        vibratoDisplaced = false;
                 }
                 else
                 {

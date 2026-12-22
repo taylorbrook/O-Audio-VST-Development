@@ -161,6 +161,15 @@ OContrabassAudioProcessor::createParameterLayout()
     layout.add(std::make_unique<APB>(juce::ParameterID{"NOTE_EXPRESSION", 1},  "Note Expression",
         true));
 
+    // -- Performance (v1.13, 1 param) --
+    // Pitch-wheel range, +/- semitones. Appended last with version hint 2 so AU
+    // hosts keep the order of the existing parameters.
+    juce::StringArray bendRanges;
+    for (int semitones : kBendRanges)
+        bendRanges.add(juce::String(semitones) + " st");
+    layout.add(std::make_unique<APC>(juce::ParameterID{"PITCH_BEND_RANGE", 2}, "Pitch Bend Range",
+        bendRanges, kDefaultBendRangeIndex));
+
     return layout;
 }
 
@@ -205,11 +214,12 @@ OContrabassAudioProcessor::OContrabassAudioProcessor()
     synth.setVoiceStealingEnabled (true);
 
     // MPE legacy mode for non-MPE DAWs (RESEARCH §5 pitfall #8).
-    // Pitchbend range 24 semitones, channels 1..16 — covers omni MIDI input.
+    // Channels 1..16 — covers omni MIDI input. The bend range given here is only a
+    // starting value: processBlock applies PITCH_BEND_RANGE (v1.13).
     // CR-02: juce::Range is END-EXCLUSIVE. Range(1, 16) covers channels 1..15 only,
     // silently dropping channel 16 (MPEInstrument gates notes with
     // channelRange.contains()). JUCE's own default is Range(1, 17). Use 17.
-    synth.enableLegacyMode(/*pitchbendRange*/ 24, juce::Range<int>(1, 17));
+    synth.enableLegacyMode(kBendRanges[kDefaultBendRangeIndex], juce::Range<int>(1, 17));
 
     // Phase 2.6b R40a — APVTS Listener registration for TUNING_SYSTEM Choice.
     parameters.addParameterListener ("TUNING_SYSTEM", this);
@@ -220,6 +230,7 @@ OContrabassAudioProcessor::OContrabassAudioProcessor()
     limiterCeilingParam = parameters.getRawParameterValue ("LIMITER_CEILING_DB");
     widthParam          = parameters.getRawParameterValue ("WIDTH");
     outputGainParam     = parameters.getRawParameterValue ("OUTPUT_GAIN");
+    bendRangeParam      = parameters.getRawParameterValue ("PITCH_BEND_RANGE");
 
     // Initial seed: apply the default/restored tuning mode synchronously. We are on
     // the message thread at construction time and no audio is rendering yet, so a
@@ -298,6 +309,10 @@ OContrabassAudioProcessor::OContrabassAudioProcessor()
             if (auto* p = parameters.getParameter ("OUTPUT_GAIN"))
                 presetParams.setProperty ("OUTPUT_GAIN", p->getValue());
         });
+
+    // v1.13 — the bend range matches the player's controller, not a sound: presets
+    // neither store it nor change it.
+    presetManager.setExcludedParameters ({ "PITCH_BEND_RANGE" });
 
     // ── Stage 4 (Polish) FUNC-04 — factory presets ────────────────────────────
     // Four 5-preset banks (Orchestral + Drone + v1.6 Expressive + v1.6 Texture),
@@ -626,6 +641,10 @@ void OContrabassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     // and this degrades to a ~ns no-op).
     vst3Extensions.drainAndUpdate();
 
+    // v1.13 — pitch-wheel range; a no-op unless the choice changed.
+    synth.setPitchbendRange(static_cast<float>(kBendRanges[static_cast<size_t>(
+        juce::jlimit(0, static_cast<int>(kBendRanges.size()) - 1, juce::roundToInt(bendRangeParam->load())))]));
+
     // v1.12.3 — render in chunks no longer than the prepared block. Voices are
     // sized to samplesPerBlock (Oversampling::initProcessing, voiceBuffer,
     // traces) and MPESynthesiser splits only at MIDI events, so an oversized
@@ -761,6 +780,17 @@ void OContrabassAudioProcessor::setStateInformation(const void* data, int sizeIn
         if (xml->hasAttribute("uiLanguage"))
             uiLanguage.store(languageIndex(xml->getStringAttribute("uiLanguage")),
                              std::memory_order_release);
+
+        // v1.13 — sessions saved before PITCH_BEND_RANGE existed were played with
+        // a fixed +/-24 semitones. Give them that value, or their recorded bends
+        // would shrink to the new default.
+        if (xml->hasTagName(parameters.state.getType())
+            && xml->getChildByAttribute("id", "PITCH_BEND_RANGE") == nullptr)
+        {
+            auto* p = xml->createNewChildElement("PARAM");
+            p->setAttribute("id", "PITCH_BEND_RANGE");
+            p->setAttribute("value", kLegacyBendRangeIndex);
+        }
 
         presetManager.setStateFromXml(xml.get());
     }

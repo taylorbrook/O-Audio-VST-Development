@@ -751,6 +751,7 @@ export const LABELS = Object.freeze({
                               fr: { t: 'Note Expression', reviewed: true, sameAsEn: true } ,
       'zh-Hans': { t: '音符表情', reviewed: 'bt' }
   },
+    'label.bendRange':     { en: { t: 'Bend Range' }, fr: { t: 'Plage PB', reviewed: false } , 'zh-Hans': { t: '弯音范围', reviewed: 'mt' } },
 
     // ── The Tuning tab's load-failure notice ────────────────────────────────
     // Through v1.7.2 this was an innerHTML string literal in the catch arm. It

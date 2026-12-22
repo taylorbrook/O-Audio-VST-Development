@@ -48,10 +48,18 @@ void WaveguideString::prepare (double sr, int maxBlockSize)
         1
     };
 
+    // v1.13 — rails sized from the sample rate (see kLowestPitchHz in the header).
+    const float longestLoop = static_cast<float> (sr) / kLowestPitchHz;
+    maxNeckSamples   = std::ceil (longestLoop) + 8.0f;
+    maxBridgeSamples = std::ceil (longestLoop * kMaxBowPosition) + 8.0f;
+
+    // Margin of 2: Lagrange3rd reads up to two samples past the integer delay.
     bridgeDelay.prepare (spec);
-    bridgeDelay.setMaximumDelayInSamples (8192);
+    bridgeDelay.setMaximumDelayInSamples (static_cast<int> (maxBridgeSamples) + 2);
     neckDelay.prepare (spec);
-    neckDelay.setMaximumDelayInSamples (8192);
+    neckDelay.setMaximumDelayInSamples (static_cast<int> (maxNeckSamples) + 2);
+
+    requestedLoopSamples = static_cast<float> (sampleRate) / std::max (1.0f, currentFrequency);
 
     // Phase 2.1c — bridge-rail dispersion (M=4 hardcoded for E1; CONTEXT rev-3 Q2).
     // Identity coefficient (a=0) until voice pushes a non-zero `a` per block.
@@ -78,6 +86,7 @@ void WaveguideString::trigger (float frequency)
     // Clean start: clear delay lines + filter state to avoid artifacts from previous note.
     reset();
 
+    requestedLoopSamples = static_cast<float> (sampleRate) / std::max (1.0f, currentFrequency);
     updateDelayLengths();
     updateBridgeFilterCoeffs();
 }
@@ -139,26 +148,27 @@ void WaveguideString::startRelease (float t60Seconds) noexcept
 
 void WaveguideString::updateDelayLengths()
 {
-    // Split-rail topology — total round-trip = sr / f0 minus bridge LP group delay,
-    // partitioned at the bow contact point β.
-    float totalDelay = static_cast<float> (sampleRate) / std::max (1.0f, currentFrequency);
-
-    float filterGroupDelay = bridgeGroupDelaySamples();   // WR-07 (bounded to pole clamp)
-    float compensated = totalDelay - filterGroupDelay;
-
-    float bridgeSamples = compensated * bowPosition;
-    float neckSamples   = compensated * (1.0f - bowPosition);
+    // Split-rail topology — total round-trip = the last requested loop length
+    // minus bridge LP group delay, partitioned at the bow contact point β.
+    //
+    // v1.13 — splits requestedLoopSamples, NOT sr / currentFrequency. The voice
+    // folds pitch bend and per-string detune into the length it passes to
+    // setDelaySamples(), and only calls it while that length is moving. Rebuilding
+    // from the note-on frequency here dropped both on any Bow Position, Brightness,
+    // CC74 or Expression Macro change.
+    const float compensated = requestedLoopSamples - bridgeGroupDelaySamples();   // WR-07 (bounded to pole clamp)
 
     // Phase 2.1c: dispersion lives on the bridge rail only → compensate bridge-rail
     // delay-line length only, NOT `compensated`. Identity at a=0 (groupDelay returns
     // M=4 samples; cascade adds M unit delays; net round-trip preserved → bit-exact
     // regression at stiffness=0 holds). RESEARCH §14.7 option (i).
     const float dispersionDelay = bridgeDispersion.getGroupDelaySamples (currentFrequency);
-    bridgeSamples -= dispersionDelay;
+    float bridgeSamples = compensated * bowPosition - dispersionDelay;
+    float neckSamples   = compensated * (1.0f - bowPosition);
 
     // Lagrange3rd needs ≥4 samples per rail (4-tap kernel).
-    bridgeSamples = juce::jlimit (4.0f, 8190.0f, bridgeSamples);
-    neckSamples   = juce::jlimit (4.0f, 8190.0f, neckSamples);
+    bridgeSamples = juce::jlimit (4.0f, maxBridgeSamples, bridgeSamples);
+    neckSamples   = juce::jlimit (4.0f, maxNeckSamples,   neckSamples);
 
     lastBridgeSamples = bridgeSamples;
     lastNeckSamples   = neckSamples;
@@ -169,24 +179,12 @@ void WaveguideString::updateDelayLengths()
 
 void WaveguideString::setDelaySamples (float totalSamples)
 {
-    // Per-sample total-delay setter (vibrato/detune ramps in 2.2/2.3). Splits
-    // the target round-trip period across the two rails using the current
-    // bowPosition, and applies the same LP + dispersion group-delay
-    // compensation as updateDelayLengths() so that calling
-    // setDelaySamples(sr/f) is bit-exactly equivalent to trigger(f) for the
-    // slot-0 regression preset (HARD RULE §15.9.5).
-    const float filterGroupDelay = bridgeGroupDelaySamples();   // WR-07 (bounded to pole clamp)
-    const float dispersionDelay  = bridgeDispersion.getGroupDelaySamples (currentFrequency);
-    const float compensated      = totalSamples - filterGroupDelay;
-
-    float bridgeSamples = compensated * bowPosition - dispersionDelay;
-    float neckSamples   = compensated * (1.0f - bowPosition);
-    bridgeSamples = juce::jlimit (4.0f, 8190.0f, bridgeSamples);
-    neckSamples   = juce::jlimit (4.0f, 8190.0f, neckSamples);
-    lastBridgeSamples = bridgeSamples;
-    lastNeckSamples   = neckSamples;
-    bridgeDelay.setDelay (bridgeSamples);
-    neckDelay.setDelay   (neckSamples);
+    // Per-sample total-delay setter (vibrato / detune / bend ramps). The request
+    // is kept so a later position or brightness change re-splits the same pitch.
+    // setDelaySamples(sr/f) is bit-exactly equivalent to trigger(f) (HARD RULE
+    // §15.9.5) — both go through updateDelayLengths().
+    requestedLoopSamples = totalSamples;
+    updateDelayLengths();
 }
 
 void WaveguideString::seedFundamental (float amplitude) noexcept
@@ -194,8 +192,8 @@ void WaveguideString::seedFundamental (float amplitude) noexcept
     if (! (amplitude > 0.0f) || ! std::isfinite (amplitude))
         return;
 
-    const int nB = juce::jlimit (1, 8190, static_cast<int> (std::lround (lastBridgeSamples)));
-    const int nN = juce::jlimit (1, 8190, static_cast<int> (std::lround (lastNeckSamples)));
+    const int nB = juce::jmax (1, static_cast<int> (std::lround (lastBridgeSamples)));
+    const int nN = juce::jmax (1, static_cast<int> (std::lround (lastNeckSamples)));
     const int L  = nB + nN;                       // full round trip in samples
 
     // One period of the fundamental laid across the round trip, split across the

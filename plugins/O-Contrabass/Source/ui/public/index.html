@@ -1139,6 +1139,10 @@ body {
    higher specificity on the id rather than by widening the v1.8.0 pin,
    so the French floor it protects is left exactly as measured. */
 #note-expression-toggle .strip-field-label   { min-width: 91.89px; }
+/* v1.13.0 — Bend Range: last in the bar. Caption floored at the measured English
+   box so the select stays put in all three languages. */
+#bend-range-field > .strip-field-label { min-width: 62.84px; }
+#bend-range-select { width: 72px; }
 
 /* Parchment-palette overrides for the shared tuning panel (D3: stay
    in-family — module CSS variables are the supported theming surface). */
@@ -1577,6 +1581,22 @@ input:focus-visible,
             <div class="toggle-field" id="note-expression-toggle">
                 <div class="toggle-track"><div class="toggle-thumb"></div></div>
                 <span class="strip-field-label" data-i18n="label.noteExpression">Note Expression</span>
+            </div>
+
+            <!-- v1.13.0 — pitch-wheel range. Option order = the PITCH_BEND_RANGE
+                 choice index, frozen in PluginProcessor.h (kBendRanges). -->
+            <div class="strip-field" id="bend-range-field">
+                <span class="strip-field-label" data-i18n="label.bendRange">Bend Range</span>
+                <select class="dropdown-select" id="bend-range-select">
+                    <option value="0">±1</option>
+                    <option value="1" selected>±2</option>
+                    <option value="2">±3</option>
+                    <option value="3">±5</option>
+                    <option value="4">±7</option>
+                    <option value="5">±12</option>
+                    <option value="6">±24</option>
+                    <option value="7">±48</option>
+                </select>
             </div>
         </div>
         <div id="tuning-container"></div>
@@ -2194,6 +2214,15 @@ function bindMicrotonal() {
     refreshToggle();
     toggleState.valueChangedEvent.addListener(refreshToggle);
     toggleEl.addEventListener("click", () => toggleState.setValue(!toggleState.getValue()));
+
+    // v1.13.0 — pitch-wheel range
+    const bendSelect = document.getElementById("bend-range-select");
+    const bendState = Juce.getComboBoxState("PITCH_BEND_RANGE");
+    function refreshBend() { bendSelect.selectedIndex = bendState.getChoiceIndex(); }
+    refreshBend();
+    bendState.valueChangedEvent.addListener(refreshBend);
+    bendState.propertiesChangedEvent.addListener(refreshBend);
+    bendSelect.addEventListener("change", () => bendState.setChoiceIndex(bendSelect.selectedIndex));
 }
 
 /* ============================================================================

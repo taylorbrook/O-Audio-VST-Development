@@ -25,9 +25,9 @@
     Stage 3 Phase 3.x: this replaces Source/PluginEditor.h. Adapt as needed
     during Stage 3 execute — but the MEMBER ORDER contract below is LOCKED.
 
-    31 parameters (parameter-spec.md authoritative):
-      29 × WebSliderRelay        (all Float/Int params incl. ACTIVE_STRINGS)
-       1 × WebComboBoxRelay      (TUNING_SYSTEM)
+    33 parameters (parameter-spec.md authoritative):
+      30 × WebSliderRelay        (all Float/Int params incl. ACTIVE_STRINGS)
+       2 × WebComboBoxRelay      (TUNING_SYSTEM, PITCH_BEND_RANGE)
        1 × WebToggleButtonRelay  (NOTE_EXPRESSION)
 
     RENDER-HARNESS NOTE: this header uses WebView types. The Stage-2 render
@@ -118,15 +118,16 @@ private:
     std::unique_ptr<juce::WebSliderRelay> widthRelay;             // WIDTH
     std::unique_ptr<juce::WebSliderRelay> masterSatRelay;         // MASTER_SAT_AMOUNT
     std::unique_ptr<juce::WebSliderRelay> limiterCeilingRelay;    // LIMITER_CEILING_DB
-    // ---- VII · Microtonal (3) ----
+    // ---- VII · Microtonal + performance (4) ----
     std::unique_ptr<juce::WebSliderRelay> referencePitchRelay;        // REFERENCE_PITCH
     std::unique_ptr<juce::WebComboBoxRelay> tuningSystemRelay;        // TUNING_SYSTEM
     std::unique_ptr<juce::WebToggleButtonRelay> noteExpressionRelay;  // NOTE_EXPRESSION
+    std::unique_ptr<juce::WebComboBoxRelay> pitchBendRangeRelay;      // PITCH_BEND_RANGE
 
     // 2️⃣ WEBVIEW SECOND (depends on relays)
     std::unique_ptr<juce::WebBrowserComponent> webView;
 
-    // 3️⃣ ATTACHMENTS LAST (depend on relays AND webView) — 31 total
+    // 3️⃣ ATTACHMENTS LAST (depend on relays AND webView)
     // ---- I · Bow (5) ----
     std::unique_ptr<juce::WebSliderParameterAttachment> bowSpeedAttachment;
     std::unique_ptr<juce::WebSliderParameterAttachment> bowPressureAttachment;
@@ -162,10 +163,11 @@ private:
     std::unique_ptr<juce::WebSliderParameterAttachment> widthAttachment;
     std::unique_ptr<juce::WebSliderParameterAttachment> masterSatAttachment;
     std::unique_ptr<juce::WebSliderParameterAttachment> limiterCeilingAttachment;
-    // ---- VII · Microtonal (3) ----
+    // ---- VII · Microtonal + performance (4) ----
     std::unique_ptr<juce::WebSliderParameterAttachment> referencePitchAttachment;
     std::unique_ptr<juce::WebComboBoxParameterAttachment> tuningSystemAttachment;
     std::unique_ptr<juce::WebToggleButtonParameterAttachment> noteExpressionAttachment;
+    std::unique_ptr<juce::WebComboBoxParameterAttachment> pitchBendRangeAttachment;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OContrabassAudioProcessorEditor)
 };

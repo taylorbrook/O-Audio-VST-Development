@@ -13,7 +13,7 @@ juce_add_plugin(O-Contrabass
     # silently ignores). Without it the bundle Info.plist reports JUCE's 1.0.0
     # default, so v1.0.0 was correct only by coincidence and any future bump
     # would never have reached the built artefact.
-    VERSION 1.12.7
+    VERSION 1.13.0
 
     # Synthesizer configuration (juce8-critical-patterns #22)
     IS_SYNTH TRUE
@@ -156,6 +156,8 @@ if(OUARICON_BUILD_TESTS)
     if(APPLE)
         add_subdirectory(tests/rt-gate)
     endif()
+    # v1.13.0: pitch, expression, mono sum and bend range through processBlock.
+    add_subdirectory(tests/voice-gate)
 endif()
 
 # ----------------------------------------------------------------------------

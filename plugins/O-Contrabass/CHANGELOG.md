@@ -4,6 +4,30 @@ All notable changes to the O-Contrabass physical-model bowed-contrabass synth.
 Format loosely follows [Keep a Changelog]. **v1.0.0 is the first shipped product
 version** — the pre-release `1.x-dev` engine track collapses into it.
 
+## [1.13.0] - 2026-12-22
+
+Pitch bend and string detune now hold, CC11 behaves, low notes are in tune at high sample rates, the hole in the mono sum is gone, and the pitch wheel has a range control. Every preset sounds slightly fuller around 800 Hz.
+
+### Added
+
+- **Bend Range** (`PITCH_BEND_RANGE`, Tuning tab header bar): ±1, 2, 3, 5, 7, 12, 24 or 48 semitones. The wheel was fixed at ±24. New instances start at ±2. Sessions saved before 1.13 load at ±24, so recorded bends play as before. Presets neither store nor change it. A change while a bent note is held re-tunes that note.
+
+### Fixed
+
+- **Bend and detune were cancelled by other controls.** Moving Bow Position, Brightness, the Expression Macro or CC74 rebuilt the string length from the note-on pitch. A note bent +100 cents dropped to 0 and stayed there; an A string detuned +50 cents did the same. The string now keeps the length it was last asked for and re-splits that.
+- **Detuned presets were out of tune on first use.** The same fault dropped the string detune from the first note each voice played after a preset load. Just-Intoned Drone, Scordatura Bass, Quarter-Tone Drone and Warped Tape Bass now sound at their written detune from the first note.
+- **Vibrato Depth turned to 0 mid-cycle left the note off pitch**, by up to the vibrato depth. It now returns to the note's pitch.
+- **A held note never came back after CC11 reached 0** (bow-friction 1.0.1). A1 went from -33 dB to -75 dB and stayed there; it now returns to its level when CC11 rises.
+- **CC11 sent before a note was ignored, and an old CC11 value could stick to later notes.** Each channel's last value now applies to its new notes, including the level of the note's attack. Reset All Controllers (CC121) returns it to full.
+- **Low notes were out of tune at high sample rates.** The string's delay had a fixed length, too short for low notes above 48 kHz: at 192 kHz E1 was 36 cents sharp, D1 214 and B0 477. It is now sized from the sample rate, down to 4 Hz.
+- **The mono sum had a deep notch at 800 Hz**, and at Width 0 both channels had it. The stereo stage built its centre signal from two versions of the string that cancel there. The centre is now flat, so the mono sum is flat at every Width, and left and right stay equally loud. In stereo this returns the missing energy: +3 dB at 800 Hz per channel at Width 1, fading to +0.3 dB at 100 Hz. Presets rise by 0.2 to 2.2 dB in stereo (E1 to E3, most on higher notes) and by 0.1 to 6.8 dB in mono.
+
+### Testing
+
+- New `O-Contrabass-voice-gate` (`tests/voice-gate`, `-DOUARICON_BUILD_TESTS=ON`), driving the processor through `processBlock`; `--dump` writes every factory preset for old/new comparison. 32 checks pass; 23 fail on 1.12.7.
+- `O-Contrabass-rt-gate`: its stock-JUCE control now carries the same per-channel CC11 rule. 0 failures, 0 render allocations.
+- All 21 render goldens re-baselined for the stereo stage (+0.35 to +2.45 dB RMS). With the old stereo stage, 16 were still byte-identical and the other five differed by -93 dBFS or less.
+
 ## [1.12.7] - 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
