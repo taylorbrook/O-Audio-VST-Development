@@ -1,10 +1,10 @@
 ---
-version: 1.7.1
+version: 1.8.0
 plugin: O-simpleSampler
 stage: 4
 status: complete
 phase: verify
-last_updated: 2026-12-11
+last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -153,3 +153,8 @@ the active built-in. Version bumped to **1.1.0**. Provenance for the surviving a
 recorded in `Source/samples/LICENSE.md`. No release ever shipped the withdrawn assets, but
 they remain in git history at commit `4ca27977` — an open decision (see
 PUBLIC-RELEASE-READINESS.md §2.2).
+
+**2026-12-22 — v1.8.0:** Review findings O-simpleSampler-1 to -5 fixed (float grain position and
+rate, float Repitch position, aliasing on transposed notes and on load, unaligned Stretch
+grains). New `dsp/BandLimitedReader.h`, `dsp/StretchAlign.h`, `tests/transpose-gate`. Findings
+-6 (default loop seam) and -7 (hard-cut steal) stay open. Not yet listened to.

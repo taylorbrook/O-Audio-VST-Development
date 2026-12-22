@@ -43,6 +43,7 @@
 #include <memory>
 #include <vector>
 #include "dsp/WindowLuts.h"     // Hann LUT for Stretch SOLA — built once, shared read-only
+#include "dsp/BandLimitedReader.h" // SourceLevels (half-rate copies for up-transposed notes)
 #include "SamplerVizAnalyzer.h" // VizRing (lock-free audio-writer / msg-reader scope/spectrum tap)
 #include "SamplerSynthesiser.h" // v1.6.4 — alloc-free findVoiceToSteal
 
@@ -328,10 +329,21 @@ private:
     // (prepareToPlay): the copy first, so a rate change does not re-read the disk.
     void restoreActiveSource (double engineRate, bool pathFirst);
 
+    // A published source: the audio at the engine rate, plus half-rate copies of the
+    // channel the voices read (channel 0). Built whole, never modified afterwards.
+    struct Source
+    {
+        explicit Source (juce::AudioBuffer<float>&& a)
+            : audio (std::move (a)), levels (audio.getReadPointer (0), audio.getNumSamples()) {}
+
+        const juce::AudioBuffer<float> audio;
+        const SourceLevels             levels;
+    };
+
     // Resample a decoded buffer (srcRate) to engineRate, capped at kMaxSourceSeconds.
-    // Returns a fully-built shared_ptr ready to atomic-publish. Sets `truncated`
+    // Files above the engine rate are low-passed first (v1.8.0). Sets `truncated`
     // when the source exceeded the cap.
-    std::shared_ptr<juce::AudioBuffer<float>>
+    juce::AudioBuffer<float>
         resampleToEngineRate (const juce::AudioBuffer<float>& src, double srcRate,
                               double engineRate, bool& truncated) const;
 
@@ -387,7 +399,7 @@ private:
     // currentSource; the previous generation is held one swap longer by retiredSource,
     // so any in-flight audio block finishes reading the old buffer before it is freed
     // (depth-1 is safe: swaps are user-paced, one per message-thread turn).
-    std::atomic<juce::AudioBuffer<float>*> sourceForAudio { nullptr };
+    std::atomic<const Source*> sourceForAudio { nullptr };
 
     // Owning shared_ptrs — touched ONLY off the audio thread, guarded by sourceMutex
     // (NOT the deprecated std::atomic_load/store(shared_ptr) — RT-safety item 2). The
@@ -395,8 +407,8 @@ private:
     // AsyncUpdater + setStateInformation = the message thread); the readers are
     // getSourceThumbnail + computeZeroCrossSnaps. The mutex makes the prepareToPlay-
     // writer vs editor-reader boundary race-free. The audio thread NEVER locks it.
-    std::shared_ptr<juce::AudioBuffer<float>> currentSource;     // live owner
-    std::shared_ptr<juce::AudioBuffer<float>> retiredSource;     // previous generation (depth 1)
+    std::shared_ptr<const Source> currentSource;     // live owner
+    std::shared_ptr<const Source> retiredSource;     // previous generation (depth 1)
     juce::CriticalSection sourceMutex;                           // guards currentSource/retiredSource + the session copy below — off-audio only
 
     // Self-contained copy of the current USER source (dropped or picker), as a

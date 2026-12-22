@@ -18,7 +18,7 @@ findings:
   warning: 6
   info: 5
   total: 13
-resolved: [CR-01, CR-02]
+resolved: [CR-01, CR-02, WR-01]
 resolved_date: 2026-07-16
 status: issues_found
 ---
@@ -83,6 +83,8 @@ if (old != nullptr)
 ## Warnings
 
 ### WR-01: `(float) readPos` quantizes the fractional read position — audible degradation on long sources
+
+> **RESOLVED 2026-12-22 (v1.8.0)** — reads take a double (`SourceReader` in `Source/dsp/BandLimitedReader.h`); Stretch grains hold position and rate in double too. Gated by `tests/transpose-gate` ([pitch], [precise]).
 
 **File:** `plugins/O-simpleSampler/Source/SampleVoice.h:129, 170, 203-214`
 **Issue:** `readPos` is correctly accumulated in `double`, but both call sites cast it to `float` before `readSourceLagrange`, and `frac` is computed in `float`. Float has a 24-bit mantissa: beyond ~2^20 samples (~21 s at 48 kHz) the representable step is 0.125 samples; at the 30 s cap at 192 kHz (5.76 M samples) it is **0.5 samples** — the Lagrange `frac` collapses to two values. Interpolation degrades to stair-stepped nearest-ish reads late in the sample: zipper noise, aliasing, and pitch wobble that worsen the further the read head travels.

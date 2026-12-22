@@ -17,7 +17,7 @@ juce_add_plugin(O-simpleSampler
     PLUGIN_CODE OsSm
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-simpleSampler${OUARICON_DEV_SUFFIX}"
-    VERSION "1.7.1"
+    VERSION "1.8.0"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -149,6 +149,8 @@ target_compile_definitions(O-simpleSampler
 option(OUARICON_BUILD_TESTS "Build O-simpleSampler render-test harness" OFF)
 if(OUARICON_BUILD_TESTS)
     add_subdirectory(tests/render-harness)
+    # v1.8.0: pitch precision, aliasing (transposed reads + load), Stretch alignment.
+    add_subdirectory(tests/transpose-gate)
     # v1.6.4: RT gate (voice-steal allocations, ported-vs-stock pick + audio).
     # macOS only: malloc_logger hook.
     if(APPLE)

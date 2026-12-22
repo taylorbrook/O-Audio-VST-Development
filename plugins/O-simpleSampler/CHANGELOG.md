@@ -3,6 +3,36 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.8.0] - 2026-12-22
+
+**Transposed notes are clean: Stretch stays in tune and steady, and bright sounds no longer turn metallic when played up.** No parameter, preset or session change.
+
+### Fixed
+
+- **Stretch plays the right pitch all the way through a sample.** Notes drifted off pitch after the first seconds (one semitone down was about 12 cents flat from 3 s), and past about 22 s a note one semitone up played at the root pitch.
+- **Stretch no longer flutters.** Overlapping grains met at arbitrary phase and partly cancelled about 33 times a second, by up to 15 dB on a steady tone. Each grain now starts where it best matches the one it overlaps, within 10 ms of its place in time.
+- **Playing a sample above its root key no longer adds false tones.** Content too high for the transposed note folded back into the audible range only 2 to 10 dB down. It is now removed before the read, in both pitch modes.
+- **Files recorded above the session's sample rate load without folding.** A 96 kHz file in a 44.1 kHz session put its ultrasonic content into the audible range almost at full level.
+- **Repitch is as clean late in a long file as at the start.** Added noise rose to -46 dB by 25 s; it now stays below -85 dB throughout.
+
+### What sounds different
+
+- Stretch away from the root key is steadier and slightly fuller, because grains no longer cancel. The position in the sample can lead or lag by up to 10 ms. At the root key nothing changes.
+- Repitch above the root key loses the folded tones. Below 8 kHz the factory presets stay within 0.15 dB of 1.7.1, apart from up to 0.5 dB in the piano's faint rumble under 300 Hz two octaves up. From 8 to 16 kHz they move by up to 0.5 dB, above 16 kHz by up to 2.5 dB. The gentle roll-off that transposed notes have always had is kept.
+- Files above the session rate keep their top octave: a 48 kHz file in a 44.1 kHz session was about 2 dB dull at 18 kHz.
+- Repitch at or below the root key is unchanged on the built-in piano (differences under -95 dB; with Vintage on, under -69 dB).
+
+### Notes
+
+- Load time and memory rise a little: 30 s at 96 kHz takes about 0.07 s to prepare instead of 0.01 s, and a loaded sample takes twice the memory.
+- Sixteen Stretch voices started together peak at about 0.27 ms of CPU in a 1.33 ms buffer (before: 0.02 ms); the average is 0.04 ms.
+
+### Testing
+
+- New `tests/transpose-gate`: 149 checks pass; 65 of them fail on 1.7.1.
+- render-harness and rt-gate (no audio-thread allocations) pass unchanged.
+- Not yet listened to.
+
 ## [1.7.1] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

@@ -354,9 +354,8 @@ int OSimpleSamplerAudioProcessor::builtInIndexForIdentity (const juce::String& i
 }
 
 // Resample a decoded buffer (srcRate) to engineRate, capped at the source-length
-// cap. Returns a fully-built shared_ptr ready to publish. `truncated` is set when
-// the source exceeded the cap.
-std::shared_ptr<juce::AudioBuffer<float>>
+// cap. `truncated` is set when the source exceeded the cap.
+juce::AudioBuffer<float>
 OSimpleSamplerAudioProcessor::resampleToEngineRate (const juce::AudioBuffer<float>& src,
                                                     double srcRate, double engineRate,
                                                     bool& truncated) const
@@ -370,13 +369,20 @@ OSimpleSamplerAudioProcessor::resampleToEngineRate (const juce::AudioBuffer<floa
     truncated  = (numOut > maxOut);
     numOut     = juce::jlimit (1, maxOut, numOut);
 
-    auto out = std::make_shared<juce::AudioBuffer<float>> (nCh, numOut);
-    out->clear();
+    juce::AudioBuffer<float> out (nCh, numOut);
+    out.clear();
     for (int ch = 0; ch < nCh; ++ch)
     {
+        // Above the engine rate the file is low-passed as it is decimated (v1.8.0:
+        // LagrangeInterpolator has no low-pass, so ultrasonic content folded down).
+        if (ratio > 1.0)
+        {
+            RateConverter::resampleDown (src.getReadPointer (ch), nSmp, ratio, out.getWritePointer (ch), numOut);
+            continue;
+        }
         juce::LagrangeInterpolator interp;       // streaming one-shot — correct for a whole-buffer resample
         interp.reset();
-        interp.process (ratio, src.getReadPointer (ch), out->getWritePointer (ch), numOut);
+        interp.process (ratio, src.getReadPointer (ch), out.getWritePointer (ch), numOut);
     }
     return out;
 }
@@ -450,7 +456,7 @@ void OSimpleSamplerAudioProcessor::publishDecoded (const juce::AudioBuffer<float
                                                    const juce::String& identity)
 {
     bool truncated = false;
-    auto resampled = resampleToEngineRate (decoded, srcRate, engineRate, truncated);
+    auto built = std::make_shared<const Source> (resampleToEngineRate (decoded, srcRate, engineRate, truncated));
     lastLoadTruncated.store (truncated, std::memory_order_relaxed);   // Stage-3 UI notice (>30 s)
 
     // RT-safe publish (RESEARCH §3). Keep the previous buffer alive ONE generation
@@ -463,7 +469,7 @@ void OSimpleSamplerAudioProcessor::publishDecoded (const juce::AudioBuffer<float
     {
         const juce::ScopedLock sl (sourceMutex);
         retiredSource = std::move (currentSource);
-        currentSource = std::move (resampled);
+        currentSource = std::move (built);
         sourceForAudio.store (currentSource.get(), std::memory_order_release);
     }
     currentSourceIdentity = identity;
@@ -487,10 +493,11 @@ juce::MemoryBlock OSimpleSamplerAudioProcessor::encodeSessionCopy (const juce::A
 {
     using SampleFormat = juce::AudioFormatWriterOptions::SampleFormat;
 
-    // The engine never reads past the 30 s cap; the margin covers the Lagrange
-    // resampler's look-ahead, so resampling this head gives the same samples as
-    // resampling the whole file did.
-    const double capSmp = (double) kMaxSourceSeconds * rate + 64.0;
+    // The engine never reads past the 30 s cap; the margin covers the resampler's
+    // look-ahead (sized for engine rates down to 8 kHz), so resampling this head
+    // gives the same samples as resampling the whole file did.
+    const double capSmp = (double) kMaxSourceSeconds * rate
+                          + 64.0 + RateConverter::lookAhead (juce::jmax (1.0, rate / 8000.0));
     const int    nSmp   = (double) buf.getNumSamples() > capSmp ? (int) capSmp : buf.getNumSamples();
     if (nSmp <= 0 || rate <= 0.0)
         return {};
@@ -631,16 +638,16 @@ std::vector<float> OSimpleSamplerAudioProcessor::getSourceThumbnail (int numPair
     // Message-thread read: copy the owning shared_ptr under the lock (held for this
     // call) so a concurrent prepareToPlay/AsyncUpdater publish can't free it mid-scan.
     // Off the audio thread, so locking is fine.
-    std::shared_ptr<juce::AudioBuffer<float>> src;
+    std::shared_ptr<const Source> src;
     {
         const juce::ScopedLock sl (sourceMutex);
         src = currentSource;
     }
-    if (src == nullptr || src->getNumSamples() <= 0)
+    if (src == nullptr || src->audio.getNumSamples() <= 0)
         return {};
 
-    const float* data = src->getReadPointer (0);    // mono read (channel 0), matches the engine
-    const int    len  = src->getNumSamples();
+    const float* data = src->audio.getReadPointer (0);    // mono read (channel 0), matches the engine
+    const int    len  = src->audio.getNumSamples();
 
     std::vector<float> out;
     out.resize ((size_t) numPairs * 2, 0.0f);
@@ -996,12 +1003,12 @@ void OSimpleSamplerAudioProcessor::computeZeroCrossSnaps()
 {
     // Off-audio reader (prepareToPlay / handleAsyncUpdate / setStateInformation):
     // copy the owning shared_ptr under the lock and hold it for the scan.
-    std::shared_ptr<juce::AudioBuffer<float>> snapSrc;
+    std::shared_ptr<const Source> snapSrc;
     {
         const juce::ScopedLock sl (sourceMutex);
         snapSrc = currentSource;
     }
-    if (snapSrc == nullptr || snapSrc->getNumSamples() <= 1)
+    if (snapSrc == nullptr || snapSrc->audio.getNumSamples() <= 1)
     {
         // Invalidate → audio thread falls back to the live %-computed bounds.
         snapRegionStart.store (-1, std::memory_order_relaxed);
@@ -1011,8 +1018,8 @@ void OSimpleSamplerAudioProcessor::computeZeroCrossSnaps()
         return;
     }
 
-    const float* d   = snapSrc->getReadPointer (0);
-    const int    len = snapSrc->getNumSamples();
+    const float* d   = snapSrc->audio.getReadPointer (0);
+    const int    len = snapSrc->audio.getNumSamples();
 
     // Nominal region bounds (% of source) — mirror the processBlock math.
     const float startPct = juce::jlimit (0.0f, 100.0f, startParam->load());
@@ -1055,8 +1062,8 @@ void OSimpleSamplerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
     // path. retiredSource (message side) keeps the previous generation alive until the
     // next user-paced swap, so this pointer stays valid for the whole block.
     auto* src = sourceForAudio.load (std::memory_order_acquire);
-    const float* srcPtr = (src != nullptr && src->getNumSamples() > 0) ? src->getReadPointer (0) : nullptr;
-    const int    srcLen = (src != nullptr) ? src->getNumSamples() : 0;
+    const float* srcPtr = (src != nullptr && src->audio.getNumSamples() > 0) ? src->audio.getReadPointer (0) : nullptr;
+    const int    srcLen = (src != nullptr) ? src->audio.getNumSamples() : 0;
 
     // --- Read APVTS atomics once and build the per-voice param push ----------
     // Voices never touch the APVTS — the processor reads it here and calls
@@ -1142,7 +1149,7 @@ void OSimpleSamplerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
         if (auto* sv = dynamic_cast<SampleVoice*> (synth.getVoice (v)))
         {
             sv->setParams (p);
-            sv->setSource (srcPtr, srcLen);
+            sv->setSource (srcPtr, srcLen, src != nullptr ? &src->levels : nullptr);
         }
 
     // --- Render the sampler voices -------------------------------------------

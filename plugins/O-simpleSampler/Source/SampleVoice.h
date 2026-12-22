@@ -25,8 +25,9 @@
     A custom juce::SynthesiserVoice (NOT juce::SamplerVoice) that plays the shared
     source buffer through a fractional-read varispeed ("Repitch") head: each held
     MIDI note sets a read increment (keyRatio) relative to the live Root Key, the
-    head reads the source with 4-point Lagrange interpolation, an anti-alias
-    one-pole band-limits up-transposed notes, and a per-voice juce::ADSR + a
+    head reads the source with 4-point Lagrange interpolation (up-transposed notes:
+    a band-limited sinc read, v1.8.0, dsp/BandLimitedReader.h), a gentle one-pole
+    darkens up-transposed notes, and a per-voice juce::ADSR + a
     velocity-sensitivity blend (velToAmp) shape the amplitude. Confined to the
     [startSamp, endSamp) region (one-shot in Phase 2.1 — no loop yet).
 
@@ -39,7 +40,8 @@
 
     Phase 2.2b (this file): Stretch SOLA — a voice-local time axis (timePos) drives
     a fixed-hop synchronous-granular overlap-add (60 ms Hann grains, hop = grainSize/2
-    => 2x overlap) whose grains ride the key rate (RESEARCH P6). pitchMode (LATCHED at
+    => 2x overlap) whose grains ride the key rate (RESEARCH P6). Each grain's start is
+    aligned to the outgoing grain (v1.8.0, dsp/StretchAlign.h). pitchMode (LATCHED at
     note-on) forks ONLY the read head: Repitch advances readPos by voiceRate; Stretch
     advances timePos at 1x realtime (duration preserved, pitch tracks the key). Both
     feed the SAME shared downstream tail. The Hann window LUT is a single processor-
@@ -74,7 +76,8 @@
 #include "SampleSound.h"
 #include "dsp/Grain.h"                    // Grain POD — SOLA-native (readPos=time, rate=pitch)
 #include "dsp/WindowLuts.h"              // Hann LUT (shape 4); processor-owned, shared read-only
-#include "dsp/LagrangeInterpolation.h"   // global lagrangeInterpolate(ym1,y0,y1,y2,frac)
+#include "dsp/BandLimitedReader.h"        // SourceReader / SourceView / ReaderTables
+#include "dsp/StretchAlign.h"             // alignedGrainStart (WSOLA)
 
 //==============================================================================
 // Block-pushed parameter bundle. The processor reads the APVTS atomics once per
@@ -143,10 +146,10 @@ public:
     // Source snapshot the processor sets once per block: a raw pointer + length
     // (the processor holds the owning shared_ptr alive for the whole block). The
     // voice only ever READS this — it never owns an AudioBuffer. Null → silence.
-    void setSource (const float* src, int len) noexcept
+    // `levels` are the source's half-rate copies, read by up-transposed notes.
+    void setSource (const float* src, int len, const SourceLevels* levels = nullptr) noexcept
     {
-        sourcePtr = src;
-        sourceLen = len;
+        source = { src, len, levels };
     }
 
     // Shared window-LUT table (owned by the processor — built ONCE off the audio
@@ -216,6 +219,7 @@ public:
         {
             for (auto& g : grains) g.active = false;
             nextGrain             = 0;
+            lastGrain             = -1;
             samplesUntilNextGrain = 0;
         }
 
@@ -233,7 +237,9 @@ public:
         const float v = juce::jlimit (0.0f, 1.0f, params.velToAmp * 0.01f);
         velLevel = (1.0f - v) + v * juce::jlimit (0.0f, 1.0f, velocity);
 
-        // AA one-pole: engage only for up-transposed notes (voiceRate > 1). The
+        // One-pole on up-transposed notes (voiceRate > 1). Since v1.8.0 the reader
+        // itself removes what would alias; this stays because its gentle roll-off is
+        // part of how transposed notes have always sounded. The
         // cutoff fc = 0.5·fs/rate and its smoothing coefficient depend only on the
         // (per-note-constant) rate, so both are computed ONCE here — no per-sample
         // std::exp in the render loop (RESEARCH §2.3 / DSP-02). State primed to the
@@ -243,7 +249,8 @@ public:
                   ? 1.0f - std::exp (-juce::MathConstants<float>::twoPi
                            * (0.5f * (float) fs / (float) voiceRate) / (float) fs)
                   : 0.0f;
-        aaState   = readSourceLagrange (sourcePtr, sourceLen, (float) readPos);
+        reader    = SourceReader (source, voiceRate, readerTables);
+        aaState   = reader (readPos);
 
         // Apply any envelope params deferred while the previous tail released.
         releasing = false;
@@ -282,7 +289,7 @@ public:
             return;
 
         // No usable source / empty region → free the voice (never read OOB).
-        if (sourcePtr == nullptr || sourceLen <= 0 || params.endSamp <= params.startSamp)
+        if (source.data == nullptr || source.len <= 0 || params.endSamp <= params.startSamp)
         {
             ampEnv.reset();
             clearCurrentNote();
@@ -292,8 +299,9 @@ public:
 
         const double fs    = getSampleRate();
         const int    numCh = out.getNumChannels();
-        const float* src   = sourcePtr;
-        const int    len   = sourceLen;
+
+        // Rebuilt per block: the source may have been swapped since the last one.
+        reader = SourceReader (source, voiceRate, readerTables);
 
         // --- Loop config (live per block; bounds already %-of-region + zero-cross
         //     snapped processor-side). A degenerate loop (loopLen<=1) falls back to
@@ -372,8 +380,8 @@ public:
                         continue;
 
                     const float env = (windowLuts != nullptr) ? windowLuts->read (4, g.phase) : 0.0f;
-                    float gs = readSourceLagrange (src, len, g.readPos);
-                    gs = aaOnePole (gs, g.aaCoeff, g.aaEngaged, g.aaState);   // per-grain band-limit
+                    float gs = reader (g.readPos);
+                    gs = aaOnePole (gs, g.aaCoeff, g.aaEngaged, g.aaState);   // per-grain tone
                     s += gs * env;
 
                     g.readPos += g.rate;          // grain reads forward at the key rate
@@ -403,12 +411,12 @@ public:
                         {
                             const float x = (float) ((readPos - fadeStart) / (double) xfade);
                             const auto  w = equalPowerWeights (x);
-                            const float a = readSourceLagrange (src, len, (float) readPos);
-                            const float b = readSourceLagrange (src, len, (float) (readPos - loopLen));
+                            const float a = reader (readPos);
+                            const float b = reader (readPos - loopLen);
                             s = a * w.first + b * w.second;
                         }
                         else
-                            s = readSourceLagrange (src, len, (float) readPos);
+                            s = reader (readPos);
                     }
                     else
                     {
@@ -417,12 +425,12 @@ public:
                         {
                             const float x = (float) ((fadeStart - readPos) / (double) xfade);
                             const auto  w = equalPowerWeights (x);
-                            const float a = readSourceLagrange (src, len, (float) readPos);
-                            const float b = readSourceLagrange (src, len, (float) (readPos + loopLen));
+                            const float a = reader (readPos);
+                            const float b = reader (readPos + loopLen);
                             s = a * w.first + b * w.second;
                         }
                         else
-                            s = readSourceLagrange (src, len, (float) readPos);
+                            s = reader (readPos);
                     }
                 }
                 else if (validLoop && loopMode == 2)
@@ -430,21 +438,21 @@ public:
                     // Ping-pong (NET-NEW, RESEARCH P3.3) — reflect at the bounds; soften
                     // the turnaround by crossfading the reflected head (reads the opposite
                     // direction: mirror of readPos across the near boundary).
-                    s = readSourceLagrange (src, len, (float) readPos);
+                    s = reader (readPos);
                     if (xfade > 0)
                     {
                         if (dir > 0 && readPos >= (double) loopEnd - xfade)
                         {
                             const float x = (float) ((readPos - ((double) loopEnd - xfade)) / (double) xfade);
                             const auto  w = equalPowerWeights (x);
-                            const float b = readSourceLagrange (src, len, (float) (2.0 * (double) loopEnd - readPos));
+                            const float b = reader (2.0 * (double) loopEnd - readPos);
                             s = s * w.first + b * w.second;
                         }
                         else if (dir < 0 && readPos <= (double) loopStart + xfade)
                         {
                             const float x = (float) (((double) loopStart + xfade - readPos) / (double) xfade);
                             const auto  w = equalPowerWeights (x);
-                            const float b = readSourceLagrange (src, len, (float) (2.0 * (double) loopStart - readPos));
+                            const float b = reader (2.0 * (double) loopStart - readPos);
                             s = s * w.first + b * w.second;
                         }
                     }
@@ -452,10 +460,10 @@ public:
                 else
                 {
                     // One-shot (no loop) — plain Repitch read.
-                    s = readSourceLagrange (src, len, (float) readPos);
+                    s = reader (readPos);
                 }
 
-                // Anti-alias one-pole (band-limits up-pitch). Its state carries ACROSS
+                // One-pole roll-off on up-pitched notes. Its state carries ACROSS
                 // the loop wrap — that is why the wrap subtracts loopLen (preserves
                 // sub-sample phase) rather than hard-jumping. (Stretch does its AA
                 // per-grain inside the overlap-add sum, so this is Repitch-only.)
@@ -622,25 +630,9 @@ private:
     }
 
     //==========================================================================
-    // Random-access fractional read into the source (clamp at bounds — a read off
-    // the region/loop boundary saturates to the edge sample, no OOB). Ported
-    // verbatim from O-simpleGrain/Source/GrainVoice.h (RESEARCH §2.2).
-    static float readSourceLagrange (const float* src, int len, float pos) noexcept
-    {
-        if (src == nullptr || len <= 0)
-            return 0.0f;
-
-        const int   i0   = (int) pos;
-        const float frac = pos - (float) i0;
-        const int   im1  = juce::jlimit (0, len - 1, i0 - 1);
-        const int   ip0  = juce::jlimit (0, len - 1, i0);
-        const int   ip1  = juce::jlimit (0, len - 1, i0 + 1);
-        const int   ip2  = juce::jlimit (0, len - 1, i0 + 2);
-        return lagrangeInterpolate (src[im1], src[ip0], src[ip1], src[ip2], frac);
-    }
-
-    // Anti-aliasing one-pole (RESEARCH §2.3 / DSP-02). Band-limits up-transposed
-    // reads before the fractional read crosses Nyquist. The cutoff, its smoothing
+    // One-pole roll-off for up-transposed reads (RESEARCH §2.3 / DSP-02). It runs at
+    // the output rate, after the read, so it cannot stop aliasing: SourceReader does
+    // that (v1.8.0). The cutoff, its smoothing
     // coefficient, and the engage decision are precomputed ON note-on (constant per
     // note — see startNote), so this hot-path helper is one branch + one
     // multiply-add, NO transcendental. When not engaged the read passes through and
@@ -699,10 +691,17 @@ private:
         g.lengthSamples = lenSamp;
         g.shape         = 4;                       // Hann (the only SOLA window)
 
-        // SOLA: read start = the voice-local TIME axis (NOT playhead + spray); read
-        // rate = the key resample (NOT grainPitch/pitchSpray). Zero ALL spray.
-        g.readPos = (float) timePos;
-        g.rate    = (float) voiceRate;
+        // SOLA: read start = the voice-local TIME axis (NOT playhead + spray), moved
+        // up to 10 ms to line up with the grain it overlaps (v1.8.0). The first grain
+        // of a note has nothing to line up with. Read rate = the key resample.
+        g.readPos = timePos;
+        if (lastGrain >= 0 && lastGrain != target && grains[(size_t) lastGrain].active)
+            g.readPos = StretchAlign::alignedGrainStart (source, getSampleRate(), timePos,
+                                                         grains[(size_t) lastGrain].readPos,
+                                                         0.5 * (double) lenSamp * voiceRate,
+                                                         (double) params.startSamp, (double) params.endSamp);
+        g.rate    = voiceRate;
+        lastGrain = target;
 
         // Mono-centred. pan/panL/panR are vestigial here — the overlap-add output
         // ignores them (a single mono accumulated `s`); kept coherent for any viz tap.
@@ -714,13 +713,15 @@ private:
         // cutoff and smoothing coeff depend only on the (per-grain-constant) rate, so
         // both are computed ONCE here — no per-sample std::exp in the overlap-add loop.
         const float fs = (float) getSampleRate();
-        g.aaEngaged = (g.rate > 1.0f);
+        // Compared as float on purpose: Fine's 0 default is a rounding error above 0, and
+        // a root-key grain must stay unfiltered.
+        g.aaEngaged = ((float) g.rate > 1.0f);
         g.aaCoeff   = g.aaEngaged
                     ? 1.0f - std::exp (-juce::MathConstants<float>::twoPi
-                             * (0.5f * fs / g.rate) / fs)
+                             * (0.5f * fs / (float) g.rate) / fs)
                     : 0.0f;
         // Prime the AA state to the first read sample so the filter starts settled.
-        g.aaState   = readSourceLagrange (sourcePtr, sourceLen, g.readPos);
+        g.aaState   = reader (g.readPos);
 
         nextGrain = (target + 1) % N;
     }
@@ -732,8 +733,9 @@ private:
     SamplerVoiceParams params;
 
     // Source snapshot (raw pointer set per block; processor holds the shared_ptr).
-    const float* sourcePtr = nullptr;
-    int          sourceLen = 0;
+    SourceView   source;
+    SourceReader reader;                                          // for voiceRate, see startNote
+    const ReaderTables& readerTables = ReaderTables::get();       // built off the audio thread
 
     double voiceRate = 1.0;     // Repitch read-increment ratio (keyRatio)
     double readPos   = 0.0;     // current fractional source position
@@ -761,6 +763,7 @@ private:
     double timePos              = 0.0;   // voice-local TIME axis (advances at 1× realtime)
     int    samplesUntilNextGrain = 0;    // SOLA scheduler countdown (hop = grainSize/2)
     int    nextGrain             = 0;    // round-robin pool cursor for spawn search
+    int    lastGrain             = -1;   // most recent grain (-1: none yet in this note)
 
     // Shared window-LUT table (processor-owned; built ONCE off the audio thread, shared
     // read-only by all 16 voices). RT-CRITICAL: never per-voice / never built in render.

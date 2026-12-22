@@ -41,8 +41,9 @@
 struct Grain
 {
     bool   active        = false;
-    float  readPos       = 0.0f;   // absolute fractional position in the SOURCE buffer (samples)
-    float  rate          = 1.0f;   // read increment = voiceRate * 2^((grainPitch + spray)/12)
+    // double (v1.8.0): float steps rounded a semitone to +5 cents within 3 s of audio.
+    double readPos       = 0.0;    // absolute fractional position in the SOURCE buffer (samples)
+    double rate          = 1.0;    // read increment = voiceRate * 2^((grainPitch + spray)/12)
     float  phase         = 0.0f;   // window phase 0..1
     float  phaseInc      = 0.0f;   // = 1.0f / lengthSamples
     float  lengthSamples = 0.0f;   // grainSize ms * fs
@@ -55,7 +56,7 @@ struct Grain
     float  panL          = 0.70710677f;   // cos(pan*π/2)
     float  panR          = 0.70710677f;   // sin(pan*π/2)
 
-    // Anti-aliasing one-pole (per grain). The cutoff depends only on `rate`, which
+    // One-pole roll-off (per grain). The cutoff depends only on `rate`, which
     // is constant for the grain, so the smoothing coefficient is precomputed ONCE
     // on spawn (no per-sample std::exp in the render loop). `aaEngaged` is true only
     // for up-transposed grains (rate > 1); otherwise the read is passed through.
