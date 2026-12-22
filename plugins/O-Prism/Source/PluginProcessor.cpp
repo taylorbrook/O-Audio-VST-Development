@@ -702,6 +702,17 @@ OPrismAudioProcessor::OPrismAudioProcessor()
     pOscATable      = parameters.getRawParameterValue ("oscATable");
     pOscBTable      = parameters.getRawParameterValue ("oscBTable");
 
+    // Smoothed base values (O-Prism-4), in PrismVoice::RampRow order
+    static const char* const rampParamIds[] {
+        "oscAPos", "oscBPos", "oscALevel", "oscBLevel", "oscAPan", "oscBPan", "oscMix",
+        "oscAWarpAmt", "oscBWarpAmt", "subLevel", "noiseLevel",
+        "filtACutoff", "filtBCutoff", "filtARes", "filtBRes", "filtADrive", "filtBDrive",
+        "filtAEnvDepth", "filtBEnvDepth"
+    };
+    static_assert (std::size (rampParamIds) == static_cast<size_t> (kNumRampParams));
+    for (size_t i = 0; i < pRampParam.size(); ++i)
+        pRampParam[i] = parameters.getRawParameterValue (rampParamIds[i]);
+
     // Processor-level mod matrix for global FX destinations (WR-02)
     fxModMatrix.setAPVTS (&parameters);
 
@@ -792,6 +803,38 @@ void OPrismAudioProcessor::advanceGlobalLfoPhases (int numSamples, double sample
     }
 }
 
+void OPrismAudioProcessor::fillRampRows (int numSamples, bool snap)
+{
+    const int n = juce::jmin (numSamples, rampBuffers.getNumSamples());
+
+    const auto fill = [n, snap] (auto& ramp, float target, float* row)
+    {
+        if (snap)
+            ramp.setCurrentAndTargetValue (target);
+        else
+            ramp.setTargetValue (target);
+
+        if (ramp.isSmoothing())
+            for (int s = 0; s < n; ++s)
+                row[s] = ramp.getNextValue();
+        else
+            juce::FloatVectorOperations::fill (row, target, n);
+    };
+
+    for (int i = 0; i < PrismVoice::kNumRampRows; ++i)
+    {
+        const float target = i == PrismVoice::rowModWheel   ? modWheelValue.load (std::memory_order_relaxed)
+                           : i == PrismVoice::rowAftertouch ? aftertouchValue.load (std::memory_order_relaxed)
+                           : pRampParam[static_cast<size_t> (i)]->load();
+        float* row = rampBuffers.getWritePointer (i);
+
+        if (i == PrismVoice::rowFiltACutoff || i == PrismVoice::rowFiltBCutoff)
+            fill (cutoffRamps[static_cast<size_t> (i - PrismVoice::rowFiltACutoff)], target, row);
+        else
+            fill (baseRamps[static_cast<size_t> (i)], target, row);
+    }
+}
+
 void OPrismAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
@@ -807,6 +850,13 @@ void OPrismAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 
     // Effects chain
     preparedBlockSize = juce::jmax (1, samplesPerBlock);
+
+    // Smoothed base values (O-Prism-4): start every row at its current value
+    rampBuffers.setSize (PrismVoice::kNumRampRows, preparedBlockSize);
+    for (auto& ramp : baseRamps)   ramp.reset (sampleRate, kBaseRampSeconds);
+    for (auto& ramp : cutoffRamps) ramp.reset (sampleRate, kBaseRampSeconds);
+    fillRampRows (preparedBlockSize, true);
+
     juce::dsp::ProcessSpec spec { sampleRate, static_cast<juce::uint32> (preparedBlockSize), 2 };
     distortion.prepare (spec);
     chorus.prepare (spec);
@@ -946,6 +996,12 @@ void OPrismAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         else if (msg.isChannelPressure()) // Channel aftertouch
             aftertouchValue.store (msg.getChannelPressureValue() / 127.0f, std::memory_order_relaxed);
     }
+
+    // Smoothed base values for this block (O-Prism-4). With no voice sounding
+    // there is nothing to declick, so the rows snap: the first note after a
+    // preset load or a knob move starts on the new values, not on a 5 ms ramp
+    // from the old ones.
+    fillRampRows (buffer.getNumSamples(), ! synthesiser.isAnyVoiceActive());
 
     // Render synth voices
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());

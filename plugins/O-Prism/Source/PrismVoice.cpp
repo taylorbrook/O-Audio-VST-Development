@@ -54,11 +54,7 @@ void PrismVoice::setAPVTS (juce::AudioProcessorValueTreeState* apvts)
     pOscAUnison    = apvts->getRawParameterValue ("oscAUnison");
     pOscADetune    = apvts->getRawParameterValue ("oscADetune");
     pOscAWidth     = apvts->getRawParameterValue ("oscAWidth");
-    pOscAPos       = apvts->getRawParameterValue ("oscAPos");
-    pOscALevel     = apvts->getRawParameterValue ("oscALevel");
-    pOscAPan       = apvts->getRawParameterValue ("oscAPan");
     pOscAWarpType  = apvts->getRawParameterValue ("oscAWarpType");
-    pOscAWarpAmt   = apvts->getRawParameterValue ("oscAWarpAmt");
 
     pOscBCoarse    = apvts->getRawParameterValue ("oscBCoarse");
     pOscBFine      = apvts->getRawParameterValue ("oscBFine");
@@ -66,36 +62,20 @@ void PrismVoice::setAPVTS (juce::AudioProcessorValueTreeState* apvts)
     pOscBUnison    = apvts->getRawParameterValue ("oscBUnison");
     pOscBDetune    = apvts->getRawParameterValue ("oscBDetune");
     pOscBWidth     = apvts->getRawParameterValue ("oscBWidth");
-    pOscBPos       = apvts->getRawParameterValue ("oscBPos");
-    pOscBLevel     = apvts->getRawParameterValue ("oscBLevel");
-    pOscBPan       = apvts->getRawParameterValue ("oscBPan");
     pOscBWarpType  = apvts->getRawParameterValue ("oscBWarpType");
-    pOscBWarpAmt   = apvts->getRawParameterValue ("oscBWarpAmt");
-
-    pOscMix        = apvts->getRawParameterValue ("oscMix");
 
     pSubShape      = apvts->getRawParameterValue ("subShape");
     pSubOctave     = apvts->getRawParameterValue ("subOctave");
-    pSubLevel      = apvts->getRawParameterValue ("subLevel");
     pSubRouting    = apvts->getRawParameterValue ("subRouting");
     pNoiseType     = apvts->getRawParameterValue ("noiseType");
-    pNoiseLevel    = apvts->getRawParameterValue ("noiseLevel");
 
     pFiltAType     = apvts->getRawParameterValue ("filtAType");
-    pFiltACutoff   = apvts->getRawParameterValue ("filtACutoff");
-    pFiltARes      = apvts->getRawParameterValue ("filtARes");
-    pFiltADrive    = apvts->getRawParameterValue ("filtADrive");
     pFiltAKeyTrack = apvts->getRawParameterValue ("filtAKeyTrack");
 
     pFiltBType     = apvts->getRawParameterValue ("filtBType");
-    pFiltBCutoff   = apvts->getRawParameterValue ("filtBCutoff");
-    pFiltBRes      = apvts->getRawParameterValue ("filtBRes");
-    pFiltBDrive    = apvts->getRawParameterValue ("filtBDrive");
     pFiltBKeyTrack = apvts->getRawParameterValue ("filtBKeyTrack");
 
     pFiltRouting   = apvts->getRawParameterValue ("filtRouting");
-    pFiltAEnvDepth = apvts->getRawParameterValue ("filtAEnvDepth");
-    pFiltBEnvDepth = apvts->getRawParameterValue ("filtBEnvDepth");
 
     pAmpAttack     = apvts->getRawParameterValue ("ampAttack");
     pAmpDecay      = apvts->getRawParameterValue ("ampDecay");
@@ -188,6 +168,9 @@ void PrismVoice::prepare (double sampleRate, int /*samplesPerBlock*/)
     lfo2.prepare (sampleRate);
     lfo3.prepare (sampleRate);
     lfo4.prepare (sampleRate);
+
+    tailLength = juce::jmax (1, static_cast<int> (std::lround (kStealTailSeconds * sampleRate)));
+    clearStealTail();
 }
 
 bool PrismVoice::canPlaySound (juce::SynthesiserSound* sound)
@@ -208,7 +191,13 @@ void PrismVoice::setWavetableB (const WavetableData* table)
 void PrismVoice::startNote (int midiNoteNumber, float velocity,
                             juce::SynthesiserSound*, int currentPitchWheelPosition)
 {
-    bool wasActive = getCurrentlyPlayingNote() >= 0;
+    // O-Prism-1: ask the envelope, not getCurrentlyPlayingNote(). juce::Synthesiser
+    // assigns the new note number BEFORE it calls startNote(), so that test was
+    // always true: every glide started from whatever pitch this voice object
+    // last played, and the start phases were never reset. A stolen voice has
+    // already been through stopNote (false), so it reads inactive here and
+    // takes the last-played seed below like any other fresh voice.
+    const bool wasActive = ampEnvelope.isActive();
     currentMidiNote = midiNoteNumber;
 
     // Apply velocity curve transformation
@@ -261,17 +250,23 @@ void PrismVoice::startNote (int midiNoteNumber, float velocity,
     // Compose multiplicatively after TuningEngine, before glide/oscillator setup.
     // Helper uses exchange(0.0) internally so retriggered notes at the same
     // pitch in a later block don't inherit a stale offset.
+    //
+    // O-Prism-5: taken as a ratio (the helper applied to 1.0) and kept, because
+    // the slot is empty from here on and pitchWheelMoved() rebuilds the
+    // frequency from TuningEngine alone.
+    noteTuningRatio = 1.0;
     if (pendingTuningSource != nullptr)
     {
-        currentFrequency = Ouaricon::NoteExpression::applyPendingTuning (
-                               *pendingTuningSource, midiNoteNumber, currentFrequency);
+        noteTuningRatio = Ouaricon::NoteExpression::applyPendingTuning (
+                              *pendingTuningSource, midiNoteNumber, 1.0);
     }
+    currentFrequency *= noteTuningRatio;
 
     if (parameters == nullptr)
         return;
 
-    // Glide (WR-06). "Legato" glides only while another note is held (or on a
-    // stolen voice); "Always" glides on every note, seeding a fresh voice from
+    // Glide (WR-06). "Legato" glides only while another note is held;
+    // "Always" glides on every note, seeding the voice from
     // the processor-level last-played frequency so polyphonic glide is audible
     // beyond voice-stealing pressure.
     int glideMode = static_cast<int> (pGlideMode->load());
@@ -405,6 +400,9 @@ void PrismVoice::stopNote (float /*velocity*/, bool allowTailOff)
     }
     else
     {
+        if (ampEnvelope.isActive())
+            startStealTail(); // O-Prism-3: decay the last sample, never a step to 0
+
         ampEnvelope.reset();
         filterEnvelope.reset();
         releaseNotePitchBend();
@@ -415,30 +413,35 @@ void PrismVoice::stopNote (float /*velocity*/, bool allowTailOff)
 void PrismVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                                    int startSample, int numSamples)
 {
-    if (parameters == nullptr || ! ampEnvelope.isActive())
+    // O-Prism-3: before the idle return — a stolen voice's tail must play
+    // whether or not a new note is sounding on this voice.
+    if (tailLeft > 0 && outputBuffer.getNumChannels() > 0)
+        renderStealTail (outputBuffer.getWritePointer (0),
+                         outputBuffer.getNumChannels() > 1 ? outputBuffer.getWritePointer (1) : nullptr,
+                         startSample, numSamples);
+
+    if (parameters == nullptr || processor == nullptr || ! ampEnvelope.isActive())
         return;
 
-    // ─── Read per-block parameters (via cached pointers) ──────────
-    float oscAPos = pOscAPos->load();
-    float oscALevel = pOscALevel->load();
-    float oscAPan = pOscAPan->load();
-    float oscBPos = pOscBPos->load();
-    float oscBLevel = pOscBLevel->load();
-    float oscBPan = pOscBPan->load();
-    float oscMix = pOscMix->load();
+    // ─── Smoothed base values (O-Prism-4) ─────────────────────────
+    // Positions, levels, pans, mix, warp amounts, sub/noise level, cutoff,
+    // resonance, drive, envelope depths, mod wheel and aftertouch come from the
+    // processor's shared ramp rows, by absolute sample index. They used to be
+    // read once per render call and stepped at block rate.
+    const float* rampRow[kNumRampRows];
+    for (int i = 0; i < kNumRampRows; ++i)
+        rampRow[i] = processor->getRampRow (i);
+    const int rampLast = processor->getRampCapacity() - 1;
 
-    // Warp parameters
+    // ─── Read per-block parameters (via cached pointers) ──────────
+    // Warp types
     int warpTypeA = static_cast<int> (pOscAWarpType->load());
-    float warpAmtA = pOscAWarpAmt->load();
     int warpTypeB = static_cast<int> (pOscBWarpType->load());
-    float warpAmtB = pOscBWarpAmt->load();
 
     oscA.setWarpType (static_cast<WarpType> (warpTypeA));
     oscB.setWarpType (static_cast<WarpType> (warpTypeB));
 
-    float subLevel = pSubLevel->load();
     int subRouting = static_cast<int> (pSubRouting->load());
-    float noiseLevel = pNoiseLevel->load();
 
     // Oscillator coarse/fine tuning (integer/float params — don't change per-sample)
     int coarseA = static_cast<int> (pOscACoarse->load());
@@ -450,20 +453,12 @@ void PrismVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
     // Filter parameters
     int filtAType = static_cast<int> (pFiltAType->load());
-    float filtACutoff = pFiltACutoff->load();
-    float filtARes = pFiltARes->load();
-    float filtADrive = pFiltADrive->load();
     float filtAKeyTrack = pFiltAKeyTrack->load();
 
     int filtBType = static_cast<int> (pFiltBType->load());
-    float filtBCutoff = pFiltBCutoff->load();
-    float filtBRes = pFiltBRes->load();
-    float filtBDrive = pFiltBDrive->load();
     float filtBKeyTrack = pFiltBKeyTrack->load();
 
     int filtRouting = static_cast<int> (pFiltRouting->load());
-    float filtAEnvDepth = pFiltAEnvDepth->load();
-    float filtBEnvDepth = pFiltBEnvDepth->load();
 
     // Read BPM from processor
     double bpm = (processor != nullptr) ? processor->getCurrentBPM() : 120.0;
@@ -532,20 +527,11 @@ void PrismVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                                       + modMatrix.getModOffset (ModDest::OscBDetune)),
                     pOscBWidth->load());
 
-    // Global mod sources from processor
-    float modWheelVal = (processor != nullptr) ? processor->getModWheelValue() : 0.0f;
-    float aftertouchVal = (processor != nullptr) ? processor->getAftertouchValue() : 0.0f;
-
     // Configure filters (L and R share same settings)
     filterAL.setType (filtAType);
-    filterAL.setDrive (static_cast<double> (filtADrive));
     filterAR.setType (filtAType);
-    filterAR.setDrive (static_cast<double> (filtADrive));
-
     filterBL.setType (filtBType);
-    filterBL.setDrive (static_cast<double> (filtBDrive));
     filterBR.setType (filtBType);
-    filterBR.setDrive (static_cast<double> (filtBDrive));
 
     auto* leftChannel = outputBuffer.getWritePointer (0);
     auto* rightChannel = outputBuffer.getNumChannels() > 1
@@ -587,10 +573,36 @@ void PrismVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
         if (! ampEnvelope.isActive())
         {
+            lastOutL = lastOutR = 0.0f; // ended by itself: nothing to declick
             releaseNotePitchBend();
             clearCurrentNote();
             break;
         }
+
+        // Smoothed base values for this sample (O-Prism-4). A host block longer
+        // than the prepared one holds the last ramp sample.
+        const int rampIdx = juce::jmin (sample, rampLast);
+        const float oscAPos       = rampRow[rowOscAPos][rampIdx];
+        const float oscBPos       = rampRow[rowOscBPos][rampIdx];
+        const float oscALevel     = rampRow[rowOscALevel][rampIdx];
+        const float oscBLevel     = rampRow[rowOscBLevel][rampIdx];
+        const float oscAPan       = rampRow[rowOscAPan][rampIdx];
+        const float oscBPan       = rampRow[rowOscBPan][rampIdx];
+        const float oscMix        = rampRow[rowOscMix][rampIdx];
+        const float warpAmtA      = rampRow[rowOscAWarpAmt][rampIdx];
+        const float warpAmtB      = rampRow[rowOscBWarpAmt][rampIdx];
+        const float subLevel      = rampRow[rowSubLevel][rampIdx];
+        const float noiseLevel    = rampRow[rowNoiseLevel][rampIdx];
+        const float filtACutoff   = rampRow[rowFiltACutoff][rampIdx];
+        const float filtBCutoff   = rampRow[rowFiltBCutoff][rampIdx];
+        const float filtARes      = rampRow[rowFiltARes][rampIdx];
+        const float filtBRes      = rampRow[rowFiltBRes][rampIdx];
+        const double filtADrive   = static_cast<double> (rampRow[rowFiltADrive][rampIdx]);
+        const double filtBDrive   = static_cast<double> (rampRow[rowFiltBDrive][rampIdx]);
+        const float filtAEnvDepth = rampRow[rowFiltAEnvDepth][rampIdx];
+        const float filtBEnvDepth = rampRow[rowFiltBEnvDepth][rampIdx];
+        const float modWheelVal   = rampRow[rowModWheel][rampIdx];
+        const float aftertouchVal = rampRow[rowAftertouch][rampIdx];
 
         // Glide frequency
         double glidedFreq = glide.getNextFrequency();
@@ -782,6 +794,11 @@ void PrismVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         filterBL.setResonance (static_cast<double> (modResB));
         filterBR.setResonance (static_cast<double> (modResB));
 
+        filterAL.setDrive (filtADrive);
+        filterAR.setDrive (filtADrive);
+        filterBL.setDrive (filtBDrive);
+        filterBR.setDrive (filtBDrive);
+
         // Filter routing (true stereo processing)
         double filteredL, filteredR;
 
@@ -809,10 +826,59 @@ void PrismVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         outL *= envVal * noteVelocity;
         outR *= envVal * noteVelocity;
 
-        leftChannel[sample] += static_cast<float> (outL);
+        lastOutL = static_cast<float> (outL);
+        lastOutR = static_cast<float> (outR);
+
+        leftChannel[sample] += lastOutL;
         if (rightChannel != nullptr)
-            rightChannel[sample] += static_cast<float> (outR);
+            rightChannel[sample] += lastOutR;
     }
+}
+
+float PrismVoice::stealTailWeight() const noexcept
+{
+    // Raised cosine 1 -> 0 over tailLength samples: zero slope at both ends.
+    return static_cast<float> (0.5 + 0.5 * std::cos (kPi * static_cast<double> (tailPos)
+                                                         / static_cast<double> (tailLength)));
+}
+
+void PrismVoice::startStealTail() noexcept
+{
+    // Fold in what is left of an earlier tail, so stealing the same voice twice
+    // within 2 ms does not cut that one short either.
+    const float running = tailLeft > 0 ? stealTailWeight() : 0.0f;
+    const float startL = lastOutL + tailL * running;
+    const float startR = lastOutR + tailR * running;
+    clearStealTail();
+
+    if (! std::isfinite (startL) || ! std::isfinite (startR)
+        || (startL == 0.0f && startR == 0.0f))
+        return;
+
+    tailL = startL;
+    tailR = startR;
+    tailLeft = tailLength;
+}
+
+void PrismVoice::renderStealTail (float* left, float* right, int startSample, int numSamples) noexcept
+{
+    const int n = juce::jmin (numSamples, tailLeft);
+    for (int i = 0; i < n; ++i)
+    {
+        const float weight = stealTailWeight();
+        left[startSample + i] += tailL * weight;
+        if (right != nullptr)
+            right[startSample + i] += tailR * weight;
+        ++tailPos;
+    }
+    tailLeft -= n;
+}
+
+void PrismVoice::clearStealTail() noexcept
+{
+    lastOutL = lastOutR = 0.0f;
+    tailL = tailR = 0.0f;
+    tailPos = tailLeft = 0;
 }
 
 void PrismVoice::pitchWheelMoved (int newPitchWheelValue)
@@ -821,7 +887,7 @@ void PrismVoice::pitchWheelMoved (int newPitchWheelValue)
     {
         float normalizedBend = (static_cast<float> (newPitchWheelValue) - 8192.0f) / 8192.0f;
         tuningEngine->setPitchBend (currentMidiNote, normalizedBend);
-        currentFrequency = tuningEngine->getFrequency (currentMidiNote);
+        currentFrequency = tuningEngine->getFrequency (currentMidiNote) * noteTuningRatio; // O-Prism-5
         glide.setTarget (currentFrequency, true);
     }
 }
@@ -844,5 +910,5 @@ void PrismVoice::releaseNotePitchBend()
 void PrismVoice::controllerMoved (int /*controllerNumber*/, int /*newControllerValue*/)
 {
     // MIDI CC handling is done in PluginProcessor::processBlock
-    // ModWheel and Aftertouch values are read from processor atomics
+    // ModWheel and Aftertouch reach the voice through the processor's ramp rows
 }

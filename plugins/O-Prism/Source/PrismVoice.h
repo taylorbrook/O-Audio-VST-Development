@@ -76,6 +76,26 @@ public:
     void pitchWheelMoved (int newPitchWheelValue) override;
     void controllerMoved (int controllerNumber, int newControllerValue) override;
 
+    /** O-Prism-4: the base values that are smoothed. The processor ramps them
+        once per block (5 ms) into shared rows that every voice reads by
+        absolute sample index. The cutoffs ramp geometrically, the rest
+        linearly. ModWheel and Aftertouch are not parameters and stay last. */
+    enum RampRow : int
+    {
+        rowOscAPos = 0, rowOscBPos,
+        rowOscALevel,   rowOscBLevel,
+        rowOscAPan,     rowOscBPan,
+        rowOscMix,
+        rowOscAWarpAmt, rowOscBWarpAmt,
+        rowSubLevel,    rowNoiseLevel,
+        rowFiltACutoff, rowFiltBCutoff,
+        rowFiltARes,    rowFiltBRes,
+        rowFiltADrive,  rowFiltBDrive,
+        rowFiltAEnvDepth, rowFiltBEnvDepth,
+        rowModWheel,    rowAftertouch,
+        kNumRampRows
+    };
+
     void setWavetableA (const WavetableData* table);
     void setWavetableB (const WavetableData* table);
 
@@ -94,6 +114,21 @@ private:
         helper is no longer the only thing standing between a release and a
         detuned re-strike. */
     void releaseNotePitchBend();
+
+    // ─── Steal tail (O-Prism-3) ─────────────────────────────────────
+    // A hard stop (voice steal, all-sound-off) used to step the output to 0 in
+    // one sample. The voice's last output sample, plus whatever is left of an
+    // earlier tail, now decays over 2 ms on a raised cosine underneath the new
+    // note. Same scheme as O-simpleWavetable's WtVoice. No allocation.
+    void startStealTail() noexcept;
+    void renderStealTail (float* left, float* right, int startSample, int numSamples) noexcept;
+    void clearStealTail() noexcept;
+    float stealTailWeight() const noexcept;
+
+    static constexpr double kStealTailSeconds = 0.002;
+    float lastOutL = 0.0f, lastOutR = 0.0f;   // this voice's latest output sample
+    float tailL = 0.0f, tailR = 0.0f;
+    int tailLength = 1, tailPos = 0, tailLeft = 0;
 
     juce::AudioProcessorValueTreeState* parameters = nullptr;
     TuningEngine* tuningEngine = nullptr;
@@ -116,12 +151,8 @@ private:
     std::atomic<float>* pOscAUnison = nullptr;
     std::atomic<float>* pOscADetune = nullptr;
     std::atomic<float>* pOscAWidth = nullptr;
-    std::atomic<float>* pOscAPos = nullptr;
-    std::atomic<float>* pOscALevel = nullptr;
-    std::atomic<float>* pOscAPan = nullptr;
     // Osc A warp
     std::atomic<float>* pOscAWarpType = nullptr;
-    std::atomic<float>* pOscAWarpAmt = nullptr;
     // Osc B
     std::atomic<float>* pOscBCoarse = nullptr;
     std::atomic<float>* pOscBFine = nullptr;
@@ -129,37 +160,21 @@ private:
     std::atomic<float>* pOscBUnison = nullptr;
     std::atomic<float>* pOscBDetune = nullptr;
     std::atomic<float>* pOscBWidth = nullptr;
-    std::atomic<float>* pOscBPos = nullptr;
-    std::atomic<float>* pOscBLevel = nullptr;
-    std::atomic<float>* pOscBPan = nullptr;
     // Osc B warp
     std::atomic<float>* pOscBWarpType = nullptr;
-    std::atomic<float>* pOscBWarpAmt = nullptr;
-    // Osc mix
-    std::atomic<float>* pOscMix = nullptr;
     // Sub & Noise
     std::atomic<float>* pSubShape = nullptr;
     std::atomic<float>* pSubOctave = nullptr;
-    std::atomic<float>* pSubLevel = nullptr;
     std::atomic<float>* pSubRouting = nullptr;
     std::atomic<float>* pNoiseType = nullptr;
-    std::atomic<float>* pNoiseLevel = nullptr;
     // Filter A
     std::atomic<float>* pFiltAType = nullptr;
-    std::atomic<float>* pFiltACutoff = nullptr;
-    std::atomic<float>* pFiltARes = nullptr;
-    std::atomic<float>* pFiltADrive = nullptr;
     std::atomic<float>* pFiltAKeyTrack = nullptr;
     // Filter B
     std::atomic<float>* pFiltBType = nullptr;
-    std::atomic<float>* pFiltBCutoff = nullptr;
-    std::atomic<float>* pFiltBRes = nullptr;
-    std::atomic<float>* pFiltBDrive = nullptr;
     std::atomic<float>* pFiltBKeyTrack = nullptr;
     // Filter routing
     std::atomic<float>* pFiltRouting = nullptr;
-    std::atomic<float>* pFiltAEnvDepth = nullptr;
-    std::atomic<float>* pFiltBEnvDepth = nullptr;
     // Envelopes
     std::atomic<float>* pAmpAttack = nullptr;
     std::atomic<float>* pAmpDecay = nullptr;
@@ -194,6 +209,11 @@ private:
     std::atomic<float>* pVelocityCurve = nullptr;
 
     double currentFrequency = 0.0;
+
+    // O-Prism-5: this note's VST3 Note Expression tuning as a frequency ratio.
+    // The pending-table slot is consumed at note-on, so the voice has to keep
+    // the value for later pitch-wheel moves. 1.0 = no expression.
+    double noteTuningRatio = 1.0;
     float noteVelocity = 0.0f;
     int currentMidiNote = -1;
     double voiceSampleRate = 44100.0;

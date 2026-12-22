@@ -28,6 +28,7 @@
 */
 
 #pragma once
+#include <cmath>
 #include <vector>
 #include <cstdint>
 
@@ -37,7 +38,18 @@ struct WavetableData
     static constexpr int kGuardSamples = 1;
     static constexpr int kFrameSize = kTableSize + kGuardSamples; // 2049
     static constexpr int kMaxFrames = 256;
-    static constexpr int kNumMipmapLevels = 10;
+
+    // O-Prism-2 (v1.32.0): two mip levels per octave (one before). Level L keeps
+    // the harmonics up to 1024 / 2^(L/2), so an alias-free level always reaches
+    // at least 0.71 times Nyquist instead of 0.5. Level 0 has all 1024, the last
+    // level only the fundamental.
+    static constexpr int kMipLevelsPerOctave = 2;
+    static constexpr int kNumMipmapLevels = 10 * kMipLevelsPerOctave;
+
+    static int maxHarmonicForLevel (int level)
+    {
+        return static_cast<int> (kTableSize / 2 * std::exp2 (-static_cast<double> (level) / kMipLevelsPerOctave));
+    }
 
     int numFrames = 0;
     std::vector<float> data; // Flat: [level][frame][sample+guard]

@@ -160,7 +160,7 @@ void buildFrameMipmaps (WavetableData& table, int frameIndex,
     // Generate each mipmap level
     for (int level = 0; level < WavetableData::kNumMipmapLevels; ++level)
     {
-        int maxHarmonic = (fftSize / 2) >> level;
+        const int maxHarmonic = WavetableData::maxHarmonicForLevel (level);
 
         // Copy spectral data
         std::copy (fftBuffer.begin(), fftBuffer.end(), workBuffer.begin());

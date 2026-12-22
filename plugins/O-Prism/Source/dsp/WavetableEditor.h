@@ -123,7 +123,7 @@ public:
     /** Take back a buffer handed out by commitPendingEdits(), now unreachable
         by the audio thread. It becomes the next shadow, repaired from the live
         table on only the frames that diverged — one frame for a harmonic drag,
-        ~82 KB, rather than a 20 MiB whole-table copy. */
+        ~160 KB, rather than a 40 MiB whole-table copy. */
     void returnCooledTable (std::unique_ptr<WavetableData> cooled);
 
     /** Release the private shadow buffer (session teardown). */

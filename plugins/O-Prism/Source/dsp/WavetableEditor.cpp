@@ -111,7 +111,7 @@ WavetableData* WavetableEditor::acquireShadow()
         // two blocks are shorter than a display frame).
         shadowTable = std::make_unique<WavetableData>();
         shadowTable->numFrames = workingTable->numFrames;
-        shadowTable->data = workingTable->data;   // all 10 levels + guard samples
+        shadowTable->data = workingTable->data;   // every level + guard samples
         ++shadowAllocations;
     }
 

@@ -9,7 +9,7 @@ juce_add_plugin(O-Prism
     PLUGIN_CODE OuPr
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Prism${OUARICON_DEV_SUFFIX}"
-    VERSION 1.31.1
+    VERSION 1.32.0
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -238,6 +238,15 @@ if(OUARICON_BUILD_TESTS)
     # Exit code = number of failed checks.
     ouaricon_add_processor_console(O-Prism ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/distortion_alias_check.cpp distortion-alias-check)
+
+    # v1.32.0 — voice gate for review findings O-Prism-1 to O-Prism-5: glide
+    # start pitch and phase, mip aliasing, voice-steal click, parameter zipper
+    # at block 1024, and Note Expression tuning across pitch-wheel moves. Builds
+    # against v1.31.1 unchanged, which is its negative control.
+    #     ninja O-Prism-voice-gate-check && ./build/plugins/O-Prism/O-Prism-voice-gate-check_artefacts/Release/O-Prism-voice-gate-check
+    # Exit code = number of failed checks.
+    ouaricon_add_processor_console(O-Prism ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/voice_gate_check.cpp voice-gate-check)
 
     # v1.30.6 — voice-steal RT gate. JUCE 8.0.15 Synthesiser::findVoiceToSteal
     # mallocs on every steal (Array::clear frees); PrismSynthesiser now derives

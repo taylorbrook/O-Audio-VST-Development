@@ -106,6 +106,18 @@ void WavetableOscillator::prepare (double sampleRate)
 {
     currentSampleRate = sampleRate;
     setFrequency (frequency);
+
+    // O-Prism-2: x octaves above its lower edge, level L reaches 2^x times
+    // Nyquist, so its top partial folds down to (2 - 2^x) times Nyquist. Stop
+    // using level L where that would fall below 18 kHz: 0.24 octave at 44.1 kHz,
+    // 0.32 at 48 kHz, the level's whole half octave from about 60 kHz up. Blend
+    // only over the last 0.08 octave before that: a real partial between L + 1's
+    // limit and Nyquist is lost from the moment the blend starts.
+    constexpr double kLowestAliasHz = 18000.0;
+    const double aliasRatio = std::min (0.98, kLowestAliasHz / (0.5 * sampleRate));
+    const double blendEnd = std::min (1.0, WavetableData::kMipLevelsPerOctave * std::log2 (2.0 - aliasRatio));
+    mipBlendWidth = std::min (blendEnd, WavetableData::kMipLevelsPerOctave * 0.08);
+    mipBlendStart = blendEnd - mipBlendWidth;
 }
 
 void WavetableOscillator::setFrequency (double freq)
@@ -240,11 +252,17 @@ double WavetableOscillator::readSample (double phase) const
     // content above `frequency`; it is 1.0 for Off and FM.
     double baseFreq = currentSampleRate / static_cast<double> (WavetableData::kTableSize);
     double levelFreq = frequency * warpHarmonicScale;
-    double levelFloat = std::log2 (std::max (levelFreq, baseFreq) / baseFreq);
+    double levelFloat = WavetableData::kMipLevelsPerOctave * std::log2 (std::max (levelFreq, baseFreq) / baseFreq);
     levelFloat = juce::jlimit (0.0, static_cast<double> (WavetableData::kNumMipmapLevels - 1), levelFloat);
     int level0 = static_cast<int> (levelFloat);
     int level1 = std::min (level0 + 1, WavetableData::kNumMipmapLevels - 1);
-    double levelFrac = levelFloat - level0;
+
+    // O-Prism-2: level0 holds partials past Nyquist and only level1 is
+    // alias-free, so blending across the whole level let the surplus through
+    // at (1 - frac). Use a short blend that ends early instead (see prepare()).
+    // With the half-octave levels real partials up to 17.5 kHz stay at full
+    // level at 44.1 kHz; octave levels lost them from 13 kHz on some notes.
+    double levelFrac = juce::jlimit (0.0, 1.0, (levelFloat - level0 - mipBlendStart) / mipBlendWidth);
 
     // Trilinear interpolation (8 lookups)
     auto lerp = [] (double a, double b, double t) { return a + t * (b - a); };

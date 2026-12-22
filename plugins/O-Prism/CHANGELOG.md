@@ -1,5 +1,22 @@
 # O-Prism Changelog
 
+## [1.32.0] - 2026-12-22
+
+Voice fixes from the December review: glide, voice stealing, automation and Dorico tuning under the pitch wheel. No parameter, range or state-format change.
+
+### Fixed
+
+- **Glide starts from the previous note.** In Legato and Always, a note slid in from whatever pitch its voice had last played (A4 for a voice not used yet), and an isolated Legato note glided when it should not. Now Always and overlapping Legato notes start from the last note played, and an isolated Legato note does not glide. The oscillator, sub and noise start phases are also reset on each note in these modes, as they already were with glide Off. Cause: the "was this voice sounding" test read the note number, which JUCE sets before it starts the note, so it was always true.
+- **Legato follows the order of notes inside a host block.** The "is another note held" test used the state at the end of the block. An overlap that finished inside a large block would have been missed, and a note later in the block counted as already held.
+- **Stealing a voice no longer clicks.** The stolen voice's last sample now decays over 2 ms instead of dropping to 0 at once.
+- **Automation no longer steps once per host block.** Position, level, pan, osc mix, warp amount, sub and noise level, cutoff, resonance, drive, filter envelope depth, mod wheel and aftertouch now ramp over 5 ms. When no voice is sounding they are set at once, so the first note after a preset load starts on the new values.
+- **Bright wavetables no longer alias, and keep their top end.** A saw at 4.2 kHz had an alias 25 dB below its fundamental (44.1 kHz host). In the saw test, aliases below 18 kHz are now at least 85 dB down, and every real partial up to 17 kHz is at full level (1.31.1 lost up to 4.9 dB on some notes). Wavetables now have two band-limited copies per octave instead of one, with a short crossfade between them. In the factory bank, 32 of the 192 presets change by more than 1 dB at 10-18 kHz on at least one of 25 test notes: 12 lose aliasing (most: Solder Burn, 8.2 dB on A6), the other 20 gain real top end (most: Solar Flare, 3.0 dB on G sharp 2).
+- **A pitch-wheel move keeps Note Expression tuning.** A Dorico microtonal note jumped back to its untuned pitch at the first wheel event.
+
+### Changed
+
+- The wavetables use twice the memory: the factory tables take 148 MB per plugin instance (74 MB before), and a full 256-frame user table 40 MB (20 MB before). Every table in the user library is loaded into each instance, as before, so a large library doubles too. Importing a 256-frame table takes about 10 ms longer.
+
 ## [1.31.1] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

@@ -111,6 +111,11 @@ private:
     double warpHarmonicScale = 1.0;
     void updateWarpHarmonicScale();
 
+    // O-Prism-2: where in each mip level's pitch range (0 to 1) readSample()
+    // blends from level L to L + 1. Set from the sample rate in prepare().
+    double mipBlendStart = 0.32;
+    double mipBlendWidth = 0.16;
+
     double readSample (double phase) const;
     double applyWarp (double phase, int voiceIndex) const;
 };

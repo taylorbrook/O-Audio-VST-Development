@@ -246,15 +246,22 @@ public:
     double getLastPlayedFrequency() const { return lastPlayedFrequency.load (std::memory_order_relaxed); }
     void setLastPlayedFrequency (double freq) { lastPlayedFrequency.store (freq, std::memory_order_relaxed); }
 
-    /** True if any MIDI note other than excludeNote is currently held.
-        Gates glide "Legato" mode (WR-06). */
-    bool isAnyNoteHeldExcept (int excludeNote) const
-    {
-        for (int i = 0; i < 128; ++i)
-            if (i != excludeNote && noteStates[static_cast<size_t> (i)].load (std::memory_order_relaxed))
-                return true;
-        return false;
-    }
+    /** True if any MIDI note other than excludeNote is held at the current
+        render position. Gates glide "Legato" mode (WR-06). Audio thread only.
+
+        O-Prism-1: asks the voices, not noteStates. noteStates is filled from
+        the whole block before the synth runs, so it holds the END-of-block
+        state: a legato overlap that finished inside the block read as "nothing
+        held", and a note later in the block read as already down. */
+    bool isAnyNoteHeldExcept (int excludeNote) const { return synthesiser.isAnyKeyDownExcept (excludeNote); }
+
+    // ─── Smoothed base values shared by all voices (O-Prism-4) ───
+    // Rows are PrismVoice::RampRow. Filled once per processBlock, before the
+    // synth renders, and read by absolute sample index. Never resized on the
+    // audio thread: a block longer than prepared holds the last ramp sample and
+    // the ramp carries on in the next block.
+    const float* getRampRow (int row) const { return rampBuffers.getReadPointer (row); }
+    int getRampCapacity() const { return rampBuffers.getNumSamples(); }
 
     // ─── Preset Manager (factory + user presets) ───
     OuariconPresetManager& getPresetManager() { return presetManager; }
@@ -312,6 +319,23 @@ private:
         void renderVoices (juce::AudioBuffer<float>& outputAudio,
                            int startSample, int numSamples) override;
 
+        // `voices` directly, not getVoice (i): that takes the lock per voice.
+        bool isAnyVoiceActive() const
+        {
+            for (const auto* voice : voices)
+                if (voice->isVoiceActive())
+                    return true;
+            return false;
+        }
+
+        bool isAnyKeyDownExcept (int note) const
+        {
+            for (const auto* voice : voices)
+                if (voice->isVoiceActive() && voice->isKeyDown() && voice->getCurrentlyPlayingNote() != note)
+                    return true;
+            return false;
+        }
+
         OPrismAudioProcessor& owner;
     };
 
@@ -360,7 +384,7 @@ private:
                            const juce::String& encoding, const juce::String& data);
 
     // CR-02: the publish handshake for wavetable buffers. The message thread
-    // fully writes a WavetableData (up to ~21 MB of samples for a 256-frame
+    // fully writes a WavetableData (up to ~40 MiB of samples for a 256-frame
     // table) and then stores the pointer; the audio thread loads it in
     // resolveActiveTable and dereferences it in the same block. These stores
     // MUST be release and these loads MUST be acquire — a relaxed pair
@@ -372,6 +396,15 @@ private:
     std::atomic<const WavetableData*> userTablePtrB { nullptr };
     const WavetableData* lastAssignedTableA = nullptr;
     const WavetableData* lastAssignedTableB = nullptr;
+
+    // Smoothed base values (O-Prism-4) — see getRampRow().
+    static constexpr double kBaseRampSeconds = 0.005;
+    static constexpr int kNumRampParams = PrismVoice::rowModWheel;   // the rows before the wheel
+    std::array<std::atomic<float>*, kNumRampParams> pRampParam {};
+    std::array<juce::SmoothedValue<float>, PrismVoice::kNumRampRows> baseRamps;
+    std::array<juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>, 2> cutoffRamps;
+    juce::AudioBuffer<float> rampBuffers { PrismVoice::kNumRampRows, 1 };
+    void fillRampRows (int numSamples, bool snap);
 
     // Effects chain (float precision)
     DistortionProcessor distortion;
