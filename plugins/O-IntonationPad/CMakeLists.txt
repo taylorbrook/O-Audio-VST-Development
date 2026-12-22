@@ -6,7 +6,7 @@ juce_add_plugin(O-IntonationPad
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OuIP
-    VERSION "2.11.6"
+    VERSION "2.12.0"
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-IntonationPad${OUARICON_DEV_SUFFIX}"
     IS_SYNTH TRUE
@@ -125,4 +125,5 @@ if(OUARICON_BUILD_TESTS AND APPLE)
         juce::juce_data_structures juce::juce_dsp juce::juce_events
         juce::juce_graphics juce::juce_gui_basics
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    add_subdirectory(tests/dsp-gate)  # v2.12.0
 endif()

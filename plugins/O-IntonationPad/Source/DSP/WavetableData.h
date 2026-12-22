@@ -31,12 +31,14 @@
 */
 
 #pragma once
+#include <JuceHeader.h>
 #include <array>
 #include <cmath>
 #include <algorithm>
 #include <mutex>
 #include <atomic>
 #include <memory>
+#include <vector>
 
 namespace WavetableData
 {
@@ -439,6 +441,52 @@ namespace WavetableData
     // Mipmap storage type: [mipmap_level][frame][sample]
     using MipmapTable = std::array<std::array<std::array<float, SAMPLES_PER_FRAME>, NUM_FRAMES>, NUM_MIPMAPS>;
 
+    // v2.12.0: rebuild a single-cycle frame from its in-band harmonics only.
+    //
+    // A 2048-sample cycle repeats at f, so a partial with a fractional ratio cannot
+    // sound at its own pitch: it leaves a DC offset plus a step where the cycle wraps,
+    // and that step has harmonics far past the mip level's limit, which alias. Bins the
+    // mip level allows are kept exactly as they were; DC and everything above go.
+    // Frames holding only whole-number partials are never passed through here.
+    inline void removeOutOfBandContent(std::array<float, SAMPLES_PER_FRAME>& frame, int mipmapLevel,
+                                       const juce::dsp::FFT& fft, std::vector<float>& work)
+    {
+        std::fill(work.begin(), work.end(), 0.0f);
+        std::copy(frame.begin(), frame.end(), work.begin());
+        fft.performRealOnlyForwardTransform(work.data());
+
+        for (int bin = 0; bin <= SAMPLES_PER_FRAME / 2; ++bin)
+        {
+            const bool keep = bin > 0 && bin < SAMPLES_PER_FRAME / 2
+                              && !partialWouldAlias(static_cast<double>(bin), mipmapLevel);
+            if (!keep)
+            {
+                const auto mirror = (SAMPLES_PER_FRAME - bin) % SAMPLES_PER_FRAME;
+                for (auto b : { bin, mirror })
+                {
+                    work[static_cast<size_t>(2 * b)] = 0.0f;
+                    work[static_cast<size_t>(2 * b + 1)] = 0.0f;
+                }
+            }
+        }
+
+        fft.performRealOnlyInverseTransform(work.data());
+        std::copy(work.begin(), work.begin() + SAMPLES_PER_FRAME, frame.begin());
+    }
+
+    // True when a partial that is audible in this frame has a fractional ratio
+    template <size_t N>
+    inline bool frameHasFractionalPartial(const std::array<Partial, N>& partials, int frameIndex, int mipmapLevel)
+    {
+        const double framePos = static_cast<double>(frameIndex) / static_cast<double>(NUM_FRAMES - 1);
+        for (const auto& partial : partials)
+            if (partial.ratio != std::floor(partial.ratio)
+                && !partialWouldAlias(partial.ratio, mipmapLevel)
+                && partial.maxAmp * calculateFade(framePos, partial.fadeInStart, partial.fadeInEnd) > 0.0001)
+                return true;
+        return false;
+    }
+
     // Generic frame generator for any partial set
     template <size_t N>
     inline std::array<float, SAMPLES_PER_FRAME> generateFrame(
@@ -484,12 +532,17 @@ namespace WavetableData
     template <size_t N>
     inline void fillBankMipmapTable(MipmapTable& table, const std::array<Partial, N>& partials)
     {
+        const juce::dsp::FFT fft { 11 };  // 2^11 == SAMPLES_PER_FRAME
+        std::vector<float> work(static_cast<size_t>(2 * SAMPLES_PER_FRAME));
+
         for (int mipmap = 0; mipmap < NUM_MIPMAPS; ++mipmap)
         {
             for (int frame = 0; frame < NUM_FRAMES; ++frame)
             {
-                table[static_cast<size_t>(mipmap)][static_cast<size_t>(frame)] =
-                    generateFrame(partials, frame, mipmap);
+                auto& dest = table[static_cast<size_t>(mipmap)][static_cast<size_t>(frame)];
+                dest = generateFrame(partials, frame, mipmap);
+                if (frameHasFractionalPartial(partials, frame, mipmap))
+                    removeOutOfBandContent(dest, mipmap, fft, work);
             }
         }
     }

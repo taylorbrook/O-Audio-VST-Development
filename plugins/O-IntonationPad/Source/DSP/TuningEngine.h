@@ -338,6 +338,7 @@ private:
     int kbmLastNote = 127;
     int kbmMiddleNote = 60;
     int kbmReferenceNote = 69;
+    double kbmReferenceFrequency = 0.0;  // Hz of the reference note from a loaded .kbm; 0 = use a4Frequency
     int kbmOctaveDegree = 12;
     std::vector<int> kbmMapping;
     bool kbmLoaded = false;

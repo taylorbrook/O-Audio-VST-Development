@@ -157,6 +157,13 @@ private:
     ChordGenerator chordGenerator;
     TuningEngine tuningEngine;
 
+    // v2.12.0: nothing in the synth or effects chain is ever handed more than the
+    // prepared size (juce::dsp::Chorus and DryWetMixer write or drop past it)
+    void renderChunk(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages);
+    int preparedBlockSize = 0;
+    juce::MidiBuffer chunkMidi;
+    juce::int64 renderClock = 0;  // samples since prepareToPlay
+
     // Global LFOs (independent per oscillator)
     double lfoPhaseA = 0.0;
     double lfoPhaseIncrementA = 0.0;
@@ -237,6 +244,7 @@ private:
     std::atomic<float>* cachedFilterLfoDepth = nullptr;
     std::atomic<float>* cachedVelocityToFilter = nullptr;
     std::atomic<float>* cachedMasterVolume = nullptr;
+    std::atomic<float>* cachedPitchBendRange = nullptr;
 
     // v2.4.6: Smoothed parameters to eliminate zipper noise on automation
     juce::SmoothedValue<float> smoothedMasterVolume { 1.0f };

@@ -85,9 +85,15 @@ int WavetableVoice::getRandomOctaveShift(juce::Random* rng)
 
 void WavetableVoice::prepare(int maxBlockSize)
 {
-    preparedBlockSize = maxBlockSize;
-    scratchL.resize(static_cast<size_t>(maxBlockSize), 0.0f);
-    scratchR.resize(static_cast<size_t>(maxBlockSize), 0.0f);
+    juce::ignoreUnused(maxBlockSize);  // renderNextBlock takes any length
+    envelope.setSampleRate(getSampleRate());
+    envelope.setParameters(envelopeParams);
+    tailPos = tailLength = 0;
+}
+
+void WavetableVoice::pitchWheelMoved(int newPitchWheelValue)
+{
+    pitchWheel = static_cast<float>(newPitchWheelValue - 8192) / 8192.0f;
 }
 
 bool WavetableVoice::canPlaySound(juce::SynthesiserSound* sound)
@@ -119,13 +125,14 @@ void WavetableVoice::initializeSingleSubVoice(size_t idx,
     subVoiceInversionInfos[idx] = { inversionMidiNote, inversionFreq };
 }
 
-void WavetableVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserSound*, int)
+void WavetableVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserSound*, int currentPitchWheelPosition)
 {
     currentVelocity = velocity;
     currentSampleRate = getSampleRate();
 
-    // Calculate gain smoothing coefficient for ~250ms gradual crossfade
-    gainSmoothCoeff = 1.0f - std::exp(-1.0f / (0.25f * static_cast<float>(currentSampleRate)));
+    // Smoothing coefficients per grid step: ~250ms gradual crossfade, 5ms pitch bend
+    gainSmoothCoeff = 1.0f - std::exp(-static_cast<float>(kGridSize) / (0.25f * static_cast<float>(currentSampleRate)));
+    bendSmoothCoeff = 1.0f - std::exp(-static_cast<float>(kGridSize) / (0.005f * static_cast<float>(currentSampleRate)));
 
     // VST3 Note Expression: derive a multiplicative delta from the noteOn MIDI pitch
     // and propagate to every sub-voice frequency via resolveFrequency * neRatio.
@@ -275,7 +282,18 @@ void WavetableVoice::startNote(int midiNoteNumber, float velocity, juce::Synthes
         activeSubVoices.store(1, std::memory_order_release);
     }
 
-    // Start envelope
+    // A note starts at the wheel's current position, without a glide
+    pitchWheelMoved(currentPitchWheelPosition);
+    currentBend = pitchWheel * pitchBendRange;
+    if (currentBend != 0.0f)
+        applyPitchBend();
+
+    // Start envelope. juce::ADSR defaults to 44.1 kHz; changes made while the last
+    // note was releasing are applied here (see setEnvelopeParameters).
+    releasing = false;
+    positionsStale = true;
+    envelope.setSampleRate(currentSampleRate);
+    envelope.setParameters(envelopeParams);
     envelope.noteOn();
 }
 
@@ -284,44 +302,30 @@ void WavetableVoice::stopNote(float, bool allowTailOff)
     if (allowTailOff)
     {
         envelope.noteOff();
+        releasing = true;
     }
     else
     {
+        captureStealTail();
         clearCurrentNote();
         envelope.reset();
+        releasing = false;
     }
 }
 
-void WavetableVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples)
+// Called on every grid boundary (32 samples)
+void WavetableVoice::advanceGainSmoothing()
 {
-    if (!isVoiceActive())
-        return;
+    // Smooth oscillator A/B gains
+    smoothedGainA += (cachedGainA - smoothedGainA) * gainSmoothCoeff;
+    smoothedGainB += (cachedGainB - smoothedGainB) * gainSmoothCoeff;
 
-    // --- v1.15.0: Voice-major (block-based) processing for cache locality ---
-    // v1.15.4: Heap-allocated scratch buffers sized in prepare(), hard clamp
-    if (preparedBlockSize <= 0)
-        return;
-    numSamples = juce::jmin(numSamples, preparedBlockSize);
-    if (numSamples <= 0)
-        return;
-
-    std::fill(scratchL.begin(), scratchL.begin() + numSamples, 0.0f);
-    std::fill(scratchR.begin(), scratchR.begin() + numSamples, 0.0f);
-
-    // Block-rate smoothing: single-step equivalent of N per-sample steps
-    float blockCoeff = 1.0f - std::pow(1.0f - gainSmoothCoeff, static_cast<float>(numSamples));
-
-    // Smooth oscillator A/B gains at block rate
-    smoothedGainA += (cachedGainA - smoothedGainA) * blockCoeff;
-    smoothedGainB += (cachedGainB - smoothedGainB) * blockCoeff;
-
-    // Voice-major loop: each sub-voice processes the entire block
-    int localActiveSubVoices = activeSubVoices.load(std::memory_order_relaxed);
+    const int localActiveSubVoices = activeSubVoices.load(std::memory_order_relaxed);
     for (int i = 0; i < localActiveSubVoices; ++i)
     {
         auto idx = static_cast<size_t>(i);
 
-        // --- Block-rate gain smoothing for all per-sub-voice parameters ---
+        // --- Grid-rate gain smoothing for all per-sub-voice parameters ---
 
         float threshold = subVoiceComplexityThresholds[idx];
         float complexityTarget;
@@ -338,17 +342,196 @@ void WavetableVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int
         float spacingTarget = (cachedSpacing >= subVoiceSpacingThresholds[idx]) ? 1.0f : 0.0f;
         float inversionTarget = (cachedInversion >= subVoiceInversionThresholds[idx]) ? 1.0f : 0.0f;
 
-        subVoiceComplexityGains[idx] += (complexityTarget - subVoiceComplexityGains[idx]) * blockCoeff;
-        subVoiceVoiceCountGains[idx] += (voiceCountTarget - subVoiceVoiceCountGains[idx]) * blockCoeff;
-        subVoiceSpacingGains[idx] += (spacingTarget - subVoiceSpacingGains[idx]) * blockCoeff;
-        subVoiceInversionGains[idx] += (inversionTarget - subVoiceInversionGains[idx]) * blockCoeff;
+        subVoiceComplexityGains[idx] += (complexityTarget - subVoiceComplexityGains[idx]) * gainSmoothCoeff;
+        subVoiceVoiceCountGains[idx] += (voiceCountTarget - subVoiceVoiceCountGains[idx]) * gainSmoothCoeff;
+        subVoiceSpacingGains[idx] += (spacingTarget - subVoiceSpacingGains[idx]) * gainSmoothCoeff;
+        subVoiceInversionGains[idx] += (inversionTarget - subVoiceInversionGains[idx]) * gainSmoothCoeff;
 
-        // Smooth pan position at block rate
+        // Smooth pan position at grid rate
         float targetPan = subVoicePanFactor[idx] * cachedStereoSpread;
         if (i == 1)
             targetPan = juce::jlimit(-0.15f, 0.15f, targetPan);
         targetPan = juce::jlimit(-1.0f, 1.0f, targetPan);
-        smoothedPan[idx] += (targetPan - smoothedPan[idx]) * blockCoeff;
+        smoothedPan[idx] += (targetPan - smoothedPan[idx]) * gainSmoothCoeff;
+    }
+}
+
+void WavetableVoice::updateWavetablePositions(int samplesFromClock)
+{
+    const float phaseA = static_cast<float>(positionLfoA.phase + positionLfoA.increment * samplesFromClock);
+    const float phaseB = static_cast<float>(positionLfoB.phase + positionLfoB.increment * samplesFromClock);
+
+    auto count = static_cast<size_t>(activeSubVoices.load(std::memory_order_relaxed));
+    for (size_t i = 0; i < count; ++i)
+    {
+        const float posA = juce::jlimit(0.0f, 1.0f,
+            positionLfoA.base + fastSin(phaseA + subVoiceLFOPhaseOffsets[i]) * positionLfoA.depth);
+        subVoiceOscillators[i].setWavetablePosition(posA);
+        subVoiceSpacingOscillators[i].setWavetablePosition(posA);
+        subVoiceInversionOscillators[i].setWavetablePosition(posA);
+
+        const float posB = juce::jlimit(0.0f, 1.0f,
+            positionLfoB.base + fastSin(phaseB + subVoiceLFOPhaseOffsets[i]) * positionLfoB.depth);
+        subVoiceOscillators2[i].setWavetablePosition(posB);
+        subVoiceSpacingOscillators2[i].setWavetablePosition(posB);
+        subVoiceInversionOscillators2[i].setWavetablePosition(posB);
+    }
+}
+
+void WavetableVoice::updatePitchBend()
+{
+    const float target = pitchWheel * pitchBendRange;
+    if (currentBend == target)
+        return;
+
+    currentBend += (target - currentBend) * bendSmoothCoeff;
+    if (std::abs(target - currentBend) < 0.001f)  // 0.1 cent
+        currentBend = target;
+    applyPitchBend();
+}
+
+void WavetableVoice::applyPitchBend()
+{
+    const float ratio = currentBend == 0.0f ? 1.0f : std::exp2(currentBend / 12.0f);
+
+    auto count = static_cast<size_t>(activeSubVoices.load(std::memory_order_relaxed));
+    for (size_t i = 0; i < count; ++i)
+    {
+        const float base = subVoiceInfos[i].frequencyHz * ratio;
+        subVoiceOscillators[i].glideFrequency(base, currentSampleRate);
+        subVoiceOscillators2[i].glideFrequency(base, currentSampleRate);
+
+        const float spacing = subVoiceSpacingInfos[i].frequencyHz * ratio;
+        subVoiceSpacingOscillators[i].glideFrequency(spacing, currentSampleRate);
+        subVoiceSpacingOscillators2[i].glideFrequency(spacing, currentSampleRate);
+
+        const float inversion = subVoiceInversionInfos[i].frequencyHz * ratio;
+        subVoiceInversionOscillators[i].glideFrequency(inversion, currentSampleRate);
+        subVoiceInversionOscillators2[i].glideFrequency(inversion, currentSampleRate);
+    }
+}
+
+void WavetableVoice::captureStealTail()
+{
+    if (!envelope.isActive())
+        return;
+
+    // Keep what is left of an earlier tail and add this one on top
+    const int remaining = tailLength - tailPos;
+    std::copy(tailL.begin() + tailPos, tailL.begin() + tailLength, tailL.begin());
+    std::copy(tailR.begin() + tailPos, tailR.begin() + tailLength, tailR.begin());
+
+    const int fadeLength = juce::jlimit(1, kMaxTailSamples, juce::roundToInt(kStealFadeSeconds * currentSampleRate));
+    const int newLength = juce::jmax(remaining, fadeLength);
+    std::fill(tailL.begin() + remaining, tailL.begin() + newLength, 0.0f);
+    std::fill(tailR.begin() + remaining, tailR.begin() + newLength, 0.0f);
+
+    const float gain = currentVelocity / static_cast<float>(MAX_SUB_VOICES);
+    for (int pos = 0; pos < fadeLength; pos += kGridSize)
+    {
+        const int n = juce::jmin(kGridSize, fadeLength - pos);
+        renderSubVoices(n);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = static_cast<float>(pos + i + 1) / static_cast<float>(fadeLength + 1);
+            const float g = envelope.getNextSample() * gain * 0.5f * (1.0f + std::cos(juce::MathConstants<float>::pi * x));
+            tailL[static_cast<size_t>(pos + i)] += scratchL[static_cast<size_t>(i)] * g;
+            tailR[static_cast<size_t>(pos + i)] += scratchR[static_cast<size_t>(i)] * g;
+        }
+    }
+
+    tailPos = 0;
+    tailLength = newLength;
+}
+
+void WavetableVoice::mixStealTail(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples)
+{
+    const int n = juce::jmin(numSamples, tailLength - tailPos);
+    if (n <= 0)
+        return;
+
+    if (outputBuffer.getNumChannels() >= 2)
+    {
+        juce::FloatVectorOperations::add(outputBuffer.getWritePointer(0, startSample), tailL.data() + tailPos, n);
+        juce::FloatVectorOperations::add(outputBuffer.getWritePointer(1, startSample), tailR.data() + tailPos, n);
+    }
+    else if (outputBuffer.getNumChannels() == 1)
+    {
+        auto* out = outputBuffer.getWritePointer(0, startSample);
+        for (int i = 0; i < n; ++i)
+            out[i] += (tailL[static_cast<size_t>(tailPos + i)] + tailR[static_cast<size_t>(tailPos + i)]) * 0.5f;
+    }
+
+    tailPos += n;
+}
+
+void WavetableVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples)
+{
+    // The tail outlives the note: a hard stop with no new note still fades out
+    mixStealTail(outputBuffer, startSample, numSamples);
+
+    const int endSample = startSample + numSamples;
+    while (startSample < endSample && isVoiceActive())
+    {
+        const int gridOffset = static_cast<int>((renderClock + startSample) % kGridSize);
+
+        if (gridOffset == 0)
+        {
+            if (!positionsStale)  // a note's first chunk plays its initial gains
+                advanceGainSmoothing();
+            updatePitchBend();
+        }
+        if (gridOffset == 0 || positionsStale)
+            updateWavetablePositions(startSample);
+        positionsStale = false;
+
+        const int n = juce::jmin(kGridSize - gridOffset, endSample - startSample);
+        renderSubVoices(n);
+
+        // Normalize, apply envelope, write to output
+        const float normFactor = 1.0f / static_cast<float>(MAX_SUB_VOICES);
+        const bool stereo = outputBuffer.getNumChannels() >= 2;
+        auto* out0 = outputBuffer.getNumChannels() > 0 ? outputBuffer.getWritePointer(0, startSample) : nullptr;
+        auto* out1 = stereo ? outputBuffer.getWritePointer(1, startSample) : nullptr;
+
+        for (int sample = 0; sample < n; ++sample)
+        {
+            const float envGain = envelope.getNextSample() * currentVelocity * normFactor;
+            const auto s = static_cast<size_t>(sample);
+
+            if (stereo)
+            {
+                out0[sample] += scratchL[s] * envGain;
+                out1[sample] += scratchR[s] * envGain;
+            }
+            else if (out0 != nullptr)
+            {
+                out0[sample] += (scratchL[s] + scratchR[s]) * 0.5f * envGain;
+            }
+
+            if (!envelope.isActive())
+            {
+                releasing = false;
+                clearCurrentNote();
+                break;
+            }
+        }
+
+        startSample += n;
+    }
+}
+
+void WavetableVoice::renderSubVoices(int n)
+{
+    std::fill(scratchL.begin(), scratchL.begin() + n, 0.0f);
+    std::fill(scratchR.begin(), scratchR.begin() + n, 0.0f);
+
+    int localActiveSubVoices = activeSubVoices.load(std::memory_order_relaxed);
+
+    // Voice-major loop: each sub-voice processes the entire block
+    for (int i = 0; i < localActiveSubVoices; ++i)
+    {
+        auto idx = static_cast<size_t>(i);
 
         // Constant-power pan law
         float panAngle = (smoothedPan[idx] + 1.0f) * 0.5f;
@@ -362,17 +545,17 @@ void WavetableVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int
         // Early-out: skip entire sub-voice if effectively silent
         if (amplitudeGain < kSilenceThreshold)
         {
-            subVoiceOscillators[idx].advancePhase(numSamples);
-            subVoiceOscillators2[idx].advancePhase(numSamples);
-            subVoiceSpacingOscillators[idx].advancePhase(numSamples);
-            subVoiceSpacingOscillators2[idx].advancePhase(numSamples);
-            subVoiceInversionOscillators[idx].advancePhase(numSamples);
-            subVoiceInversionOscillators2[idx].advancePhase(numSamples);
+            subVoiceOscillators[idx].advancePhase(n);
+            subVoiceOscillators2[idx].advancePhase(n);
+            subVoiceSpacingOscillators[idx].advancePhase(n);
+            subVoiceSpacingOscillators2[idx].advancePhase(n);
+            subVoiceInversionOscillators[idx].advancePhase(n);
+            subVoiceInversionOscillators2[idx].advancePhase(n);
 
             if (subVoiceDelayCounters[idx] < subVoiceDelays[idx])
             {
                 int delayRemaining = subVoiceDelays[idx] - subVoiceDelayCounters[idx];
-                subVoiceDelayCounters[idx] += juce::jmin(delayRemaining, numSamples);
+                subVoiceDelayCounters[idx] += juce::jmin(delayRemaining, n);
             }
             continue;
         }
@@ -381,28 +564,28 @@ void WavetableVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int
 
         // Determine active portion of block (handle sub-voice delay)
         int activeStart = 0;
-        int activeSamples = numSamples;
+        int activeSamples = n;
 
         if (subVoiceDelayCounters[idx] < subVoiceDelays[idx])
         {
             int delayRemaining = subVoiceDelays[idx] - subVoiceDelayCounters[idx];
 
-            if (delayRemaining >= numSamples)
+            if (delayRemaining >= n)
             {
                 // Entire block is in delay period
-                subVoiceDelayCounters[idx] += numSamples;
-                subVoiceOscillators[idx].advancePhase(numSamples);
-                subVoiceOscillators2[idx].advancePhase(numSamples);
-                subVoiceSpacingOscillators[idx].advancePhase(numSamples);
-                subVoiceSpacingOscillators2[idx].advancePhase(numSamples);
-                subVoiceInversionOscillators[idx].advancePhase(numSamples);
-                subVoiceInversionOscillators2[idx].advancePhase(numSamples);
+                subVoiceDelayCounters[idx] += n;
+                subVoiceOscillators[idx].advancePhase(n);
+                subVoiceOscillators2[idx].advancePhase(n);
+                subVoiceSpacingOscillators[idx].advancePhase(n);
+                subVoiceSpacingOscillators2[idx].advancePhase(n);
+                subVoiceInversionOscillators[idx].advancePhase(n);
+                subVoiceInversionOscillators2[idx].advancePhase(n);
                 continue;
             }
 
             // Delay expires mid-block: advance through delay portion, process remainder
             activeStart = delayRemaining;
-            activeSamples = numSamples - delayRemaining;
+            activeSamples = n - delayRemaining;
             subVoiceDelayCounters[idx] = subVoiceDelays[idx];
 
             subVoiceOscillators[idx].advancePhase(delayRemaining);
@@ -465,46 +648,6 @@ void WavetableVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int
             subVoiceInversionOscillators2[idx].advancePhase(activeSamples);
         }
     }
-
-    // Final pass: normalize, apply envelope, write to output
-    float normFactor = 1.0f / static_cast<float>(MAX_SUB_VOICES);
-
-    if (outputBuffer.getNumChannels() >= 2)
-    {
-        auto* outL = outputBuffer.getWritePointer(0, startSample);
-        auto* outR = outputBuffer.getWritePointer(1, startSample);
-
-        for (int sample = 0; sample < numSamples; ++sample)
-        {
-            float envGain = envelope.getNextSample() * currentVelocity * normFactor;
-            auto s = static_cast<size_t>(sample);
-            outL[sample] += scratchL[s] * envGain;
-            outR[sample] += scratchR[s] * envGain;
-
-            if (!envelope.isActive())
-            {
-                clearCurrentNote();
-                break;
-            }
-        }
-    }
-    else if (outputBuffer.getNumChannels() == 1)
-    {
-        auto* outMono = outputBuffer.getWritePointer(0, startSample);
-
-        for (int sample = 0; sample < numSamples; ++sample)
-        {
-            float envGain = envelope.getNextSample() * currentVelocity * normFactor;
-            auto s = static_cast<size_t>(sample);
-            outMono[sample] += (scratchL[s] + scratchR[s]) * 0.5f * envGain;
-
-            if (!envelope.isActive())
-            {
-                clearCurrentNote();
-                break;
-            }
-        }
-    }
 }
 
 void WavetableVoice::setWavetableBank(int bankIndex)
@@ -549,32 +692,14 @@ void WavetableVoice::setWavetableBank2(int bankIndex)
     cachedBankIndexB = bankIndex;
 }
 
-void WavetableVoice::setWavetablePositionWithLFO(float basePos, float lfoPhase, float lfoDepth)
+void WavetableVoice::setWavetablePositionWithLFO(float basePos, double lfoPhase, float lfoDepth, double lfoIncrement)
 {
-    auto count = static_cast<size_t>(activeSubVoices.load(std::memory_order_relaxed));
-    for (size_t i = 0; i < count; ++i)
-    {
-        float offsetPhase = lfoPhase + subVoiceLFOPhaseOffsets[i];
-        float perVoiceLFO = fastSin(offsetPhase) * lfoDepth;
-        float modulatedPos = juce::jlimit(0.0f, 1.0f, basePos + perVoiceLFO);
-        subVoiceOscillators[i].setWavetablePosition(modulatedPos);
-        subVoiceSpacingOscillators[i].setWavetablePosition(modulatedPos);
-        subVoiceInversionOscillators[i].setWavetablePosition(modulatedPos);
-    }
+    positionLfoA = { basePos, lfoDepth, lfoPhase, lfoIncrement };
 }
 
-void WavetableVoice::setWavetablePosition2WithLFO(float basePos, float lfoPhase, float lfoDepth)
+void WavetableVoice::setWavetablePosition2WithLFO(float basePos, double lfoPhase, float lfoDepth, double lfoIncrement)
 {
-    auto count = static_cast<size_t>(activeSubVoices.load(std::memory_order_relaxed));
-    for (size_t i = 0; i < count; ++i)
-    {
-        float offsetPhase = lfoPhase + subVoiceLFOPhaseOffsets[i];
-        float perVoiceLFO = fastSin(offsetPhase) * lfoDepth;
-        float modulatedPos = juce::jlimit(0.0f, 1.0f, basePos + perVoiceLFO);
-        subVoiceOscillators2[i].setWavetablePosition(modulatedPos);
-        subVoiceSpacingOscillators2[i].setWavetablePosition(modulatedPos);
-        subVoiceInversionOscillators2[i].setWavetablePosition(modulatedPos);
-    }
+    positionLfoB = { basePos, lfoDepth, lfoPhase, lfoIncrement };
 }
 
 void WavetableVoice::setGainA(float gain)
@@ -589,11 +714,21 @@ void WavetableVoice::setGainB(float gain)
 
 void WavetableVoice::setEnvelopeParameters(float attack, float decay, float sustain, float release)
 {
+    if (attack == envelopeParams.attack && decay == envelopeParams.decay
+        && sustain == envelopeParams.sustain && release == envelopeParams.release)
+        return;
+
     envelopeParams.attack = attack;
     envelopeParams.decay = decay;
     envelopeParams.sustain = sustain;
     envelopeParams.release = release;
-    envelope.setParameters(envelopeParams);
+
+    // v2.12.0: juce::ADSR::setParameters recomputes the release rate from the SUSTAIN
+    // level, replacing the rate noteOff() took from the actual level (and at sustain 0
+    // it ends the note at once). A releasing note keeps its release; startNote applies
+    // the new values.
+    if (!releasing)
+        envelope.setParameters(envelopeParams);
 }
 
 void WavetableVoice::setChordGenerationParams(int voiceCount, float complexity, int keyRoot,

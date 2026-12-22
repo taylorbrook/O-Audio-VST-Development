@@ -69,10 +69,16 @@ public:
     bool canPlaySound(juce::SynthesiserSound* sound) override;
     void startNote(int midiNoteNumber, float velocity, juce::SynthesiserSound*, int) override;
     void stopNote(float velocity, bool allowTailOff) override;
-    void pitchWheelMoved(int) override {}
+    void pitchWheelMoved(int newPitchWheelValue) override;
     void controllerMoved(int, int) override {}
     void renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples) override;
     void prepare(int maxBlockSize);
+
+    // v2.12.0: modulation (position LFOs, gain and bend smoothing) advances on a fixed
+    // 32-sample grid counted from prepareToPlay, so it does not depend on how the host
+    // splits its buffers. Position of the current render call's sample 0 on that count.
+    void setRenderClock(juce::int64 firstSample) { renderClock = firstSample; }
+    void setPitchBendRange(float semitones) { pitchBendRange = semitones; }
 
     // Parameter setters (called from audio thread via atomic reads)
     void setWavetableBank(int bankIndex);
@@ -88,8 +94,9 @@ public:
                                    ChordGenerator* chordGen, class TuningEngine* tuning,
                                    juce::Random* random);
     void setStereoSpread(float spread);
-    void setWavetablePositionWithLFO(float basePos, float lfoPhase, float lfoDepth);
-    void setWavetablePosition2WithLFO(float basePos, float lfoPhase, float lfoDepth);
+    // lfoPhase is the phase at the render clock; lfoIncrement is per sample
+    void setWavetablePositionWithLFO(float basePos, double lfoPhase, float lfoDepth, double lfoIncrement = 0.0);
+    void setWavetablePosition2WithLFO(float basePos, double lfoPhase, float lfoDepth, double lfoIncrement = 0.0);
 
     // VST3 Note Expression: source pointer wired by PluginProcessor at construction.
     void setPendingTuningSource(Ouaricon::NoteExpression::PendingTuningTable* source)
@@ -128,10 +135,37 @@ public:
 private:
     static constexpr int MAX_SUB_VOICES = 12;
 
-    // Scratch buffers for block-based rendering (heap-allocated in prepare())
-    std::vector<float> scratchL;
-    std::vector<float> scratchR;
-    int preparedBlockSize = 0;
+    // Rendering runs in chunks of at most kGridSize samples, for any host block size
+    static constexpr int kGridSize = 32;
+    std::array<float, kGridSize> scratchL{};
+    std::array<float, kGridSize> scratchR{};
+    juce::int64 renderClock = 0;
+
+    // v2.12.0: 5 ms fade-out of a stolen note, rendered at the steal and mixed in
+    // while the voice already plays its next note
+    static constexpr double kStealFadeSeconds = 0.005;
+    static constexpr int kMaxTailSamples = 1024;
+    std::array<float, kMaxTailSamples> tailL{};
+    std::array<float, kMaxTailSamples> tailR{};
+    int tailPos = 0;
+    int tailLength = 0;
+
+    // Position LFO state per oscillator set
+    struct PositionLfo
+    {
+        float base = 0.5f;
+        float depth = 0.0f;
+        double phase = 0.0;
+        double increment = 0.0;
+    };
+    PositionLfo positionLfoA, positionLfoB;
+    bool positionsStale = true;    // set at note-on: positions belong to the last note
+
+    // Pitch bend in semitones, smoothed on the grid
+    float pitchBendRange = 2.0f;
+    float pitchWheel = 0.0f;       // -1..1
+    float currentBend = 0.0f;
+    float bendSmoothCoeff = 1.0f;
 
     // Oscillator Set A (primary)
     std::array<WavetableOscillator, MAX_SUB_VOICES> subVoiceOscillators;          // base pitch
@@ -149,6 +183,7 @@ private:
 
     juce::ADSR envelope;
     juce::ADSR::Parameters envelopeParams;
+    bool releasing = false;
 
     double currentSampleRate = 44100.0;
     float currentVelocity = 0.0f;
@@ -188,7 +223,7 @@ private:
     std::array<float, MAX_SUB_VOICES> subVoiceInversionThresholds{};  // random per note-on (0-1)
     std::array<float, MAX_SUB_VOICES> subVoiceInversionGains{};       // smoothed 0=off, 1=active
 
-    float gainSmoothCoeff = 0.001f;
+    float gainSmoothCoeff = 0.001f;  // per grid step
 
     // CR-01/IN-03: last bank index actually applied to the oscillators. setWavetableBank
     // is called every block; gating on an actual change means the (RT-safe) bank lookup
@@ -209,6 +244,15 @@ private:
 
     // v1.14.0: Per-sub-voice LFO phase offsets for organic ensemble movement
     std::array<float, MAX_SUB_VOICES> subVoiceLFOPhaseOffsets{};
+
+    // Fill the scratch buffers with n (<= kGridSize) samples of all sub-voices, no envelope
+    void renderSubVoices(int n);
+    void advanceGainSmoothing();
+    void updateWavetablePositions(int samplesFromClock);
+    void updatePitchBend();
+    void applyPitchBend();
+    void captureStealTail();
+    void mixStealTail(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples);
 
     // Initialize all 6 oscillators + infos for one sub-voice slot
     void initializeSingleSubVoice(size_t idx,

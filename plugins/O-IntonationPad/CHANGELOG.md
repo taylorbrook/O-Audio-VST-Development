@@ -1,5 +1,27 @@
 # O-IntonationPad Changelog
 
+## [2.12.0] - 2026-12-22
+
+The pitch wheel works, envelope times are right at every sample rate, and the factory presets no longer carry DC. No parameter ID or range changed; the audible level of the factory presets stays within 0.2 dB. Not yet listened to.
+
+### Fixed
+
+- **Envelope times depended on the sample rate.** The envelope always ran as if at 44.1 kHz: a 2 s release lasted 1.83 s at 48 kHz and 0.92 s at 96 kHz. Attack, decay and release now last what the knobs say. At 48 kHz, attack, decay and release are therefore about 9 % longer than before; at 44.1 kHz they are unchanged.
+- **Releasing a note during its decay went wrong.** With Sustain at 0 the note stopped dead with a click; with Sustain at 0.2 a 2 s release took 7.6 s. The release now takes the knob's time from any level. Moving an envelope knob no longer disturbs notes that are already releasing; they finish as they began.
+- **DC in the wavetables.** Banks with sub-octaves, fifths or detuned partials added a constant offset and a step in every cycle, which aliased. In Ancient Drone the offset reached 1.92 of full scale and the output peaked at 2.75; it now peaks at 0.67. The harmonics inside each table's band limit are unchanged. (Those sub-octaves, fifths and detuned partials still do not sound at their own pitch: see NOTES.md.)
+- **Host blocks larger than announced** wrote past the chorus buffer and silenced the rest of the block. Such blocks are now processed in pieces.
+- **The pitch wheel did nothing.** It now bends all sounding notes by the Pitch Bend Range, smoothed over 5 ms, and a new note starts at the wheel's position.
+- **Position LFO stepped once per host buffer.** It and the gain and pan smoothing now advance every 32 samples on a fixed grid, so bounces no longer depend on the buffer size.
+- **Stolen voices clicked.** When a ninth note takes a voice, the old note fades over 5 ms.
+- **`.kbm` import.** The mapping's reference note plays at the file's frequency: middle C at 261.63 Hz used to be forced up to 400 Hz and overwrote A4. A4 is no longer touched, a saved mapping keeps its reference, and files declaring a map size outside 0-128 are rejected.
+
+### Testing
+
+- New `O-IntonationPad-dsp-gate` (`tests/dsp-gate`, `-DOUARICON_BUILD_TESTS=ON`, macOS), 31 checks: all pass; 22 fail on the 2.11.6 source. `O-IntonationPad-rt-gate` passes.
+- Factory presets with whole-number banks, LFOs off, at 44.1 kHz: held sound within -95 dB of 2.11.6.
+- auval and pluginval strictness 10 (VST3 and AU) pass.
+- Factory presets as shipped, held chord, 30 Hz and up: overall level within 0.2 dB of 2.11.6.
+
 ## [2.11.6] - 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**

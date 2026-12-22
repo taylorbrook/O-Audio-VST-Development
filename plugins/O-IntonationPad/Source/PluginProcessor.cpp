@@ -418,6 +418,7 @@ OIntonationPadAudioProcessor::OIntonationPadAudioProcessor()
     cachedFilterLfoDepth = parameters.getRawParameterValue("filterLfoDepth");
     cachedVelocityToFilter = parameters.getRawParameterValue("velocityToFilter");
     cachedMasterVolume = parameters.getRawParameterValue("masterVolume");
+    cachedPitchBendRange = parameters.getRawParameterValue("tuning_pitchBendRange");
     cachedChorusBypass = parameters.getRawParameterValue("chorusBypass");
     cachedChorusRate = parameters.getRawParameterValue("chorusRate");
     cachedChorusDepth = parameters.getRawParameterValue("chorusDepth");
@@ -476,6 +477,10 @@ void OIntonationPadAudioProcessor::prepareToPlay(double sampleRate, int samplesP
     // ~22MB allocations under mutex on the audio thread during first bank switch
     if (!preWarmFuture_.valid())
         preWarmFuture_ = std::async(std::launch::async, [] { WavetableData::BankCache::preWarmAll(); });
+
+    preparedBlockSize = samplesPerBlock;
+    chunkMidi.ensureSize(8192);
+    renderClock = 0;
 
     // Prepare synthesiser
     synthesiser.setCurrentPlaybackSampleRate(sampleRate);
@@ -549,6 +554,28 @@ void OIntonationPadAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer
     // correlate tuning deltas to their NoteOn's MIDI pitch.
     vst3Extensions.drainAndUpdate();
 
+    if (preparedBlockSize <= 0)
+        return;
+
+    const int totalSamples = buffer.getNumSamples();
+    if (totalSamples <= preparedBlockSize)
+    {
+        renderChunk(buffer, midiMessages);
+        return;
+    }
+
+    for (int start = 0; start < totalSamples; start += preparedBlockSize)
+    {
+        const int n = juce::jmin(preparedBlockSize, totalSamples - start);
+        juce::AudioBuffer<float> chunk(buffer.getArrayOfWritePointers(), buffer.getNumChannels(), start, n);
+        chunkMidi.clear();
+        chunkMidi.addEvents(midiMessages, start, n, -start);
+        renderChunk(chunk, chunkMidi);
+    }
+}
+
+void OIntonationPadAudioProcessor::renderChunk(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+{
     // Read parameters via cached pointers (atomic, real-time safe, no string lookups)
     int wavetableBank = static_cast<int>(cachedWavetableBank->load());
     float wavetablePos = cachedWavetablePos->load();
@@ -610,6 +637,8 @@ void OIntonationPadAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer
     lfoPhaseIncrementB = (lfoRate2 * juce::MathConstants<double>::twoPi) / getSampleRate();
 
     // v1.14.0: Capture current LFO phases before advancing (passed to voices for per-sub-voice offsets)
+    const double blockLfoPhaseA = lfoPhaseA;
+    const double blockLfoPhaseB = lfoPhaseB;
     float currentLfoPhaseA = static_cast<float>(lfoPhaseA);
     float currentLfoPhaseB = static_cast<float>(lfoPhaseB);
 
@@ -641,14 +670,17 @@ void OIntonationPadAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer
     }
 
     // Update all voice parameters before rendering
+    const float pitchBendRange = cachedPitchBendRange->load();
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
     {
         if (auto* voice = static_cast<WavetableVoice*>(synthesiser.getVoice(i)))
         {
             voice->setWavetableBank(wavetableBank);
-            voice->setWavetablePositionWithLFO(wavetablePos, currentLfoPhaseA, lfoDepth);
+            voice->setWavetablePositionWithLFO(wavetablePos, blockLfoPhaseA, lfoDepth, lfoPhaseIncrementA);
             voice->setWavetableBank2(wavetableBank2);
-            voice->setWavetablePosition2WithLFO(wavetablePos2, currentLfoPhaseB, lfoDepth2);
+            voice->setWavetablePosition2WithLFO(wavetablePos2, blockLfoPhaseB, lfoDepth2, lfoPhaseIncrementB);
+            voice->setRenderClock(renderClock);
+            voice->setPitchBendRange(pitchBendRange);
             voice->setGainA(gainA);
             voice->setGainB(gainB);
             voice->setStereoSpread(stereoSpread);
@@ -665,6 +697,7 @@ void OIntonationPadAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer
 
     // Render synthesiser output (handles MIDI internally)
     synthesiser.renderNextBlock(buffer, midiMessages, 0, buffer.getNumSamples());
+    renderClock += buffer.getNumSamples();
 
     // v2.2.0: Apply velocity-to-filter modulation
     // Formula: effectiveCutoff = cutoff * (1 - velToFilter * (1 - velocity))

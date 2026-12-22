@@ -505,6 +505,16 @@ bool TuningEngine::loadKBMFile(const juce::File& kbmFile)
     double newRefFreq = dataLines[5].getDoubleValue();
     int newOctaveDegree = dataLines[6].getIntValue();
 
+    // v2.12.0 (scala-tuning-engine CR-08): never trust the header-claimed size. A
+    // malformed file can claim billions and drive an unbounded push_back below;
+    // 128 covers every key.
+    if (newMapSize < 0 || newMapSize > 128)
+    {
+        DBG("TuningEngine: .kbm map size rejected: " + juce::String(newMapSize));
+        return false;
+    }
+    newOctaveDegree = juce::jlimit(0, 4096, newOctaveDegree);
+
     // Validate ranges
     newFirstNote = juce::jlimit(0, 127, newFirstNote);
     newLastNote = juce::jlimit(0, 127, newLastNote);
@@ -539,15 +549,13 @@ bool TuningEngine::loadKBMFile(const juce::File& kbmFile)
         kbmLastNote = newLastNote;
         kbmMiddleNote = newMiddleNote;
         kbmReferenceNote = newReferenceNote;
+        // v2.12.0 (scala-tuning-engine CR-07): the file's reference note plays at the
+        // file's frequency. It used to go through setMasterTune, whose 400-480 Hz
+        // clamp forced middle C 261.63 up to 400 Hz and overwrote the user's A4.
+        kbmReferenceFrequency = (newRefFreq > 0.0) ? juce::jlimit(1.0, 20000.0, newRefFreq) : 0.0;
         kbmOctaveDegree = (newOctaveDegree > 0) ? newOctaveDegree : static_cast<int>(scaleIntervals.size()) - 1;
         kbmMapping = newMapping;
         kbmLoaded = true;
-    }
-
-    // Set reference frequency
-    if (newRefFreq > 0.0)
-    {
-        setMasterTune(newRefFreq);
     }
 
     rebuildFrequencyTable();
@@ -591,7 +599,8 @@ juce::String TuningEngine::generateKBMFileContent() const
     content += juce::String(kbmLastNote) + "\n";
     content += juce::String(kbmMiddleNote) + "\n";
     content += juce::String(kbmReferenceNote) + "\n";
-    content += juce::String(a4Frequency, 6) + "\n";
+    // A loaded mapping round-trips its own reference frequency.
+    content += juce::String((kbmLoaded && kbmReferenceFrequency > 0.0) ? kbmReferenceFrequency : a4Frequency, 6) + "\n";
 
     int octDegree = kbmLoaded ? kbmOctaveDegree : (static_cast<int>(scaleIntervals.size()) - 1);
     content += juce::String(octDegree) + "\n";
@@ -652,6 +661,7 @@ void TuningEngine::resetKeyboardMapping()
     kbmLastNote = 127;
     kbmMiddleNote = 60;
     kbmReferenceNote = 69;
+    kbmReferenceFrequency = 0.0;
     kbmOctaveDegree = mapSize;
 
     kbmMapping.clear();
@@ -786,7 +796,7 @@ double TuningEngine::calculateCustomFrequencyUnlocked(int midiNote) const
         double centsOffset = activeIntervals[static_cast<size_t>(scaleDegree)];
         centsOffset += octaveNumber * period;
 
-        double refFreq = a4Frequency;
+        double refFreq = kbmReferenceFrequency > 0.0 ? kbmReferenceFrequency : a4Frequency;
         int refNote = kbmReferenceNote;
 
         int refOffset = refNote - kbmMiddleNote;
