@@ -45,6 +45,10 @@ public:
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    // v2.0.5: host bypass is the input delayed by the latency the host was told.
+    // JUCE's default passes the input straight through, which put a bypassed track
+    // 49 / 60 / 64 samples early at MID / HIGH / ULTRA.
+    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -200,6 +204,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> qualityDuck;
     int qualityDuckHold = 0;   // samples still held at zero after a switch
     void switchQuality(int quality);
+    void resetSignalPath();    // oversamplers, dry path, models, DC blocker (RT-safe)
 
     // IN-03: per-model drive range: the amount added to unity input gain as intensity
     // sweeps 0→100% (drive = 1 + driveCurve(wetMix)*range). v2.0.0: the curve
@@ -283,6 +288,40 @@ private:
     // stereo with equal channels, are unchanged.
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> autoGainSmoothed;
 
+    // v2.0.5: AUTOGAIN at a note onset after silence. The envelope gain above cannot
+    // level one: it starts from 1.0 once the envelopes have run out, it takes a 20 ms
+    // ramp to move, and the input envelope leads the output envelope by the
+    // oversampler latency. The first 10 ms came out up to 9 dB too loud.
+    //   - After ONSET_ARM_SECONDS below ONSET_SILENCE the gain is HELD.
+    //   - From the first sample above it, the gain is the ratio of the input energy to
+    //     the output energy since that sample, taken from the latency-aligned dry copy
+    //     and the mixed output. It has no ramp and no block-size dependence, and needs
+    //     nothing learned beforehand, so it is also right for the first note after
+    //     prepareToPlay() and after a DRIVE / MODEL move made in silence.
+    //   - Between ONSET_FADE_START_SECONDS and ONSET_WINDOW_SECONDS it hands over to
+    //     the envelope gain, which has kept running untouched underneath. From then on
+    //     the output is sample-identical to v2.0.4.
+    // The held gain enters as a tiny prior (-60 dBFS for 1 ms), so it only decides the
+    // gain until the note has any energy of its own.
+    static constexpr float  ONSET_SILENCE            = 1.0e-5f;   // -100 dBFS peak
+    static constexpr double ONSET_ARM_SECONDS        = 0.1;
+    static constexpr double ONSET_FADE_START_SECONDS = 0.1;
+    static constexpr double ONSET_WINDOW_SECONDS     = 0.2;
+    static constexpr double ONSET_PRIOR_POWER        = 1.0e-6;
+    static constexpr double ONSET_PRIOR_SECONDS      = 0.001;
+    std::vector<float> onsetGains;      // gain per sample since the onset, one window long
+    int   onsetWindow    = 1;
+    int   onsetFadeStart = 0;
+    int   onsetArmLength = 1;
+    int   onsetAge       = 1;           // samples since the onset; >= onsetWindow = no onset running
+    int   onsetOrigin    = 0;           // the onset's position relative to the current block
+    int   onsetBlockPos  = 0;           // samples of the current block already tracked
+    int   silentRun      = 0;           // consecutive samples below ONSET_SILENCE
+    bool  onsetArmed     = true;        // in silence: gain held, waiting for a note
+    float appliedAutoGain = 1.0f;       // last gain applied; the held gain while armed
+    double onsetInEnergy = 0.0, onsetOutEnergy = 0.0;
+    void trackOnset(const juce::dsp::AudioBlock<float>& mixed, bool autoGainEnabled);
+
     // v1.9.0: DC blocker on the WET signal, at base rate, after downsampling and
     // before the dry mix. MAGNETIC holds its remanence as DC when the input stops
     // dead, and (v2.0.0) the TUBE stage's own output coupling leaves only what its
@@ -300,6 +339,27 @@ private:
     juce::AudioBuffer<float> dryBuffer;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None> dryDelay;
     int currentLatencySamples = 0;          // what the host is told (whole samples)
+
+    // v2.0.5: host bypass. inputHistory is a ring of the newest raw input, written by
+    // both process callbacks, so a bypass that starts mid-signal has the samples it
+    // must delay already in hand. The bypass delay is reportedLatency (what the host
+    // is compensating for right now), which follows a QUALITY change only when
+    // handleAsyncUpdate() has told the host.
+    // On the way out of bypass the signal path is reset, because everything in it
+    // predates the bypass, and the output stays on the bypass path until the new path
+    // has filled (2 x latency), then crossfades: no stale audio, gap or step.
+    static constexpr float BYPASS_FADE_SECONDS = 0.01f;
+    juce::AudioBuffer<float> inputHistory;   // power-of-two length
+    int historyWrite = 0;
+    std::atomic<int> reportedLatency { 0 };
+    int  bypassDelay = 0;                    // delay used by the last bypassed block
+    bool bypassedLastBlock = false;
+    juce::AudioBuffer<float> resumeDry;      // the bypass path, for the crossfade out
+    int resumeHold = 0, resumeFade = 1;
+    int resumePos = 0, resumeLength = 0;     // resumePos >= resumeLength = no crossfade
+    void resumeFromBypass(int quality, int model);
+    void pushInputHistory(const juce::AudioBuffer<float>& buffer);
+    void mixResumeFade(juce::AudioBuffer<float>& buffer);
     int computeLatencyForQuality(int quality) const;
 
     // v1.7.0: the 4x cascade's latency is 59.5 samples, not a whole number. The dry
@@ -343,7 +403,7 @@ private:
     // Processing helpers
     float calculatePeakDB(const juce::AudioBuffer<float>& buffer);
     void captureInputRMS(const juce::AudioBuffer<float>& buffer);
-    void processChunk(juce::dsp::AudioBlock<float> chunk);
+    void processChunk(juce::dsp::AudioBlock<float> chunk, bool autoGainEnabled);
     void processWet(juce::dsp::AudioBlock<float>& block, int osFactor);
     float processSample(float input, int model, float intensity, float driveGain, int channel);
     void mixDryWet(juce::dsp::AudioBlock<float>& wet);

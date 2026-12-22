@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 2.0.3
+- **Version:** 2.0.5
 - **Type:** Audio Effect (Saturation)
 
 ## Lifecycle Timeline
@@ -19,6 +19,8 @@
 - **2026-12-09 (v2.0.1):** Dial restyle, looks only: fluted wheat rim, smooth cap, ink index line, dot scale on both dials; body no longer rotates (fixed lighting); DRIVE cap 34 px
 - **2026-12-09 (v2.0.2):** VU meter restyle, looks only: fan-shaped cream window under a leaf outline (no plate), dot scale with rust above 0, dark-leaf hairline needle, dial-cap hub
 - **2026-12-09 (v2.0.3):** Larger bottom row, looks only: DRIVE dial 50 px (was 34), QUALITY / AUTOGAIN buttons 32 px tall with 11 px lettering, captions 10 px, lower rule moved up 20 px
+- **2026-12-10 (v2.0.4):** Dials drawn by the shared fluted-dial module, no visible change
+- **2026-12-22 (v2.0.5):** AUTOGAIN onset gain (held in silence, then measured from the note itself), latency-matched host bypass; `tests/onset-bypass-gate`. Not yet listened to
 
 ## Features
 
@@ -44,6 +46,9 @@
 ## Known Issues
 
 - v2.0.0 was confirmed by ear on 2026-12-08 with no voicing changes. The LOW-tier top octave on TUBE / DIODE is not pre-warped (accepted). Voicing values that are one-line changes if a later pass asks for them: TRANSFORMER saturation frequency (120 Hz), DIODE capacitor (4.7 nF), TUBE cathode capacitor (22 uF).
+- AUTOGAIN onsets are corrected after silence below -100 dBFS peak lasting 0.1 s. Over a steady noise floor (tested at -96 dBFS) there is no silence to detect, so an onset there still starts up to about 6 dB off, as in 2.0.4.
+- AUTOGAIN settles up to 0.55 dB lower at 32-sample host blocks than at 1024 (envelope of per-block RMS; same in 2.0.4).
+- TUBE at DRIVE 30: the first 10 ms of an onset under AUTOGAIN is 0.8 dB under the input level; within 0.15 dB after that.
 - Drawn QUALITY automation from v1.9.0 and earlier lands on a different tier (four choices instead of three). Saved state is unaffected.
 - The MODEL and QUALITY tooltips are unreviewed in French (`reviewed: false`) and machine draft in Chinese (`reviewed: 'mt'`).
 - The two Chinese DRIVE strings are machine draft (`reviewed: 'mt'`), not yet back-translated.

@@ -3,7 +3,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 
 # Plugin formats: VST3, AU, Standalone
 juce_add_plugin(O-AnalogSaturation
-    VERSION 2.0.4
+    VERSION 2.0.5
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OaSa
@@ -108,4 +108,8 @@ if(OUARICON_BUILD_TESTS)
     # v2.0.0: iteration counters in Source/CircuitModels.h for the CONV gate.
     # Test target only; the plugin compiles them out.
     target_compile_definitions(O-AnalogSaturation-render-harness PRIVATE CIRCUIT_MODELS_COUNTERS=1)
+
+    # v2.0.5: AUTOGAIN at note onsets and latency-matched host bypass.
+    ouaricon_add_processor_console(O-AnalogSaturation ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/onset-bypass-gate/main.cpp onset-bypass-gate)
 endif()

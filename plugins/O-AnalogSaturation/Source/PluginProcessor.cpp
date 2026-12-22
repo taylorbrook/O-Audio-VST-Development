@@ -191,6 +191,17 @@ void OAnalogSaturationAudioProcessor::prepareToPlay(double sampleRate, int sampl
     autoGainSmoothed.reset(sampleRate, AUTOGAIN_SMOOTHING_SECONDS);
     autoGainSmoothed.setCurrentAndTargetValue(1.0f);
 
+    // v2.0.5: onset gain. Starts armed, so the first note is levelled from its own
+    // energy instead of ramping in from 1.0.
+    onsetWindow    = juce::jmax(1, juce::roundToInt(ONSET_WINDOW_SECONDS * sampleRate));
+    onsetFadeStart = juce::jmin(onsetWindow - 1, juce::roundToInt(ONSET_FADE_START_SECONDS * sampleRate));
+    onsetArmLength = juce::jmax(1, juce::roundToInt(ONSET_ARM_SECONDS * sampleRate));
+    onsetGains.assign(static_cast<size_t>(onsetWindow), 1.0f);
+    onsetAge = onsetWindow;
+    silentRun = 0;
+    onsetArmed = true;
+    appliedAutoGain = 1.0f;
+
     // v1.9.0: wet-path DC blocker (base rate).
     dcBlockR = 1.0 - juce::MathConstants<double>::twoPi * DC_BLOCK_HZ / sampleRate;
     dcBlockX1.assign(static_cast<size_t>(numChannels), 0.0);
@@ -219,6 +230,17 @@ void OAnalogSaturationAudioProcessor::prepareToPlay(double sampleRate, int sampl
     dryBuffer.setSize(numChannels, preparedBlockSize);
     dryBuffer.clear();
 
+    // v2.0.5: host bypass (see PluginProcessor.h). The ring holds the longest latency
+    // any Quality can report, plus the sample being written.
+    inputHistory.setSize(numChannels, juce::nextPowerOfTwo(maxLatency + 1));
+    inputHistory.clear();
+    historyWrite = 0;
+    bypassedLastBlock = false;
+    resumeFade = juce::jmax(1, juce::roundToInt(BYPASS_FADE_SECONDS * sampleRate));
+    resumeDry.setSize(numChannels, 2 * maxLatency + resumeFade);
+    resumeDry.clear();
+    resumePos = resumeLength = 0;
+
     // v1.7.0: intensity ramp, model crossfade, quality duck. All start settled, so
     // a render with no parameter moves is sample-identical to v1.6.0.
     intensitySmoothed.reset(sampleRate, INTENSITY_SMOOTHING_SECONDS);
@@ -238,6 +260,8 @@ void OAnalogSaturationAudioProcessor::prepareToPlay(double sampleRate, int sampl
 
     // Report latency to host (prepareToPlay runs on the message thread, so a direct call
     // is safe here — only the audio-thread Quality-change path defers via AsyncUpdater).
+    pendingLatencySamples.store(currentLatencySamples, std::memory_order_relaxed);
+    reportedLatency.store(currentLatencySamples, std::memory_order_relaxed);
     setLatencySamples(currentLatencySamples);
 }
 
@@ -253,7 +277,9 @@ bool OAnalogSaturationAudioProcessor::isBusesLayoutSupported(const BusesLayout& 
 void OAnalogSaturationAudioProcessor::handleAsyncUpdate()
 {
     // WR-01: message-thread flush of the latency reported from the audio thread.
-    setLatencySamples(pendingLatencySamples.load(std::memory_order_relaxed));
+    const int latency = pendingLatencySamples.load(std::memory_order_relaxed);
+    reportedLatency.store(latency, std::memory_order_relaxed);
+    setLatencySamples(latency);
 }
 
 float OAnalogSaturationAudioProcessor::oversamplerLatency(int quality) const
@@ -373,6 +399,11 @@ void OAnalogSaturationAudioProcessor::processBlock(juce::AudioBuffer<float>& buf
     const int requestedQuality = juce::jlimit(0, NUM_QUALITIES - 1, static_cast<int>(qualityParam->load()));
     const bool autoGainEnabled = autogainParam->load() > 0.5f;
 
+    // v2.0.5: first block after a host bypass.
+    if (bypassedLastBlock)
+        resumeFromBypass(requestedQuality, requestedModel);
+    pushInputHistory(buffer);
+
     // v1.7.0: QUALITY change = duck out, switch while silent, ramp back in.
     if (requestedQuality != currentQuality)
     {
@@ -408,15 +439,22 @@ void OAnalogSaturationAudioProcessor::processBlock(juce::AudioBuffer<float>& buf
 
     // v1.7.0: the saturation core runs in chunks no longer than the prepared block,
     // so an oversized host block can never overrun the oversamplers or dryBuffer.
+    onsetBlockPos = 0;
+    onsetOrigin = onsetAge < onsetWindow ? -onsetAge          // onset running: began before this block
+                : onsetArmed             ? numSamples         // held, unless a note starts in this block
+                                         : -onsetWindow;      // neither: the envelope gain throughout
     juce::dsp::AudioBlock<float> whole(buffer);
     for (int start = 0; start < numSamples; start += preparedBlockSize)
     {
         const int n = juce::jmin(preparedBlockSize, numSamples - start);
-        processChunk(whole.getSubBlock(static_cast<size_t>(start), static_cast<size_t>(n)));
+        processChunk(whole.getSubBlock(static_cast<size_t>(start), static_cast<size_t>(n)), autoGainEnabled);
     }
 
     // Apply auto-gain compensation if enabled
     applyAutoGain(buffer, autoGainEnabled);
+
+    // v2.0.5: crossfade out of a host bypass (a no-op unless one just ended).
+    mixResumeFade(buffer);
 
     // v1.7.0: quality-change duck (a no-op unless a switch is in flight).
     if (qualityDuck.isSmoothing() || qualityDuck.getTargetValue() < 0.5f || qualityDuckHold > 0)
@@ -435,6 +473,126 @@ void OAnalogSaturationAudioProcessor::processBlock(juce::AudioBuffer<float>& buf
 
     // Capture output peak level for VU meter
     raisePeak(outputLevelDB, calculatePeakDB(buffer));
+}
+
+// ============================================================================
+// Host bypass (v2.0.5)
+// ============================================================================
+
+void OAnalogSaturationAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+{
+    juce::ignoreUnused(midiMessages);
+
+    for (int i = getTotalNumInputChannels(); i < getTotalNumOutputChannels(); ++i)
+        buffer.clear(i, 0, buffer.getNumSamples());
+
+    // A QUALITY change made while bypassed still changes the latency. Nothing of the
+    // signal path is audible here, so it switches at once, without the duck.
+    const int requestedQuality = juce::jlimit(0, NUM_QUALITIES - 1, static_cast<int>(qualityParam->load()));
+    if (requestedQuality != currentQuality)
+        switchQuality(requestedQuality);
+
+    const int size = inputHistory.getNumSamples();
+    const int numSamples = buffer.getNumSamples();
+    if (size == 0)
+        return;                                            // never prepared
+
+    const int mask = size - 1;
+    const int delay = juce::jlimit(0, mask, reportedLatency.load(std::memory_order_relaxed));
+    const int numCh = juce::jmin(buffer.getNumChannels(), inputHistory.getNumChannels());
+
+    // Write, then read: a delay of 0 (LOW) returns the sample just written, bit for bit.
+    for (int ch = 0; ch < numCh; ++ch)
+    {
+        float* io = buffer.getWritePointer(ch);
+        float* ring = inputHistory.getWritePointer(ch);
+        int w = historyWrite;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            ring[w] = io[i];
+            io[i] = ring[(w - delay) & mask];
+            w = (w + 1) & mask;
+        }
+    }
+    historyWrite = (historyWrite + numSamples) & mask;
+
+    bypassDelay = delay;
+    bypassedLastBlock = true;
+}
+
+void OAnalogSaturationAudioProcessor::resumeFromBypass(int quality, int model)
+{
+    // RT-safe: resets and arithmetic only.
+    bypassedLastBlock = false;
+
+    if (quality != currentQuality)
+        switchQuality(quality);
+    else
+        resetSignalPath();
+
+    // Moves made during the bypass are not gestures to smooth: start settled.
+    intensitySmoothed.setCurrentAndTargetValue(intensityParam->load());
+    driveSmoothedDb.setCurrentAndTargetValue(driveParam->load());
+    currentModel = fadeFromModel = model;
+    modelFadeDone = modelFadeTotal;
+    qualityDuck.setCurrentAndTargetValue(1.0f);
+    qualityDuckHold = 0;
+
+    // AUTOGAIN measured the signal from before the bypass: start as after a silence.
+    std::fill(inputRMSEnvelope.begin(), inputRMSEnvelope.end(), 0.0f);
+    std::fill(outputRMSEnvelope.begin(), outputRMSEnvelope.end(), 0.0f);
+    autoGainSmoothed.setCurrentAndTargetValue(1.0f);
+    onsetAge = onsetWindow;
+    onsetArmed = true;
+
+    resumeHold = 2 * currentLatencySamples;
+    resumeLength = resumeHold + resumeFade;
+    resumePos = 0;
+}
+
+void OAnalogSaturationAudioProcessor::pushInputHistory(const juce::AudioBuffer<float>& buffer)
+{
+    const int mask = inputHistory.getNumSamples() - 1;
+    const int numSamples = buffer.getNumSamples();
+    const int numCh = juce::jmin(buffer.getNumChannels(), inputHistory.getNumChannels());
+    const int fading = juce::jlimit(0, numSamples, resumeLength - resumePos);
+
+    for (int ch = 0; ch < numCh; ++ch)
+    {
+        const float* in = buffer.getReadPointer(ch);
+        float* ring = inputHistory.getWritePointer(ch);
+        float* dry = resumeDry.getWritePointer(ch);
+        int w = historyWrite;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            ring[w] = in[i];
+            if (i < fading)
+                dry[resumePos + i] = ring[(w - bypassDelay) & mask];
+            w = (w + 1) & mask;
+        }
+    }
+    historyWrite = (historyWrite + numSamples) & mask;
+}
+
+void OAnalogSaturationAudioProcessor::mixResumeFade(juce::AudioBuffer<float>& buffer)
+{
+    const int fading = juce::jlimit(0, buffer.getNumSamples(), resumeLength - resumePos);
+    if (fading == 0)
+        return;
+
+    const int numCh = juce::jmin(buffer.getNumChannels(), resumeDry.getNumChannels());
+    for (int ch = 0; ch < numCh; ++ch)
+    {
+        const float* dry = resumeDry.getReadPointer(ch) + resumePos;
+        float* out = buffer.getWritePointer(ch);
+        for (int i = 0; i < fading; ++i)
+        {
+            // smoothstep: a linear ramp leaves a corner where it ends
+            const float t = juce::jmax(0.0f, static_cast<float>(resumePos + i - resumeHold) / static_cast<float>(resumeFade));
+            out[i] = dry[i] + t * t * (3.0f - 2.0f * t) * (out[i] - dry[i]);
+        }
+    }
+    resumePos += fading;
 }
 
 #if JUCE_WEB_BROWSER
@@ -574,7 +732,7 @@ void OAnalogSaturationAudioProcessor::captureInputRMS(const juce::AudioBuffer<fl
     }
 }
 
-void OAnalogSaturationAudioProcessor::processChunk(juce::dsp::AudioBlock<float> chunk)
+void OAnalogSaturationAudioProcessor::processChunk(juce::dsp::AudioBlock<float> chunk, bool autoGainEnabled)
 {
     const int numCh = juce::jmin(static_cast<int>(chunk.getNumChannels()), dryBuffer.getNumChannels());
     const int n = static_cast<int>(chunk.getNumSamples());
@@ -638,6 +796,8 @@ void OAnalogSaturationAudioProcessor::processChunk(juce::dsp::AudioBlock<float> 
     // WR-02: mix the clean dry (delayed to match oversampler latency) with the wet result.
     mixDryWet(chunk);
 
+    trackOnset(chunk, autoGainEnabled);
+
     modelFadeDone = juce::jmin(modelFadeTotal, modelFadeDone + static_cast<float>(n));
 }
 
@@ -688,7 +848,13 @@ void OAnalogSaturationAudioProcessor::switchQuality(int quality)
     pendingLatencySamples.store(currentLatencySamples, std::memory_order_relaxed);
     triggerAsyncUpdate();
 
-    // The output is ducked to silence here, so every piece of state can start clean.
+    // The output is ducked to silence here (or bypassed), so every piece of state can
+    // start clean.
+    resetSignalPath();
+}
+
+void OAnalogSaturationAudioProcessor::resetSignalPath()
+{
     if (oversamplingMid)
         oversamplingMid->reset();
     if (oversamplingHigh)
@@ -696,6 +862,8 @@ void OAnalogSaturationAudioProcessor::switchQuality(int quality)
     if (oversamplingUltra)
         oversamplingUltra->reset();
     dryDelay.reset();
+    for (auto& h : dryFirHistory)
+        h.fill(0.0f);
     for (int m = 0; m < 4; ++m)
         resetModelState(m);
     std::fill(dcBlockX1.begin(), dcBlockX1.end(), 0.0);
@@ -753,7 +921,7 @@ void OAnalogSaturationAudioProcessor::mixDryWet(juce::dsp::AudioBlock<float>& we
 
     for (int ch = 0; ch < numCh; ++ch)
     {
-        const float* dryData = dryBuffer.getReadPointer(ch);
+        float* dryData = dryBuffer.getWritePointer(ch);
         float* wetData = wet.getChannelPointer(static_cast<size_t>(ch));
         auto& hist = dryFirHistory[static_cast<size_t>(ch)];
         firPos = dryFirPos;
@@ -785,11 +953,61 @@ void OAnalogSaturationAudioProcessor::mixDryWet(juce::dsp::AudioBlock<float>& we
                 drySample = acc;
             }
 
+            dryData[n] = drySample;   // v2.0.5: trackOnset() reads the aligned dry
             wetData[n] = dryMix * drySample + wetMix * wetData[n];
         }
     }
 
     dryFirPos = firPos;
+}
+
+void OAnalogSaturationAudioProcessor::trackOnset(const juce::dsp::AudioBlock<float>& mixed, bool autoGainEnabled)
+{
+    // v2.0.5: see onsetGains in the header. dryBuffer holds the aligned dry copy here.
+    const int numCh = juce::jmin(static_cast<int>(mixed.getNumChannels()), dryBuffer.getNumChannels());
+    const int numSamples = static_cast<int>(mixed.getNumSamples());
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        float peak = 0.0f, in = 0.0f, out = 0.0f;
+        for (int ch = 0; ch < numCh; ++ch)
+        {
+            const float d = dryBuffer.getReadPointer(ch)[i];
+            const float y = mixed.getChannelPointer(static_cast<size_t>(ch))[i];
+            peak = std::max(peak, std::max(std::abs(d), std::abs(y)));
+            in  += d * d;
+            out += y * y;
+        }
+
+        const bool sounding = peak > ONSET_SILENCE;
+        silentRun = sounding ? 0 : juce::jmin(silentRun + 1, onsetArmLength);
+
+        if (onsetArmed && sounding)
+        {
+            onsetArmed = false;
+            if (autoGainEnabled)
+            {
+                const double prior = ONSET_PRIOR_POWER * ONSET_PRIOR_SECONDS * sampleRateHz * numCh;
+                onsetInEnergy  = prior * appliedAutoGain * appliedAutoGain;
+                onsetOutEnergy = prior;
+                onsetAge = 0;
+                onsetOrigin = onsetBlockPos + i;
+            }
+        }
+
+        if (onsetAge < onsetWindow)
+        {
+            if (std::isfinite(in) && std::isfinite(out))
+            {
+                onsetInEnergy  += in;
+                onsetOutEnergy += out;
+            }
+            onsetGains[static_cast<size_t>(onsetAge++)] =
+                juce::jlimit(0.1f, 10.0f, static_cast<float>(std::sqrt(onsetInEnergy / onsetOutEnergy)));
+        }
+    }
+
+    onsetBlockPos += numSamples;
 }
 
 void OAnalogSaturationAudioProcessor::applyAutoGain(juce::AudioBuffer<float>& buffer, bool enabled)
@@ -832,21 +1050,44 @@ void OAnalogSaturationAudioProcessor::applyAutoGain(juce::AudioBuffer<float>& bu
     // multiply, so a changing gain doesn't step (zipper) at boundaries.
     const float outLevel = std::sqrt(outPower);
     if (enabled && outLevel > 1e-6f)
-    {
         autoGainSmoothed.setTargetValue(juce::jlimit(0.1f, 10.0f, std::sqrt(inPower) / outLevel));
+    else
+        autoGainSmoothed.setCurrentAndTargetValue(1.0f);   // the next enable ramps from 1.0
 
+    if (enabled)
+    {
+        // v2.0.5: three cases per sample, by its distance from the onset.
         for (int sample = 0; sample < numSamples; ++sample)
         {
-            const float g = autoGainSmoothed.getNextValue();
+            float g = autoGainSmoothed.getNextValue();
+            const int age = sample - onsetOrigin;
+            if (age < 0)
+            {
+                g = appliedAutoGain;                       // silence: hold
+            }
+            else if (age < onsetWindow)
+            {
+                const float onset = onsetGains[static_cast<size_t>(age)];
+                const float t = juce::jmax(0.0f, static_cast<float>(age - onsetFadeStart)
+                                                     / static_cast<float>(onsetWindow - onsetFadeStart));
+                g = onset + t * (g - onset);
+            }
+
             for (int channel = 0; channel < numChannels; ++channel)
                 buffer.getWritePointer(channel)[sample] *= g;
+
+            if (age >= 0)
+                appliedAutoGain = g;
         }
     }
     else
     {
-        // Disabled/silent: hold at unity so the next enable ramps cleanly from 1.0.
-        autoGainSmoothed.setCurrentAndTargetValue(1.0f);
+        appliedAutoGain = 1.0f;
+        onsetAge = onsetWindow;                            // an onset is not resumed by a later enable
     }
+
+    if (silentRun >= onsetArmLength && onsetAge >= onsetWindow)
+        onsetArmed = true;
 }
 
 // ============================================================================

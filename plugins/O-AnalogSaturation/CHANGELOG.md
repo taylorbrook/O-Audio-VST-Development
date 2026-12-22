@@ -2,6 +2,48 @@
 
 All notable changes to O-AnalogSaturation will be documented in this file.
 
+## [2.0.5] - 2026-12-22
+
+**AUTOGAIN levels the first note after a silence. Host bypass keeps time.**
+
+### Fixed
+
+- **With AUTOGAIN on, the first note after a silence came in at the wrong
+  level**, usually too loud, and took about 100 ms to settle. The same happened
+  to the first note after the plugin loaded, and in part after gaps from about
+  half a second. The gain is now held through silence and taken from the note
+  itself from its first sample, so it no longer depends on the block size or on
+  a gain learned before a DRIVE, MODEL or QUALITY change. 200 Hz at -12 dBFS,
+  INTENSITY 50, first 10 ms against the input level, worst of DRIVE 0 to 30 and
+  blocks of 32 to 1024:
+
+  | Model (MID) | 2.0.4 | 2.0.5 |
+  |---|---|---|
+  | MAGNETIC | +9.0 dB | -0.3 dB |
+  | TUBE | +9.3 dB | -0.8 dB |
+  | TRANSFORMER | +9.6 dB | -0.1 dB |
+  | DIODE | +11.6 dB | -0.1 dB |
+
+- **A bypassed track played early.** Bypassing the plugin in the host now delays
+  the signal by the latency the plugin reports (49, 60 and 64 samples at 48 kHz
+  for MID, HIGH and ULTRA), so parallel tracks no longer comb. At LOW the
+  bypassed signal is untouched. A QUALITY change made while bypassed is
+  followed.
+- **Un-bypassing replayed a moment of old audio.** The signal path now starts
+  clean and fades in over 10 ms.
+
+### Unchanged
+
+- Everything with AUTOGAIN off, and AUTOGAIN from 0.2 s after a note starts, is
+  sample-identical to 2.0.4. Gaps of 0.25 s and shorter were level already and
+  are identical throughout.
+- No parameter, state or interface change.
+
+### Testing
+
+- New `tests/onset-bypass-gate` (47 checks): passes here; 45 fail on 2.0.4
+  source.
+
 ## [2.0.4] - 2026-12-10
 
 **Dials now drawn by the shared fluted-dial module 1.1.0. No visible change.**
