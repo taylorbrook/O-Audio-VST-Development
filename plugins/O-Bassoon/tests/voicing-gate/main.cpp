@@ -7,7 +7,7 @@
 /*
   ==============================================================================
 
-    O-Bassoon voicing gate (v1.7.0) - console, real processor, no editor.
+    O-Bassoon voicing gate (v1.7.1) - console, real processor, no editor.
 
     [sustain]  A held note stays at its level (no decay) and does not waver.
     [register] MIDI 24-94 sound, within 11 dB of each other, in tune.
@@ -20,6 +20,9 @@
     [click]    Release 0 ms, voice steal and allNotesOff leave no jump.
     [level]    Sixteen voices at velocity 100, default Breath, peak below 0 dBFS.
                Velocity 127 with Breath 1 can pass 0 dBFS: printed, not judged.
+    [cap]      Voice Count limits held notes; lowering it cuts nothing until the
+               next note, which then steals without a click; while the count is
+               not reached the output is bit-identical at any setting.
     [presets]  Factory files are refreshed on a version change; every other file
                in the preset folder, user presets included, is byte-identical;
                a second construction writes nothing; no preset names output_gain.
@@ -74,6 +77,8 @@ namespace
         q->setValueNotifyingHost (q->convertTo0to1 (v));
     }
 
+    int lastActive = 0, maxActive = 0;   // voices in the last render, sampled per block
+
     Audio render (const Job& j)
     {
         juce::Random::getSystemRandom().setSeed (1);
@@ -88,6 +93,7 @@ namespace
         juce::MidiBuffer m;
         for (int i = 0; i < (int) (0.25 * j.rate / j.block); ++i) p.processBlock (b, m);
 
+        lastActive = maxActive = 0;
         Audio out;
         const int total = (int) (j.secs * j.rate);
         for (int n = 0; n < total; n += j.block)
@@ -100,6 +106,8 @@ namespace
                 m.addEvent (e.on ? juce::MidiMessage::noteOn (e.ch, e.note, e.vel) : juce::MidiMessage::noteOff (e.ch, e.note), s);
             if (j.allOffAt >= 0) if (int s = inBlock (j.allOffAt); s >= 0) m.addEvent (juce::MidiMessage::allSoundOff (1), s);
             p.processBlock (b, m);
+            lastActive = p.currentActiveVoiceCount.load();
+            maxActive = std::max (maxActive, lastActive);
             out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + j.block);
         }
         return out;
@@ -334,6 +342,36 @@ int main (int, char** argv)
         check (rel < 3.0,   "[click] Release 0 ms: worst of 9 phases %.1f (< 3; the corner of a linear 4 ms ramp reads 1.9)", rel);
         check (steal < 1.5, "[click] voice steal: worst of 9 phases %.1f (< 1.5)", steal);
         check (off < 1.5,   "[click] all sound off: worst of 9 phases %.1f (< 1.5)", off);
+    }
+
+    std::printf ("\n== Voice Count ==\n");
+    {
+        for (int cap : { 1, 2, 4, 8, 15, 16 })
+        {
+            std::vector<Note> ns;
+            for (int i = 0; i < 20; ++i) ns.push_back ({ 0.05 * i, 40 + i, v100 });
+            const auto x = render ({ 2.5, ns, {}, { { -1, "voice_count", (float) cap }, { -1, "attack_time", 20.0f } } });
+            const double newest = tone (x, hz (59), 1.2, 2.4);
+            check (lastActive == cap && maxActive == cap && newest > -45.0,
+                   "[cap] %2d: 20 held notes, %d voices sound (peak %d), newest note %.1f dB", cap, lastActive, maxActive, newest);
+        }
+
+        // Eight held notes, count lowered to 3 at 0.5 s, next note at 0.7 s.
+        std::vector<Note> held;
+        for (int n : { 48, 52, 55, 60, 64, 67, 72, 76 }) held.push_back ({ 0.0, n, v100 });
+        auto next = held; next.push_back ({ 0.7, 58, 1.0f / 127.0f });
+        const Param lower { 0.5, "voice_count", 3.0f };
+        const auto plain   = render ({ 0.7, held, {}, { { -1, "voice_count", 8.0f } } });
+        const auto lowered = render ({ 0.7, held, {}, { { -1, "voice_count", 8.0f }, lower } });
+        check (plain == lowered && lastActive == 8, "[cap] lowering 8 to 3 under a held chord cuts nothing by itself (%d voices)", lastActive);
+        const auto after = render ({ 1.2, next, {}, { { -1, "voice_count", 8.0f }, lower } });
+        check (lastActive == 3, "[cap] the next note brings it to %d voices (3)", lastActive);
+        const double c = clickRatio (after, 0.7);
+        check (c < 1.5, "[cap] six voices taken at once: click ratio %.1f (< 1.5)", c);
+
+        const auto a = render ({ 2.0, held, {}, { { -1, "voice_count", 8.0f } } });
+        const auto b = render ({ 2.0, held, {}, { { -1, "voice_count", 16.0f } } });
+        check (a == b, "[cap] 8 notes at count 8 and 16 are bit-identical");
     }
 
     std::printf ("\n== headroom ==\n");

@@ -5,6 +5,21 @@ All notable changes to O-Bassoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1] - 2026-12-22
+
+**Voice Count limits held notes, and the help text describes the 1.7.0 sound.** No parameter, preset value or state change. Output is bit-identical to 1.7.0 while the count is not reached.
+
+### Fixed
+
+- **Voice Count had no effect on held notes below 15.** With 20 held notes, 15 sounded at every setting from 1 to 14, because the steal search could pick an idle voice. The setting is now the number of voices that sound. Lowering it under a held chord cuts nothing at once; the next note takes back as many voices as needed, each with the 4 ms steal fade.
+- **Presets affected:** Long Drone, Tongued Long Tone and Bright Bassoon have a Voice Count of 4, so a fifth held note now takes a voice from the chord. Microtonal Pad and the default sound allow 8. Sessions and user presets with a low count play fewer held notes than before.
+- **Help text.** Breath, Tone, Release and Voices described the engine before 1.7.0. Rewritten in English, French and Chinese; the French and Chinese are drafts, marked for review.
+
+### Testing
+
+- `O-Bassoon-voicing-gate` gained 10 Voice Count checks: 64 checks, 0 failures; 5 fail on 1.7.0. `O-Bassoon-rt-gate` now also drops the count under a full pool (nine steals on one note) and checks the cap: 43 checks, 0 failures, 0 allocations; 3 fail on 1.7.0.
+- 25 renders of the default sound and the four presets, at or below their Voice Count and at 44.1 to 192 kHz, are bit-identical to 1.7.0.
+
 ## [1.7.0] - 2026-12-22
 
 **Notes now hold. Every note sounds different: louder, sustained, and responsive to Breath, velocity and Tone.** Parameter IDs, ranges, defaults and the state format are unchanged. Existing sessions and user presets keep their values but play about 9 dB louder at the onset and 35-40 dB louder once held. Levels below are dBFS RMS, C3 at velocity 100 with default settings, unless stated.

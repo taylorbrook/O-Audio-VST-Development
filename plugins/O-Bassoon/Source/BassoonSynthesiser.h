@@ -25,18 +25,18 @@
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Phase 2.4: subclass juce::Synthesiser to enforce voice_count cap.
-    findFreeVoice override gates by activeVoiceCap; delegates to base for
-    free-pool selection and to findVoiceToSteal (below) for the steal.
+    v1.7.1: noteOn frees voices until one more fits under the cap, and
+    findVoiceToSteal only considers sounding voices. The cap used to be checked
+    in findFreeVoice, where the steal search (written by JUCE for a full pool)
+    was also offered idle voices and usually took one, so held notes went past
+    the cap.
 
     v1.6.2: findVoiceToSteal is overridden. JUCE 8.0.15's version starts with
     usableVoicesToStealArray.clear(), and Array::clear() FREES the storage, so
     the add() calls after it malloc on the audio thread on every steal. The
     override is the O-simpleWavetable WtSynthesiser port: the same JUCE policy
     (same preference order, same low/top protection, same oldest-first sort)
-    over a fixed stack array. Both steal paths reach it (the at-cap branch
-    below and the base findFreeVoice's no-free-voice fallback), since the
-    call is virtual.
+    over a fixed stack array.
 
   ==============================================================================
 */
@@ -56,8 +56,9 @@ public:
         clearHeldBreath();
     }
 
-    /** Sets the active voice cap. Snapshot at processBlock prologue per
-        ROADMAP — applies on next note-on; already-active voices unaffected. */
+    /** Sets the active voice cap. Snapshot at processBlock prologue. Lowering it
+        cuts nothing by itself: the next note-on takes back as many voices as
+        needed, each through BassoonVoice's 4 ms steal fade. */
     void setActiveVoiceCap (int cap) noexcept
     {
         activeVoiceCap = juce::jlimit (1, 16, cap);
@@ -86,32 +87,30 @@ public:
     }
 
 protected:
-    juce::SynthesiserVoice* findFreeVoice (juce::SynthesiserSound* sound,
-                                           int                    channel,
-                                           int                    noteNumber,
-                                           bool                   stealIfNoneAvailable) const override
+    void noteOn (int midiChannel, int midiNoteNumber, float velocity) override
     {
-        // Count active voices (allocation-free, RT-safe — no getNumActiveVoices in JUCE 8).
+        // Runs inside renderNextBlock, under the synth's reentrant lock.
         int active = 0;
-        const int n = getNumVoices();
-        for (int i = 0; i < n; ++i)
-            if (getVoice (i)->isVoiceActive())
+        for (auto* voice : voices)
+            if (voice->isVoiceActive())
                 ++active;
 
-        if (active < activeVoiceCap)
-            return juce::Synthesiser::findFreeVoice (sound, channel, noteNumber, stealIfNoneAvailable);
+        if (active >= activeVoiceCap && ! sounds.isEmpty())
+        {
+            auto* sound = sounds.getObjectPointerUnchecked (0);   // the one BassoonSound
 
-        // At/over cap — steal if allowed, else null. findVoiceToSteal is the
-        // alloc-free port of the JUCE policy (juce_Synthesiser.cpp:525-594).
-        return stealIfNoneAvailable
-            ? findVoiceToSteal (sound, channel, noteNumber)
-            : nullptr;
+            for (; active >= activeVoiceCap; --active)
+                if (auto* steal = findVoiceToSteal (sound, midiChannel, midiNoteNumber))
+                    stopVoice (steal, 0.0f, false);
+        }
+
+        juce::Synthesiser::noteOn (midiChannel, midiNoteNumber, velocity);
     }
 
     static constexpr int kMaxStealVoices = 64;   // pool is 16; headroom as WtSynthesiser
 
-    // v1.6.2: line-for-line port of juce::Synthesiser::findVoiceToSteal over a
-    // fixed stack array (stock version mallocs on every steal — see header).
+    // v1.6.2: port of juce::Synthesiser::findVoiceToSteal over a fixed stack
+    // array (stock version mallocs on every steal — see header).
     juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* soundToPlay,
                                               int /*midiChannel*/,
                                               int midiNoteNumber) const override
@@ -131,7 +130,8 @@ protected:
             if (numUsable >= kMaxStealVoices)
                 break;
 
-            if (voice == nullptr || ! voice->canPlaySound (soundToPlay))
+            // v1.7.1: an idle voice is no candidate; stopping it frees nothing.
+            if (voice == nullptr || ! voice->isVoiceActive() || ! voice->canPlaySound (soundToPlay))
                 continue;
 
             usable[(size_t) numUsable++] = voice;

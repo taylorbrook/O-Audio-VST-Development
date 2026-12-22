@@ -14,16 +14,17 @@
     filled, then notes that each force a steal, malloc_logger armed around
     renderNextBlock.
 
-    Run at two caps, because BassoonSynthesiser reaches findVoiceToSteal two
-    ways:
-      cap 8  (voice_count default) — the at-cap branch of findFreeVoice;
-      cap 16 (full pool)           — the base findFreeVoice no-free-voice fallback.
+    Run at cap 8 (voice_count default) and 16. The pool is filled at cap 16 and
+    the cap drops with the first armed note, so at cap 8 that note steals nine.
 
     [steal]  BassoonSynthesiser -> 0 allocations. Control: the same class
              with the stock JUCE steal (StockSteal) MUST allocate.
-    [pick]   On every steal, from the same live voice state, the ported
-             findVoiceToSteal returns the same voice as the stock JUCE one
-             (stock call made with the hook disarmed). Audio bit-identity is
+    [pick]   On every steal with the whole pool sounding, the ported
+             findVoiceToSteal returns the same voice as the stock JUCE one from
+             the same live state (stock call made with the hook disarmed); no
+             steal ever picks an idle voice.
+    [cap]    Never more voices sounding after a note-on than the cap.
+             Audio bit-identity is
              not usable in-process: Vibrato seeds its start phase from
              juce::Random::getSystemRandom().
 
@@ -193,12 +194,27 @@ namespace
 
             auto* ported = BassoonSynthesiser::findVoiceToSteal (s, ch, note);
             ++steals;
-            if (ported != stock) ++mismatches;
+
+            // Stock JUCE only asks with the whole pool sounding, and there both must
+            // agree. Below that the pick must be a sounding voice (v1.7.1).
+            bool full = true;
+            for (int i = 0; i < getNumVoices(); ++i) full = full && getVoice (i)->isVoiceActive();
+            if (full) { ++compared; if (ported != stock) ++mismatches; }
+            if (ported == nullptr || ! ported->isVoiceActive()) ++idlePicks;
             return ported;
         }
+
+        mutable int compared = 0, idlePicks = 0;
     };
 
-    struct Result { int allocs = 0, steals = 0, mismatches = 0; float peak = 0.0f; };
+    int countActive (const juce::Synthesiser& s)
+    {
+        int n = 0;
+        for (int i = 0; i < s.getNumVoices(); ++i) if (s.getVoice (i)->isVoiceActive()) ++n;
+        return n;
+    }
+
+    struct Result { int allocs = 0, steals = 0, mismatches = 0, compared = 0, idlePicks = 0, maxActive = 0; float peak = 0.0f; };
 
     template <typename Synth>
     Result run (int which, int cap)
@@ -207,7 +223,7 @@ namespace
         TuningEngine tuning;
         Ouaricon::NoteExpression::PendingTuningTable pending;
         Synth synth;
-        synth.setActiveVoiceCap (cap);
+        synth.setActiveVoiceCap (kVoices);   // full pool first, cap drops with the first armed note
 
         for (int i = 0; i < kVoices; ++i)   // as PluginProcessor ctor
         {
@@ -241,9 +257,11 @@ namespace
                                         : juce::MidiMessage::noteOff (1, ev[e].note), ev[e].sample);
 
             const bool arm = b >= kVoices;   // every block after the fill
+            if (b == kVoices) synth.setActiveVoiceCap (cap);
             if (arm) mlog::armed = true;
             synth.renderNextBlock (buf, midi, 0, kBlock);
             if (arm) mlog::armed = false;
+            if (arm) r.maxActive = std::max (r.maxActive, countActive (synth));
 
             r.peak = std::max (r.peak, buf.getMagnitude (0, kBlock));
         }
@@ -254,6 +272,8 @@ namespace
         {
             r.steals = synth.steals;
             r.mismatches = synth.mismatches;
+            r.compared = synth.compared;
+            r.idlePicks = synth.idlePicks;
         }
         return r;
     }
@@ -286,8 +306,11 @@ int main()
             check (stock.allocs > 0,   "[steal] control: stock steal %d allocation(s) (must be > 0)", stock.allocs);
             check (probe.allocs == 0,  "[steal] probe run (stock call disarmed): %d allocation(s) (must be 0)", probe.allocs);
             check (ported.peak > 1.0e-3f, "[signal] ported output peak %.4f (stimulus is audible)", ported.peak);
-            check (probe.steals > 0 && probe.mismatches == 0,
-                   "[pick] ported == stock voice on %d/%d steals", probe.steals - probe.mismatches, probe.steals);
+            check (probe.compared > 0 && probe.mismatches == 0,
+                   "[pick] ported == stock voice on %d/%d full-pool steals", probe.compared - probe.mismatches, probe.compared);
+            check (probe.steals > 0 && probe.idlePicks == 0,
+                   "[pick] %d of %d steals picked an idle voice (must be 0)", probe.idlePicks, probe.steals);
+            check (ported.maxActive == cap, "[cap] at most %d voices sound after a note-on (cap %d)", ported.maxActive, cap);
         }
 
     mlog::uninstall();

@@ -20,6 +20,12 @@
 // ============================================================================
 // i18n.js — O-Bassoon page labels and hover-help, English + French (v1.2.2)
 //
+// ── v1.7.1: HELP TEXT AFTER THE 1.7.0 RE-VOICING (2026-12-22) ────────────────
+// tip.breath, tip.tone, tip.release and tip.voices described the old sound
+// engine and are rewritten in all three languages: fr reviewed: false, zh-Hans
+// 'mt', until somebody has read them. The other tips were checked against the
+// 1.7.1 source and still hold. The v1.2.2 note below describes the old text.
+//
 // ── v1.2.2: STAGE O, item 36 (2026-08-31) ───────────────────────────────────
 // tip.breath said CC2 "takes over" the knob. BassoonVoice.cpp:167 composes
 // breathSmoother's target as lastUiBreath * cc2Normalised — a PRODUCT: with the
@@ -195,21 +201,22 @@ export const LANGUAGES = ['en', 'fr', 'zh-Hans'];
 //   rate         at 0 Hz the LFO stops with a RANDOM per-note phase, so the
 //                vibrato freezes into a fixed detune instead of switching off
 //                (Vibrato.cpp reset() + getCurrentCents()).
-//   breath       CC2 does NOT take over: the effective breath is ui_breath x cc2,
-//                a product (BassoonVoice.cpp:167), so the knob is the ceiling and
-//                both must be above zero; the knob alone applies again 500 ms
-//                after CC2 stops (setExpression's idle window, :202-207).
-//   tone         partials 6-16 only; modes 1-5 are tone-invariant
-//                (ModeBank.cpp:setFundamental, k > 4).
+//   breath       level of every note (power 1.5, 0 = silent) and of its noise;
+//                velocity is a separate per-note gain. Effective breath is
+//                ui_breath x cc2, new notes included (BassoonVoice.cpp startNote);
+//                moving the knob 500 ms after the last CC2 message hands the
+//                sounding notes back to it (setExpression).
+//   tone         a tilt of +-6 dB/oct on all 16 partials
+//                (ModeBank.cpp updateToneTables).
 //   attack char  snapshotted at note-on and velocity-biased by ±0.15
 //                (Exciter.h startOnset, VELOCITY_BIAS_MAGNITUDE 0.3 halved by
 //                the (velocity - 0.5) centring).
 //   attack       there is no decay and no sustain stage: the ADSR is
 //                {attack, 0, 1, release} (BassoonVoice.cpp startNote).
-//   release      shortens the AMPLITUDE tail over a modal tail that runs to
-//                2.5 s (ModeBank.h BASE_T60[0]).
-//   voices       the cap is enforced at note-on and steals release-tails first;
-//                lowering it never cuts a sounding note (BassoonSynthesiser.h).
+//   release      a fade over a tone that is still being driven, 4 ms at least
+//                (BassoonVoice.h MIN_RELEASE_MS).
+//   voices       the cap is met at note-on, release tails first, lowest and
+//                highest held note last (BassoonSynthesiser.h noteOn).
 // ============================================================================
 
 export const I18N = Object.freeze({
@@ -256,26 +263,26 @@ export const I18N = Object.freeze({
 
     'tip.breath': {
         en: { t: 'Breath',
-              b: 'How hard the instrument is blown. It scales the filtered noise that keeps the modes ringing, so it sets loudness and the amount of audible breath together rather than one after the other. A MIDI breath controller (CC2) does not replace this knob: while CC2 is moving, the effective breath is knob × CC2 — the knob sets the ceiling, CC2 scales it, and both must be above zero for the instrument to sound. Half a second after CC2 stops, the knob alone applies again. 0 to 1.' },
+              b: 'How hard the instrument is blown. It sets the level of every note, sounding or new, and the breath noise follows the tone. Velocity adds each note’s own level on top. A MIDI breath controller (CC2) does not replace this knob: the effective breath is knob × CC2, and a new note picks up the last CC2 value. Turning the knob more than half a second after CC2 stops gives the sounding notes back to the knob alone. At 0 the instrument is silent. 0 to 1.' },
         fr: { t: 'Souffle',
-              b: 'La pression du souffle. Elle dose le bruit filtré qui entretient les modes : elle règle donc d’un seul geste le volume et la quantité de souffle audible. Un contrôleur de souffle MIDI (CC2) ne remplace pas ce bouton : tant qu’il bouge, le souffle effectif vaut bouton × CC2 — le bouton fixe le plafond, le CC2 le module, et il faut les deux au-dessus de zéro pour que l’instrument sonne. Une demi-seconde après l’arrêt du CC2, le bouton seul s’applique de nouveau. 0 à 1.',
-              reviewed: true },
+              b: 'La force avec laquelle on souffle. Elle règle le niveau de toutes les notes, en cours ou nouvelles, et le bruit de souffle suit le son. La vélocité y ajoute le niveau propre à chaque note. Un contrôleur de souffle MIDI (CC2) ne remplace pas ce bouton : le souffle effectif vaut bouton × CC2, et une nouvelle note reprend la dernière valeur du CC2. Tourner le bouton plus d’une demi-seconde après l’arrêt du CC2 rend les notes en cours au bouton seul. À 0, l’instrument se tait. 0 à 1.',
+              reviewed: false },
     
         'zh-Hans': { t: '气息',
-              b: '乐器被吹奏的力度。它缩放让各模态持续鸣响的滤波噪声，因此响度和可听见的气息声是一起被设定的，而不是一前一后。MIDI 呼吸控制器（CC2）并不取代这个旋钮：当 CC2 在变化时，实际气息等于旋钮 × CC2——旋钮设定上限，CC2 对它做缩放，两者都必须大于零，乐器才会发声。CC2 停止半秒之后，重新只由旋钮决定。0 到 1。',
-              reviewed: 'bt' },
+              b: '吹奏乐器的用力程度。它设定所有音符的电平，无论是正在发声的还是新触发的，气息噪声也随音色一起变化。触键力度再决定每个音符自身的电平。MIDI 呼吸控制器（CC2）并不取代这个旋钮：实际气息等于旋钮 × CC2，新音符沿用最后一个 CC2 值。CC2 停止超过半秒之后再转动旋钮，正在发声的音符便重新只由旋钮决定。为 0 时乐器无声。0 到 1。',
+              reviewed: 'mt' },
     },
 
     'tip.tone': {
         en: { t: 'Tone',
-              b: 'How long the upper partials keep ringing: partials 6 to 16 get a decay between 0.3× and 1.5× their nominal length, while the first five are left untouched. Low is a dark, quickly damped reed; high keeps the buzz of the high modes alive under the note. 0 to 1.' },
+              b: 'The balance between low and high partials, on every note: a tilt of up to 6 dB per octave either way around 0.5, which is neutral. Low is a dark, rounded reed; high brings the upper partials forward. 0 to 1.' },
         fr: { t: 'Timbre',
-              b: 'La durée de résonance des partiels supérieurs : les partiels 6 à 16 reçoivent une décroissance de 0,3× à 1,5× leur longueur nominale, les cinq premiers restent intacts. En bas, une anche sombre et vite amortie ; en haut, le grain des modes aigus reste vivant sous la note. 0 à 1.',
-              reviewed: true },
+              b: 'L’équilibre entre partiels graves et aigus, sur toutes les notes : une inclinaison allant jusqu’à 6 dB par octave de part et d’autre de 0,5, la position neutre. En bas, une anche sombre et ronde ; en haut, les partiels aigus passent au premier plan. 0 à 1.',
+              reviewed: false },
     
         'zh-Hans': { t: '音色',
-              b: '高阶分音还能鸣响多久：第 6 到第 16 个分音获得其标称长度 0.3 到 1.5 倍之间的衰减，前五个则不受影响。低值是一支阴暗、迅速被阻尼的簧片；高值让高阶模态的嗡响一直活在音符底下。0 到 1。',
-              reviewed: 'bt' },
+              b: '低阶与高阶分音之间的平衡，对每个音符都有效：以 0.5 为中性位置，向两侧倾斜，每八度最多 6 dB。低值是一支阴暗、圆润的簧片；高值把高阶分音推到前面。0 到 1。',
+              reviewed: 'mt' },
     },
 
     'tip.attackChar': {
@@ -306,28 +313,28 @@ export const I18N = Object.freeze({
 
     'tip.release': {
         en: { t: 'Release',
-              b: 'How long the note takes to fade once the key is lifted. It shapes the amplitude only: the mode bank carries its own resonance tail of up to 2.5 seconds underneath, so a short setting cuts that tail off rather than making it decay faster. 0 to 3000 ms.' },
+              b: 'How long the note takes to fade once the key is lifted. The tone keeps its colour while it fades. Settings under 4 ms still fade over 4 ms, so even the shortest one ends without a click. 0 to 3000 ms.' },
         fr: { t: 'Relâchement',
-              b: 'Le temps de disparition de la note une fois la touche relâchée. Il ne façonne que l’amplitude : le banc de modes garde en dessous sa propre traîne de résonance pouvant aller jusqu’à 2,5 secondes, qu’un réglage court coupe net au lieu d’en accélérer la décroissance. 0 à 3000 ms.',
-              reviewed: true },
+              b: 'Le temps de disparition de la note une fois la touche relâchée. Le son garde sa couleur pendant qu’il s’éteint. En dessous de 4 ms, le fondu dure tout de même 4 ms, si bien que le réglage le plus court se termine sans claquer. 0 à 3000 ms.',
+              reviewed: false },
     
         'zh-Hans': { t: '释音',
-              b: '松键之后音符淡出需要多久。它只塑造振幅：模态组在底下自带最长 2.5 秒的共鸣尾音，因此设得短是把那条尾音切断，而不是让它衰减得更快。0 到 3000 ms。',
-              reviewed: 'bt' },
+              b: '松键之后音符淡出需要多久。淡出期间音色保持不变。低于 4 ms 的设定仍以 4 ms 淡出，因此最短的设定也不会产生咔哒声。0 到 3000 ms。',
+              reviewed: 'mt' },
     },
 
     // ── Voicing & Output ────────────────────────────────────────────────────
 
     'tip.voices': {
         en: { t: 'Voices',
-              b: 'The most notes that may sound at once. The limit is checked at each note-on: past it a voice is taken back, preferring one already in its release tail and otherwise the oldest note. Lowering the limit never cuts a note that is already sounding. 1 to 16 voices.' },
+              b: 'The most notes that may sound at once. The limit is checked at each note-on: past it a voice is taken back with a very short fade, preferring one already in its release tail and otherwise the oldest note, sparing the lowest and highest where it can. Lowering the limit cuts nothing straight away: the next note takes back as many voices as needed. 1 to 16 voices.' },
         fr: { t: 'Voix',
-              b: 'Le nombre maximal de notes pouvant sonner en même temps. La limite est vérifiée à chaque nouvelle note : au-delà, une voix est reprise, de préférence une déjà en fin de relâchement, sinon la plus ancienne. Baisser la limite ne coupe jamais une note en cours. 1 à 16 voix.',
-              reviewed: true },
+              b: 'Le nombre maximal de notes pouvant sonner en même temps. La limite est vérifiée à chaque nouvelle note : au-delà, une voix est reprise en un fondu très bref, de préférence une déjà en fin de relâchement, sinon la plus ancienne, en épargnant si possible la plus grave et la plus aiguë. Baisser la limite ne coupe rien sur le moment : la note suivante reprend autant de voix qu’il le faut. 1 à 16 voix.',
+              reviewed: false },
     
         'zh-Hans': { t: '复音数',
-              b: '最多可以同时发声的音符数。这个上限在每次触键时检查：超过之后就收回一个声部，优先收回已经进入释音尾巴的那个，否则收回最早的音符。调低上限绝不会切断已经在发声的音符。1 到 16 个声部。',
-              reviewed: 'bt' },
+              b: '最多可以同时发声的音符数。这个上限在每次触键时检查：超过之后就以极短的淡出收回一个声部，优先收回已经进入释音尾巴的那个，否则收回最早的音符，并尽量保留最低音和最高音。调低上限不会立刻切断任何音符：下一个音符会收回所需数量的声部。1 到 16 个声部。',
+              reviewed: 'mt' },
     },
 
     'tip.output': {
