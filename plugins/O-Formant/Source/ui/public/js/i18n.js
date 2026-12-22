@@ -586,18 +586,21 @@ export const I18N = Object.freeze({
               b: '缩放五个共振峰各自与其平均频率之间的距离。小于 1 时它们靠拢，元音变厚；大于 1 时它们散开。范围 0.50 到 2.00。',
               reviewed: 'bt' },
     },
+    // v1.35.0: rewritten for the working Glide; French and Chinese await review
     'tip.pitchGlide': {
         en: { t: 'Pitch Glide',
-              b: 'Time taken to slide from the previous note to the new one, the portamento of the '
-               + 'voice. At zero every note starts on pitch. Range 0 to 1000 ms.' },
+              b: 'Time taken to slide from the previous note to the new one when the two touch or '
+               + 'overlap, the portamento of the voice. In a chord, each voice slides from the nearest '
+               + 'note before it. A detached note starts on pitch, and at zero every note does. '
+               + 'Range 0 to 1000 ms.' },
         fr: { t: 'Portamento de hauteur',
-              b: 'Temps mis pour glisser de la note précédente à la nouvelle, le portamento de la '
-               + 'voix. À zéro chaque note démarre directement sur sa hauteur. Plage 0 à 1000 ms.', reviewed: true },
-    
-
+              b: 'Temps mis pour glisser de la note précédente à la nouvelle quand les deux se touchent '
+               + 'ou se chevauchent, le portamento de la voix. Dans un accord, chaque voix glisse depuis '
+               + 'la note précédente la plus proche. Une note détachée démarre directement sur sa '
+               + 'hauteur ; à zéro, c’est le cas de toutes. Plage 0 à 1000 ms.', reviewed: false },
         'zh-Hans': { t: '音高滑音',
-              b: '从上一个音符滑向新音符所用的时间，也就是嗓音的滑音。为零时每个音符都直接从自身的音高开始。范围 0 到 1000 ms。',
-              reviewed: 'bt' },
+              b: '当前后两个音符相接或重叠时，从上一个音符滑向新音符所用的时间，也就是嗓音的滑音。在和弦中，每个声部从之前最接近的音符滑入。断开的音符直接从自身的音高开始；为零时所有音符都是如此。范围 0 到 1000 ms。',
+              reviewed: 'mt' },
     },
     'tip.transitionTime': {
         en: { t: 'Transition Time',

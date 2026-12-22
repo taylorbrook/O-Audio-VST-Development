@@ -10,7 +10,7 @@ juce_add_plugin(O-Formant
     PLUGIN_CODE OuFm
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Formant${OUARICON_DEV_SUFFIX}"
-    VERSION 1.34.6
+    VERSION 1.35.0
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -119,5 +119,11 @@ if(OUARICON_BUILD_TESTS)
     if(APPLE)
         ouaricon_add_processor_console(O-Formant ${CMAKE_CURRENT_SOURCE_DIR}/Source
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/rt-gate/main.cpp rt-gate)
+
+        # v1.35.0: voice gate (where Pitch Glide starts from; host blocks longer
+        # than prepared, one effect at a time under Guard Malloc). Builds against
+        # v1.34.6 unchanged, which is its negative control.
+        ouaricon_add_processor_console(O-Formant ${CMAKE_CURRENT_SOURCE_DIR}/Source
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/voice-gate/main.cpp voice-gate)
     endif()
 endif()

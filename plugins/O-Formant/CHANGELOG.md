@@ -2,6 +2,33 @@
 
 All notable changes to O-Formant will be documented in this file.
 
+## [1.35.0] - 2026-12-22
+
+Pitch Glide now works in ordinary playing, and host blocks longer than the prepared size no longer break the effects. No parameter, range or state-format change.
+
+**Patches and sessions with Glide set above 0 will now glide.** Until now the knob was silent unless more than 16 notes sounded at once, so a value left on it had no effect. Every factory preset and the default patch have Glide at 0 and sound exactly as before.
+
+### Fixed
+
+- **Pitch Glide slides from the previous note.** A new note takes a free voice, and the slide started from the pitch that voice last held, which only a stolen voice still had. The synth now remembers the notes played, for all voices:
+  - *Lines:* a note that overlaps the one before it, or touches it (up to 10 ms apart), slides from that note.
+  - *Detached notes* start on pitch, also over the ringing release of the note before. So does the first note after a preset load or a transport start.
+  - *Chords:* notes struck within 30 ms of each other count as one chord. They do not slide from each other. A chord that overlaps or touches the previous one slides voice by voice, each note from the nearest note of the previous chord, so repeated and common notes stay still.
+  - *More than 16 notes:* the new note slides from the last note played, no longer from the pitch of the voice it takes over.
+  - The slide runs between the tuned pitches (temperament, .scl, .kbm and Note Expression). The pitch wheel moves the whole slide. A key the .kbm leaves unmapped connects nothing. A key held only by the pedal does not count as held.
+- **A host block longer than the prepared size no longer writes out of bounds.** With Chorus on, such a block (offline bounce, some hosts' first block) overran a buffer inside the chorus, which could crash the host. Chorus, Delay and Reverb also lost the dry signal past the prepared size. The effects now run in chunks of at most the prepared size.
+
+### Changed
+
+- The Pitch Glide help says when a note slides. The French and Chinese texts await review.
+
+### Testing
+
+- New `tests/voice-gate`: the pitch at which each note starts and the course of the slide (lines, touching and detached notes, chords, steals, 19-EDO, Note Expression, pitch wheel, unmapped keys, preset load, transport start), and a 1024-sample block after prepare (256), one effect at a time, under Guard Malloc. All 39 checks pass; 1.34.6 fails 19 of them, with a Guard Malloc crash in Chorus.
+- At Glide 0, 52 four-second renders are byte-identical to 1.34.6: the 16 factory presets and the default patch at two block sizes, and each effect at three. With Glide at 500 ms, 17 renders of detached notes and a chord from silence are byte-identical too.
+- `tests/rt-gate` also plays its seven stimuli with Glide on: no allocation on the audio thread.
+- Not yet listened to.
+
 ## [1.34.6] — 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**

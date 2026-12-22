@@ -86,6 +86,23 @@ public:
 
     int getNumRtNotes() const noexcept { return numNotes; }
 
+    /** True if any key is physically down (not merely held by a pedal) for
+        which wanted (midiChannel, noteNumber) returns true. */
+    template <typename Predicate>
+    bool isAnyKeyDown (Predicate&& wanted) const
+    {
+        const juce::ScopedLock sl (lock);
+
+        for (int i = 0; i < numNotes; ++i)
+        {
+            const auto& n = notes[(size_t) i];
+            if ((n.keyState == juce::MPENote::keyDown || n.keyState == juce::MPENote::keyDownAndSustained)
+                 && wanted ((int) n.midiChannel, (int) n.initialNote))
+                return true;
+        }
+        return false;
+    }
+
     //==========================================================================
     void processNextMidiEvent (const juce::MidiMessage& message) override
     {

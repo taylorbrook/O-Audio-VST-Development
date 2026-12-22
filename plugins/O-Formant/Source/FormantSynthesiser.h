@@ -50,6 +50,10 @@
         RtMPEInstrument's notes (the base releaseAllNotes it calls is
         non-virtual and only sees the base's own, empty list).
 
+    v1.35.0 — keeps the LegatoTracker that tells each note where Pitch Glide
+    starts. It is fed from here because only the synth sees key-ups, held keys
+    and the order of notes inside a host block.
+
   ==============================================================================
 */
 
@@ -60,6 +64,7 @@
 #include <cstdint>
 #include "TuningEngine.h"
 #include "RtMPEInstrument.h"
+#include "dsp/LegatoTracker.h"
 
 // Base-from-member: the instrument must exist before MPESynthesiserBase
 // takes a reference to it and registers as its listener.
@@ -89,17 +94,53 @@ public:
     {
         juce::MPESynthesiser::turnOffAllVoices (allowTailOff);
         rtInstrument.releaseAllRtNotes();
+        legatoTracker.reset();
     }
+
+    void setCurrentPlaybackSampleRate (double newRate) override
+    {
+        juce::MPESynthesiser::setCurrentPlaybackSampleRate (newRate);
+        legatoTracker.prepare (newRate);
+    }
+
+    LegatoTracker& getLegatoTracker() noexcept { return legatoTracker; }
 
     int getNumHeldInstrumentNotes() const noexcept { return rtInstrument.getNumRtNotes(); }
 
 protected:
+    // Tells the tracker when a sounding key goes up. A stray note-off (hosts
+    // send all 128 on stop) is not one.
+    void handleMidiEvent (const juce::MidiMessage& m) override
+    {
+        if (m.isNoteOff (true)
+            && isMapped (m.getNoteNumber())
+            && rtInstrument.isAnyKeyDown ([&m] (int channel, int note)
+                                          { return channel == m.getChannel() && note == m.getNoteNumber(); }))
+            legatoTracker.keyUp();
+
+        juce::MPESynthesiser::handleMidiEvent (m);
+    }
+
+    using juce::MPESynthesiser::renderNextSubBlock;
+    void renderNextSubBlock (juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples) override
+    {
+        juce::MPESynthesiser::renderNextSubBlock (outputAudio, startSample, numSamples);
+        legatoTracker.advance (numSamples);
+    }
+
     // Unmapped-key filter (v1.30.1), then juce::MPESynthesiser::noteAdded
     // plus the onset stamp the ported findVoiceToSteal sorts on.
     void noteAdded (juce::MPENote newNote) override
     {
-        if (tuningEngine != nullptr && ! tuningEngine->isNoteMapped (newNote.initialNote))
+        if (! isMapped (newNote.initialNote))
             return;
+
+        // newNote is already in the instrument's list; an unmapped key is
+        // silent, so holding one connects nothing.
+        legatoTracker.noteOn (rtInstrument.isAnyKeyDown ([this, &newNote] (int channel, int note)
+        {
+            return ! (channel == newNote.midiChannel && note == newNote.initialNote) && isMapped (note);
+        }));
 
         const juce::ScopedLock sl (voicesLock);
 
@@ -198,6 +239,11 @@ private:
         juce::MPESynthesiserVoice* voice = nullptr;
     };
 
+    bool isMapped (int note) const
+    {
+        return tuningEngine == nullptr || tuningEngine->isNoteMapped (note);
+    }
+
     void stampOnset (juce::MPESynthesiserVoice* voice) noexcept
     {
         const int n = juce::jmin (voices.size(), kMaxStealVoices);
@@ -210,6 +256,7 @@ private:
     }
 
     const TuningEngine* tuningEngine = nullptr;
+    LegatoTracker legatoTracker;
 
     std::array<std::uint32_t, kMaxStealVoices> onsetOrder {};
     std::uint32_t onsetCounter = 0;

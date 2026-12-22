@@ -727,6 +727,7 @@ OFormantAudioProcessor::OFormantAudioProcessor()
         voice->setTuningEngine (&tuningEngine);
         voice->setLyricsEngine (&lyricsEngine);
         voice->setPendingTuningSource (&vst3Extensions.getPendingTable()); // Phase 24: NE
+        voice->setLegatoTracker (&synthesiser.getLegatoTracker());
         synthesiser.addVoice (voice);
     }
 
@@ -847,7 +848,8 @@ void OFormantAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     }
 
     // Prepare effects chain
-    juce::dsp::ProcessSpec spec { sampleRate, static_cast<juce::uint32> (samplesPerBlock), 2 };
+    preparedBlockSize = juce::jmax (1, samplesPerBlock);
+    juce::dsp::ProcessSpec spec { sampleRate, static_cast<juce::uint32> (preparedBlockSize), 2 };
 
     chorus.prepare (spec);
     chorus.setCentreDelay (7.0f);
@@ -881,7 +883,10 @@ void OFormantAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         {
             const bool playing = pos->getIsPlaying();
             if (playing && ! transportWasPlaying)
+            {
                 lyricsEngine.reset();
+                synthesiser.getLegatoTracker().breakLine(); // and the first note starts on pitch
+            }
             transportWasPlaying = playing;
         }
     }
@@ -889,77 +894,88 @@ void OFormantAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     synthesiser.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
 
     // ── Effects chain: Chorus -> Delay -> Reverb -> EQ ──
-    juce::dsp::AudioBlock<float> block (buffer);
-
-    // Chorus
+    // v1.35.0: in chunks no longer than the prepared block. juce::dsp::Chorus
+    // keeps one delay time per sample in a buffer of that length and only
+    // jasserts it, so a longer host block (offline bounce, some hosts' first
+    // block) wrote past the end of it; the dry FIFOs inside Chorus, Delay and
+    // Reverb hold one prepared block, so the dry signal past it was lost.
+    juce::dsp::AudioBlock<float> wholeBlock (buffer);
+    const int fxTotal = buffer.getNumSamples();
+    for (int fxStart = 0; fxStart < fxTotal; fxStart += preparedBlockSize)
     {
-        bool bypassed = fxParams.chorusBypass->load() >= 0.5f;
-        float mix = fxParams.chorusMix->load();
-        const bool active = ! bypassed && mix > 0.001f;
-        if (active && ! chorusWasActive)
-            chorus.reset();
-        chorusWasActive = active;
-        if (active)
+        auto block = wholeBlock.getSubBlock (static_cast<size_t> (fxStart),
+                                             static_cast<size_t> (juce::jmin (preparedBlockSize, fxTotal - fxStart)));
+
+        // Chorus
         {
-            chorus.setRate (fxParams.chorusRate->load());
-            chorus.setDepth (fxParams.chorusDepth->load());
-            chorus.setMix (mix);
-            juce::dsp::ProcessContextReplacing<float> ctx (block);
-            chorus.process (ctx);
+            bool bypassed = fxParams.chorusBypass->load() >= 0.5f;
+            float mix = fxParams.chorusMix->load();
+            const bool active = ! bypassed && mix > 0.001f;
+            if (active && ! chorusWasActive)
+                chorus.reset();
+            chorusWasActive = active;
+            if (active)
+            {
+                chorus.setRate (fxParams.chorusRate->load());
+                chorus.setDepth (fxParams.chorusDepth->load());
+                chorus.setMix (mix);
+                juce::dsp::ProcessContextReplacing<float> ctx (block);
+                chorus.process (ctx);
+            }
         }
-    }
 
-    // Delay
-    {
-        bool bypassed = fxParams.delayBypass->load() >= 0.5f;
-        float mix = fxParams.delayMix->load();
-        const bool active = ! bypassed && mix > 0.001f;
-        if (active && ! delayWasActive)
-            delayProcessor.reset();
-        delayWasActive = active;
-        if (active)
+        // Delay
         {
-            delayProcessor.setTime (fxParams.delayTime->load());
-            delayProcessor.setFeedback (fxParams.delayFeedback->load());
-            delayProcessor.setMode (static_cast<int> (fxParams.delayMode->load()));
-            delayProcessor.setMix (mix);
-            delayProcessor.process (block);
+            bool bypassed = fxParams.delayBypass->load() >= 0.5f;
+            float mix = fxParams.delayMix->load();
+            const bool active = ! bypassed && mix > 0.001f;
+            if (active && ! delayWasActive)
+                delayProcessor.reset();
+            delayWasActive = active;
+            if (active)
+            {
+                delayProcessor.setTime (fxParams.delayTime->load());
+                delayProcessor.setFeedback (fxParams.delayFeedback->load());
+                delayProcessor.setMode (static_cast<int> (fxParams.delayMode->load()));
+                delayProcessor.setMix (mix);
+                delayProcessor.process (block);
+            }
         }
-    }
 
-    // Reverb
-    {
-        bool bypassed = fxParams.reverbBypass->load() >= 0.5f;
-        float mix = fxParams.reverbMix->load();
-        const bool active = ! bypassed && mix > 0.001f;
-        if (active && ! reverbWasActive)
-            reverbProcessor.reset();
-        reverbWasActive = active;
-        if (active)
+        // Reverb
         {
-            reverbProcessor.setSize (fxParams.reverbSize->load());
-            reverbProcessor.setDamping (fxParams.reverbDamp->load());
-            reverbProcessor.setPredelay (fxParams.reverbPredelay->load());
-            reverbProcessor.setMix (mix);
-            reverbProcessor.setMod (fxParams.reverbMod->load());
-            reverbProcessor.setShimmer (fxParams.reverbShimmer->load());
-            reverbProcessor.process (block);
+            bool bypassed = fxParams.reverbBypass->load() >= 0.5f;
+            float mix = fxParams.reverbMix->load();
+            const bool active = ! bypassed && mix > 0.001f;
+            if (active && ! reverbWasActive)
+                reverbProcessor.reset();
+            reverbWasActive = active;
+            if (active)
+            {
+                reverbProcessor.setSize (fxParams.reverbSize->load());
+                reverbProcessor.setDamping (fxParams.reverbDamp->load());
+                reverbProcessor.setPredelay (fxParams.reverbPredelay->load());
+                reverbProcessor.setMix (mix);
+                reverbProcessor.setMod (fxParams.reverbMod->load());
+                reverbProcessor.setShimmer (fxParams.reverbShimmer->load());
+                reverbProcessor.process (block);
+            }
         }
-    }
 
-    // EQ
-    {
-        bool bypassed = fxParams.eqBypass->load() >= 0.5f;
-        if (! bypassed && ! eqWasActive)
-            eqProcessor.reset();
-        eqWasActive = ! bypassed;
-        if (! bypassed)
+        // EQ
         {
-            eqProcessor.setLowGain (fxParams.eqLowGain->load());
-            eqProcessor.setMidGain (fxParams.eqMidGain->load());
-            eqProcessor.setMidFreq (fxParams.eqMidFreq->load());
-            eqProcessor.setHighGain (fxParams.eqHighGain->load());
-            eqProcessor.process (block);
+            bool bypassed = fxParams.eqBypass->load() >= 0.5f;
+            if (! bypassed && ! eqWasActive)
+                eqProcessor.reset();
+            eqWasActive = ! bypassed;
+            if (! bypassed)
+            {
+                eqProcessor.setLowGain (fxParams.eqLowGain->load());
+                eqProcessor.setMidGain (fxParams.eqMidGain->load());
+                eqProcessor.setMidFreq (fxParams.eqMidFreq->load());
+                eqProcessor.setHighGain (fxParams.eqHighGain->load());
+                eqProcessor.process (block);
+            }
         }
     }
 

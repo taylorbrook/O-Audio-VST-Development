@@ -43,6 +43,11 @@
     across 8 channels, release all, hold again (list growth + shrink);
     (g) turnOffAllVoices(true) mid-stream with notes held.
 
+    [glide]  (v1.35.0) the ported synth again with Pitch Glide at 250 ms, wired
+             to its LegatoTracker as in the processor ctor: 0 allocations across
+             renderNextBlock, and the audio differs from the Glide 0 run (so the
+             glide path did run).
+
     Exit code = number of failed checks.
 
   ==============================================================================
@@ -52,6 +57,7 @@
 #include "PluginProcessor.h"
 #include "FormantSynthesiser.h"
 #include "FormantVoice.h"
+#include "../harness_home.h"
 
 #include <execinfo.h>
 #include <pthread.h>
@@ -313,7 +319,7 @@ namespace
     struct Result { int renderAllocs = 0; StealStats st; float peak = 0.0f; std::vector<float> audio; std::vector<Rec> trace; };
 
     template <typename Synth>
-    Result run (int which)
+    Result run (int which, float glideMs = 0.0f, int stretch = 1)
     {
         OFormantAudioProcessor proc;   // fresh per run: owns APVTS / wavetable / tuning / lyrics / NE table
         proc.prepareToPlay (kRate, kBlock);
@@ -327,8 +333,12 @@ namespace
             voice->setTuningEngine (&proc.tuningEngine);
             voice->setLyricsEngine (&proc.lyricsEngine);
             voice->setPendingTuningSource (&proc.getVST3Extensions().getPendingTable());
+            if constexpr (std::is_base_of_v<FormantSynthesiser, Synth>)
+                voice->setLegatoTracker (&synth.getLegatoTracker());
             synth.addVoice (voice);
         }
+        auto* glide = proc.getAPVTS().getParameter ("pitchGlide");
+        glide->setValueNotifyingHost (glide->convertTo0to1 (glideMs));
         synth.enableLegacyMode (2, juce::Range<int> (1, 17));
         synth.setVoiceStealingEnabled (true);
         synth.setTuningEngine (&proc.tuningEngine);
@@ -337,7 +347,8 @@ namespace
         for (int i = 0; i < synth.getNumVoices(); ++i)
             static_cast<FormantVoice*> (synth.getVoice (i))->prepare (kRate);
 
-        const auto ev = stimulus (which);
+        auto ev = stimulus (which);
+        for (auto& x : ev) x.block *= stretch;
         const int numBlocks = ev.back().block + 20;
 
         juce::AudioBuffer<float> buf (2, kBlock);
@@ -386,7 +397,7 @@ namespace
                 synth.turnOffAllVoices (true);
             }
 
-            const bool arm = b >= kVoices;   // every block after the fill
+            const bool arm = b >= kVoices * stretch;   // every block after the fill
             if (arm) mlog::armed = true;
             synth.renderNextBlock (buf, midi, 0, kBlock);
             if (arm) mlog::armed = false;
@@ -403,8 +414,9 @@ namespace
     }
 }
 
-int main()
+int main (int, char** argv)
 {
+    harness::redirectHome (argv);
     juce::ScopedJuceInitialiser_GUI init;
 
     mlog::install();
@@ -456,6 +468,16 @@ int main()
             if (ported.audio[i] != juce_.audio[i]) ++diffs;
         check (ported.audio.size() == juce_.audio.size() && diffs == 0,
                "[audio] ported vs v1.34.3 pipeline bit-identical (%zu differing samples)", diffs);
+        // 8 blocks (43 ms) between notes: closer than 30 ms they are one chord
+        const auto gliding  = run<Traced<Ported>> (which, 250.0f, 8);
+        const auto straight = run<Traced<Ported>> (which, 0.0f, 8);
+        size_t moved = 0;
+        for (size_t i = 0; i < std::min (gliding.audio.size(), straight.audio.size()); ++i)
+            if (gliding.audio[i] != straight.audio[i]) ++moved;
+        check (gliding.renderAllocs == 0 && moved > 0,
+               "[glide] Glide 250 ms: %d allocation(s) across renderNextBlock (must be 0), %zu samples differ from Glide 0",
+               gliding.renderAllocs, moved);
+
         check (ported.peak > 1.0e-3f, "[signal] ported output peak %.4f (stimulus is audible)", ported.peak);
     }
 
@@ -465,5 +487,6 @@ int main()
     mlog::uninstall();
     std::printf ("\nsteals %d, callbacks %d, stock steal allocations %d, stock pipeline allocations %d\n%d failure(s)\n",
                  totalSteals, totalCallbacks, totalStockStealAllocs, totalStockRenderAllocs, failures);
+    harness::removeHome();
     return failures;
 }

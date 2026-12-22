@@ -3,8 +3,8 @@ plugin: O-Formant
 stage: 4
 status: complete
 phase: verified
-version: 1.34.6
-last_updated: 2026-11-26
+version: 1.35.0
+last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -24,6 +24,11 @@ contract_checksums:
 Stage: 4 of 4 (Polish) -- VERIFIED COMPLETE
 Status: All stages verified, pluginval level 10 PASSED (VST3 + AU)
 Progress: [####################] 100%
+
+## v1.35.0 -- Pitch Glide and oversized host blocks (2026-12-22)
+
+- Review findings O-Formant-1 and O-Formant-2 (quick 261222-bhk). Glide source moved from the voice object to `dsp/LegatoTracker.h` (owned by FormantSynthesiser); it replaces the per-voice glide of phase 2.2. FX chain chunked to the prepared block. New `tests/voice-gate`; `tests/rt-gate` extended. MINOR (audible where Glide is above 0; no factory preset is).
+- Open: O-Formant-3 (noise level at high rates), O-Formant-4 (glottal mip selection). Listening pass owed. FR/zh Pitch Glide help awaits review.
 
 ## v1.34.0 -- UI pass R4/R5 (2026-09-27)
 

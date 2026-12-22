@@ -39,6 +39,7 @@
 #include "dsp/GlottalWavetable.h"
 #include "dsp/VibratoLFO.h"
 #include "dsp/PitchGlide.h"
+#include "dsp/LegatoTracker.h"
 #include "dsp/ConsonantEngine.h"
 #include "dsp/FricationFormantBank.h"
 #include "dsp/LyricsEngine.h"
@@ -57,6 +58,7 @@ public:
     void setTuningEngine (TuningEngine* te);
     void setLyricsEngine (LyricsEngine* le);
     void setPendingTuningSource (Ouaricon::NoteExpression::PendingTuningTable* source) noexcept { pendingTuningSource = source; }
+    void setLegatoTracker (LegatoTracker* tracker) noexcept { legatoTracker = tracker; }
     void prepare (double sampleRate);
 
     // --- MPESynthesiserVoice pure virtual overrides ---
@@ -99,7 +101,6 @@ private:
 
     // --- Voice state ---
     bool voiceActive = false;
-    bool wasActive = false;
     int voiceIdx = 0;
     int sampleCounter = 0;
     int releaseSampleCount = -1; // -1 = not in release; >=0 = samples since noteOff
@@ -140,6 +141,9 @@ private:
     // --- Tuning ---
     TuningEngine* tuningEnginePtr = nullptr;
     float tunedF0 = 440.0f; // cached tuned frequency for current note
+
+    // v1.35.0: where Pitch Glide starts (owned by FormantSynthesiser)
+    LegatoTracker* legatoTracker = nullptr;
 
     // VST3 Note Expression (Dorico microtonal — module-owned table)
     Ouaricon::NoteExpression::PendingTuningTable* pendingTuningSource = nullptr;

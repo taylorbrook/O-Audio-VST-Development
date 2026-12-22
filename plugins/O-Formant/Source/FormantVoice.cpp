@@ -219,7 +219,6 @@ void FormantVoice::noteStarted()
         declickL = declickR = lastOutL = lastOutR = 0.0f;
         adsr.reset();
         voiceActive = false;
-        wasActive = false;
         clearCurrentNote();
         return;
     }
@@ -302,12 +301,16 @@ void FormantVoice::noteStarted()
     float glideMs = pPitchGlide != nullptr ? pPitchGlide->load() : 0.0f;
     pitchGlide.setTime (glideMs);
 
-    if (glideMs > 0.0f && wasActive)
-        pitchGlide.setTarget (f0);  // Glide from old pitch
-    else
-        pitchGlide.snapTo (f0);     // Jump immediately
+    // v1.35.0: slide from the note played before this one. This used to be the
+    // pitch this voice object still had, which only a stolen voice ever has
+    // (a new note takes a free voice first), so Glide did nothing in ordinary
+    // playing. LegatoTracker returns 0 for a note that starts on pitch.
+    const float glideFrom = legatoTracker != nullptr ? legatoTracker->sourceFor (f0) : 0.0f;
+    if (legatoTracker != nullptr)
+        legatoTracker->addPitch (f0);
 
-    wasActive = true;
+    pitchGlide.snapTo (glideMs > 0.0f && glideFrom > 0.0f ? glideFrom : f0);
+    pitchGlide.setTarget (f0);
 
     // Seed RNG per-voice for uncorrelated jitter/shimmer patterns
     glottalSource.setSeed (static_cast<uint32_t> (voiceIdx * 7919 + 2463534242u));
@@ -456,7 +459,6 @@ void FormantVoice::noteStopped (bool allowTailOff)
         declickL = declickR = lastOutL = lastOutR = 0.0f;
         adsr.reset();
         voiceActive = false;
-        wasActive = false;
         clearCurrentNote();
     }
 }
@@ -1033,11 +1035,6 @@ void FormantVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     if (! adsr.isActive())
     {
         voiceActive = false;
-        // v1.31.2 (review IN-02): a voice that finished its release has no pitch
-        // to glide from — without this the next note on this voice slid in from
-        // whatever it last played. Glide still applies when a sounding voice is
-        // retaken (steal / retrigger during release).
-        wasActive = false;
         lastOutL = lastOutR = declickL = declickR = 0.0f; // inactive voices aren't rendered
         clearCurrentNote();
     }

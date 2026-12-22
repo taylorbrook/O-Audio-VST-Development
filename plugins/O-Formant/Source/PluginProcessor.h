@@ -139,6 +139,10 @@ private:
     bool reverbWasActive = false;
     bool eqWasActive     = false;
 
+    // v1.35.0: the block size the effects are prepared for; longer host
+    // blocks go through the chain in chunks of this length.
+    int preparedBlockSize = 512;
+
     // Effects chain (Chorus -> Delay -> Reverb -> EQ)
     juce::dsp::Chorus<float> chorus;
     DelayProcessor delayProcessor;

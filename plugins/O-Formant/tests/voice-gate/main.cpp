@@ -1,0 +1,586 @@
+/*
+   This file is part of O-Formant, an Ouaricon Audio plugin.
+   Copyright (C) 2026  Ouaricon Audio
+
+   SPDX-License-Identifier: AGPL-3.0-or-later
+*/
+/*
+  ==============================================================================
+
+    O-Formant voice gate (v1.35.0) — review findings O-Formant-1 (Pitch Glide)
+    and O-Formant-2 (host blocks longer than prepared). Uses only interfaces
+    that exist in v1.34.6, so the same file builds against the old source as
+    its negative control.
+
+      [glide] Pitch at which each note starts, and the course of the slide.
+              Every other key is released 1 ms after the note under test, so
+              it sounds alone; its pitch is read by autocorrelation 10-50 ms
+              after the note-on. Glide is 1000 ms unless stated, so a sliding
+              note is still near the pitch it came from.
+      [block] prepare (256) + one 1024 block against prepare (1024) + the same
+              block, one effect at a time, with Guard Malloc loaded into the
+              oversized child: a write past any heap buffer ends the child.
+              macOS only. A deliberate overrun is the control.
+
+    Usage:  O-Formant-voice-gate                 run the gate
+            O-Formant-voice-gate --dump <dir>    write the regression renders
+                                                 (raw float) for an old / new
+                                                 byte comparison
+    Exit code = number of failed checks.
+
+  ==============================================================================
+*/
+
+#include <JuceHeader.h>
+#include "PluginProcessor.h"
+#include "../harness_home.h"
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <fcntl.h>
+#include <memory>
+#include <spawn.h>
+#include <string>
+#include <sys/wait.h>
+#include <vector>
+
+extern char** environ;
+
+namespace
+{
+int failures = 0;
+
+void check (bool ok, const char* f, ...)
+{
+    char buf[1024];
+    va_list ap; va_start (ap, f); std::vsnprintf (buf, sizeof (buf), f, ap); va_end (ap);
+    std::printf ("%s  %s\n", ok ? "PASS" : "FAIL", buf);
+    std::fflush (stdout);
+    if (! ok) ++failures;
+}
+
+constexpr double kRate = 48000.0;
+using Buffer = std::vector<float>;
+
+struct PlayHead : juce::AudioPlayHead
+{
+    bool playing = false;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setIsPlaying (playing);
+        return p;
+    }
+};
+
+void set (OFormantAudioProcessor& proc, const char* id, float value)
+{
+    auto* p = proc.getAPVTS().getParameter (id);
+    if (p == nullptr) { check (false, "parameter %s exists", id); return; }
+    p->setValueNotifyingHost (p->convertTo0to1 (value));
+}
+
+//==============================================================================
+// [glide]
+//==============================================================================
+
+struct Ev
+{
+    enum Kind { on, off, wheel, play } kind;
+    double ms;
+    int note;             // or the wheel position, or the play state
+    double ne = 0.0;      // Note Expression offset, semitones
+    int channel = 1;
+};
+
+struct Setup
+{
+    float glideMs = 1000.0f;
+    float releaseSec = 0.001f;
+    int block = 128;
+    std::vector<double> scale;             // custom .scl degrees, cents
+    juce::String kbm;
+    const char* preset = nullptr;          // loaded before the last note-on
+};
+
+/** Bare voice: no noise, no modulation, no effects, both channels equal. */
+Buffer render (const std::vector<Ev>& evs, double lengthMs, const Setup& s)
+{
+    OFormantAudioProcessor proc;
+    auto bare = [&]
+    {
+        for (const char* id : { "breathiness", "jitter", "shimmer", "vibratoDepth", "consonantLevel", "consonantVOT",
+                                "consonantTransition", "nasalCoupling", "stereoWidth", "sourceFilterCoupling",
+                                "singersFormant", "rdModDepth", "chorusMix", "delayMix", "reverbMix" })
+            set (proc, id, 0.0f);
+        set (proc, "autoConsonant", 1.0f);
+        set (proc, "consonantVoicing", 1.0f);
+        set (proc, "vibratoRate", 0.5f);
+        set (proc, "outputGain", -24.0f);     // 17 voices stay clear of the limiter
+        set (proc, "attack", 0.001f);
+        set (proc, "sustain", 1.0f);
+        set (proc, "release", s.releaseSec);
+        set (proc, "pitchGlide", s.glideMs);
+    };
+    bare();
+    if (! s.scale.empty()) proc.tuningEngine.setCustomIntervals (s.scale, "gate");
+    if (s.kbm.isNotEmpty() && ! proc.tuningEngine.loadKBMFromString (s.kbm))
+        check (false, "gate keyboard map loads");
+
+    PlayHead head;
+    proc.setPlayHead (&head);
+    proc.setPlayConfigDetails (0, 2, kRate, s.block);
+    proc.prepareToPlay (kRate, s.block);
+
+    const auto at = [] (double ms) { return (int) std::lround (ms * 0.001 * kRate); };
+    const int total = at (lengthMs);
+    double lastOn = 0.0;
+    for (const auto& e : evs) if (e.kind == Ev::on) lastOn = e.ms;
+
+    auto& pending = proc.getVST3Extensions().getPendingTable();
+    bool presetLoaded = s.preset == nullptr;
+    Buffer out;
+    juce::AudioBuffer<float> buf (2, s.block);
+    for (int pos = 0; pos < total; pos += s.block)
+    {
+        if (! presetLoaded && pos >= at (lastOn - 50.0))
+        {
+            presetLoaded = true;
+            check (proc.getPresetManager().loadPreset (s.preset), "gate preset %s loads", s.preset);
+            bare();
+        }
+        juce::MidiBuffer midi;
+        for (const auto& e : evs)
+        {
+            const int t = at (e.ms);
+            if (t < pos || t >= pos + s.block) continue;
+            if (e.kind == Ev::on)
+            {
+                if (e.ne != 0.0) pending[(size_t) e.note].store (e.ne);
+                midi.addEvent (juce::MidiMessage::noteOn (e.channel, e.note, 0.8f), t - pos);
+            }
+            else if (e.kind == Ev::off)   midi.addEvent (juce::MidiMessage::noteOff (e.channel, e.note), t - pos);
+            else if (e.kind == Ev::wheel) midi.addEvent (juce::MidiMessage::pitchWheel (e.channel, e.note), t - pos);
+            else                          head.playing = e.note != 0;
+        }
+        proc.processBlock (buf, midi);
+        out.insert (out.end(), buf.getReadPointer (0), buf.getReadPointer (0) + s.block);
+    }
+    proc.setPlayHead (nullptr);
+    return out;
+}
+
+/** Pitch in Hz of x[from, to) by normalised autocorrelation, 50-1200 Hz. */
+double pitchOf (const Buffer& x, int from, int to)
+{
+    const int minLag = (int) (kRate / 1200.0), maxLag = (int) (kRate / 50.0);
+    const int n = to - from;
+    std::vector<double> r ((size_t) maxLag + 2, 0.0);
+    double best = 0.0;
+    for (int lag = minLag - 1; lag <= juce::jmin (maxLag + 1, n * 3 / 4); ++lag)
+    {
+        double ab = 0.0, aa = 1.0e-20, bb = 1.0e-20;
+        for (int i = from; i + lag < to; ++i)
+        {
+            const double a = x[(size_t) i], b = x[(size_t) (i + lag)];
+            ab += a * b; aa += a * a; bb += b * b;
+        }
+        r[(size_t) lag] = ab / std::sqrt (aa * bb);
+        if (lag >= minLag) best = juce::jmax (best, r[(size_t) lag]);
+    }
+    if (best < 0.5) return 0.0;
+    for (int lag = minLag; lag <= maxLag; ++lag)
+    {
+        const double a = r[(size_t) lag - 1], b = r[(size_t) lag], c = r[(size_t) lag + 1];
+        if (b > 0.93 * best && b >= a && b > c)
+            return kRate / (lag + 0.5 * (a - c) / (a - 2.0 * b + c));
+    }
+    return 0.0;
+}
+
+/** Pitch of the k-th event (a note-on), from msAfter to msAfter + 40 ms.
+    Later note-ons are dropped and every other key goes up 1 ms after it. */
+double pitchOfNote (const std::vector<Ev>& evs, size_t k, const Setup& s, double msAfter = 10.0)
+{
+    std::vector<Ev> solo;
+    for (size_t i = 0; i < evs.size(); ++i)
+        if (evs[i].kind != Ev::on || i <= k)
+            solo.push_back (evs[i]);
+    for (size_t i = 0; i < k; ++i)
+        if (evs[i].kind == Ev::on && evs[i].note != evs[k].note)
+            solo.push_back ({ Ev::off, evs[k].ms + 1.0, evs[i].note, 0.0, evs[i].channel });
+
+    const double end = evs[k].ms + msAfter + 45.0;
+    auto a = render (solo, end, s);
+
+    if (s.releaseSec > 0.01f)       // earlier notes still ring: take them out
+    {
+        solo.erase (solo.begin() + (std::ptrdiff_t) k);
+        const auto b = render (solo, end, s);
+        for (size_t i = 0; i < a.size(); ++i) a[i] -= b[i];
+    }
+    const int from = (int) ((evs[k].ms + msAfter) * 0.001 * kRate);
+    return pitchOf (a, from, from + (int) (0.040 * kRate));
+}
+
+double hz (double note)                { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }
+double cents (double a, double b)      { return a > 0.0 && b > 0.0 ? 1200.0 * std::log2 (a / b) : 99999.0; }
+
+/** One-pole course between two pitches, the documented Glide law. */
+double course (double from, double to, double ms, double tauMs) { return to + (from - to) * std::exp (-ms / tauMs); }
+
+/** The k-th event starts at `from` and heads for `to` (from == to: on pitch). */
+void expectStart (const char* what, const std::vector<Ev>& evs, size_t k, double from, double to, const Setup& s = {})
+{
+    const double got = pitchOfNote (evs, k, s);
+    const double want = course (from, to, 30.0, s.glideMs);
+    // +/-0.5 % per-cycle pitch jitter is always on in the voice (9 cents)
+    check (std::abs (cents (got, want)) < 20.0, "[glide] %s: %.1f Hz, expected %.1f (source %.1f, target %.1f)",
+           what, got, want, from, to);
+}
+
+void glideChecks()
+{
+    const auto on = Ev::on, off = Ev::off;
+    const double C4 = hz (60), E4 = hz (64), F4 = hz (65), G4 = hz (67), A4 = hz (69);
+
+    expectStart ("first note starts on pitch", { { on, 100, 60 } }, 0, C4, C4);
+
+    const std::vector<Ev> legato { { on, 100, 60 }, { on, 500, 67 }, { off, 510, 60 } };
+    expectStart ("overlapping line slides from the previous note", legato, 1, C4, G4);
+    {
+        Setup big; big.block = 24000;    // whole line inside one host block
+        expectStart ("the same line inside one 24000-sample block", legato, 1, C4, G4, big);
+    }
+    expectStart ("overlapping line downwards", { { on, 100, 67 }, { on, 500, 60 }, { off, 510, 67 } }, 1, G4, C4);
+    expectStart ("touching notes (off and on at one sample) slide",
+                 { { on, 100, 60 }, { off, 500, 60 }, { on, 500, 67 } }, 2, C4, G4);
+    expectStart ("detached note, 100 ms gap, starts on pitch",
+                 { { on, 100, 60 }, { off, 400, 60 }, { on, 500, 67 } }, 2, G4, G4);
+    {
+        Setup ringing; ringing.releaseSec = 3.0f;
+        expectStart ("detached note over a ringing release starts on pitch",
+                     { { on, 100, 60 }, { off, 400, 60 }, { on, 500, 67 } }, 2, G4, G4, ringing);
+    }
+    {
+        Setup zero; zero.glideMs = 0.0f;
+        const double got = pitchOfNote (legato, 1, zero);
+        check (std::abs (cents (got, G4)) < 20.0, "[glide] Glide 0: overlapping line starts on pitch, %.1f Hz", got);
+    }
+    {
+        Setup fast; fast.glideMs = 200.0f;
+        const std::vector<Ev> octave { { on, 100, 60 }, { on, 500, 72 }, { off, 510, 60 } };
+        const double mid = pitchOfNote (octave, 1, fast, 180.0), end = pitchOfNote (octave, 1, fast, 2000.0);
+        check (std::abs (cents (mid, course (C4, hz (72), 200.0, 200.0))) < 25.0,
+               "[glide] 200 ms octave slide is 63 %% there after 200 ms: %.1f Hz, expected %.1f", mid, course (C4, hz (72), 200.0, 200.0));
+        check (std::abs (cents (end, hz (72))) < 15.0, "[glide] and arrives: %.1f Hz, expected %.1f", end, hz (72));
+    }
+
+    // Chords
+    const std::vector<Ev> chord { { on, 100, 60 }, { on, 108, 64 }, { on, 120, 67 } };
+    expectStart ("chord from silence, 2nd note on pitch", chord, 1, E4, E4);
+    expectStart ("chord from silence, 3rd note on pitch", chord, 2, G4, G4);
+
+    const std::vector<Ev> chords { { on, 100, 60 }, { on, 100, 64 }, { on, 100, 67 },
+                                   { off, 500, 60 }, { off, 500, 64 }, { off, 500, 67 },
+                                   { on, 500, 60 }, { on, 500, 65 }, { on, 500, 69 } };
+    expectStart ("C-E-G to C-F-A: common tone stays", chords, 6, C4, C4);
+    expectStart ("C-E-G to C-F-A: F from E", chords, 7, E4, F4);
+    expectStart ("C-E-G to C-F-A: A from G", chords, 8, G4, A4);
+
+    {
+        // 24 keys at 20 ms count as one chord; the slide after it still comes
+        // from its latest notes
+        std::vector<Ev> run;
+        for (int i = 0; i < 24; ++i)
+        {
+            run.push_back ({ on, 100.0 + 20.0 * i, 48 + i });
+            run.push_back ({ off, 112.0 + 20.0 * i, 48 + i });
+        }
+        run.back().ms = 700.0;
+        run.push_back ({ on, 690, 74 });
+        expectStart ("note after a fast 24-note run slides from the last of it", run, 48, hz (71), hz (74));
+    }
+    expectStart ("melody over a held bass slides from the melody's last note",
+                 { { on, 100, 48 }, { on, 300, 64 }, { off, 500, 64 }, { on, 700, 67 } }, 3, E4, G4);
+
+    {
+        // 16 keys fill the voices; the 17th takes over the voice of note 49
+        std::vector<Ev> evs;
+        for (int i = 0; i < 16; ++i) evs.push_back ({ on, 100.0 + 40.0 * i, 48 + i });
+        evs.push_back ({ on, 800, 72 });
+        expectStart ("17th note (voice steal) slides from the last note played", evs, 16, hz (63), hz (72));
+    }
+
+    // Tuning, Note Expression, pitch wheel, keyboard maps
+    {
+        Setup edo; for (int i = 0; i < 19; ++i) edo.scale.push_back (i * 1200.0 / 19.0);
+        OFormantAudioProcessor probe;
+        probe.tuningEngine.setCustomIntervals (edo.scale, "gate");
+        const double a = probe.tuningEngine.getFrequency (60), b = probe.tuningEngine.getFrequency (67);
+        expectStart ("19-EDO line slides between the tuned pitches", legato, 1, a, b, edo);
+        expectStart ("19-EDO single note on its tuned pitch", { { on, 100, 67 } }, 0, b, b, edo);
+    }
+    expectStart ("Note Expression: from +50 cents to -30 cents",
+                 { { on, 100, 60, 0.5 }, { on, 500, 67, -0.3 }, { off, 510, 60 } }, 1, hz (60.5), hz (66.7));
+    expectStart ("pitch wheel held a tone up carries the whole slide",
+                 { { Ev::wheel, 50, 16383 }, { on, 100, 60 }, { on, 500, 67 }, { off, 510, 60 } }, 2,
+                 hz (62), hz (69));
+    {
+        // 60 mapped, 61 unmapped, the rest linear over an octave
+        Setup kbm;
+        kbm.kbm = "! gate\n12\n0\n127\n60\n69\n440.0\n12\n0\nx\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n";
+        expectStart ("a held unmapped (silent) key does not connect notes",
+                     { { on, 100, 64 }, { off, 200, 64 }, { on, 300, 61 }, { on, 500, 67 } }, 3, G4, G4, kbm);
+    }
+    {
+        Setup loaded; loaded.preset = "Natural Tenor";
+        expectStart ("first note after a preset load starts on pitch",
+                     { { on, 100, 60 }, { off, 300, 60 }, { on, 500, 67 } }, 2, G4, G4, loaded);
+    }
+    expectStart ("transport start does not connect to the note before it",
+                 { { on, 100, 60 }, { off, 495, 60 }, { Ev::play, 499.5, 1 }, { on, 502, 67 } }, 3, G4, G4);
+}
+
+//==============================================================================
+// [block]
+//==============================================================================
+
+struct Fx { const char* name; std::vector<std::pair<const char*, float>> params; };
+
+const std::vector<Fx>& effects()
+{
+    static const std::vector<Fx> list {
+        { "none",   {} },
+        { "chorus", { { "chorusMix", 0.5f }, { "chorusDepth", 0.8f }, { "chorusRate", 2.0f } } },
+        { "delay",  { { "delayMix", 0.4f }, { "delayTime", 0.05f }, { "delayFeedback", 0.5f } } },
+        { "reverb", { { "reverbMix", 0.4f }, { "reverbShimmer", 0.3f }, { "reverbMod", 0.5f } } },
+        { "eq",     { { "eqLowGain", 6.0f }, { "eqMidGain", -6.0f }, { "eqHighGain", 4.0f } } },
+        { "all",    { { "chorusMix", 0.5f }, { "delayMix", 0.4f }, { "delayTime", 0.05f }, { "reverbMix", 0.4f },
+                      { "eqLowGain", 6.0f }, { "eqMidGain", -6.0f }, { "eqHighGain", 4.0f } } },
+    };
+    return list;
+}
+
+constexpr int kHostBlock = 1024;
+
+bool writeRaw (const juce::File& f, const Buffer& x)
+{
+    return f.replaceWithData (x.data(), x.size() * sizeof (float));
+}
+
+Buffer readRaw (const juce::File& f)
+{
+    juce::MemoryBlock mb;
+    f.loadFileAsData (mb);
+    Buffer x (mb.getSize() / sizeof (float));
+    std::memcpy (x.data(), mb.getData(), x.size() * sizeof (float));
+    return x;
+}
+
+/** Child: prepare (prepared), then 24 host blocks of 1024. */
+int fxChild (const juce::String& name, int prepared, const juce::File& out)
+{
+    OFormantAudioProcessor proc;
+    for (const auto& fx : effects())
+        if (name == fx.name)
+            for (const auto& p : fx.params) set (proc, p.first, p.second);
+    set (proc, "outputGain", -12.0f);
+    proc.setPlayConfigDetails (0, 2, kRate, prepared);
+    proc.prepareToPlay (kRate, prepared);
+
+    Buffer all;
+    juce::AudioBuffer<float> buf (2, kHostBlock);
+    for (int b = 0; b < 24; ++b)
+    {
+        juce::MidiBuffer midi;
+        if (b == 0) for (int n : { 48, 55, 64 }) midi.addEvent (juce::MidiMessage::noteOn (1, n, 0.8f), 3);
+        if (b == 8) midi.addEvent (juce::MidiMessage::noteOn (1, 60, 0.6f), 700);
+        if (b == 14) for (int n : { 48, 55, 64, 60 }) midi.addEvent (juce::MidiMessage::noteOff (1, n), 300);
+        proc.processBlock (buf, midi);
+        for (int ch = 0; ch < 2; ++ch)
+            all.insert (all.end(), buf.getReadPointer (ch), buf.getReadPointer (ch) + kHostBlock);
+    }
+    return writeRaw (out, all) ? 0 : 1;
+}
+
+/** Child: writes past a heap buffer, to prove Guard Malloc is watching. */
+int overrunChild()
+{
+    juce::AudioBuffer<float> buf (1, 256);
+    volatile float* p = buf.getWritePointer (0);
+    for (int i = 256; i < kHostBlock; ++i) p[i] = 1.0f;
+    return 0;
+}
+
+/** Runs this binary again. Returns the wait status. */
+int spawnSelf (const char* self, std::vector<std::string> args, bool guardMalloc)
+{
+    std::vector<char*> argv { const_cast<char*> (self) };
+    for (auto& a : args) argv.push_back (a.data());
+    argv.push_back (nullptr);
+
+    std::string insert = "DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib";
+    std::vector<char*> env;
+    for (char** e = environ; *e != nullptr; ++e) env.push_back (*e);
+    if (guardMalloc) env.push_back (insert.data());
+    env.push_back (nullptr);
+
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init (&fa);
+    posix_spawn_file_actions_addopen (&fa, 2, "/dev/null", O_WRONLY, 0);
+    pid_t pid = 0;
+    int status = -1;
+    if (posix_spawn (&pid, self, &fa, nullptr, argv.data(), env.data()) == 0)
+        waitpid (pid, &status, 0);
+    posix_spawn_file_actions_destroy (&fa);
+    return status;
+}
+
+void blockChecks (const char* self)
+{
+    const auto dir = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("fx");
+    dir.createDirectory();
+
+    const int control = spawnSelf (self, { "--overrun" }, true);
+    check (WIFSIGNALED (control), "[block] control: a deliberate overrun is caught (signal %d)",
+           WIFSIGNALED (control) ? WTERMSIG (control) : 0);
+
+    for (const auto& fx : effects())
+    {
+        const auto small = dir.getChildFile (juce::String (fx.name) + "-256.raw");
+        const auto full  = dir.getChildFile (juce::String (fx.name) + "-1024.raw");
+        const int guarded = spawnSelf (self, { "--fx", fx.name, "256", small.getFullPathName().toStdString() }, true);
+        const bool clean = WIFEXITED (guarded) && WEXITSTATUS (guarded) == 0;
+        check (clean, "[block] %s: prepare 256, host block 1024 writes nothing out of bounds%s%d%s", fx.name,
+               clean ? " (exit " : " (signal ", clean ? 0 : WIFSIGNALED (guarded) ? WTERMSIG (guarded) : -1, ")");
+
+        // Compare the audio from a run without the guard, so that it exists
+        // even where the guard stopped the run above.
+        const int plain = spawnSelf (self, { "--fx", fx.name, "256", small.getFullPathName().toStdString() }, false);
+        const int ref   = spawnSelf (self, { "--fx", fx.name, "1024", full.getFullPathName().toStdString() }, false);
+        const auto a = readRaw (small), b = readRaw (full);
+        size_t diffs = 0; double worst = 0.0, peak = 0.0;
+        for (size_t i = 0; i < juce::jmin (a.size(), b.size()); ++i)
+        {
+            if (a[i] != b[i]) ++diffs;
+            worst = juce::jmax (worst, (double) std::abs (a[i] - b[i]));
+            peak  = juce::jmax (peak, (double) std::abs (b[i]));
+        }
+        check (ref == 0 && plain == 0 && a.size() == b.size() && ! b.empty() && peak > 0.01 && diffs == 0,
+               "[block] %s: same audio as prepare 1024 (%zu of %zu samples differ, worst %.3f, peak %.3f)",
+               fx.name, diffs, b.size(), worst, peak);
+    }
+}
+
+//==============================================================================
+// --dump: normal use, for an old / new byte comparison
+//==============================================================================
+
+/** Lines, chords, 20 held notes, wheel, pedal, pressure, timbre. */
+juce::MidiBuffer dumpMidi (bool detachedOnly)
+{
+    juce::MidiBuffer m;
+    auto on  = [&] (double t, int n, float v = 0.8f) { m.addEvent (juce::MidiMessage::noteOn (1, n, v), (int) (t * kRate)); };
+    auto off = [&] (double t, int n)                 { m.addEvent (juce::MidiMessage::noteOff (1, n), (int) (t * kRate)); };
+
+    // Separate notes and a chord struck from silence
+    on (0.05, 60); off (0.30, 60);
+    on (0.45, 67, 0.5f); off (0.70, 67);
+    for (int n : { 48, 60, 64, 67 }) { on (0.85, n); off (1.30, n); }
+    if (detachedOnly) return m;
+
+    // Legato line, touching notes, repeated key
+    on (1.45, 62); on (1.60, 65); off (1.62, 62); on (1.75, 69); off (1.76, 65); off (1.90, 69);
+    on (1.90, 57); off (2.00, 57); on (2.00, 57); off (2.10, 57);
+    m.addEvent (juce::MidiMessage::pitchWheel (1, 12000), (int) (2.05 * kRate));
+    m.addEvent (juce::MidiMessage::channelPressureChange (1, 70), (int) (2.12 * kRate));
+    m.addEvent (juce::MidiMessage::controllerEvent (1, 74, 100), (int) (2.14 * kRate));
+    for (int i = 0; i < 20; ++i) on (2.15 + 0.02 * i, 40 + 2 * i);
+    m.addEvent (juce::MidiMessage::pitchWheel (1, 8192), (int) (2.62 * kRate));
+    m.addEvent (juce::MidiMessage::controllerEvent (1, 64, 127), (int) (2.70 * kRate));
+    for (int i = 0; i < 20; ++i) off (2.75, 40 + 2 * i);
+    on (2.85, 50); off (2.95, 50);
+    m.addEvent (juce::MidiMessage::controllerEvent (1, 64, 0), (int) (3.0 * kRate));
+    return m;
+}
+
+void dumpOne (const juce::File& dir, const juce::String& name, const juce::String& preset,
+              const std::vector<std::pair<const char*, float>>& params, int block, bool detachedOnly)
+{
+    OFormantAudioProcessor proc;
+    if (preset.isNotEmpty() && ! proc.getPresetManager().loadPreset (preset))
+        check (false, "preset %s loads", preset.toRawUTF8());
+    for (const auto& p : params) set (proc, p.first, p.second);
+    proc.setPlayConfigDetails (0, 2, kRate, block);
+    proc.prepareToPlay (kRate, block);
+
+    const auto midi = dumpMidi (detachedOnly);
+    const int total = (int) (4.0 * kRate);
+    Buffer all;
+    int k = 0;
+    for (int pos = 0; pos < total; ++k)
+    {
+        // every third block is short, as hosts split them at loop points
+        const int n = juce::jmin (total - pos, k % 3 == 2 ? juce::jmax (1, block * 5 / 8) : block);
+        juce::MidiBuffer part;
+        part.addEvents (midi, pos, n, -pos);
+        juce::AudioBuffer<float> buf (2, n);
+        proc.processBlock (buf, part);
+        for (int ch = 0; ch < 2; ++ch)
+            all.insert (all.end(), buf.getReadPointer (ch), buf.getReadPointer (ch) + n);
+        pos += n;
+    }
+    check (writeRaw (dir.getChildFile (name + ".raw"), all), "dump %s", name.toRawUTF8());
+}
+
+void dumpAll (const juce::File& dir)
+{
+    dir.createDirectory();
+    juce::StringArray presets;
+    {
+        OFormantAudioProcessor proc;
+        for (const auto& category : proc.getPresetManager().getPresetListWithCategories())
+            for (const auto& name : category.second) presets.add (name);
+    }
+    check (presets.size() == 16, "%d factory presets found", presets.size());
+    presets.add ({});     // default patch
+
+    for (const auto& p : presets)
+        for (int block : { 64, 512 })
+            dumpOne (dir, (p.isEmpty() ? juce::String ("Default") : p) + "-" + juce::String (block), p, {}, block, false);
+    for (const auto& fx : effects())
+        for (int block : { 64, 512, 2048 })
+            dumpOne (dir, "fx-" + juce::String (fx.name) + "-" + juce::String (block), "Natural Tenor", fx.params, block, false);
+    // Glide set, but nothing to slide from
+    for (const auto& p : presets)
+        dumpOne (dir, "glide500-detached-" + (p.isEmpty() ? juce::String ("Default") : p), p,
+                 { { "pitchGlide", 500.0f }, { "release", 0.05f } }, 512, true);
+}
+}
+
+int main (int argc, char** argv)
+{
+    if (argc > 1 && std::string (argv[1]) == "--overrun") return overrunChild();
+
+    const bool isChild = std::getenv ("OFORMANT_HARNESS_HOME") != nullptr && argc > 1 && std::string (argv[1]) == "--fx";
+    harness::redirectHome (argv);
+    juce::ScopedJuceInitialiser_GUI init;
+
+    if (isChild && argc == 5)
+        return fxChild (argv[2], juce::String (argv[3]).getIntValue(), juce::File (argv[4]));
+
+    if (argc == 3 && std::string (argv[1]) == "--dump")
+        dumpAll (juce::File (argv[2]));
+    else
+    {
+        glideChecks();
+        blockChecks (argv[0]);
+    }
+
+    std::printf ("\n%d failure(s)\n", failures);
+    harness::removeHome();
+    return failures;
+}
