@@ -46,8 +46,71 @@
 #include <cmath>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include "Biquad.h"
 #include "EnvelopeDetector.h"
 #include "GainComputer.h"
+
+// 0..1 switch fade: 10 ms smoothstep, exactly 0 or 1 once settled. The first value
+// after prepare/reset snaps, so a session or preset never opens with a fade.
+class SwitchFade
+{
+public:
+    static constexpr double kFadeSeconds = 0.01;
+
+    void prepare(double sampleRate)
+    {
+        step = static_cast<float>(1.0 / (kFadeSeconds * sampleRate));
+        reset();
+    }
+
+    void reset() noexcept { snapPending = true; }
+
+    float next(bool on) noexcept
+    {
+        if (snapPending)
+        {
+            position = on ? 1.0f : 0.0f;
+            snapPending = false;
+        }
+        else
+        {
+            position = juce::jlimit(0.0f, 1.0f, position + (on ? step : -step));
+        }
+
+        return shape(position);
+    }
+
+    static float shape(float p) noexcept { return p * p * (3.0f - 2.0f * p); }
+
+private:
+    float position = 0.0f;
+    float step = 1.0f;
+    bool snapPending = true;
+};
+
+/** Which channels a band compresses, and whether they share one detector. */
+struct BandRouting
+{
+    int firstChannel = 0;
+    int numChannels = 2;
+    bool linkedDetector = true;
+};
+
+struct BandSettings
+{
+    float thresholdDB = 0.0f;
+    float ratio = 1.0f;
+    float attackMs = 10.0f;
+    float releaseMs = 100.0f;
+    float kneeDB = 0.0f;
+    float makeupDB = 0.0f;
+    float peakRmsBlend = 0.0f;
+    float scHPFFreq = 0.0f;
+    float scLPFFreq = 0.0f;
+    bool bypassed = false;
+    bool soloed = false;
+    bool scListen = false;
+};
 
 class Compressor
 {
@@ -55,39 +118,23 @@ public:
     Compressor() = default;
     ~Compressor() = default;
 
-    void prepare(double sampleRate, int maxBlockSize)
+    void prepare(double sampleRate, float peakHoldMs)
     {
         currentSampleRate = sampleRate;
 
-        // Sidechain filter spec (mono per detector channel)
-        juce::dsp::ProcessSpec spec;
-        spec.sampleRate = sampleRate;
-        spec.maximumBlockSize = static_cast<juce::uint32>(maxBlockSize);
-        spec.numChannels = 1;
-
         for (int det = 0; det < 2; ++det)
         {
-            envelopeDetector[det].prepare(sampleRate, maxBlockSize);
+            envelopeDetector[det].prepare(sampleRate, peakHoldMs);
             smoothedGainReductionDB[det] = 0.0f;
             averageGainReduction[det] = 0.0f;
             smoothedMakeupDB[det] = 0.0f;
             makeupSnapPending[det] = true;
-
-            scHPF[det].prepare(spec);
-            scLPF[det].prepare(spec);
-            scHPF[det].reset();
-            scLPF[det].reset();
-
-            // Seed both filters with a real biquad here, on the host thread. This is what
-            // makes the later assignments RT-safe: Coefficients::operator=(std::array)
-            // calls clearQuick() + ensureStorageAllocated(8) + add(), which only touches
-            // the heap if the storage is not already big enough. Doing it once here means
-            // every subsequent update on the audio thread reuses that allocation.
-            *scHPF[det].coefficients = *juce::dsp::IIR::Coefficients<float>::makeHighPass(
-                sampleRate, 1000.0f, 0.707f);
-            *scLPF[det].coefficients = *juce::dsp::IIR::Coefficients<float>::makeLowPass(
-                sampleRate, 1000.0f, 0.707f);
         }
+        resetSidechainFilters();
+
+        bypassFade.prepare(sampleRate);
+        muteFade.prepare(sampleRate);
+        listenFade.prepare(sampleRate);
 
         // Update coefficients
         updateAttackReleaseCoefficients();
@@ -116,6 +163,17 @@ public:
             averageGainReduction[det] = 0.0f;
             smoothedMakeupDB[det] = 0.0f;
             makeupSnapPending[det] = true;
+        }
+        resetSidechainFilters();
+        bypassFade.reset();
+        muteFade.reset();
+        listenFade.reset();
+    }
+
+    void resetSidechainFilters()
+    {
+        for (int det = 0; det < 2; ++det)
+        {
             scHPF[det].reset();
             scLPF[det].reset();
         }
@@ -141,113 +199,135 @@ public:
         releaseCoeff = std::exp(-1.0f / (releaseMs * 0.001f * static_cast<float>(currentSampleRate)));
     }
 
-    // Process stereo buffer with sidechain filtering and auto-makeup.
-    // numActiveChannels: how many channels of `buffer` actually carry signal (WR-02) —
-    // the band buffers are preallocated stereo, but in mono M/S modes only channel 0 is
-    // filled; the silent channel must stay out of the sidechain filters and gain loop.
-    // linkedDetector: true = stereo-linked (max of per-channel rectified sidechains
-    // into one detector, one shared gain — v1.9.0); false = unlinked dual-mono, one
-    // detector chain per channel (M/S "Both" mode — v1.6.1).
-    void processStereo(juce::AudioBuffer<float>& buffer,
-                      int numActiveChannels,
-                      bool linkedDetector,
-                      float thresholdDB,
-                      float ratio,
-                      float kneeDB,
-                      float makeupDB,
-                      float peakRmsBlend,
-                      bool isBypassed,
-                      float scHPFFreq,
-                      float scLPFFreq,
-                      bool scListen,
-                      bool autoMakeupEnabled,
-                      std::atomic<float>& gainReductionMeter)
+    //==========================================================================
+    // M/S Mode changes (v1.16.0). The owner freezes the gains, moves the filter
+    // state to the new domain and crossfades from the frozen path to the live one.
+    //==========================================================================
+
+    /** What the last sample did to one channel: out = band * signal + sidechain * listen. */
+    struct ChannelMix { float band = 1.0f; float sidechain = 0.0f; };
+
+    ChannelMix getLastMix(int channel) const noexcept { return lastMix[channel]; }
+
+    void swapSidechainDomain()
     {
-        const int numSamples = buffer.getNumSamples();
-        const int numChannels = juce::jmin(numActiveChannels, buffer.getNumChannels());
+        Biquad::swapDomain(scHPF[0], scHPF[1]);
+        Biquad::swapDomain(scLPF[0], scLPF[1]);
+    }
 
-        if (numSamples == 0 || numChannels == 0)
-            return;
+    /** Carries one detector's ballistics into the other, so it does not resume stale. */
+    void copyDetector(int from, int to)
+    {
+        envelopeDetector[to].copyStateFrom(envelopeDetector[from]);
+        smoothedGainReductionDB[to] = smoothedGainReductionDB[from];
+        averageGainReduction[to] = averageGainReduction[from];
+        smoothedMakeupDB[to] = smoothedMakeupDB[from];
+        makeupSnapPending[to] = makeupSnapPending[from];
+    }
 
-        // Update sidechain filter coefficients
-        updateSidechainFilters(scHPFFreq, scLPFFreq);
+    //==========================================================================
 
-        if (isBypassed)
+    /** Stage 1: writes the filtered sidechain. Every channel is filtered whatever the
+        routing, so the state is ready for an M/S Mode change. */
+    void filterSidechain(const juce::AudioBuffer<float>& band, juce::AudioBuffer<float>& sidechain,
+                         int numChannels, int numSamples, const BandSettings& settings)
+    {
+        updateSidechainFilters(settings.scHPFFreq, settings.scLPFFreq);
+
+        for (int channel = 0; channel < numChannels; ++channel)
         {
-            gainReductionMeter.store(0.0f, std::memory_order_relaxed);
-            return;
+            const float* in = band.getReadPointer(channel);
+            float* out = sidechain.getWritePointer(channel);
+            for (int sample = 0; sample < numSamples; ++sample)
+                out[sample] = applySidechainFilters(channel, in[sample]);
+        }
+    }
+
+    /** Stage 2: compresses the routed channels of the band in place.
+
+        numSamples is the host's block, not the buffer's size: the band buffers are
+        allocated for the largest block, and running the detectors over the unused
+        tail made the compression depend on the host's buffer size (fixed v1.16.0).
+
+        Bypass, solo mute and SC Listen fade over 10 ms. The detectors run
+        throughout, so a band comes back with its current gain reduction. */
+    void process(juce::AudioBuffer<float>& band, const juce::AudioBuffer<float>& sidechain,
+                 int numSamples, const BandRouting& routing, const BandSettings& settings,
+                 bool muted, bool autoMakeupEnabled, std::atomic<float>& gainReductionMeter)
+    {
+        setAttackTime(settings.attackMs);
+        setReleaseTime(settings.releaseMs);
+
+        const int endChannel = routing.firstChannel + routing.numChannels;
+        jassert(endChannel <= 2);
+
+        float* data[2] = { nullptr, nullptr };
+        const float* sc[2] = { nullptr, nullptr };
+        for (int channel = routing.firstChannel; channel < endChannel; ++channel)
+        {
+            data[channel] = band.getWritePointer(channel);
+            sc[channel] = sidechain.getReadPointer(channel);
         }
 
-        // Cache channel data pointers once (IN-01) — the band buffers are at most stereo.
-        jassert(numChannels <= 2);
-        float* chanData[2] = { nullptr, nullptr };
-        for (int channel = 0; channel < numChannels; ++channel)
-            chanData[channel] = buffer.getWritePointer(channel);
+        const bool listening = settings.scListen && ! settings.bypassed;
+        float gain[2] = { 1.0f, 1.0f };
+        float bypass = 0.0f, mute = 0.0f, listen = 0.0f;
 
-        // Process each sample
         for (int sample = 0; sample < numSamples; ++sample)
         {
-            if (linkedDetector)
+            if (routing.linkedDetector)
             {
-                // Stereo link (v1.9.0): filter each channel on its own sidechain state,
-                // rectify, then link on the MAX of the rectified channels — one detector,
-                // one shared gain. The previous signed average (L+R)/2 was a mono
-                // fold-down of the sidechain: hard-panned content read −6 dB, decorrelated
-                // stereo ~−3 dB, and anti-phase content was invisible to the detector.
+                // Stereo link (v1.9.0): rectify each channel's sidechain, then link on
+                // the MAX: one detector, one shared gain. A signed average (L+R)/2 reads
+                // hard-panned content 6 dB low and cannot see anti-phase content.
                 float linkedLevel = 0.0f;
-                float filteredCh[2] = { 0.0f, 0.0f };
-                for (int channel = 0; channel < numChannels; ++channel)
-                {
-                    filteredCh[channel] = applySidechainFilters(channel, chanData[channel][sample]);
-                    linkedLevel = std::max(linkedLevel, std::abs(filteredCh[channel]));
-                }
+                for (int channel = routing.firstChannel; channel < endChannel; ++channel)
+                    linkedLevel = std::max(linkedLevel, std::abs(sc[channel][sample]));
 
-                // Sidechain listen mode: each channel outputs its own filtered signal
-                if (scListen)
-                {
-                    for (int channel = 0; channel < numChannels; ++channel)
-                    {
-                        chanData[channel][sample] = filteredCh[channel];
-                    }
-                    continue; // Skip compression processing in listen mode
-                }
-
-                const float totalGain = computeChannelGain(
-                    0, linkedLevel, thresholdDB, ratio, kneeDB,
-                    makeupDB, peakRmsBlend, autoMakeupEnabled);
-
-                // Apply gain to all channels
-                for (int channel = 0; channel < numChannels; ++channel)
-                {
-                    chanData[channel][sample] *= totalGain;
-                }
+                gain[0] = gain[1] = computeChannelGain(0, linkedLevel, settings, autoMakeupEnabled);
             }
             else
             {
-                // Unlinked dual-mono: each channel has its own detector, sidechain
-                // filter state, ballistics, and makeup state (v1.6.1, M/S "Both").
-                for (int channel = 0; channel < numChannels; ++channel)
-                {
-                    float filteredSidechain = applySidechainFilters(channel, chanData[channel][sample]);
+                // Unlinked dual-mono: detector, ballistics and makeup per channel
+                // (v1.6.1, M/S "Both").
+                for (int channel = routing.firstChannel; channel < endChannel; ++channel)
+                    gain[channel] = computeChannelGain(channel, sc[channel][sample], settings, autoMakeupEnabled);
+            }
 
-                    if (scListen)
-                    {
-                        chanData[channel][sample] = filteredSidechain;
-                        continue;
-                    }
+            bypass = bypassFade.next(settings.bypassed);
+            mute   = muteFade.next(muted);
+            listen = listenFade.next(listening);
 
-                    chanData[channel][sample] *= computeChannelGain(
-                        channel, filteredSidechain, thresholdDB, ratio, kneeDB,
-                        makeupDB, peakRmsBlend, autoMakeupEnabled);
-                }
+            // Settled switches take the exact value, never a rounded blend.
+            for (int channel = routing.firstChannel; channel < endChannel; ++channel)
+            {
+                const float in = data[channel][sample];
+                float out = in * gain[channel];
+
+                if (bypass > 0.0f)
+                    out = bypass >= 1.0f ? in : out + bypass * (in - out);
+                if (listen > 0.0f)
+                    out = listen >= 1.0f ? sc[channel][sample] : out + listen * (sc[channel][sample] - out);
+                if (mute > 0.0f)
+                    out = mute >= 1.0f ? 0.0f : out * (1.0f - mute);
+
+                data[channel][sample] = out;
             }
         }
 
-        // Update gain reduction meter (atomic for UI thread). Linked mode reports the
-        // single shared detector; unlinked mode reports the deeper of the two channels.
-        const float meterGR = linkedDetector
-            ? smoothedGainReductionDB[0]
-            : std::min(smoothedGainReductionDB[0], smoothedGainReductionDB[1]);
+        for (int channel = routing.firstChannel; channel < endChannel; ++channel)
+        {
+            const float compressed = gain[channel] + bypass * (1.0f - gain[channel]);
+            lastMix[channel] = { (1.0f - mute) * (1.0f - listen) * compressed,
+                                 (1.0f - mute) * listen };
+        }
+
+        // Unlinked mode reports the deeper of the two channels.
+        float meterGR = 0.0f;
+        if (! muted && ! settings.bypassed)
+            meterGR = routing.linkedDetector
+                ? smoothedGainReductionDB[0]
+                : std::min(smoothedGainReductionDB[0], smoothedGainReductionDB[1]);
         gainReductionMeter.store(meterGR, std::memory_order_relaxed);
     }
 
@@ -256,19 +336,15 @@ private:
     // ballistics → auto-makeup average → smoothed makeup → linear gain.
     float computeChannelGain(int det,
                              float filteredSidechain,
-                             float thresholdDB,
-                             float ratio,
-                             float kneeDB,
-                             float makeupDB,
-                             float peakRmsBlend,
+                             const BandSettings& settings,
                              bool autoMakeupEnabled)
     {
         // Envelope detection (peak/RMS blend) on filtered sidechain
-        float envelopeLevel = envelopeDetector[det].processSample(filteredSidechain, peakRmsBlend);
+        float envelopeLevel = envelopeDetector[det].processSample(filteredSidechain, settings.peakRmsBlend);
 
         // Gain computer (soft knee)
         float targetGainReductionDB = gainComputer.calculateGainReduction(
-            envelopeLevel, thresholdDB, ratio, kneeDB);
+            envelopeLevel, settings.thresholdDB, settings.ratio, settings.kneeDB);
 
         // Envelope smoothing (attack/release ballistics)
         float& grDB = smoothedGainReductionDB[det];
@@ -288,7 +364,7 @@ private:
 
         // Calculate total makeup gain
         float autoMakeupDB = autoMakeupEnabled ? (-averageGainReduction[det] * 0.8f) : 0.0f;
-        float totalMakeupDB = makeupDB + autoMakeupDB;
+        float totalMakeupDB = settings.makeupDB + autoMakeupDB;
 
         // v1.6.1 (WR-04): one-pole smooth the makeup so knob steps and the AUTO_MAKEUP
         // toggle glide (~15 ms) instead of stepping. Snap on the first sample after
@@ -384,13 +460,10 @@ private:
 
             if (safeHPF != currentSCHPFFreq)
             {
-                // operator=(std::array) normalises the 6 raw values by a0 and stores the
-                // resulting 5. Do NOT memcpy the array over getRawCoefficients() — the
-                // stored form is 5 normalised values, not the 6 raw ones.
                 const auto taps = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(
                     currentSampleRate, safeHPF, 0.707f); // Q = 0.707 (Butterworth)
-                *scHPF[0].coefficients = taps;
-                *scHPF[1].coefficients = taps;
+                scHPF[0].setCoefficients(taps);
+                scHPF[1].setCoefficients(taps);
                 currentSCHPFFreq = safeHPF;              // cache the CLAMPED corner
             }
         }
@@ -408,8 +481,8 @@ private:
             {
                 const auto taps = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(
                     currentSampleRate, safeLPF, 0.707f); // Q = 0.707 (Butterworth)
-                *scLPF[0].coefficients = taps;
-                *scLPF[1].coefficients = taps;
+                scLPF[0].setCoefficients(taps);
+                scLPF[1].setCoefficients(taps);
                 currentSCLPFFreq = safeLPF;              // cache the CLAMPED corner
             }
         }
@@ -443,10 +516,10 @@ private:
     EnvelopeDetector envelopeDetector[2];
     GainComputer gainComputer;
 
-    // Sidechain filters (2nd order Butterworth), one pair per detector channel.
+    // Sidechain filters (2nd order Butterworth), one pair per audio channel.
     // Both pairs share the same coefficients; only the state differs.
-    juce::dsp::IIR::Filter<float> scHPF[2];
-    juce::dsp::IIR::Filter<float> scLPF[2];
+    Biquad scHPF[2];
+    Biquad scLPF[2];
     bool scHPFEnabled = false;
     bool scLPFEnabled = false;
     float currentSCHPFFreq = 0.0f;
@@ -469,6 +542,10 @@ private:
 
     // Smoothed gain reduction state (per detector channel)
     float smoothedGainReductionDB[2] = { 0.0f, 0.0f };
+
+    // Switch fades and the resulting mix, for the M/S Mode crossfade (v1.16.0)
+    SwitchFade bypassFade, muteFade, listenFade;
+    ChannelMix lastMix[2];
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Compressor)
 };

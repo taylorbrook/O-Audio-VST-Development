@@ -33,6 +33,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <algorithm>
+#include "Biquad.h"
 
 class CrossoverNetwork
 {
@@ -40,40 +41,9 @@ public:
     CrossoverNetwork() = default;
     ~CrossoverNetwork() = default;
 
-    void prepare(double sampleRate, int maxBlockSize, int numChannels)
+    void prepare(double sampleRate)
     {
         currentSampleRate = sampleRate;
-
-        juce::dsp::ProcessSpec spec;
-        spec.sampleRate = sampleRate;
-        spec.maximumBlockSize = static_cast<juce::uint32>(maxBlockSize);
-        spec.numChannels = static_cast<juce::uint32>(numChannels);
-
-        // Prepare all filters (3 crossover points × 2 filters (LP/HP) × 2 cascades = 12 filters per channel)
-        for (int i = 0; i < 3; ++i)
-        {
-            for (int ch = 0; ch < 2; ++ch)
-            {
-                // Linkwitz-Riley = 2 cascaded Butterworth 2nd order
-                lowpass1[i][ch].prepare(spec);
-                lowpass2[i][ch].prepare(spec);
-                highpass1[i][ch].prepare(spec);
-                highpass2[i][ch].prepare(spec);
-            }
-        }
-
-        // Phase-compensation all-passes (WR-03): 3 per channel
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            allpassF2Low[ch].prepare(spec);
-            allpassF3Low[ch].prepare(spec);
-            allpassF3LoMid[ch].prepare(spec);
-        }
-
-        // Seed every filter's coefficient storage to a full 2nd-order (6-tap) array so
-        // RT updates (updateCoefficients) can overwrite the taps in place, without
-        // reallocating the coefficient Array on the audio thread. (CR-01)
-        seedCoefficientStorage();
 
         // Force the first real design (cache is invalid).
         lastXover1 = lastXover2 = lastXover3 = -1.0f;
@@ -100,6 +70,22 @@ public:
             allpassF3Low[ch].reset();
             allpassF3LoMid[ch].reset();
         }
+    }
+
+    /** Both channels' state between L/R and M/S, for an M/S Mode change. */
+    void swapDomain()
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            Biquad::swapDomain(lowpass1[i][0],  lowpass1[i][1]);
+            Biquad::swapDomain(lowpass2[i][0],  lowpass2[i][1]);
+            Biquad::swapDomain(highpass1[i][0], highpass1[i][1]);
+            Biquad::swapDomain(highpass2[i][0], highpass2[i][1]);
+        }
+
+        Biquad::swapDomain(allpassF2Low[0],   allpassF2Low[1]);
+        Biquad::swapDomain(allpassF3Low[0],   allpassF3Low[1]);
+        Biquad::swapDomain(allpassF3LoMid[0], allpassF3LoMid[1]);
     }
 
     // Update crossover frequencies.
@@ -180,12 +166,6 @@ public:
         const int numSamples = input.getNumSamples();
         const int numChannels = input.getNumChannels();
 
-        // Clear all band buffers
-        for (int band = 0; band < 4; ++band)
-        {
-            bandBuffers[band].clear();
-        }
-
         // Process each channel independently
         for (int ch = 0; ch < numChannels; ++ch)
         {
@@ -251,42 +231,9 @@ private:
     // Standard 2nd-order Butterworth Q (1/sqrt(2)) — one cascade of the LR-4 pair.
     static constexpr float butterworthQ = 0.70710678118654752440f;
 
-    // Seed each filter's coefficient Array once at prepare time (allocation OK here). The
-    // std::array assignment routes through Coefficients::assignImpl, which calls
-    // ensureStorageAllocated(>= 8) — so the backing storage is large enough that every later
-    // RT assignment in assignCoeffs() reuses it without reallocating.
-    void seedCoefficientStorage()
+    static void assignCoeffs(Biquad& filter, const std::array<float, 6>& taps)
     {
-        const auto lp = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(currentSampleRate, 1000.0f, butterworthQ);
-        const auto hp = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(currentSampleRate, 1000.0f, butterworthQ);
-        const auto ap = juce::dsp::IIR::ArrayCoefficients<float>::makeAllPass(currentSampleRate, 1000.0f, butterworthQ);
-
-        for (int i = 0; i < 3; ++i)
-        {
-            for (int ch = 0; ch < 2; ++ch)
-            {
-                assignCoeffs(lowpass1[i][ch],  lp);
-                assignCoeffs(lowpass2[i][ch],  lp);
-                assignCoeffs(highpass1[i][ch], hp);
-                assignCoeffs(highpass2[i][ch], hp);
-            }
-        }
-
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            assignCoeffs(allpassF2Low[ch],   ap);
-            assignCoeffs(allpassF3Low[ch],   ap);
-            assignCoeffs(allpassF3LoMid[ch], ap);
-        }
-    }
-
-    // Overwrite a filter's biquad taps with no heap allocation.
-    // IIR::Coefficients::operator=(std::array<float,6>) normalises by a0 and stores the 5-tap
-    // form {b0,b1,b2,a1,a2}; because the backing juce::Array was pre-allocated (capacity >= 8)
-    // in seedCoefficientStorage(), that assignment reuses the storage without reallocating.
-    static void assignCoeffs(juce::dsp::IIR::Filter<float>& filter, const std::array<float, 6>& taps)
-    {
-        *filter.coefficients = taps;
+        filter.setCoefficients(taps);
     }
 
     double currentSampleRate = 44100.0;
@@ -299,17 +246,17 @@ private:
 
     // Linkwitz-Riley 4th order = 2 cascaded 2nd order Butterworth filters
     // [crossover_index][channel]
-    juce::dsp::IIR::Filter<float> lowpass1[3][2];   // First cascade, LP
-    juce::dsp::IIR::Filter<float> lowpass2[3][2];   // Second cascade, LP
-    juce::dsp::IIR::Filter<float> highpass1[3][2];  // First cascade, HP
-    juce::dsp::IIR::Filter<float> highpass2[3][2];  // Second cascade, HP
+    Biquad lowpass1[3][2];   // First cascade, LP
+    Biquad lowpass2[3][2];   // Second cascade, LP
+    Biquad highpass1[3][2];  // First cascade, HP
+    Biquad highpass2[3][2];  // Second cascade, HP
 
     // WR-03 phase compensation, [channel]. Each lower band passes through a 2nd-order
     // all-pass per higher crossover it skips, matching the phase the upper bands
     // accumulate through those LR4 splits.
-    juce::dsp::IIR::Filter<float> allpassF2Low[2];    // AP @ xover2 on LOW
-    juce::dsp::IIR::Filter<float> allpassF3Low[2];    // AP @ xover3 on LOW
-    juce::dsp::IIR::Filter<float> allpassF3LoMid[2];  // AP @ xover3 on LOMID
+    Biquad allpassF2Low[2];    // AP @ xover2 on LOW
+    Biquad allpassF3Low[2];    // AP @ xover3 on LOW
+    Biquad allpassF3LoMid[2];  // AP @ xover3 on LOMID
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CrossoverNetwork)
 };

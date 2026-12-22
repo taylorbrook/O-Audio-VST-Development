@@ -55,31 +55,12 @@ public:
     PhaseMatchChain() = default;
     ~PhaseMatchChain() = default;
 
-    void prepare(double sampleRate, int maxBlockSize, int numChannels)
+    void prepare(double sampleRate, int numChannels)
     {
         currentSampleRate = sampleRate;
         numPreparedChannels = juce::jlimit(1, 2, numChannels);
 
-        juce::dsp::ProcessSpec spec;
-        spec.sampleRate = sampleRate;
-        spec.maximumBlockSize = static_cast<juce::uint32>(maxBlockSize);
-        spec.numChannels = 1; // filters are per-channel scalars
-
-        // Seed every filter's coefficient storage on the host thread so the RT
-        // updates in updateCoefficients() overwrite the taps in place (the same
-        // ArrayCoefficients discipline as CrossoverNetwork).
-        const auto seed = juce::dsp::IIR::ArrayCoefficients<float>::makeAllPass(
-            sampleRate, 1000.0f, butterworthQ);
-
-        for (int i = 0; i < 3; ++i)
-        {
-            for (int ch = 0; ch < 2; ++ch)
-            {
-                allpass[i][ch].prepare(spec);
-                allpass[i][ch].reset();
-                *allpass[i][ch].coefficients = seed;
-            }
-        }
+        reset();
 
         // Force the first real design (cache is invalid).
         lastXover1 = lastXover2 = lastXover3 = -1.0f;
@@ -91,6 +72,18 @@ public:
         for (int i = 0; i < 3; ++i)
             for (int ch = 0; ch < 2; ++ch)
                 allpass[i][ch].reset();
+    }
+
+    /** Takes over the state of a chain running on L/R, as the M/S pair. */
+    void loadMidSideStateFrom(const PhaseMatchChain& leftRight)
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                allpass[i][ch].copyStateFrom(leftRight.allpass[i][ch]);
+
+            Biquad::swapDomain(allpass[i][0], allpass[i][1]);
+        }
     }
 
     // RT-safe: early-outs when the (clamped) frequencies are unchanged; otherwise
@@ -114,7 +107,7 @@ public:
                 currentSampleRate, xoverHz[i], butterworthQ);
 
             for (int ch = 0; ch < 2; ++ch)
-                *allpass[i][ch].coefficients = taps;
+                allpass[i][ch].setCoefficients(taps);
         }
     }
 
@@ -128,7 +121,7 @@ public:
     }
 
     // Process one channel of audio through filter-state channel `stateChannel`.
-    // (Mid/Side passthrough uses a dedicated 1-channel chain: stateChannel 0.)
+    // (Mid/Side passthrough uses its own chain: state 0 = mid, 1 = side.)
     void processChannel(float* data, int stateChannel, int numSamples)
     {
         auto& ap1 = allpass[0][stateChannel];
@@ -158,7 +151,7 @@ private:
     float lastXover3 = -1.0f;
 
     // [crossover_index][channel]
-    juce::dsp::IIR::Filter<float> allpass[3][2];
+    Biquad allpass[3][2];
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PhaseMatchChain)
 };

@@ -982,15 +982,33 @@ OMultiBandCompressorAudioProcessor::~OMultiBandCompressorAudioProcessor()
 {
 }
 
+bool OMultiBandCompressorAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+{
+    // The crossover, detectors and phase-match chains hold two channels of state;
+    // a wider buffer indexes past them.
+    const auto& mainOut = layouts.getMainOutputChannelSet();
+    if (mainOut != juce::AudioChannelSet::mono()
+        && mainOut != juce::AudioChannelSet::stereo())
+        return false;
+
+    // In-place processing: a mono-in / stereo-out instance would leave the right
+    // output silent.
+    return layouts.getMainInputChannelSet() == mainOut;
+}
+
 void OMultiBandCompressorAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
+    samplesPerBlock = juce::jmax(1, samplesPerBlock);
+    preparedBlockSize = samplesPerBlock;
+    preparedChannels = juce::jlimit(1, kMaxChannels, getTotalNumOutputChannels());
+
     // Prepare DSP spec
     spec.sampleRate = sampleRate;
     spec.maximumBlockSize = static_cast<juce::uint32>(samplesPerBlock);
-    spec.numChannels = static_cast<juce::uint32>(getTotalNumOutputChannels());
+    spec.numChannels = static_cast<juce::uint32>(preparedChannels);
 
     // Prepare multiband processor (crossover + 4 compressors)
-    multibandProcessor.prepare(sampleRate, samplesPerBlock, getTotalNumOutputChannels());
+    multibandProcessor.prepare(sampleRate, samplesPerBlock, preparedChannels);
 
     // Prepare gain stages
     inputGain.prepare(spec);
@@ -1004,15 +1022,9 @@ void OMultiBandCompressorAudioProcessor::prepareToPlay(double sampleRate, int sa
     dryWetMixer.prepare(spec);
     dryWetMixer.setMixingRule(juce::dsp::DryWetMixingRule::linear);
 
-    // CR-03: preallocate the mono M/S scratch buffer to the maximum block size so Mid/Side
-    // modes never allocate on the audio thread.
-    msScratchBuffer.setSize(1, samplesPerBlock, false, false, false);
-    msScratchBuffer.clear();
-
-    // v1.6.1: phase-match chains (see PhaseMatchChain.h) + preallocated dry copy.
-    dryPhaseMatch.prepare(sampleRate, samplesPerBlock, getTotalNumOutputChannels());
-    passthroughPhaseMatch.prepare(sampleRate, samplesPerBlock, 1);
-    dryScratchBuffer.setSize(getTotalNumOutputChannels(), samplesPerBlock, false, false, false);
+    // v1.6.1: phase-match chain (see PhaseMatchChain.h) + preallocated dry copy.
+    dryPhaseMatch.prepare(sampleRate, preparedChannels);
+    dryScratchBuffer.setSize(preparedChannels, samplesPerBlock, false, false, false);
     dryScratchBuffer.clear();
 
     // CR-02: resolve all parameter pointers once (no per-block string building / map lookups).
@@ -1027,7 +1039,6 @@ void OMultiBandCompressorAudioProcessor::prepareToPlay(double sampleRate, int sa
     outputGain.reset();
     dryWetMixer.reset();
     dryPhaseMatch.reset();
-    passthroughPhaseMatch.reset();
 }
 
 void OMultiBandCompressorAudioProcessor::cacheParameterPointers()
@@ -1087,248 +1098,18 @@ void OMultiBandCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
         inputLevelR.store(inputMaxR, std::memory_order_relaxed);
     }
 
-    // ===== Read Parameters (atomic, real-time safe) =====
-    // CR-02: all pointers were resolved once in prepareToPlay — no string building or map
-    // lookups here.
+    // Hosts may exceed the block size they announced (offline bounce, first block).
+    // Every scratch buffer is sized to that figure, so longer blocks are sliced. The
+    // slice refers to the host's memory: no allocation.
+    const int engineChannels = juce::jmin(numChannels, preparedChannels);
 
-    // Global parameters
-    float inputGainDB = pInputGain->load();
-    float outputGainDB = pOutputGain->load();
-    float mixPercent = pMix->load();
-    bool autoMakeupEnabled = pAutoMakeup->load() > 0.5f;
-    int msMode = static_cast<int>(pMsMode->load());
-
-    // Crossover frequencies
-    float xover1 = pXover1->load();
-    float xover2 = pXover2->load();
-    float xover3 = pXover3->load();
-
-    // Per-band parameters (arrays indexed by band: 0=LOW, 1=LOMID, 2=HIMID, 3=HIGH)
-    float thresholds[4];
-    float ratios[4];
-    float attacks[4];
-    float releases[4];
-    float knees[4];
-    float makeups[4];
-    float peakRmsBlends[4];
-    bool bypasses[4];
-    bool solos[4];
-    float scHPFs[4];
-    float scLPFs[4];
-    bool scListens[4];
-
-    for (int band = 0; band < 4; ++band)
+    for (int start = 0; start < numSamples; start += preparedBlockSize)
     {
-        thresholds[band]    = bandParamPtrs[band][bpThreshold]->load();
-        ratios[band]        = bandParamPtrs[band][bpRatio]->load();
-        attacks[band]       = bandParamPtrs[band][bpAttack]->load();
-        releases[band]      = bandParamPtrs[band][bpRelease]->load();
-        knees[band]         = bandParamPtrs[band][bpKnee]->load();
-        makeups[band]       = bandParamPtrs[band][bpMakeup]->load();
-        peakRmsBlends[band] = bandParamPtrs[band][bpPeakRms]->load();
-        bypasses[band]      = bandParamPtrs[band][bpBypass]->load() > 0.5f;
-        solos[band]         = bandParamPtrs[band][bpSolo]->load() > 0.5f;
-        scHPFs[band]        = bandParamPtrs[band][bpScHPF]->load();
-        scLPFs[band]        = bandParamPtrs[band][bpScLPF]->load();
-        scListens[band]     = bandParamPtrs[band][bpScListen]->load() > 0.5f;
+        juce::AudioBuffer<float> chunk(buffer.getArrayOfWritePointers(), engineChannels, start,
+                                       juce::jmin(preparedBlockSize, numSamples - start));
+        processChunk(chunk);
+        recoverIfNonFinite(chunk);
     }
-
-    // ===== Process Audio =====
-
-    // Apply input gain
-    inputGain.setGainDecibels(inputGainDB);
-    juce::dsp::AudioBlock<float> inputBlock(buffer);
-    juce::dsp::ProcessContextReplacing<float> inputContext(inputBlock);
-    inputGain.process(inputContext);
-
-    // Set dry/wet mix ratio (0-100% to 0.0-1.0)
-    dryWetMixer.setWetMixProportion(mixPercent / 100.0f);
-
-    // Capture dry signal for parallel compression — phase-matched (v1.6.1, WR-03).
-    // The wet path exits the crossover carrying AP(f1)·AP(f2)·AP(f3); pushing the raw
-    // input combs against it at intermediate Mix settings (deepest near 50%). Run the
-    // same all-pass chain over a copy so dry and wet sum coherently at every Mix value.
-    dryPhaseMatch.updateCoefficients(xover1, xover2, xover3);
-    passthroughPhaseMatch.updateCoefficients(xover1, xover2, xover3);
-
-    for (int ch = 0; ch < numChannels; ++ch)
-        dryScratchBuffer.copyFrom(ch, 0, buffer, ch, 0, numSamples);
-    dryPhaseMatch.process(dryScratchBuffer, numChannels, numSamples);
-
-    juce::dsp::AudioBlock<float> dryWetBlock(buffer);
-    juce::dsp::AudioBlock<float> dryBlock(dryScratchBuffer.getArrayOfWritePointers(),
-                                          static_cast<size_t>(numChannels), 0,
-                                          static_cast<size_t>(numSamples));
-    dryWetMixer.pushDrySamples(dryBlock);
-
-    // M/S Encoding (if enabled)
-
-    if (msMode > 0 && numChannels == 2)
-    {
-        // Encode L/R to M/S (power-preserving)
-        const float sqrtHalf = 0.70710678f; // 1/sqrt(2)
-
-        for (int sample = 0; sample < numSamples; ++sample)
-        {
-            float left = buffer.getSample(0, sample);
-            float right = buffer.getSample(1, sample);
-
-            float mid = (left + right) * sqrtHalf;
-            float side = (left - right) * sqrtHalf;
-
-            buffer.setSample(0, sample, mid);
-            buffer.setSample(1, sample, side);
-        }
-    }
-
-    // Update crossover frequencies
-    multibandProcessor.updateCrossoverFrequencies(xover1, xover2, xover3);
-
-    // Update compressor attack/release times
-    multibandProcessor.setAttackTimes(attacks);
-    multibandProcessor.setReleaseTimes(releases);
-
-    // Array of gain reduction meters
-    std::atomic<float>* grMeters[4] = {
-        &lowBandGainReduction,
-        &loMidBandGainReduction,
-        &hiMidBandGainReduction,
-        &highBandGainReduction
-    };
-
-    // Process based on M/S mode
-    if (msMode == 0 || numChannels != 2)
-    {
-        // Mode 0: Off - stereo-linked L/R (standard stereo)
-        multibandProcessor.processMultiband(
-            buffer,
-            thresholds,
-            ratios,
-            knees,
-            makeups,
-            peakRmsBlends,
-            bypasses,
-            solos,
-            scHPFs,
-            scLPFs,
-            scListens,
-            autoMakeupEnabled,
-            true,   // linked detector
-            grMeters
-        );
-    }
-    else if (msMode == 1)
-    {
-        // Mode 1: Mid - Compress only mid (channel 0), side passes through.
-        // CR-03: reuse the preallocated scratch buffer (avoidReallocating — no RT alloc).
-        msScratchBuffer.setSize(1, numSamples, false, false, true);
-        msScratchBuffer.copyFrom(0, 0, buffer, 0, 0, numSamples);
-
-        multibandProcessor.processMultiband(
-            msScratchBuffer,
-            thresholds,
-            ratios,
-            knees,
-            makeups,
-            peakRmsBlends,
-            bypasses,
-            solos,
-            scHPFs,
-            scLPFs,
-            scListens,
-            autoMakeupEnabled,
-            true,   // linked detector (mono buffer — link is a no-op)
-            grMeters
-        );
-
-        buffer.copyFrom(0, 0, msScratchBuffer, 0, 0, numSamples);
-
-        // v1.6.1 (WR-02): the processed mid now carries the crossover's
-        // AP(f1)·AP(f2)·AP(f3) rotation; run the untouched side through the same
-        // chain, or the M/S decode mirrors the stereo image around each crossover.
-        passthroughPhaseMatch.processChannel(buffer.getWritePointer(1), 0, numSamples);
-    }
-    else if (msMode == 2)
-    {
-        // Mode 2: Side - Compress only side (channel 1), mid passes through.
-        // CR-03: reuse the preallocated scratch buffer (avoidReallocating — no RT alloc).
-        msScratchBuffer.setSize(1, numSamples, false, false, true);
-        msScratchBuffer.copyFrom(0, 0, buffer, 1, 0, numSamples);
-
-        multibandProcessor.processMultiband(
-            msScratchBuffer,
-            thresholds,
-            ratios,
-            knees,
-            makeups,
-            peakRmsBlends,
-            bypasses,
-            solos,
-            scHPFs,
-            scLPFs,
-            scListens,
-            autoMakeupEnabled,
-            true,   // linked detector (mono buffer — link is a no-op)
-            grMeters
-        );
-
-        buffer.copyFrom(1, 0, msScratchBuffer, 0, 0, numSamples);
-
-        // v1.6.1 (WR-02): same phase match as Mid mode, roles reversed.
-        passthroughPhaseMatch.processChannel(buffer.getWritePointer(0), 0, numSamples);
-    }
-    else if (msMode == 3)
-    {
-        // Mode 3: Both - genuinely independent mid and side compression (v1.6.1).
-        // The detector must be UNLINKED here: averaging mid and side reduces to
-        // (M+S)/2 = L/sqrt(2) — a left-channel-only detector — and one shared gain
-        // on M and S is algebraically the same as on L and R. With unlinked
-        // per-channel detectors this really is 8 compressors (4 bands × M/S).
-        multibandProcessor.processMultiband(
-            buffer,
-            thresholds,
-            ratios,
-            knees,
-            makeups,
-            peakRmsBlends,
-            bypasses,
-            solos,
-            scHPFs,
-            scLPFs,
-            scListens,
-            autoMakeupEnabled,
-            false,  // unlinked dual-mono detectors
-            grMeters
-        );
-    }
-
-    // M/S Decoding (if enabled)
-    if (msMode > 0 && numChannels == 2)
-    {
-        // Decode M/S back to L/R (power-preserving)
-        const float sqrtHalf = 0.70710678f; // 1/sqrt(2)
-
-        for (int sample = 0; sample < numSamples; ++sample)
-        {
-            float mid = buffer.getSample(0, sample);
-            float side = buffer.getSample(1, sample);
-
-            float left = (mid + side) * sqrtHalf;
-            float right = (mid - side) * sqrtHalf;
-
-            buffer.setSample(0, sample, left);
-            buffer.setSample(1, sample, right);
-        }
-    }
-
-    // Mix wet (processed) with dry signal
-    dryWetMixer.mixWetSamples(dryWetBlock);
-
-    // Apply output gain
-    outputGain.setGainDecibels(outputGainDB);
-    juce::dsp::AudioBlock<float> outputBlock(buffer);
-    juce::dsp::ProcessContextReplacing<float> outputContext(outputBlock);
-    outputGain.process(outputContext);
 
     // ===== Phase 5.3: Measure Output Levels =====
     if (numChannels >= 1)
@@ -1349,6 +1130,120 @@ void OMultiBandCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
         const float* rightOut = numChannels >= 2 ? buffer.getReadPointer(1) : leftOut;
         spectrumAnalyzer.push(leftOut, rightOut, numSamples);
     }
+}
+
+void OMultiBandCompressorAudioProcessor::recoverIfNonFinite(juce::AudioBuffer<float>& buffer)
+{
+    // One NaN or Inf from upstream stays in the crossover and all-pass state for
+    // good, so the channel would be dead until the next prepareToPlay.
+    bool finite = true;
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+    {
+        const float* data = buffer.getReadPointer(ch);
+        for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
+            finite = finite && std::isfinite(data[sample]);
+    }
+
+    if (finite)
+        return;
+
+    buffer.clear();
+    multibandProcessor.resetFilters();
+    dryPhaseMatch.reset();
+}
+
+void OMultiBandCompressorAudioProcessor::processChunk(juce::AudioBuffer<float>& buffer)
+{
+    const int numChannels = buffer.getNumChannels();
+    const int numSamples = buffer.getNumSamples();
+
+    // ===== Read Parameters (atomic, real-time safe) =====
+    // CR-02: all pointers were resolved once in prepareToPlay — no string building or map
+    // lookups here.
+
+    // Global parameters
+    float inputGainDB = pInputGain->load();
+    float outputGainDB = pOutputGain->load();
+    float mixPercent = pMix->load();
+    bool autoMakeupEnabled = pAutoMakeup->load() > 0.5f;
+    int msMode = static_cast<int>(pMsMode->load());
+
+    // Crossover frequencies
+    float xover1 = pXover1->load();
+    float xover2 = pXover2->load();
+    float xover3 = pXover3->load();
+
+    // Per-band parameters (0=LOW, 1=LOMID, 2=HIMID, 3=HIGH)
+    BandSettings bands[4];
+
+    for (int band = 0; band < 4; ++band)
+    {
+        const auto& ptrs = bandParamPtrs[band];
+        auto& b = bands[band];
+
+        b.thresholdDB  = ptrs[bpThreshold]->load();
+        b.ratio        = ptrs[bpRatio]->load();
+        b.attackMs     = ptrs[bpAttack]->load();
+        b.releaseMs    = ptrs[bpRelease]->load();
+        b.kneeDB       = ptrs[bpKnee]->load();
+        b.makeupDB     = ptrs[bpMakeup]->load();
+        b.peakRmsBlend = ptrs[bpPeakRms]->load();
+        b.bypassed     = ptrs[bpBypass]->load() > 0.5f;
+        b.soloed       = ptrs[bpSolo]->load() > 0.5f;
+        b.scHPFFreq    = ptrs[bpScHPF]->load();
+        b.scLPFFreq    = ptrs[bpScLPF]->load();
+        b.scListen     = ptrs[bpScListen]->load() > 0.5f;
+    }
+
+    // ===== Process Audio =====
+
+    // Apply input gain
+    inputGain.setGainDecibels(inputGainDB);
+    juce::dsp::AudioBlock<float> inputBlock(buffer);
+    juce::dsp::ProcessContextReplacing<float> inputContext(inputBlock);
+    inputGain.process(inputContext);
+
+    // Set dry/wet mix ratio (0-100% to 0.0-1.0)
+    dryWetMixer.setWetMixProportion(mixPercent / 100.0f);
+
+    // Capture dry signal for parallel compression — phase-matched (v1.6.1, WR-03).
+    // The wet path exits the crossover carrying AP(f1)·AP(f2)·AP(f3); pushing the raw
+    // input combs against it at intermediate Mix settings (deepest near 50%). Run the
+    // same all-pass chain over a copy so dry and wet sum coherently at every Mix value.
+    dryPhaseMatch.updateCoefficients(xover1, xover2, xover3);
+    multibandProcessor.updateCrossoverFrequencies(xover1, xover2, xover3);
+
+    // Before dryPhaseMatch runs: a mode change takes over its state.
+    multibandProcessor.setMsMode(msMode, numChannels, dryPhaseMatch);
+
+    for (int ch = 0; ch < numChannels; ++ch)
+        dryScratchBuffer.copyFrom(ch, 0, buffer, ch, 0, numSamples);
+    dryPhaseMatch.process(dryScratchBuffer, numChannels, numSamples);
+
+    juce::dsp::AudioBlock<float> dryWetBlock(buffer);
+    juce::dsp::AudioBlock<float> dryBlock(dryScratchBuffer.getArrayOfWritePointers(),
+                                          static_cast<size_t>(numChannels), 0,
+                                          static_cast<size_t>(numSamples));
+    dryWetMixer.pushDrySamples(dryBlock);
+
+    // Split, compress (L/R or M/S) and sum
+    std::atomic<float>* const grMeters[4] = {
+        &lowBandGainReduction,
+        &loMidBandGainReduction,
+        &hiMidBandGainReduction,
+        &highBandGainReduction
+    };
+
+    multibandProcessor.process(buffer, dryScratchBuffer, bands, autoMakeupEnabled, grMeters);
+
+    // Mix wet (processed) with dry signal
+    dryWetMixer.mixWetSamples(dryWetBlock);
+
+    // Apply output gain
+    outputGain.setGainDecibels(outputGainDB);
+    juce::dsp::AudioBlock<float> outputBlock(buffer);
+    juce::dsp::ProcessContextReplacing<float> outputContext(outputBlock);
+    outputGain.process(outputContext);
 }
 
 juce::AudioProcessorEditor* OMultiBandCompressorAudioProcessor::createEditor()

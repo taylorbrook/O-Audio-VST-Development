@@ -4,8 +4,8 @@
 plugin: O-MultiBandCompressor
 stage: complete
 status: installed
-last_updated: 2026-12-11
-version: 1.15.1
+last_updated: 2026-12-22
+version: 1.16.0
 complexity_score: 5.0
 ---
 
@@ -24,7 +24,7 @@ The plugin is fully functional with all 56 parameters bound to the WebView UI. I
 - **Per-band controls**: Threshold, Ratio, Attack, Release, Knee, Makeup
 - **Per-band routing**: Solo, Bypass, Sidechain Listen
 - **Per-band sidechain filtering**: HPF (20-2000 Hz), LPF (500-20000 Hz)
-- **Mid/Side processing modes**: Off, Mid, Side, Both
+- **Mid/Side processing modes**: Off, Mid, Side, Both (10 ms crossfade between modes, v1.16.0)
 - **Auto-makeup gain** with 500ms smoothing
 - **Dry/wet mixer** for parallel compression
 - **Gain reduction metering** (4 bands, atomic floats for thread-safety)

@@ -49,6 +49,10 @@ public:
     void releaseResources() override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
+    /** Mono in / mono out or stereo in / stereo out only. The DSP state is two
+        channels deep, and JUCE's default accepts every layout. */
+    bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
+
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
@@ -125,6 +129,17 @@ public:
     bool readSpectrumFrame(SpectrumAnalyzer::Frame& dest) { return spectrumAnalyzer.readFrame(dest); }
 
 private:
+    /** The whole signal path for one slice, never longer than preparedBlockSize. */
+    void processChunk(juce::AudioBuffer<float>& buffer);
+
+    /** Clears a slice holding NaN/Inf and drops the filter state that carried it. */
+    void recoverIfNonFinite(juce::AudioBuffer<float>& buffer);
+
+    // Slice limits: every scratch buffer is sized to these in prepareToPlay.
+    static constexpr int kMaxChannels = 2;
+    int preparedBlockSize = 1;
+    int preparedChannels = kMaxChannels;
+
     // DSP Components (BEFORE parameters for initialization order)
     juce::dsp::ProcessSpec spec;
 
@@ -153,14 +168,9 @@ private:
     // Output spectrum analyzer (v1.15.0 — replaces the v1.2.0 inline FFT).
     SpectrumAnalyzer spectrumAnalyzer;
 
-    // M/S scratch buffer, preallocated in prepareToPlay (CR-03) — avoids per-block AudioBuffer
-    // allocation in Mid/Side modes.
-    juce::AudioBuffer<float> msScratchBuffer;
-
     // v1.6.1 phase matching: the crossover's band sum carries AP(f1)·AP(f2)·AP(f3), so
-    // anything summed/decoded against it needs the same rotation (see PhaseMatchChain.h).
-    PhaseMatchChain dryPhaseMatch;          // dry path of the Mix control (WR-03)
-    PhaseMatchChain passthroughPhaseMatch;  // uncompressed channel in Mid/Side modes (WR-02)
+    // the dry path of the Mix control needs the same rotation (see PhaseMatchChain.h).
+    PhaseMatchChain dryPhaseMatch;
     juce::AudioBuffer<float> dryScratchBuffer;  // preallocated dry copy for phase matching
 
     // APVTS comes AFTER DSP components

@@ -1,5 +1,28 @@
 # O-MultiBandCompressor Changelog
 
+## [1.16.0] - 2026-12-22
+
+**Compression no longer depends on the host's buffer size, switches no longer click, and Peak mode compresses as set.** Existing sessions will sound different; see the first two entries. No parameter, range, preset value or state format change.
+
+### Changed
+
+- **Compression is the same at every buffer size.** The detectors ran over the whole allocated band buffer, so whenever the host sent blocks shorter than the maximum it had announced, they were fed silence after each block and released early. Prepared for 512 and run at 128, the presets came out 1.7 dB louder (median, pink noise) and up to 4.2 dB louder than at 512. Sessions that ran on short blocks now get the full gain reduction; sessions whose blocks were always full length are unaffected by this change.
+- **Peak detection holds the peak for about half a cycle** of each band's low end (10 / 2.5 / 0.5 / 0.25 ms, Low to High). The reading used to fall to zero at every zero crossing, so a slow attack with a fast release barely compressed: Low band, 60 Hz at 0 dBFS, 200 / 10 ms, 4.0 dB of gain reduction where the curve asks for 15; now 14.9. Any band with Peak/RMS below 100 % compresses more: the factory presets come out 0.4 dB quieter on pink noise (median), 2.4 dB at most. 100 % RMS is unchanged.
+- A bypassed or solo-muted band keeps its detector running, so it returns with its current gain reduction instead of a stale one.
+
+### Fixed
+
+- **Bypass, Solo, SC Listen and M/S Mode no longer click.** Each crossfades over 10 ms. On a 50 Hz tone the largest one-sample step at the switch was 24 to 168 times the tone's own; now at most 1.02 times. An M/S Mode change carries the filter state across, so there is no filter transient; a change that arrives during a crossfade follows it.
+- **More than two channels crashed the plugin, and mono in / stereo out was silent on the right.** Only mono to mono and stereo to stereo are offered now. An instance saved as mono in / stereo out may reopen in another layout.
+- **A block longer than the host announced overran the heap.** Longer blocks are now processed in slices.
+- **One NaN or Inf sample silenced a channel until playback restarted.** The affected block is cleared and the filters recover.
+
+### Testing
+
+- New gate `O-MultiBandCompressor-preset-test --robustness`: layouts, NaN/Inf recovery, short and oversized blocks, every switch at 15 phases, rapid toggling, Peak mode, heap calls on the audio thread (none). On 1.15.1 it fails and then crashes on the oversized block.
+- With the peak hold disabled, all 50 presets plus Solo, SC Listen, Bypass and Auto-Makeup in all four M/S modes render bit-identically to 1.15.1 at full-length blocks.
+- Preset harness 50 presets, 0 failures; `--spectrum` passes.
+
 ## [1.15.1] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

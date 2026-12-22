@@ -29,9 +29,74 @@
 */
 
 #pragma once
+#include <algorithm>
 #include <cmath>
+#include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+
+// Maximum of the last `window` samples. A monotonic queue: amortised O(1) per
+// sample, storage allocated in prepare().
+class PeakHold
+{
+public:
+    void prepare(int windowSamples)
+    {
+        window = std::max(1, windowSamples);
+        entries.assign(static_cast<size_t>(window) + 1, Entry {});
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        head = 0;
+        count = 0;
+        now = 0;
+    }
+
+    float process(float level) noexcept
+    {
+        // Anything not above the new level can never be the maximum again.
+        while (count > 0 && entries[slot(count - 1)].level <= level)
+            --count;
+
+        entries[slot(count)] = { level, now };
+        ++count;
+
+        if (entries[slot(0)].time <= now - window)
+        {
+            head = slot(1);
+            --count;
+        }
+
+        ++now;
+        return entries[slot(0)].level;
+    }
+
+    /** Both sides must have been prepared with the same window. RT-safe. */
+    void copyStateFrom(const PeakHold& other) noexcept
+    {
+        std::copy(other.entries.begin(), other.entries.end(), entries.begin());
+        head = other.head;
+        count = other.count;
+        now = other.now;
+    }
+
+private:
+    struct Entry { float level = 0.0f; juce::int64 time = 0; };
+
+    size_t slot(int offset) const noexcept
+    {
+        const size_t i = head + static_cast<size_t>(offset);
+        return i < entries.size() ? i : i - entries.size();
+    }
+
+    std::vector<Entry> entries { Entry {}, Entry {} };
+    size_t head = 0;
+    int count = 0;
+    int window = 1;
+    juce::int64 now = 0;
+};
 
 class EnvelopeDetector
 {
@@ -39,7 +104,10 @@ public:
     EnvelopeDetector() = default;
     ~EnvelopeDetector() = default;
 
-    void prepare(double sampleRate, int maxBlockSize)
+    // peakHoldMs: how long the peak reading holds, about half a cycle of the lowest
+    // frequency the band carries (v1.16.0). Without it the reading falls to zero at
+    // every zero crossing, and a slow attack with a fast release barely compresses.
+    void prepare(double sampleRate, float peakHoldMs)
     {
         currentSampleRate = sampleRate;
 
@@ -48,10 +116,22 @@ public:
         rmsBuffer.resize(rmsWindowSize, 0.0f);
         rmsWritePosition = 0;
         rmsSum = 0.0f;
+
+        peakHold.prepare(static_cast<int>(peakHoldMs * 0.001 * sampleRate));
+    }
+
+    /** Both sides must have been prepared alike. RT-safe. */
+    void copyStateFrom(const EnvelopeDetector& other) noexcept
+    {
+        std::copy(other.rmsBuffer.begin(), other.rmsBuffer.end(), rmsBuffer.begin());
+        rmsWritePosition = other.rmsWritePosition;
+        rmsSum = other.rmsSum;
+        peakHold.copyStateFrom(other.peakHold);
     }
 
     void reset()
     {
+        peakHold.reset();
         std::fill(rmsBuffer.begin(), rmsBuffer.end(), 0.0f);
         rmsWritePosition = 0;
         rmsSum = 0.0f;
@@ -75,8 +155,8 @@ public:
             rmsSum = 0.0f;
         }
 
-        // Peak detection: absolute value
-        float currentPeak = std::abs(input);
+        // Peak detection: held absolute value
+        float currentPeak = peakHold.process(std::abs(input));
 
         // RMS detection: circular buffer with sliding window
         float oldSample = rmsBuffer[rmsWritePosition];
@@ -108,6 +188,8 @@ private:
     static constexpr float kRmsSineCalibration = 1.41421356237f;
 
     double currentSampleRate = 44100.0;
+
+    PeakHold peakHold;
 
     // RMS circular buffer
     std::vector<float> rmsBuffer;

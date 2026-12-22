@@ -2,12 +2,13 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.15.0
+- **Version:** 1.16.0
 - **Type:** Audio Effect (Dynamics Processor - Multiband Compressor)
 - **Complexity:** 5.0 (Maximum complexity - 56 parameters, 10 DSP components)
 
 ## Lifecycle Timeline
 
+- **2026-12-22 (v1.16.0):** Review findings 1-5 plus one found on the way: `Compressor` looped over the band buffer's allocated size, not the host block, so short blocks fed the detectors silence and compression depended on the buffer size. Any gate that only renders full-length blocks is blind to this. Peak hold per band (10 / 2.5 / 0.5 / 0.25 ms) before the peak/RMS blend. 10 ms fades for Bypass, Solo, SC Listen and M/S Mode. **How the M/S change avoids a transient:** the crossover always splits both channels, and because the filters are linear with shared coefficients, their L/R state is converted to M/S state by the same rotation as the audio (`DSP/Biquad.h`, which reproduces JUCE's IIR arithmetic bit for bit but exposes its state). The outgoing mode renders with its gains frozen for the length of the fade. M/S encode, decode and passthrough now live in `MultiBandProcessor`. Gate: `preset-test --robustness`. Open: review findings 6 (RMS sum drift), 7 (first 20 ms fade-in) and 8 (low crossovers at high rates).
 - **2026-11-22 (v1.15.0):** Scope accuracy. The v1.2.0 FFT never scaled its magnitudes and `WindowingFunction` normalises by default, so a 0 dBFS sine drew at +60 dB and all music pinned to the 0 dB ceiling. New `DSP/SpectrumAnalyzer.h`: 8192-pt Hann scaled by 2/Σw (0 dBFS sine = 0 dB), L/R power-averaged, ~45 Hz hop at any SR, 256 points evaluated at exactly the UI's `freqToX` positions (sub-bin points interpolated, so no LF staircase), fresh-bit triple buffer. JS: real log grid (50…10k, decades stronger) with labels on the TOP edge (crossover chips cover the bottom), 0 to −72 dBFS, fast-rise/30 dB/s fall. Gate: `preset-test --spectrum` 16/16, negative control 9 FAIL at +66 dB. Preset harness 47/0.
 - **2026-09-26 (v1.14.0):** UI pass (review R4/R5): 202 hex literals became 32 `:root` tokens; AA inks; 9px floor; bundled EB Garamond. Contrast below-AA went 7/133 → 0/133 and under-9px 40 → 0 in all three languages. **Two measurement traps are worth remembering.**
   - **Gradient-only ground.** `.plugin-container` painted its paper as a gradient *image* with no background-color, so `measure-ui --contrast` read the nearest opaque colour, body `#2A2A2A`, and reported 82% below AA against grey. A background-color at the gradient's dark stop fixes the census and moves no pixel.

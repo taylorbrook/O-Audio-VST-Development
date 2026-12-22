@@ -36,7 +36,7 @@ Ouaricon Plugins:
 | O-simpleReverb | 📦 Installed | 3.0.2 | Audio Effect (Reverb) | 2026-12-11 |
 | O-Polystutter | 📦 Installed | 1.19.2 | Audio Effect (Beat Repeater) | 2026-12-11 | **Packaged:** [O-Polystutter-OuariconAudio.pkg](plugins/O-Polystutter/dist/) (4.5 MB, Signed, v1.12.4 — repackage pending) |
 | O-Lyrica | 📦 Installed | 2.6.10 | Synth (Physical Modeling Harp) | 2026-12-11 |
-| O-MultiBandCompressor | 📦 Installed | 1.15.1 | Audio Effect (Dynamics) | 2026-12-11 |
+| O-MultiBandCompressor | 📦 Installed | 1.16.0 | Audio Effect (Dynamics) | 2026-12-22 |
 | O-Bass | 📦 Installed | 1.10.0 | Audio Effect (Bass Enhancer) | 2026-12-22 |
 | O-IntonationPad | 📦 Installed | 2.11.6 | Synth (Wavetable Pad) | 2026-12-11 |
 | O-Detune | 📦 Installed | 1.11.0 | Audio Effect (Detuning) | 2026-12-22 |

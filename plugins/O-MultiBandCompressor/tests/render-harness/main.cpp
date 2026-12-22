@@ -52,6 +52,12 @@
 #include <map>
 #include <cmath>
 #include <cstring>
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdlib>
+#include <functional>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -268,8 +274,444 @@ namespace spectrumgate
     }
 }
 
+// ============================================================================
+// Robustness gate:  O-MultiBandCompressor-preset-test --robustness
+//
+// Bus layouts, NaN/Inf recovery, host blocks shorter and longer than
+// prepareToPlay announced, switch clicks, Peak-mode gain reduction and
+// audio-thread allocation. All but the last fail on v1.15.1. There the
+// oversized block overruns the heap, so that check runs last. Build with
+// -fsanitize=address to see the overrun itself rather than its consequences
+// (the allocation check is skipped in that build).
+// ============================================================================
+#if JUCE_MAC
+// libmalloc's own hook: sees malloc() as well as operator new.
+extern "C" void (*malloc_logger)(uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+#endif
+
+namespace robustnessgate
+{
+    using Proc = OMultiBandCompressorAudioProcessor;
+
+    int failures = 0;
+    void check(bool ok, const juce::String& what, double got)
+    {
+        std::printf("  %s  %-66s %10.3g\n", ok ? "PASS" : "FAIL", what.toRawUTF8(), got);
+        std::fflush(stdout);
+        if (! ok) ++failures;
+    }
+
+    void set(Proc& p, const char* id, float value)
+    {
+        auto* param = p.getParameters().getParameter(id);
+        param->setValueNotifyingHost(param->convertTo0to1(value));
+    }
+
+    // Every band compresses, with a sidechain filter in each detector.
+    void configure(Proc& p, int msMode, float mix)
+    {
+        for (const char* band : { "LOW", "LOMID", "HIMID", "HIGH" })
+        {
+            const juce::String b(band);
+            set(p, (b + "_THRESHOLD").toRawUTF8(), -40.0f);
+            set(p, (b + "_RATIO").toRawUTF8(), 4.0f);
+            set(p, (b + "_SC_HPF").toRawUTF8(), 30.0f);
+            set(p, (b + "_SC_LPF").toRawUTF8(), 12000.0f);
+        }
+        set(p, "MS_MODE", static_cast<float>(msMode));
+        set(p, "MIX", mix);
+    }
+
+    juce::AudioBuffer<float> makeNoise(int numChannels, int numSamples)
+    {
+        juce::AudioBuffer<float> out(numChannels, numSamples);
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            PinkNoise noise;
+            noise.rng.seed(static_cast<unsigned>(1234 + ch));
+            for (int s = 0; s < numSamples; ++s)
+                out.setSample(ch, s, noise.next());
+        }
+        return out;
+    }
+
+    void render(Proc& p, juce::AudioBuffer<float>& audio, int prepared, int block,
+                const std::function<void(int)>& beforeBlock = {})
+    {
+        p.prepareToPlay(kSampleRate, prepared);
+        juce::MidiBuffer midi;
+        for (int start = 0; start < audio.getNumSamples(); start += block)
+        {
+            // An exactly sized copy, so an overrun of the host's buffer shows too.
+            const int n = juce::jmin(block, audio.getNumSamples() - start);
+            juce::AudioBuffer<float> io(audio.getNumChannels(), n);
+            for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+                io.copyFrom(ch, 0, audio, ch, start, n);
+            if (beforeBlock) beforeBlock(start);
+            p.processBlock(io, midi);
+            for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+                audio.copyFrom(ch, start, io, ch, 0, n);
+        }
+    }
+
+    float maxDiff(const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, int from)
+    {
+        float worst = 0.0f;
+        for (int ch = 0; ch < a.getNumChannels(); ++ch)
+            for (int s = from; s < a.getNumSamples(); ++s)
+            {
+                const float d = std::abs(a.getSample(ch, s) - b.getSample(ch, s));
+                if (! std::isfinite(d)) return std::numeric_limits<float>::infinity();
+                worst = std::max(worst, d);
+            }
+        return worst;
+    }
+
+    int countNonFinite(const juce::AudioBuffer<float>& a)
+    {
+        int n = 0;
+        for (int ch = 0; ch < a.getNumChannels(); ++ch)
+            for (int s = 0; s < a.getNumSamples(); ++s)
+                if (! std::isfinite(a.getSample(ch, s))) ++n;
+        return n;
+    }
+
+    void layouts()
+    {
+        using Set = juce::AudioChannelSet;
+        auto supported = [] (const Set& in, const Set& out)
+        {
+            Proc p;
+            Proc::BusesLayout l;
+            l.inputBuses.add(in);
+            l.outputBuses.add(out);
+            return p.checkBusesLayoutSupported(l);
+        };
+        check(supported(Set::mono(), Set::mono()), "mono -> mono accepted", 1);
+        check(supported(Set::stereo(), Set::stereo()), "stereo -> stereo accepted", 1);
+        check(! supported(Set::mono(), Set::stereo()), "mono -> stereo rejected (right was silent)", 0);
+        check(! supported(Set::stereo(), Set::mono()), "stereo -> mono rejected", 0);
+        check(! supported(Set::quadraphonic(), Set::quadraphonic()), "quad rejected", 0);
+        check(! supported(Set::create5point1(), Set::create5point1()), "5.1 rejected", 0);
+        check(! supported(Set::disabled(), Set::stereo()), "no input rejected", 0);
+
+        Proc p;
+        Proc::BusesLayout mono;
+        mono.inputBuses.add(Set::mono());
+        mono.outputBuses.add(Set::mono());
+        const bool applied = p.setBusesLayout(mono);
+        configure(p, 0, 100.0f);
+        auto audio = makeNoise(1, 48000);
+        render(p, audio, 512, 512);
+        check(applied && countNonFinite(audio) == 0 && audio.getMagnitude(24000, 24000) > 0.01f,
+              "mono instance renders", audio.getMagnitude(24000, 24000));
+    }
+
+    void recovery(float poison, const char* name)
+    {
+        for (int msMode = 0; msMode < 4; ++msMode)
+        {
+            constexpr int total = 512 * 400, hit = 512 * 100 + 17;
+            auto clean = makeNoise(2, total);
+            auto dirty = makeNoise(2, total);
+            dirty.setSample(0, hit, poison);
+
+            Proc a, b;
+            configure(a, msMode, 60.0f);
+            configure(b, msMode, 60.0f);
+            render(a, clean, 512, 512);
+            render(b, dirty, 512, 512);
+
+            const juce::String tag = juce::String(name) + ", M/S mode " + juce::String(msMode);
+            check(countNonFinite(dirty) == 0, tag + ": no non-finite output", countNonFinite(dirty));
+            check(maxDiff(clean, dirty, total - 512 * 100) < 1.0e-3f,
+                  tag + ": back to the clean render within 2 s", maxDiff(clean, dirty, total - 512 * 100));
+        }
+    }
+
+    void oversized()
+    {
+        for (int msMode = 0; msMode < 4; ++msMode)
+        {
+            auto reference = makeNoise(2, 512 * 96);
+            auto doubled = makeNoise(2, 512 * 96);
+            Proc a, b;
+            configure(a, msMode, 60.0f);
+            configure(b, msMode, 60.0f);
+            render(a, reference, 512, 512);
+            render(b, doubled, 512, 2048);
+            check(maxDiff(reference, doubled, 0) == 0.0f,
+                  "prepared 512, blocks of 2048 = blocks of 512, M/S mode " + juce::String(msMode),
+                  maxDiff(reference, doubled, 0));
+        }
+
+        auto reference = makeNoise(2, 512 * 96);
+        auto uneven = makeNoise(2, 512 * 96);
+        Proc a, b;
+        configure(a, 0, 60.0f);
+        configure(b, 0, 60.0f);
+        render(a, reference, 512, 512);
+        render(b, uneven, 512, 700);
+        check(maxDiff(reference, uneven, 0) == 0.0f, "prepared 512, blocks of 700 = blocks of 512",
+              maxDiff(reference, uneven, 0));
+    }
+
+    void shortBlocks()
+    {
+        for (int msMode = 0; msMode < 4; ++msMode)
+        {
+            auto reference = makeNoise(2, 48000);
+            Proc a;
+            configure(a, msMode, 100.0f);
+            render(a, reference, 512, 512);
+
+            for (int block : { 37, 128, 500 })
+            {
+                auto audio = makeNoise(2, 48000);
+                Proc b;
+                configure(b, msMode, 100.0f);
+                render(b, audio, 512, block);
+                check(maxDiff(reference, audio, 0) == 0.0f,
+                      "prepared 512, blocks of " + juce::String(block) + " = blocks of 512, M/S mode "
+                          + juce::String(msMode),
+                      maxDiff(reference, audio, 0));
+            }
+        }
+    }
+
+    // 50 Hz: its own sample-to-sample step is tiny, so a click stands out.
+    juce::AudioBuffer<float> makeTone(double hz, float left, float right, int numSamples)
+    {
+        juce::AudioBuffer<float> out(2, numSamples);
+        for (int s = 0; s < numSamples; ++s)
+        {
+            const auto v = static_cast<float>(std::sin(juce::MathConstants<double>::twoPi * hz * s / kSampleRate));
+            out.setSample(0, s, left * v);
+            out.setSample(1, s, right * v);
+        }
+        return out;
+    }
+
+    float maxStep(const juce::AudioBuffer<float>& a, int from, int to)
+    {
+        float worst = 0.0f;
+        for (int ch = 0; ch < a.getNumChannels(); ++ch)
+            for (int s = from + 1; s < to; ++s)
+                worst = std::max(worst, std::abs(a.getSample(ch, s) - a.getSample(ch, s - 1)));
+        return worst;
+    }
+
+    void configureSwitching(Proc& p)
+    {
+        set(p, "LOW_THRESHOLD", -30.0f);
+        set(p, "LOW_RATIO", 4.0f);
+        set(p, "LOW_MAKEUP", 6.0f);
+        set(p, "LOW_SC_HPF", 150.0f);
+    }
+
+    void switchClicks()
+    {
+        struct Switch { const char* name; const char* id; float from, to; };
+        for (const Switch& sw : { Switch { "Bypass", "LOW_BYPASS", 0, 1 }, Switch { "Bypass", "LOW_BYPASS", 1, 0 },
+                                  Switch { "Solo", "HIGH_SOLO", 0, 1 },    Switch { "Solo", "HIGH_SOLO", 1, 0 },
+                                  Switch { "SC Listen", "LOW_SC_LISTEN", 0, 1 },
+                                  Switch { "SC Listen", "LOW_SC_LISTEN", 1, 0 },
+                                  Switch { "M/S", "MS_MODE", 0, 1 }, Switch { "M/S", "MS_MODE", 1, 0 },
+                                  Switch { "M/S", "MS_MODE", 0, 2 }, Switch { "M/S", "MS_MODE", 2, 0 },
+                                  Switch { "M/S", "MS_MODE", 0, 3 }, Switch { "M/S", "MS_MODE", 3, 0 },
+                                  Switch { "M/S", "MS_MODE", 1, 2 }, Switch { "M/S", "MS_MODE", 2, 3 },
+                                  Switch { "M/S", "MS_MODE", 3, 2 }, Switch { "M/S", "MS_MODE", 3, 1 } })
+        {
+            float worst = 0.0f, steady = 0.0f;
+            for (int k = 0; k < 15; ++k)    // 512-sample hops: 15 phases of the 960-sample cycle
+            {
+                const int at = 512 * (80 + k);
+                auto audio = makeTone(50.0, 0.25f, 0.075f, 96000);
+                Proc p;
+                configureSwitching(p);
+                set(p, sw.id, sw.from);
+                render(p, audio, 512, 512, [&] (int start) { if (start == at) set(p, sw.id, sw.to); });
+                worst = std::max(worst, maxStep(audio, at - 1, at + 1440));
+                steady = std::max({ steady, maxStep(audio, at - 4800, at), maxStep(audio, at + 24000, at + 28800) });
+            }
+            check(worst < 1.5f * steady,
+                  juce::String(sw.name) + " " + juce::String(static_cast<int>(sw.from)) + " -> "
+                      + juce::String(static_cast<int>(sw.to)) + ": largest step / steady step",
+                  worst / steady);
+        }
+    }
+
+    // At 1:1 every M/S mode is the same all-pass, so changing it must be inaudible.
+    // Any filter transient or level dip in the crossfade shows here.
+    void modeChangeTransparency()
+    {
+        auto run = [] (juce::AudioBuffer<float>& audio, int block, int every, int startMode = 0)
+        {
+            Proc p;
+            configure(p, startMode, 100.0f);
+            for (const char* band : { "LOW", "LOMID", "HIMID", "HIGH" })
+                set(p, (juce::String(band) + "_RATIO").toRawUTF8(), 1.0f);
+            int n = 0, mode = startMode;
+            render(p, audio, 512, block, [&] (int) {
+                if (every > 0 && ++n % every == 0) set(p, "MS_MODE", static_cast<float>(mode = (mode + 1) % 4)); });
+        };
+        auto reference = makeNoise(2, 96000);
+        run(reference, 512, 0);
+
+        // The floor: single-precision filters round differently on M/S than on L/R.
+        auto fixedBoth = makeNoise(2, 96000);
+        run(fixedBoth, 512, 0, 3);
+        const float floor = maxDiff(reference, fixedBoth, 0);
+        std::printf("        rounding floor, fixed Both against fixed Off: %.3g\n", floor);
+        check(floor < 5.0e-4f, "1:1, fixed Both = fixed Off (rounding only)", floor);
+
+        for (int block : { 512, 64 })
+        {
+            auto audio = makeNoise(2, 96000);
+            run(audio, block, block == 512 ? 3 : 1);
+            check(maxDiff(reference, audio, 0) < 3.0f * floor,
+                  "1:1, M/S mode changed every " + juce::String(block == 512 ? 1536 : 64) + " samples: no change",
+                  maxDiff(reference, audio, 0));
+        }
+    }
+
+    void rapidToggling()
+    {
+        constexpr int total = 48000 * 6, stop = 48000 * 2;
+        const char* const ids[] = { "MS_MODE", "LOW_BYPASS", "HIGH_SOLO", "LOW_SC_LISTEN" };
+
+        for (int only = 0; only < 2; ++only)
+        {
+            auto clean = makeTone(50.0, 0.25f, 0.075f, total);
+            auto toggled = makeTone(50.0, 0.25f, 0.075f, total);
+            Proc a, b;
+            configureSwitching(a);
+            configureSwitching(b);
+            render(a, clean, 512, 64);
+            std::mt19937 rng { 7 };
+            render(b, toggled, 512, 64, [&] (int start)
+            {
+                if (start < stop)
+                {
+                    const size_t which = only == 0 ? 0 : rng() % 4;
+                    set(b, ids[which], static_cast<float>(which == 0 ? rng() % 4 : rng() % 2));
+                }
+                else if (start < stop + 64)
+                    for (const char* id : ids) set(b, id, 0.0f);
+            });
+            const juce::String tag = only == 0 ? "M/S toggled every 64 samples" : "all switches toggled every 64 samples";
+            // The loudest legitimate slope: the uncompressed tone with 6 dB of makeup.
+            const float natural = 2.0f * maxStep(makeTone(50.0, 0.25f, 0.075f, 9600), 0, 9600);
+            check(maxStep(toggled, 9600, stop + 4800) < 1.5f * natural, tag + ": largest step / tone step",
+                  maxStep(toggled, 9600, stop + 4800) / natural);
+            check(maxDiff(clean, toggled, total - 48000) < 1.0e-4f, tag + ": settles to the untouched render",
+                  maxDiff(clean, toggled, total - 48000));
+        }
+    }
+
+    // Threshold -20, 4:1, hard knee, 0 dBFS sine: 15 dB of gain reduction.
+    void peakMode()
+    {
+        struct Case { const char* band; double hz; int index; double target; };
+        for (const Case& c : { Case { "LOW", 60.0, 0, -15.0 }, Case { "LOMID", 700.0, 1, -14.9 },
+                               Case { "HIMID", 4000.0, 2, -14.2 } })   // in-band level is under 0 dBFS
+        {
+            Proc p;
+            const juce::String b(c.band);
+            set(p, (b + "_THRESHOLD").toRawUTF8(), -20.0f);
+            set(p, (b + "_RATIO").toRawUTF8(), 4.0f);
+            set(p, (b + "_KNEE").toRawUTF8(), 0.0f);
+            set(p, (b + "_ATTACK").toRawUTF8(), 200.0f);
+            set(p, (b + "_RELEASE").toRawUTF8(), 10.0f);
+            set(p, (b + "_PEAK_RMS").toRawUTF8(), 0.0f);
+            auto audio = makeTone(c.hz, 1.0f, 1.0f, 48000 * 3);
+            render(p, audio, 512, 512);
+            const float gr[4] = { p.getLowBandGainReduction(), p.getLoMidBandGainReduction(),
+                                  p.getHiMidBandGainReduction(), p.getHighBandGainReduction() };
+            check(std::abs(gr[c.index] - c.target) < 0.5, b + " Peak mode, 200 / 10 ms: gain reduction, dB",
+                  gr[c.index]);
+        }
+    }
+
+   #if JUCE_MAC
+    std::atomic<int> heapEvents { 0 };
+    thread_local bool inCallback = false;
+    void onHeapEvent(uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
+    {
+        if (inCallback) ++heapEvents;
+    }
+
+    void allocations()
+    {
+       #if __has_feature(address_sanitizer)
+        std::printf("  SKIP  allocation check (ASan replaces the allocator)\n");
+       #else
+        Proc p;
+        configure(p, 0, 60.0f);
+        juce::AudioBuffer<float> audio = makeNoise(2, 2048);
+        juce::MidiBuffer midi;
+        std::mt19937 rng { 11 };
+        p.prepareToPlay(kSampleRate, 512);
+        malloc_logger = onHeapEvent;
+
+        inCallback = true;
+        void* volatile probe = std::malloc(64);
+        std::free(probe);
+        inCallback = false;
+        check(heapEvents.load() >= 2, "allocation counter is live", heapEvents.load());
+        heapEvents = 0;
+
+        for (int block = 0; block < 2000; ++block)
+        {
+            set(p, "MS_MODE", static_cast<float>(rng() % 4));
+            set(p, "LOW_BYPASS", static_cast<float>(rng() % 2));
+            set(p, "HIMID_SOLO", static_cast<float>(rng() % 2));
+            set(p, "LOMID_SC_LISTEN", static_cast<float>(rng() % 2));
+            set(p, "XOVER1", 50.0f + static_cast<float>(rng() % 400));
+            set(p, "HIGH_SC_LPF", 2000.0f + static_cast<float>(rng() % 18000));
+            const int n = std::array<int, 4> { 64, 512, 700, 2048 }[rng() % 4];
+            juce::AudioBuffer<float> io(2, n);
+            for (int ch = 0; ch < 2; ++ch) io.copyFrom(ch, 0, audio, ch, 0, n);
+            if (block % 500 == 250) io.setSample(0, 3, std::numeric_limits<float>::quiet_NaN());
+            inCallback = true;
+            p.processBlock(io, midi);
+            inCallback = false;
+        }
+        malloc_logger = nullptr;
+        check(heapEvents.load() == 0, "heap calls in 2000 blocks: switches, automation, NaN, oversized",
+              heapEvents.load());
+       #endif
+    }
+   #endif
+
+    int runAll()
+    {
+        std::printf("Robustness gate\n");
+        layouts();
+        recovery(std::numeric_limits<float>::quiet_NaN(), "NaN");
+        recovery(std::numeric_limits<float>::infinity(), "Inf");
+        shortBlocks();
+        switchClicks();
+        modeChangeTransparency();
+        rapidToggling();
+        peakMode();
+        oversized();
+       #if JUCE_MAC
+        allocations();
+       #endif
+        std::printf("%s (%d failure%s)\n", failures == 0 ? "ROBUSTNESS GATE PASS" : "ROBUSTNESS GATE FAIL",
+                    failures, failures == 1 ? "" : "s");
+        return failures == 0 ? 0 : 1;
+    }
+}
+
 int main(int argc, char* argv[])
 {
+    if (argc > 1 && std::strcmp(argv[1], "--robustness") == 0)
+    {
+        juce::ScopedJuceInitialiser_GUI juceInit;
+        return robustnessgate::runAll();
+    }
     if (argc > 1 && std::strcmp(argv[1], "--spectrum") == 0)
     {
         juce::ScopedJuceInitialiser_GUI juceInit;
