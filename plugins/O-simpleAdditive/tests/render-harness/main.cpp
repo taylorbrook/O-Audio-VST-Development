@@ -33,6 +33,11 @@
            4. static = bit-identical— two renders of a static patch are equal
                                       (the once-per-note refill cadence guard).
            5. motion stays finite  — Morph-Pad LFO + spectral-decay, no NaN/Inf.
+           6. note-off click       — release tail intact (v1.0.7).
+           7. drawbars full level  — every in-band drawbar at its set level,
+                                     above-Nyquist ones silent (v1.4.6).
+           8. steal has no hard cut (v1.4.6).
+         --preset-levels prints each lesson preset's RMS (measurement only).
 
       B) Profile (--profile): the STEP-1 "is the refill actually hot?" probe for
          the wavetable-refill-cadence improvement. Renders a 16-voice held chord
@@ -488,6 +493,107 @@ static int runCorrectness (double fs)
                  + " maxJump=" + juce::String (maxJump, 4));
     }
 
+    // --- every drawbar below Nyquist sounds at its set level (v1.4.6) ----------
+    // Solo each drawbar at 1.0 and compare the level at k*f0 with drawbar 1.
+    // C2: all 16 are in band. C7 at 44.1 kHz: 1..10 are in band, 11..16 are above
+    // Nyquist and must be silent (an aliased partial would show as RMS).
+    for (int n : { 36, 96 })
+    {
+        const double nf0  = juce::MidiMessage::getMidiNoteInHertz (n);
+        const int    kTop = juce::jmin (16, (int) std::floor (0.5 * fs / nf0));
+        double ref = 0.0, worstDb = 0.0, worstSilent = 0.0;
+        int worstK = 1;
+        juce::String levels;
+
+        for (int k = 1; k <= 16; ++k)
+        {
+            // Fresh processor: renderChord never releases its notes, so a shared
+            // one would still be sounding the earlier checks' chords.
+            OSimpleAdditiveAudioProcessor p;
+            p.setPlayConfigDetails (0, 2, fs, 512);
+            p.prepareToPlay (fs, 512);
+            resetDefaults (p.getAPVTS());
+            for (int j = 0; j < 16; ++j)
+                setParam (p.getAPVTS(), OSimpleAdditive::ParamIDs::partialIds[j], j == k - 1 ? 1.0f : 0.0f);
+            auto y = renderChord (p, { n }, 1.2, fs, 512);
+            const int off = (int) (0.6 * fs), len = (int) (0.5 * fs);
+
+            if (k > kTop)
+            {
+                worstSilent = juce::jmax (worstSilent, rms (y, off, len));
+                continue;
+            }
+            const double a = binAmplitude (y, off, len, k * nf0, fs);
+            if (k == 1) ref = a;
+            const double db = 20.0 * std::log10 (juce::jmax (1.0e-6, a / ref));
+            if (std::abs (db) > std::abs (worstDb)) { worstDb = db; worstK = k; }
+            if (k >= kTop - 1) levels << " H" << k << "=" << juce::String (db, 2) << "dB";
+        }
+        check (n == 36 ? "drawbars-full-C2" : "drawbars-full-C7",
+               ref > 0.05 && std::abs (worstDb) < 0.5 && worstSilent < 1.0e-5,
+               "worst H" + juce::String (worstK) + " " + juce::String (worstDb, 2) + " dB;" + levels
+                 + "; above-Nyquist rms=" + juce::String (worstSilent, 7));
+    }
+
+    // --- a voice steal is not a hard cut (v1.4.6) ------------------------------
+    // One loud voice (oldest unprotected, so the one stolen) among 15 near-silent
+    // ones; the 17th note steals it, near-silent and with a slow attack, so the
+    // stolen voice's exit is all that is heard. The steal offset sweeps one
+    // period: some offsets hit the crest, where a hard cut is a full-size step.
+    // Verdict against the same tone's own largest sample-to-sample motion.
+    // 64-sample blocks, so the 3 ms tail also has to cross block boundaries.
+    {
+        double worstJump = 0.0, ownMotion = 0.0, crest = 0.0, tailEnd = 0.0;
+        bool finite = true;
+        for (int off = 0; off < 200; off += 8)
+        {
+            OSimpleAdditiveAudioProcessor p;
+            p.setPlayConfigDetails (0, 2, fs, 64);
+            p.prepareToPlay (fs, 64);
+            resetDefaults (p.getAPVTS());
+            setParam (p.getAPVTS(), OSimpleAdditive::ParamIDs::ampSustain, 1.0f);
+            setParam (p.getAPVTS(), OSimpleAdditive::ParamIDs::ampAttack,  0.05f);
+
+            const int stealAt = 9600 + off, total = 12000;
+            juce::AudioBuffer<float> buf (2, 64);
+            std::vector<float> y;
+            for (int pos = 0; pos < total; pos += 64)
+            {
+                buf.clear();
+                juce::MidiBuffer midi;
+                if (pos == 0)
+                {
+                    midi.addEvent (juce::MidiMessage::noteOn (1, 57, (juce::uint8) 127), 0);
+                    for (int i = 0; i < 15; ++i)
+                        midi.addEvent (juce::MidiMessage::noteOn (1, 50 + i + (i >= 7 ? 1 : 0), (juce::uint8) 1), 0);
+                }
+                if (stealAt >= pos && stealAt < pos + 64)
+                    midi.addEvent (juce::MidiMessage::noteOn (1, 80, (juce::uint8) 1), stealAt - pos);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < 64; ++i) y.push_back (buf.getSample (0, i));
+            }
+            auto jump = [&y] (int a, int b)
+            {
+                double m = 0.0;
+                for (int n = a; n < b; ++n)
+                    m = juce::jmax (m, (double) std::abs (y[(size_t) n] - y[(size_t) (n - 1)]));
+                return m;
+            };
+            ownMotion = juce::jmax (ownMotion, jump (8000, 9500));
+            worstJump = juce::jmax (worstJump, jump (9560, 10400));      // covers any MIDI sub-block rounding
+            for (int n = 8000; n < 9500; ++n)    crest   = juce::jmax (crest,   (double) std::abs (y[(size_t) n]));
+            for (int n = 10400; n < 11900; ++n)  tailEnd = juce::jmax (tailEnd, (double) std::abs (y[(size_t) n]));
+            finite = finite && allFinite (y);
+            p.releaseResources();
+        }
+        // tailEnd: the loud voice really was the one stolen, and its tail ended.
+        check ("steal-no-hard-cut",
+               finite && crest > 0.2 && tailEnd < 0.3 * crest && worstJump < 1.3 * ownMotion,
+               juce::String ("worst step=") + juce::String (worstJump, 4)
+                 + " tone's own=" + juce::String (ownMotion, 4)
+                 + " crest=" + juce::String (crest, 4) + " after=" + juce::String (tailEnd, 4));
+    }
+
     proc.releaseResources();
     std::printf ("\n%s — %d failure(s)\n", failures == 0 ? "ALL PASS" : "FAILURES", failures);
     return failures;
@@ -499,11 +605,12 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI juceInit;   // message manager for plugin internals
     const double fs = 44100.0;
 
-    bool profile = false;
+    bool profile = false, presetLevels = false;
     juce::String dumpPath, checkPath;
     for (int i = 1; i < argc; ++i)
     {
         if (std::strcmp (argv[i], "--profile") == 0) profile = true;
+        else if (std::strcmp (argv[i], "--preset-levels") == 0) presetLevels = true;
         else if (std::strcmp (argv[i], "--dump-golden") == 0 && i + 1 < argc) dumpPath = argv[++i];
         else if (std::strcmp (argv[i], "--check-golden") == 0 && i + 1 < argc) checkPath = argv[++i];
     }
@@ -538,6 +645,24 @@ int main (int argc, char** argv)
                      bitIdentical ? "BIT-IDENTICAL" : "DIFFERS",
                      (int) now.size(), maxDiff, firstBad);
         return bitIdentical ? 0 : 1;
+    }
+
+    if (presetLevels)
+    {
+        // Measurement, not a gate: sustained level of each lesson preset.
+        for (const char* name : { "Pure Sine", "Sawtooth", "Square", "Organ", "Morph Pad", "Lo-Fi Bells" })
+            for (int n : { 48, 60, 96 })
+            {
+                OSimpleAdditiveAudioProcessor p;
+                p.setPlayConfigDetails (0, 2, fs, 512);
+                p.prepareToPlay (fs, 512);
+                resetDefaults (p.getAPVTS());
+                p.applyFactoryPreset (name);
+                const auto y = renderChord (p, { n }, 3.0, fs, 512);
+                std::printf ("%-12s note %3d  rms %8.4f dB\n", name, n,
+                             20.0 * std::log10 (juce::jmax (1.0e-9, rms (y, 0, (int) (3.0 * fs)))));
+            }
+        return 0;
     }
 
     const int failures = runCorrectness (fs);

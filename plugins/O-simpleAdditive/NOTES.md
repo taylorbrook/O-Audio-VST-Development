@@ -64,6 +64,12 @@ morph, spectral-decay tilt, bit-depth quantizer.
   transform scale (fits a 13" laptop on open). Below-AA text 36/103 → 5/103
   (the 5 are black-key labels the census cannot sample); labels gate PASS.
   No DSP change.
+- **2026-12-22 — v1.4.6** — DSP review fixes: the band-limit taper is removed
+  (drawbar 16 was silent and 15 at half level on every note), and a stolen voice
+  fades over 3 ms instead of cutting in one sample. Render-harness gains
+  `drawbars-full-C2` / `-C7` and `steal-no-hard-cut`, all failing on v1.4.5.
+  `--check-golden` against a dump from v1.4.5 or earlier now differs by design
+  from scenario S1 on (the pure-sine scenario S0 is still bit-identical).
 
 ## Known Limitations
 

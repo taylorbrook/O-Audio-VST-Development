@@ -59,7 +59,7 @@ Ouaricon Plugins:
 | O-Bassoon | 📦 Installed | 1.6.4 | Synth (Physical Model Bassoon) | 2026-12-11 |
 | O-MicrotonalSampler | 📦 Installed | 1.29.6 | Synth (Microtonal Sampler) | 2026-12-11 |
 | O-simpleFM | 📦 Installed | 1.6.3 | Synth (Pedagogical 2-Op FM) | 2026-12-11 |
-| O-simpleAdditive | 📦 Installed | 1.4.5 | Synth (Pedagogical Additive + Wavetable) | 2026-12-11 |
+| O-simpleAdditive | 📦 Installed | 1.4.6 | Synth (Pedagogical Additive + Wavetable) | 2026-12-22 |
 | O-simpleWavetable | 📦 Installed | 1.0.5 | Synth (Pedagogical Wavetable) | 2026-12-11 |
 | O-simpleGrain | 📦 Installed | 2.1.1 | Synth (Pedagogical Granular) | 2026-12-11 |
 | O-simpleSubtractive | 📦 Installed | 1.7.7 | Synth (Pedagogical Subtractive) | 2026-12-22 |

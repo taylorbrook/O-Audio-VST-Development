@@ -30,9 +30,9 @@
     waveshape (ARCHITECTURE.md §"Additive → wavetable bridge").
 
     Band-limiting is EXACT and free: partials with harmonic number k > Kmax
-    (= floor(0.5·fs/f0)) are simply never written into the table, with a
-    raised-cosine taper on the top 2 surviving harmonics to avoid boundary
-    clicks. No oversampling → zero latency.
+    (= floor(0.5·fs/f0)) are simply never written into the table; every
+    partial at or below Kmax is written at its full drawbar level. No
+    oversampling → zero latency.
 
     Stage 2 build-out:
       • Phase 2.1: core voice — Frame A drawbars + amp ADSR only.
@@ -163,6 +163,12 @@ public:
         appliedModParams = modParams;
         releasing = false;
 
+        tailLen  = juce::jmax (1, (int) std::lround (kTailSeconds * sr));
+        tailVal  = 0.0f;
+        tailPos  = 0;
+        tailLeft = 0;
+        lastOut  = 0.0f;
+
         // Scan pointer smoother (~20 ms) — see ARCHITECTURE.md §"Smoothing / zipper
         // avoidance". Post-sum smoothing keeps the morph zipper-free at control-rate
         // table refills (DSP-03).
@@ -285,6 +291,12 @@ public:
         }
         else
         {
+            // Voice steal / all-sound-off. JUCE calls this right before the
+            // stealing note's startNote, so the old note's exit has to be kept
+            // here: its last sample decays over kTailSeconds under the new note.
+            if (ampEnv.isActive())
+                startTail();
+
             clearCurrentNote();
             releasing = false;
             ampEnv.reset();
@@ -318,6 +330,9 @@ public:
     //==========================================================================
     void renderNextBlock (juce::AudioBuffer<float>& out, int startSample, int numSamples) override
     {
+        if (tailLeft > 0)
+            renderTail (out, startSample, numSamples);   // idle or not: the voice may not have restarted
+
         if (! ampEnv.isActive())
             return;
 
@@ -408,6 +423,8 @@ public:
             for (int ch = 0; ch < numCh; ++ch)
                 out.addSample (ch, startSample + i, sample);
 
+            lastOut = sample;                                // what a steal decays from
+
             phase += phaseInc;
             if (phase >= 1.0f) phase -= 1.0f;
         }
@@ -418,10 +435,44 @@ public:
         {
             clearCurrentNote();
             releasing = false;
+            lastOut = 0.0f;
         }
     }
 
 private:
+    //==========================================================================
+    // Hard-stop tail (v1.4.6, from O-simpleWavetable's WtVoice). The held value
+    // is this voice's last output plus whatever an earlier tail still had left,
+    // so stealing the same voice again within the tail is continuous too.
+    void startTail() noexcept
+    {
+        const float running = tailLeft > 0 ? tailVal * tailWeight (tailPos, tailLen) : 0.0f;
+        const float start   = lastOut + running;
+        lastOut  = 0.0f;
+        tailPos  = 0;
+        tailVal  = std::isfinite (start) ? start : 0.0f;
+        tailLeft = juce::exactlyEqual (tailVal, 0.0f) ? 0 : tailLen;
+    }
+
+    void renderTail (juce::AudioBuffer<float>& out, int startSample, int numSamples) noexcept
+    {
+        const int n     = juce::jmin (numSamples, tailLeft);
+        const int numCh = out.getNumChannels();
+        for (int i = 0; i < n; ++i)
+        {
+            const float t = tailVal * tailWeight (tailPos++, tailLen);
+            for (int ch = 0; ch < numCh; ++ch)
+                out.addSample (ch, startSample + i, t);
+        }
+        tailLeft -= n;
+    }
+
+    // Raised-cosine decay 1 -> 0 over len samples (zero slope at both ends).
+    static float tailWeight (int pos, int len) noexcept
+    {
+        return 0.5f + 0.5f * std::cos (juce::MathConstants<float>::pi * (float) pos / (float) len);
+    }
+
     //==========================================================================
     static bool sameAdsr (const juce::ADSR::Parameters& a, const juce::ADSR::Parameters& b) noexcept
     {
@@ -443,19 +494,16 @@ private:
     }
 
     // Raised-cosine band-limit gain for harmonic k (1-based) given Kmax.
-    //   k > Kmax        → 0      (above Nyquist: never written)
-    //   k == 1          → 1      (fundamental always passes when below Nyquist)
-    //   top 2 surviving → cosine taper (Kmax-1 ≈ 0.5, Kmax ≈ 0) → no boundary click
+    //   k > Kmax  → 0   (above Nyquist: never written)
+    //   k <= Kmax → 1   (in band: exactly the drawbar level)
+    // No taper at the boundary: f0 is fixed for the whole note, so no partial can
+    // cross Nyquist while it sounds. Up to v1.4.5 a raised cosine cut the top two
+    // places, and because Kmax is also capped at 16, drawbar 16 was silent and
+    // drawbar 15 at half level on every note. If pitch bend or glide is ever
+    // added, re-evaluate Kmax with a fade; do not bring back an index taper.
     static float nyquistGain (int k, int Kmax) noexcept
     {
-        if (k > Kmax) return 0.0f;
-        if (k == 1)   return 1.0f;
-
-        const int taperStart = Kmax - 2;     // harmonics above this are tapered
-        if (k <= taperStart) return 1.0f;
-
-        const float x = (float) (k - taperStart);   // 1 → 0.5, 2 → 0.0
-        return 0.5f * (1.0f + std::cos (juce::MathConstants<float>::pi * x * 0.5f));
+        return k > Kmax ? 0.0f : 1.0f;
     }
 
     //==========================================================================
@@ -553,6 +601,14 @@ private:
     float  phaseInc   = 0.0f;
     int    Kmax        = kNumPartials;
     float  velLevel    = 1.0f;
+
+    // Hard-stop tail state (see startTail).
+    static constexpr double kTailSeconds = 0.003;
+    float lastOut  = 0.0f;        // last sample this voice added to the output
+    float tailVal  = 0.0f;
+    int   tailPos  = 0;
+    int   tailLeft = 0;
+    int   tailLen  = 1;           // resolved from the sample rate in prepareToPlay
 
     // Morph endpoints. Frame A = the live drawbars; Frame B = the selected preset
     // (resolved in the processor, pushed each block). Default to a pure fundamental

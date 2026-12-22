@@ -3,6 +3,36 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.4.6] - 2026-12-22
+
+### Fixed
+
+- **Drawbars 15 and 16 now play at the level you set.** Drawbar 16 was silent and
+  drawbar 15 was at half level on every note. A band-limit taper cut the top two of
+  the 16 harmonics even when they were far below Nyquist. On high notes it also cut
+  the top two harmonics that still fit. The taper is gone. Harmonics above Nyquist
+  are still left out exactly, so nothing aliases.
+- **Stealing a voice no longer clicks.** With all 16 voices sounding, a new note cut
+  the stolen one to zero in a single sample. The stolen note's last sample now fades
+  over 3 ms under the new note. All Sound Off fades the same way.
+
+### Sound change
+
+- Patches that use drawbars 15 or 16, or morph towards Saw, Square or Odd, sound
+  slightly brighter. They are also slightly quieter, because the extra harmonics
+  count in the headroom scaling. Sawtooth drops 0.23 dB, Square 0.13 dB and Morph Pad
+  0.06 dB at C3 and C4. At C7, Sawtooth drops 0.42 dB, Lo-Fi Bells 0.36 dB, Square
+  0.24 dB and Morph Pad 0.11 dB. Pure Sine and Organ are unchanged at those notes.
+- No parameter, preset or session-format change.
+
+### Testing
+
+- render-harness 9/9, with three new checks that all fail on 1.4.5. Each drawbar
+  soloed at C2 and C7 is within 0.02 dB of drawbar 1 (was silent for the top one and
+  -6.0 dB for the next). The largest step at a steal is 0.033 against the tone's own
+  0.032 (was 1.0).
+- rt-gate 31/31: 0 allocations over 192 steals with the fade running.
+
 ## [1.4.5] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**
