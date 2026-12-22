@@ -178,6 +178,12 @@ private:
 
     std::atomic<uint32_t> stateRevision { 0 };
 
+    // Length of the delay lines, so no repeat can take longer: 2000 ms, spread
+    // 15 ms and mod 10 ms, plus a 5 ms pad that keeps the read index off the
+    // buffer edge (WR-01).
+    static constexpr double maxDelaySeconds = (2000.0 + 15.0 + 10.0 + 5.0) / 1000.0;
+    static constexpr double smoothingSeconds = 0.02;   // parameter ramps
+
     // Subdivision lookup table (12 values)
     static constexpr float subdivisionFactors[12] = {
         1.0f,     // 1/4

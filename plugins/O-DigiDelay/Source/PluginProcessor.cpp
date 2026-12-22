@@ -157,11 +157,6 @@ void OuariconDigitalDelayAudioProcessor::prepareToPlay(double sampleRate, int sa
     spec.maximumBlockSize = static_cast<juce::uint32>(samplesPerBlock);
     spec.numChannels = static_cast<juce::uint32>(getTotalNumOutputChannels());
 
-    // Calculate maximum delay buffer size (2000ms at up to 192kHz)
-    // Reserve modulation depth (spread 15ms + mod 10ms = 25ms) PLUS a 5ms safety pad
-    // so the max read index never reaches maximumDelayInSamples. Without the pad the read
-    // lands exactly on the buffer edge at 48/96/192 kHz (WR-01).
-    const double maxDelaySeconds = (2000.0 + 15.0 + 10.0 + 5.0) / 1000.0;
     const int maxDelaySamples = static_cast<int>(std::ceil(maxDelaySeconds * sampleRate));
 
     // Prepare delay lines with maximum size
@@ -182,7 +177,7 @@ void OuariconDigitalDelayAudioProcessor::prepareToPlay(double sampleRate, int sa
     lfo.initialise([](float x) { return std::sin(x); }, 128);
 
     // Reset smoothed values with 20ms ramp time
-    const double rampTimeSamples = 0.02 * sampleRate;
+    const double rampTimeSamples = smoothingSeconds * sampleRate;
     smoothedTimeMs.reset(rampTimeSamples);
     smoothedFeedback.reset(rampTimeSamples);
     smoothedSpread.reset(rampTimeSamples);
@@ -385,24 +380,20 @@ void OuariconDigitalDelayAudioProcessor::process(juce::AudioBuffer<float>& buffe
 
 double OuariconDigitalDelayAudioProcessor::getTailLengthSeconds() const
 {
-    float feedbackValue = feedbackParam->load() / 100.0f;
-    feedbackValue = juce::jlimit(0.0f, 0.95f, feedbackValue);
+    // Any thread: one atomic read, and never the play head, which is only valid
+    // inside processBlock. Hosts may read this once, so it assumes the longest
+    // delay instead of the current time, tempo, spread and mod. Only a later
+    // Feedback increase can outgrow it.
+    const double feedback = juce::jlimit(0.0, 0.95, static_cast<double>(feedbackParam->load()) / 100.0);
 
-    // If no feedback, no tail
-    if (feedbackValue < 0.01f)
-        return 0.0;
+    // The first echo is not scaled by feedback; each one after it is, down to
+    // -60 dB after ln(0.001) / ln(feedback) more (IN-03).
+    const double repeats = 1.0 + (feedback > 0.0 ? std::log(0.001) / std::log(feedback) : 0.0);
 
-    // Longest possible repeat (2000 ms) — conservative, since the resolved
-    // time can change (sync, automation) after the host reads this.
-    const double maxDelaySeconds = 2.0;
-
-    // IN-03: each repeat is scaled by fb, so the tail reaches -60 dB after
-    // ln(0.001) / ln(fb) repeats (fb 0.95 needs ~135 of them).
-    const double repeatsTo60dB = std::log(0.001) / std::log(static_cast<double>(feedbackValue));
-    double tailLength = maxDelaySeconds * repeatsTo60dB;
-
-    // Cap at reasonable maximum (30 seconds)
-    return juce::jmin(tailLength, 30.0);
+    // The ramp counts because a lowered Feedback still feeds the loop during it.
+    // 30 s cap: at 95 % the full decay could last over 4 minutes, and a host that
+    // renders the whole tail would add all of it to a bounce.
+    return juce::jmin(30.0, smoothingSeconds + maxDelaySeconds * repeats);
 }
 
 #if JUCE_WEB_BROWSER

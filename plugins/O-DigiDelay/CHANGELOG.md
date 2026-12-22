@@ -5,6 +5,22 @@ All notable changes to this plugin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.6] - 2026-12-22
+
+**The reported tail now covers every echo.** Audio is bit-identical to 1.9.5. No parameter, preset or state change.
+
+### Fixed
+
+- **With Feedback below 1 %, the plugin reported no tail** (review O-DigiDelay-1), although its one echo arrives up to 2.02 s after the input. A host that trusts the value could cut that echo at the end of a bounce or when it suspends the plugin. It now reports 2.05 s. This affected the factory presets Subtle Doubler and Haas Widener.
+- **At higher Feedback the reported tail was one repeat short.** The first echo is not scaled by Feedback, and the estimate left it out; it also ignored Spread and Mod. At 10 % it reported 6.0 s where the longest render takes 8.06 s to fall to -60 dB; it now reports 8.14 s. The default 30 % goes from 11.5 to 13.7 s.
+
+The value still assumes the longest delay time, so it stays right when Time, Spread, Mod, Division or the tempo changes after the host has read it. The 30 s cap stays, and is reached from about 61 % Feedback (was 63 %).
+
+### Testing
+
+- New `tests/tail-gate`: renders a pulse and compares the last output above -60 dB with the reported tail, across Feedback, Time, Spread, Mod, sync, sample rates, mono and stereo, changes made after the host has read the value, and the 24 factory presets at 30, 60 and 120 BPM. Fails on 1.9.5, passes on 1.9.6.
+- 384 renders (24 presets, 4 sample rates, mono and stereo, 2 block sizes, with automation and bypass) hash the same as 1.9.5.
+
 ## [1.9.5] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

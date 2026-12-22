@@ -2,12 +2,13 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.9.4
+- **Version:** 1.9.6
 - **Type:** Audio Effect (Delay)
 - **Complexity:** 2.4 (Moderate)
 
 ## Lifecycle Timeline
 
+- **2026-12-22 (v1.9.6):** The reported tail covers every echo. It was 0 below 1 % Feedback and one repeat short above (review O-DigiDelay-1). Audio bit-identical to 1.9.5. `tests/tail-gate` compares the reported tail with the rendered decay.
 - **2026-11-03 (v1.9.4):** Moved to the preset-manager module 1.1.1 (`ouaricon_add_module`); local header and JS removed. The local copy was ahead of the module in two ways: bypass exclusion (now `setExcludedParameters({"bypass"})`) and the IN-07 apply (gesture per set, clamp, non-number to default), which was upstreamed as the opt-in `setValidatedApply` in module 1.1.1. `tests/preset-gate/gate.py` compares preset and state outcomes with the 1.9.3 header. All 762 dump lines match, state blobs included.
 - **2026-01-12:** Creative brief completed - clean digital delay with stereo spread
 - **2026-01-12 (Stage 0):** Research & Planning complete - Architecture and plan documented (Complexity 2.4)
@@ -31,6 +32,8 @@
 
 ## Known Issues
 
+- **Reported tail stops at 30 s.** Some long settings are still above -60 dB then. Level of the wet signal 30 s after the input, relative to the first echo: Endless Repeats -26 dB at 120 BPM and -6 dB at 30 BPM, Cathedral Wash -21 dB, Dub Throw -33 dB at 60 BPM. A host that renders only the reported tail cuts there. Without the cap, 95 % Feedback would report over 4 minutes.
+- **The tail follows Feedback only when the host asks again.** JUCE sends no notice when the tail changes, so a host that read it once does not see a later Feedback increase. Time, Spread, Mod, Division and tempo changes are already covered.
 - **Logic AU hard bypass:** Logic's own plugin-bypass button can skip calling the plugin entirely, and then no tail is possible. Spillover holds for VST3 hosts and for any host that drives the `bypass` parameter.
 - **Feedback above 95% is inert (IN-03).** The DSP clamps feedback at 0.95 for stability, so the top 5% of the knob does nothing. The 0-100% range is kept, because rescaling it would change every saved preset and automation lane.
 - **Time changes glide like tape (IN-04).** A time change is a 20 ms ramp of the read head, so a large jump (2000 -> 1 ms, or a division change in sync) replays up to 2 s of history in 20 ms and chirps. This is intended. A two-tap crossfade would be the "transparent" alternative and is deferred.

@@ -9,7 +9,7 @@ juce_add_plugin(OuariconDigitalDelay
     PLUGIN_CODE OuDD
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-DigiDelay${OUARICON_DEV_SUFFIX}"
-    VERSION 1.9.5
+    VERSION 1.9.6
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -106,4 +106,8 @@ if(OUARICON_BUILD_TESTS)
     # Preset + state gate (v1.9.4), run by tests/preset-gate/gate.py
     ouaricon_add_processor_console(OuariconDigitalDelay ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/preset-gate/main.cpp preset-gate)
+
+    # Tail-length gate (v1.9.6): reported tail against rendered decay
+    ouaricon_add_processor_console(OuariconDigitalDelay ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/tail-gate/main.cpp tail-gate)
 endif()
