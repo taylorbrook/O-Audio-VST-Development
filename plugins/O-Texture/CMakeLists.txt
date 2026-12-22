@@ -39,7 +39,7 @@ juce_add_plugin(${PROJECT_NAME}
     PLUGIN_CODE OuTx
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Texture${OUARICON_DEV_SUFFIX}"
-    VERSION 0.6.4
+    VERSION 0.7.0
     IS_SYNTH TRUE
     # MIDI input is required by the AU spec for MusicDevice (aumu) — auval
     # fails without it — even though v0.1.x ignores all MIDI (IN-07).
@@ -58,9 +58,11 @@ target_sources(${PROJECT_NAME}
     PRIVATE
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
-        Source/DSP/HannWindow.h
+        Source/DSP/ModelRateResampler.h
         Source/DSP/OverlapAddProcessor.h
         Source/DSP/PerlinNoise1D.h
+        Source/DSP/PhaseRandomiser.h
+        Source/DSP/SineWindow.h
         Source/DSP/TiltFilter.h
 )
 
@@ -199,4 +201,9 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(${PROJECT_NAME} ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # Loop-free output, Brightness across re-prepares, the same sound at every
+    # host rate, and realtime playback equal to an offline render.
+    ouaricon_add_processor_console(${PROJECT_NAME} ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/render-gate/main.cpp render-gate)
 endif()

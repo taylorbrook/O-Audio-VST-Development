@@ -39,15 +39,18 @@ public:
     void prepare(double sampleRate, int numChannels = 2)
     {
         sr = sampleRate;
-        lpState.resize(static_cast<size_t>(numChannels), 0.0f);
+        lpState.assign(static_cast<size_t>(numChannels), 0.0f);
 
         smoothedLGain.reset(sampleRate, 0.05);
         smoothedHGain.reset(sampleRate, 0.05);
 
         updateCoefficients();
 
-        smoothedLGain.setCurrentAndTargetValue(0.0f);
-        smoothedHGain.setCurrentAndTargetValue(0.0f);
+        // Snap to the brightness in force. setBrightness() ignores an unchanged
+        // value, so a flat reset here would stay flat until the knob moved.
+        const auto [lg, hg] = gainsFor(currentBrightness);
+        smoothedLGain.setCurrentAndTargetValue(lg);
+        smoothedHGain.setCurrentAndTargetValue(hg);
     }
 
     void reset()
@@ -66,6 +69,15 @@ public:
 
         currentBrightness = brightness;
 
+        const auto [lg, hg] = gainsFor(brightness);
+        smoothedLGain.setTargetValue(lg);
+        smoothedHGain.setTargetValue(hg);
+    }
+
+private:
+    /** Low-band and high-band gains, each as an offset from unity. */
+    std::pair<float, float> gainsFor(float brightness) const
+    {
         const float gainDB = brightness * maxGainDB;
         float g1, g2;
 
@@ -82,10 +94,10 @@ public:
 
         constexpr float amp = 6.0f / 0.693147180559945f;
 
-        smoothedLGain.setTargetValue(std::exp(g1 / amp) - 1.0f);
-        smoothedHGain.setTargetValue(std::exp(g2 / amp) - 1.0f);
+        return { std::exp(g1 / amp) - 1.0f, std::exp(g2 / amp) - 1.0f };
     }
 
+public:
     void setCenterFrequency(float freqHz)
     {
         centerFreq = juce::jlimit(20.0f, 20000.0f, freqHz);

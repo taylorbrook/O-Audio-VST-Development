@@ -30,7 +30,7 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include "HannWindow.h"
+#include "SineWindow.h"
 
 class OverlapAddProcessor
 {
@@ -61,7 +61,7 @@ public:
 
         juce::FloatVectorOperations::multiply(windowedBlock.data(),
                                                decodedBlock,
-                                               hannWindow.data(),
+                                               window.data(),
                                                BLOCK_SIZE);
 
         auto* accum = accumulator.getWritePointer(channel);
@@ -122,7 +122,7 @@ private:
 
     juce::AudioBuffer<float> accumulator;
     std::array<float, BLOCK_SIZE> windowedBlock{};
-    HannWindow<BLOCK_SIZE> hannWindow;
+    SineWindow<BLOCK_SIZE> window;
     int readPosition = 0;
     int channels = 0;
 

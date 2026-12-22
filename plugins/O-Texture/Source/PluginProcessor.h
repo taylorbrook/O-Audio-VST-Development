@@ -32,8 +32,10 @@
 #include <JuceHeader.h>
 #include <onnxruntime_cxx_api.h>
 
+#include "DSP/ModelRateResampler.h"
 #include "DSP/OverlapAddProcessor.h"
 #include "DSP/PerlinNoise1D.h"
+#include "DSP/PhaseRandomiser.h"
 #include "DSP/TiltFilter.h"
 
 class TextureProcessor : public juce::AudioProcessor, private juce::Thread
@@ -162,23 +164,58 @@ private:
     void initDecoderSession();
     bool runDecoder(const float* latent, float* outputAudio);
 
+    /** Decodes both channels, then gives the pair fresh phases (see
+        PhaseRandomiser). Each calling thread passes its own randomiser. */
+    bool decodeBlock(const std::array<float, 32>& zL, const std::array<float, 32>& zR,
+                     juce::int64 phaseSeed, float* outL, float* outR, PhaseRandomiser&);
+
     // =========================================================================
     // Background inference (audio thread never runs the decoder in realtime).
-    // Protocol: audio thread writes reqLatentL/R then bumps reqSeq; the thread
-    // decodes into asyncDecodedL/R and acknowledges via doneSeq. At most one
-    // request is in flight; the audio thread only writes the request slots when
-    // idle and only reads the response slots when doneSeq == reqSeq.
+    // A single-producer / single-consumer ring of fixed slots, addressed by three
+    // free-running counters (slot = counter % kMaxDecodeQueue):
+    //   reqSeq      requests published by the audio thread
+    //   doneSeq     requests the inference thread has decoded
+    //   consumedSeq results the audio thread has played (audio-thread local)
+    // The audio thread writes a slot's latents before bumping reqSeq and reads
+    // its audio only once doneSeq has passed it.
+    //
+    // A callback crosses one hop boundary per kHopSize MODEL samples (48 kHz,
+    // whatever the host rate) and nothing it requests can be decoded before it returns, so it needs one finished block
+    // per boundary waiting for it. decodeQueueDepth is that count: at 48 kHz, 1
+    // for blocks up to kHopSize, 2 for 4096, and so on.
     // =========================================================================
     void run() override;
 
-    std::array<float, 32> reqLatentL{};
-    std::array<float, 32> reqLatentR{};
-    std::vector<float> asyncDecodedL;
-    std::vector<float> asyncDecodedR;
+    static constexpr int kMaxDecodeQueue = 16;     // 32768 model samples per host block
+    static_assert((kMaxDecodeQueue & (kMaxDecodeQueue - 1)) == 0,
+                  "slot indexing must survive the uint32 counters wrapping");
+
+    struct DecodeSlot
+    {
+        std::array<float, 32> latentL{};
+        std::array<float, 32> latentR{};
+        juce::int64 phaseSeed = 0;
+        std::array<float, 4096> audioL{};
+        std::array<float, 4096> audioR{};
+        bool ok = false;           // ordered by doneSeq release/acquire
+    };
+
+    std::array<DecodeSlot, kMaxDecodeQueue> decodeSlots;
     std::atomic<uint32_t> reqSeq { 0 };
     std::atomic<uint32_t> doneSeq { 0 };
     uint32_t consumedSeq = 0;      // audio-thread local
-    bool asyncDecodeOk = false;    // ordered by doneSeq release/acquire
+    uint32_t callbackReqSeq = 0;   // audio-thread local: reqSeq as this callback began
+    int decodeQueueDepth = 1;      // audio-thread local (set while stopped in prepareToPlay)
+
+    PhaseRandomiser threadRandomiser;   // inference thread
+    PhaseRandomiser offlineRandomiser;  // audio thread, offline renders only
+
+    int queueDepthForBlock(int numSamples) const noexcept
+    {
+        const int modelSamples = modelResampler.modelSamplesFor(numSamples);
+        return juce::jlimit(1, kMaxDecodeQueue, (modelSamples + kHopSize - 1) / kHopSize);
+    }
+
     std::atomic<bool> decodeError { false };
 
     // =========================================================================
@@ -190,6 +227,11 @@ private:
     // Full decoded block buffers (4096 samples each) — offline-render path only
     std::vector<float> decodedBufferL;
     std::vector<float> decodedBufferR;
+
+    // Phase seed of the block being requested: a pure function of the noise
+    // seed and the hop index since prepareToPlay, so renders repeat.
+    juce::int64 blockPhaseSeed = 0;
+    juce::int64 hopIndex = 0;
 
     void constructLatentVectors(float x, float y, float charA, float charB,
                                 float evolveRate, bool freeze);
@@ -220,10 +262,15 @@ private:
     void regenerateInactiveValues(uint32_t seed);
 
     // =========================================================================
-    // Overlap-add processor
+    // Overlap-add processor, at the model's 48 kHz, and its conversion to the
+    // host rate (skipped at 48 kHz)
     // =========================================================================
     OverlapAddProcessor olaProcessor;
     bool needsNewBlock = true;
+    ModelRateResampler modelResampler;
+
+    void renderModelRate(juce::AudioBuffer<float>& destination, int startSample, int numSamples);
+    void feedOverlapAdd();
 
     // =========================================================================
     // Tilt filter (brightness)

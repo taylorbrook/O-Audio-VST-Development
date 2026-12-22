@@ -1,10 +1,10 @@
 ---
-version: 0.6.4
+version: 0.7.0
 plugin: O-Texture
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-02-15
+last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -187,7 +187,9 @@ Progress: [####################] 100%
 - plugins/O-Texture/Source/DSP/OverlapAddProcessor.h
 - plugins/O-Texture/Source/DSP/PerlinNoise1D.h
 - plugins/O-Texture/Source/DSP/TiltFilter.h
-- plugins/O-Texture/Source/DSP/HannWindow.h
+- plugins/O-Texture/Source/DSP/SineWindow.h
+- plugins/O-Texture/Source/DSP/PhaseRandomiser.h
+- plugins/O-Texture/Source/DSP/ModelRateResampler.h
 - plugins/O-Texture/Source/ui/public/index.html
 - plugins/O-Texture/Source/ui/public/css/ouaricon-naturalist.css
 - plugins/O-Texture/Source/ui/public/js/juce/index.js (JUCE frontend)

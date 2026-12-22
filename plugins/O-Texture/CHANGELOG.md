@@ -5,6 +5,47 @@ All notable changes to O-Texture will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-22
+
+**Existing sessions sound different.** The buzz under every patch is gone, and
+away from 48 kHz the pitch changes. Parameters and saved state are unchanged.
+
+### Fixed
+
+- **The output is a texture instead of a 23 Hz loop.** The decoder returns
+  almost the same 85 ms block every time, so playback was one 43 ms fragment
+  repeating. Each block now keeps its spectrum and gets fresh phases (the same
+  for left and right, so the stereo image holds), and consecutive blocks
+  crossfade at constant power. Freeze holds the timbre, not one waveform.
+  Correlation between consecutive hops: 1.0000 -> 0.015. Level rises about
+  1.2 dB.
+- **Pitch and speed no longer follow the host sample rate.** The model runs at
+  48 kHz but was played at the host rate: 1.5 semitones flat at 44.1 kHz, an
+  octave up at 96 kHz. Output is now resampled from 48 kHz with a windowed sinc.
+  48 kHz sessions skip the resampler.
+- **Brightness survives a buffer-size or sample-rate change.** Preparing the
+  plugin again reset the tilt to flat until the knob moved, so a bounce could
+  lose up to 19 dB of tilt that playback had.
+- **Host buffers above 2048 samples play without gaps.** Only one decode could be
+  in flight, so at 4096 the sound faded to nothing about 12 times a second.
+  Decodes are now queued to cover the host buffer.
+
+### Notes
+
+- Reported latency stays 0. The resampler reads ahead and adds no delay. In
+  realtime the first sound after a start still waits for the decode queue: 43 ms
+  up to 2048-sample buffers at 48 kHz, longer for larger buffers and for 2048 at
+  44.1 kHz (85 ms). Offline renders start at once.
+
+### Testing
+
+- New render gate (`tests/render-gate`): loop, Brightness, five host rates,
+  single tones, and realtime against offline at five rates and seven buffer
+  sizes. All pass; 0.6.4 fails it in every section.
+- Against the 48 kHz render, 44.1 / 88.2 / 96 / 192 kHz differ by less than
+  -100 dB below 16 kHz. Tones: gain within 0.001 dB to 19.5 kHz, aliases and
+  images below -90 dB.
+
 ## [0.6.4] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

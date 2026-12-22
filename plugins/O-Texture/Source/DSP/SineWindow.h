@@ -20,8 +20,8 @@
 /*
   ==============================================================================
 
-    HannWindow.h
-    O-Texture - Pre-computed periodic Hann window
+    SineWindow.h
+    O-Texture - Pre-computed sine (square-root Hann) window
     Ouaricon Audio
 
   ==============================================================================
@@ -32,21 +32,21 @@
 #include <array>
 #include <cmath>
 
+/** Power-complementary at 50 % overlap (sin^2 + cos^2 = 1). Consecutive decoded
+    blocks are uncorrelated after PhaseRandomiser, so their POWERS add; a Hann
+    window, whose amplitudes sum to one, would dip 3 dB in every crossfade. */
 template <int BlockSize>
-class HannWindow
+class SineWindow
 {
 public:
-    HannWindow()
+    SineWindow()
     {
-        constexpr float twoPi = 6.283185307179586f; // M_PI is not portable (MSVC)
+        constexpr float pi = 3.141592653589793f; // M_PI is not portable (MSVC)
         for (size_t n = 0; n < static_cast<size_t>(BlockSize); ++n)
-            window[n] = 0.5f * (1.0f - std::cos(twoPi * static_cast<float>(n)
-                                                        / static_cast<float>(BlockSize)));
+            window[n] = std::sin(pi * static_cast<float>(n) / static_cast<float>(BlockSize));
     }
 
     const float* data() const noexcept { return window.data(); }
-    float operator[](int n) const noexcept { return window[static_cast<size_t>(n)]; }
-    static constexpr int size() noexcept { return BlockSize; }
 
 private:
     std::array<float, BlockSize> window{};

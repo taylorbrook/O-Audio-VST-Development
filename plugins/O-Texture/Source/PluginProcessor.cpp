@@ -81,8 +81,6 @@ TextureProcessor::TextureProcessor()
 
     decodedBufferL.resize(static_cast<size_t>(kBlockSize), 0.0f);
     decodedBufferR.resize(static_cast<size_t>(kBlockSize), 0.0f);
-    asyncDecodedL.resize(static_cast<size_t>(kBlockSize), 0.0f);
-    asyncDecodedR.resize(static_cast<size_t>(kBlockSize), 0.0f);
 
     loadDimMap();
     initDecoderSession();
@@ -235,18 +233,31 @@ bool TextureProcessor::runDecoder(const float* latent, float* outputAudio)
     }
 }
 
+bool TextureProcessor::decodeBlock(const std::array<float, 32>& zL, const std::array<float, 32>& zR,
+                                   juce::int64 phaseSeed, float* outL, float* outR,
+                                   PhaseRandomiser& randomiser)
+{
+    static_assert(PhaseRandomiser::kSize == kBlockSize);
+
+    if (!runDecoder(zL.data(), outL) || !runDecoder(zR.data(), outR))
+        return false;
+
+    randomiser.process(outL, outR, phaseSeed);
+    return true;
+}
+
 void TextureProcessor::run()
 {
     while (!threadShouldExit())
     {
-        const uint32_t target = reqSeq.load(std::memory_order_acquire);
+        const uint32_t done = doneSeq.load(std::memory_order_relaxed);
 
-        if (doneSeq.load(std::memory_order_relaxed) != target)
+        if (done != reqSeq.load(std::memory_order_acquire))
         {
-            const bool okL = runDecoder(reqLatentL.data(), asyncDecodedL.data());
-            const bool okR = runDecoder(reqLatentR.data(), asyncDecodedR.data());
-            asyncDecodeOk = okL && okR;
-            doneSeq.store(target, std::memory_order_release);
+            auto& slot = decodeSlots[done % kMaxDecodeQueue];
+            slot.ok = decodeBlock(slot.latentL, slot.latentR, slot.phaseSeed,
+                                  slot.audioL.data(), slot.audioR.data(), threadRandomiser);
+            doneSeq.store(done + 1, std::memory_order_release);
         }
         else
         {
@@ -264,6 +275,9 @@ void TextureProcessor::constructLatentVectors(float x, float y, float charA, flo
 {
     evolveNoise.setSpeed(evolveRate);
     evolveNoise.advance(freeze);
+
+    // Runs on with FREEZE on: Freeze holds the timbre, not one 43 ms waveform.
+    blockPhaseSeed = (static_cast<juce::int64>(evolveNoise.getSeed()) << 32) + hopIndex++;
 
     auto paramToLatent = [](float val) -> float {
         return val * 6.0f - 3.0f;
@@ -396,13 +410,17 @@ bool TextureProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
             || layouts.getChannelSet(true, 0) == juce::AudioChannelSet::stereo());
 }
 
-void TextureProcessor::prepareToPlay(double sampleRate, int /*samplesPerBlock*/)
+void TextureProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
 
     olaProcessor.prepare(2);
+    modelResampler.prepare(sampleRate, 2);
     needsNewBlock = true;
+    hopIndex = 0;
+    decodeQueueDepth = queueDepthForBlock(samplesPerBlock);
 
+    tiltFilter.setBrightness(brightnessParam->load());
     tiltFilter.prepare(sampleRate, juce::jmax(2, getTotalNumOutputChannels()));
 
     // Seed at the live level so the first block ramps from neither 0 nor 1.
@@ -410,7 +428,8 @@ void TextureProcessor::prepareToPlay(double sampleRate, int /*samplesPerBlock*/)
     outputLevelSmoothed.setCurrentAndTargetValue(currentOutputLinearGain());
 
     // Generate mode is a source: audio appears at sample 0 of the first hop,
-    // so there is no input-to-output delay to report.
+    // so there is no input-to-output delay to report. The resampler adds none:
+    // it reads ahead of its output instead of running behind it.
     setLatencySamples(0);
 
     // Note: evolveNoise is deliberately NOT reset here — its state is
@@ -426,6 +445,7 @@ void TextureProcessor::prepareToPlay(double sampleRate, int /*samplesPerBlock*/)
 void TextureProcessor::releaseResources()
 {
     olaProcessor.reset();
+    modelResampler.reset();
     tiltFilter.reset();
     prepared = false;
 }
@@ -441,6 +461,99 @@ void TextureProcessor::releaseResources()
 void TextureProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midiMessages*/)
 {
     buffer.clear();
+}
+
+// The overlap-add stream at the model's own rate, topped up at each hop boundary.
+void TextureProcessor::renderModelRate(juce::AudioBuffer<float>& destination, int startSample, int numSamples)
+{
+    int samplesProcessed = 0;
+
+    while (samplesProcessed < numSamples)
+    {
+        if (needsNewBlock)
+        {
+            feedOverlapAdd();
+            needsNewBlock = false;
+        }
+
+        const int samplesToRead = std::min(numSamples - samplesProcessed,
+                                           olaProcessor.getSamplesUntilNextHop());
+
+        // getSamplesUntilNextHop() ∈ [1, HOP_SIZE], so this can't fire; the
+        // break guards against an infinite loop if that invariant ever breaks.
+        jassert(samplesToRead > 0);
+        if (samplesToRead <= 0)
+            break;
+
+        if (olaProcessor.readSamples(destination, startSample + samplesProcessed, samplesToRead) > 0)
+            needsNewBlock = true;
+
+        samplesProcessed += samplesToRead;
+    }
+}
+
+// One hop boundary: add the next decoded block to the overlap-add accumulator.
+void TextureProcessor::feedOverlapAdd()
+{
+    const float x          = xParam->load();
+    const float y          = yParam->load();
+    const float charA      = characterAParam->load();
+    const float charB      = characterBParam->load();
+    const float evolveRate = evolveParam->load();
+    const bool  freeze     = freezeParam->load() > 0.5f;
+
+    if (isNonRealtime())
+    {
+        // Offline render has no deadline: decode synchronously so
+        // bounces are deterministic and never depend on inference-
+        // thread timing. Discard any async results left over from
+        // realtime playback.
+        consumedSeq = doneSeq.load(std::memory_order_acquire);
+
+        constructLatentVectors(x, y, charA, charB, evolveRate, freeze);
+
+        if (decodeBlock(latentL, latentR, blockPhaseSeed,
+                        decodedBufferL.data(), decodedBufferR.data(), offlineRandomiser))
+        {
+            olaProcessor.addDecodedBlock(0, decodedBufferL.data());
+            olaProcessor.addDecodedBlock(1, decodedBufferR.data());
+        }
+    }
+    else
+    {
+        // Realtime: consume the oldest block the inference thread has
+        // finished, then top the queue back up. The decoder gets at
+        // least a full hop (~43 ms @ 48 kHz) per block.
+        //
+        // Only blocks requested before this callback count: one that happens
+        // to finish inside a long first callback would start the sound early
+        // and leave a hole behind it.
+        if (consumedSeq != callbackReqSeq
+            && consumedSeq != doneSeq.load(std::memory_order_acquire))
+        {
+            const auto& slot = decodeSlots[consumedSeq % kMaxDecodeQueue];
+            if (slot.ok)
+            {
+                olaProcessor.addDecodedBlock(0, slot.audioL.data());
+                olaProcessor.addDecodedBlock(1, slot.audioR.data());
+            }
+            ++consumedSeq;
+        }
+        // else: decode still in flight — this hop plays the OLA tail
+        // (graceful Hann fade) and we retry at the next hop boundary.
+
+        // Publish until the queue is full (also primes it at startup).
+        uint32_t rq = reqSeq.load(std::memory_order_relaxed);
+        while (rq - consumedSeq < static_cast<uint32_t>(decodeQueueDepth))
+        {
+            constructLatentVectors(x, y, charA, charB, evolveRate, freeze);
+            auto& slot = decodeSlots[rq % kMaxDecodeQueue];
+            slot.latentL = latentL;
+            slot.latentR = latentR;
+            slot.phaseSeed = blockPhaseSeed;
+            reqSeq.store(++rq, std::memory_order_release);
+        }
+    }
 }
 
 void TextureProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midiMessages*/)
@@ -481,91 +594,23 @@ void TextureProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
 
-    const float x          = xParam->load();
-    const float y          = yParam->load();
-    const float charA      = characterAParam->load();
-    const float charB      = characterBParam->load();
-    const float evolveRate = evolveParam->load();
-    const bool  freeze     = freezeParam->load() > 0.5f;
     const float brightness = brightnessParam->load();
     const float mix        = mixParam->load();
 
     tiltFilter.setBrightness(brightness);
 
-    const bool offline = isNonRealtime();
-    int samplesProcessed = 0;
+    // A host may send more than it prepared for; the slots are preallocated, so
+    // deepening the queue here costs nothing.
+    decodeQueueDepth = juce::jmax(decodeQueueDepth, queueDepthForBlock(numSamples));
 
-    while (samplesProcessed < numSamples)
-    {
-        if (needsNewBlock)
-        {
-            if (offline)
-            {
-                // Offline render has no deadline: decode synchronously so
-                // bounces are deterministic and never depend on inference-
-                // thread timing. Discard any async result left in flight
-                // from realtime playback.
-                const uint32_t rq = reqSeq.load(std::memory_order_relaxed);
-                if (doneSeq.load(std::memory_order_acquire) == rq)
-                    consumedSeq = rq;
+    callbackReqSeq = reqSeq.load(std::memory_order_relaxed);
 
-                constructLatentVectors(x, y, charA, charB, evolveRate, freeze);
-
-                if (runDecoder(latentL.data(), decodedBufferL.data())
-                    && runDecoder(latentR.data(), decodedBufferR.data()))
-                {
-                    olaProcessor.addDecodedBlock(0, decodedBufferL.data());
-                    olaProcessor.addDecodedBlock(1, decodedBufferR.data());
-                }
-            }
-            else
-            {
-                // Realtime: consume the block the inference thread finished,
-                // then immediately request the next hop's decode. The decoder
-                // gets a full hop (~43 ms @ 48 kHz) per block.
-                const uint32_t rq = reqSeq.load(std::memory_order_relaxed);
-
-                if (doneSeq.load(std::memory_order_acquire) == rq && consumedSeq != rq)
-                {
-                    if (asyncDecodeOk)
-                    {
-                        olaProcessor.addDecodedBlock(0, asyncDecodedL.data());
-                        olaProcessor.addDecodedBlock(1, asyncDecodedR.data());
-                    }
-                    consumedSeq = rq;
-                }
-
-                if (consumedSeq == rq)
-                {
-                    // Idle: publish the next request (also primes at startup)
-                    constructLatentVectors(x, y, charA, charB, evolveRate, freeze);
-                    reqLatentL = latentL;
-                    reqLatentR = latentR;
-                    reqSeq.store(rq + 1, std::memory_order_release);
-                }
-                // else: decode still in flight — this hop plays the OLA tail
-                // (graceful Hann fade) and we retry at the next hop boundary.
-            }
-
-            needsNewBlock = false;
-        }
-
-        const int samplesToRead = std::min(numSamples - samplesProcessed,
-                                           olaProcessor.getSamplesUntilNextHop());
-
-        // getSamplesUntilNextHop() ∈ [1, HOP_SIZE], so this can't fire; the
-        // break guards against an infinite loop if that invariant ever breaks.
-        jassert(samplesToRead > 0);
-        if (samplesToRead <= 0)
-            break;
-
-        int hops = olaProcessor.readSamples(buffer, samplesProcessed, samplesToRead);
-
-        if (hops > 0)
-            needsNewBlock = true;
-
-        samplesProcessed += samplesToRead;
-    }
+    if (modelResampler.isBypassed())
+        renderModelRate(buffer, 0, numSamples);
+    else
+        modelResampler.process(buffer, numSamples,
+                               [this](juce::AudioBuffer<float>& destination, int start, int count)
+                               { renderModelRate(destination, start, count); });
 
     tiltFilter.processBlock(buffer);
 
