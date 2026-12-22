@@ -54,6 +54,7 @@ private:
     std::unique_ptr<juce::WebSliderRelay> mixRelay;
 
     std::unique_ptr<juce::WebComboBoxRelay> pathRelay;
+    std::unique_ptr<juce::WebComboBoxRelay> orbitModeRelay;
     std::unique_ptr<juce::WebComboBoxRelay> tempoSyncRelay;
     std::unique_ptr<juce::WebComboBoxRelay> speakerLayoutRelay;
     std::unique_ptr<juce::WebComboBoxRelay> attenuationCurveRelay;
@@ -78,6 +79,7 @@ private:
     std::unique_ptr<juce::WebSliderParameterAttachment> mixAttachment;
 
     std::unique_ptr<juce::WebComboBoxParameterAttachment> pathAttachment;
+    std::unique_ptr<juce::WebComboBoxParameterAttachment> orbitModeAttachment;
     std::unique_ptr<juce::WebComboBoxParameterAttachment> tempoSyncAttachment;
     std::unique_ptr<juce::WebComboBoxParameterAttachment> speakerLayoutAttachment;
     std::unique_ptr<juce::WebComboBoxParameterAttachment> attenuationCurveAttachment;

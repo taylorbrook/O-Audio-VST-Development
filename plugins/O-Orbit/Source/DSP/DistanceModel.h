@@ -21,11 +21,18 @@
 
 #include <juce_dsp/juce_dsp.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 class DistanceModel
 {
 public:
+    /** Averages the gain target over the last n updates (1 = none), so that
+        updating often does not shorten the ramp of a distance step. n must not
+        exceed kMaxSmoothing. Call before prepare(). */
+    static constexpr int kMaxSmoothing = 8;
+    void setSmoothing (int n) { smoothing = std::clamp (n, 1, kMaxSmoothing); }
+
     void prepare (double newSampleRate)
     {
         sampleRate = newSampleRate;
@@ -43,6 +50,8 @@ public:
         currentGain = 1.0f;
         targetGain = 1.0f;
         gainStep = 0.0f;
+        targetHistory.fill (1.0f);
+        slot = 0;
         lastDist = -1.0f;
         lastAirAbs = -1.0f;
         lastCurveType = -1;
@@ -89,7 +98,17 @@ public:
 
         // Gain ramps to the target across the block — distance moves every block
         // once motion depth is nonzero, so a per-block step would zipper.
-        gainStep = numSamples > 0 ? (targetGain - currentGain) / (float) numSamples : 0.0f;
+        float rampEnd = targetGain;
+        if (smoothing > 1)
+        {
+            targetHistory[(size_t) slot] = targetGain;
+            slot = (slot + 1) % smoothing;
+            rampEnd = 0.0f;
+            for (int i = 0; i < smoothing; ++i)
+                rampEnd += targetHistory[(size_t) i];
+            rampEnd /= (float) smoothing;
+        }
+        gainStep = numSamples > 0 ? (rampEnd - currentGain) / (float) numSamples : 0.0f;
     }
 
     float processSample (float sample)
@@ -104,6 +123,8 @@ public:
         currentGain = 1.0f;
         targetGain = 1.0f;
         gainStep = 0.0f;
+        targetHistory.fill (1.0f);
+        slot = 0;
     }
 
 private:
@@ -112,6 +133,9 @@ private:
     float currentGain = 1.0f;
     float targetGain = 1.0f;
     float gainStep = 0.0f;
+    int smoothing = 1;
+    int slot = 0;
+    std::array<float, (size_t) kMaxSmoothing> targetHistory {};
     float lastDist = -1.0f;
     float lastAirAbs = -1.0f;
     int lastCurveType = -1;

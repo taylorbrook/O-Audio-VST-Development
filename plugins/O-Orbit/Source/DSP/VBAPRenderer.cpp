@@ -18,20 +18,14 @@
    along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 #include "VBAPRenderer.h"
+#include "DownmixEngine.h"   // foldRearToFront
 
-void VBAPRenderer::prepare (const SpeakerLayout& layout)
+void VBAPRenderer::prepare (const LayoutSnapshot& layout)
 {
-    currentNumSpeakers = layout.getChannelCount();
-    speakerAzimuths.clear();
-    lfeChannelIndices.clear();
-
-    for (int i = 0; i < currentNumSpeakers; ++i)
-    {
-        speakerAzimuths.push_back (layout.speakers[(size_t) i].azimuth);
-
-        if (layout.speakers[(size_t) i].isLFE)
-            lfeChannelIndices.push_back (i);
-    }
+    currentNumSpeakers = layout.numSpeakers;
+    speakerAzimuths = layout.azimuth;
+    speakerIsLFE = layout.isLFE;
+    numLFE = (int) std::count (speakerIsLFE.begin(), speakerIsLFE.end(), true);
 
     useSAF = (currentNumSpeakers >= 4);
 
@@ -42,6 +36,7 @@ void VBAPRenderer::prepare (const SpeakerLayout& layout)
 
 void VBAPRenderer::computeGains (float azimuth, float elevation, float* gains, int numSpeakers)
 {
+    numSpeakers = std::min (numSpeakers, kMaxSpeakers);
     if (numSpeakers <= 0)
         return;
 
@@ -62,11 +57,9 @@ void VBAPRenderer::computeGains (float azimuth, float elevation, float* gains, i
     }
 
     // Zero out LFE channels
-    for (int lfeIdx : lfeChannelIndices)
-    {
-        if (lfeIdx < numSpeakers)
-            gains[lfeIdx] = 0.0f;
-    }
+    for (int i = 0; i < numSpeakers; ++i)
+        if (speakerIsLFE[(size_t) i])
+            gains[i] = 0.0f;
 
     if (centerDiverge > 0.0f)
         applyCenterDiverge (gains, numSpeakers);
@@ -77,7 +70,9 @@ void VBAPRenderer::computeStereoGains (float azimuth, float* gains)
     // Azimuth convention: 0=front, +counter-clockwise, -clockwise
     // Speakers at L=-30 (left), R=+30 (right)
     // Map azimuth to pan position [0, 1] where 0=L, 1=R
-    float panAngle = (azimuth + 90.0f) / 180.0f;
+    // Behind the listener the pan mirrors the front, so 180 is centre again and a
+    // source passing the rear crosses smoothly instead of jumping side to side.
+    float panAngle = (foldRearToFront (azimuth) + 90.0f) / 180.0f;
     panAngle = std::clamp (panAngle, 0.0f, 1.0f);
 
     gains[0] = std::cos (panAngle * (float) M_PI * 0.5f);  // L
@@ -94,11 +89,7 @@ void VBAPRenderer::computePairwiseGains (float azimuth, float* gains, int numSpe
 
     for (int i = 0; i < numSpeakers; ++i)
     {
-        // Skip LFE speakers
-        bool isLFE = false;
-        for (int lfe : lfeChannelIndices)
-            if (lfe == i) { isLFE = true; break; }
-        if (isLFE) continue;
+        if (speakerIsLFE[(size_t) i]) continue;
 
         float diff = std::fmod (speakerAzimuths[(size_t) i] - azimuth + 540.0f, 360.0f) - 180.0f;
         float absDiff = std::abs (diff);
@@ -140,68 +131,46 @@ void VBAPRenderer::computeSAFGains (float azimuth, float elevation, float* gains
     if (externalGainTable == nullptr || externalNumVBAPSpeakers <= 0)
     {
         // Fallback: equal gain to all non-LFE speakers
-        int nonLFE = numSpeakers - (int) lfeChannelIndices.size();
+        int nonLFE = numSpeakers - numLFE;
         float equalGain = (nonLFE > 0) ? 1.0f / std::sqrt ((float) nonLFE) : 0.0f;
         for (int i = 0; i < numSpeakers; ++i)
-            gains[i] = equalGain;
-        for (int lfe : lfeChannelIndices)
-            if (lfe < numSpeakers) gains[lfe] = 0.0f;
+            gains[i] = speakerIsLFE[(size_t) i] ? 0.0f : equalGain;
         return;
     }
 
-    if (externalIs3D)
-    {
-        int N_azi = (int) (360.0f / (float) externalAziRes + 0.5f) + 1;
-        int aziIndex = (int) (std::fmod (azimuth + 180.0f, 360.0f) / (float) externalAziRes + 0.5f);
-        int elevIndex = (int) ((elevation + 90.0f) / (float) externalElevRes + 0.5f);
-        elevIndex = std::clamp (elevIndex, 0, 180 / externalElevRes);
-        aziIndex = std::clamp (aziIndex, 0, N_azi - 1);
-        int idx = elevIndex * N_azi + aziIndex;
+    // Azimuth x elevation for every layout, flat ones included: the horizon is
+    // the middle row, and row 0 is straight down.
+    const int N_azi = (int) (360.0f / (float) externalAziRes + 0.5f) + 1;
+    int aziIndex = (int) (std::fmod (azimuth + 180.0f, 360.0f) / (float) externalAziRes + 0.5f);
+    int elevIndex = (int) ((elevation + 90.0f) / (float) externalElevRes + 0.5f);
+    elevIndex = std::clamp (elevIndex, 0, 180 / externalElevRes);
+    aziIndex = std::clamp (aziIndex, 0, N_azi - 1);
+    const int idx = elevIndex * N_azi + aziIndex;
 
-        if (idx * externalNumVBAPSpeakers + externalNumVBAPSpeakers <= externalTableSize)
-        {
-            for (int s = 0; s < externalNumVBAPSpeakers; ++s)
-            {
-                int outCh = (externalSpeakerToChannel != nullptr) ? externalSpeakerToChannel[s] : s;
-                if (outCh >= 0 && outCh < numSpeakers)
-                    gains[outCh] = externalGainTable[idx * externalNumVBAPSpeakers + s];
-            }
-        }
-    }
-    else
+    if (idx * externalNumVBAPSpeakers + externalNumVBAPSpeakers <= externalTableSize)
     {
-        int aziIndex = (int) (std::fmod (azimuth + 180.0f, 360.0f) / (float) externalAziRes + 0.5f);
-        aziIndex = std::clamp (aziIndex, 0, externalTableSize / std::max (externalNumVBAPSpeakers, 1) - 1);
-
-        if (aziIndex * externalNumVBAPSpeakers + externalNumVBAPSpeakers <= externalTableSize)
+        for (int s = 0; s < externalNumVBAPSpeakers; ++s)
         {
-            for (int s = 0; s < externalNumVBAPSpeakers; ++s)
-            {
-                int outCh = (externalSpeakerToChannel != nullptr) ? externalSpeakerToChannel[s] : s;
-                if (outCh >= 0 && outCh < numSpeakers)
-                    gains[outCh] = externalGainTable[aziIndex * externalNumVBAPSpeakers + s];
-            }
+            int outCh = (externalSpeakerToChannel != nullptr) ? externalSpeakerToChannel[s] : s;
+            if (outCh >= 0 && outCh < numSpeakers)
+                gains[outCh] = externalGainTable[idx * externalNumVBAPSpeakers + s];
         }
     }
 }
 
 void VBAPRenderer::applyCenterDiverge (float* gains, int numSpeakers)
 {
-    if (numSpeakers < 3 || speakerAzimuths.size() < (size_t) numSpeakers)
+    if (numSpeakers < 3 || currentNumSpeakers < numSpeakers)
         return;
 
     float diverge = centerDiverge;
-    std::vector<float> newGains ((size_t) numSpeakers, 0.0f);
+    std::array<float, (size_t) kMaxSpeakers> newGains {};   // runs every block: no heap
 
     for (int i = 0; i < numSpeakers; ++i)
     {
         if (gains[i] <= 0.0f) continue;
 
-        // Skip LFE
-        bool isLFE = false;
-        for (int lfe : lfeChannelIndices)
-            if (lfe == i) { isLFE = true; break; }
-        if (isLFE) continue;
+        if (speakerIsLFE[(size_t) i]) continue;
 
         newGains[(size_t) i] += gains[i];
 
@@ -209,10 +178,7 @@ void VBAPRenderer::applyCenterDiverge (float* gains, int numSpeakers)
         {
             if (j == i) continue;
 
-            bool isJLFE = false;
-            for (int lfe : lfeChannelIndices)
-                if (lfe == j) { isJLFE = true; break; }
-            if (isJLFE) continue;
+            if (speakerIsLFE[(size_t) j]) continue;
 
             float angDiff = std::abs (std::fmod (speakerAzimuths[(size_t) j] - speakerAzimuths[(size_t) i] + 540.0f, 360.0f) - 180.0f);
             float proximity = std::max (0.0f, 1.0f - angDiff / 180.0f);
@@ -238,7 +204,7 @@ void VBAPRenderer::applyCenterDiverge (float* gains, int numSpeakers)
 }
 
 void VBAPRenderer::setExternalGainTable (const float* table, int tableSize, int numSpkrs,
-                                          int aziResolution, int elevResolution, bool is3DTable,
+                                          int aziResolution, int elevResolution,
                                           const int* spkrToChannelMap, int numVBAPSpkrs)
 {
     externalGainTable = table;
@@ -246,7 +212,6 @@ void VBAPRenderer::setExternalGainTable (const float* table, int tableSize, int 
     externalNumVBAPSpeakers = numVBAPSpkrs;
     externalAziRes = aziResolution;
     externalElevRes = elevResolution;
-    externalIs3D = is3DTable;
     externalSpeakerToChannel = spkrToChannelMap;
     externalNumMappedSpeakers = numSpkrs;
 }

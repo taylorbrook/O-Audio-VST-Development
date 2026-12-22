@@ -1,17 +1,29 @@
 ---
 plugin: O-Orbit
 stage: improve
-phase: v1.4.6 PATCH — DistanceModel RT alloc + Nyquist clamp
-status: v1_4_6_distance_rt_built_installed_daw_check_pending
-last_updated: 2026-12-11
-version: 1.4.7
+phase: v1.5.0 MINOR — DSP review fixes, flat layouts, Orbit Mode
+status: v1_5_0_dsp_review_built_installed_daw_check_pending
+last_updated: 2026-12-22
+version: 1.5.0
 next_brief: (none — known follow-ups: R7 keyboard/ARIA knobs, Elevation pill thumb covers first glyph, English-only canvas captions)
-previous_versions: 1.0.0, 1.0.1, 1.1.0, 1.1.1, 1.2.0, 1.2.1, 1.2.2, 1.3.0, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5, 1.4.6
+previous_versions: 1.0.0, 1.0.1, 1.1.0, 1.1.1, 1.2.0, 1.2.1, 1.2.2, 1.3.0, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5, 1.4.6, 1.4.7
 ---
 
 # Resume Point
 
-## Current State: v1.4.2 built, installed — DAW visual check pending
+## Current State: v1.5.0 built, installed — listening and DAW check pending
+
+DSP review findings O-Orbit-1 to -12 and the silent flat layouts; details in `CHANGELOG.md`. Backup: `backups/O-Orbit/v1.4.7/`.
+
+## Next Steps
+
+1. In a DAW: 5.1 and 7.1.4 tracks (surrounds, rears and heights on the right channels), a stereo track with a 7.1.4 layout, Orbit Mode Circle, and an old session.
+2. Review the drafts for `orbit_mode`, `label.orbitMode`, `label.orbitSwing`, `label.orbitCircle` (fr, zh-Hans).
+3. Open: O-Orbit-13 to -15, layout menu dead while a custom layout is active, mirrored canvas.
+
+## Previous: v1.4.2
+
+### v1.4.2 built, installed — DAW visual check pending
 
 `fillTextHalo()` in `js/app.js`: a 3px `#F5E6D3` `strokeText` under FRONT/REAR, ELEV, the hint line, L/R letters and elevation badges.
 Glyph-pixel probe (2×, text removed, p5): hint 3.17→5.66, R on a shell stripe 3.41→5.88, the rest 4.47–5.50 → 5.64–6.71.

@@ -1,5 +1,38 @@
 # Changelog — O-Orbit
 
+## [1.5.0] - 2026-12-22
+
+Layouts of four or more speakers sound correctly, on the right channels and at the right level. Some existing sessions will sound different; see "Changes you will hear".
+
+### Added
+
+- **Orbit Mode** (Swing / Circle), after Tempo Sync. Swing is the default and the motion the Orbit path has always had: out and back across the Width. Circle keeps turning the same way all round the listener and ignores Width. Sessions and presets made before this version load as Swing. French and Chinese texts are drafts pending review.
+
+### Changes you will hear
+
+- **Quad, 5.1, 7.1, Hexaphonic and Octaphonic were silent** (about -165 dB). The renderer read the wrong row of the gain table for every layout without height speakers. They now play.
+- **7.1 and 7.1.4 speakers play from their own channels.** Surrounds and heights were copied by list position, which is not the channel order of the bus. The rear pair also moves from +/-110 to +/-135 degrees. Quad on a 5.1 bus sends its rears to the surrounds instead of centre and LFE. Buses without named channels keep the list order.
+- **Folding to stereo keeps its level.** The mix was normalised by the number of speakers, which made it 7 to 8 dB too quiet; "7.1.4 Height Sweep" rises 7.7 dB. Speakers behind the listener fold to their mirrored front position, so a rear-centre speaker lands in the middle.
+- **Stereo no longer snaps sideways behind the listener.** Pan now mirrors the front, so 180 degrees is centre. Angles within +/-90 are unchanged. Affects "Fast Spiral", "L+R Split Wide" and "Deep Space".
+- **Tilt and Elevation no longer fade the sound.** Total power is the same in every direction, including straight up and down.
+- **Deep Space is audible:** Distance 6 with the Inverse curve, instead of 20 with Inverse Square (-54 to -33 dB with the same input).
+- **Motion no longer depends on the host buffer size.** Position and gains now update on a fixed grid. Panning is identical at every buffer size, and arrives about 5 ms earlier than before at 512 samples.
+
+### Fixed
+
+- A custom layout restored from a session is active as soon as playback starts; it was silent until the layout was edited.
+- Host blocks longer than announced no longer allocate or overrun; they are rendered in slices.
+- Center Diverge, layout changes and speaker edits no longer allocate or free memory on the audio thread.
+- Two data races between the layout worker, the editor and the audio thread.
+- More than 24 speakers could be added, imported or restored, past the size of the engine. All three now stop at 24.
+- Fast Linear and Ping-Pong motion could run past its range at large buffer sizes, and long sessions lost phase precision.
+- With a custom layout active, the plugin posted an update to the message thread on every block.
+
+### Testing
+
+- New `tests/engine-gate` (macOS, `O-Orbit-engine-gate` target): all checks pass; against the 1.4.7 sources 53 fail. It runs the full processor, and checks channel order against `AudioChannelSet`.
+- Thread Sanitizer, 12 s of speaker drags, edits and state saves during playback: 0 reports (1.4.7: 2).
+
 ## [1.4.7] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

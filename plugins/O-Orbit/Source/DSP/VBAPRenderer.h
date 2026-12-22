@@ -20,7 +20,7 @@
 #pragma once
 
 #include "../Data/SpeakerLayout.h"
-#include <vector>
+#include <array>
 #include <cmath>
 #include <algorithm>
 
@@ -31,7 +31,8 @@
 class VBAPRenderer
 {
 public:
-    void prepare (const SpeakerLayout& layout);
+    // Allocation-free: also called on the audio thread for a layout change.
+    void prepare (const LayoutSnapshot& layout);
 
     void computeGains (float azimuth, float elevation, float* gains, int numSpeakers);
 
@@ -42,7 +43,7 @@ public:
 
     // Set external gain table from VBAPDataExchange (Phase 2.2+)
     void setExternalGainTable (const float* table, int tableSize, int numSpkrs,
-                               int aziResolution, int elevResolution, bool is3DTable,
+                               int aziResolution, int elevResolution,
                                const int* spkrToChannelMap, int numVBAPSpkrs);
 
 private:
@@ -55,7 +56,9 @@ private:
     bool useSAF = false;
     float centerDiverge = 0.0f;
 
-    std::vector<float> speakerAzimuths;
+    std::array<float, (size_t) kMaxSpeakers> speakerAzimuths {};
+    std::array<bool,  (size_t) kMaxSpeakers> speakerIsLFE {};   // excluded from VBAP
+    int numLFE = 0;
 
     // External gain table (set by VBAPDataExchange)
     const float* externalGainTable = nullptr;
@@ -63,10 +66,6 @@ private:
     int externalNumVBAPSpeakers = 0;
     int externalAziRes = 1;
     int externalElevRes = 1;
-    bool externalIs3D = false;
     const int* externalSpeakerToChannel = nullptr;
     int externalNumMappedSpeakers = 0;
-
-    // LFE channel indices (excluded from VBAP)
-    std::vector<int> lfeChannelIndices;
 };

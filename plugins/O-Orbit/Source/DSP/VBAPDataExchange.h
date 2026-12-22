@@ -32,7 +32,6 @@ struct VBAPData
     int numOutputChannels = 0;
     int aziRes = 1;
     int elevRes = 1;
-    bool is3D = false;
 };
 
 class VBAPDataExchange : public juce::Timer
@@ -41,17 +40,24 @@ public:
     VBAPDataExchange() { startTimerHz (10); }
     ~VBAPDataExchange() override { stopTimer(); }
 
+    // Compute thread. Anything displaced is freed here, after the lock is gone.
     void setNewData (std::unique_ptr<VBAPData> newData)
     {
+        std::unique_ptr<VBAPData> superseded, retired;
         const juce::SpinLock::ScopedLockType lock (spinLock);
-        pending = std::move (newData);
+        superseded = std::move (pending);
+        retired    = std::move (old);
+        pending    = std::move (newData);
     }
 
+    // Audio thread. Swaps only into an EMPTY retire slot: assigning over a full
+    // one would free a ~1.8 MB table here. If the slot is still full the new
+    // table stays pending until the timer or the compute thread has emptied it.
     void updateAudioThreadData()
     {
         const juce::SpinLock::ScopedTryLockType lock (spinLock);
 
-        if (lock.isLocked() && pending != nullptr)
+        if (lock.isLocked() && pending != nullptr && old == nullptr)
         {
             old = std::move (active);
             active = std::move (pending);
@@ -63,14 +69,16 @@ public:
 private:
     void timerCallback() override
     {
-        // Clean up old data on message thread (not audio thread)
-        old.reset();
+        // Take the retired table out under the lock, free it after.
+        std::unique_ptr<VBAPData> retired;
+        const juce::SpinLock::ScopedLockType lock (spinLock);
+        retired = std::move (old);
     }
 
     juce::SpinLock spinLock;
     std::unique_ptr<VBAPData> pending;
     std::unique_ptr<VBAPData> active;
-    std::unique_ptr<VBAPData> old;
+    std::unique_ptr<VBAPData> old;      // retired, waiting to be freed off the audio thread
 };
 
 class VBAPComputeThread : public juce::Thread

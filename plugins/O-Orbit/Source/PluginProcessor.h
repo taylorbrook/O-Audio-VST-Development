@@ -21,6 +21,7 @@
 
 #include <JuceHeader.h>
 #include <OuariconPresetManager.h>
+#include "DSP/ControlRamp.h"
 #include "DSP/MotionEngine.h"
 #include "DSP/VBAPRenderer.h"
 #include "DSP/DistanceModel.h"
@@ -116,15 +117,17 @@ public:
     float getUIElevationR() const { return uiElevationR.load (std::memory_order_relaxed); }
     float getUIDistance() const   { return uiDistance.load (std::memory_order_relaxed); }
 
-    const SpeakerLayout& getCurrentLayout() const { return currentLayout; }
+    // The layout in force, by value: never called on the audio thread.
+    SpeakerLayout getCurrentLayout() const;
     const DownmixEngine& getDownmixEngine() const { return downmixEngine; }
 
     // Speaker layout modification (called from message thread via native functions)
     void setCustomSpeakerLayout (const SpeakerLayout& layout);
-    void addSpeakerToLayout (float azimuth, float elevation, float distance, const juce::String& label);
+    /** False, and no change, when the layout already has kMaxSpeakers. */
+    bool addSpeakerToLayout (float azimuth, float elevation, float distance, const juce::String& label);
     void removeSpeakerFromLayout (int index);
     void moveSpeakerInLayout (int index, float azimuth, float elevation, float distance);
-    bool isUsingCustomLayout() const { return useCustomLayout; }
+    bool isUsingCustomLayout() const { const juce::ScopedLock model (layoutModelLock); return useCustomLayout; }
 
     // Named custom-layout library (D2, v1.1.0): JSON files (same schema as
     // export/import) in ~/Library/Ouaricon Orbit/Layouts/.
@@ -144,6 +147,7 @@ private:
 
     // Cached parameter pointers
     std::atomic<float>* pathParam        = nullptr;
+    std::atomic<float>* orbitModeParam   = nullptr;
     std::atomic<float>* speedParam       = nullptr;
     std::atomic<float>* widthParam       = nullptr;
     std::atomic<float>* depthParam       = nullptr;
@@ -173,33 +177,43 @@ private:
     VBAPDataExchange vbapExchange;
     VBAPComputeThread vbapThread { vbapExchange };
 
-    // Auto-downmix engine
+    // Speaker feeds -> output channels, by role; folds down on narrower buses
     DownmixEngine downmixEngine;
+    BusRoles busRoles;   // of the current output bus, set in prepareToPlay
+
+    // Renders at most maxChunk samples in place. hostPpq is the beat position of
+    // the chunk's first sample.
+    void renderChunk (juce::AudioBuffer<float>& buffer, double hostBpm, double hostPpq, bool ppqValid);
+    int maxChunk = 1;
+    double preparedSampleRate = 48000.0;
 
     // Buffers
     juce::AudioBuffer<float> dryBuffer;
     juce::AudioBuffer<float> spatialBuffer;  // Multi-channel intermediate
 
-    // Per-speaker gain smoothing (max 24 speakers)
-    std::array<float, 24> previousGains {};
-    std::array<float, 24> currentGains {};
-    std::array<float, 24> previousGainsR {};  // For L+R Split R source
-    std::array<float, 24> currentGainsR {};
+    // Control grid (see ControlRamp.h) and the speaker gains it drives
+    int controlInterval = 64;
+    int controlPos = 0;          // samples since the last control update
+    float effectiveDist = 1.0f;
+    SpeakerGainRamp gainsL;
+    SpeakerGainRamp gainsR;      // L+R Split: the R source
 
     // Layout change detection
-    int lastSpeakerLayoutIndex = -1;
-    SpeakerLayout currentLayout;
-    int layoutNumSpeakers = 2;
+    std::atomic<int> lastSpeakerLayoutIndex { -1 };
+    int layoutNumSpeakers = 2;   // audio thread
 
-    // Custom layout support
+    // Layout model (vectors and Strings). layoutModelLock guards all three and
+    // is never taken in processBlock, which only sees LayoutSnapshot copies.
+    juce::CriticalSection layoutModelLock;
+    SpeakerLayout currentLayout;
     bool useCustomLayout = false;
     SpeakerLayout customLayout;
     void applyLayout (const SpeakerLayout& layout);
-    void applyLayoutOnAudioThread (const SpeakerLayout& layout);
+    void applyLayoutToEngine (const LayoutSnapshot& layout);
 
-    // Thread-safe pending layout (message thread writes, audio thread reads)
+    // Pending layout (message thread writes, audio thread takes)
     juce::SpinLock pendingLayoutLock;
-    SpeakerLayout pendingLayout;
+    LayoutSnapshot pendingLayout;
     std::atomic<bool> layoutPending { false };
 
     // Smoothed values (mix is the only per-sample smoothed parameter; motion

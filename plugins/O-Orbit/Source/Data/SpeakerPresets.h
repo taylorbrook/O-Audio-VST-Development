@@ -21,6 +21,9 @@
 
 #include "SpeakerLayout.h"
 
+// The LABEL decides which output channel a speaker plays from on a named bus
+// (Data/ChannelRoles.h). The list order is only what a discrete, unnamed bus
+// gets, and the numbered layouts everywhere.
 namespace SpeakerPresets
 {
 
@@ -61,8 +64,8 @@ inline SpeakerLayout surround71()
         {  30.0f,  0.0f, 1.0f, "R",   false },
         {   0.0f,  0.0f, 1.0f, "C",   false },
         {   0.0f,  0.0f, 1.0f, "LFE", true  },
-        { -110.0f, 0.0f, 1.0f, "Ls",  false },
-        {  110.0f, 0.0f, 1.0f, "Rs",  false },
+        { -135.0f, 0.0f, 1.0f, "Lrs", false },
+        {  135.0f, 0.0f, 1.0f, "Rrs", false },
         { -90.0f,  0.0f, 1.0f, "Lss", false },
         {  90.0f,  0.0f, 1.0f, "Rss", false }
     }, false };
@@ -91,8 +94,8 @@ inline SpeakerLayout surround714()
         {  30.0f,   0.0f, 1.0f, "R",   false },
         {   0.0f,   0.0f, 1.0f, "C",   false },
         {   0.0f,   0.0f, 1.0f, "LFE", true  },
-        { -110.0f,  0.0f, 1.0f, "Ls",  false },
-        {  110.0f,  0.0f, 1.0f, "Rs",  false },
+        { -135.0f,  0.0f, 1.0f, "Lrs", false },
+        {  135.0f,  0.0f, 1.0f, "Rrs", false },
         { -90.0f,   0.0f, 1.0f, "Lss", false },
         {  90.0f,   0.0f, 1.0f, "Rss", false },
         { -45.0f,  45.0f, 1.0f, "Ltf", false },

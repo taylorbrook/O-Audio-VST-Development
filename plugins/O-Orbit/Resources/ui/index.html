@@ -55,7 +55,7 @@
   gate so the controls that reach and restore the help layer are never the
   controls unable to explain themselves.
 
-  data-param on the eighteen .param-container cells is new in v1.2.0 and is a
+  data-param on the nineteen .param-container cells is new in v1.2.0 and is a
   TIP ANCHOR, not a parameter binding — app.js still binds by element id. Its
   value is exactly the string the cell's own <label for> carries.
 -->
@@ -306,6 +306,16 @@
                         <option value="12" data-i18n="label.bar1">1 Bar</option>
                         <option value="13" data-i18n="label.bars2">2 Bars</option>
                         <option value="14" data-i18n="label.bars4">4 Bars</option>
+                    </select>
+                </div>
+
+                <!-- Orbit Mode (dropdown, v1.5.0). Last in the grid so that no
+                     existing control moves. -->
+                <div class="param-container" data-param="orbit_mode">
+                    <label for="orbit_mode" data-i18n="label.orbitMode">Orbit Mode</label>
+                    <select id="orbit_mode" class="param-dropdown">
+                        <option value="0" data-i18n="label.orbitSwing">Swing</option>
+                        <option value="1" data-i18n="label.orbitCircle">Circle</option>
                     </select>
                 </div>
             </div>

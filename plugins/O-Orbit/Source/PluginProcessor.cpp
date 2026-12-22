@@ -34,6 +34,7 @@ OOrbitProcessor::OOrbitProcessor()
 {
     // Cache parameter pointers
     pathParam          = parameters.getRawParameterValue ("path");
+    orbitModeParam     = parameters.getRawParameterValue ("orbit_mode");
     speedParam         = parameters.getRawParameterValue ("speed");
     widthParam         = parameters.getRawParameterValue ("width");
     depthParam         = parameters.getRawParameterValue ("depth");
@@ -150,6 +151,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout OOrbitProcessor::createParam
         juce::StringArray { "Off", "1/16T", "1/16", "1/16D", "1/8T", "1/8", "1/8D",
                             "1/4T", "1/4", "1/4D", "1/2", "1/2D", "1 Bar", "2 Bars", "4 Bars" },
         0));
+
+    // v1.5.0. Its own parameter rather than a sixth Path entry: presets and host
+    // automation store Path as a 0..1 fraction, which a longer list would shift.
+    // Version hint 2 keeps the AU order of the older parameters.
+    // Sessions and presets without it load as Swing, the motion they were made with.
+    motionGroup->addChild (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "orbit_mode", 2 }, "Orbit Mode",
+        juce::StringArray { "Swing", "Circle" }, 0));
 
     layout.add (std::move (motionGroup));
 
@@ -282,8 +291,8 @@ const std::vector<OOrbitProcessor::FactoryPreset>& OOrbitProcessor::getFactoryPr
         { "Deep Space", {
             { "path", 0.0f }, { "speed", 0.15f }, { "width", 360.0f }, { "depth", 80.0f },
             { "tilt", 10.0f }, { "phase", 0.0f }, { "elevation_enable", 0.0f }, { "elevation_range", 45.0f },
-            { "tempo_sync", 0.0f }, { "speaker_layout", 0.0f }, { "distance", 20.0f },
-            { "air_absorption", 90.0f }, { "attenuation_curve", 2.0f }, { "center_diverge", 0.0f },
+            { "tempo_sync", 0.0f }, { "speaker_layout", 0.0f }, { "distance", 6.0f },
+            { "air_absorption", 90.0f }, { "attenuation_curve", 1.0f }, { "center_diverge", 0.0f },
             { "source_mode", 0.0f }, { "lr_offset", 180.0f }, { "mix", 100.0f }
         }},
         { "Tight Focus", {
@@ -354,46 +363,65 @@ float OOrbitProcessor::wrapAngle (float angle)
 void OOrbitProcessor::handleAsyncUpdate()
 {
     // Called on message thread when speaker layout changes via preset dropdown
+    const juce::ScopedLock model (layoutModelLock);
+
+    // Acknowledge the index first: while it differs, processBlock posts this
+    // update again on every block.
+    int layoutIndex = static_cast<int> (speakerLayoutParam->load());
+    lastSpeakerLayoutIndex.store (layoutIndex, std::memory_order_relaxed);
+
     if (useCustomLayout)
         return;  // Custom layout takes precedence — don't overwrite with preset
 
-    int layoutIndex = static_cast<int> (speakerLayoutParam->load());
-    currentLayout = SpeakerPresets::getPreset (layoutIndex);
-    lastSpeakerLayoutIndex = layoutIndex;
-    applyLayout (currentLayout);
+    applyLayout (SpeakerPresets::getPreset (layoutIndex));
 }
 
 void OOrbitProcessor::applyLayout (const SpeakerLayout& layout)
 {
+    // Caller holds layoutModelLock.
+    currentLayout = layout;
+
     // Queue layout for audio thread to consume (avoids data races on vbapRenderer/downmixEngine)
     {
+        const auto snapshot = LayoutSnapshot::from (layout);
         const juce::SpinLock::ScopedLockType lock (pendingLayoutLock);
-        pendingLayout = layout;
+        pendingLayout = snapshot;
+        layoutPending.store (true, std::memory_order_release);
     }
-    layoutPending.store (true, std::memory_order_release);
 
     // VBAP background thread recomputation is safe (uses its own lock-free exchange)
     if (layout.getChannelCount() >= 4)
         vbapThread.requestRecomputation (layout);
 }
 
-void OOrbitProcessor::applyLayoutOnAudioThread (const SpeakerLayout& layout)
+void OOrbitProcessor::applyLayoutToEngine (const LayoutSnapshot& layout)
 {
-    currentLayout = layout;
-    layoutNumSpeakers = currentLayout.getChannelCount();
-    vbapRenderer.prepare (currentLayout);
-    downmixEngine.prepare (currentLayout, getTotalNumOutputChannels());
+    layoutNumSpeakers = layout.numSpeakers;
+    vbapRenderer.prepare (layout);
+    downmixEngine.prepare (layout, busRoles);
+}
+
+SpeakerLayout OOrbitProcessor::getCurrentLayout() const
+{
+    const juce::ScopedLock model (layoutModelLock);
+    return currentLayout;
 }
 
 void OOrbitProcessor::setCustomSpeakerLayout (const SpeakerLayout& layout)
 {
+    const juce::ScopedLock model (layoutModelLock);
     useCustomLayout = true;
     customLayout = layout;
+    customLayout.limitToMaxSpeakers();
     applyLayout (customLayout);
 }
 
-void OOrbitProcessor::addSpeakerToLayout (float azimuth, float elevation, float distance, const juce::String& label)
+bool OOrbitProcessor::addSpeakerToLayout (float azimuth, float elevation, float distance, const juce::String& label)
 {
+    const juce::ScopedLock model (layoutModelLock);
+    if ((useCustomLayout ? customLayout : currentLayout).getChannelCount() >= kMaxSpeakers)
+        return false;
+
     if (! useCustomLayout)
     {
         customLayout = currentLayout;
@@ -401,10 +429,12 @@ void OOrbitProcessor::addSpeakerToLayout (float azimuth, float elevation, float 
     }
     customLayout.speakers.push_back ({ azimuth, elevation, distance, label, false });
     applyLayout (customLayout);
+    return true;
 }
 
 void OOrbitProcessor::removeSpeakerFromLayout (int index)
 {
+    const juce::ScopedLock model (layoutModelLock);
     if (! useCustomLayout)
     {
         customLayout = currentLayout;
@@ -419,6 +449,7 @@ void OOrbitProcessor::removeSpeakerFromLayout (int index)
 
 void OOrbitProcessor::moveSpeakerInLayout (int index, float azimuth, float elevation, float distance)
 {
+    const juce::ScopedLock model (layoutModelLock);
     if (! useCustomLayout)
     {
         customLayout = currentLayout;
@@ -450,45 +481,53 @@ void OOrbitProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     setLatencySamples (0);
 
     motionEngine.prepare (sampleRate);
-    distanceModel.prepare (sampleRate);
-    distanceModelR.prepare (sampleRate);
+    for (auto* model : { &distanceModel, &distanceModelR })
+    {
+        model->setSmoothing (ControlRate::kSmoothingTicks);
+        model->prepare (sampleRate);
+    }
 
     // Initialize speaker layout
-    if (! useCustomLayout)
     {
+        const juce::ScopedLock model (layoutModelLock);
+        busRoles = BusRoles::from (getBusesLayout().getMainOutputChannelSet());
+
         int layoutIndex = static_cast<int> (speakerLayoutParam->load());
-        currentLayout = SpeakerPresets::getPreset (layoutIndex);
-        lastSpeakerLayoutIndex = layoutIndex;
+        lastSpeakerLayoutIndex.store (layoutIndex, std::memory_order_relaxed);
+
+        // A custom layout must be installed here too: a session restored before
+        // the first prepare has only queued it, and the queue is cleared below.
+        currentLayout = useCustomLayout ? customLayout : SpeakerPresets::getPreset (layoutIndex);
+        applyLayoutToEngine (LayoutSnapshot::from (currentLayout));
+
+        // Start VBAP compute thread and trigger initial gain table generation
+        if (! vbapThread.isThreadRunning())
+            vbapThread.startThread (juce::Thread::Priority::normal);
+        if (layoutNumSpeakers >= 4)
+            vbapThread.requestRecomputation (currentLayout);
+
+        // Clear any pending layout (we just applied the current one)
+        const juce::SpinLock::ScopedLockType lock (pendingLayoutLock);
+        layoutPending.store (false, std::memory_order_relaxed);
     }
-    layoutNumSpeakers = currentLayout.getChannelCount();
-    vbapRenderer.prepare (currentLayout);
 
-    // Start VBAP compute thread and trigger initial gain table generation
-    if (! vbapThread.isThreadRunning())
-        vbapThread.startThread (juce::Thread::Priority::normal);
-    if (layoutNumSpeakers >= 4)
-        vbapThread.requestRecomputation (currentLayout);
-
-    // Initialize auto-downmix engine
-    downmixEngine.prepare (currentLayout, getTotalNumOutputChannels());
-
-    // Allocate buffers (spatialBuffer sized to max 24 speakers to avoid runtime reallocation)
-    dryBuffer.setSize (2, samplesPerBlock);
-    spatialBuffer.setSize (24, samplesPerBlock);
+    // Allocate buffers. processBlock never renders more than maxChunk at once,
+    // so neither is ever resized on the audio thread.
+    maxChunk = juce::jmax (1, samplesPerBlock);
+    preparedSampleRate = sampleRate;
+    dryBuffer.setSize (2, maxChunk);
+    spatialBuffer.setSize (kMaxSpeakers, maxChunk);
 
     // Smoothed values: 20ms ramp, snapped to the current param so playback
     // doesn't start with a fade-in from zero
     mixSmoothed.reset (sampleRate, 0.02);
     mixSmoothed.setCurrentAndTargetValue (mixParam->load() / 100.0f);
 
-    // Reset gain smoothing
-    previousGains.fill (0.0f);
-    currentGains.fill (0.0f);
-    previousGainsR.fill (0.0f);
-    currentGainsR.fill (0.0f);
-
-    // Clear any pending layout (we just applied the current one)
-    layoutPending.store (false, std::memory_order_relaxed);
+    // Restart the control grid and the gain smoothing
+    controlInterval = ControlRate::intervalFor (sampleRate);
+    controlPos = 0;
+    gainsL.reset();
+    gainsR.reset();
 }
 
 void OOrbitProcessor::releaseResources() {}
@@ -497,23 +536,27 @@ void OOrbitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
     juce::ScopedNoDenormals noDenormals;
 
-    auto totalNumInputChannels  = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
-    auto numSamples = buffer.getNumSamples();
-
+    const int numSamples = buffer.getNumSamples();
     if (numSamples == 0)
         return;
 
-    // Apply any pending layout change from message thread
+    // Apply any pending layout change from message thread. If it is being
+    // written right now, take it on the next block rather than wait.
     if (layoutPending.load (std::memory_order_acquire))
     {
-        SpeakerLayout newLayout;
+        LayoutSnapshot newLayout;
+        bool taken = false;
         {
-            const juce::SpinLock::ScopedLockType lock (pendingLayoutLock);
-            newLayout = pendingLayout;
+            const juce::SpinLock::ScopedTryLockType lock (pendingLayoutLock);
+            if (lock.isLocked())
+            {
+                newLayout = pendingLayout;
+                layoutPending.store (false, std::memory_order_relaxed);
+                taken = true;
+            }
         }
-        layoutPending.store (false, std::memory_order_release);
-        applyLayoutOnAudioThread (newLayout);
+        if (taken)
+            applyLayoutToEngine (newLayout);
     }
 
     // Update VBAP gain table from background thread (lock-free try)
@@ -526,33 +569,14 @@ void OOrbitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             vbapData->numOutputChannels,
             vbapData->aziRes,
             vbapData->elevRes,
-            vbapData->is3D,
             vbapData->speakerToChannelMap.data(),
             vbapData->numVBAPSpeakers);
     }
 
     // Check for speaker layout change
     int layoutIndex = static_cast<int> (speakerLayoutParam->load());
-    if (layoutIndex != lastSpeakerLayoutIndex)
+    if (layoutIndex != lastSpeakerLayoutIndex.load (std::memory_order_relaxed))
         triggerAsyncUpdate();
-
-    // Read parameters
-    int pathIdx           = static_cast<int> (pathParam->load());
-    float speedVal        = speedParam->load();
-    float widthVal        = widthParam->load();
-    float depthVal        = depthParam->load();
-    float tiltVal         = tiltParam->load();
-    float phaseVal        = phaseParam->load();
-    bool elevEnabled      = elevEnableParam->load() > 0.5f;
-    float elevRange       = elevRangeParam->load();
-    int tempoSyncIdx      = static_cast<int> (tempoSyncParam->load());
-    float dist            = distanceParam->load();
-    float airAbs          = airAbsorptionParam->load();
-    int attenCurve        = static_cast<int> (attenCurveParam->load());
-    float diverge         = centerDivergeParam->load() / 100.0f;
-    int sourceMode        = static_cast<int> (sourceModeParam->load());
-    float lrOffset        = lrOffsetParam->load();
-    float mixVal          = mixParam->load() / 100.0f;
 
     // Read host BPM and beat position (C1: PPQ lock while the transport rolls)
     double hostBpm = 120.0;
@@ -573,8 +597,44 @@ void OOrbitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
 
+    // A host may send more than it announced. The work buffers hold maxChunk
+    // samples, so render longer blocks in slices (one slice in the normal case).
+    const double beatsPerSample = hostBpm / (60.0 * preparedSampleRate);
+    for (int start = 0; start < numSamples; start += maxChunk)
+    {
+        const int num = std::min (maxChunk, numSamples - start);
+        juce::AudioBuffer<float> chunk (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), start, num);
+        renderChunk (chunk, hostBpm, hostPpq + (double) start * beatsPerSample, ppqValid);
+    }
+}
+
+void OOrbitProcessor::renderChunk (juce::AudioBuffer<float>& buffer, double hostBpm, double hostPpq, bool ppqValid)
+{
+    const int totalNumInputChannels  = getTotalNumInputChannels();
+    const int totalNumOutputChannels = getTotalNumOutputChannels();
+    const int numSamples = buffer.getNumSamples();   // <= maxChunk
+
+    // Read parameters
+    int pathIdx           = static_cast<int> (pathParam->load());
+    float speedVal        = speedParam->load();
+    float widthVal        = widthParam->load();
+    float depthVal        = depthParam->load();
+    float tiltVal         = tiltParam->load();
+    float phaseVal        = phaseParam->load();
+    bool elevEnabled      = elevEnableParam->load() > 0.5f;
+    float elevRange       = elevRangeParam->load();
+    int tempoSyncIdx      = static_cast<int> (tempoSyncParam->load());
+    float dist            = distanceParam->load();
+    float airAbs          = airAbsorptionParam->load();
+    int attenCurve        = static_cast<int> (attenCurveParam->load());
+    float diverge         = centerDivergeParam->load() / 100.0f;
+    int sourceMode        = static_cast<int> (sourceModeParam->load());
+    float lrOffset        = lrOffsetParam->load();
+    float mixVal          = mixParam->load() / 100.0f;
+
     // Update motion engine parameters
     motionEngine.setPath (pathIdx);
+    motionEngine.setOrbitCircle (orbitModeParam->load() > 0.5f);
     motionEngine.setSpeed (speedVal);
     motionEngine.setWidth (widthVal);
     motionEngine.setDepth (depthVal);
@@ -584,125 +644,90 @@ void OOrbitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     motionEngine.setElevationRange (elevRange);
     motionEngine.setTempoSync (tempoSyncIdx);
     motionEngine.setHostBpm (hostBpm);
-    motionEngine.setHostPpq (hostPpq, ppqValid);
 
     // Update VBAP renderer
     vbapRenderer.setCenterDiverge (diverge);
 
     // Copy input to dry buffer for dry/wet mix
-    dryBuffer.setSize (totalNumInputChannels, numSamples, false, false, true);
     for (int ch = 0; ch < totalNumInputChannels; ++ch)
         dryBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
-    // Advance motion engine and get current state for this block
-    motionEngine.advance (numSamples);
-    MotionState endState = motionEngine.getCurrentState();
-
-    // Update distance model: the Distance param scales the motion engine's
-    // distance (a Depth-driven multiplier around 1.0), so Depth produces
-    // audible near/far motion
-    float effectiveDist = std::max (0.1f, dist * endState.distance);
-    distanceModel.updateDistance (effectiveDist, airAbs, attenCurve, numSamples);
-    distanceModelR.updateDistance (effectiveDist, airAbs, attenCurve, numSamples);
-
-    // Save previous gains for smoothing, compute new block gains
-    previousGains = currentGains;
-    previousGainsR = currentGainsR;
-
-    // Compute VBAP gains at end position for this block
-    currentGains.fill (0.0f);
-    vbapRenderer.computeGains (endState.azimuth, endState.elevation,
-                               currentGains.data(), layoutNumSpeakers);
-
-    if (sourceMode == 1) // L+R Split
-    {
-        float rAz = wrapAngle (endState.azimuth + lrOffset);
-        currentGainsR.fill (0.0f);
-        vbapRenderer.computeGains (rAz, endState.elevation,
-                                   currentGainsR.data(), layoutNumSpeakers);
-    }
-
-    // Clear spatial buffer (clamped to buffer capacity — resizing done in applyLayout)
-    int spatialChannels = std::min (layoutNumSpeakers, (int) spatialBuffer.getNumChannels());
+    // Clear spatial buffer
+    const int spatialChannels = std::min (layoutNumSpeakers, (int) spatialBuffer.getNumChannels());
     for (int ch = 0; ch < spatialChannels; ++ch)
         spatialBuffer.clear (ch, 0, numSamples);
 
-    // Per-sample processing
-    for (int sample = 0; sample < numSamples; ++sample)
+    // Render on the control grid. controlPos carries over between blocks, so
+    // the grid, and with it the path, is the same at every host buffer size.
+    const double beatsPerSample = hostBpm / (60.0 * preparedSampleRate);
+    for (int start = 0; start < numSamples;)
     {
-        float t = (float) sample / (float) numSamples;
-
-        // Interpolated VBAP gains
-        float gains[24] = {};
-        for (int s = 0; s < spatialChannels; ++s)
-            gains[s] = previousGains[(size_t) s] + t * (currentGains[(size_t) s] - previousGains[(size_t) s]);
-
-        if (sourceMode == 0) // Mono
+        if (controlPos == 0)
         {
-            // Sum input to mono
-            float inputL = (totalNumInputChannels > 0) ? buffer.getSample (0, sample) : 0.0f;
-            float inputR = (totalNumInputChannels > 1) ? buffer.getSample (1, sample) : inputL;
-            float mono = (inputL + inputR) * 0.5f;
+            motionEngine.setHostPpq (hostPpq + (double) start * beatsPerSample, ppqValid);
+            motionEngine.advance (controlInterval);
+            const MotionState state = motionEngine.getCurrentState();
 
-            // Apply distance model
-            float processed = distanceModel.processSample (mono);
+            // Update distance model: the Distance param scales the motion engine's
+            // distance (a Depth-driven multiplier around 1.0), so Depth produces
+            // audible near/far motion
+            effectiveDist = std::max (0.1f, dist * state.distance);
+            distanceModel.updateDistance (effectiveDist, airAbs, attenCurve, controlInterval);
+            distanceModelR.updateDistance (effectiveDist, airAbs, attenCurve, controlInterval);
 
-            // Distribute to speakers via VBAP gains
-            for (int s = 0; s < spatialChannels; ++s)
-                spatialBuffer.addSample (s, sample, processed * gains[s]);
-        }
-        else // L+R Split
-        {
-            float inputL = (totalNumInputChannels > 0) ? buffer.getSample (0, sample) : 0.0f;
-            float inputR = (totalNumInputChannels > 1) ? buffer.getSample (1, sample) : inputL;
+            SpeakerGainRamp::Gains target {};
+            vbapRenderer.computeGains (state.azimuth, state.elevation, target.data(), layoutNumSpeakers);
+            gainsL.push (target);
 
-            // L source at current position
-            float processedL = distanceModel.processSample (inputL);
-
-            // R source gains (interpolated)
-            float gainsR[24] = {};
-            for (int s = 0; s < spatialChannels; ++s)
-                gainsR[s] = previousGainsR[(size_t) s] + t * (currentGainsR[(size_t) s] - previousGainsR[(size_t) s]);
-
-            float processedR = distanceModelR.processSample (inputR);
-
-            // Accumulate both sources
-            for (int s = 0; s < spatialChannels; ++s)
+            if (sourceMode == 1) // L+R Split
             {
-                spatialBuffer.addSample (s, sample, processedL * gains[s]);
-                spatialBuffer.addSample (s, sample, processedR * gainsR[s]);
+                target.fill (0.0f);
+                vbapRenderer.computeGains (wrapAngle (state.azimuth + lrOffset), state.elevation,
+                                           target.data(), layoutNumSpeakers);
+                gainsR.push (target);
             }
         }
+
+        const int end = std::min (numSamples, start + controlInterval - controlPos);
+        for (int sample = start; sample < end; ++sample)
+        {
+            const float t = (float) (controlPos + sample - start) / (float) controlInterval;
+            const float inputL = (totalNumInputChannels > 0) ? buffer.getSample (0, sample) : 0.0f;
+            const float inputR = (totalNumInputChannels > 1) ? buffer.getSample (1, sample) : inputL;
+
+            if (sourceMode == 0) // Mono
+            {
+                const float processed = distanceModel.processSample ((inputL + inputR) * 0.5f);
+                for (int s = 0; s < spatialChannels; ++s)
+                    spatialBuffer.addSample (s, sample, processed * gainsL.at (s, t));
+            }
+            else // L+R Split: L source on the path, R source offset along it
+            {
+                const float processedL = distanceModel.processSample (inputL);
+                const float processedR = distanceModelR.processSample (inputR);
+                for (int s = 0; s < spatialChannels; ++s)
+                {
+                    spatialBuffer.addSample (s, sample, processedL * gainsL.at (s, t));
+                    spatialBuffer.addSample (s, sample, processedR * gainsR.at (s, t));
+                }
+            }
+        }
+
+        controlPos = (controlPos + end - start) % controlInterval;
+        start = end;
     }
 
-    // Copy spatial buffer to output, with auto-downmix if needed
-    int outChannels = totalNumOutputChannels;
+    // Send the speaker feeds to their output channels, folded down if the bus is
+    // narrower than the layout. Channels no speaker maps to stay silent.
     buffer.clear();
 
-    if (outChannels >= spatialChannels)
-    {
-        // Direct mapping: copy spatial channels to output
-        for (int ch = 0; ch < spatialChannels; ++ch)
-            buffer.copyFrom (ch, 0, spatialBuffer, ch, 0, numSamples);
-    }
-    else if (downmixEngine.isActive())
-    {
-        // Use DownmixEngine for energy-preserving fold-down
-        const float* srcPtrs[24] = {};
-        float* destPtrs[24] = {};
-        for (int ch = 0; ch < spatialChannels && ch < 24; ++ch)
-            srcPtrs[ch] = spatialBuffer.getReadPointer (ch);
-        for (int ch = 0; ch < outChannels && ch < 24; ++ch)
-            destPtrs[ch] = buffer.getWritePointer (ch);
-
-        downmixEngine.process (srcPtrs, destPtrs, numSamples);
-    }
-    else
-    {
-        // Fallback: copy what fits
-        for (int ch = 0; ch < std::min (outChannels, spatialChannels); ++ch)
-            buffer.copyFrom (ch, 0, spatialBuffer, ch, 0, numSamples);
-    }
+    const float* srcPtrs[kMaxSpeakers] = {};
+    float* destPtrs[kMaxSpeakers] = {};
+    for (int ch = 0; ch < spatialChannels; ++ch)
+        srcPtrs[ch] = spatialBuffer.getReadPointer (ch);
+    for (int ch = 0; ch < totalNumOutputChannels && ch < kMaxSpeakers; ++ch)
+        destPtrs[ch] = buffer.getWritePointer (ch);
+    downmixEngine.process (srcPtrs, destPtrs, numSamples);
 
     // Apply dry/wet mix: wet scales on ALL output channels (keeps the spatial
     // balance constant as mix decreases), dry blends only into its native input
@@ -723,6 +748,7 @@ void OOrbitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
 
     // Update UI motion snapshot (relaxed atomics, read by editor timer)
+    const MotionState endState = motionEngine.getCurrentState();
     uiAzimuthL.store (endState.azimuth, std::memory_order_relaxed);
     uiElevationL.store (endState.elevation, std::memory_order_relaxed);
     uiDistance.store (effectiveDist, std::memory_order_relaxed);
@@ -762,6 +788,7 @@ void OOrbitProcessor::getStateInformation (juce::MemoryBlock& destData)
 
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
 
+    const juce::ScopedLock model (layoutModelLock);
     if (useCustomLayout)
     {
         auto* customXml = xml->createNewChildElement ("CustomLayout");
@@ -792,6 +819,8 @@ void OOrbitProcessor::setStateInformation (const void* data, int sizeInBytes)
         auto* customXml = xmlState->getChildByName ("CustomLayout");
         if (customXml != nullptr)
         {
+            const juce::ScopedLock model (layoutModelLock);
+
             customLayout.name = customXml->getStringAttribute ("name", "Custom");
             customLayout.is3D = customXml->getBoolAttribute ("is3D", false);
             customLayout.speakers.clear();
@@ -810,6 +839,7 @@ void OOrbitProcessor::setStateInformation (const void* data, int sizeInBytes)
                 }
             }
 
+            customLayout.limitToMaxSpeakers();
             useCustomLayout = true;
 
             // Remove custom XML so APVTS doesn't see it
@@ -842,6 +872,7 @@ void OOrbitProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (! lang.isVoid())
             uiLanguage.store (languageIndex (lang.toString()), std::memory_order_release);
 
+        const juce::ScopedLock model (layoutModelLock);
         if (useCustomLayout)
             applyLayout (customLayout);
     }

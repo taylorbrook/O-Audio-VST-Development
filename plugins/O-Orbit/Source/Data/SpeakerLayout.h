@@ -20,7 +20,15 @@
 #pragma once
 
 #include <juce_core/juce_core.h>
+#include <algorithm>
+#include <array>
+#include <iterator>
+#include <type_traits>
 #include <vector>
+
+// Hard ceiling of the renderer: the bus limit in isBusesLayoutSupported() and
+// the size of every per-speaker array on the audio thread.
+inline constexpr int kMaxSpeakers = 24;
 
 struct Speaker
 {
@@ -38,4 +46,57 @@ struct SpeakerLayout
     bool is3D = false;
 
     int getChannelCount() const { return (int) speakers.size(); }
+
+    /** Drops every speaker past kMaxSpeakers. Applied wherever a layout enters
+        the plugin (add, import, named load, session restore). */
+    void limitToMaxSpeakers()
+    {
+        if (speakers.size() > (size_t) kMaxSpeakers)
+            speakers.erase (speakers.begin() + kMaxSpeakers, speakers.end());
+    }
 };
+
+/** What a speaker is, read from its label. Numbered and user-named speakers have
+    no role and are routed by list position. */
+enum class SpeakerRole { none, L, R, C, LFE, Ls, Rs, Lss, Rss, Lrs, Rrs, Ltf, Rtf, Ltr, Rtr };
+inline constexpr int kNumSpeakerRoles = 15;
+
+inline SpeakerRole speakerRoleFor (const juce::String& label)
+{
+    static constexpr const char* names[] { "", "L", "R", "C", "LFE", "Ls", "Rs", "Lss", "Rss",
+                                           "Lrs", "Rrs", "Ltf", "Rtf", "Ltr", "Rtr" };
+    static_assert (std::size (names) == (size_t) kNumSpeakerRoles);
+    for (int i = 1; i < kNumSpeakerRoles; ++i)
+        if (label == names[i])
+            return (SpeakerRole) i;
+    return SpeakerRole::none;
+}
+
+/** What the audio thread needs from a layout, as a flat value. SpeakerLayout
+    owns a vector and Strings, so copying one allocates and assigning one frees;
+    copying this does neither. */
+struct LayoutSnapshot
+{
+    int numSpeakers = 0;
+    std::array<float, (size_t) kMaxSpeakers> azimuth {};
+    std::array<float, (size_t) kMaxSpeakers> elevation {};
+    std::array<bool,  (size_t) kMaxSpeakers> isLFE {};
+    std::array<SpeakerRole, (size_t) kMaxSpeakers> role {};
+
+    static LayoutSnapshot from (const SpeakerLayout& layout)
+    {
+        LayoutSnapshot s;
+        s.numSpeakers = std::min (layout.getChannelCount(), kMaxSpeakers);
+        for (int i = 0; i < s.numSpeakers; ++i)
+        {
+            s.azimuth[(size_t) i] = layout.speakers[(size_t) i].azimuth;
+            s.elevation[(size_t) i] = layout.speakers[(size_t) i].elevation;
+            s.isLFE[(size_t) i]   = layout.speakers[(size_t) i].isLFE;
+            s.role[(size_t) i]    = speakerRoleFor (layout.speakers[(size_t) i].label);
+        }
+        return s;
+    }
+};
+
+static_assert (std::is_trivially_copyable_v<LayoutSnapshot>,
+               "copied on the audio thread: must never own heap memory");

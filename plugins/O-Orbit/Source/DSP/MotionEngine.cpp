@@ -22,8 +22,8 @@
 void MotionEngine::prepare (double newSampleRate)
 {
     sampleRate = newSampleRate;
-    phaseAccumulator = 0.0f;
-    noiseTime = 0.0f;
+    phaseAccumulator = 0.0;
+    noiseTime = 0.0;
     perlin.seed (42);
     currentState = { 0.0f, 0.0f, 1.0f };
 }
@@ -34,6 +34,22 @@ float MotionEngine::getEffectiveSpeed() const
         return (float) (hostBpm / 60.0) * tempoMultipliers[tempoSyncIndex];
 
     return speed;
+}
+
+void MotionEngine::advancePhase (float effSpeed, int numSamples)
+{
+    // floor, not one subtraction: a long step at a fast rate can cover more
+    // than one cycle, and the remainder would otherwise grow without limit.
+    phaseAccumulator += 2.0 * M_PI * (double) effSpeed * numSamples / sampleRate;
+    phaseAccumulator -= 2.0 * M_PI * std::floor (phaseAccumulator / (2.0 * M_PI));
+}
+
+double MotionEngine::wrapNoiseTime (double t)
+{
+    // The permutation table repeats every 256 lattice points and every octave
+    // runs at an integer multiple, so this changes no value. It keeps the time
+    // small enough for the float the noise takes.
+    return t - 256.0 * std::floor (t / 256.0);
 }
 
 void MotionEngine::advance (int numSamples)
@@ -47,8 +63,8 @@ void MotionEngine::advance (int numSamples)
     {
         double cycles = hostPpq * (double) tempoMultipliers[tempoSyncIndex];
         double phase01 = cycles - std::floor (cycles);
-        phaseAccumulator = (float) (phase01 * 2.0 * M_PI);
-        noiseTime = (float) cycles;   // Drift bounces deterministically too
+        phaseAccumulator = phase01 * 2.0 * M_PI;
+        noiseTime = wrapNoiseTime (cycles);   // Drift bounces deterministically too
     }
 
     float phaseOffset = phase * (float) M_PI / 180.0f;
@@ -60,62 +76,65 @@ void MotionEngine::advance (int numSamples)
     {
         case 0: // Orbit (Elliptical)
         {
-            float t = phaseAccumulator + phaseOffset;
-            currentState.azimuth = halfWidth * std::cos (t);
+            float t = (float) phaseAccumulator + phaseOffset;
+            if (orbitCircle)
+            {
+                // Once round per cycle, always the same way. Whole turns, so
+                // Width has nothing to scale here.
+                const float turns = t / (2.0f * (float) M_PI);
+                currentState.azimuth = 360.0f * (turns - std::floor (turns + 0.5f));
+            }
+            else
+            {
+                currentState.azimuth = halfWidth * std::cos (t);
+            }
             currentState.elevation = elevationEnabled
                 ? elevationRange * std::sin (t)
                 : tilt;
             currentState.distance = baseDist + depthFactor * baseDist * 0.5f * (std::sin (t) + 1.0f);
 
-            phaseAccumulator += 2.0f * (float) M_PI * effSpeed * (float) numSamples / (float) sampleRate;
-            if (phaseAccumulator >= 2.0f * (float) M_PI)
-                phaseAccumulator -= 2.0f * (float) M_PI;
+            advancePhase (effSpeed, numSamples);
             break;
         }
 
         case 1: // Pendulum (Single-Axis Swing)
         {
-            currentState.azimuth = halfWidth * std::sin (phaseAccumulator + phaseOffset);
+            currentState.azimuth = halfWidth * std::sin ((float) phaseAccumulator + phaseOffset);
             currentState.elevation = elevationEnabled ? tilt : 0.0f;
             currentState.distance = baseDist + depthFactor * baseDist;
 
-            phaseAccumulator += 2.0f * (float) M_PI * effSpeed * (float) numSamples / (float) sampleRate;
-            if (phaseAccumulator >= 2.0f * (float) M_PI)
-                phaseAccumulator -= 2.0f * (float) M_PI;
+            advancePhase (effSpeed, numSamples);
             break;
         }
 
         case 2: // Linear (Constant Velocity Sweep)
         {
-            currentState.azimuth = width * (phaseAccumulator / (2.0f * (float) M_PI)) - halfWidth;
+            currentState.azimuth = width * (float) (phaseAccumulator / (2.0 * M_PI)) - halfWidth;
             currentState.elevation = elevationEnabled ? tilt : 0.0f;
             currentState.distance = baseDist + depthFactor * baseDist;
 
-            phaseAccumulator += 2.0f * (float) M_PI * effSpeed * (float) numSamples / (float) sampleRate;
-            if (phaseAccumulator >= 2.0f * (float) M_PI)
-                phaseAccumulator -= 2.0f * (float) M_PI;
+            advancePhase (effSpeed, numSamples);
             break;
         }
 
         case 4: // Ping-Pong (Linear that folds back — no saw-wrap discontinuity)
         {
-            float t01 = phaseAccumulator / (2.0f * (float) M_PI);
+            float t01 = (float) (phaseAccumulator / (2.0 * M_PI));
             float folded = t01 < 0.5f ? (2.0f * t01) : (2.0f - 2.0f * t01);
             currentState.azimuth = width * folded - halfWidth;
             currentState.elevation = elevationEnabled ? tilt : 0.0f;
             currentState.distance = baseDist + depthFactor * baseDist;
 
-            phaseAccumulator += 2.0f * (float) M_PI * effSpeed * (float) numSamples / (float) sampleRate;
-            if (phaseAccumulator >= 2.0f * (float) M_PI)
-                phaseAccumulator -= 2.0f * (float) M_PI;
+            advancePhase (effSpeed, numSamples);
             break;
         }
 
         case 3: // Drift (Perlin fBm)
         {
-            float azNoise = perlin.fbm (noiseTime, 4);
-            float elNoise = perlin.fbm (noiseTime + 1000.0f, 4);
-            float distNoise = perlin.fbm (noiseTime + 2000.0f, 3);
+            const float nt = (float) noiseTime;
+            float azNoise = perlin.fbm (nt, 4);
+            float elNoise = perlin.fbm (nt + 1000.0f, 4);
+            float distNoise = perlin.fbm (nt + 2000.0f, 3);
 
             currentState.azimuth = azNoise * halfWidth;
             currentState.elevation = elevationEnabled
@@ -123,7 +142,7 @@ void MotionEngine::advance (int numSamples)
                 : tilt;
             currentState.distance = baseDist + distNoise * depthFactor * baseDist;
 
-            noiseTime += effSpeed * (float) numSamples / (float) sampleRate;
+            noiseTime = wrapNoiseTime (noiseTime + (double) effSpeed * numSamples / sampleRate);
             break;
         }
 
@@ -137,6 +156,7 @@ void MotionEngine::advance (int numSamples)
 }
 
 void MotionEngine::setPath (int index)               { pathIndex = index; }
+void MotionEngine::setOrbitCircle (bool circle)       { orbitCircle = circle; }
 void MotionEngine::setSpeed (float hz)               { speed = hz; }
 void MotionEngine::setWidth (float degrees)           { width = degrees; }
 void MotionEngine::setDepth (float percent)           { depth = percent; }

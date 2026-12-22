@@ -94,9 +94,9 @@
 // because setAttribute + textContent do not decode entities.
 //
 // KEYS ARE THE PARAMETER ID where the anchor is a parameter cell, and the
-// element id otherwise. The eighteen parameter cells carried neither an id nor
+// element id otherwise. The nineteen parameter cells carried neither an id nor
 // a data-param at v1.1.1 — a `.param-container` selector would have matched
-// the FIRST of eighteen, which is exactly how O-Octagon's .vunit-group tip
+// the FIRST of nineteen, which is exactly how O-Octagon's .vunit-group tip
 // nearly landed on the wrong control in Stage C — so each one gained a
 // data-param attribute naming the parameter its <label for> already names.
 //
@@ -305,6 +305,17 @@ export const I18N = Object.freeze({
         'zh-Hans': { t: '路径',
                      b: '运动的轨迹：环形绕圈运行，钟摆来回摆动，线性扫过后瞬间跳回，漂移自然游走，乒乓来回扫动但没有跳回。',
                      reviewed: 'bt' },
+    },
+    // v1.5.0. NEW COPY: fr and zh-Hans are machine drafts, review pending.
+    'orbit_mode': {
+        en: { t: 'Orbit Mode',
+              b: 'How the Orbit path moves: Swing goes out and back across the Width; Circle keeps turning the same way all round the listener and ignores Width. The other paths do not use this setting.' },
+        fr: { t: 'Mode d’orbite',
+              b: 'Façon dont la trajectoire Orbite se déplace : Oscillation fait l’aller-retour sur la Largeur ; Cercle tourne toujours dans le même sens tout autour de l’auditeur et ignore la Largeur. Les autres trajectoires n’utilisent pas ce réglage.',
+              reviewed: false },
+        'zh-Hans': { t: '环形模式',
+                     b: '环形路径的运动方式：摇摆在宽度范围内来回往返；圆周始终沿同一方向绕听者旋转，并忽略宽度。其他路径不使用此设置。',
+                     reviewed: 'mt' },
     },
     'speed': {
         en: { t: 'Speed',
@@ -667,6 +678,16 @@ export const LABELS = Object.freeze({
     'label.pathPingPong': { en: { t: 'Ping-Pong' }, fr: { t: 'Va-et-vient', reviewed: true },
                             'zh-Hans': { t: '乒乓', reviewed: 'bt' } },
 
+    // ── Orbit Mode (v1.5.0): caption and options, review pending ────────────
+    'label.orbitMode':    { en: { t: 'Orbit Mode' }, fr: { t: 'Mode d’orbite', reviewed: false },
+                            'zh-Hans': { t: '环形模式', reviewed: 'mt' } },
+    'label.orbitSwing':   { en: { t: 'Swing' },
+                            fr: { t: 'Oscillation', reviewed: false,
+                                  termNote: 'the Orbit path going out and back, not the rhythmic swing the glossary term names' },
+                            'zh-Hans': { t: '摇摆', reviewed: 'mt' } },
+    'label.orbitCircle':  { en: { t: 'Circle' },     fr: { t: 'Cercle', reviewed: false },
+                            'zh-Hans': { t: '圆周', reviewed: 'mt' } },
+
     // Shared by the Path dropdown and the Atten Curve dropdown. Identical in
     // BOTH languages at both sites, which is the only condition under which the
     // reuse rule allows one key to serve two controls.
@@ -835,9 +856,9 @@ export const I18N_EXEMPT = [
 // authors its tips on the .param-container cell rather than on the knob inside
 // it, so no closest(wrapper) walk is needed anywhere.
 //
-// The eighteen parameter cells are addressed by the data-param attribute added
+// The nineteen parameter cells are addressed by the data-param attribute added
 // in v1.2.0. Before it they carried neither an id nor any distinguishing
-// attribute, and `.param-container` would have matched the FIRST of eighteen —
+// attribute, and `.param-container` would have matched the FIRST of nineteen —
 // the failure mode canon §1 names, and the one O-Octagon's .vunit-group tip hit
 // for real in Stage C. The value of data-param is exactly the string the cell's
 // own <label for="..."> already carries, so the two cannot drift apart without
@@ -874,6 +895,7 @@ export const TIP_BINDINGS = [
     ['[data-param="elevation_enable"]',      'elevation_enable'],
     ['[data-param="elevation_range"]',       'elevation_range'],
     ['[data-param="tempo_sync"]',            'tempo_sync'],
+    ['[data-param="orbit_mode"]',            'orbit_mode'],
 
     ['[data-param="speaker_layout"]',        'speaker_layout'],
     ['#downmix-badge',                       'downmix-badge'],

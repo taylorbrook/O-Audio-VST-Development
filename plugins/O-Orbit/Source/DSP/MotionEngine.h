@@ -41,6 +41,7 @@ public:
     MotionState getCurrentState() const { return currentState; }
 
     void setPath (int pathIndex);
+    void setOrbitCircle (bool circle);   // Orbit path only: false = Swing
     void setSpeed (float hz);
     void setWidth (float degrees);
     void setDepth (float percent);
@@ -54,6 +55,8 @@ public:
 
 private:
     float getEffectiveSpeed() const;
+    void advancePhase (float effSpeed, int numSamples);
+    static double wrapNoiseTime (double t);
 
     // Cycles per BEAT (Hz = bpm/60 * mult). A division names the DURATION of one cycle: "1/4"
     // is one cycle per quarter note, "1 Bar" one cycle per four beats (4/4 assumed — no time
@@ -78,10 +81,12 @@ private:
     };
 
     double sampleRate = 48000.0;
-    float phaseAccumulator = 0.0f;
-    float noiseTime = 0.0f;
+    // double: advanced every ~1.3 ms, where float increments would be rounded away
+    double phaseAccumulator = 0.0;
+    double noiseTime = 0.0;
 
     int   pathIndex        = 0;
+    bool  orbitCircle      = false;
     float speed            = 1.0f;
     float width            = 180.0f;
     float depth            = 0.0f;

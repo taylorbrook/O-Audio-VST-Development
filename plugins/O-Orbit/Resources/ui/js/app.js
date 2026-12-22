@@ -236,7 +236,7 @@ let canvasCtxRef = null;
 document.addEventListener('DOMContentLoaded', () => {
     // v1.2.0 — the popover and the language sweep go FIRST, each in its own
     // try/catch. A translation-table typo must not be allowed to take the
-    // eighteen parameter bindings, the canvas and the preset band down with it,
+    // nineteen parameter bindings, the canvas and the preset band down with it,
     // which is the v1.4.0 TDZ failure this repo has already paid for once.
     // Running applyI18n() before the bindings also means bindToggle() writes
     // its first face into an already-swept page rather than being swept a
@@ -264,8 +264,9 @@ function initializeParameters() {
     bindKnob('lr_offset', '\u00B0');
     bindKnob('mix', '%');
 
-    // Choice parameters (5 dropdowns)
+    // Choice parameters (6 dropdowns)
     bindDropdown('path');
+    bindDropdown('orbit_mode');
     bindDropdown('tempo_sync');
     bindDropdown('speaker_layout');
     bindDropdown('attenuation_curve');

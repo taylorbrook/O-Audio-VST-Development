@@ -39,6 +39,7 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
     mixRelay = std::make_unique<juce::WebSliderRelay> ("mix");
 
     pathRelay = std::make_unique<juce::WebComboBoxRelay> ("path");
+    orbitModeRelay = std::make_unique<juce::WebComboBoxRelay> ("orbit_mode");
     tempoSyncRelay = std::make_unique<juce::WebComboBoxRelay> ("tempo_sync");
     speakerLayoutRelay = std::make_unique<juce::WebComboBoxRelay> ("speaker_layout");
     attenuationCurveRelay = std::make_unique<juce::WebComboBoxRelay> ("attenuation_curve");
@@ -63,13 +64,14 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
         .withOptionsFrom (*lrOffsetRelay)
         .withOptionsFrom (*mixRelay)
         .withOptionsFrom (*pathRelay)
+        .withOptionsFrom (*orbitModeRelay)
         .withOptionsFrom (*tempoSyncRelay)
         .withOptionsFrom (*speakerLayoutRelay)
         .withOptionsFrom (*attenuationCurveRelay)
         .withOptionsFrom (*sourceModeRelay)
         .withOptionsFrom (*elevationEnableRelay)
         .withNativeFunction ("getSpeakerLayout", [this] (auto, auto complete) {
-            auto& layout = processorRef.getCurrentLayout();
+            const auto layout = processorRef.getCurrentLayout();
             juce::Array<juce::var> speakers;
             for (const auto& spk : layout.speakers)
             {
@@ -86,10 +88,9 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
         .withNativeFunction ("addSpeaker", [this] (const auto& args, auto complete) {
             if (args.size() >= 4)
             {
-                processorRef.addSpeakerToLayout (
+                complete (juce::var (processorRef.addSpeakerToLayout (
                     (float)(double) args[0], (float)(double) args[1],
-                    (float)(double) args[2], args[3].toString());
-                complete (juce::var (true));
+                    (float)(double) args[2], args[3].toString())));
             }
             else
                 complete (juce::var (false));
@@ -110,7 +111,7 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
                 // keep the speaker's current distance.
                 const int index = (int) args[0];
                 float distance = 1.0f;
-                const auto& layout = processorRef.getCurrentLayout();
+                const auto layout = processorRef.getCurrentLayout();
                 if (index >= 0 && index < (int) layout.speakers.size())
                     distance = layout.speakers[(size_t) index].distance;
                 if (args.size() >= 4)
@@ -171,7 +172,7 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
                         return;
                     }
 
-                    auto& layout = processorRef.getCurrentLayout();
+                    const auto layout = processorRef.getCurrentLayout();
                     juce::DynamicObject::Ptr root = new juce::DynamicObject();
                     root->setProperty ("name", layout.name);
                     root->setProperty ("is3D", layout.is3D);
@@ -231,6 +232,7 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
                             }
                         }
 
+                        layout.limitToMaxSpeakers();   // the page is sent back what is actually in use
                         if (layout.speakers.size() >= 2)
                         {
                             processorRef.setCustomSpeakerLayout (layout);
@@ -547,7 +549,7 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
             auto dir = processorRef.getLayoutsDirectory();
             dir.createDirectory();
 
-            const auto& layout = processorRef.getCurrentLayout();
+            const auto layout = processorRef.getCurrentLayout();
             juce::DynamicObject::Ptr root = new juce::DynamicObject();
             root->setProperty ("name", name);
             root->setProperty ("is3D", layout.is3D);
@@ -605,6 +607,7 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
                     }
                 }
 
+                layout.limitToMaxSpeakers();
                 if (layout.speakers.size() >= 2)
                 {
                     processorRef.setCustomSpeakerLayout (layout);
@@ -682,6 +685,8 @@ OOrbitEditor::OOrbitEditor (OOrbitProcessor& p)
 
     pathAttachment = std::make_unique<juce::WebComboBoxParameterAttachment> (
         *processorRef.parameters.getParameter ("path"), *pathRelay, nullptr);
+    orbitModeAttachment = std::make_unique<juce::WebComboBoxParameterAttachment> (
+        *processorRef.parameters.getParameter ("orbit_mode"), *orbitModeRelay, nullptr);
     tempoSyncAttachment = std::make_unique<juce::WebComboBoxParameterAttachment> (
         *processorRef.parameters.getParameter ("tempo_sync"), *tempoSyncRelay, nullptr);
     speakerLayoutAttachment = std::make_unique<juce::WebComboBoxParameterAttachment> (
