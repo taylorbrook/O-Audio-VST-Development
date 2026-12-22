@@ -1,15 +1,32 @@
 ---
 plugin: O-MicrotonalSampler
 stage: improve
-phase: v1.29.4 PATCH — load-modal technique dropdown honoured without Force: token-less files land on targetTechnique (LoadOptions/LoadOp untokenedToTarget, saved as <Op untokenedTech="1">; old ops replay to slot 0)
-status: v1_29_4_untokened_technique_built_installed_daw_check_pending
-last_updated: 2026-12-05
-version: 1.29.6
+phase: v1.30.0 MINOR — loop seam, Polyphony cap, steal fade, map race, anti-aliasing (O-MicrotonalSampler-1..5 of the 2026-12-22 review)
+status: v1_30_0_engine_fixes_built_installed_listening_pending
+last_updated: 2026-12-22
+version: 1.30.0
 next_brief: (none — open follow-ups: FilenameParser maps trem→slot 8 / flaut→slot 9 outside the 8-slot KS range; layer dropdown has the same no-op-without-Force split (parser reports no missing velocity token); check-ui-labels [8][fr] savePreset x pcHint ×4 pre-existing)
-previous_versions: 1.0.0, 1.0.1, 1.0.2, 1.0.4, 1.1.0, 1.2.0, 1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.3.0, 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.7.0, 1.7.1, 1.8.0, 1.9.0, 1.9.1, 1.10.0, 1.11.0, 1.12.0, 1.12.1, 1.12.2, 1.12.3, 1.12.4, 1.13.0, 1.14.0, 1.15.0, 1.16.0, 1.16.1, 1.16.2, 1.16.3, 1.16.4, 1.16.5, 1.16.6, 1.16.7, 1.16.8, 1.16.9, 1.16.10, 1.16.11, 1.17.0, 1.17.1, 1.17.2, 1.18.0, 1.18.1, 1.18.2, 1.18.3, …, 1.27.0, 1.29.0, 1.29.1, 1.29.2, 1.29.3
+previous_versions: 1.0.0, 1.0.1, 1.0.2, 1.0.4, 1.1.0, 1.2.0, 1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.3.0, 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.7.0, 1.7.1, 1.8.0, 1.9.0, 1.9.1, 1.10.0, 1.11.0, 1.12.0, 1.12.1, 1.12.2, 1.12.3, 1.12.4, 1.13.0, 1.14.0, 1.15.0, 1.16.0, 1.16.1, 1.16.2, 1.16.3, 1.16.4, 1.16.5, 1.16.6, 1.16.7, 1.16.8, 1.16.9, 1.16.10, 1.16.11, 1.17.0, 1.17.1, 1.17.2, 1.18.0, 1.18.1, 1.18.2, 1.18.3, …, 1.27.0, 1.29.0, 1.29.1, 1.29.2, 1.29.3, 1.29.4, 1.29.5, 1.29.6
 ---
 
 # Resume Point
+
+## v1.30.0 (2026-12-22) — playback engine: loop seam, cap, steal fade, map race, aliasing
+
+Review findings O-MicrotonalSampler-1..5. VoiceDsp.h: seam reads pos - loopLen
+(was + 8), linear fade, value ramp when there is no audio before the loop start.
+CappedSynthesiser: findVoiceToSteal skips idle voices; the cap steals until it holds.
+Voice: captureStealTail() in stopNote (hard stop), idle voices mix it out, a pending
+tail is kept; atomic_load of the map unconditionally. SincReader.h (new): rate-following
+sinc read above rate 1.2 (table per 1/8 octave to +36 st), low-pass load conversion
+above the host rate with the old 2-sample delay kept for saved loop points.
+Backup: backups/O-MicrotonalSampler/v1.29.6/.
+
+- Gate: tests/engine-gate 80/80 (OUARICON_BUILD_TESTS=ON); 1.29.6 fails 55; ThreadSanitizer --race 33 races -> 0
+- state-roundtrip 99/99, unit checks, auval and pluginval 10 (VST3 + AU) pass
+- Pending: listening — sustained loops, Polyphony 1 lines, dense chords at 16, a sparse map played +1 octave
+- Not covered: cubic read below rate 1.2 and for downward transposition is unchanged; embedded audio keeps
+  what the old converter baked in
 
 ## v1.29.4 (2026-12-05) — load-modal technique dropdown works without Force
 

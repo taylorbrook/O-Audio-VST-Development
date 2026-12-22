@@ -31,11 +31,13 @@
 #include "SampleLoader.h"
 #include "FilenameParser.h"
 #include "LoaderSupport.h"
+#include "SincReader.h"
 
 #include <algorithm>
 #include <cmath>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -244,28 +246,45 @@ namespace
 
         if (needsResample)
         {
-            // A fresh interpolator per channel (matches the pre-v1.17.1 loop).
-            juce::LagrangeInterpolator interpL;
-            interpL.reset();
-            interpL.process (srcRatio,
-                             sourceBuf.getReadPointer (0),
-                             outVariant.audio->getWritePointer (0),
-                             outNumSamples);
+            // v1.30.0: a file above the host rate goes through a low-pass
+            // converter. The interpolator has no filter, so everything above
+            // the host Nyquist used to fold back into the sample.
+            const auto kernel = srcRatio > 1.0
+                ? std::make_unique<OMtsVoiceDsp::SincTable> (OMtsVoiceDsp::SincTable::forDecimation (srcRatio))
+                : nullptr;
 
-            if (srcChannels >= 2)
+            auto convert = [&] (int srcCh, int dstCh)
             {
-                juce::LagrangeInterpolator interpR;
-                interpR.reset();
-                interpR.process (srcRatio,
-                                 sourceBuf.getReadPointer (srcCh1),
-                                 outVariant.audio->getWritePointer (1),
-                                 outNumSamples);
+                const float* src = sourceBuf.getReadPointer (srcCh);
+                float*       dst = outVariant.audio->getWritePointer (dstCh);
+
+                if (kernel == nullptr)
+                {
+                    juce::LagrangeInterpolator interp;
+                    interp.process (srcRatio, src, dst, outNumSamples);
+                    return true;
+                }
+
+                // Two source samples late, like the interpolator this replaces:
+                // saved loop points keep pointing at the same audio.
+                constexpr double kLagrangeLatency = 2.0;
+                for (int i = 0; i < outNumSamples; ++i)
+                {
+                    if ((i & 0xffff) == 0 && shouldExit && shouldExit())
+                        return false;
+                    dst[i] = kernel->read (src, srcSamples, (double) i * srcRatio - kLagrangeLatency, false);
+                }
+                return true;
+            };
+
+            if (! convert (0, 0) || (srcChannels >= 2 && ! convert (srcCh1, 1)))
+            {
+                outSkipReason = "cancelled: " + displayName;
+                return false;
             }
-            else
-            {
-                // Mono: duplicate the resampled channel.
+
+            if (srcChannels < 2)   // mono: duplicate the resampled channel
                 outVariant.audio->copyFrom (1, 0, *outVariant.audio, 0, 0, outNumSamples);
-            }
 
             DBG ("SampleLoader: resampled " << displayName
                  << " from " << srcSR << " Hz to " << targetSR

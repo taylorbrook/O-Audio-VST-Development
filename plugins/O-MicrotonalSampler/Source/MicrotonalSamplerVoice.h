@@ -28,6 +28,8 @@
     Phase 2.1 surface: cubic-Hermite varispeed read + ADSR + NE consumption.
     Phase 2.3: dual-cell equal-power velocity-layer crossfade.
     Phase 2.4: voice-steal tail-ramp scratch buffers (5 ms linear-down).
+               v1.30.0: captured in stopNote (hard stop), mixed out by the
+               voice whether it is idle or already on its next note.
     Phase 2.5: 8-sample equal-power loop boundary crossfade + position wrap.
     v1.8.0: per-cell variant selection (round-robin) at startNote — pure
             atomic-counter + integer math; no allocation in audio path.
@@ -45,6 +47,7 @@
 #include "TuningEngine.h"          // global namespace (D-4)
 #include "NoteExpression.h"        // resolved via ouaricon_add_module include path
 #include "SampleMap.h"
+#include "SincReader.h"
 #include "MicrotonalSamplerSound.h"
 
 // v1.23.2 (W10): forward-declared so the pointer member below needs no
@@ -195,6 +198,10 @@ private:
     double                      posHigh            = 0.0;
     double                      playRateLow        = 1.0;
     double                      playRateHigh       = 1.0;
+    // v1.30.0: band-limited reader for a note transposed up; null = cubic.
+    const OMtsVoiceDsp::TransposeKernels* transposeKernels = nullptr;   // set in prepareToPlay
+    const OMtsVoiceDsp::SincTable* kernelLow       = nullptr;
+    const OMtsVoiceDsp::SincTable* kernelHigh      = nullptr;
 
     // v1.21.0: CC Crossfade dynamics. When `ccDynamicsActive`, ALL populated
     // velocity layers for (midi, technique) advance in lockstep each sample
@@ -210,6 +217,7 @@ private:
         double               pos      = 0.0;
         double               playRate = 1.0;
         float                trimLin  = 1.0f;      // v1.23.0: technique×layer trim (linear)
+        const OMtsVoiceDsp::SincTable* kernel = nullptr;   // v1.30.0: see kernelLow
     };
     std::array<DynLayer, (size_t) kMaxDynLayers> dynLayers {};
     int                        dynLayerCount    = 0;
@@ -249,6 +257,10 @@ private:
     // advanced inline in selectVariantIndex (RT-safe — pure integer ops).
     uint32_t rngState = 0x12345678u;
 
+    // v1.30.0: render the sounding note's 5 ms fade-out into the steal
+    // buffers, on top of whatever is left of an earlier one. No-op when
+    // nothing sounds. Must run before the note's state is cleared.
+    void captureStealTail() noexcept;
     void renderTailRamp (int rampSamples) noexcept;
 
     // v1.21.0: CC Crossfade render + its voice-steal tail. renderCcCrossfade

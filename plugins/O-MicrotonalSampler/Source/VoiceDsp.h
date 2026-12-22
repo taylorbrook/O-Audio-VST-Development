@@ -54,6 +54,7 @@
 #include <utility>
 
 #include "SampleMap.h"
+#include "SincReader.h"
 
 namespace OMtsVoiceDsp
 {
@@ -63,9 +64,9 @@ namespace OMtsVoiceDsp
     }
 
     // Equal-POWER pan/crossfade law: cos²+sin² = 1, so the summed *power* of
-    // the two legs is constant across the fade. Used for the loop-boundary
-    // crossfade (readVariantWithLoop below), the velocity-layer crossfade, and
-    // the CC-dynamics timbre morph.
+    // the two legs is constant across the fade. Used for the velocity-layer
+    // crossfade and the CC-dynamics timbre morph. (Not for the loop seam since
+    // v1.30.0: see readVariantWithLoop.)
     //
     // v1.23.2 (REVIEW IN-01): the deliberate choice is constant-power, NOT
     // constant-gain. For UNCORRELATED content (the general case here — adjacent
@@ -106,42 +107,47 @@ namespace OMtsVoiceDsp
                   + (offset * ((halfY3 + 1.5f * y1) - (halfY0 + 1.5f * y2))))));
     }
 
+    // Loop seam length in source samples.
+    inline constexpr int kLoopFade = 8;
+
+    // Sample value at `pos`, with the loop seam smoothed. `kernel` is the
+    // band-limited reader for notes transposed up (TransposeKernels::forRate);
+    // nullptr reads with cubicInterp.
+    //
+    // v1.30.0: the incoming leg of the seam reads one loop length back, so it
+    // arrives exactly where wrapLoopPosition continues. It used to read 8
+    // samples further on, which made every pass jump back 8 samples. The fade
+    // is linear: the two sides of a loop are chosen to match, and equal-power
+    // weights would raise matching material by up to 3 dB at mid-seam.
     inline float readVariantWithLoop (const float* buf, int N, double pos,
-                                      int lpStart, int lpEnd) noexcept
+                                      int lpStart, int lpEnd,
+                                      const SincTable* kernel = nullptr) noexcept
     {
-        if (lpEnd <= 0)
+        auto read = [buf, N, kernel] (double at) noexcept
         {
-            const double clamped = juce::jmin (pos, (double) (N - 1));
-            return cubicInterp (buf, N, clamped);
-        }
+            return kernel != nullptr ? kernel->read (buf, N, at, true)
+                                     : cubicInterp (buf, N, at);
+        };
 
         const int lpLen = lpEnd - lpStart;
-        if (lpLen <= 0)
-        {
-            const double clamped = juce::jmin (pos, (double) (N - 1));
-            return cubicInterp (buf, N, clamped);
-        }
+        if (lpEnd <= 0 || lpLen <= 0)
+            return read (juce::jmin (pos, (double) (N - 1)));
 
-        const double fadeStart = (double) (lpEnd - 8);
+        const int    fade      = juce::jmin (kLoopFade, lpLen);
+        const double fadeStart = (double) (lpEnd - fade);
         if (pos < fadeStart)
-            return cubicInterp (buf, N, pos);
+            return read (pos);
 
-        // v1.23.2 (W9 / REVIEW WR-01): drive the 8-sample loop crossfade with a
-        // CONTINUOUS phase that reaches 1.0 at the wrap point (pos == lpEnd),
-        // instead of the old 8-entry LUT whose largest weight was
-        // equalPowerWeights(7/8) → outgoing ≈ 0.195, incoming ≈ 0.981. That
-        // residual ~0.195×tail term vanished instantly at the wrap (a per-cycle
-        // click on sustained looped samples) and quantized the fade to 8 steps.
-        // With x → 1 the outgoing leg → 0, so hand-off to the post-wrap signal
-        // is continuous. The cos/sin only fire for the final 8 samples of each
-        // loop cycle, so the RT cost over the sustained region is negligible.
-        const float x = juce::jlimit (0.0f, 1.0f, (float) ((pos - fadeStart) / 8.0));
-        const auto  w = equalPowerWeights (x);
+        const float x         = juce::jlimit (0.0f, 1.0f, (float) ((pos - fadeStart) / (double) fade));
+        const float outSample = read (pos);
 
-        const float outSample = cubicInterp (buf, N, pos);
-        const float inSample  = cubicInterp (buf, N, pos - (double) lpLen + 8.0);
+        if (lpStart >= fade)
+            return outSample + x * (read (pos - (double) lpLen) - outSample);
 
-        return outSample * w.first + inSample * w.second;
+        // No audio before the loop start to fade in from (the default loop
+        // starts at 0). Slide the outgoing audio onto the loop-start value
+        // instead; a loop whose ends already meet passes through unchanged.
+        return outSample + x * (read ((double) lpStart) - read ((double) lpEnd));
     }
 
     inline void wrapLoopPosition (double& pos, int lpStart, int lpEnd) noexcept

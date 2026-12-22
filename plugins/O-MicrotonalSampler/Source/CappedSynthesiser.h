@@ -32,7 +32,8 @@
     pre-steal in noteOn() below, and the base noteOn's findFreeVoice when all
     16 voices sound. The override is the O-simpleWavetable WtSynthesiser /
     O-Lyrica LyricaSynthesiser port: the same JUCE policy (oldest-first sort,
-    low/top protection, same preference order) over a fixed stack array.
+    low/top protection, same preference order) over a fixed stack array,
+    restricted to sounding voices (v1.30.0).
 
   ==============================================================================
 */
@@ -86,12 +87,15 @@ protected:
             if (getVoice (i)->isVoiceActive())
                 ++active;
 
+        // v1.30.0: as many as it takes, so lowering the cap under a held chord
+        // is made good on the next note-on. Usually one.
         if (active >= cap && getNumSounds() > 0)
         {
             if (auto sound = getSound (0))
             {
-                if (auto* steal = findVoiceToSteal (sound.get(), midiChannel, midiNoteNumber))
-                    stopVoice (steal, /*velocity=*/0.0f, /*allowTailOff=*/false);
+                for (; active >= cap; --active)
+                    if (auto* steal = findVoiceToSteal (sound.get(), midiChannel, midiNoteNumber))
+                        stopVoice (steal, /*velocity=*/0.0f, /*allowTailOff=*/false);
             }
         }
 
@@ -136,7 +140,10 @@ protected:
             if (numUsable >= kMaxStealVoices)
                 break;
 
-            if (voice == nullptr || ! voice->canPlaySound (soundToPlay))
+            // v1.30.0: idle voices are no candidates. JUCE only asks when the
+            // whole pool sounds; the cap asks earlier, and stopping an idle
+            // voice freed nothing, so held notes ignored the cap below 15.
+            if (voice == nullptr || ! voice->isVoiceActive() || ! voice->canPlaySound (soundToPlay))
                 continue;
 
             usable[(size_t) numUsable++] = voice;

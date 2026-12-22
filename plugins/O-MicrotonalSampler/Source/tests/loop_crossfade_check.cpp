@@ -168,6 +168,34 @@ int main()
     }
 
     // ----------------------------------------------------------------
+    // 2b. v1.30.0 — the seam of a perfect loop is transparent. The plateau
+    //     test above cannot see WHERE the incoming leg reads: its head is
+    //     flat across the 8 samples the old offset skipped.
+    // ----------------------------------------------------------------
+    {
+        const int N = 1000, len = 400;               // period 50 -> 8 periods
+        std::vector<float> buf ((size_t) N);
+        for (int i = 0; i < N; ++i)
+            buf[(size_t) i] = (float) std::sin (juce::MathConstants<double>::twoPi * i / 50.0);
+
+        for (int lpStart : { 300, 8, 3, 0 })
+            for (double rate : { 1.0, 0.37, 1.13 })
+            {
+                double pos = lpStart, worst = 0.0;
+                for (int i = 0; i < 4000; ++i)
+                {
+                    const float y = readVariantWithLoop (buf.data(), N, pos, lpStart, lpStart + len);
+                    const double want = std::sin (juce::MathConstants<double>::twoPi * (lpStart + i * rate) / 50.0);
+                    worst = std::max (worst, std::abs ((double) y - want));
+                    pos += rate;
+                    wrapLoopPosition (pos, lpStart, lpStart + len);
+                }
+                check (worst < 0.01, "seam: perfect loop from " + std::to_string (lpStart) + " at rate "
+                                         + std::to_string (rate) + ", worst error " + std::to_string (worst));
+            }
+    }
+
+    // ----------------------------------------------------------------
     // 3. W11 — wrapLoopPosition is finite-safe. A non-finite pos must not
     //    spin the `while (pos >= lpEnd)` loop forever; snap to loop start.
     // ----------------------------------------------------------------

@@ -16,7 +16,7 @@ juce_add_plugin(O-MicrotonalSampler
     # (=1.0.0 from the root CMakeLists), so the About tab and bundle plist
     # would always show v1.0.0. Keep this token as `VERSION` to wire bumps
     # through to JucePlugin_VersionString → getPluginVersion → About tab.
-    VERSION "1.29.6"
+    VERSION "1.30.0"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -36,6 +36,8 @@ target_sources(O-MicrotonalSampler
         Source/MicrotonalSamplerVoice.h
         Source/MicrotonalSamplerVoice.cpp
         Source/SampleMap.h
+        Source/SincReader.h
+        Source/VoiceDsp.h
         Source/SampleLoader.h
         Source/SampleLoader.cpp
         Source/FilenameParser.h
@@ -164,10 +166,9 @@ if(OMTS_PHASE_2_1_TEST_FIXTURE)
         O_MICROTONAL_SAMPLER_PHASE_2_1_TEST_FIXTURE=1)
 endif()
 
-# Phase 2.1 aliasing measurement driver (RQ-1).
-# Standalone executable, EXCLUDE_FROM_ALL — manual run by developer to verify
-# +50c retune null-test residual is below -60 dBFS above 8 kHz. Threshold
-# breach → conditionally insert juce::dsp::IIR::Filter pre-filter.
+# v1.30.0 — band-limited read check (replaces the Phase 2.1 placeholder).
+#     ninja O-MicrotonalSampler_AliasingCheck
+# Exit code = number of failed checks.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Source/tests/aliasing_check.cpp")
     add_executable(O-MicrotonalSampler_AliasingCheck EXCLUDE_FROM_ALL
         Source/tests/aliasing_check.cpp)
@@ -521,4 +522,13 @@ if(OUARICON_BUILD_TESTS)
     target_compile_definitions(O-MicrotonalSampler-state-roundtrip PRIVATE
         O_MTS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/4-layer"
         JUCE_MODAL_LOOPS_PERMITTED=1)   # runDispatchLoopUntil — main() pumps the loop
+
+    # v1.30.0 — playback-engine gate: loop seam, Polyphony, voice-steal tail,
+    # anti-aliasing (transposition + load), map publish race, unchanged-render
+    # hashes. Exit code = failures.
+    #     ninja O-MicrotonalSampler-engine-gate
+    ouaricon_add_processor_console(O-MicrotonalSampler ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine-gate/main.cpp engine-gate)
+    target_compile_definitions(O-MicrotonalSampler-engine-gate PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1)
 endif()

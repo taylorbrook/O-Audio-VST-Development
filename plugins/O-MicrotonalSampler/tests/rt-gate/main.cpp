@@ -20,6 +20,9 @@
              MUST allocate.
     [pick]   On every steal, from the same voice state, the port returns the
              same voice as the stock JUCE policy (stock call hook-disarmed).
+             v1.30.0: the stock policy is asked with idle voices hidden. JUCE
+             never consults it while a voice is idle; the cap does.
+    [cap]    v1.30.0: never more sounding voices than the cap.
     [audio]  Port and stock outputs are bit-identical (stub is deterministic).
 
     Stimuli run at cap 16 (full-pool steal through findFreeVoice) and cap 6
@@ -113,7 +116,11 @@ namespace
         float  level = 0.0f, release = 0.0f;
         bool   releasing = false;
 
-        bool canPlaySound (juce::SynthesiserSound* s) override { return dynamic_cast<StubSound*> (s) != nullptr; }
+        static inline bool hideIdle = false;   // set while the stock policy is asked
+        bool canPlaySound (juce::SynthesiserSound* s) override
+        {
+            return dynamic_cast<StubSound*> (s) != nullptr && (! hideIdle || isVoiceActive());
+        }
 
         void startNote (int note, float vel, juce::SynthesiserSound*, int) override
         {
@@ -177,6 +184,7 @@ namespace
     {
         juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* s, int ch, int note) const override
         {
+            const juce::ScopedValueSetter<bool> hide (StubVoice::hideIdle, true);
             return juce::Synthesiser::findVoiceToSteal (s, ch, note);
         }
     };
@@ -190,7 +198,9 @@ namespace
         {
             const bool wasArmed = mlog::armed;
             mlog::armed = false;
+            StubVoice::hideIdle = true;
             auto* stock = juce::Synthesiser::findVoiceToSteal (s, ch, note);   // allocates; not counted
+            StubVoice::hideIdle = false;
             mlog::armed = wasArmed;
 
             auto* ported = CappedSynthesiser::findVoiceToSteal (s, ch, note);
@@ -200,7 +210,7 @@ namespace
         }
     };
 
-    struct Result { int allocs = 0, steals = 0, mismatches = 0; float peak = 0.0f; std::vector<float> audio; };
+    struct Result { int allocs = 0, steals = 0, mismatches = 0, maxActive = 0; float peak = 0.0f; std::vector<float> audio; };
 
     template <typename Synth>
     Result run (int which, int cap)
@@ -233,6 +243,11 @@ namespace
             if (arm) mlog::armed = true;
             synth.renderNextBlock (buf, midi, 0, kBlock);
             if (arm) mlog::armed = false;
+
+            int active = 0;
+            for (int i = 0; i < synth.getNumVoices(); ++i)
+                if (synth.getVoice (i)->isVoiceActive()) ++active;
+            r.maxActive = std::max (r.maxActive, active);
 
             r.peak = std::max (r.peak, buf.getMagnitude (0, kBlock));
             r.audio.insert (r.audio.end(), buf.getReadPointer (0), buf.getReadPointer (0) + kBlock);
@@ -273,6 +288,7 @@ int main()
             check (ported.allocs == 0, "[steal] CappedSynthesiser: %d allocation(s) (must be 0)", ported.allocs);
             check (stock.allocs > 0,   "[steal] control: stock steal %d allocation(s) (must be > 0)", stock.allocs);
             check (probe.allocs == 0,  "[steal] probe run (stock call disarmed): %d allocation(s) (must be 0)", probe.allocs);
+            check (ported.maxActive == cap, "[cap] at most %d voices sounding (cap %d)", ported.maxActive, cap);
             check (ported.peak > 1.0e-3f, "[signal] ported output peak %.4f (stimulus is audible)", ported.peak);
             check (probe.steals > 0 && probe.mismatches == 0,
                    "[pick] ported == stock voice on %d/%d steals", probe.steals - probe.mismatches, probe.steals);

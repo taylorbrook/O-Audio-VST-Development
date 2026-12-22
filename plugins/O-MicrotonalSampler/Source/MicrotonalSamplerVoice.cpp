@@ -37,6 +37,7 @@
 #include "VoiceDsp.h"        // v1.23.2: extracted leaf DSP helpers (W9/W11 fixes live here)
 #include "RetiredMapReaper.h" // v1.23.2: W10 message-thread SampleMap reaper
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -109,6 +110,9 @@ void MicrotonalSamplerVoice::prepareToPlay (double sampleRate, int /*samplesPerB
         jassert (sustainParam != nullptr);
         jassert (releaseParam != nullptr);
     }
+
+    // v1.30.0: the first call builds the shared tables, so not on the audio thread.
+    transposeKernels = &TransposeKernels::shared();
 
     // v1.21.0: cache the CC-crossfade param atoms (same null-safe pattern as
     // the ADSR pointers above) and prepare the per-voice dynamic smoother.
@@ -204,34 +208,33 @@ int MicrotonalSamplerVoice::selectVariantIndex (const SampleCell& cell,
 }
 
 //==============================================================================
-void MicrotonalSamplerVoice::renderTailRamp (int rampSamples) noexcept
+void MicrotonalSamplerVoice::captureStealTail() noexcept
 {
-    // Restructured to a positive "render iff prereqs met" form so the render
-    // path below is unambiguously reachable. (REVIEW DSP CRITICAL #1.)
-    //
-    // rampSamples >= 2 also guards the ramp coefficient `(float) i / rampSamples`
-    // against precision underflow / NaN-Inf when rampSamples is 0 or 1 — the
-    // 1-sample case has no audible fade anyway, so we treat it as the no-tail
-    // case and zero the buffer. (REVIEW DSP HIGH: ramp coefficient division.)
-    const bool prereqsMet = (rampSamples >= 2)
-                         && (variantLow != nullptr)
-                         && ! stealTailBufferL.empty()
-                         && ! stealTailBufferR.empty();
-
-    if (! prereqsMet)
-    {
-        const int n = juce::jmax (0,
-                                  juce::jmin (rampSamples,
-                                              (int) stealTailBufferL.size(),
-                                              (int) stealTailBufferR.size()));
-        for (int i = 0; i < n; ++i)
-        {
-            stealTailBufferL[(size_t) i] = 0.0f;
-            stealTailBufferR[(size_t) i] = 0.0f;
-        }
+    const bool cc = ccDynamicsActive && dynLayerCount > 0;
+    if (! adsr.isActive() || ! (cc || variantLow != nullptr))
         return;
+
+    const int size = juce::jmin (kMaxStealRamp, (int) stealTailBufferL.size(),
+                                 (int) stealTailBufferR.size());
+    if (size < 2)
+        return;
+
+    // Move what is left of an earlier fade to the front; the new one adds to it.
+    const int pending = juce::jlimit (0, size, stealTailSamplesRemaining);
+    for (auto* b : { &stealTailBufferL, &stealTailBufferR })
+    {
+        std::copy (b->begin() + (size - pending), b->begin() + size, b->begin());
+        std::fill (b->begin() + pending, b->begin() + size, 0.0f);
     }
 
+    if (cc) renderTailRampCc (size);
+    else    renderTailRamp (size);
+
+    stealTailSamplesRemaining = size;
+}
+
+void MicrotonalSamplerVoice::renderTailRamp (int rampSamples) noexcept
+{
     const float lastEnv = adsr.getNextSample();
 
     const juce::AudioBuffer<float>* lowBuf = variantLow->audio.get();
@@ -241,14 +244,7 @@ void MicrotonalSamplerVoice::renderTailRamp (int rampSamples) noexcept
     const float* readLowR       = (bufLowChannels > 1) ? lowBuf->getReadPointer (1) : readLowL;
 
     if (readLowL == nullptr || bufLowN <= 0)
-    {
-        for (int i = 0; i < rampSamples; ++i)
-        {
-            stealTailBufferL[(size_t) i] = 0.0f;
-            stealTailBufferR[(size_t) i] = 0.0f;
-        }
         return;
-    }
 
     const int variantLowLoopStart = variantLow->loopStart;
     const int variantLowLoopEnd   = variantLow->loopEnd;
@@ -272,10 +268,10 @@ void MicrotonalSamplerVoice::renderTailRamp (int rampSamples) noexcept
         const float ramp = lastEnv * (1.0f - (float) i / (float) rampSamples);
 
         const float lLow = readVariantWithLoop (readLowL, bufLowN, posLow,
-                                                variantLowLoopStart, variantLowLoopEnd);
+                                                variantLowLoopStart, variantLowLoopEnd, kernelLow);
         const float rLow = (bufLowChannels > 1)
                                ? readVariantWithLoop (readLowR, bufLowN, posLow,
-                                                      variantLowLoopStart, variantLowLoopEnd)
+                                                      variantLowLoopStart, variantLowLoopEnd, kernelLow)
                                : lLow;
 
         float lHigh = 0.0f;
@@ -283,18 +279,18 @@ void MicrotonalSamplerVoice::renderTailRamp (int rampSamples) noexcept
         if (highValid)
         {
             lHigh = readVariantWithLoop (readHighL, bufHighN, posHigh,
-                                         variantHighLoopStart, variantHighLoopEnd);
+                                         variantHighLoopStart, variantHighLoopEnd, kernelHigh);
             rHigh = (bufHighChannels > 1)
                         ? readVariantWithLoop (readHighR, bufHighN, posHigh,
-                                               variantHighLoopStart, variantHighLoopEnd)
+                                               variantHighLoopStart, variantHighLoopEnd, kernelHigh)
                         : lHigh;
         }
 
         const float yL = (lLow * layerWeightLow + lHigh * layerWeightHigh) * ramp;
         const float yR = (rLow * layerWeightLow + rHigh * layerWeightHigh) * ramp;
 
-        stealTailBufferL[(size_t) i] = yL;
-        stealTailBufferR[(size_t) i] = yR;
+        stealTailBufferL[(size_t) i] += yL;
+        stealTailBufferR[(size_t) i] += yR;
 
         posLow += playRateLow;
         wrapLoopPosition (posLow, variantLowLoopStart, variantLowLoopEnd);
@@ -312,48 +308,24 @@ void MicrotonalSamplerVoice::startNote (int   midiNoteNumber,
                                         juce::SynthesiserSound* /*sound*/,
                                         int /*currentPitchWheelPosition*/)
 {
-    // ---------- 0. Voice-steal detection ----------
-    // Hold the prior map alive for the duration of this whole startNote call.
-    // renderTailRamp below reads `variantLow` which points into the OLD map's
-    // variants vector; without this local hold, swapping `currentMap` to the
-    // newly-loaded map (step 1) would drop the prior shared_ptr's last refcount
-    // and free the audio buffers `variantLow` indexes into. (REVIEW CR-04.)
+    // ---------- 0. Voice steal ----------
+    // v1.30.0: the fade of a stolen note is captured by stopNote, which JUCE
+    // always calls before startNote, so nothing sounds here and this is a
+    // no-op. It covers a caller that starts over a sounding note directly. A
+    // fade that is still pending keeps running under the new note.
+    captureStealTail();
+
+    // Keep the prior map until it can be handed to the reaper (step 1b).
     std::shared_ptr<SampleMap> prevMap = currentMap;
 
-    // v1.21.0: the prior note may have been a CC-crossfade note (rendered from
-    // `dynLayers`, with `variantLow` unused) or a legacy velocity note. Pick
-    // the matching tail-ramp renderer so voice-stealing stays click-free in
-    // both modes. ccDynamicsActive / dynLayers still hold the OLD note's state
-    // here (the new note's stack is resolved later, in step 7b).
-    const bool priorHadContent = (ccDynamicsActive && dynLayerCount > 0)
-                              || (variantLow != nullptr);
-
-    if (adsr.isActive() && priorHadContent)
-    {
-        const int rampSamples = juce::jmin (kMaxStealRamp,
-                                            (int) stealTailBufferL.size());
-        if (rampSamples > 0)
-        {
-            if (ccDynamicsActive && dynLayerCount > 0)
-                renderTailRampCc (rampSamples);
-            else
-                renderTailRamp (rampSamples);
-            stealTailSamplesRemaining = rampSamples;
-        }
-    }
-    else
-    {
-        stealTailSamplesRemaining = 0;
-    }
-
     // ---------- 1. Snapshot SampleMap ----------
+    // v1.30.0: always the atomic load. It used to sit behind
+    // __cpp_lib_atomic_shared_ptr, which describes std::atomic<shared_ptr>, not
+    // this function; libc++ does not define it, so a plain copy raced with the
+    // message thread's std::atomic_store.
     if (sampleMapSource != nullptr)
     {
-       #if defined(__cpp_lib_atomic_shared_ptr) && __cpp_lib_atomic_shared_ptr >= 201711L
         currentMap = std::atomic_load (sampleMapSource);
-       #else
-        currentMap = *sampleMapSource;
-       #endif
     }
     else
     {
@@ -361,7 +333,7 @@ void MicrotonalSamplerVoice::startNote (int   midiNoteNumber,
     }
 
     // ---------- 1b. v1.23.2 (W10 / REVIEW WR-02): retire the prior map ----------
-    // renderTailRamp above has already fully rendered the steal tail into the
+    // captureStealTail has already fully rendered any steal tail into the
     // scratch buffers, so nothing reads `prevMap`-backed memory past this point:
     // `variantLow`/`dynLayers` are dead here and get repointed into `currentMap`
     // (or nulled on the failure returns below) before their next dereference.
@@ -541,6 +513,14 @@ void MicrotonalSamplerVoice::startNote (int   midiNoteNumber,
         playRateHigh = computePlayRateForVariant (*variantHigh, cellHigh->midiNote,
                                                   currentFrequency, hostSR);
 
+    // v1.30.0: the rate is fixed for the note, so its reader is too.
+    auto kernelFor = [this] (double rate) noexcept
+    {
+        return transposeKernels != nullptr ? transposeKernels->forRate (rate) : nullptr;
+    };
+    kernelLow  = kernelFor (playRateLow);
+    kernelHigh = kernelFor (playRateHigh);
+
     // ---------- 7b. v1.21.0: CC Crossfade dynamics resolution ----------
     // When Dynamics Mode = CC Crossfade, ignore velocity for the dynamic axis
     // and instead resolve EVERY populated velocity layer for this note's
@@ -603,6 +583,7 @@ void MicrotonalSamplerVoice::startNote (int   midiNoteNumber,
             dl.pos      = 0.0;
             dl.playRate = computePlayRateForVariant (*var, c->midiNote,
                                                      currentFrequency, hostSR);
+            dl.kernel   = kernelFor (dl.playRate);
             // v1.23.0: per-(technique,layer) trim for this gathered layer. All
             // gathered cells share `resolvedTech`; each contributes its own
             // velocityLayer's trim. Folded once here (note-on), applied per
@@ -660,6 +641,11 @@ void MicrotonalSamplerVoice::stopNote (float /*velocity*/, bool allowTailOff)
     }
     else
     {
+        // v1.30.0: a hard stop is a steal (or a sample-rate change). JUCE calls
+        // it before startNote, so this is the only place the old note can still
+        // be read. renderNextBlock mixes the fade out even if the voice idles.
+        captureStealTail();
+
         adsr.reset();
         cellLow          = nullptr;
         cellHigh         = nullptr;
@@ -683,7 +669,7 @@ void MicrotonalSamplerVoice::renderNextBlock (juce::AudioBuffer<float>& out,
 {
     juce::ScopedNoDenormals noDenormals;
 
-    // ---------- mix steal tail ----------
+    // ---------- mix steal tail (also for a voice that is now idle) ----------
     if (stealTailSamplesRemaining > 0
         && ! stealTailBufferL.empty()
         && ! stealTailBufferR.empty())
@@ -774,10 +760,10 @@ void MicrotonalSamplerVoice::renderNextBlock (juce::AudioBuffer<float>& out,
         const float env = adsr.getNextSample();
 
         const float lLow = readVariantWithLoop (readLowL, bufLowN, posLow,
-                                                variantLowLoopStart, variantLowLoopEnd);
+                                                variantLowLoopStart, variantLowLoopEnd, kernelLow);
         const float rLow = (bufLowChannels > 1)
                                ? readVariantWithLoop (readLowR, bufLowN, posLow,
-                                                      variantLowLoopStart, variantLowLoopEnd)
+                                                      variantLowLoopStart, variantLowLoopEnd, kernelLow)
                                : lLow;
 
         float lHigh = 0.0f;
@@ -785,10 +771,10 @@ void MicrotonalSamplerVoice::renderNextBlock (juce::AudioBuffer<float>& out,
         if (highValid)
         {
             lHigh = readVariantWithLoop (readHighL, bufHighN, posHigh,
-                                         variantHighLoopStart, variantHighLoopEnd);
+                                         variantHighLoopStart, variantHighLoopEnd, kernelHigh);
             rHigh = (bufHighChannels > 1)
                         ? readVariantWithLoop (readHighR, bufHighN, posHigh,
-                                               variantHighLoopStart, variantHighLoopEnd)
+                                               variantHighLoopStart, variantHighLoopEnd, kernelHigh)
                         : lHigh;
         }
 
@@ -890,7 +876,7 @@ void MicrotonalSamplerVoice::renderCcCrossfade (juce::AudioBuffer<float>& out,
         const float* p = right ? readR[k] : readL[k];
         if (p == nullptr) return 0.0f;
         return readVariantWithLoop (p, bufN[k], dynLayers[(size_t) k].pos,
-                                    lpS[k], lpE[k]);
+                                    lpS[k], lpE[k], dynLayers[(size_t) k].kernel);
     };
 
     for (int i = 0; i < numSamples; ++i)
@@ -966,25 +952,6 @@ void MicrotonalSamplerVoice::renderCcCrossfade (juce::AudioBuffer<float>& out,
 // single-`lastEnv` snapshot model.
 void MicrotonalSamplerVoice::renderTailRampCc (int rampSamples) noexcept
 {
-    const bool prereqsMet = (rampSamples >= 2)
-                         && (dynLayerCount > 0)
-                         && ! stealTailBufferL.empty()
-                         && ! stealTailBufferR.empty();
-
-    if (! prereqsMet)
-    {
-        const int n = juce::jmax (0,
-                                  juce::jmin (rampSamples,
-                                              (int) stealTailBufferL.size(),
-                                              (int) stealTailBufferR.size()));
-        for (int i = 0; i < n; ++i)
-        {
-            stealTailBufferL[(size_t) i] = 0.0f;
-            stealTailBufferR[(size_t) i] = 0.0f;
-        }
-        return;
-    }
-
     const float lastEnv = adsr.getNextSample();
     const float d       = juce::jlimit (0.0f, 1.0f, dynamicsSmoother.getCurrentValue());
     const int   lastIdx = dynLayerCount - 1;
@@ -1034,7 +1001,7 @@ void MicrotonalSamplerVoice::renderTailRampCc (int rampSamples) noexcept
         const float* p = right ? readR[k] : readL[k];
         if (p == nullptr) return 0.0f;
         return readVariantWithLoop (p, bufN[k], dynLayers[(size_t) k].pos,
-                                    lpS[k], lpE[k]);
+                                    lpS[k], lpE[k], dynLayers[(size_t) k].kernel);
     };
 
     for (int i = 0; i < rampSamples; ++i)
@@ -1053,8 +1020,8 @@ void MicrotonalSamplerVoice::renderTailRampCc (int rampSamples) noexcept
         const float yL = (lA * gA * wA + lB * gB * wB) * ramp * dynGain;
         const float yR = (rA * gA * wA + rB * gB * wB) * ramp * dynGain;
 
-        stealTailBufferL[(size_t) i] = yL;
-        stealTailBufferR[(size_t) i] = yR;
+        stealTailBufferL[(size_t) i] += yL;
+        stealTailBufferR[(size_t) i] += yR;
 
         for (int k = 0; k < dynLayerCount; ++k)
         {

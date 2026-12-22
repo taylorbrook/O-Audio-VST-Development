@@ -1,5 +1,33 @@
 # O-MicrotonalSampler Changelog
 
+## [1.30.0] - 2026-12-22
+
+**Loops no longer click, Polyphony works on held notes, stolen notes fade out, and transposed or high-rate samples no longer alias.** No parameter, range, state or interface change.
+
+### Fixed
+
+- **A click on every loop pass.** The loop crossfade faded in audio 8 samples too far on, and playback then jumped back 8 samples. On a perfectly loopable sine at 44.1 kHz (level 0.9) the step at the seam was 0.36 at 440 Hz and 0.72 at 1 kHz, against a normal largest step of 0.06 and 0.13. The seam is now as smooth as the rest of the note.
+  - The crossfade is linear instead of equal-power. The two sides of a loop are chosen to match, and equal-power weights would raise matching audio by up to 3 dB for those 8 samples.
+  - A loop that starts less than 8 samples into the file (the default whole-file loop starts at 0) has nothing before it to fade in. There the end of the loop is now led onto the start value.
+- **Polyphony had no effect on held notes below 15.** With 20 held notes, 15 sounded at every setting from 1 to 14. The setting is now the number of notes that sound, and lowering it under a held chord takes effect at the next note. Sessions saved with Polyphony below 16 will play fewer notes at once than before.
+- **Stolen notes were cut dead.** The 5 ms fade written for this never ran. It does now, in both dynamics modes, including when a voice is stolen again before its fade has ended.
+- **Aliasing on notes played well above their sample.** Notes more than about 3 semitones above the nearest sample now read through a low-pass that follows the transposition. Content that used to fold back at close to full level is now 60 dB down or more wherever it would land below 19 kHz; the filter's slope sits above that. Up to 3 semitones, and for every downward transposition, playback is bit-identical to 1.29.6.
+- **Aliasing on files above the host sample rate.** They are now converted with a low-pass filter. A 26 kHz tone in a 96 kHz file loaded at 44.1 kHz came back at 18.1 kHz only 0.4 dB down; it is now 97 dB down. Files at or below the host rate load bit-identically.
+- **A possible crash when a note started while samples were loading or being edited.** The voice copied the sample map without synchronisation.
+
+### Compatibility
+
+- The old reads dulled the top octave a little, and the new ones do not. Notes that now use the low-pass read are within 0.2 dB below 10 kHz and up to 1.2 dB brighter between 10 and 18 kHz (most at 4 to 5 semitones up, nothing at an octave). 48 kHz files loaded at 44.1 kHz gain 0.1 dB at 10 kHz and 0.8 dB at 15 kHz.
+- Converted files keep their old timing to the sample, so saved loop points still point at the same audio. Sessions with embedded audio keep the audio they were saved with, aliasing included; reload the files to replace it.
+
+### Testing
+
+- New `engine-gate` drives the real plug-in processor (loop seam, polyphony, steals, aliasing, map race, unchanged renders): 80 checks pass; the same gate on 1.29.6 fails 55. Built with ThreadSanitizer, the map race reports 33 data races on 1.29.6 and none now.
+- `AliasingCheck`, a placeholder that always returned 0, now measures the readers from +4 to +36 semitones. `LoopCrossfadeCheck` follows a perfect loop through the seam. `RtGate` also checks the cap; still no allocations on a steal.
+- state-roundtrip 99/99 and the other 13 unit checks pass; auval passes, pluginval strictness 10 passes (VST3 and AU).
+- Reading a transposed note costs about 2 times the old read at +5 semitones and 5 times at +24. The worst case measured, 16 voices of two stereo layers 3 octaves up, is about 7% of one core at 48 kHz.
+- Not yet listened to.
+
 ## [1.29.6] - 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**
