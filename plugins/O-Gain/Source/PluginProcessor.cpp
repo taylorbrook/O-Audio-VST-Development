@@ -45,69 +45,61 @@
 #endif
 
 // =============================================================================
-// K-Weight Filter Coefficients
-// ITU-R BS.1770-5 published coefficients at 48 kHz
+// K-Weight Filter Design (ITU-R BS.1770)
 // =============================================================================
+//
+// BS.1770 publishes coefficients at 48 kHz only and asks for the same frequency
+// response at every other rate. Both stages are therefore designed from their
+// analogue prototypes (bilinear, tangent-prewarped) at the actual sample rate.
+// At 48 kHz this reproduces the published tables.
+//
+// v1.10.3: through v1.10.2 this was a table per rate. The 88.2 / 96 kHz
+// pre-filter rows were wrong and every rate without a row ran the 48 kHz set,
+// so LUFS and Learn were only right at 44.1 and 48 kHz.
 
 namespace KWeight
 {
-    // Pre-filter (high-shelf ~+4dB above 2kHz) at 48 kHz
-    constexpr double pre_b0_48k =  1.53512485958697;
-    constexpr double pre_b1_48k = -2.69169618940638;
-    constexpr double pre_b2_48k =  1.19839281085285;
-    constexpr double pre_a0_48k =  1.0;
-    constexpr double pre_a1_48k = -1.69065929318241;
-    constexpr double pre_a2_48k =  0.73248077421585;
+    struct Biquad { double b0, b1, b2, a1, a2; };   // a0 normalised to 1
 
-    // RLB high-pass filter at 48 kHz
-    constexpr double rlb_b0_48k =  1.0;
-    constexpr double rlb_b1_48k = -2.0;
-    constexpr double rlb_b2_48k =  1.0;
-    constexpr double rlb_a0_48k =  1.0;
-    constexpr double rlb_a1_48k = -1.99004745483398;
-    constexpr double rlb_a2_48k =  0.99007225036621;
+    // Stage 1: high shelf, ~ +4 dB above 2 kHz
+    static Biquad designPreFilter(double sampleRate)
+    {
+        constexpr double f0   = 1681.974450955533;
+        constexpr double Q    = 0.7071752369554196;
+        constexpr double gain = 3.999843853973347;    // dB
 
-    // Pre-calculated coefficients for common sample rates
-    // These are derived via bilinear transform from the analog prototype
+        const double K  = std::tan(juce::MathConstants<double>::pi * f0 / sampleRate);
+        const double Vh = std::pow(10.0, gain / 20.0);
+        const double Vb = std::pow(Vh, 0.4996667741545416);
+        const double a0 = 1.0 + K / Q + K * K;
 
-    // ---- 44100 Hz ----
-    constexpr double pre_b0_44k =  1.5308412300498355;
-    constexpr double pre_b1_44k = -2.6509799951547297;
-    constexpr double pre_b2_44k =  1.1690790799215869;
-    constexpr double pre_a1_44k = -1.6636551132560204;
-    constexpr double pre_a2_44k =  0.7125954280732254;
+        return { (Vh + Vb * K / Q + K * K) / a0,
+                 2.0 * (K * K - Vh) / a0,
+                 (Vh - Vb * K / Q + K * K) / a0,
+                 2.0 * (K * K - 1.0) / a0,
+                 (1.0 - K / Q + K * K) / a0 };
+    }
 
-    constexpr double rlb_b0_44k =  1.0;
-    constexpr double rlb_b1_44k = -2.0;
-    constexpr double rlb_b2_44k =  1.0;
-    constexpr double rlb_a1_44k = -1.9891696736297957;
-    constexpr double rlb_a2_44k =  0.9891990357870394;
+    // Stage 2: RLB high-pass
+    static Biquad designRlbFilter(double sampleRate)
+    {
+        constexpr double f0 = 38.13547087602444;
+        constexpr double Q  = 0.5003270373238773;
 
-    // ---- 88200 Hz ----
-    constexpr double pre_b0_88k =  1.5718655948453216;
-    constexpr double pre_b1_88k = -2.8246403771498979;
-    constexpr double pre_b2_88k =  1.2680661998373718;
-    constexpr double pre_a1_88k = -1.8416597323498903;
-    constexpr double pre_a2_88k =  0.8564426084498903;
+        const auto denominator = [](double K) { return 1.0 + K / Q + K * K; };
 
-    constexpr double rlb_b0_88k =  1.0;
-    constexpr double rlb_b1_88k = -2.0;
-    constexpr double rlb_b2_88k =  1.0;
-    constexpr double rlb_a1_88k = -1.9946144559930252;
-    constexpr double rlb_a2_88k =  0.9946217070140947;
+        const double K  = std::tan(juce::MathConstants<double>::pi * f0 / sampleRate);
+        const double a0 = denominator(K);
 
-    // ---- 96000 Hz ----
-    constexpr double pre_b0_96k =  1.5766494674498160;
-    constexpr double pre_b1_96k = -2.8392814014246960;
-    constexpr double pre_b2_96k =  1.2780537318498160;
-    constexpr double pre_a1_96k = -1.8530804608247200;
-    constexpr double pre_a2_96k =  0.8694985837247200;
+        // The published 48 kHz numerator is exactly 1, -2, 1, i.e. it is not
+        // divided by a0. Carry that same passband gain to every other rate.
+        const double a0At48k = denominator(std::tan(juce::MathConstants<double>::pi * f0 / 48000.0));
+        const double b       = a0At48k / a0;
 
-    constexpr double rlb_b0_96k =  1.0;
-    constexpr double rlb_b1_96k = -2.0;
-    constexpr double rlb_b2_96k =  1.0;
-    constexpr double rlb_a1_96k = -1.9950656972399765;
-    constexpr double rlb_a2_96k =  0.9950720717900230;
+        return { b, -2.0 * b, b,
+                 2.0 * (K * K - 1.0) / a0,
+                 (1.0 - K / Q + K * K) / a0 };
+    }
 }
 
 // =============================================================================
@@ -282,54 +274,18 @@ OGainAudioProcessor::~OGainAudioProcessor()
 
 void OGainAudioProcessor::setupKWeightFilters(double sampleRate)
 {
-    double pre_b0, pre_b1, pre_b2, pre_a1, pre_a2;
-    double rlb_b0, rlb_b1, rlb_b2, rlb_a1, rlb_a2;
+    const auto pre = KWeight::designPreFilter(sampleRate);
+    const auto rlb = KWeight::designRlbFilter(sampleRate);
 
-    // Select pre-calculated coefficients based on sample rate
-    int sr = static_cast<int>(sampleRate + 0.5);
-
-    switch (sr)
-    {
-        case 44100:
-            pre_b0 = KWeight::pre_b0_44k; pre_b1 = KWeight::pre_b1_44k; pre_b2 = KWeight::pre_b2_44k;
-            pre_a1 = KWeight::pre_a1_44k; pre_a2 = KWeight::pre_a2_44k;
-            rlb_b0 = KWeight::rlb_b0_44k; rlb_b1 = KWeight::rlb_b1_44k; rlb_b2 = KWeight::rlb_b2_44k;
-            rlb_a1 = KWeight::rlb_a1_44k; rlb_a2 = KWeight::rlb_a2_44k;
-            break;
-
-        case 88200:
-            pre_b0 = KWeight::pre_b0_88k; pre_b1 = KWeight::pre_b1_88k; pre_b2 = KWeight::pre_b2_88k;
-            pre_a1 = KWeight::pre_a1_88k; pre_a2 = KWeight::pre_a2_88k;
-            rlb_b0 = KWeight::rlb_b0_88k; rlb_b1 = KWeight::rlb_b1_88k; rlb_b2 = KWeight::rlb_b2_88k;
-            rlb_a1 = KWeight::rlb_a1_88k; rlb_a2 = KWeight::rlb_a2_88k;
-            break;
-
-        case 96000:
-            pre_b0 = KWeight::pre_b0_96k; pre_b1 = KWeight::pre_b1_96k; pre_b2 = KWeight::pre_b2_96k;
-            pre_a1 = KWeight::pre_a1_96k; pre_a2 = KWeight::pre_a2_96k;
-            rlb_b0 = KWeight::rlb_b0_96k; rlb_b1 = KWeight::rlb_b1_96k; rlb_b2 = KWeight::rlb_b2_96k;
-            rlb_a1 = KWeight::rlb_a1_96k; rlb_a2 = KWeight::rlb_a2_96k;
-            break;
-
-        case 48000:
-        default:
-            // Use published 48 kHz coefficients as default
-            pre_b0 = KWeight::pre_b0_48k; pre_b1 = KWeight::pre_b1_48k; pre_b2 = KWeight::pre_b2_48k;
-            pre_a1 = KWeight::pre_a1_48k; pre_a2 = KWeight::pre_a2_48k;
-            rlb_b0 = KWeight::rlb_b0_48k; rlb_b1 = KWeight::rlb_b1_48k; rlb_b2 = KWeight::rlb_b2_48k;
-            rlb_a1 = KWeight::rlb_a1_48k; rlb_a2 = KWeight::rlb_a2_48k;
-            break;
-    }
-
-    // Create coefficient objects (b0, b1, b2, a0, a1, a2 format)
-    // Using ref-counted smart pointers as JUCE expects
+    // Coefficient objects take b0, b1, b2, a0, a1, a2 and are ref-counted, as
+    // JUCE expects.
     auto preCoeffs = juce::dsp::IIR::Coefficients<double>::Ptr(
         new juce::dsp::IIR::Coefficients<double>(
-            pre_b0, pre_b1, pre_b2, 1.0, pre_a1, pre_a2));
+            pre.b0, pre.b1, pre.b2, 1.0, pre.a1, pre.a2));
 
     auto rlbCoeffs = juce::dsp::IIR::Coefficients<double>::Ptr(
         new juce::dsp::IIR::Coefficients<double>(
-            rlb_b0, rlb_b1, rlb_b2, 1.0, rlb_a1, rlb_a2));
+            rlb.b0, rlb.b1, rlb.b2, 1.0, rlb.a1, rlb.a2));
 
     // Assign to filters
     inputLoudness .setCoefficients(preCoeffs, rlbCoeffs);
@@ -597,6 +553,25 @@ void OGainAudioProcessor::handleAsyncUpdate()
 }
 
 // =============================================================================
+// Bus layouts
+// =============================================================================
+
+bool OGainAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+{
+    const auto in  = layouts.getMainInputChannelSet();
+    const auto out = layouts.getMainOutputChannelSet();
+
+    if (in.isDisabled() || out.isDisabled())
+        return false;
+
+    // Matched layouts, plus mono -> stereo (processBlock feeds both sides).
+    // Other mismatches would drop channels or leave outputs silent. Matched
+    // layouts wider than stereo stay accepted so existing sessions still load.
+    return in == out
+        || (in == juce::AudioChannelSet::mono() && out == juce::AudioChannelSet::stereo());
+}
+
+// =============================================================================
 // prepareToPlay
 // =============================================================================
 
@@ -714,12 +689,13 @@ void OGainAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     for (int i = getTotalNumInputChannels(); i < getTotalNumOutputChannels(); ++i)
         buffer.clear(i, 0, numSamples);
 
+    // Mono in / stereo out (v1.10.3): feed the mono input to both sides, so the
+    // utilities, meters and Learn all see the stereo signal that is output.
+    if (getTotalNumInputChannels() == 1 && getTotalNumOutputChannels() == 2
+        && buffer.getNumChannels() >= 2)
+        buffer.copyFrom(1, 0, buffer, 0, 0, numSamples);
+
     const int numChannels = juce::jmin(buffer.getNumChannels(), 2);
-    if (numChannels < 2)
-    {
-        // Mono path: just apply gain and basic metering, skip stereo utilities
-        // (Simplified -- most DAWs will provide stereo for an effect plugin)
-    }
 
     // =========================================================================
     // Read parameters (atomic, real-time safe)
@@ -785,6 +761,12 @@ void OGainAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
             leftData[i]  = L;
             rightData[i] = R;
         }
+    }
+    else if (numChannels == 1 && phaseInvertL)
+    {
+        // Mono: polarity is the one utility that means anything on a single
+        // channel. Phase Invert L drives it; the others need a pair.
+        buffer.applyGain(0, 0, numSamples, -1.0f);
     }
 
     // =========================================================================

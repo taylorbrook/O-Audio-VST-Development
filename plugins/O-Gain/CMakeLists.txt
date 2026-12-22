@@ -8,7 +8,7 @@ juce_add_plugin(O-Gain
     PLUGIN_CODE OGan
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Gain${OUARICON_DEV_SUFFIX}"
-    VERSION 1.10.2
+    VERSION 1.10.3
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -105,4 +105,10 @@ if(OUARICON_BUILD_TESTS)
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_processor_console(O-Gain ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/lufs-harness/main.cpp lufs-test)
+
+    # v1.10.3 — LUFS / Learn at every sample rate, mono polarity and the
+    # mono -> stereo layout; see tests/rate-layout-harness/main.cpp.
+    ouaricon_add_processor_console(O-Gain ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/rate-layout-harness/main.cpp rate-layout-test)
+    target_compile_definitions(O-Gain-rate-layout-test PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
 endif()

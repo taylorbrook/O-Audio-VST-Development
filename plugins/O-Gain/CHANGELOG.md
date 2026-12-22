@@ -2,6 +2,36 @@
 
 All notable changes to O-Gain are documented here.
 
+## [1.10.3] - 2026-12-22
+
+**Loudness is now right at every sample rate, and mono tracks behave.** Three fixes from the 2026-12-22 DSP review (O-Gain-1 to 3). No parameter, range or state-format change; no UI change.
+
+### Fixed
+
+- **LUFS meters and Learn were wrong at every rate except 44.1 and 48 kHz.** The 88.2 and 96 kHz pre-filter tables did not match BS.1770, and rates without a table (176.4, 192, 32 kHz) used the 48 kHz coefficients. Both K-weighting stages are now designed for the actual rate; 48 kHz still matches the published tables. Largest error on sines from 50 Hz to 8 kHz:
+
+  | Rate | 1.10.2 | 1.10.3 |
+  |---|---|---|
+  | 88.2k | +3.70 dB | 0.004 dB |
+  | 96k | +4.36 dB | 0.004 dB |
+  | 176.4k | -14.97 dB | 0.005 dB |
+  | 192k | -16.28 dB | 0.005 dB |
+
+  A Learn that should write +1.2 dB wrote -0.5 dB at 88.2 and 96 kHz and +3.6 dB at 192 kHz; it now writes +1.2 dB at all seven rates tested.
+- **Phase Invert did nothing on a mono track.** Phase Invert L now flips the mono channel. Phase Invert R, Swap, Mono and M/S still have no effect in mono.
+- **Mono in / stereo out played on the left only.** The mono input now feeds both sides, and the meters and Learn read the stereo result.
+- Mismatched layouts that dropped channels or left outputs silent (such as stereo to mono) are no longer offered. Matched layouts, including those wider than stereo, are still accepted.
+
+### Upgrade notes
+
+- A gain already learned at 88.2 kHz or above keeps its old value; run Learn again to correct it.
+- A mono track saved with Phase Invert L on will now play inverted.
+
+### Testing
+
+- New `tests/rate-layout-harness`: all gates pass; 15 fail on the 1.10.2 source. The existing 48 kHz LUFS harness passes with unchanged output.
+- auval passes (1-1, 1-2 and 2-2 included) and pluginval passes at strictness 10. Not yet checked in a DAW.
+
 ## [1.10.2] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

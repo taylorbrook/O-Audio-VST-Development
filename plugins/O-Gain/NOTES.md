@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.10.0
+- **Version:** 1.10.3
 - **Type:** Audio Effect (Gain Staging Utility)
 
 ## Lifecycle Timeline
@@ -117,6 +117,11 @@
   26 palette custom properties, 0 hex in declarations (was 92). Bundled EB Garamond
   (modules/ui/eb-garamond). Utility buttons pinned to their two-line height (the new
   face let zh-Hans captions unwrap). No DSP / parameter / state change.
+- **2026-12-22 (v1.10.3):** DSP review 261222-bhk, O-Gain-1 to 3. K-weighting is designed per
+  sample rate instead of read from tables (88.2 / 96 kHz rows were wrong, other rates ran the
+  48 kHz set), so LUFS and Learn agree at 32-192 kHz. Phase Invert L works on mono. Mono in /
+  stereo out feeds both sides, and `isBusesLayoutSupported` refuses other mismatched layouts.
+  New `tests/rate-layout-harness`. No parameter or state change.
 
 ## Known Issues
 
@@ -137,6 +142,9 @@ and v1.2.0. One conscious non-defect remains:
   `learnActive` / `learnDisplayState`). Plain peak/RMS/VU meters stay independent atomics.
 - Mono loudness semantics: a mono capture uses single-channel BS.1770 loudness (channel
   0 fed to the L path only), which reads ~3 dB below the same signal presented as
-  dual-mono stereo. This is intended.
+  dual-mono stereo. This is intended. A mono-in / stereo-out instance outputs dual mono, so
+  it reads as stereo (v1.10.3).
+- Layouts wider than stereo: gain reaches every channel, but the utilities, meters and Learn
+  use channels 1-2 only.
 - AU identifier: `aufx OGan OuDv` (dev build) / `aufx OGan OuAu` (release).
 - Backups of pre-change source: `backups/O-Gain/v1.0.0/`, `backups/O-Gain/v1.1.0/`.
