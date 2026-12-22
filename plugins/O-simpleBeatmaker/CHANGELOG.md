@@ -3,6 +3,17 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.6.2] - 2026-12-22
+
+### Fixed
+
+- **Every kick, tom and snare hit now starts the same way.** The oscillators used to carry on from wherever the last hit left them, so one hit thumped and the next snapped, whatever the Tone setting. Each hit now starts them from the beginning of the cycle. When the previous hit is still ringing, its last value fades out over 2 ms under the new one, so fast rolls do not click.
+- **Existing patterns will sound different at the attack:** the random snaps are gone and every hit has the same rounder start. The Tone knob's click noise on the kick and the snare noise are unchanged and still vary slightly from hit to hit. Claps and hats are not affected.
+
+### Tests
+
+- Render harness: 33/33, with six new gates (three voices, two checks each). With the noise layers off, 12 hits from silence are now identical (they differed by up to 1.95 times the peak) and start at 1 to 4 % of the peak (was 82 to 100 %). Over a ringing tail, the step into a hit is 1.0 to 1.1 times the voice's normal largest step (was 4.8 to 5.7). The six gates fail on 1.6.1, and the three ringing-tail gates also fail if the 2 ms fade is removed.
+
 ## [1.6.1] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

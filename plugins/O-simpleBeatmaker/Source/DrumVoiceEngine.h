@@ -89,10 +89,41 @@ namespace OSimpleBeatmaker
     constexpr float kEnvFloor = 1.0e-6f;
 
     //==========================================================================
+    // Every tonal hit restarts its oscillators at phase 0 so the attack is the
+    // same each time. If the previous hit is still ringing, that restart would
+    // jump from the ringing value to zero, so the last output value is held and
+    // faded out over 2 ms underneath the new hit.
+    struct TailFade
+    {
+        void prepare (double fs) noexcept { step = (float) (1.0 / juce::jmax (1.0, 0.002 * fs)); }
+
+        // At a trigger: start fading from the last value that was output.
+        void restart() noexcept { from = last; pos = 0.0f; }
+
+        // The voice went idle: nothing is ringing.
+        void clear() noexcept   { from = last = 0.0f; }
+
+        // Once per sample, with the voice's final (post-gain) tonal output.
+        float process (float x) noexcept
+        {
+            if (from != 0.0f)
+            {
+                x += from * (1.0f - pos * pos * (3.0f - 2.0f * pos));   // smoothstep 1 -> 0
+                pos += step;
+                if (pos >= 1.0f) from = 0.0f;
+            }
+            last = x;
+            return x;
+        }
+
+        float step = 0.01f, from = 0.0f, last = 0.0f, pos = 0.0f;
+    };
+
+    //==========================================================================
     // KICK (808): sine body + fast exp pitch env (+ ~1-2 oct) + amp env + click.
     struct KickVoice
     {
-        void prepareToPlay (double fsIn) noexcept { fs = fsIn; }
+        void prepareToPlay (double fsIn) noexcept { fs = fsIn; tail.prepare (fs); }
 
         void setParams (float tuneSt, float decay01, float tone01, float levelDb) noexcept
         {
@@ -112,6 +143,8 @@ namespace OSimpleBeatmaker
             ampEnv  = 1.0f;
             pitchEnv = 1.0f;
             clickEnv = 1.0f;
+            phase   = 0.0f;
+            tail.restart();
             active  = true;
         }
 
@@ -125,16 +158,16 @@ namespace OSimpleBeatmaker
                 const float fInst = fBase + pitchEnv * pitchAmtHz;
                 phase += twoPi * fInst / (float) fs;
                 if (phase >= twoPi) phase -= twoPi;   // unwrapped float loses precision after ~30 min
-                float body = fastSine (phase) * ampEnv;
-                float click = noise.next() * clickEnv * clickLevel;
-                const float s = (body + click) * level * velGain;
+                const float body = fastSine (phase) * ampEnv;
+                const float click = noise.next() * clickEnv * clickLevel;
+                const float s = tail.process (body * level * velGain) + click * level * velGain;
                 L[start + i] += s;
                 if (R != L) R[start + i] += s;        // mono: R aliases L — one add only
                 ampEnv   *= ampCoef;
                 pitchEnv *= pitchCoef;
                 clickEnv *= clickCoef;
             }
-            if (ampEnv < kEnvFloor) { ampEnv = 0.0f; active = false; }
+            if (ampEnv < kEnvFloor) { ampEnv = 0.0f; tail.clear(); active = false; }
         }
 
         double fs = 44100.0;
@@ -143,13 +176,14 @@ namespace OSimpleBeatmaker
         float  phase = 0.0f, ampEnv = 0.0f, pitchEnv = 0.0f, clickEnv = 0.0f, vel01 = 1.0f;
         bool   active = false;
         NoiseGen noise;
+        TailFade tail;
     };
 
     //==========================================================================
     // TOM (808): pitched sine body + mild pitch+amp env.
     struct TomVoice
     {
-        void prepareToPlay (double fsIn) noexcept { fs = fsIn; }
+        void prepareToPlay (double fsIn) noexcept { fs = fsIn; tail.prepare (fs); }
 
         void setParams (float tuneSt, float decay01, float tone01, float levelDb) noexcept
         {
@@ -165,6 +199,8 @@ namespace OSimpleBeatmaker
         {
             vel01 = (float) velocity / 127.0f;
             ampEnv = 1.0f; pitchEnv = 1.0f; active = true;
+            phase = 0.0f;
+            tail.restart();
         }
 
         void render (float* L, float* R, int start, int n) noexcept
@@ -177,13 +213,13 @@ namespace OSimpleBeatmaker
                 const float fInst = fBase + pitchEnv * pitchAmtHz;
                 phase += twoPi * fInst / (float) fs;
                 if (phase >= twoPi) phase -= twoPi;   // unwrapped float loses precision after ~30 min
-                const float s = fastSine (phase) * ampEnv * level * velGain;
+                const float s = tail.process (fastSine (phase) * ampEnv * level * velGain);
                 L[start + i] += s;
                 if (R != L) R[start + i] += s;        // mono: R aliases L — one add only
                 ampEnv   *= ampCoef;
                 pitchEnv *= pitchCoef;
             }
-            if (ampEnv < kEnvFloor) { ampEnv = 0.0f; active = false; }
+            if (ampEnv < kEnvFloor) { ampEnv = 0.0f; tail.clear(); active = false; }
         }
 
         double fs = 44100.0;
@@ -191,6 +227,7 @@ namespace OSimpleBeatmaker
         float  ampCoef = 0.0f, pitchCoef = 0.0f;
         float  phase = 0.0f, ampEnv = 0.0f, pitchEnv = 0.0f, vel01 = 1.0f;
         bool   active = false;
+        TailFade tail;
     };
 
     //==========================================================================
@@ -201,6 +238,7 @@ namespace OSimpleBeatmaker
         void prepareToPlay (double fsIn) noexcept
         {
             fs = fsIn;
+            tail.prepare (fs);
             bp.prepare ({ fsIn, 512u, 1u });
             bp.setType (juce::dsp::StateVariableTPTFilter<float>::Type::bandpass);
             bp.setResonance (0.7f);
@@ -226,6 +264,8 @@ namespace OSimpleBeatmaker
         {
             vel01 = (float) velocity / 127.0f;
             bodyEnv = 1.0f; noiseEnv = 1.0f; active = true;
+            ph1 = ph2 = 0.0f;
+            tail.restart();
         }
 
         void render (float* L, float* R, int start, int n) noexcept
@@ -241,14 +281,14 @@ namespace OSimpleBeatmaker
                 if (ph2 >= twoPi) ph2 -= twoPi;
                 const float body = (fastSine (ph1) + 0.7f * fastSine (ph2)) * bodyEnv * bodyMix;
                 const float nz   = bp.processSample (0, noise.next()) * noiseEnv * noiseMix * 2.0f;
-                const float s    = (body + nz) * level * velGain;
+                const float s    = tail.process (body * level * velGain) + nz * level * velGain;
                 L[start + i] += s;
                 if (R != L) R[start + i] += s;        // mono: R aliases L — one add only
                 bodyEnv  *= bodyCoef;
                 noiseEnv *= noiseCoef;
             }
             if (bodyEnv < kEnvFloor && noiseEnv < kEnvFloor)
-            { bodyEnv = noiseEnv = 0.0f; active = false; }
+            { bodyEnv = noiseEnv = 0.0f; tail.clear(); active = false; }
         }
 
         double fs = 44100.0;
@@ -257,6 +297,7 @@ namespace OSimpleBeatmaker
         float  ph1 = 0.0f, ph2 = 0.0f, bodyEnv = 0.0f, noiseEnv = 0.0f, vel01 = 1.0f;
         bool   active = false;
         NoiseGen noise;
+        TailFade tail;
         juce::dsp::StateVariableTPTFilter<float> bp;
     };
 

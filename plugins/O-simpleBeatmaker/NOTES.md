@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.6.0
+- **Version:** 1.6.2
 - **Type:** Synth (Pedagogical Step-Sequencer Drum Machine)
 
 ## Lifecycle Timeline
@@ -28,6 +28,7 @@
 - **2026-09-25 (v1.4.0):** 260924-nho Phase C UI pass via /improve: AA text tokens (contrast census 13/135 → 0/135 below AA in en/fr/zh-Hans), 9px floor verified (already met), bundled EB Garamond (modules/ui/eb-garamond), scale-to-fit below the 1060×900 design frame, and the editor opens clamped to the screen. No DSP/param/state change. check-ui-labels, check-i18n and auval pass; built + installed. DAW hands-on pending.
 - **2026-11-01 (v1.5.0):** Via /improve: pattern plays only with the DAW (Preview button for auditioning), note numbers on lane labels, twelve pattern slots recalled by MIDI notes 0-11 (steps + length, switched at the note's exact sample). Render harness 26/26, check-i18n, check-ui-labels, auval, pluginval strictness 10 pass; built + installed. DAW hands-on pending.
 - **2026-11-01 (v1.6.0):** Swing removed from the sound, page and lesson presets (Triplet Swing gone, five remain). The `swing` parameter stays hidden and inert so saved sessions load. DAW hands-on pending.
+- **2026-12-22 (v1.6.2):** Via /improve, from the repo-wide DSP review (O-simpleBeatmaker-1): kick, tom and snare restart their oscillators at phase 0 on every hit, with a 2 ms fade of the previous tail (`TailFade` in `DrumVoiceEngine.h`). Changes the attack of existing patterns. Render harness 33/33. Review findings 2 (Open Hat Tune/Tone and Clap Tune do nothing) and 3 (noise level falls with sample rate) are still open. DAW hands-on pending.
 
 ## Known Issues
 

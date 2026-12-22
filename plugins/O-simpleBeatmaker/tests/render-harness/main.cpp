@@ -42,6 +42,9 @@
                                       and the viz FIFO agrees with the MIDI buffer.
       Probe 7  mono parity (CR-02)  — a mono render matches one stereo channel's
                                       RMS (no +6 dB double-add on 1-ch buffers).
+      Probe 8  tonal onset (v1.6.2) — kick / tom / snare hits start identically and
+                                      from zero; a hit over a ringing tail does not
+                                      step.
 
     Exit 0 iff all probes pass.
 
@@ -596,6 +599,93 @@ int main()
                juce::String ("stereoRMS=") + juce::String (rStereo, 4)
                  + " monoRMS=" + juce::String (rMono, 4)
                  + " ratio=" + juce::String (ratio, 3));
+    }
+
+    //==========================================================================
+    // PROBE 8 — tonal onset (v1.6.2). Tone 0 removes the noise layers, so what is
+    // left is the oscillator body and must repeat exactly from hit to hit.
+    //==========================================================================
+    {
+        auto renderVoice = [&] (int v, float decay01, const std::vector<int>& hitsAt, int total)
+        {
+            // A new processor per render: prepareToPlay does not silence ringing
+            // voices, so a shared one would carry the previous case's tail in.
+            Proc fresh;
+            fresh.setPlayConfigDetails (0, 2, fs, block);
+            setDefaults (fresh);
+            setParam (fresh.getAPVTS(), voiceParamID (v, PID::sufTone),  0.0f);
+            setParam (fresh.getAPVTS(), voiceParamID (v, PID::sufDecay), decay01);
+            fresh.prepareToPlay (fs, block);     // after the parameters: it seeds the 20 ms master ramp
+            fresh.clearGrid();
+            fresh.setPlayHead (nullptr);
+            std::vector<float> y; y.reserve ((size_t) (total + block));
+            juce::AudioBuffer<float> buf (2, block);
+            for (int pos = 0; pos < total; pos += block)
+            {
+                buf.clear();
+                juce::MidiBuffer midi;
+                for (int h : hitsAt)
+                    if (h >= pos && h < pos + block)
+                        midi.addEvent (juce::MidiMessage::noteOn (1, kGmNotes[(size_t) v], (juce::uint8) 127), h - pos);
+                fresh.processBlock (buf, midi);
+                for (int i = 0; i < block; ++i) y.push_back (buf.getSample (0, i));
+            }
+            return y;
+        };
+
+        for (int v : { (int) Kick, (int) Tom, (int) Snare })
+        {
+            const juce::String name (kVoiceName[(size_t) v]);
+
+            // 8A: shortest decay, hits 1.3+ s apart, so each hit starts from an idle
+            // voice. Compare the first 10 ms of every hit with the first hit.
+            {
+                std::vector<int> at;
+                for (int i = 0; i < 12; ++i) at.push_back (block + i * ((int) (1.3 * fs) + 137));
+                const auto y = renderVoice (v, 0.0f, at, at.back() + (int) (0.1 * fs));
+                const double peak = peakAbs (y);
+                const int win = (int) (0.010 * fs);
+                double worstDiff = 0.0, worstFirst = 0.0;
+                for (int h : at)
+                {
+                    worstFirst = juce::jmax (worstFirst, (double) std::abs (y[(size_t) h]));
+                    for (int i = 0; i < win; ++i)
+                        worstDiff = juce::jmax (worstDiff, (double) std::abs (y[(size_t) (h + i)] - y[(size_t) (at[0] + i)]));
+                }
+                check (("onset-repeats-" + name).toRawUTF8(),
+                       peak > 0.1 && worstDiff < 1.0e-4 * peak && worstFirst < 0.1 * peak,
+                       juce::String ("maxDiff/peak=") + juce::String (worstDiff / peak, 6)
+                         + " firstSample/peak=" + juce::String (worstFirst / peak, 4)
+                         + " peak=" + juce::String (peak, 3));
+            }
+
+            // 8B: default decay, hits 37-ish ms apart over a loud tail. The step into
+            // each hit is compared with the voice's own largest step away from hits.
+            // hardStep is what a reset without the tail fade would do; it has to be
+            // large or this case proves nothing.
+            {
+                std::vector<int> at;
+                for (int i = 0; i < 24; ++i) at.push_back (block + i * ((int) (0.037 * fs) + 29));
+                const auto y = renderVoice (v, 0.5f, at, at.back() + (int) (0.2 * fs));
+                const int clear = (int) (0.003 * fs);
+                double natural = 0.0, atHit = 0.0, hardStep = 0.0;
+                size_t next = 0;
+                for (int i = 1; i < (int) y.size(); ++i)
+                {
+                    const double d = std::abs (y[(size_t) i] - y[(size_t) i - 1]);
+                    while (next + 1 < at.size() && i >= at[next + 1]) ++next;
+                    const int since = i - at[next];
+                    if (since >= 0 && since < clear) atHit   = juce::jmax (atHit, d);
+                    else if (since >= clear)         natural = juce::jmax (natural, d);
+                }
+                for (size_t k = 1; k < at.size(); ++k)
+                    hardStep = juce::jmax (hardStep, (double) std::abs (y[(size_t) at[k] - 1]));
+                check (("retrigger-no-step-" + name).toRawUTF8(),
+                       hardStep > 6.0 * natural && atHit < 3.0 * natural,
+                       juce::String ("hitStep/natural=") + juce::String (atHit / natural, 2)
+                         + " hardReset/natural=" + juce::String (hardStep / natural, 2));
+            }
+        }
     }
 
     //==========================================================================
