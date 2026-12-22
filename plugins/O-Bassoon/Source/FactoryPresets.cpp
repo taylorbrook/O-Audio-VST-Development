@@ -34,7 +34,7 @@ FactoryPresets::build (juce::AudioProcessorValueTreeState& /*apvts*/)
             {{"vibrato_rate", 0.45f}, {"vibrato_depth", 0.12f}, {"vibrato_onset", 0.40f},
              {"breath", 0.60f}, {"tone", 0.40f}, {"attack_character", 0.00f},
              {"attack_time", 0.60f}, {"release_time", 0.60f},
-             {"voice_count", 0.20f}},
+             {"voice_count", 0.4667f}},
             juce::var()
         },
         {

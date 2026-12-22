@@ -7,7 +7,7 @@
 /*
   ==============================================================================
 
-    O-Bassoon voicing gate (v1.7.1) - console, real processor, no editor.
+    O-Bassoon voicing gate (v1.7.2) - console, real processor, no editor.
 
     [sustain]  A held note stays at its level (no decay) and does not waver.
     [register] MIDI 24-94 sound, within 11 dB of each other, in tune.
@@ -26,6 +26,8 @@
     [presets]  Factory files are refreshed on a version change; every other file
                in the preset folder, user presets included, is byte-identical;
                a second construction writes nothing; no preset names output_gain.
+               Loaded from the refreshed files, Long Drone and Microtonal Pad
+               hold eight notes, the other two four.
 
     HOME is redirected to a temp folder before any processor exists: JUCE's
     userHomeDirectory ignores $HOME on macOS but follows CFFIXED_USER_HOME.
@@ -68,6 +70,7 @@ namespace
         std::vector<Note> notes; std::vector<Cc> ccs; std::vector<Param> params;
         double rate = 48000.0; int block = 256;
         double allOffAt = -1.0;
+        const char* preset = nullptr;   // loaded from the factory folder before prepare
     };
 
     void setParam (OBassoonAudioProcessor& p, const char* id, float v)
@@ -84,6 +87,7 @@ namespace
         juce::Random::getSystemRandom().setSeed (1);
         OBassoonAudioProcessor p;
         setParam (p, "vibrato_depth", 0.0f);
+        if (j.preset != nullptr && ! p.getPresetManager().loadPreset (j.preset)) check (false, "preset %s did not load", j.preset);
         for (auto& q : j.params) if (q.t < 0) setParam (p, q.id, q.value);
         p.setPlayConfigDetails (0, 2, j.rate, j.block);
         p.prepareToPlay (j.rate, j.block);
@@ -203,6 +207,24 @@ namespace
         const bool ok = p.getPresetManager().loadPreset ("Tongued Long Tone");
         const float atk = p.getAPVTS().getRawParameterValue ("attack_time")->load();
         check (ok && std::abs (atk - 20.0f) < 1.0f, "[presets] Tongued Long Tone loads with Attack %.0f ms (20)", atk);
+
+        struct Held { const char* name; int voices; };
+        for (auto h : { Held { "Long Drone", 8 }, Held { "Microtonal Pad", 8 }, Held { "Tongued Long Tone", 4 }, Held { "Bright Bassoon", 4 } })
+        {
+            double worst = -1000; int at8 = 0, at9 = 0;
+            const int sets[3][9] = { { 36,43,48,52,55,60,64,67,72 }, { 48,49,50,51,52,53,54,55,56 }, { 36,48,60,72,43,55,67,79,40 } };
+            for (auto& set : sets)
+            {
+                Job j; j.secs = 8.0; j.preset = h.name;
+                for (int i = 0; i < 8; ++i) j.notes.push_back ({ 0.02 * i, set[i], 1.0f });
+                worst = std::max (worst, peak (render (j)));
+                at8 = lastActive;
+                j.secs = 1.0; j.notes.push_back ({ 0.5, set[8], 1.0f });
+                render (j); at9 = lastActive;
+            }
+            check (at8 == h.voices && at9 == h.voices, "[presets] %s: %d of 8 held notes sound, %d of 9 (%d); peak %.1f dBFS at velocity 127",
+                   h.name, at8, at9, h.voices, worst);
+        }
     }
 }
 

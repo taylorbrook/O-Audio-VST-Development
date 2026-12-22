@@ -5,6 +5,19 @@ All notable changes to O-Bassoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.2] - 2026-12-22
+
+**The Long Drone factory preset holds eight notes.** Nothing else changes: with the same settings the output is bit-identical to 1.7.1.
+
+### Changed
+
+- **Long Drone: Voice Count 4 -> 8.** Since 1.7.1 enforces Voice Count, a fifth held note took a voice from the drone chord. Tongued Long Tone and Bright Bassoon stay at 4.
+
+### Testing
+
+- `O-Bassoon-voicing-gate` loads each factory preset from the refreshed file and counts held voices: 68 checks, 0 failures; the Long Drone check fails on 1.7.1. Peak with eight notes at velocity 127, worst of three chords: Long Drone -1.9 dBFS (-6.5 when it held four).
+- 25 renders with equal settings, at 44.1 to 192 kHz, are bit-identical to 1.7.1.
+
 ## [1.7.1] - 2026-12-22
 
 **Voice Count limits held notes, and the help text describes the 1.7.0 sound.** No parameter, preset value or state change. Output is bit-identical to 1.7.0 while the count is not reached.
