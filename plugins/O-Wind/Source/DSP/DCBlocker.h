@@ -26,8 +26,10 @@
     Developer: Taylor Brook
 
     Removes DC offset accumulated by jet nonlinearity and feedback loop.
-    y[n] = x[n] - x[n-1] + 0.995 * y[n-1]
-    Pole at 0.995 = ~7 Hz cutoff at 44.1 kHz.
+    y[n] = x[n] - x[n-1] + p * y[n-1]
+    The voice sets the corner from the note (setCorner), so the loop behaves
+    the same at every sample rate. The fixed 0.995 used before 1.23.0 put the
+    corner at 70 Hz (44.1 kHz host) to 306 Hz (192 kHz), not the 7 Hz intended.
 
   ==============================================================================
 */
@@ -46,6 +48,14 @@ public:
         return output;
     }
 
+    void setCorner (double hz, double sr)
+    {
+        if (sr > 0.0 && hz > 0.0)
+            poleCoeff = static_cast<float> (std::exp (-2.0 * 3.14159265358979323846 * hz / sr));
+    }
+
+    void setPole (float newPole) { poleCoeff = newPole; }
+
     void reset()
     {
         xPrev = 0.0f;
@@ -54,7 +64,7 @@ public:
 
     // Phase delay in samples at the given frequency.
     // Returns negative values (phase advance) at audio frequencies because the
-    // highpass zero at z=1 advances phase faster than the pole at z=0.995 lags it.
+    // highpass zero at z=1 advances phase faster than the pole lags it.
     // Used for waveguide loop delay compensation.
     float getPhaseDelay (double freq, double sr) const
     {
@@ -75,7 +85,7 @@ public:
     }
 
 private:
-    static constexpr float poleCoeff = 0.995f;
+    float poleCoeff = 0.995f;
     float xPrev = 0.0f;
     float yPrev = 0.0f;
 };

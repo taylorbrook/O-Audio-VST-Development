@@ -39,6 +39,9 @@
 class JetNonlinearity
 {
 public:
+    // Below this jet velocity the jet drives nothing
+    static constexpr float minJetVelocity = 0.001f;
+
     void setJetGain (float gain) { jetGain = gain; }
     void setReversedJet (float amount) { reversedJetParam = amount; }
 
@@ -47,7 +50,7 @@ public:
     float processSample (float jetOutput, float jetVelocity) const
     {
         // No excitation without breath — prevents residual waveguide drive after release
-        if (jetVelocity < 0.001f)
+        if (jetVelocity < minJetVelocity)
             return 0.0f;
 
         // Safety clamp input (wide range — tanh does the real soft-limiting)

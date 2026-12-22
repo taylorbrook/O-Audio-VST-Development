@@ -123,7 +123,9 @@ float ReverbProcessor::ShimmerShifter::process (float input)
     hpPrevOut = hpOut;
     out = hpOut;
 
-    readPos += 2.0f;
+    // The write head advances one sample per call too, so stepping the read
+    // head by 1 reads at 2x = one octave up (2.0 gave 3x, an octave + a fifth).
+    readPos += 1.0f;
     if (readPos >= grainSizeF)
         readPos -= grainSizeF;
 

@@ -9,7 +9,7 @@ juce_add_plugin(O-Wind
     PLUGIN_CODE OWnd
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Wind${OUARICON_DEV_SUFFIX}"
-    VERSION "1.22.5"
+    VERSION "1.23.0"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -30,6 +30,7 @@ target_sources(O-Wind
         Source/DSP/JetExciter.h
         Source/DSP/JetNonlinearity.h
         Source/DSP/DCBlocker.h
+        Source/DSP/NoteModeFilter.h
         Source/DSP/BoreWaveguide.h
         Source/DSP/InstrumentPresets.h
         Source/DSP/StereoWidth.h
@@ -132,7 +133,7 @@ if(OUARICON_BUILD_TESTS)
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(O-Wind ${CMAKE_CURRENT_SOURCE_DIR}/Source)
 
-    # 1.22.3 RT-defect gates (chunk / steal) — macOS only (malloc_logger).
+    # Processor gates (RT defects, pitch, tuning, velocity, shimmer) — macOS only (malloc_logger).
     if(APPLE)
         ouaricon_add_processor_console(O-Wind ${CMAKE_CURRENT_SOURCE_DIR}/Source
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/render-harness/main.cpp render-test)

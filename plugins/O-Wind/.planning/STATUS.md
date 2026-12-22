@@ -1,11 +1,11 @@
 ---
 plugin: O-Wind
-version: 1.22.5
+version: 1.23.0
 stage: 4
 phase: verify
 status: installed
 gsd_phase: installed
-last_updated: 2026-04-26
+last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

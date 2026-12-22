@@ -30,7 +30,7 @@
     1. JetExciter: breath -> Bernoulli jet velocity + noise + bore feedback
     2. Jet Delay: embouchure-controlled Lagrange3rd delay
     3. JetNonlinearity: tanh saturation at labium
-    4. DCBlocker: remove DC offset
+    4. DCBlocker + NoteModeFilter: remove DC, keep the loop on the played note
     5. BoreWaveguide: bidirectional Thiran delays + loss/reflection/radiation filters
     6. Output + feedback loop (bore feedback stored for next sample)
 
@@ -105,11 +105,13 @@ void FluteSynthVoice::startNote (int midiNoteNumber, float velocity,
     // physical-model period sees the tuned frequency on sample 0
     // (Pattern 2 — no attack zipper). FluteSynthVoice uses float currentFrequency;
     // cast through double at the helper boundary (same pattern as O-Bells).
+    // Kept as a ratio: the table entry is one-shot, and the per-block tuning
+    // query must re-apply the offset instead of overwriting it.
+    noteTuningRatio = 1.0f;
     if (pendingTuningSource != nullptr)
-    {
-        currentFrequency = static_cast<float> (Ouaricon::NoteExpression::applyPendingTuning (
-            *pendingTuningSource, midiNoteNumber, static_cast<double> (currentFrequency)));
-    }
+        noteTuningRatio = static_cast<float> (Ouaricon::NoteExpression::applyPendingTuning (
+            *pendingTuningSource, midiNoteNumber, 1.0));
+    currentFrequency *= noteTuningRatio;
 
     // Apply pitch bend
     float bendedFreq = currentFrequency * std::pow (2.0f, pitchBendSemitones / 12.0f);
@@ -171,6 +173,10 @@ void FluteSynthVoice::startNote (int midiNoteNumber, float velocity,
     // Start breath attack envelope (with humanized attack time and chiff amplitude)
     jetExciter.startNote (velocity, attackTimeScale, noiseBurstScale);
 
+    // Velocity scales the sustained level: square root of velocity, anchored so
+    // that velocity 100 keeps its level (20 = -7 dB, 64 = -1.9 dB, 127 = +1 dB)
+    velocityGain = std::sqrt (velocity * 127.0f / 100.0f);
+
     // Reset release fade
     releaseFade = 1.0f;
     releaseFadeInc = 0.0f;
@@ -218,6 +224,7 @@ void FluteSynthVoice::stopNote (float, bool allowTailOff)
         jetExciter.reset();
         jetNonlinearity.reset();
         dcBlocker.reset();
+        noteModeFilter.reset();
         boreWaveguide.reset();
         jetDelay.reset();
         oversampling.reset();
@@ -388,6 +395,7 @@ void FluteSynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
             jetExciter.reset();
             jetNonlinearity.reset();
             dcBlocker.reset();
+            noteModeFilter.reset();
             boreWaveguide.reset();
             jetDelay.reset();
             oversampling.reset();  // half-band state must not leak into the next note
@@ -501,6 +509,17 @@ void FluteSynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
         float excitation = jetExciter.processSample (-boreFeedback);
 
+        // The breath just reached zero mid-note (full Flutter Tongue, breath
+        // controller): drop the offset left in the loop filters, or the
+        // returning breath saturates on it and the loop locks below the note.
+        const bool jetStopped = jetExciter.getLastJetVelocity() < JetNonlinearity::minJetVelocity;
+        if (jetStopped && ! jetWasStopped && ! loopInverted && ! jetExciter.isReleasing())
+        {
+            dcBlocker.reset();
+            noteModeFilter.reset();
+        }
+        jetWasStopped = jetStopped;
+
         // ========== STEP 2: Jet Delay (Lagrange3rd) ==========
         float jetDelayLength = totalDelay - boreDelay;
         jetDelayLength = std::max (2.0f, jetDelayLength);
@@ -512,8 +531,8 @@ void FluteSynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         float labiumOutput = jetNonlinearity.processSample (jetOutput,
                                                              jetExciter.getLastJetVelocity());
 
-        // ========== STEP 4: DC Blocker ==========
-        float dcOut = dcBlocker.processSample (labiumOutput);
+        // ========== STEP 4: DC Blocker + note-mode filter ==========
+        float dcOut = noteModeFilter.processSample (dcBlocker.processSample (labiumOutput));
 
         // ========== STEP 5: Bore Waveguide ==========
         auto result = boreWaveguide.processSample (dcOut);
@@ -574,7 +593,8 @@ void FluteSynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         sample = std::tanh (sample * 0.5f) * 2.0f;
 
         // Store in oversampled buffer
-        osData[i] = sample;
+        // (velocity after the clip, so it changes level only, not tone)
+        osData[i] = sample * velocityGain;
     }
 
     // 4. Downsample back to native rate
@@ -747,7 +767,7 @@ void FluteSynthVoice::updateParametersFromAPVTS()
     // Re-query tuning engine per block so tuning changes take effect on held notes
     if (tuningEngine != nullptr)
     {
-        float newFreq = static_cast<float> (tuningEngine->getFrequency (currentMidiNote));
+        float newFreq = static_cast<float> (tuningEngine->getFrequency (currentMidiNote)) * noteTuningRatio;
         if (std::abs (newFreq - currentFrequency) > 0.01f)
         {
             currentFrequency = newFreq;
@@ -762,6 +782,9 @@ void FluteSynthVoice::updateParametersFromAPVTS()
     // in the feedback loop beyond the explicit delay lines.
     // BoreWaveguide sampleRate is already the internal (2x) rate.
     float bendedFreq = currentFrequency * std::pow (2.0f, pitchBendSemitones / 12.0f);
+    const float reflection = endReflMapped * jetReflMapped;
+    loopInverted = reflection * (1.0f - 2.0f * reversedJet) < 0.0f;
+    updateLoopTuning (std::abs (reflection));
     float boreFilterDelay = boreWaveguide.getFilterPhaseDelay (bendedFreq);
     float dcPhaseDelay = dcBlocker.getPhaseDelay (
         static_cast<double> (bendedFreq), internalSampleRate);
@@ -801,6 +824,40 @@ void FluteSynthVoice::updateParametersFromAPVTS()
         currentPreset = InstrumentPresets::getPreset (presetIdx);
         applyPresetCoefficients();
     }
+}
+
+// Keep the loop oscillating at the played note: the mode with the most loop
+// gain wins, so the note must have more of it than the mode far below it (DC
+// blocker phase lead) and than its own overtones. See NoteModeFilter.h.
+void FluteSynthVoice::updateLoopTuning (float loopReflection)
+{
+    // Inverted loops (negative Jet/End Reflection, Reversed Jet > 50 %) have no
+    // mode at the note: they sound around an octave below it by design. They
+    // keep the loop exactly as it was before 1.23.0.
+    if (loopInverted)
+    {
+        dcBlocker.setPole (0.995f);
+        noteModeFilter.setBypassed();
+        return;
+    }
+
+    constexpr double cornerRatio  = 0.1;   // DC blocker corner / note frequency
+    constexpr double marginDb     = 3.0;   // extra rejection on top of the loss at the note
+    constexpr double minLoopGain  = 1.5;   // below 1.0 the note cannot sustain
+
+    const double noteHz = static_cast<double> (currentFrequency)
+                        * std::pow (2.0, static_cast<double> (pitchBendSemitones) / 12.0);
+    const double loss = std::max (1.0e-6, boreWaveguide.getLossMagnitude (noteHz));
+
+    dcBlocker.setCorner (cornerRatio * noteHz, internalSampleRate);
+
+    // Reversed Jet is a deliberate gain reduction and is left out of the floor.
+    const double loopGain = loss * static_cast<double> (loopReflection
+                                                        * currentPreset.jetAmplification
+                                                        * currentPreset.jetGain);
+    noteModeFilter.set (noteHz, internalSampleRate,
+                        marginDb - 20.0 * std::log10 (loss),
+                        std::max (1.0, minLoopGain / std::max (1.0e-6, loopGain)));
 }
 
 void FluteSynthVoice::applyPresetCoefficients()

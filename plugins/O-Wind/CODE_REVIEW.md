@@ -688,6 +688,9 @@ the first completion may never fire, leaving its JS `await` pending forever. Gua
    override, `drainAndUpdate()` first in processBlock, pending-table pointer at prepare);
    per-voice tuning consumed via atomic `exchange` — no cross-voice bleed; no keyswitches, so
    no silent opt-in trap. ✓
+   **Correction (v1.23.0, 2026-12-22):** the offset was consumed correctly but the per-block
+   tuning re-query then overwrote it, so it had no audible effect. Fixed and gated
+   (`O-Wind-render-test tuning`).
 9. **Embedded-tuning period pushed before `setCustomIntervals`** (PluginEditor.cpp:450-452). ✓
 10. **Oversampled-path filter corners** — all voice filters designed AND run at the internal
     2× rate; FX at native rate; no corner shift. `setLatencySamples` from oversampler latency. ✓

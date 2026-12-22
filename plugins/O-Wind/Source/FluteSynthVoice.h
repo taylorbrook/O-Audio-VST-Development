@@ -41,6 +41,7 @@
 #include "DSP/JetExciter.h"
 #include "DSP/JetNonlinearity.h"
 #include "DSP/DCBlocker.h"
+#include "DSP/NoteModeFilter.h"
 #include "DSP/BoreWaveguide.h"
 #include "DSP/InstrumentPresets.h"
 #include "NoteExpression.h"  // modules/tuning/note-expression (PendingTuningTable + helpers)
@@ -75,6 +76,7 @@ public:
 private:
     void updateParametersFromAPVTS();
     void cacheParameterPointers();
+    void updateLoopTuning (float loopReflection);
 
     juce::AudioProcessorValueTreeState* parameters = nullptr;
 
@@ -124,6 +126,9 @@ private:
     JetExciter jetExciter;
     JetNonlinearity jetNonlinearity;
     DCBlocker dcBlocker;
+    NoteModeFilter noteModeFilter;
+    bool loopInverted = false;           // net negative reflection, see updateLoopTuning
+    bool jetWasStopped = false;
     BoreWaveguide boreWaveguide;
 
     // Jet delay line (Lagrange3rd for real-time embouchure modulation)
@@ -167,7 +172,9 @@ private:
     float currentOverblowEase = 0.6f;
 
     // Voice state
-    float currentFrequency = 440.0f;
+    float currentFrequency = 440.0f;     // tuning-engine pitch * noteTuningRatio
+    float noteTuningRatio = 1.0f;        // VST3 Note Expression offset, held for the note
+    float velocityGain = 1.0f;           // output scaling by velocity, 1.0 at velocity 100
     int currentMidiNote = 60;
     double internalSampleRate = 88200.0;  // 2x oversampled
     double nativeSampleRate = 44100.0;

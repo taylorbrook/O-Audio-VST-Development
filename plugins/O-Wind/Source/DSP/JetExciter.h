@@ -176,22 +176,21 @@ public:
         float jetVelocity = std::pow (effectivePressure, 1.5f);
 
         // Strouhal turbulence noise: bandpass centered on f_s = 0.2 * v / d
-        float turbulence = 0.0f;
-        if (breathNoiseParam > 0.0f)
+        // The noise is what starts the oscillation, so it never goes fully to
+        // zero: Breath Noise 0 keeps an inaudible floor. The floor is below the
+        // parameter's first step, so every other setting is unchanged.
+        float whiteNoise = noiseRng.nextFloat() * 2.0f - 1.0f;
+        float filteredNoise = noiseBandpass.processSample (whiteNoise);
+        float noiseGain = std::max (breathNoiseParam, noiseFloor) * jetVelocity * jetVelocity;
+
+        // Chiff transient: multiply noise by decaying boost during attack
+        if (chiffLevel > 0.01f)
         {
-            float whiteNoise = noiseRng.nextFloat() * 2.0f - 1.0f;
-            float filteredNoise = noiseBandpass.processSample (whiteNoise);
-            float noiseGain = breathNoiseParam * jetVelocity * jetVelocity;
-
-            // Chiff transient: multiply noise by decaying boost during attack
-            if (chiffLevel > 0.01f)
-            {
-                noiseGain *= (1.0f + chiffLevel);
-                chiffLevel *= chiffDecayCoeff;
-            }
-
-            turbulence = filteredNoise * noiseGain;
+            noiseGain *= (1.0f + chiffLevel);
+            chiffLevel *= chiffDecayCoeff;
         }
+
+        float turbulence = filteredNoise * noiseGain;
 
         // Store jet velocity for Verge (1995) nonlinearity model
         lastJetVelocity = jetVelocity;
@@ -244,6 +243,7 @@ private:
     // Parameters (set once per block)
     float breathPressureParam = 0.5f;
     float breathNoiseParam = 0.15f;
+    static constexpr float noiseFloor = 5.0e-4f;  // 50 dB below the default breath noise
     float jetReflectionParam = 0.5f;
     float vibratoRate = 5.0f;
     float vibratoDepth = 0.0f;

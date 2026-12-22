@@ -1,5 +1,28 @@
 # O-Wind Changelog
 
+## [1.23.0] - 2026-12-22
+
+**Every note from C3 to C7 now plays at its own pitch, at every sample rate. All presets sound different: notes that already worked are slightly rounder, and velocity now changes loudness.**
+
+### Fixed
+
+- **Low notes jumped to a higher register and high notes gave a 75-95 Hz rumble**, and where that happened moved with the sample rate. With the factory presets only 20-28 of the 49 notes from MIDI 48 to 96 were right at any one rate. The air-column loop could settle on an overtone or on a low resonance caused by its own DC blocker instead of the played note. The DC blocker now follows the note (its corner was 70 Hz at 44.1 kHz and 306 Hz at 192 kHz, not the 7 Hz intended), a filter centred on the note favours it over the loop's other resonances, and the darkest presets keep enough gain for high notes to sound.
+- **Note Expression tuning (Dorico microtones) was lost** in the first block of every note. The offset now holds for the whole note, also when the tuning or A4 reference changes under it.
+- **Breath Noise 0 was silent.** An inaudible trace of noise, 50 dB below the default, now starts the note. Every other Breath Noise value is unchanged.
+- **Reverb Shimmer added an octave and a fifth instead of an octave.** At Shimmer 100 % with the default Size it also fed back until the reverb ran away to a loud sustained tone; it now dies away.
+- With Flutter Tongue at 100 %, or a breath controller returning to zero, the restarting note could lock below its pitch.
+
+### Changed
+
+- **Velocity now sets the sustained level**, not only the attack: 20 = -7 dB, 64 = -1.9 dB, 100 = unchanged, 127 = +1 dB.
+- Notes that already worked have a 3rd harmonic about 3-5 dB lower on average. Level stays within 0.3 dB on average, except Native Am. Flute (+0.8 dB, up to +3.9 dB on its highest notes).
+- Flutter Tongue at 100 % is up to 6 dB quieter around C4-C5. No factory preset uses it.
+- Unchanged, bit for bit at velocity 100: sounds with a negative Jet or End Reflection, or Reversed Jet above 50 %.
+
+### Testing
+
+- `O-Wind-render-test` gains pitch (8 presets, MIDI 48-96, 44.1 / 48 / 96 kHz, within 30 cents), tuning, noise0, flutter, inverted, velocity and shimmer gates: 63 of 63 pass; on 1.22.5, 49 of the 63 fail.
+
 ## [1.22.5] — 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**

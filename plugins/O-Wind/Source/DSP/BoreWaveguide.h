@@ -236,6 +236,18 @@ public:
 
     float getFeedback() const { return boreFeedback; }
 
+    // Magnitude the loop filters leave at `freq` in one round trip (end
+    // reflection coefficient not included). 1.0 = lossless.
+    double getLossMagnitude (double freq) const
+    {
+        const double f = juce::jlimit (1.0, sampleRate * 0.45, freq);
+        const double lowpass = boreLossLow.coefficients->getMagnitudeForFrequency (f, sampleRate)
+                             * boreLossHigh.coefficients->getMagnitudeForFrequency (f, sampleRate);
+        const double lossAmount = 1.0 - static_cast<double> (infiniteSustainParam) * 0.95;
+        return (lowpass * lossAmount + 1.0 - lossAmount)
+             * endReflectionFilter.coefficients->getMagnitudeForFrequency (f, sampleRate);
+    }
+
     // Compute combined filter phase delay at the fundamental frequency (in samples)
     // Used for dynamic loop delay compensation instead of static constant
     float getFilterPhaseDelay (float fundamentalFreq) const

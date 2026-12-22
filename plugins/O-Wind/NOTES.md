@@ -1,7 +1,7 @@
 # O-Wind — Development Notes
 
 **Status:** 📦 Installed
-**Version:** 1.22.3
+**Version:** 1.23.0
 **Type:** Synth (Physical Model Flute) — 2× oversampled jet-drive waveguide (Verge 1995)
 
 ## Known Limitations
@@ -21,6 +21,13 @@
 
 ## Timeline
 
+- **2026-12-22 — v1.23.0:** Loop mode selection fixed (O-Wind-1/2): the loop has a mode near every
+  multiple of the note plus one far below it, and the one with the most gain usually wins. DC blocker corner
+  now 0.1 x note (was a fixed pole: 70-306 Hz by host rate), `NoteModeFilter` rejects the other modes,
+  loop gain at the note floored at 1.5. Do not lower the corner ratio: at 0.05 high notes still rumble
+  now and then; at 0.2 low notes go flat. Inverted loops (negative reflection, Reversed Jet > 50 %) are
+  deliberately left as they were, bit for bit. Also Note Expression tuning held per note, Breath Noise 0
+  speaks, velocity scales level (anchor 100), shimmer is a true octave. Gates: `O-Wind-render-test`, 63 checks.
 - **2026-11-25 — v1.22.3:** RT defects: oversized host block chunked to the prepared size (voices + FX; per-chunk MIDI, since JUCE Synthesiser fires out-of-range events early), alloc-free voice steal (`WindSynthesiser.h`, WtSynthesiser port). New `O-Wind-render-test` gates chunk/steal, 10/10.
 - **2026-09-27 — v1.22.0:** UI pass (review 260924-nho R4/R5): AA text tokens, disabled/bypassed rows dim graphics not text, tuning muted text #6A5640, bundled EB Garamond via one `--serif` token (4 stacks folded). measure-ui 50/177 → 0/177 below AA; check-ui-labels 172 PASS unchanged. No DSP change. R7 (keyboard/ARIA knobs) still open.
 - **v1.17.0–v1.21.0:** i18n en/fr/zh-Hans, hover-help, localized tuning panel (see CHANGELOG).
