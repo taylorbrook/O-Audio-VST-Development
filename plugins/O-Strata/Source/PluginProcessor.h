@@ -283,14 +283,15 @@ public:
     const CycleCapture& getCycleCapture (int oscIndex) const { return cycleCapture[juce::jlimit (0, 1, oscIndex)]; }
 
     // ─── Shared base-value ramp rows (plan Decision 5; RESEARCH §2.4) ───
-    // 24 SmoothedValues (22 modulated base params + ModWheel + Aftertouch) filled
-    // once per processBlock into rampBuffers (24 rows × samplesPerBlock) BEFORE the
+    // One 5 ms ramp per StrataVoice row (39 base params + ModWheel + Aftertouch), filled
+    // once per processBlock into rampBuffers (rows × samplesPerBlock) BEFORE the
     // voices render; voices index a row with the loop's ABSOLUTE sample position, so
     // juce::Synthesiser's sub-block split at MIDI events costs nothing. Row order =
-    // StrataVoice's (0 Pos … 10 TerSat for A, 11–21 for B, 22 ModWheel, 23 Aftertouch);
-    // rows 6 / 17 hold log2 (Terrain Freq). A host that exceeds samplesPerBlock reads
+    // StrataVoice's (0 Pos … 10 TerSat for A, 11–21 for B, then StrataVoice::RampRow);
+    // rows 6 / 17 hold log2 (Terrain Freq); the two cutoff rows ramp geometrically. The
+    // rows snap while no voice is active. A host that exceeds samplesPerBlock reads
     // the last ramp sample (index clamped; never setSize on the audio thread).
-    static constexpr int kNumRampRows = 24;
+    static constexpr int kNumRampRows = StrataVoice::kNumRamps;
     const float* getRampRow (int row) const { return rampBuffers.getReadPointer (juce::jlimit (0, kNumRampRows - 1, row)); }
     int getRampCapacity() const { return rampCapacity; }
 
@@ -324,14 +325,23 @@ public:
     double getLastPlayedFrequency() const { return lastPlayedFrequency.load (std::memory_order_relaxed); }
     void setLastPlayedFrequency (double freq) { lastPlayedFrequency.store (freq, std::memory_order_relaxed); }
 
-    /** True if any MIDI note other than excludeNote is currently held.
-        Gates glide "Legato" mode (WR-06). */
-    bool isAnyNoteHeldExcept (int excludeNote) const
+    /** True if any MIDI note other than excludeNote is held at the current
+        render position. Gates glide "Legato" mode (WR-06). Audio thread only.
+
+        O-Strata-2: asks the voices, not noteStates. noteStates is filled from
+        the whole block before the synth runs, so it holds the END-of-block
+        state: a legato overlap that finished inside the block read as "nothing
+        held", and a note later in the block read as already down. */
+    bool isAnyNoteHeldExcept (int excludeNote) const { return synthesiser.isAnyKeyDownExcept (excludeNote); }
+
+    /** True if this MIDI note is currently held. Gates the per-note pitch-bend
+        release (O-Strata-1): a voice tailing off must not clear the bend of a
+        note that has already been re-struck. */
+    bool isNoteHeld (int midiNote) const
     {
-        for (int i = 0; i < 128; ++i)
-            if (i != excludeNote && noteStates[static_cast<size_t> (i)].load (std::memory_order_relaxed))
-                return true;
-        return false;
+        if (midiNote < 0 || midiNote > 127)
+            return false;
+        return noteStates[static_cast<size_t> (midiNote)].load (std::memory_order_relaxed);
     }
 
     // ─── Preset Manager (factory + user presets) ───
@@ -352,7 +362,43 @@ public:
 private:
     juce::AudioProcessorValueTreeState parameters;
     OuariconPresetManager presetManager;
-    StrataSynthesiser synthesiser;   // alloc-free findVoiceToSteal (see StrataSynthesiser.h)
+
+    /** juce::Synthesiser splits the block at MIDI events and calls renderVoices()
+        once per sub-block; the voices re-seed their free-running LFOs from
+        globalLfoPhase at the top of every one of those calls. So the phase has to
+        advance per SUB-block, not per processBlock (O-Strata-3) — otherwise every
+        event rewinds the LFO to the block start. The sub-block lengths sum to the
+        block length, so the phase at the end of a block, which fxLfo[] reads, is
+        unchanged. */
+    struct VoiceSynthesiser final : StrataSynthesiser   // alloc-free findVoiceToSteal (see StrataSynthesiser.h)
+    {
+        explicit VoiceSynthesiser (OStrataAudioProcessor& p) : owner (p) {}
+
+        using juce::Synthesiser::renderVoices; // keep the double overload visible
+        void renderVoices (juce::AudioBuffer<float>& outputAudio,
+                           int startSample, int numSamples) override;
+
+        // `voices` directly, not getVoice (i): that takes the lock per voice.
+        bool isAnyVoiceActive() const
+        {
+            for (const auto* voice : voices)
+                if (voice->isVoiceActive())
+                    return true;
+            return false;
+        }
+
+        bool isAnyKeyDownExcept (int note) const
+        {
+            for (const auto* voice : voices)
+                if (voice->isVoiceActive() && voice->isKeyDown() && voice->getCurrentlyPlayingNote() != note)
+                    return true;
+            return false;
+        }
+
+        OStrataAudioProcessor& owner;
+    };
+
+    VoiceSynthesiser synthesiser { *this };
     // VST3 Note Expression support (module-owned table + raw-event scratch)
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;
     TuningEngine tuningEngine;
@@ -362,10 +408,12 @@ private:
     CycleCapture cycleCapture[2];
 
     std::array<juce::SmoothedValue<float>, kNumRampRows> baseRamps;
+    std::array<juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>, 2> cutoffRamps;
     juce::AudioBuffer<float> rampBuffers;
     int rampCapacity = 0;
-    std::atomic<float>* pRampParam[kNumRampRows - 2] = {};   // the 22 base parameters in row order
-    void fillRampRows (int numSamples);
+    static constexpr int kNumRampParams = StrataVoice::rowModWheel;   // the rows before the wheel
+    std::array<std::atomic<float>*, kNumRampParams> pRampParam {};
+    void fillRampRows (int numSamples, bool snap);
 
     int lastTuningPreset = -1;
     int lastTonic = -1;
@@ -472,7 +520,7 @@ private:
     std::atomic<double> currentBPM { 120.0 };
 
     // Shared global LFO phase accumulators for free-running mode.
-    // Advanced at block rate after renderNextBlock; voices copy from here when lfoNFreeRun=true.
+    // Advanced after each synthesiser sub-block (VoiceSynthesiser::renderVoices); voices copy from here when lfoNFreeRun=true.
     std::array<double, 4> globalLfoPhase {};
     void advanceGlobalLfoPhases (int numSamples, double sampleRate);
 

@@ -662,13 +662,21 @@ OStrataAudioProcessor::OStrataAudioProcessor()
     // Processor-level mod matrix for global FX destinations (WR-02)
     fxModMatrix.setAPVTS (&parameters);
 
-    // Shared ramp rows: the 22 base parameters in StrataVoice row order
+    // Shared ramp rows: the base parameters in StrataVoice row order
     {
         static const char* const kRowSuffix[11] = { "Pos", "OrbAspect", "OrbRot", "OrbCX", "OrbCY", "OrbMod",
                                                     "TerFreq", "TerModX", "TerModY", "OrbFeedback", "TerSat" };
         for (int osc = 0; osc < 2; ++osc)
             for (int r = 0; r < 11; ++r)
-                pRampParam[osc * 11 + r] = parameters.getRawParameterValue (juce::String (osc == 0 ? "oscA" : "oscB") + kRowSuffix[r]);
+                pRampParam[static_cast<size_t> (osc * 11 + r)] = parameters.getRawParameterValue (juce::String (osc == 0 ? "oscA" : "oscB") + kRowSuffix[r]);
+
+        static const char* const kRowIds[] { "oscALevel", "oscBLevel", "oscAPan", "oscBPan", "oscMix",
+                                             "oscAWarpAmt", "oscBWarpAmt", "subLevel", "noiseLevel",
+                                             "filtACutoff", "filtBCutoff", "filtARes", "filtBRes",
+                                             "filtADrive", "filtBDrive", "filtAEnvDepth", "filtBEnvDepth" };
+        static_assert (std::size (kRowIds) == static_cast<size_t> (kNumRampParams - StrataVoice::rowOscALevel));
+        for (size_t i = 0; i < std::size (kRowIds); ++i)
+            pRampParam[static_cast<size_t> (StrataVoice::rowOscALevel) + i] = parameters.getRawParameterValue (kRowIds[i]);
     }
 
     // Reaper for retired objects (see retire / timerCallback) + latency follow-up
@@ -693,8 +701,23 @@ OStrataAudioProcessor::~OStrataAudioProcessor()
 // Audio Processing
 // ═══════════════════════════════════════════════════════════════════
 
+void OStrataAudioProcessor::VoiceSynthesiser::renderVoices (juce::AudioBuffer<float>& outputAudio,
+                                                             int startSample, int numSamples)
+{
+    juce::Synthesiser::renderVoices (outputAudio, startSample, numSamples);
+
+    // O-Strata-3: the voices above seeded their free-running LFOs from
+    // owner.globalLfoPhase on entry. Advance it now, by THIS sub-block's length,
+    // so the next sub-block carries on instead of rewinding to the block start.
+    owner.advanceGlobalLfoPhases (numSamples, owner.getSampleRate());
+}
+
 void OStrataAudioProcessor::advanceGlobalLfoPhases (int numSamples, double sampleRate)
 {
+    // An infinite increment would turn the phases into NaN for good.
+    if (numSamples <= 0 || ! (sampleRate > 0.0) || ! std::isfinite (sampleRate))
+        return;
+
     // Keep in sync with the rate calculation in StrataVoice::renderNextBlock.
     // Param pointers are cached in the constructor — juce::String construction
     // heap-allocates and must never happen on the audio thread (CR-06).
@@ -756,10 +779,10 @@ void OStrataAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     for (int i = 0; i < kNumRampRows; ++i)
     {
         baseRamps[static_cast<size_t> (i)].reset (sampleRate, static_cast<double> (harnessRampSeconds.load()));
-        baseRamps[static_cast<size_t> (i)].setCurrentAndTargetValue (0.0f);
     }
-    fillRampRows (rampCapacity);   // snap every row to its current base value (no start-up glide)
-    for (auto& r : baseRamps) r.setCurrentAndTargetValue (r.getTargetValue());
+    for (auto& r : cutoffRamps)
+        r.reset (sampleRate, static_cast<double> (harnessRampSeconds.load()));
+    fillRampRows (rampCapacity, true);   // snap every row to its current base value (no start-up glide)
 
     // IN-04: the distortion oversampler is skipped entirely when bypassed, so
     // its latency is reported only when it runs. Kept current by timerCallback.
@@ -853,14 +876,14 @@ void OStrataAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             aftertouchValue.store (msg.getChannelPressureValue() / 127.0f, std::memory_order_relaxed);
     }
 
-    // Shared base-value ramp rows for this block (voices read them by absolute sample index)
-    fillRampRows (buffer.getNumSamples());
+    // Shared base-value ramp rows for this block (voices read them by absolute sample
+    // index). With no voice sounding there is nothing to declick, so the rows snap: the
+    // first note after a preset load or a knob move starts on the new values.
+    fillRampRows (buffer.getNumSamples(), ! synthesiser.isAnyVoiceActive());
 
-    // Render synth voices
+    // Render synth voices. VoiceSynthesiser::renderVoices also advances the shared
+    // free-running LFO phases, one sub-block at a time (O-Strata-3).
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());
-
-    // Advance shared free-running LFO phases for next block
-    advanceGlobalLfoPhases (buffer.getNumSamples(), getSampleRate());
 
     // Global FX mod destinations (WR-02): evaluate the processor-level matrix
     // once per block. Sources are the global LFOs (sampled at the shared
@@ -1112,36 +1135,38 @@ void OStrataAudioProcessor::timerCallback()
         retired.end());
 }
 
-void OStrataAudioProcessor::fillRampRows (int numSamples)
+void OStrataAudioProcessor::fillRampRows (int numSamples, bool snap)
 {
-    jassert (numSamples <= rampCapacity);   // a host exceeding samplesPerBlock reads the last ramp sample
+    // A host exceeding samplesPerBlock reads the last ramp sample; the ramp carries on in the next block.
     const int n = juce::jmin (numSamples, rampCapacity);
+
+    const auto fill = [n, snap] (auto& ramp, float target, float* row)
+    {
+        if (snap)
+            ramp.setCurrentAndTargetValue (target);
+        else
+            ramp.setTargetValue (target);
+
+        if (ramp.isSmoothing())
+            for (int s = 0; s < n; ++s)
+                row[s] = ramp.getNextValue();
+        else
+            juce::FloatVectorOperations::fill (row, target, n);
+    };
 
     for (int i = 0; i < kNumRampRows; ++i)
     {
-        float target;
-        if (i < kNumRampRows - 2)
-        {
-            target = pRampParam[i]->load();
-            if (i == 6 || i == 17)
-                target = std::log2 (target);   // exact-log Terrain Freq ramps in log2 (Stage 2 CONTEXT constraint)
-        }
-        else
-            target = i == kNumRampRows - 2 ? modWheelValue.load (std::memory_order_relaxed)
-                                           : aftertouchValue.load (std::memory_order_relaxed);
+        float target = i == StrataVoice::rowModWheel   ? modWheelValue.load (std::memory_order_relaxed)
+                     : i == StrataVoice::rowAftertouch ? aftertouchValue.load (std::memory_order_relaxed)
+                     : pRampParam[static_cast<size_t> (i)]->load();
+        if (i == 6 || i == StrataVoice::kRampsPerOsc + 6)
+            target = std::log2 (target);   // exact-log Terrain Freq ramps in log2 (Stage 2 CONTEXT constraint)
 
-        auto& ramp = baseRamps[static_cast<size_t> (i)];
-        ramp.setTargetValue (target);
         float* row = rampBuffers.getWritePointer (i);
-        if (ramp.isSmoothing())
-        {
-            for (int s = 0; s < n; ++s)
-                row[s] = ramp.getNextValue();
-        }
+        if (i == StrataVoice::rowFiltACutoff || i == StrataVoice::rowFiltBCutoff)
+            fill (cutoffRamps[static_cast<size_t> (i - StrataVoice::rowFiltACutoff)], target, row);
         else
-        {
-            juce::FloatVectorOperations::fill (row, target, n);
-        }
+            fill (baseRamps[static_cast<size_t> (i)], target, row);
     }
 }
 

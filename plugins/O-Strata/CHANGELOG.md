@@ -1,5 +1,26 @@
 # O-Strata Changelog
 
+## [1.2.0] - 2026-12-22
+
+Voice fixes from the December review: pitch bend, glide, free-running LFOs, Bandlimited aliasing, voice stealing and automation. No parameter, range, preset or state-format change. The 18 factory presets render bit-identical to 1.1.6.
+
+### Fixed
+
+- **Pitch bend applies from the first sample of a note.** A note played while the wheel was held up or down started unbent until the wheel moved again. A key whose note had ended bent kept that bend and came back detuned.
+- **Glide starts from the previous note.** In Legato and Always, a note slid in from whatever pitch its voice had last played (A4 for a voice not used yet), and an isolated Legato note glided when it should not. The start phases are now also reset on each note in these modes, as they already were with glide Off. Legato follows the order of notes inside a host block.
+- **Glide runs at the same speed in every register.** It now moves in pitch, not in Hz: an octave up and an octave down take the same time.
+- **Free Run LFOs no longer jump at MIDI events.** Every note, controller or wheel event inside a host block sent the free-running LFOs back to the start of the block.
+- **Bandlimited follows pitch modulation and warp.** Quality = Bandlimited chose its partials from the note's pitch alone, so Pitch modulation and the Sync, Window and Bend warps folded partials back from Nyquist. High notes with strong modulation or warp are cleaner, and also softer and darker, because the partials that folded are gone. FM warp is not covered; use 2x or 4x for bright FM sounds.
+- **Stealing a voice no longer clicks.** The stolen voice's last sample now decays over 2 ms instead of dropping to 0 at once.
+- **Automation no longer steps once per host block.** Level, pan, osc mix, warp amount, sub and noise level, cutoff, resonance, drive and filter envelope depth now ramp over 5 ms, as the terrain and orbit controls already did. When no voice is sounding all of them are set at once, so the first note after a preset load starts on the new values.
+- **A pitch-wheel move keeps Note Expression tuning.** A Dorico microtonal note jumped back to its untuned pitch at the first wheel event.
+
+### Testing
+
+- New `O-Strata-voice-gate-check`: 78 checks pass on 1.2.0; 49 of the same 78 fail on 1.1.6. The render harness reads 170 of 173, the same three H9 rows as 1.1.6.
+- Factory presets, 12 notes each from C2 to G8 through the full signal path, 1.1.6 against 1.2.0: 18 of 18 bit-identical.
+- Not yet listened to.
+
 ## [1.1.6] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

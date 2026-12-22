@@ -88,14 +88,53 @@ public:
         chebA = a; chebB = b; imgA = ia; imgB = ib;
     }
 
-    // Row order of the 24 smoothed base values (plan Decision 6; reused by the
-    // Phase 2.3 processor ramp rows): 0 Pos, 1 OrbAspect, 2 OrbRot, 3 OrbCX,
-    // 4 OrbCY, 5 OrbMod, 6 TerFreq (log2), 7 TerModX, 8 TerModY, 9 OrbFeedback,
-    // 10 TerSat for osc A; 11–21 the same for osc B; 22 ModWheel; 23 Aftertouch.
-    static constexpr int kNumRamps = 24;
+    // Row order of the smoothed base values (the processor's shared ramp rows).
+    // 0 Pos, 1 OrbAspect, 2 OrbRot, 3 OrbCX, 4 OrbCY, 5 OrbMod, 6 TerFreq (log2),
+    // 7 TerModX, 8 TerModY, 9 OrbFeedback, 10 TerSat for osc A; 11–21 the same for
+    // osc B. The rest (O-Strata-5) used to be read once per render call and stepped
+    // at block rate. The cutoffs ramp geometrically, everything else linearly.
+    // ModWheel and Aftertouch are not parameters and stay last.
     static constexpr int kRampsPerOsc = 11;
+    enum RampRow : int
+    {
+        rowOscALevel = 2 * kRampsPerOsc, rowOscBLevel,
+        rowOscAPan,       rowOscBPan,
+        rowOscMix,
+        rowOscAWarpAmt,   rowOscBWarpAmt,
+        rowSubLevel,      rowNoiseLevel,
+        rowFiltACutoff,   rowFiltBCutoff,
+        rowFiltARes,      rowFiltBRes,
+        rowFiltADrive,    rowFiltBDrive,
+        rowFiltAEnvDepth, rowFiltBEnvDepth,
+        rowModWheel,      rowAftertouch,
+        kNumRamps
+    };
 
 private:
+    /** Drop this voice's note from the TuningEngine per-note bend table (O-Strata-1).
+        Called where a note truly ends — the immediate branch of stopNote() and the
+        tail-off completion in renderNextBlock() — never at note-off, because JUCE
+        tail-offs the old voice of a re-struck note before the new voice reads
+        getFrequency(). Held notes are skipped for the same reason. An entry that is
+        stranded anyway (a held note whose voice was stolen) is overwritten by the
+        wheel seed in startNote() on the next strike. */
+    void releaseNotePitchBend();
+
+    // ─── Steal tail (O-Strata-5) ────────────────────────────────────
+    // A hard stop (voice steal, all-sound-off) used to step the output to 0 in
+    // one sample. The voice's last output sample, plus whatever is left of an
+    // earlier tail, now decays over 2 ms on a raised cosine underneath the new
+    // note. Same scheme as O-Prism and O-simpleWavetable. No allocation.
+    void startStealTail() noexcept;
+    void renderStealTail (float* left, float* right, int startSample, int numSamples) noexcept;
+    void clearStealTail() noexcept;
+    float stealTailWeight() const noexcept;
+
+    static constexpr double kStealTailSeconds = 0.002;
+    float lastOutL = 0.0f, lastOutR = 0.0f;   // this voice's latest output sample
+    float tailL = 0.0f, tailR = 0.0f;
+    int tailLength = 1, tailPos = 0, tailLeft = 0;
+
     juce::AudioProcessorValueTreeState* parameters = nullptr;
     TuningEngine* tuningEngine = nullptr;
     OStrataAudioProcessor* processor = nullptr;
@@ -118,11 +157,8 @@ private:
     std::atomic<float>* pOscADetune = nullptr;
     std::atomic<float>* pOscAWidth = nullptr;
     std::atomic<float>* pOscAPos = nullptr;
-    std::atomic<float>* pOscALevel = nullptr;
-    std::atomic<float>* pOscAPan = nullptr;
     // Osc A warp
     std::atomic<float>* pOscAWarpType = nullptr;
-    std::atomic<float>* pOscAWarpAmt = nullptr;
     // Osc A terrain / orbit (parameter-spec.md v2 rows 12–28; all 17 cached; Terrain Blur is read by the TerrainScheduler, not here)
     std::atomic<float>* pOscATerrain = nullptr;
     std::atomic<float>* pOscATerFreq = nullptr;
@@ -149,11 +185,8 @@ private:
     std::atomic<float>* pOscBDetune = nullptr;
     std::atomic<float>* pOscBWidth = nullptr;
     std::atomic<float>* pOscBPos = nullptr;
-    std::atomic<float>* pOscBLevel = nullptr;
-    std::atomic<float>* pOscBPan = nullptr;
     // Osc B warp
     std::atomic<float>* pOscBWarpType = nullptr;
-    std::atomic<float>* pOscBWarpAmt = nullptr;
     // Osc B terrain / orbit
     std::atomic<float>* pOscBTerrain = nullptr;
     std::atomic<float>* pOscBTerFreq = nullptr;
@@ -172,31 +205,19 @@ private:
     std::atomic<float>* pOscBOrbFeedback = nullptr;
     std::atomic<float>* pOscBOrbFbDamp = nullptr;
     std::atomic<float>* pOscBQuality = nullptr;
-    // Osc mix
-    std::atomic<float>* pOscMix = nullptr;
     // Sub & Noise
     std::atomic<float>* pSubShape = nullptr;
     std::atomic<float>* pSubOctave = nullptr;
-    std::atomic<float>* pSubLevel = nullptr;
     std::atomic<float>* pSubRouting = nullptr;
     std::atomic<float>* pNoiseType = nullptr;
-    std::atomic<float>* pNoiseLevel = nullptr;
     // Filter A
     std::atomic<float>* pFiltAType = nullptr;
-    std::atomic<float>* pFiltACutoff = nullptr;
-    std::atomic<float>* pFiltARes = nullptr;
-    std::atomic<float>* pFiltADrive = nullptr;
     std::atomic<float>* pFiltAKeyTrack = nullptr;
     // Filter B
     std::atomic<float>* pFiltBType = nullptr;
-    std::atomic<float>* pFiltBCutoff = nullptr;
-    std::atomic<float>* pFiltBRes = nullptr;
-    std::atomic<float>* pFiltBDrive = nullptr;
     std::atomic<float>* pFiltBKeyTrack = nullptr;
     // Filter routing
     std::atomic<float>* pFiltRouting = nullptr;
-    std::atomic<float>* pFiltAEnvDepth = nullptr;
-    std::atomic<float>* pFiltBEnvDepth = nullptr;
     // Envelopes
     std::atomic<float>* pAmpAttack = nullptr;
     std::atomic<float>* pAmpDecay = nullptr;
@@ -231,6 +252,11 @@ private:
     std::atomic<float>* pVelocityCurve = nullptr;
 
     double currentFrequency = 0.0;
+
+    // This note's VST3 Note Expression tuning as a frequency ratio (O-Strata-5).
+    // The pending-table slot is consumed at note-on, so the voice has to keep
+    // the value for later pitch-wheel moves. 1.0 = no expression.
+    double noteTuningRatio = 1.0;
     float noteVelocity = 0.0f;
     int currentMidiNote = -1;
     double voiceSampleRate = 44100.0;
@@ -248,9 +274,9 @@ private:
     const TerrainImage* imgB = nullptr;
 
     // Core 9 smoothing (QUAL-02) lives in the processor since Phase 2.3 (plan
-    // Decision 5): 24 shared ramp rows filled per block, read here by absolute
-    // sample index — every voice sees identical, always-current base values and
-    // no note-on snap is needed.
+    // Decision 5): shared ramp rows (RampRow) filled per block, read here by absolute
+    // sample index — every voice sees identical, always-current base values. The
+    // processor snaps the rows while no voice sounds, so no note-on snap is needed here.
 
     /** Per-sample oscillator feed: ramp rows + mod offsets → the nine per-sample setters. */
     void feedOscillator (TerrainOscillator& osc, int rowBase, int destBase, const float* rowValues);

@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed (not published)
-- **Version:** 1.1.5
+- **Version:** 1.2.0
 - **Type:** Synth (Microtonal Wave Terrain)
 
 ## Lifecycle Timeline
@@ -20,6 +20,7 @@
 - 2026-09-13 — Stage 4 Round B (Phase 4.2) executed: the padded Chebyshev evaluator on the audio thread (H7 Bandlimited 11.69 % → 4.5 %, accuracy contracted in `--gate clenshaw`), the S&H LFO under the harness phase seed (all 20 H2 preset rows bit-stable), `ci-tests.yml` with a `plugin` dispatch input and O-Strata's macOS-harness + Windows-VST3 jobs (COMPAT-02), the listening material and `LISTENING.md`, CHANGELOG v1.0.0, local install + validators. Details: `.planning/stages/4-polish/SUMMARY.md`
 - 2026-09-26 — v1.1.0 `/improve`: UI pass per the 260924-nho design review, Phase C (R4/R5/R7). O-Prism v1.30.0's pass applied as a patch (61/66 hunks clean; knob-setup and `.toggle-btn` hand-ported), Strata-only regions tokenised by hand; `--notice-ink` added; EB Garamond direct-embedded. Contrast below-AA 270 → 73 / 683 (remaining = bypassed FX + disabled mod rows), 0 under 9px; shell diff back to 0 px against O-Prism v1.30.0. Backup `backups/O-Strata/v1.0.0/`. Details: CHANGELOG [1.1.0].
 - 2026-11-25 — v1.1.5 `/improve`: RT defects. The distortion oversampler is chunked to the prepared block (an oversized host block segfaulted), and so are Delay and Reverb (their DryWetMixer dry FIFO dropped dry past the prepared length). Dry/wet is mixed in the oversampled domain: the default `DryWetMixer` had ignored `setWetLatency`, and even a sized one combs near Nyquist through the IIR halfband. Voice steal no longer allocates (`StrataSynthesiser.h`, port of `WtSynthesiser.h`). Latency is rounded. New harness gates: `fxblock`, `drywet`, `steal`. Backup `backups/O-Strata/v1.1.4/`. Details: CHANGELOG [1.1.5].
+- 2026-12-22 — v1.2.0 `/improve`: O-Strata-1 to O-Strata-5 from the 261222 review, ported from O-Prism 1.30 to 1.32. **Bend:** `startNote` seeds the per-note bend from the wheel; `releaseNotePitchBend` clears it at note end. **Glide:** `ampEnvelope.isActive()` instead of `getCurrentlyPlayingNote()`, `isAnyNoteHeldExcept` asks the voices, log-domain `GlideProcessor`. **LFO:** `VoiceSynthesiser::renderVoices` advances the global phases per sub-block. **Bandlimited:** `TerrainOscillator::setBandlimitTop`, called every sample, rebuilds the taper when the demand rises by more than 2 % and otherwise checks every 32 samples from the note start (block-size independent). Demand = pitch × pitch modulation × warp rate (Sync / Window / Bend: 1 + 3 × amount). A warp never takes the cut-off below D_c = 4: Cosine Wells has nothing on the first diagonal and went silent. FM is left out on purpose: tracking the modulator's peak slope cleaned FM 1.0 from about -20 to -60 dB but cost 6 to 16 dB of level at A4 to A6, and FM 0.3 lost 7 to 14 dB at A4 where it was already clean. **Steal:** 2 ms tail. **Zipper:** ramp rows 24 → 41 (`StrataVoice::RampRow`), snapped while no voice is active. **Note Expression:** the voice keeps `noteTuningRatio`. New gate `O-Strata-voice-gate-check` (run it with `CFFIXED_USER_HOME` set). Still open from the review: O-Strata-6 (distortion) and O-Strata-7 (LFO-rate latch). Backup `backups/O-Strata/v1.1.6/`.
 
 ## Attribution & licence
 

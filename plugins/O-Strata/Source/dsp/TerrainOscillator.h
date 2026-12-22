@@ -145,6 +145,15 @@ public:
         plan Decision 27 — a downward glide never leaves a diagonal above Nyquist). */
     void updateBlockRate (double noteHz, double dmaxHz);
 
+    /** Bandlimited, every sample before getNextSampleStereo (O-Strata-4): `hz` is the
+        highest pitch the taper has to cover now — max (glide target, glided) × coarse /
+        fine × pitch modulation. Sync, Window and Bend raise the local scan rate above it;
+        that factor is added here (FM is not covered, see localTopHz). The taper is rebuilt at once when the demand rises by more
+        than 2 % (inside the law's one-harmonic margin) and otherwise checked every 32
+        samples, counted from the note start, so it does not depend on the block
+        size. No-op outside Bandlimited; a steady unwarped note never rebuilds. */
+    void setBandlimitTop (double hz) noexcept;
+
     // Harness-only switches (ARCH "Harness design"); copied from the processor
     // atomics by the voice at block start. Never parameters.
     void setKernelBypass (bool b)          { kernelBypass = b; }
@@ -178,6 +187,11 @@ public:
 private:
     enum class XfadeKind { Quality, Set };
     void buildChebWeights (int idx, double dc) noexcept;
+    /** hz raised by what the active warp does to the local scan rate. */
+    double localTopHz (double hz) const noexcept;
+    /** The diagonal cut-off for a note at `hz` read at up to `topHz`. */
+    double cutoffFor (double hz, double topHz) const noexcept;
+    void resetBandlimitTracking() noexcept;
     float scan (double phase, int partial, bool shadow) noexcept;
     float saturate (float y) const noexcept;
     double applyWarp (double phase) const noexcept;
@@ -257,6 +271,12 @@ private:
     bool chebActive = false;                    // this block evaluates chebEvalPadded (chebW[chebCur])
     bool chebBypass = false;                    // harness
     double lastDc = -1.0;
+    // Taper tracking (O-Strata-4)
+    static constexpr int kTaperTick = 32;
+    static constexpr double kWarpFloor = 4.0;   // see cutoffFor
+    double bandHz = 0.0;                        // pitch the current taper was built for
+    double bandTopHz = 0.0;                     // local rate the current taper covers; 0 = not set since the note start
+    int taperCountdown = kTaperTick;
     // The crossfade's old path: which evaluator (Chebyshev or analytic) and which copy
     bool shadowIsCheb = false;
     int shadowIdx = 1;

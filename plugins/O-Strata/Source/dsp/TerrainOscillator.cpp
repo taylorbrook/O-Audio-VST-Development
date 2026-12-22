@@ -72,6 +72,7 @@ void TerrainOscillator::prepare (double sampleRate)
     dcX1L = dcY1L = dcX1R = dcY1R = 0.0;
     lastNormalisedOrbitMod = -10.0f;
     lastRotation = 1.0e9f;
+    resetBandlimitTracking();
     setFrequency (frequency);
 }
 
@@ -130,6 +131,7 @@ void TerrainOscillator::reset()
     dcX1L = dcY1L = dcX1R = dcY1R = 0.0;
     xfadeRemaining = 0;
     fresh = true;
+    resetBandlimitTracking();
 }
 
 void TerrainOscillator::resetWithPhase (double phase)
@@ -144,6 +146,7 @@ void TerrainOscillator::resetWithPhase (double phase)
     dcX1L = dcY1L = dcX1R = dcY1R = 0.0;
     xfadeRemaining = 0;
     fresh = true;
+    resetBandlimitTracking();
 }
 
 void TerrainOscillator::resetWithRandomPhases (uint32_t seed)
@@ -164,6 +167,7 @@ void TerrainOscillator::resetWithRandomPhases (uint32_t seed)
     dcX1L = dcY1L = dcX1R = dcY1R = 0.0;
     xfadeRemaining = 0;
     fresh = true;
+    resetBandlimitTracking();
 }
 
 void TerrainOscillator::setUnison (int count, float detune, float width)
@@ -219,13 +223,81 @@ void TerrainOscillator::buildChebWeights (int idx, double dc) noexcept
     // (DSP-05 branch-free-on-data holds); block-rate, no allocation.
     const float* src = chebSet->c.data();
     float* dst = chebW[idx];
+    float weight[kChebDegree + 1];
+    for (int d = 0; d <= kChebDegree; ++d)
+        weight[d] = chebTaperWeight (d, dc);
     for (int n = 0; n <= kChebDegree; ++n)
     {
         const int rowStart = chebRowStart (n);
         for (int m = 0; m < kChebPadRow; ++m)
-            dst[n * kChebPadRow + m] = (m + n <= kChebDegree) ? src[rowStart + m] * chebTaperWeight (n + m, dc)
+            dst[n * kChebPadRow + m] = (m + n <= kChebDegree) ? src[rowStart + m] * weight[n + m]
                                                               : 0.0f;
     }
+}
+
+void TerrainOscillator::resetBandlimitTracking() noexcept
+{
+    bandHz = bandTopHz = 0.0;
+    taperCountdown = kTaperTick;
+}
+
+double TerrainOscillator::localTopHz (double hz) const noexcept
+{
+    // Largest d(read phase)/dt over a cycle, matching subSample / applyWarp.
+    switch (warpType)
+    {
+        case WarpType::Sync:
+        case WarpType::Window:
+            return warpAmount > 0.001f ? hz * (1.0 + static_cast<double> (warpAmount) * 3.0) : hz;
+        case WarpType::Bend:   // d/dp p^e peaks at e, at the end of the cycle
+            return hz * (1.0 + static_cast<double> (warpAmount) * 3.0);
+        case WarpType::FM:     // not covered: a taper deep enough to stop FM folding costs 6 to 16 dB
+                               // of level on ordinary notes (measured, NOTES v1.2.0). 2x / 4x is the cure.
+        case WarpType::Off:
+        default:
+            return hz;
+    }
+}
+
+double TerrainOscillator::cutoffFor (double hz, double topHz) const noexcept
+{
+    const int K = orbitKNominal (orbitKind);
+    double dc = chebDiagonalCutoff (currentSampleRate, K, topHz);
+
+    // A warp never takes the second diagonal away from a note that has it unwarped.
+    // Terrains even in x and y (Cosine Wells) have nothing on the first one, so the
+    // peak-rate law alone would silence warped notes that sound without the warp.
+    if (topHz > hz)
+        dc = juce::jmax (dc, juce::jmin (kWarpFloor, chebDiagonalCutoff (currentSampleRate, K, hz)));
+
+    // From D_c = 18 up every diagonal has weight 1, so larger values are the same taper.
+    return juce::jmin (static_cast<double> (kChebDegree + 2), dc);
+}
+
+void TerrainOscillator::setBandlimitTop (double hz) noexcept
+{
+    if (! chebActive)
+        return;
+
+    const double top = localTopHz (hz);
+    const bool tick = --taperCountdown <= 0;
+    if (tick)
+        taperCountdown = kTaperTick;
+
+    if (! tick && top <= bandTopHz * 1.02)
+        return;
+
+    bandHz = hz;
+    bandTopHz = top;
+    const double dc = cutoffFor (hz, top);
+    if (std::abs (dc - lastDc) <= 1.0e-6)
+        return;
+
+    // chebBuilt is this block's published set (updateBlockRate has just checked it), and
+    // the reaper frees nothing before the block ends. A running fade reads the other copy.
+    chebSet = chebBuilt;
+    buildChebWeights (chebCur, dc);
+    lastDc = dc;
 }
 
 void TerrainOscillator::updateBlockRate (double noteHz, double dmaxHz)
@@ -268,7 +340,14 @@ void TerrainOscillator::updateBlockRate (double noteHz, double dmaxHz)
         const bool wantActive = quality == Quality::Bandlimited && ! chebBypass
                              && candidate != nullptr && candidate->key.terrain == static_cast<int> (terrainKind);
         const ChebyshevSet* wantSet = wantActive ? candidate : nullptr;
-        const double dc = wantActive ? chebDiagonalCutoff (currentSampleRate, orbitKNominal (orbitKind), dmaxHz) : -1.0;
+        // Once a note runs, setBandlimitTop owns the pitch the taper covers; the block
+        // start only follows a new set or orbit (O-Strata-4).
+        if (wantActive && (bandTopHz <= 0.0 || ! chebActive))
+        {
+            bandHz = dmaxHz;
+            bandTopHz = localTopHz (dmaxHz);
+        }
+        const double dc = wantActive ? cutoffFor (bandHz, bandTopHz) : -1.0;
 
         if (wantActive != chebActive || wantSet != chebBuilt)
         {
@@ -301,7 +380,7 @@ void TerrainOscillator::updateBlockRate (double noteHz, double dmaxHz)
         }
         else if (wantActive && std::abs (dc - lastDc) > 1.0e-6)
         {
-            // D_c moved (glide / pitch modulation): rebuild in place — the law is
+            // D_c moved (a new note's pitch, or the orbit): rebuild in place — the law is
             // continuous in f, so no fade (plan Decision 29).
             chebSet = wantSet; buildChebWeights (chebCur, dc);
             lastDc = dc;

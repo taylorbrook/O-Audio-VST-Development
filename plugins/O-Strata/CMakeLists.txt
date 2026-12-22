@@ -9,7 +9,7 @@ juce_add_plugin(O-Strata
     PLUGIN_CODE OuSt
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Strata${OUARICON_DEV_SUFFIX}"
-    VERSION 1.1.6
+    VERSION 1.2.0
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -140,6 +140,14 @@ if(OUARICON_BUILD_TESTS AND APPLE)
     # Gates H1–H9 + tuning + smoke; see tests/render-harness/README.md.
     ouaricon_add_processor_console(O-Strata ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/render-harness/main.cpp render-test)
+
+    # v1.2.0 — voice gate for review findings O-Strata-1 to O-Strata-5: bend at
+    # note-on, glide, free-running LFOs, the Bandlimited taper under warp and pitch
+    # modulation, voice-steal click, parameter zipper, Note Expression under the
+    # wheel. Builds against v1.1.6 unchanged, which is its negative control.
+    # Exit code = number of failed checks. Run with CFFIXED_USER_HOME set.
+    ouaricon_add_processor_console(O-Strata ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/voice_gate_check.cpp voice-gate-check)
 
     # Fixtures resolve from the source tree, never from cwd (Stage 1 trap).
     target_compile_definitions(O-Strata-render-test PRIVATE

@@ -55,10 +55,7 @@ void StrataVoice::setAPVTS (juce::AudioProcessorValueTreeState* apvts)
     pOscADetune    = apvts->getRawParameterValue ("oscADetune");
     pOscAWidth     = apvts->getRawParameterValue ("oscAWidth");
     pOscAPos       = apvts->getRawParameterValue ("oscAPos");
-    pOscALevel     = apvts->getRawParameterValue ("oscALevel");
-    pOscAPan       = apvts->getRawParameterValue ("oscAPan");
     pOscAWarpType  = apvts->getRawParameterValue ("oscAWarpType");
-    pOscAWarpAmt   = apvts->getRawParameterValue ("oscAWarpAmt");
     pOscATerrain     = apvts->getRawParameterValue ("oscATerrain");
     pOscATerFreq     = apvts->getRawParameterValue ("oscATerFreq");
     pOscATerModX     = apvts->getRawParameterValue ("oscATerModX");
@@ -84,10 +81,7 @@ void StrataVoice::setAPVTS (juce::AudioProcessorValueTreeState* apvts)
     pOscBDetune    = apvts->getRawParameterValue ("oscBDetune");
     pOscBWidth     = apvts->getRawParameterValue ("oscBWidth");
     pOscBPos       = apvts->getRawParameterValue ("oscBPos");
-    pOscBLevel     = apvts->getRawParameterValue ("oscBLevel");
-    pOscBPan       = apvts->getRawParameterValue ("oscBPan");
     pOscBWarpType  = apvts->getRawParameterValue ("oscBWarpType");
-    pOscBWarpAmt   = apvts->getRawParameterValue ("oscBWarpAmt");
     pOscBTerrain     = apvts->getRawParameterValue ("oscBTerrain");
     pOscBTerFreq     = apvts->getRawParameterValue ("oscBTerFreq");
     pOscBTerModX     = apvts->getRawParameterValue ("oscBTerModX");
@@ -106,30 +100,18 @@ void StrataVoice::setAPVTS (juce::AudioProcessorValueTreeState* apvts)
     pOscBOrbFbDamp   = apvts->getRawParameterValue ("oscBOrbFbDamp");
     pOscBQuality     = apvts->getRawParameterValue ("oscBQuality");
 
-    pOscMix        = apvts->getRawParameterValue ("oscMix");
-
     pSubShape      = apvts->getRawParameterValue ("subShape");
     pSubOctave     = apvts->getRawParameterValue ("subOctave");
-    pSubLevel      = apvts->getRawParameterValue ("subLevel");
     pSubRouting    = apvts->getRawParameterValue ("subRouting");
     pNoiseType     = apvts->getRawParameterValue ("noiseType");
-    pNoiseLevel    = apvts->getRawParameterValue ("noiseLevel");
 
     pFiltAType     = apvts->getRawParameterValue ("filtAType");
-    pFiltACutoff   = apvts->getRawParameterValue ("filtACutoff");
-    pFiltARes      = apvts->getRawParameterValue ("filtARes");
-    pFiltADrive    = apvts->getRawParameterValue ("filtADrive");
     pFiltAKeyTrack = apvts->getRawParameterValue ("filtAKeyTrack");
 
     pFiltBType     = apvts->getRawParameterValue ("filtBType");
-    pFiltBCutoff   = apvts->getRawParameterValue ("filtBCutoff");
-    pFiltBRes      = apvts->getRawParameterValue ("filtBRes");
-    pFiltBDrive    = apvts->getRawParameterValue ("filtBDrive");
     pFiltBKeyTrack = apvts->getRawParameterValue ("filtBKeyTrack");
 
     pFiltRouting   = apvts->getRawParameterValue ("filtRouting");
-    pFiltAEnvDepth = apvts->getRawParameterValue ("filtAEnvDepth");
-    pFiltBEnvDepth = apvts->getRawParameterValue ("filtBEnvDepth");
 
     pAmpAttack     = apvts->getRawParameterValue ("ampAttack");
     pAmpDecay      = apvts->getRawParameterValue ("ampDecay");
@@ -193,6 +175,9 @@ void StrataVoice::prepare (double sampleRate, int /*samplesPerBlock*/)
     lfo2.prepare (sampleRate);
     lfo3.prepare (sampleRate);
     lfo4.prepare (sampleRate);
+
+    tailLength = juce::jmax (1, static_cast<int> (std::lround (kStealTailSeconds * sampleRate)));
+    clearStealTail();
 }
 
 bool StrataVoice::canPlaySound (juce::SynthesiserSound* sound)
@@ -221,12 +206,15 @@ void StrataVoice::feedOscillator (TerrainOscillator& osc, int rowBase, int destB
 }
 
 void StrataVoice::startNote (int midiNoteNumber, float velocity,
-                            juce::SynthesiserSound*, int /*currentPitchWheelPosition*/)
+                            juce::SynthesiserSound*, int currentPitchWheelPosition)
 {
-    // Note: juce::Synthesiser::startVoice assigns currentlyPlayingNote BEFORE calling
-    // startNote, so `wasActive` is always true here (inherited O-Prism quirk, left as is;
-    // recorded in the Stage 2 Round A SUMMARY).
-    bool wasActive = getCurrentlyPlayingNote() >= 0;
+    // O-Strata-2: ask the envelope, not getCurrentlyPlayingNote(). juce::Synthesiser
+    // assigns the new note number BEFORE it calls startNote(), so that test was
+    // always true: every glide started from whatever pitch this voice object
+    // last played, and the start phases were never reset. A stolen voice has
+    // already been through stopNote (false), so it reads inactive here and
+    // takes the last-played seed below like any other fresh voice.
+    const bool wasActive = ampEnvelope.isActive();
     currentMidiNote = midiNoteNumber;
 
     // Apply velocity curve transformation
@@ -246,9 +234,18 @@ void StrataVoice::startNote (int midiNoteNumber, float velocity,
         noteVelocity = velocity;
     }
 
-    // Get base frequency from TuningEngine
+    // Base frequency from TuningEngine, with this note's bend seeded from the
+    // wheel position the host hands us at note-on (O-Strata-1). The bend table is
+    // per note and JUCE only delivers pitchWheelMoved to voices that are already
+    // sounding: without the seed a note struck under a held wheel started unbent,
+    // and one re-struck after it had ended bent kept the old bend. A centred wheel
+    // seeds 0.0f, which leaves the frequency exactly as it was.
     if (tuningEngine != nullptr)
+    {
+        const float wheelBend = (static_cast<float> (currentPitchWheelPosition) - 8192.0f) / 8192.0f;
+        tuningEngine->setPitchBend (midiNoteNumber, wheelBend);
         currentFrequency = tuningEngine->getFrequency (midiNoteNumber);
+    }
     else
         currentFrequency = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
 
@@ -256,17 +253,23 @@ void StrataVoice::startNote (int midiNoteNumber, float velocity,
     // Compose multiplicatively after TuningEngine, before glide/oscillator setup.
     // Helper uses exchange(0.0) internally so retriggered notes at the same
     // pitch in a later block don't inherit a stale offset.
+    //
+    // O-Strata-5: taken as a ratio (the helper applied to 1.0) and kept, because
+    // the slot is empty from here on and pitchWheelMoved() rebuilds the
+    // frequency from TuningEngine alone.
+    noteTuningRatio = 1.0;
     if (pendingTuningSource != nullptr)
     {
-        currentFrequency = Ouaricon::NoteExpression::applyPendingTuning (
-                               *pendingTuningSource, midiNoteNumber, currentFrequency);
+        noteTuningRatio = Ouaricon::NoteExpression::applyPendingTuning (
+                              *pendingTuningSource, midiNoteNumber, 1.0);
     }
+    currentFrequency *= noteTuningRatio;
 
     if (parameters == nullptr)
         return;
 
-    // Glide (WR-06). "Legato" glides only while another note is held (or on a
-    // stolen voice); "Always" glides on every note, seeding a fresh voice from
+    // Glide (WR-06). "Legato" glides only while another note is held;
+    // "Always" glides on every note, seeding a fresh voice from
     // the processor-level last-played frequency so polyphonic glide is audible
     // beyond voice-stealing pressure.
     int glideMode = static_cast<int> (pGlideMode->load());
@@ -425,8 +428,12 @@ void StrataVoice::stopNote (float /*velocity*/, bool allowTailOff)
     }
     else
     {
+        if (ampEnvelope.isActive())
+            startStealTail(); // O-Strata-5: decay the last sample, never a step to 0
+
         ampEnvelope.reset();
         filterEnvelope.reset();
+        releaseNotePitchBend();
         clearCurrentNote();
     }
 }
@@ -434,15 +441,17 @@ void StrataVoice::stopNote (float /*velocity*/, bool allowTailOff)
 void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                                    int startSample, int numSamples)
 {
-    if (parameters == nullptr || ! ampEnvelope.isActive())
+    // O-Strata-5: before the idle return — a stolen voice's tail must play
+    // whether or not a new note is sounding on this voice.
+    if (tailLeft > 0 && outputBuffer.getNumChannels() > 0)
+        renderStealTail (outputBuffer.getWritePointer (0),
+                         outputBuffer.getNumChannels() > 1 ? outputBuffer.getWritePointer (1) : nullptr,
+                         startSample, numSamples);
+
+    if (parameters == nullptr || processor == nullptr || ! ampEnvelope.isActive())
         return;
 
     // ─── Read per-block parameters (via cached pointers) ──────────
-    float oscALevel = pOscALevel->load();
-    float oscAPan = pOscAPan->load();
-    float oscBLevel = pOscBLevel->load();
-    float oscBPan = pOscBPan->load();
-    float oscMix = pOscMix->load();
 
     // Terrain / orbit block-rate feed (Core 9 → Core 1). The choice index is
     // mapped through jlimit so HarnessIdentityX (100) is unreachable from the
@@ -502,16 +511,12 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
     // Warp parameters
     int warpTypeA = static_cast<int> (pOscAWarpType->load());
-    float warpAmtA = pOscAWarpAmt->load();
     int warpTypeB = static_cast<int> (pOscBWarpType->load());
-    float warpAmtB = pOscBWarpAmt->load();
 
     oscA.setWarpType (static_cast<WarpType> (warpTypeA));
     oscB.setWarpType (static_cast<WarpType> (warpTypeB));
 
-    float subLevel = pSubLevel->load();
     int subRouting = static_cast<int> (pSubRouting->load());
-    float noiseLevel = pNoiseLevel->load();
 
     // Oscillator coarse/fine tuning (integer/float params — don't change per-sample)
     int coarseA = static_cast<int> (pOscACoarse->load());
@@ -524,27 +529,21 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     // Pitch-tracked terrain frequency uses the glide TARGET (ARCH Algorithm
     // "Pitch tracking"), not the per-sample glided value; the Bandlimited
     // truncation law takes max (target, current) so a downward glide never leaves
-    // a diagonal above Nyquist (plan Decision 27).
-    const double glideTop = juce::jmax (glide.getTargetFrequency(), glide.getCurrentFrequency());
+    // a diagonal above Nyquist (plan Decision 27). Inside the block the sample loop
+    // keeps the law current through setBandlimitTop (O-Strata-4).
+    const double glideTarget = glide.getTargetFrequency();
+    const double glideTop = juce::jmax (glideTarget, glide.getCurrentFrequency());
     oscA.updateBlockRate (glide.getTargetFrequency() * pitchRatioA, glideTop * pitchRatioA);
     oscB.updateBlockRate (glide.getTargetFrequency() * pitchRatioB, glideTop * pitchRatioB);
 
     // Filter parameters
     int filtAType = static_cast<int> (pFiltAType->load());
-    float filtACutoff = pFiltACutoff->load();
-    float filtARes = pFiltARes->load();
-    float filtADrive = pFiltADrive->load();
     float filtAKeyTrack = pFiltAKeyTrack->load();
 
     int filtBType = static_cast<int> (pFiltBType->load());
-    float filtBCutoff = pFiltBCutoff->load();
-    float filtBRes = pFiltBRes->load();
-    float filtBDrive = pFiltBDrive->load();
     float filtBKeyTrack = pFiltBKeyTrack->load();
 
     int filtRouting = static_cast<int> (pFiltRouting->load());
-    float filtAEnvDepth = pFiltAEnvDepth->load();
-    float filtBEnvDepth = pFiltBEnvDepth->load();
 
     // Read BPM from processor
     double bpm = (processor != nullptr) ? processor->getCurrentBPM() : 120.0;
@@ -613,21 +612,12 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                                       + modMatrix.getModOffset (ModDest::OscBDetune)),
                     pOscBWidth->load());
 
-    // Smoothed base values (Core 9): the processor's shared ramp rows, read by
-    // absolute sample index. ModWheel / Aftertouch ride rows 22 / 23.
+    // Smoothed base values (Core 9, O-Strata-5): the processor's shared ramp rows,
+    // read by absolute sample index.
     const float* rampRow[kNumRamps];
-    int rampLast = 0;
-    if (processor != nullptr)
-    {
-        for (int i = 0; i < kNumRamps; ++i)
-            rampRow[i] = processor->getRampRow (i);
-        rampLast = juce::jmax (0, processor->getRampCapacity() - 1);
-    }
-    else
-    {
-        static const float kZeroRow[1] = { 0.0f };
-        for (int i = 0; i < kNumRamps; ++i) rampRow[i] = kZeroRow;
-    }
+    for (int i = 0; i < kNumRamps; ++i)
+        rampRow[i] = processor->getRampRow (i);
+    const int rampLast = juce::jmax (0, processor->getRampCapacity() - 1);
     float rampValues[kNumRamps];
 
     // fb = 0 block skip (plan Decision 17): the displacement arithmetic runs only
@@ -644,14 +634,9 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
     // Configure filters (L and R share same settings)
     filterAL.setType (filtAType);
-    filterAL.setDrive (static_cast<double> (filtADrive));
     filterAR.setType (filtAType);
-    filterAR.setDrive (static_cast<double> (filtADrive));
-
     filterBL.setType (filtBType);
-    filterBL.setDrive (static_cast<double> (filtBDrive));
     filterBR.setType (filtBType);
-    filterBR.setDrive (static_cast<double> (filtBDrive));
 
     auto* leftChannel = outputBuffer.getWritePointer (0);
     auto* rightChannel = outputBuffer.getNumChannels() > 1
@@ -675,6 +660,8 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
         if (! ampEnvelope.isActive())
         {
+            lastOutL = lastOutR = 0.0f; // ended by itself: nothing to declick
+            releaseNotePitchBend();
             clearCurrentNote();
             break;
         }
@@ -698,6 +685,23 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
             for (int i = 0; i < kNumRamps; ++i)
                 rampValues[i] = rampRow[i][idx];
         }
+        const float oscALevel     = rampValues[rowOscALevel];
+        const float oscBLevel     = rampValues[rowOscBLevel];
+        const float oscAPan       = rampValues[rowOscAPan];
+        const float oscBPan       = rampValues[rowOscBPan];
+        const float oscMix        = rampValues[rowOscMix];
+        const float warpAmtA      = rampValues[rowOscAWarpAmt];
+        const float warpAmtB      = rampValues[rowOscBWarpAmt];
+        const float subLevel      = rampValues[rowSubLevel];
+        const float noiseLevel    = rampValues[rowNoiseLevel];
+        const float filtACutoff   = rampValues[rowFiltACutoff];
+        const float filtBCutoff   = rampValues[rowFiltBCutoff];
+        const float filtARes      = rampValues[rowFiltARes];
+        const float filtBRes      = rampValues[rowFiltBRes];
+        const double filtADrive   = static_cast<double> (rampValues[rowFiltADrive]);
+        const double filtBDrive   = static_cast<double> (rampValues[rowFiltBDrive]);
+        const float filtAEnvDepth = rampValues[rowFiltAEnvDepth];
+        const float filtBEnvDepth = rampValues[rowFiltBEnvDepth];
 
         // ─── Per-sample modulation sources ───────────────────────
         float lfo1Val = lfo1.getNextSample();  // [-1, 1]
@@ -714,8 +718,8 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         modMatrix.setSourceValue (ModSource::FilterEnv, static_cast<float> (filtEnvVal));
         modMatrix.setSourceValue (ModSource::Velocity, noteVelocity);
         modMatrix.setSourceValue (ModSource::NoteNum, currentMidiNote / 127.0f);
-        modMatrix.setSourceValue (ModSource::ModWheel, rampValues[22]);
-        modMatrix.setSourceValue (ModSource::Aftertouch, rampValues[23]);
+        modMatrix.setSourceValue (ModSource::ModWheel, rampValues[rowModWheel]);
+        modMatrix.setSourceValue (ModSource::Aftertouch, rampValues[rowAftertouch]);
 
         // Evaluate all active routes
         modMatrix.evaluate();
@@ -751,6 +755,14 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         // FM cross-routing: each osc uses previous sample from the other
         oscA.setFMInput (lastOscBOut);
         oscB.setFMInput (lastOscAOut);
+
+        // O-Strata-4: the highest pitch this sample needs the Bandlimited taper to
+        // cover. The oscillator adds its own warp on top.
+        {
+            const double topFreq = juce::jmax (glideTarget, glidedFreq) * pitchModRatio;
+            oscA.setBandlimitTop (topFreq * pitchRatioA);
+            oscB.setBandlimitTop (topFreq * pitchRatioB);
+        }
 
         // Oscillator stereo output
         double oscAL, oscAR, oscBL, oscBR;
@@ -793,9 +805,11 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         // blocker), before sub / noise / filters. Production never sets it.
         if (preFilterTap)
         {
-            leftChannel[sample] += static_cast<float> (mixedL * envVal);
+            lastOutL = static_cast<float> (mixedL * envVal);
+            lastOutR = static_cast<float> (mixedR * envVal);
+            leftChannel[sample] += lastOutL;
             if (rightChannel != nullptr)
-                rightChannel[sample] += static_cast<float> (mixedR * envVal);
+                rightChannel[sample] += lastOutR;
             continue;
         }
 
@@ -868,6 +882,11 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         filterBL.setResonance (static_cast<double> (modResB));
         filterBR.setResonance (static_cast<double> (modResB));
 
+        filterAL.setDrive (filtADrive);
+        filterAR.setDrive (filtADrive);
+        filterBL.setDrive (filtBDrive);
+        filterBR.setDrive (filtBDrive);
+
         // Filter routing (true stereo processing)
         double filteredL, filteredR;
 
@@ -895,10 +914,59 @@ void StrataVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         outL *= envVal * noteVelocity;
         outR *= envVal * noteVelocity;
 
-        leftChannel[sample] += static_cast<float> (outL);
+        lastOutL = static_cast<float> (outL);
+        lastOutR = static_cast<float> (outR);
+
+        leftChannel[sample] += lastOutL;
         if (rightChannel != nullptr)
-            rightChannel[sample] += static_cast<float> (outR);
+            rightChannel[sample] += lastOutR;
     }
+}
+
+float StrataVoice::stealTailWeight() const noexcept
+{
+    // Raised cosine 1 -> 0 over tailLength samples: zero slope at both ends.
+    return static_cast<float> (0.5 + 0.5 * std::cos (kPi * static_cast<double> (tailPos)
+                                                         / static_cast<double> (tailLength)));
+}
+
+void StrataVoice::startStealTail() noexcept
+{
+    // Fold in what is left of an earlier tail, so stealing the same voice twice
+    // within 2 ms does not cut that one short either.
+    const float running = tailLeft > 0 ? stealTailWeight() : 0.0f;
+    const float startL = lastOutL + tailL * running;
+    const float startR = lastOutR + tailR * running;
+    clearStealTail();
+
+    if (! std::isfinite (startL) || ! std::isfinite (startR)
+        || (startL == 0.0f && startR == 0.0f))
+        return;
+
+    tailL = startL;
+    tailR = startR;
+    tailLeft = tailLength;
+}
+
+void StrataVoice::renderStealTail (float* left, float* right, int startSample, int numSamples) noexcept
+{
+    const int n = juce::jmin (numSamples, tailLeft);
+    for (int i = 0; i < n; ++i)
+    {
+        const float weight = stealTailWeight();
+        left[startSample + i] += tailL * weight;
+        if (right != nullptr)
+            right[startSample + i] += tailR * weight;
+        ++tailPos;
+    }
+    tailLeft -= n;
+}
+
+void StrataVoice::clearStealTail() noexcept
+{
+    lastOutL = lastOutR = 0.0f;
+    tailL = tailR = 0.0f;
+    tailPos = tailLeft = 0;
 }
 
 void StrataVoice::pitchWheelMoved (int newPitchWheelValue)
@@ -907,13 +975,27 @@ void StrataVoice::pitchWheelMoved (int newPitchWheelValue)
     {
         float normalizedBend = (static_cast<float> (newPitchWheelValue) - 8192.0f) / 8192.0f;
         tuningEngine->setPitchBend (currentMidiNote, normalizedBend);
-        currentFrequency = tuningEngine->getFrequency (currentMidiNote);
+        currentFrequency = tuningEngine->getFrequency (currentMidiNote) * noteTuningRatio; // O-Strata-5
         glide.setTarget (currentFrequency, true);
     }
+}
+
+void StrataVoice::releaseNotePitchBend()
+{
+    if (tuningEngine == nullptr || currentMidiNote < 0)
+        return;
+
+    // A re-struck note is stopped with allowTailOff by Synthesiser::noteOn
+    // before the replacement voice runs startNote(), so the old voice must
+    // not take the live bend down with it.
+    if (processor != nullptr && processor->isNoteHeld (currentMidiNote))
+        return;
+
+    tuningEngine->clearPitchBend (currentMidiNote);
 }
 
 void StrataVoice::controllerMoved (int /*controllerNumber*/, int /*newControllerValue*/)
 {
     // MIDI CC handling is done in PluginProcessor::processBlock
-    // ModWheel and Aftertouch values are read from processor atomics
+    // ModWheel and Aftertouch reach the voice through the processor's ramp rows
 }
