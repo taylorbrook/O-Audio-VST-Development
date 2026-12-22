@@ -357,8 +357,8 @@ OReedAudioProcessor::OReedAudioProcessor()
     , parameters(*this, nullptr, "Parameters", createParameterLayout())
     , presetManager(parameters, "O-Reed")
 {
-    // Create 16 ReedWindVoice instances
-    for (int i = 0; i < 16; ++i)
+    // 16 voices (the Max Voices range) + spares for notes fading out after a steal
+    for (int i = 0; i < ReedSynthesiser::numVoices; ++i)
     {
         auto* voice = new ReedWindVoice(i);
         voice->setAPVTS(&parameters);
@@ -369,6 +369,9 @@ OReedAudioProcessor::OReedAudioProcessor()
 
     // Enable legacy mode for standard MIDI (channel range 1-16, pitchbend +/-2 semitones)
     synthesiser.enableLegacyMode(2, juce::Range<int>(1, 17));
+
+    synthesiser.setModeParameters(parameters.getRawParameterValue("polyMode"),
+                                  parameters.getRawParameterValue("maxVoices"));
 
     initializeFactoryPresets();
 
@@ -803,7 +806,7 @@ void OReedAudioProcessor::initializeFactoryPresets()
         {
             "Duduk",
             {
-                {"breathPressure", 0.45f}, {"embouchure", 0.35f}, {"reedHardness", 0.35f},
+                {"breathPressure", 0.5f}, {"embouchure", 0.35f}, {"reedHardness", 0.35f},
                 {"boreCharacter", 0.0f}, {"instrumentPreset", normalize("instrumentPreset", 9)},
                 {"reedOpening", 0.5f}, {"bellSize", 0.15f}, {"airNoise", 0.05f},
                 {"doubleReed", 0.25f}, {"boreDiameter", 0.55f},

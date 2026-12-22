@@ -31,6 +31,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "ReedWindVoice.h"
+#include "ReedSynthesiser.h"
 #include "TuningEngine.h"
 #include "ScaleGenerator.h"
 #include "EmbeddedTunings.h"
@@ -115,7 +116,7 @@ public:
 private:
     juce::AudioProcessorValueTreeState parameters;
     OuariconPresetManager presetManager;
-    juce::MPESynthesiser synthesiser;
+    ReedSynthesiser synthesiser;   // v1.8.0: mono mode + Max Voices
 
     // v1.7.2 — samplesPerBlock from the last prepareToPlay. processBlock
     // renders in chunks no longer than this: each voice's 2x/4x Oversampling

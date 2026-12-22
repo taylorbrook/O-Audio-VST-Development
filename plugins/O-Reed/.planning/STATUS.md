@@ -4,8 +4,8 @@ stage: 4
 phase: verify
 status: complete
 gsd_phase: verified
-last_updated: 2026-04-26
-version: 1.7.5
+last_updated: 2026-12-22
+version: 1.8.0
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -77,6 +77,10 @@ Progress: [####################] 100%
 ## v1.1.0 -- Phase 24 propagation (2026-04-26)
 
 VST3 Note Expression microtonal support adopted via the shared `modules/tuning/note-expression` module. **First MPE consumer of the shared module.** Composition strategy: NE delta applied INSIDE the existing `getBaseFrequencyFromTuning(midiNote)` helper at `Source/ReedWindVoice.cpp:121-138`, so all three call sites (noteStarted legato @ line 141, noteStarted normal @ line 202, notePitchbendChanged @ line 374) inherit the tuning delta with a single insertion. `exchange(0.0)` consume semantics correct for one-NE-per-noteOn delivery — first call consumes the slot, subsequent calls return base unchanged (NE applies once per noteStarted; MPE pitch-bend updates compose multiplicatively on top). PLUGIN_VERSION line added explicitly to `CMakeLists.txt` (was missing — same pattern as O-Wind v1.16.0). Tri-format build clean; freshly installed; AU validates via `verify-au-link.sh`. Version bump 1.0.12 → 1.1.0 (MINOR).
+
+## v1.8.0 -- review findings O-Reed-1 to O-Reed-7 (2026-12-22)
+
+All factory presets speak from MIDI 36 to 84. Loop voicing constants are in `Source/DSP/BoreWaveguide.h` ("Loop voicing") and `ReedModel.h`; voice allocation is in `Source/ReedSynthesiser.h`. `O-Reed-behaviour-gate` covers it (`tests/render-harness/behaviour_gate.cpp`, also `--table`, `--wav`, `--onset`, `--alias`, `--cpu`). Supersedes the Phase 24 note above: the Note Expression offset is latched per key at note-on. Open: listening pass, slow onsets of low notes, O-Reed-8 (tuning flat towards the top).
 
 ## Files Created
 - plugins/O-Reed/.planning/research/ARCHITECTURE.md

@@ -99,17 +99,10 @@ void ReedWindVoice::setAPVTS(juce::AudioProcessorValueTreeState* apvts)
 void ReedWindVoice::prepare(double sampleRate, int maxBlockSize)
 {
     sr = static_cast<float>(sampleRate);
-    currentOsFactor = 1;  // Default 2x
 
-    // Prepare DSP components at default 2x oversampled rate
-    double osRate = sampleRate * 2.0;
-    int osBlockSize = maxBlockSize * 2;
-    reedModel.prepare(osRate);
-    bore.prepare(osRate, osBlockSize);
-    bore2.prepare(osRate, osBlockSize);
-    breathEnv.prepare(osRate);
-    breathNoise.prepare(osRate, osBlockSize);
-    chamber.prepare(osRate);
+    // Delay lines sized once for the 4x rate, so a 2x/4x switch never reallocates.
+    bore.allocate(sampleRate * 4.0);
+    bore2.allocate(sampleRate * 4.0);
 
     // Initialize both oversampling instances at native block size
     oversampling2x.initProcessing(static_cast<size_t>(maxBlockSize));
@@ -121,10 +114,54 @@ void ReedWindVoice::prepare(double sampleRate, int maxBlockSize)
     voiceBuffer.setSize(1, maxBlockSize);
     voiceBuffer.clear();
 
+    setOversamplingFactor(requestedOsFactor());
     turbRng.setSeed(turbSeed);
+    resetVoiceState();
+}
 
-    prevBoreMinus = 0.0f;
-    prevBore2Minus = 0.0f;
+int ReedWindVoice::requestedOsFactor() const noexcept
+{
+    // 0 = 2x (factor 1), 1 = 4x (factor 2)
+    return (pOversampling != nullptr ? static_cast<int>(pOversampling->load()) : 0) + 1;
+}
+
+// Re-rates every DSP stage. The breath envelope keeps its state (v1.8.0,
+// O-Reed-2): resetting it here silenced the note that had just started.
+void ReedWindVoice::setOversamplingFactor(int newFactor)
+{
+    currentOsFactor = newFactor;
+    const double osRate = static_cast<double>(sr) * static_cast<double>(1 << currentOsFactor);
+    const int osBlockSize = std::max(1, voiceBuffer.getNumSamples()) * (1 << currentOsFactor);
+    reedModel.prepare(osRate);
+    reedModel2.prepare(osRate);
+    bore.prepare(osRate, osBlockSize);
+    bore2.prepare(osRate, osBlockSize);
+    breathEnv.setRate(osRate);
+    breathNoise.prepare(osRate, osBlockSize);
+    chamber.prepare(osRate);
+    getActiveOversampling().reset();
+
+    // ~20ms smoothing time constant (at oversampled rate for per-sample use)
+    paramSmoothCoeff = 1.0f - std::exp(-1.0f / (static_cast<float>(osRate) * 0.020f));
+    // Post-release bore damping: ~50ms time constant at oversampled rate
+    // Gives ~500ms bore tail after breath fully off (10 time constants to ~1e-4)
+    releaseDampCoeff = std::exp(-1.0f / (static_cast<float>(osRate) * 0.05f));
+    releaseDampGain = 1.0f;
+    prevUReed = 0.0f;
+}
+
+// Everything a clean onset starts from.
+void ReedWindVoice::resetVoiceState()
+{
+    reedModel.reset();
+    reedModel2.reset();
+    bore.reset();
+    bore2.reset();
+    breathEnv.reset();
+    breathNoise.reset();
+    chamber.reset();
+    oversampling2x.reset();
+    oversampling4x.reset();
     prevUReed = 0.0f;
     smoothedMouthpieceVol = 0.0f;
     chamberWasActive = false;
@@ -132,13 +169,40 @@ void ReedWindVoice::prepare(double sampleRate, int maxBlockSize)
     growlPhase = 0.0f;
     flutterPhase = 0.0f;
     releaseDampGain = 1.0f;
+    glideActive = false;
+    fadeAction = FadeAction::none;
+    fadeGain = 1.0f;
+}
 
-    // ~20ms smoothing time constant (at oversampled rate for per-sample use)
-    paramSmoothCoeff = 1.0f - std::exp(-1.0f / (static_cast<float>(osRate) * 0.020f));
+BoreWaveguide::Settings ReedWindVoice::readBoreSettings() const
+{
+    BoreWaveguide::Settings b;
+    b.boreCharacter   = (pBoreCharacter != nullptr) ? pBoreCharacter->load() : 0.0f;
+    b.bellSize        = (pBellSize != nullptr) ? pBellSize->load() : 0.5f;
+    b.boreDiameter    = (pBoreDiameter != nullptr) ? pBoreDiameter->load() : 0.5f;
+    b.boreLength      = (pBoreLength != nullptr) ? pBoreLength->load() : 0.5f;
+    b.infiniteSustain = (pInfiniteSustain != nullptr) ? pInfiniteSustain->load() : 0.0f;
+    b.reverseBore     = (pReverseBore != nullptr) ? pReverseBore->load() : 0.0f;
+    b.boreProfile     = (pBoreProfile != nullptr) ? pBoreProfile->load() : 0.0f;
+    b.toneHoleCutoff  = (pToneHoleCutoff != nullptr) ? pToneHoleCutoff->load() : 8000.0f;
+    b.registerHole    = (pRegisterHole != nullptr) ? pRegisterHole->load() : 0.0f;
+    return b;
+}
 
-    // Post-release bore damping: ~50ms time constant at oversampled rate
-    // Gives ~500ms bore tail after breath fully off (10 time constants to ~1e-4)
-    releaseDampCoeff = std::exp(-1.0f / (static_cast<float>(osRate) * 0.05f));
+// The note's pitch: tuning table, its Note Expression offset, pitch bend.
+float ReedWindVoice::getNoteFrequency() const
+{
+    const auto note = getCurrentlyPlayingNote();
+    float frequency = getBaseFrequencyFromTuning(note.initialNote);
+    const float bendSemitones = static_cast<float>(note.totalPitchbendInSemitones);
+    if (std::abs(bendSemitones) > 0.001f)
+        frequency *= std::pow(2.0f, bendSemitones / 12.0f);
+    return frequency;
+}
+
+void ReedWindVoice::beginStealFade() noexcept
+{
+    fadeAction = FadeAction::steal;
 }
 
 float ReedWindVoice::getBaseFrequencyFromTuning(int midiNote) const
@@ -147,14 +211,10 @@ float ReedWindVoice::getBaseFrequencyFromTuning(int midiNote) const
         ? tuningEngine->getFrequency(midiNote)
         : juce::MidiMessage::getMidiNoteInHertz(midiNote);
 
-    // VST3 Note Expression tuning delta (Dorico microtonal). Phase 24.
-    // Helper consumes slot via exchange(0.0) — first call (in noteStarted)
-    // tunes; subsequent calls in the same block (notePitchbendChanged during
-    // a held note) return base unchanged, which is correct: NE applies once
-    // per noteStarted. Single source of truth for all three call sites
-    // (noteStarted legato, noteStarted normal, notePitchbendChanged).
-    if (pendingTuningSource != nullptr)
-        freq = Ouaricon::NoteExpression::applyPendingTuning(*pendingTuningSource, midiNote, freq);
+    // VST3 Note Expression offset (Dorico microtonal), latched at note-on.
+    // v1.8.0 (O-Reed-4): it used to be consumed from the one-shot table inside
+    // this function, so the first render block recomputed the untuned pitch.
+    freq *= noteTuningRatio[static_cast<size_t>(juce::jlimit(0, 127, midiNote))];
 
     return static_cast<float>(freq);
 }
@@ -166,112 +226,44 @@ juce::dsp::Oversampling<float>& ReedWindVoice::getActiveOversampling() noexcept
 
 void ReedWindVoice::noteStarted()
 {
-    int polyMode = (pPolyMode != nullptr) ? static_cast<int>(pPolyMode->load()) : 1;
+    const auto note = getCurrentlyPlayingNote();
 
-    if (polyMode == 0 && bore.getEnergy() > 0.001f)
+    // Take the pending Note Expression offset exactly once per key press. A key
+    // that mono mode returns to keeps the offset it was pressed with.
+    if (!resumingHeldNote)
     {
-        // LEGATO: bore active in mono mode -- retune only, preserve all DSP state
-        auto note = getCurrentlyPlayingNote();
-        float frequency = getBaseFrequencyFromTuning(note.initialNote);
-        float bendSemitones = static_cast<float>(note.totalPitchbendInSemitones);
-        if (std::abs(bendSemitones) > 0.001f)
-            frequency *= std::pow(2.0f, bendSemitones / 12.0f);
+        const auto key = static_cast<size_t>(juce::jlimit(0, 127, static_cast<int>(note.initialNote)));
+        noteTuningRatio[key] = (pendingTuningSource != nullptr)
+            ? Ouaricon::NoteExpression::applyPendingTuning(*pendingTuningSource, note.initialNote, 1.0)
+            : 1.0;
+    }
 
-        float boreCharacter = (pBoreCharacter != nullptr) ? pBoreCharacter->load() : 0.0f;
-        float bellSize      = (pBellSize != nullptr) ? pBellSize->load() : 0.5f;
-        float boreDiameter  = (pBoreDiameter != nullptr) ? pBoreDiameter->load() : 0.5f;
-        float boreLength    = (pBoreLength != nullptr) ? pBoreLength->load() : 0.5f;
+    const int   polyMode       = (pPolyMode != nullptr) ? static_cast<int>(pPolyMode->load()) : 1;
+    const float breathPressure = (pBreathPressure != nullptr) ? pBreathPressure->load() : 0.5f;
+    const float chiffAmount    = (pAttackChiff != nullptr) ? pAttackChiff->load() : 0.3f;
+    const float velocity       = note.noteOnVelocity.asUnsignedFloat();
 
-        // Phase 3.4: read impossible physics params for legato bore update
-        float infiniteSustain = (pInfiniteSustain != nullptr) ? pInfiniteSustain->load() : 0.0f;
-        float reverseBore     = (pReverseBore != nullptr) ? pReverseBore->load() : 0.0f;
-        float boreProfileVal  = (pBoreProfile != nullptr) ? pBoreProfile->load() : 0.0f;
-
-        bore.updateParams(boreCharacter, bellSize, boreDiameter, boreLength,
-                          infiniteSustain, reverseBore, boreProfileVal);
-
-        float toneHoleCutoff = (pToneHoleCutoff != nullptr) ? pToneHoleCutoff->load() : 8000.0f;
-        float registerHole   = (pRegisterHole != nullptr) ? pRegisterHole->load() : 0.0f;
-        bore.updateToneHoles(toneHoleCutoff, registerHole);
-
-        bore.setFrequency(frequency);  // 50ms smoothing handles glitch-free transition
-
-        // Phase 3.4: update bore2 in legato if dual bore active
-        bool dualBoreActive = (pDualBore != nullptr) && (pDualBore->load() > 0.5f);
-        if (dualBoreActive)
+    if (polyMode == 0 && fadeAction != FadeAction::steal && bore.getEnergy() > 0.001f)
+    {
+        // LEGATO: the bore is sounding in mono mode -- keep all DSP state and let
+        // renderNextBlock glide the bore to the new length. The player only has
+        // to blow again if the previous note was already released.
+        glideActive = true;
+        if (breathEnv.getState() == BreathEnvelope::State::Release
+            || breathEnv.getState() == BreathEnvelope::State::Off)
         {
-            bore2.updateParams(boreCharacter, bellSize, boreDiameter, boreLength,
-                               infiniteSustain, reverseBore, boreProfileVal);
-            bore2.updateToneHoles(toneHoleCutoff, registerHole);
-            float dronePitchCents = (pDronePitch != nullptr) ? pDronePitch->load() : 0.0f;
-            float bore2Hz = frequency * std::pow(2.0f, dronePitchCents / 1200.0f);
-            bore2.setFrequency(bore2Hz);
+            breathEnv.setTarget(breathPressure);
+            breathEnv.noteOn(velocity, chiffAmount);
         }
-
         return;
     }
 
     // NORMAL onset (Poly mode, or Mono with no active bore)
+    if (requestedOsFactor() != currentOsFactor)
+        setOversamplingFactor(requestedOsFactor());
+    resetVoiceState();
 
-    // Reset all DSP state for clean note onset
-    reedModel.reset();
-    bore.reset();
-    bore2.reset();
-    breathEnv.reset();
-    breathNoise.reset();
-    chamber.reset();
-    getActiveOversampling().reset();
-    prevBoreMinus = 0.0f;
-    prevBore2Minus = 0.0f;
-    prevUReed = 0.0f;
-    smoothedMouthpieceVol = 0.0f;
-    chamberWasActive = false;
-    vibratoPhase = 0.0f;
-    growlPhase = 0.0f;
-    flutterPhase = 0.0f;
-    releaseDampGain = 1.0f;
-
-    // Get note information (tuning-aware frequency + MPE pitchbend)
-    auto note = getCurrentlyPlayingNote();
-    float frequency = getBaseFrequencyFromTuning(note.initialNote);
-    {
-        float bendSemitones = static_cast<float>(note.totalPitchbendInSemitones);
-        if (std::abs(bendSemitones) > 0.001f)
-            frequency *= std::pow(2.0f, bendSemitones / 12.0f);
-    }
-
-    // Read parameters for initial bore setup
-    float boreCharacter = (pBoreCharacter != nullptr) ? pBoreCharacter->load() : 0.0f;
-    float bellSize      = (pBellSize != nullptr) ? pBellSize->load() : 0.5f;
-    float boreDiameter  = (pBoreDiameter != nullptr) ? pBoreDiameter->load() : 0.5f;
-    float boreLength    = (pBoreLength != nullptr) ? pBoreLength->load() : 0.5f;
-
-    // Initialize bore parameters before setting frequency
-    bore.updateParams(boreCharacter, bellSize, boreDiameter, boreLength);
-
-    // Initialize tone holes
-    float toneHoleCutoff = (pToneHoleCutoff != nullptr) ? pToneHoleCutoff->load() : 8000.0f;
-    float registerHole   = (pRegisterHole != nullptr) ? pRegisterHole->load() : 0.0f;
-    bore.updateToneHoles(toneHoleCutoff, registerHole);
-
-    bore.setFrequency(frequency);
-
-    // Initialize reed parameters (including doubleReed)
-    float breathPressure = (pBreathPressure != nullptr) ? pBreathPressure->load() : 0.5f;
-    float embouchure     = (pEmbouchure != nullptr) ? pEmbouchure->load() : 0.4f;
-    float reedHardness   = (pReedHardness != nullptr) ? pReedHardness->load() : 0.5f;
-    float reedOpening    = (pReedOpening != nullptr) ? pReedOpening->load() : 0.4f;
-    float reedMass       = (pReedMass != nullptr) ? pReedMass->load() : 0.3f;
-    float reedDamping    = (pReedDamping != nullptr) ? pReedDamping->load() : 0.5f;
-    float doubleReed     = (pDoubleReed != nullptr) ? pDoubleReed->load() : 0.0f;
-
-    reedModel.updateParams(breathPressure, embouchure, reedHardness,
-                           reedOpening, reedMass, reedDamping, boreDiameter, doubleReed);
-
-    // Trigger breath envelope with velocity and chiff
-    float velocity = note.noteOnVelocity.asUnsignedFloat();
-    float chiffAmount = (pAttackChiff != nullptr) ? pAttackChiff->load() : 0.3f;
-
+    currentHz = getNoteFrequency();
     breathEnv.setTarget(breathPressure);
     breathEnv.noteOn(velocity, chiffAmount);
 }
@@ -286,23 +278,7 @@ void ReedWindVoice::noteStopped(bool allowTailOff)
     else
     {
         // Immediate cutoff
-        breathEnv.reset();
-        bore.reset();
-        bore2.reset();
-        reedModel.reset();
-        breathNoise.reset();
-        chamber.reset();
-        oversampling2x.reset();
-        oversampling4x.reset();
-        prevBoreMinus = 0.0f;
-        prevBore2Minus = 0.0f;
-        prevUReed = 0.0f;
-        smoothedMouthpieceVol = 0.0f;
-        chamberWasActive = false;
-        vibratoPhase = 0.0f;
-        growlPhase = 0.0f;
-        flutterPhase = 0.0f;
-        releaseDampGain = 1.0f;
+        resetVoiceState();
         clearCurrentNote();
     }
 }
@@ -344,6 +320,18 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
 
     if (numSamples == 0) return;
 
+    // --- Oversampling switch under a sounding note (v1.8.0, O-Reed-2) ---
+    // The bore holds samples at the old rate, so it has to restart: fade out,
+    // re-rate at the first block boundary after that, let the note speak again.
+    if (requestedOsFactor() != currentOsFactor && fadeAction == FadeAction::none)
+        fadeAction = FadeAction::rateSwitch;
+    if (fadeAction == FadeAction::rateSwitch && fadeGain <= 0.0f)
+    {
+        if (requestedOsFactor() != currentOsFactor)
+            setOversamplingFactor(requestedOsFactor());
+        fadeAction = FadeAction::fadeIn;
+    }
+
     // --- Per-block: read all active APVTS parameters (atomic loads) ---
     float breathPressure = (pBreathPressure != nullptr) ? pBreathPressure->load() : 0.5f;
     float embouchure     = (pEmbouchure != nullptr) ? pEmbouchure->load() : 0.4f;
@@ -351,10 +339,7 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
     float reedOpening    = (pReedOpening != nullptr) ? pReedOpening->load() : 0.4f;
     float reedMass       = (pReedMass != nullptr) ? pReedMass->load() : 0.3f;
     float reedDamping    = (pReedDamping != nullptr) ? pReedDamping->load() : 0.5f;
-    float boreCharacter  = (pBoreCharacter != nullptr) ? pBoreCharacter->load() : 0.0f;
-    float bellSize       = (pBellSize != nullptr) ? pBellSize->load() : 0.5f;
     float boreDiameter   = (pBoreDiameter != nullptr) ? pBoreDiameter->load() : 0.5f;
-    float boreLength     = (pBoreLength != nullptr) ? pBoreLength->load() : 0.5f;
     float outputGainDb   = (pOutputGain != nullptr) ? pOutputGain->load() : 0.0f;
 
     // Phase 3.2 parameters
@@ -370,26 +355,21 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
     float flutterTongue  = (pFlutterTongue != nullptr) ? pFlutterTongue->load() : 0.0f;
     float subtone        = (pSubtone != nullptr) ? pSubtone->load() : 0.0f;
 
-    // Phase 3.3 tone hole parameters
-    float toneHoleCutoff = (pToneHoleCutoff != nullptr) ? pToneHoleCutoff->load() : 8000.0f;
-    float registerHole   = (pRegisterHole != nullptr) ? pRegisterHole->load() : 0.0f;
-
     // Phase 3.4 impossible physics parameters
-    float infiniteSustain = (pInfiniteSustain != nullptr) ? pInfiniteSustain->load() : 0.0f;
-    float reverseBore     = (pReverseBore != nullptr) ? pReverseBore->load() : 0.0f;
     bool  dualBoreActive  = (pDualBore != nullptr) && (pDualBore->load() > 0.5f);
     float dronePitchCents = (pDronePitch != nullptr) ? pDronePitch->load() : 0.0f;
     float feedbackPath    = (pFeedbackPath != nullptr) ? pFeedbackPath->load() : 0.0f;
-    float boreProfileVal  = (pBoreProfile != nullptr) ? pBoreProfile->load() : 0.0f;
+    const auto boreSettings = readBoreSettings();
 
     // MPE expression
     auto note = getCurrentlyPlayingNote();
     float mpeTimbre = note.timbre.asUnsignedFloat();
     float mpePressure = note.pressure.asUnsignedFloat();
 
-    // MPE slide -> embouchure blend
-    if (mpeTimbre > 0.01f)
-        embouchure = mpeTimbre;
+    // MPE slide (CC74) bends the embouchure around the knob. v1.8.0 (O-Reed-3):
+    // it rests at 0.5 with ordinary MIDI and used to REPLACE the knob, which
+    // therefore did nothing.
+    embouchure = juce::jlimit(0.0f, 1.0f, embouchure + (mpeTimbre - 0.5f));
 
     // MPE pressure -> breath target blend
     float effectiveBreath = (mpePressure > 0.01f) ? mpePressure : breathPressure;
@@ -400,27 +380,9 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
     reedModel.updateParams(breathPressure, embouchure, reedHardness,
                            reedOpening, reedMass, reedDamping, boreDiameter, doubleReed);
 
-    bore.updateParams(boreCharacter, bellSize, boreDiameter, boreLength,
-                      infiniteSustain, reverseBore, boreProfileVal);
-    bore.updateToneHoles(toneHoleCutoff, registerHole);
-
-    // Update frequency with tuning-aware base + MPE pitchbend
-    float frequency = getBaseFrequencyFromTuning(note.initialNote);
-    float bendSemitones = static_cast<float>(note.totalPitchbendInSemitones);
-    if (std::abs(bendSemitones) > 0.001f)
-        frequency *= std::pow(2.0f, bendSemitones / 12.0f);
-    bore.setFrequency(frequency);
-
-
-    // Phase 3.4: wire bore2 if dual bore active
     if (dualBoreActive)
-    {
-        bore2.updateParams(boreCharacter, bellSize, boreDiameter, boreLength,
-                           infiniteSustain, reverseBore, boreProfileVal);
-        bore2.updateToneHoles(toneHoleCutoff, registerHole);
-        float bore2Hz = frequency * std::pow(2.0f, dronePitchCents / 1200.0f);
-        bore2.setFrequency(bore2Hz);
-    }
+        reedModel2.updateParams(breathPressure, embouchure, reedHardness,
+                                reedOpening, reedMass, reedDamping, boreDiameter, doubleReed);
 
     // Get cached impedance and convert output gain
     float Z_c = reedModel.getZc();
@@ -434,7 +396,12 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
 
     // Mouthpiece chamber: compute physical volume and bore area
     // mouthpieceVol 0-1 -> 0 to 15 cm^3 (1.5e-5 m^3)
-    float V_m = mouthpieceVol * 1.5e-5f;
+    // v1.8.0 (O-Reed-6): the chamber shunts the reed's flow in proportion to
+    // pitch * volume * Z_c. Past ~0.085 the note cannot start, so high notes get
+    // a smaller chamber, as a shorter instrument has a smaller mouthpiece.
+    const float targetHz = getNoteFrequency();
+    const float maxVolume = 0.085f * 1.2f * 343.0f * 343.0f / (6.2831853f * targetHz * Z_c);
+    float V_m = std::min(mouthpieceVol * 1.5e-5f, maxVolume);
 
     // Bore cross-section area at throat (must match ReedModel computation)
     constexpr float pi = 3.14159265f;
@@ -443,31 +410,28 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
 
     chamber.setParams(V_m, A_bore, 1.2f, 343.0f);
 
-    int numChannels = outputBuffer.getNumChannels();
+    // Oversampled rate for LFO phase increments and the pitch glide
+    const float osRate = sr * static_cast<float>(1 << currentOsFactor);
 
-    // --- Oversampling factor change detection ---
-    int osChoice = (pOversampling != nullptr) ? static_cast<int>(pOversampling->load()) : 0;
-    int osFactor = osChoice + 1;  // 0=2x(factor 1), 1=4x(factor 2)
-    if (osFactor != currentOsFactor)
+    // Pitch: tuning table + Note Expression + bend. A legato note glides there
+    // over a few ms (a jump in delay length clicks); otherwise it is immediate.
+    if (!glideActive)
+        currentHz = targetHz;
+
+    const float droneRatio = std::pow(2.0f, dronePitchCents / 1200.0f);
+    auto tuneBores = [&]
     {
-        currentOsFactor = osFactor;
-        double osRate = static_cast<double>(sr) * std::pow(2.0, currentOsFactor);
-        int osBlockSize = numSamples * (1 << currentOsFactor);
-        reedModel.prepare(osRate);
-        bore.prepare(osRate, osBlockSize);
-        bore2.prepare(osRate, osBlockSize);
-        breathEnv.prepare(osRate);
-        breathNoise.prepare(osRate, osBlockSize);
-        chamber.prepare(osRate);
-        getActiveOversampling().reset();
-        // Update smoothing coeff for new oversampled rate
-        paramSmoothCoeff = 1.0f - std::exp(-1.0f / (static_cast<float>(osRate) * 0.020f));
-        releaseDampCoeff = std::exp(-1.0f / (static_cast<float>(osRate) * 0.05f));
-        releaseDampGain = 1.0f;
-    }
+        // v1.8.0 (O-Reed-6): the bore is shortened by what the chamber adds.
+        bore.configure(boreSettings, currentHz, chamber.getReflectionDelay(currentHz, Z_c));
+        if (dualBoreActive)
+            bore2.configure(boreSettings, currentHz * droneRatio);
+    };
+    tuneBores();
 
-    // Oversampled rate for LFO phase increments
-    float osRate = sr * static_cast<float>(1 << currentOsFactor);
+    constexpr int glideStep = 32;   // oversampled samples per control step
+    const float glideCoeff = 1.0f - std::exp(-static_cast<float>(glideStep) / (osRate * 0.003f));
+
+    int numChannels = outputBuffer.getNumChannels();
 
     // --- Block-based oversampling pathway ---
 
@@ -485,6 +449,17 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
     // 3. Per-sample processing loop at oversampled rate
     for (int sample = 0; sample < numOversampledSamples; ++sample)
     {
+        if (glideActive && sample % glideStep == 0)
+        {
+            currentHz += (targetHz - currentHz) * glideCoeff;
+            if (std::abs(currentHz - targetHz) < targetHz * 1.0e-4f)
+            {
+                currentHz = targetHz;
+                glideActive = false;
+            }
+            tuneBores();
+        }
+
         // 1. Get current breath pressure from envelope
         //    Scale to reed's closure pressure (not fixed 12000 Pa) so the reed
         //    operates in the self-oscillation regime at any parameter setting
@@ -545,17 +520,23 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
         // Apply per-sample embouchure to reed model
         reedModel.setEmbouchure(embouchure_eff);
 
-        // 4. Get bore feedback (wave arriving at reed from previous sample)
-        float p_bore_minus = prevBoreMinus;
+        // 4. Wave arriving at the reed from its bore (previous sample).
+        //    Dual bore (v1.8.0, O-Reed-1): each bore has its own reed, and
+        //    Feedback Path adds the other bore's wave to the mouth pressure. It
+        //    used to replace part of the reed's own return, which stopped the
+        //    oscillation, and the second bore was only fed the first one's wave,
+        //    so an octave drone cancelled the note.
+        const float p_bore_minus = bore.getReedWave();
+        float p_mouth1 = p_mouth, p_mouth2 = p_mouth;
         if (dualBoreActive)
         {
-            float safeFeedback = feedbackPath * 0.5f;
-            p_bore_minus = prevBoreMinus * (1.0f - safeFeedback)
-                         + prevBore2Minus * safeFeedback;
+            const float cross = feedbackPath * 0.5f;
+            p_mouth1 -= cross * bore2.getReedWave();
+            p_mouth2 -= cross * p_bore_minus;
         }
 
         // 5. Reed model: compute volume flow through reed (returns u_reed)
-        float u_reed = reedModel.processSample(p_mouth, p_bore_minus);
+        float u_reed = reedModel.processSample(p_mouth1, p_bore_minus);
         prevUReed = u_reed;
 
         // 6. Smooth mouthpiece volume and handle chamber activation
@@ -571,53 +552,37 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
         //    At mouthpieceVol=0: bypasses to direct Z_c * u_reed + p_bore_minus
         float p_bore_plus = chamber.processSample(u_reed, p_bore_minus, Z_c);
 
-        // 8. Bore waveguide(s): push forward, process bell/loss, returns next p_bore_minus
-        prevBoreMinus = bore.processSample(p_bore_plus);
-
-        // Soft-limit bore pressure to prevent runaway divergence.
-        // Without this, mismatched Z_c vs closurePa drives bore to hundreds
-        // of thousands of Pa, producing hard-clipped square waves.
-        // Limit at 3x closure pressure preserves natural dynamics while
-        // preventing the output tanh from hard-clipping.
-        {
-            float boreLimit = std::max(p_closure * 3.0f, 2000.0f);
-            prevBoreMinus = boreLimit * std::tanh(prevBoreMinus / boreLimit);
-        }
-
-        // 8.5. Post-release bore damping: once breath envelope fully off,
+        // 8. Post-release bore damping: once breath envelope fully off,
         // apply exponential damping (~50ms TC) to accelerate bore decay.
         // Without this, bore rings 4-28s depending on pitch (0.5% visc loss/trip).
         if (breathEnv.getState() == BreathEnvelope::State::Off)
             releaseDampGain *= releaseDampCoeff;
         else
             releaseDampGain = 1.0f;
-        prevBoreMinus *= releaseDampGain;
 
-        // 9. Output: use bore pressure at reed (prevBoreMinus) as audio signal
-        //    This bypasses the radiation highpass which kills the fundamental.
-        //    Bore pressure naturally contains the full harmonic spectrum.
-        //    Phase 3.4: mix bore2 when dual bore active
-        float output;
+        // 9. Bore waveguide(s): one round-trip step. The returning wave is
+        //    soft-limited at 3x closure pressure: without that, mismatched Z_c vs
+        //    closurePa drives the bore to hundreds of thousands of Pa.
+        //    Output is the pressure wave at the reed, not the radiated one, whose
+        //    highpass kills the fundamental.
+        const float boreLimit = std::max(p_closure * 3.0f, 2000.0f);
+        bore.processSample(p_bore_plus - p_bore_minus, boreLimit, releaseDampGain);
+        float wave = bore.getOutputWave();
         if (dualBoreActive)
         {
-            prevBore2Minus = bore2.processSample(p_bore_plus);
-            {
-                float boreLimit2 = std::max(p_closure * 3.0f, 2000.0f);
-                prevBore2Minus = boreLimit2 * std::tanh(prevBore2Minus / boreLimit2);
-            }
-            prevBore2Minus *= releaseDampGain;
-            output = (prevBoreMinus + prevBore2Minus) * normalization * outputGain;
+            reedModel2.setEmbouchure(embouchure_eff);
+            const float u_reed2 = reedModel2.processSample(p_mouth2, bore2.getReedWave());
+            bore2.processSample(Z_c * u_reed2, boreLimit, releaseDampGain);
+            wave += bore2.getOutputWave();
         }
-        else
-        {
-            output = prevBoreMinus * normalization * outputGain;
-        }
+        float output = wave * normalization * outputGain;
 
         // 10. NaN/Inf guard + safety clip via tanh soft saturation
         if (!std::isfinite(output))
         {
             output = 0.0f;
-            prevBoreMinus = 0.0f;
+            bore.clearReturn();
+            bore2.clearReturn();
             prevUReed = 0.0f;
         }
         output = std::tanh(output);
@@ -634,6 +599,21 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
     for (int i = 0; i < numSamples; ++i)
     {
         float sample = voiceBuffer.getSample(0, i);
+        if (fadeAction != FadeAction::none)
+        {
+            const float step = 1.0f / (sr * 0.005f);   // 5 ms
+            if (fadeAction == FadeAction::fadeIn)
+            {
+                fadeGain = std::min(1.0f, fadeGain + step);
+                if (fadeGain >= 1.0f)
+                    fadeAction = FadeAction::none;
+            }
+            else
+            {
+                fadeGain = std::max(0.0f, fadeGain - step);
+            }
+            sample *= fadeGain;
+        }
         for (int ch = 0; ch < numChannels; ++ch)
             outputBuffer.addSample(ch, startSample + i, sample);
     }
@@ -641,6 +621,14 @@ void ReedWindVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
     // --- Post-block cleanup ---
     bore.snapFiltersToZero();
     if (dualBoreActive) bore2.snapFiltersToZero();
+
+    // Stolen voice (Max Voices): silent now, hand it back.
+    if (fadeAction == FadeAction::steal && fadeGain <= 0.0f)
+    {
+        resetVoiceState();
+        clearCurrentNote();
+        return;
+    }
 
     // Voice cleanup: release breath + bore energy decayed
     if (!breathEnv.isActive() && bore.getEnergy() < 1e-6f

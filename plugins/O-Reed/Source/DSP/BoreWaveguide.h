@@ -24,6 +24,7 @@
     O-Reed - Physical Modeling Reed Wind Synthesizer
     2-segment bore waveguide with spherical wave scaling
     Keefe tone hole scattering (lumped at bell junction)
+    Cone modelled as a cylinder with an apex branch at the reed (v1.8.0)
     Ouaricon Audio
     Developer: Taylor Brook
 
@@ -35,16 +36,53 @@
 #include <array>
 #include <cmath>
 #include <algorithm>
+#include <complex>
 
 class BoreWaveguide
 {
     using DelayLineType = juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Thiran>;
 
 public:
+    // Everything that shapes the loop at a given pitch (all from the APVTS).
+    struct Settings
+    {
+        float boreCharacter = 0.0f, bellSize = 0.5f, boreDiameter = 0.5f, boreLength = 0.5f;
+        float infiniteSustain = 0.0f, reverseBore = 0.0f, boreProfile = 0.0f;
+        float toneHoleCutoff = 8000.0f, registerHole = 0.0f;
+
+        bool operator== (const Settings& o) const
+        {
+            auto all = [](const Settings& x)
+            {
+                return std::array<float, 9>{ x.boreCharacter, x.bellSize, x.boreDiameter, x.boreLength,
+                                             x.infiniteSustain, x.reverseBore, x.boreProfile,
+                                             x.toneHoleCutoff, x.registerHole };
+            };
+            return all(*this) == all(o);
+        }
+    };
+
     BoreWaveguide()
         : segForwardDelay{ DelayLineType(2048), DelayLineType(2048) }
         , segBackwardDelay{ DelayLineType(2048), DelayLineType(2048) }
+        , apexDelay(2048)
     {
+    }
+
+    // Message thread only (prepareToPlay): sizes the delay lines for the lowest
+    // pitch (20 Hz) at the highest processing rate this host rate can reach, so
+    // a 2x/4x switch on the audio thread never reallocates. A cone's bore branch
+    // is up to 0.88 of a period, split over four lines; its apex up to half.
+    void allocate(double maxSampleRate)
+    {
+        const int seg  = std::max(2048, static_cast<int>(maxSampleRate * 0.0115) + 8);
+        const int apex = std::max(2048, static_cast<int>(maxSampleRate * 0.0250) + 8);
+        for (int i = 0; i < 2; ++i)
+        {
+            segForwardDelay[i].setMaximumDelayInSamples(seg);
+            segBackwardDelay[i].setMaximumDelayInSamples(seg);
+        }
+        apexDelay.setMaximumDelayInSamples(apex);
     }
 
     void prepare(double sampleRate, int maxBlockSize)
@@ -61,6 +99,7 @@ public:
             segForwardDelay[i].prepare(spec);
             segBackwardDelay[i].prepare(spec);
         }
+        apexDelay.prepare(spec);
 
         bellFilter.reset();
         viscFilter.reset();
@@ -74,18 +113,47 @@ public:
         reset();
     }
 
-    void setFrequency(float hz)
+    // Per block (and per control step of a legato glide). Recomputes the filters
+    // and delays only when something changed.
+    // reedEndDelay: samples of delay the mouthpiece chamber adds to the loop.
+    void configure(const Settings& newSettings, float hz, float reedEndDelay = 0.0f)
     {
-        if (hz < 20.0f || sr < 1.0f) return;
+        hz = std::max(hz, 20.0f);
+        if (configured && newSettings == settings
+            && juce::exactlyEqual(hz, targetFrequency) && juce::exactlyEqual(reedEndDelay, extraDelay))
+            return;
 
+        settings        = newSettings;
         targetFrequency = hz;
+        extraDelay      = reedEndDelay;
+        configured      = true;
 
-        // Total delay = sr/(2*hz) regardless of bore character.
-        // The bell always reflects with inversion (closed-open resonance),
-        // so f_resonance = sr/(2*totalDelay). For f_resonance = hz:
-        // totalDelay = sr/(2*hz). Bore character affects tone via conical
-        // scaling, not pitch.
-        float totalDelay = sr / (2.0f * hz);
+        updateParams();
+        updateToneHoles();
+        updateDelays();
+    }
+
+private:
+    void updateDelays()
+    {
+        const float hz = targetFrequency;
+
+        // Round-trip delay of the bore branch.
+        // Cylinder (coneMix = 0): the bell reflection inverts, so the loop is a
+        // closed-open tube, resonant at odd multiples of sr/(2*totalDelay).
+        // Cone: the apex branch sits in parallel at the reed. With kx1 = pi*apexFraction
+        // the pair resonates at hz when cot(kL) + coneMix*cot(kx1) = 0, i.e.
+        // kL = pi - atan(tan(kx1)/coneMix); the bore branch is 2*kL/omega long.
+        constexpr float piF = 3.14159265f;
+        float kL = piF * 0.5f;
+        if (coneMix > 0.0f)
+        {
+            const float kx = piF * apexFraction;
+            kL = piF - std::atan2(std::sin(kx), coneMix * std::cos(kx));
+            // -1 sample: the apexReturn latch
+            apexDelay.setDelay(std::max(1.0f, apexFraction * sr / hz - 1.0f));
+        }
+        const float totalDelay = kL * sr / (piF * hz);
 
         // Compute filter PHASE delays at the target frequency.
         // Phase delay (not group delay) determines pitch in a waveguide.
@@ -133,7 +201,7 @@ public:
         //   1 for prevBoreMinus latch in ReedWindVoice (external feedback storage)
         // Without the second sample, pitch is systematically flat: ~17 cents at A4,
         // ~67 cents at A6, >semitone at C8 (D/(D+1) ratio).
-        float compensatedDelay = totalDelay - viscPD - bellPD - 2.0f;
+        float compensatedDelay = totalDelay - viscPD - bellPD - extraDelay - 2.0f;
 
         // Safety clamp: prevent negative or near-zero delay
         compensatedDelay = std::max(4.0f, compensatedDelay);
@@ -147,15 +215,22 @@ public:
         }
     }
 
-    void updateParams(float boreCharacter, float bellSize, float boreDiameter, float boreLength,
-                      float infiniteSustain = 0.0f, float reverseBore = 0.0f, float boreProfile = 0.0f)
+    void updateParams()
     {
+        const auto& [boreCharacter, bellSize, boreDiameter, boreLength,
+                     infiniteSustain, reverseBore, boreProfile, toneHoleCutoff, registerHole] = settings;
+        juce::ignoreUnused(toneHoleCutoff);
         constexpr float pi = 3.14159265f;
 
-        // Cylindrical-to-conical delay correction:
-        // Cylindrical bore (closed-open) resonates at quarter-wave: f = c/(4L)
-        // Conical bore (open-open via Strategy C) resonates at half-wave: f = c/(2L)
-        cylindricalDelayScale = 0.5f + boreCharacter * 0.5f;
+        // v1.8.0 (O-Reed-7): a cone is a cylinder plus the truncated apex, which
+        // loads the reed like a short open tube in parallel (the "cylindrical
+        // saxophone" of Dalmont, Gilbert and Kergomard). Harmonic n then follows
+        // |sin(n pi apexFraction)|: at 1/2 every even harmonic is at a node and
+        // the spectrum is the cylinder's; as the apex shortens, all harmonics
+        // sound. The branch fades in while apexFraction is still near 1/2, where
+        // it changes nothing audible, so Bore Character morphs continuously.
+        coneMix      = std::min(1.0f, boreCharacter * 10.0f);
+        apexFraction = 0.5f - boreCharacter * (0.5f - minApexFraction);
 
         // --- Per-segment conical scale factors (Strategy C) ---
         float halfAngle = boreCharacter * 1.6f * (pi / 180.0f);
@@ -229,21 +304,36 @@ public:
 
         // --- Viscothermal loss filter (one-pole lowpass) ---
         float boreDiameterMm = 4.0f + boreDiameter * 36.0f;
-        float viscCutoff = boreDiameterMm * 150.0f;
-        currentViscCutoff = viscCutoff;
+        // With the register hole open the note lives in its next mode (3rd harmonic
+        // of a cylinder, 2nd of a cone); lossHz moves up with it. Notes whose next
+        // mode is above what the reed can drive stay in the low register.
+        const float nextMode = targetFrequency * (3.0f - std::min(1.0f, boreCharacter * 4.0f));
+        registerAmount = registerHole * juce::jlimit(0.0f, 1.0f, (1500.0f - nextMode) / 400.0f);
+        // A shorter apex couples the reed to the octave as it leaves the fundamental.
+        apexFraction += registerAmount * std::min(1.0f, boreCharacter * 4.0f) * (registerApexFraction - apexFraction);
+        outputScale  = std::sin(pi * apexFraction);
+        const float lossHz = targetFrequency + registerAmount * (nextMode - targetFrequency);
+
+        // v1.8.0 (O-Reed-1): the cutoff follows the note once it would sit below
+        // lossRatio times the fundamental. A fixed cutoff per round trip makes
+        // the loss at the fundamental grow with the square of pitch; in a real
+        // bore it falls, because the tube gets shorter.
+        float viscCutoff = std::min(std::max(boreDiameterMm * 150.0f, lossRatio * lossHz),
+                                    sr * 0.45f);
 
         float p = std::exp(-2.0f * pi * viscCutoff / sr);
         viscPole = p;
 
         // Infinite sustain: viscothermal gain approaches 1.0 (lossless)
         float g = 0.995f + infiniteSustain * 0.005f;
+        viscGain = g;
         *viscFilter.coefficients = std::array<float, 4> { g * (1.0f - p), 0.0f, 1.0f, -p };
-
-        feedbackGain = 1.0f;
     }
 
-    void updateToneHoles(float toneHoleCutoff, float registerHole)
+    void updateToneHoles()
     {
+        const float toneHoleCutoff = settings.toneHoleCutoff;
+
         // Map TONE_HOLE_CUTOFF (200-8000 Hz) to progressive hole openings
         // cutoff_norm: 0 = dark (all open), 1 = bright (all closed)
         float cutoff_norm = (toneHoleCutoff - 200.0f) / 7800.0f;
@@ -277,20 +367,102 @@ public:
         float totalTransmission = (1.0f + s1) * (1.0f + s2) * (1.0f + s3) * (1.0f + s4);
         lumpedToneHoleScatter = totalTransmission - 1.0f;
 
-        // Register hole: smaller radius ratio
-        constexpr float regRadiusRatio = 0.3f;
-        constexpr float regRR2 = regRadiusRatio * regRadiusRatio;  // 0.09
-        registerScatter = computeScatter(registerHole, regRR2, tEffNormalized);
+        // v1.8.0 (O-Reed-1): real open holes are inertances and reflect the
+        // fundamental; this lumped junction is resistive and absorbs it wherever
+        // the bell-side reflection is not exactly in antiphase, increasingly so
+        // with pitch. Limit the scatter so the holes cost the fundamental at most
+        // maxHoleLoss per round trip on top of the bore's own loss.
+        if (lumpedToneHoleScatter < 0.0f)
+        {
+            const float w = 6.2831853f * targetFrequency / sr;
+            const float a = bellAllpassA;
+            const std::complex<float> z1 = std::polar(1.0f, -w);
+            const std::complex<float> bell = -(a + z1) / (1.0f + a * z1)
+                                           * (viscGain * (1.0f - viscPole)) / (1.0f - viscPole * z1) * z1;
+            auto reflection = [&bell](float sc)
+            {
+                return std::abs(sc + (1.0f + sc) * (1.0f + sc) * bell / (1.0f - sc * bell));
+            };
+            const float floorR = std::abs(bell) - maxHoleLoss;
+            if (reflection(lumpedToneHoleScatter) < floorR)
+            {
+                float lo = lumpedToneHoleScatter, hi = 0.0f;
+                for (int i = 0; i < 16; ++i)
+                {
+                    const float mid = 0.5f * (lo + hi);
+                    (reflection(mid) < floorR ? lo : hi) = mid;
+                }
+                lumpedToneHoleScatter = hi;
+            }
+        }
+
+        // v1.8.0 (O-Reed-6): the register hole is a narrow dip at the fundamental
+        // with no phase shift there, so it weakens the first mode only and leaves
+        // the next one free to take over. It used to be a broadband scatter at
+        // mid-bore, which absorbed every mode and silenced the note.
+        registerActive = registerAmount > 0.0f;
+        if (registerActive)
+        {
+            const float w0 = 6.2831853f * targetFrequency / sr;
+            const float alpha = std::sin(w0) / (2.0f * registerQ);
+            const float gain = 1.0f - registerAmount * registerDepth;
+            const float a0 = 1.0f + alpha;
+            regB0 = (1.0f + alpha * gain) / a0;
+            regB1 = -2.0f * std::cos(w0) / a0;
+            regB2 = (1.0f - alpha * gain) / a0;
+            regA2 = (1.0f - alpha) / a0;
+        }
     }
 
+public:
     void modulateScaleFactor(float modulation)
     {
         scaleModulation = modulation;
     }
 
-    // Process one sample through the bore waveguide
-    // Returns p_bore_minus (wave arriving at reed from bore)
-    float processSample(float p_reed_out)
+    // Wave the reed sees from the bore (for a cone, bore and apex together).
+    float getReedWave() const { return reedWave; }
+
+    // What the voice puts out: the wave in the bore alone. The pressure at a cone's
+    // reed has a null at every harmonic that falls on a node there; the wave
+    // travelling down the bore carries all of them. For a cylinder it is the
+    // reed wave. Scaled so that opening the cone does not change the level.
+    float getOutputWave() const { return boreReturn * outputScale; }
+
+    // Stops the loop (NaN guard in the voice).
+    void clearReturn() { boreReturn = apexReturn = reedWave = 0.0f; }
+
+    // One sample. flowWave is Z_c * u at the reed (0 = closed end). The returning
+    // waves are soft-limited at `limit` and scaled by `damping` (post-release).
+    // Returns the new getReedWave().
+    float processSample(float flowWave, float limit, float damping)
+    {
+        // Pressure at the reed end is 2*reedWave + flowWave; each branch leaves
+        // with that pressure minus what it brought in. The branch impedances are
+        // scaled with coneMix so the reed always works into the same Z_c.
+        // For a cylinder reedWave == boreReturn and this is flowWave + boreReturn.
+        const float boreOut = flowWave + reedWave + (reedWave - boreReturn);
+
+        boreReturn = limit * std::tanh(processBore(boreOut) / limit) * damping;
+
+        if (coneMix > 0.0f)
+        {
+            const float apexOut = flowWave + reedWave + (reedWave - apexReturn);
+            const float back = -apexGain * apexDelay.popSample(0);
+            apexDelay.pushSample(0, apexOut);
+            apexReturn = limit * std::tanh(back / limit) * damping;
+            reedWave = (boreReturn + coneMix * apexReturn) / (1.0f + coneMix);
+        }
+        else
+        {
+            reedWave = boreReturn;
+        }
+        return reedWave;
+    }
+
+private:
+    // One round trip through the tube; returns the wave arriving at the reed.
+    float processBore(float p_reed_out)
     {
         // --- Smooth conical scale factors ---
         for (int i = 0; i < 2; ++i)
@@ -307,12 +479,6 @@ public:
         float fwd1 = segForwardDelay[1].popSample(0) * currentScaleForward[1] * mod;
         float bwd1 = segBackwardDelay[1].popSample(0) * currentScaleBackward[1] * mod;
 
-        // --- Register hole junction (between seg 0 and seg 1) ---
-        float reg_sum = fwd0 + bwd1;
-        float reg_scattered = registerScatter * reg_sum;
-        float reg_fwd = fwd0 + reg_scattered;
-        float reg_bwd = bwd1 + reg_scattered;
-
         // --- Tone hole junction (between seg 1 and bell) ---
         float th_sum = fwd1 + prevBellReflection;
         float th_scattered = lumpedToneHoleScatter * th_sum;
@@ -328,15 +494,23 @@ public:
 
         // --- Push into delays ---
         segForwardDelay[0].pushSample(0, p_reed_out);
-        segBackwardDelay[0].pushSample(0, reg_bwd);
-        segForwardDelay[1].pushSample(0, reg_fwd);
+        segBackwardDelay[0].pushSample(0, bwd1);
+        segForwardDelay[1].pushSample(0, fwd0);
         segBackwardDelay[1].pushSample(0, th_bwd);
 
-        float returnWave = bwd0 * feedbackGain;
+        float returnWave = bwd0;
+        if (registerActive)
+        {
+            const float in = returnWave;
+            returnWave = regB0 * in + regS1;
+            regS1 = regB1 * in - regB1 * returnWave + regS2;
+            regS2 = regB2 * in - regA2 * returnWave;
+        }
         energyEstimate = 0.999f * energyEstimate + 0.001f * std::abs(returnWave);
         return returnWave;
     }
 
+public:
     float getRadiatedOutput() const { return lastRadiatedOutput; }
 
     float getEnergy() const { return energyEstimate; }
@@ -363,19 +537,19 @@ public:
         bellFilter.reset();
         viscFilter.reset();
         radiationFilter.reset();
+        apexDelay.reset();
+        boreReturn = apexReturn = reedWave = 0.0f;
+        regS1 = regS2 = 0.0f;
+        configured = false;
 
         lumpedToneHoleScatter = 0.0f;
-        registerScatter = 0.0f;
         prevBellReflection = 0.0f;
         scaleModulation = 0.0f;
         lastRadiatedOutput = 0.0f;
         energyEstimate = 0.0f;
         targetFrequency = 440.0f;
-        currentViscCutoff = 1500.0f;
-        feedbackGain = 1.0f;
         viscPole = 0.0f;
         bellAllpassA = 0.0f;
-        cylindricalDelayScale = 0.5f;
     }
 
 private:
@@ -397,7 +571,6 @@ private:
 
     // Lumped tone hole scatter (cascaded from 4 individual holes)
     float lumpedToneHoleScatter = 0.0f;
-    float registerScatter = 0.0f;
 
     // Bell reflection one-sample memory
     float prevBellReflection = 0.0f;
@@ -409,13 +582,38 @@ private:
     float lastRadiatedOutput = 0.0f;
     float energyEstimate     = 0.0f;
     float targetFrequency    = 440.0f;
-    float currentViscCutoff  = 1500.0f;
-    float feedbackGain       = 1.0f;
 
     // Stored filter coefficients for phase delay in setFrequency()
     float viscPole       = 0.0f;   // Viscothermal one-pole coefficient
     float bellAllpassA   = 0.0f;   // Bell allpass coefficient
 
-    // Cylindrical-to-conical delay correction (0.5 = cylindrical, 1.0 = full cone)
-    float cylindricalDelayScale = 0.5f;
+    float viscGain       = 0.995f;
+
+    // --- Loop voicing (v1.8.0) ---
+    static constexpr float lossRatio       = 18.0f;    // bore-loss cutoff >= this * fundamental
+    static constexpr float maxHoleLoss     = 0.002f;   // tone holes: loss of the fundamental per trip
+    static constexpr float minApexFraction = 0.38f;    // apex length / full cone at Bore Character 1
+    static constexpr float registerApexFraction = 0.27f;
+    static constexpr float apexGain        = 0.9995f;
+    static constexpr float registerQ       = 4.0f;
+    static constexpr float registerDepth   = 0.08f;
+
+    Settings settings;
+    float extraDelay = 0.0f;
+    bool  configured = false;
+
+    // Apex branch (cone)
+    DelayLineType apexDelay;
+    float coneMix      = 0.0f;
+    float apexFraction = 0.5f;
+    float outputScale  = 1.0f;
+
+    // Waves arriving at the reed end (one-sample latches)
+    float boreReturn = 0.0f, apexReturn = 0.0f, reedWave = 0.0f;
+
+    // Register-hole dip (TDF2 biquad, b1 == a1)
+    bool  registerActive = false;
+    float registerAmount = 0.0f;
+    float regB0 = 1.0f, regB1 = 0.0f, regB2 = 0.0f, regA2 = 0.0f;
+    float regS1 = 0.0f, regS2 = 0.0f;
 };

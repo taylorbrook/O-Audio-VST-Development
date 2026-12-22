@@ -101,6 +101,17 @@ public:
         // Guillemain Psi confinement: DOUBLE_REED 0-1 -> psi 0-0.8
         params.psi = doubleReed * 0.8f;
 
+        // v1.8.0 (O-Reed-6): keep the reed-to-bore coupling (the zeta of the
+        // clarinet literature) inside the range where a note speaks. Bore
+        // Diameter sweeps Z_c 100:1: near 0 the coupling was high enough to
+        // squeal, near 1 too weak to start. No factory preset is outside.
+        {
+            const float H_eff = std::max(params.H - embouchure * 0.0003f, 1e-5f);
+            const float zeta = cachedZc * params.w_reed * H_eff
+                             * std::sqrt(2.0f / (params.rho_air * getClosurePressure()));
+            flowScale = std::clamp(zeta, minCoupling, maxCoupling) / zeta;
+        }
+
         // S_reed = bore cross-section at throat (for Psi normalization)
         params.S_reed = A_bore;
     }
@@ -113,25 +124,24 @@ public:
     {
         // Effective parameters with embouchure modifiers
         float emb = params.embouchure;
-        float g_eff = params.g_r + emb * 4000.0f;
         float k_eff = params.k_r + emb * 5e6f;
         float H_eff = std::max(params.H - emb * 0.0003f, 1e-5f);
 
-        // Reed-Q cap: prevent parasitic high-frequency mode locking.
-        // Q = sqrt(k_eff * mu_r) / g_eff. When mu_r is large and g_eff small
-        // (heavy reed, low damping), reed natural freq f_n = sqrt(k/mu)/2pi
-        // can fall in the audible range (~1-3 kHz) with Q > 1, turning the
-        // reed into a sharp bandpass that dominates bore feedback and locks
-        // output to f_n instead of the bore fundamental. Real clarinets avoid
-        // this via heavy lip loading (effective Q ~0.5-1.5). Enforce a Q
-        // ceiling by raising g_eff to the minimum value that keeps Q <= Q_MAX.
-        constexpr float Q_MAX = 0.5f;
-        float k_mu = k_eff * params.mu_r;
-        if (k_mu > 0.0f)
-        {
-            float g_min = std::sqrt(k_mu) / Q_MAX;
-            g_eff = std::max(g_eff, g_min);
-        }
+        // v1.8.0 (O-Reed-1): damping is derived from the reed's own mass and
+        // stiffness. g_r is specified in s^-1 (van Walstijn), but it used to be
+        // applied as a force coefficient per unit area without the mu_r factor,
+        // ~55x too much at the defaults: the reed became a ~400 Hz lowpass and
+        // could not drive the bore above about D4.
+        //
+        // Multiplying by mu_r alone would leave REED_DAMPING inert, because the
+        // v1.0.12 guard Q <= 0.5 (heavy, lightly damped reeds lock the output to
+        // the reed's own 1-3 kHz resonance) then always wins. So the damping
+        // range maps onto Q below that ceiling: 0.5 at the lightest damping,
+        // 0.3 at the heaviest (knob and lip both at 1).
+        constexpr float qLight = 0.5f, qHeavy = 0.3f;
+        const float dampNorm = std::clamp((params.g_r + emb * 4000.0f - 500.0f) / 9500.0f, 0.0f, 1.0f);
+        const float reedQ = qLight + (qHeavy - qLight) * dampNorm;
+        const float g_eff = std::sqrt(k_eff * std::max(params.mu_r, 1e-6f)) / reedQ;
 
         // Pressure difference across reed
         float dp = p_mouth - p_bore_minus;
@@ -211,6 +221,8 @@ public:
         float u_reed = std::copysign(1.0f, dp) * S_opening
                      * std::sqrt(2.0f * abs_dp / (params.rho_air * psi_denom));
 
+        u_reed *= flowScale;
+
         // Clamp flow to prevent blowup at extreme parameter combos
         u_reed = std::max(-0.01f, std::min(u_reed, 0.01f));
 
@@ -247,6 +259,9 @@ private:
     ReedParams params;
     ReedState state;
     float dt = 1.0f / 44100.0f;
+    static constexpr float minCoupling = 0.05f;
+    static constexpr float maxCoupling = 0.30f;
+    float flowScale = 1.0f;
     float cachedZc = 2.3e6f;
     float cachedBreathPressure = 6000.0f;
 };

@@ -250,7 +250,7 @@ export const LANGUAGES = ['en', 'fr', 'zh-Hans'];
 //   reedHardness    k_r  2e6 .. 20e6 N/m^3          ReedModel.h:79
 //   reedOpening     H    0.1mm .. 1.5mm             ReedModel.h:82
 //   reedMass        mu_r 1e-4 .. 0.06 kg/m^2        ReedModel.h:73
-//   reedDamping     g_r  500 .. 6000 s^-1           ReedModel.h:76
+//   reedDamping     reed Q 0.5 .. 0.3 (with lip)    ReedModel.h (v1.8.0)
 //   boreDiameter    throat radius 2mm .. 20mm       BoreWaveguide.h:163
 //   boreLength      0.2m .. 1.5m                    BoreWaveguide.h:166
 //   bellSize        bell cutoff 800Hz .. 6000Hz     BoreWaveguide.h:210
@@ -262,7 +262,8 @@ export const LANGUAGES = ['en', 'fr', 'zh-Hans'];
 //   subtone         +0.3 air, +0.3 emb, -30% press  ReedWindVoice.cpp:494-510
 //   attackChiff     overshoot 1 + chiff*vel*0.3     BreathEnvelope.h:60
 //   velocity        attack 50ms (v=0) .. 5ms (v=1)  BreathEnvelope.h:55
-//   feedbackPath    blend up to 0.5 of bore2        ReedWindVoice.cpp:529-532
+//   feedbackPath    adds up to 0.5 of the other bore ReedWindVoice.cpp (v1.8.0)
+//                   to each reed's mouth pressure
 //   infiniteSustain bell -> Nyquist, visc g -> 1.0  BoreWaveguide.h:214,235
 //   reverseBore     segment centres 0.25/0.75 swap  BoreWaveguide.h:190
 //   boreProfile     taper ratios 1.0/1.0 -> 0.5/1.5 BoreWaveguide.h:172-174
@@ -496,14 +497,14 @@ export const I18N = Object.freeze({
 
     'tip.mouthpiece': {
         en: { t: 'Mouthpiece Volume',
-              b: 'Volume of the mouthpiece chamber, from nothing to about 15 cm³. At zero the chamber is bypassed entirely and the reed drives the bore directly; opening it adds a Helmholtz compliance that flattens the upper register and rounds the attack. 0 to 1.' },
+              b: 'Volume of the mouthpiece chamber, from nothing to about 15 cm³. At zero the chamber is bypassed entirely and the reed drives the bore directly; opening it adds a Helmholtz compliance that softens the upper harmonics while the note stays in tune. High notes use a smaller chamber so that they still speak. 0 to 1.' },
         fr: { t: 'Volume du bec',
-              b: 'Le volume de la chambre du bec, de rien à environ 15 cm³. À zéro la chambre est court-circuitée et l’anche attaque la perce directement ; en l’ouvrant, on ajoute une compliance de Helmholtz qui baisse le registre aigu et arrondit l’attaque. 0 à 1.',
-              reviewed: true },
+              b: 'Le volume de la chambre du bec, de rien à environ 15 cm³. À zéro la chambre est court-circuitée et l’anche attaque la perce directement ; en l’ouvrant, on ajoute une compliance de Helmholtz qui adoucit les harmoniques supérieurs sans désaccorder la note. Les notes aiguës utilisent une chambre plus petite pour continuer à sonner. 0 à 1.',
+              reviewed: false },
     
         'zh-Hans': { t: '吹口容积',
-                  b: '吹口腔体的容积，从零到约 15 cm³。为零时腔体被完全旁路，簧片直接驱动管体；打开它会加入一个亥姆霍兹柔量，压平高音区并让起音更圆润。范围 0 到 1。',
-                  reviewed: 'bt' },
+                  b: '吹口腔体的容积，从零到约 15 cm³。为零时腔体被完全旁路，簧片直接驱动管体；打开它会加入一个亥姆霍兹柔量，让高次谐波变柔和，而音高保持准确。高音会使用较小的腔体，以便仍能发声。范围 0 到 1。',
+                  reviewed: 'mt' },
     },
 
     // ── Expression ──────────────────────────────────────────────────────────
@@ -632,14 +633,14 @@ export const I18N = Object.freeze({
 
     'tip.feedback': {
         en: { t: 'Feedback Path',
-              b: 'Cross-couples the two bores: the reed hears a blend of its own tube and the drone tube instead of its own alone, up to half and half. It has no effect unless Dual Bore is on, and high settings lock the two tubes together so the drone pulls the played pitch. 0 to 1.' },
+              b: 'Cross-couples the two bores: what comes back down the drone tube is added to the breath on the played reed, and the other way round, up to half of it. It has no effect unless Dual Bore is on, and high settings let the two reeds disturb each other. 0 to 1.' },
         fr: { t: 'Chemin de réinjection',
-              b: 'Couple les deux perces : l’anche entend un mélange de son propre tube et du tube de bourdon au lieu du sien seul, jusqu’à parts égales. Le réglage reste sans effet si Double perce n’est pas activée, et en position haute les deux tubes se verrouillent, si bien que le bourdon tire la hauteur jouée. 0 à 1.',
-              reviewed: true },
+              b: 'Couple les deux perces : l’onde qui revient du tube de bourdon s’ajoute au souffle sur l’anche jouée, et inversement, jusqu’à la moitié. Le réglage reste sans effet si Double perce n’est pas activée, et en position haute les deux anches se perturbent l’une l’autre. 0 à 1.',
+              reviewed: false },
     
         'zh-Hans': { t: '反馈路径',
-                  b: '把两条管体交叉耦合：簧片听到的是自身管子与持续音管子的混合，而不再只是自身，最多可到各占一半。除非双管开启，否则它没有效果；数值高时两条管子会锁在一起，持续音会把演奏音高拉走。范围 0 到 1。',
-                  reviewed: 'bt' },
+                  b: '把两条管体交叉耦合：从持续音管子返回的波会加到演奏簧片的气压上，反之亦然，最多加入一半。除非双管开启，否则它没有效果；数值高时两片簧片会互相干扰。范围 0 到 1。',
+                  reviewed: 'mt' },
     },
 
     // The readout beside this knob renders ` ct`; the body spells the unit out,
@@ -660,14 +661,14 @@ export const I18N = Object.freeze({
     // verbatim in the French for the same reason as the Choice tokens.
     'tip.dualBore': {
         en: { t: 'Dual Bore',
-              b: 'Runs a second waveguide in parallel with the first, tuned by Drone Pitch — the arghul and launeddas drone. It doubles the bore cost of every voice, and it is what both Drone Pitch and Feedback Path are waiting on before either of them does anything. Off or On.' },
+              b: 'Runs a second bore with a reed of its own beside the first, tuned by Drone Pitch — the arghul and launeddas drone. It doubles the bore cost of every voice, and it is what both Drone Pitch and Feedback Path are waiting on before either of them does anything. Off or On.' },
         fr: { t: 'Double perce',
-              b: 'Fait tourner une seconde perce en parallèle de la première, accordée par Hauteur du bourdon — le bourdon de l’arghul et des launeddas. Elle double le coût de perce de chaque voix, et c’est elle que Hauteur du bourdon et Chemin de réinjection attendent tous deux pour agir. « Off » ou « On ».',
-              reviewed: true },
+              b: 'Fait sonner une seconde perce, avec sa propre anche, à côté de la première, accordée par Hauteur du bourdon — le bourdon de l’arghul et des launeddas. Elle double le coût de perce de chaque voix, et c’est elle que Hauteur du bourdon et Chemin de réinjection attendent tous deux pour agir. « Off » ou « On ».',
+              reviewed: false },
     
         'zh-Hans': { t: '双管',
-                  b: '在第一条管体之外并行运行第二条波导，由持续音音高调音，也就是 arghul 和 launeddas 的持续音。它让每个声部的管体开销翻倍，而持续音音高和反馈路径两者都在等它才会起作用。可选关或开。',
-                  reviewed: 'bt' },
+                  b: '在第一条管体旁边再运行一条带有自己簧片的管体，由持续音音高调音，也就是 arghul 和 launeddas 的持续音。它让每个声部的管体开销翻倍，而持续音音高和反馈路径两者都在等它才会起作用。可选关或开。',
+                  reviewed: 'mt' },
     },
 
     // ── Voice ───────────────────────────────────────────────────────────────

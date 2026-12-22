@@ -32,6 +32,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <array>
 #include "DSP/ReedModel.h"
 #include "DSP/BoreWaveguide.h"
 #include "DSP/BreathEnvelope.h"
@@ -77,9 +78,23 @@ public:
         return (osChoice == 1 ? oversampling4x : oversampling2x).getLatencyInSamples();
     }
 
+    // --- Voice allocation (ReedSynthesiser, v1.8.0) ---
+    // Fades the note out over 5 ms and frees the voice (Max Voices steal).
+    void beginStealFade() noexcept;
+    bool isStealFading() const noexcept { return fadeAction == FadeAction::steal; }
+    // Set around startVoice() when mono mode returns to a key that is still held.
+    void setResumingHeldNote(bool b) noexcept { resumingHeldNote = b; }
+    juce::uint32 startStamp = 0;   // order of note-ons, stamped by the synthesiser
+
 private:
-    // Tuning-aware frequency helper
+    // Tuning-aware frequency helpers
     float getBaseFrequencyFromTuning(int midiNote) const;
+    float getNoteFrequency() const;
+    BoreWaveguide::Settings readBoreSettings() const;
+
+    int  requestedOsFactor() const noexcept;
+    void setOversamplingFactor(int newFactor);
+    void resetVoiceState();
     juce::dsp::Oversampling<float>& getActiveOversampling() noexcept;
 
     // --- Per-voice oversampling (mono, two instances for runtime 2x/4x switching) ---
@@ -94,8 +109,26 @@ private:
     // VST3 Note Expression pending-tuning table (Phase 24): module-owned, voice holds non-owning pointer.
     Ouaricon::NoteExpression::PendingTuningTable* pendingTuningSource = nullptr;
 
+    // Note Expression offset of each key as a frequency ratio, latched at note-on.
+    std::array<double, 128> noteTuningRatio = filledWithOnes();
+    static std::array<double, 128> filledWithOnes()
+    {
+        std::array<double, 128> a;
+        a.fill(1.0);
+        return a;
+    }
+    bool  resumingHeldNote = false;
+    float currentHz   = 440.0f;   // bore pitch; differs from the note's only in a glide
+    bool  glideActive = false;    // mono legato
+
+    // 5 ms output ramps
+    enum class FadeAction { none, steal, rateSwitch, fadeIn };
+    FadeAction fadeAction = FadeAction::none;
+    float fadeGain = 1.0f;
+
     // --- DSP Components ---
     ReedModel reedModel;
+    ReedModel reedModel2;      // v1.8.0: the second bore's own reed (dual bore)
     BoreWaveguide bore;
     BoreWaveguide bore2;       // Phase 3.4: second parallel bore for dual bore mode
     BreathEnvelope breathEnv;
@@ -108,10 +141,6 @@ private:
     juce::Random turbRng;
     juce::int64 turbSeed = 42;
     MouthpieceChamber chamber;
-
-    // Previous bore output for feedback loop
-    float prevBoreMinus = 0.0f;
-    float prevBore2Minus = 0.0f;  // Phase 3.4: second bore feedback
 
     // Previous reed flow for noise scaling
     float prevUReed = 0.0f;

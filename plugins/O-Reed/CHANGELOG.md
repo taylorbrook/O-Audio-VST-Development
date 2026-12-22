@@ -1,5 +1,38 @@
 # O-Reed Changelog
 
+## [1.8.0] - 2026-12-22
+
+The upper register speaks. All 24 factory presets sound from C2 to C6 (MIDI 36-84); in 1.7.5 most fell silent above about D4. **Every preset changes.** Not yet listened to.
+
+### Fixed
+
+- **Notes above about D4 did not speak (O-Reed-1).** Three losses grew with pitch until the reed could not make them up:
+  - Reed damping had a units error (a rate in s^-1 applied as a force, about 55 times too much), which turned the reed into a 400 Hz lowpass. It now follows from the reed's mass and stiffness; Reed Damping and the lip set its Q between 0.5 and 0.3.
+  - Bore loss used a fixed cutoff. It now follows the note, so the fundamental loses the same share at every pitch.
+  - Open tone holes absorbed the fundamental. That loss is now limited to 0.2 % per round trip.
+- **Dual Bore silenced two presets.** The second bore was only fed the first one's wave, so an octave drone cancelled the note (Arghul), and Feedback Path replaced part of the reed's own return, which stopped it (Impossible Bore). Each bore now has its own reed, and Feedback Path adds to the breath pressure. Arghul and Launeddas gain a real drone.
+- **4x oversampling silenced notes (O-Reed-2).** The first note at 4x, and any note held through a switch, went silent. A held note now fades for 5 ms and speaks again at the new rate.
+- **Embouchure did nothing with ordinary MIDI (O-Reed-3).** CC74 / MPE slide now bends it around the knob instead of replacing it.
+- **Note Expression tuning was lost after the first block (O-Reed-4).** Dorico's microtonal offsets now hold for the whole note.
+- **Monophonic and Max Voices did nothing (O-Reed-5).** Monophonic (the default) plays one note, glides legato between keys and returns to the last key still held. Polyphonic stops at Max Voices; a stolen note fades over 5 ms.
+- **Knob positions that broke the note (O-Reed-6).** Register Hole moves the note to its upper register (the twelfth on a cylinder, the octave on a cone) instead of muting it; its effect fades out towards B4 on a cylinder and F#5 on a cone, above which the note keeps its register. Bore Diameter speaks from 0 to 1. Mouthpiece Volume no longer overloads the bore at middle settings or flattens the pitch at the top.
+- **Bore Character now gives a conical spectrum (O-Reed-7).** The second harmonic rises from -44 to about -7 dB at C3 as the knob goes from 0 to 1. The saxophone, oboe, bassoon, shehnai, suona and zurna presets no longer sound like clarinets.
+
+### Changed
+
+- Duduk: Breath 0.45 -> 0.50, so that it reaches C6.
+- Tooltips for Feedback Path, Mouthpiece Volume and Dual Bore describe the new behaviour (French and Chinese pending review).
+
+### Known
+
+- Low notes still start slowly, as before: up to a second at C2 on some presets.
+- Still flat towards the top: about 5-20 cents at C6.
+- Above C6 some presets do not speak. Breath below about 0.4 is quiet or silent at the default settings, as on a real reed.
+
+### Tests
+
+- New `O-Reed-behaviour-gate` (663 checks). The 1.7.5 source fails 280 of them.
+
 ## [1.7.5] - 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**

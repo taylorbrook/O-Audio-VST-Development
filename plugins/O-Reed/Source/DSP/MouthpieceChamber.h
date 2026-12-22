@@ -32,6 +32,7 @@
 #pragma once
 #include <cmath>
 #include <algorithm>
+#include <complex>
 
 class MouthpieceChamber
 {
@@ -82,16 +83,21 @@ public:
             return Z_c * u_reed + p_bore_minus;
         }
 
-        // Symplectic Euler integration of lumped chamber ODE:
+        // Lumped chamber ODE:
         // dp_chamber/dt = (u_reed - u_bore) / C_m
-        // du_bore/dt = (p_chamber - p_bore_minus) / M_m
-
-        // Velocity first (symplectic)
-        u_bore += (p_chamber - p_bore_minus) / M_m * dt;
+        // du_bore/dt = (p_chamber - p_end) / M_m,  p_end = 2 p_bore_minus + Z_c u_bore
+        //
+        // v1.8.0 (O-Reed-6): p_end is the pressure at the bore end. The incoming
+        // wave alone stood in for it before, which made the junction return MORE
+        // than it received (|R| > 1): most Mouthpiece Volume settings ran the bore
+        // into its limiter. Both states are solved implicitly, so small, stiff
+        // chambers are stable too.
+        const float a = dt / M_m;
+        const float b = dt / C_m;
+        u_bore = (u_bore + a * (p_chamber + b * u_reed - 2.0f * p_bore_minus))
+               / (1.0f + a * (Z_c + b));
         u_bore *= (1.0f - damping);  // Light damping
-
-        // Pressure update
-        p_chamber += (u_reed - u_bore) / C_m * dt;
+        p_chamber += (u_reed - u_bore) * b;
 
         // Clamp state to prevent blowup at extreme parameter combos
         constexpr float maxPressure = 1e6f;
@@ -108,6 +114,21 @@ public:
 
         // Flow-to-wave conversion using bore flow (not reed flow)
         return Z_c * u_bore + p_bore_minus;
+    }
+
+    // v1.8.0 (O-Reed-6): delay (samples at the processing rate) the chamber adds
+    // to a wave of the given frequency reflecting off the mouthpiece end. The
+    // bore subtracts it, so opening the chamber no longer flattens the note.
+    // With z = r + j(wM - 1/(wC)) the returned wave is p (z - Z) / (z + Z).
+    float getReflectionDelay(float hz, float Z_c) const
+    {
+        if (!active || hz <= 0.0f)
+            return 0.0f;
+        const float w = 6.2831853f * hz;
+        const float rLoss = damping / dt * M_m;
+        const std::complex<float> z(rLoss, w * M_m - 1.0f / (w * C_m));
+        const std::complex<float> refl = (z - Z_c) / (z + Z_c);
+        return -std::arg(refl) / (w * dt);
     }
 
     // Initialize state to avoid transients when chamber becomes active

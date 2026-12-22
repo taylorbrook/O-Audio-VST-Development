@@ -46,6 +46,17 @@ public:
         reset();
     }
 
+    // v1.8.0 (O-Reed-2): change the processing rate WITHOUT resetting. prepare()
+    // resets to Off, which silenced the held note on a 2x/4x switch.
+    void setRate(double sampleRate)
+    {
+        const float newSr = static_cast<float>(sampleRate);
+        const float ratio = sr / newSr;
+        attackCoeff  = 1.0f - std::pow(1.0f - attackCoeff,  ratio);
+        releaseCoeff = 1.0f - std::pow(1.0f - releaseCoeff, ratio);
+        sr = newSr;
+    }
+
     // Trigger note onset with velocity (0-1)
     void noteOn(float velocity, float chiffAmount)
     {
