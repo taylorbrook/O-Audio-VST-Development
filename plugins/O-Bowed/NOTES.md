@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.11.1
+- **Version:** 1.11.2
 - **Type:** Synth (Physical Model Bowed String)
 
 ## Lifecycle Timeline
@@ -89,6 +89,10 @@
   Brightness and the sympathetic T60 for a note at E1, not capped (about 245 s at Infinite Sustain 1).
   JUCE does not tell the host when the value changes; hosts read it when they ask. Sub-Harmonics tip
   corrected. Renders bit-identical to 1.11.0.
+- **2026-12-22 (v1.11.2):** The reported tail length is capped at 30 s, so a host that renders the
+  whole tail does not add minutes at high Infinite Sustain. The string itself still rings as long as
+  before (about 215 s to -60 dB for E1 at Infinite Sustain 1), so such a render can cut the end.
+  Values below 30 s are unchanged. Renders bit-identical to 1.11.1.
 
 ## Known Issues
 

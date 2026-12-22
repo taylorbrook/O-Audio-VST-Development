@@ -535,8 +535,9 @@ void OBowedAudioProcessor::renderChunk (juce::AudioBuffer<float>& fullBuffer,
 
 double OBowedAudioProcessor::getTailLengthSeconds() const
 {
-    // WR-09: seconds from a note-off to -60 dB at the current settings. Any
-    // thread; hosts may ask before prepareToPlay, so no cached pointers.
+    // WR-09: seconds from a note-off to -60 dB at the current settings, at most
+    // 30 s: near Infinite Sustain 1 a low note rings for minutes, which would make
+    // hosts that render the whole tail add all of it to a bounce. Any thread; hosts may ask before prepareToPlay, so no cached pointers.
     const auto value = [this] (const char* id) { return static_cast<double> (parameters.getRawParameterValue (id)->load()); };
 
     // Main string: the slowest partial is the fundamental, and low notes ring
@@ -554,7 +555,7 @@ double OBowedAudioProcessor::getTailLengthSeconds() const
     if (value ("sympatheticAmount") > 0.0 && value ("sympatheticCount") >= 1.0)
         seconds += 0.5 * std::pow (16.0, value ("sympatheticDecay"));
 
-    return seconds;
+    return juce::jmin (30.0, seconds);
 }
 
 bool OBowedAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const

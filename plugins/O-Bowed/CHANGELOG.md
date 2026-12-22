@@ -2,6 +2,19 @@
 
 All notable changes to O-Bowed will be documented in this file.
 
+## [1.11.2] - 2026-12-22
+
+**The tail length told to the host is now at most 30 s.** The sound is bit-identical to 1.11.1, and no parameter, range, state or preset value changes.
+
+### Changed
+
+- **Reported tail length capped at 30 s.** With Infinite Sustain near 1 it reached about four minutes, which a host that renders the whole tail would add to a bounce or freeze. Notes still ring as long as before, so a bounce at those settings can end before the note has died away. Values below 30 s are unchanged (13 s at the defaults).
+
+### Testing
+
+- `tests/voice-gate`: the tail checks now require at most 30 s, exactly 30 s at Infinite Sustain 1, and the uncapped value at 0.5.
+- 10 factory presets and the default, 7 notes each: byte-identical to 1.11.1.
+
 ## [1.11.1] - 2026-12-22
 
 **Factory presets on disk are brought up to date, hosts get a real tail length, and the Sub-Harmonics help says what the control does.** The sound engine is unchanged: renders are bit-identical to 1.11.0. No parameter, range or state change.

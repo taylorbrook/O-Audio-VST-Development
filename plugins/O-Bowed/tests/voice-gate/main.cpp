@@ -20,7 +20,7 @@
 /*
   ==============================================================================
 
-    O-Bowed voice gate (v1.10.7, extended v1.11.0 and v1.11.1)
+    O-Bowed voice gate (v1.10.7, extended v1.11.0 to v1.11.2)
 
     Drives the shipping processor through processBlock.
 
@@ -48,8 +48,8 @@
     [sub]    Sub-Harmonics puts energy at f0/2 and is not a level boost.
     [limit]  Every tone control at its extreme with a chord: finite, not stuck
              at the clip level, and decaying after release.
-    [tail]   The reported tail is finite, covers the measured time to -60 dB from
-             a bass E1 up, and follows the settings.
+    [tail]   The reported tail is at most 30 s; below that it covers the measured
+             time to -60 dB from a bass E1 up. It follows the settings.
     [presets] An old factory folder is refreshed once per version; retired
              presets and the User folder are left alone.
 
@@ -734,8 +734,16 @@ namespace
         {
             double reported = 0.0;
             const double measured = measuredTail (c.sr, { c.note }, c.set, 60.0, 280.0, &reported);
-            check (std::isfinite (reported) && measured > 0.0 && reported >= measured,
+            check (std::isfinite (reported) && measured > 0.0 && reported <= 30.0 && reported >= std::min (measured, 30.0),
                    "[tail] %s, MIDI %d, %.0f Hz: reported %.1f s, -60 dB after %.1f s", c.name, c.note, c.sr, reported, measured);
+        }
+
+        // The cap: exactly 30 s where the ring is longer, the computed value below it
+        for (float inf : { 1.0f, 0.5f })
+        {
+            Rig r; r.set ("infiniteSustain", inf);
+            const double t = r.proc.getTailLengthSeconds();
+            check (inf > 0.9f ? juce::exactlyEqual (t, 30.0) : std::abs (t - 24.35) < 0.1, "[tail] Infinite Sustain %.1f reports %.2f s", inf, t);
         }
 
         // Not a padded constant: at a bass E1 the report is near the measurement,
