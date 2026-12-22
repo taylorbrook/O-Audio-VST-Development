@@ -125,7 +125,8 @@ private:
         return 0.0f;
     }
 
-    // polyBLAMP slope-discontinuity residual (integrated BLEP).
+    // polyBLAMP slope-discontinuity residual (integrated BLEP), for a slope
+    // change of 2 per sample.
     static float polyBlamp (float t, float dt) noexcept
     {
         if (dt <= 0.0f) return 0.0f;
@@ -172,11 +173,14 @@ private:
         // Naive triangle: -1 at φ=0, +1 at φ=0.5, back to -1 at φ=1. Slope ±4.
         const float naive = (phase < 0.5f) ? (4.0f * phase - 1.0f)
                                            : (3.0f - 4.0f * phase);
-        // Slope jumps +8 at φ=0 and -8 at φ=0.5 → polyBLAMP corrections (× dt).
+        // Slope jumps +8 per cycle at φ=0 and -8 at φ=0.5, i.e. ±8·dt per sample.
+        // polyBlamp() is the residual of a slope change of 2 (it integrates a
+        // polyBlep() normalised to a step of 2), so the weight is 4·dt.
+        // (v1.7.7: was 8·dt, which over-corrected every corner by 2x.)
         float ph2 = phase + 0.5f; if (ph2 >= 1.0f) ph2 -= 1.0f;
         float s = naive;
-        s += 8.0f * dt * polyBlamp (phase, dt);
-        s -= 8.0f * dt * polyBlamp (ph2,  dt);
+        s += 4.0f * dt * polyBlamp (phase, dt);
+        s -= 4.0f * dt * polyBlamp (ph2,  dt);
         return s;
     }
 

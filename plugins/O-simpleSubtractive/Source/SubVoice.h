@@ -138,7 +138,12 @@ public:
         releasing = false;
 
         osc.setSampleRate (sr);
-        freqSmoothed.reset (sr, 0.0);   // glide time re-armed per block via setGlideTime
+        // Re-arm the ramp at the new rate with the glide time already in force:
+        // setGlideTime() only re-arms when the time CHANGES, so a zero-length ramp
+        // here made every glide instant after the host re-prepared (v1.7.7).
+        freqSmoothed.reset (sr, glideTimeSeconds);
+        strikeFadeLength = juce::jmax (1, juce::roundToInt (kStrikeFadeSeconds * sr));
+        strikeFadeLeft   = 0;
         excState = 0x2545F491u;
     }
 
@@ -208,6 +213,7 @@ public:
         updateBend();
 
         // New allocation: reset source phase + filter state (never mid-note).
+        strikeFadeLeft = 0;
         osc.reset();
         onePole.reset(); svf1.reset(); svf2.reset();
 
@@ -234,6 +240,7 @@ public:
         {
             clearCurrentNote();
             releasing = false;
+            strikeFadeLeft = 0;
             filterEnv.reset();
             ampEnv.reset();
             active = false;
@@ -250,6 +257,22 @@ public:
     void noteOnDirect (int midiNote, float velocity, bool retrigger) noexcept
     {
         const bool wasActive = active;
+
+        // Re-strike of a sounding voice: hold the amplitude and cutoff offset it
+        // has right now, and blend them into the new note's envelopes over
+        // kStrikeFadeSeconds. (v1.7.7: the envelope reset below used to drop the
+        // output to 0 in one sample = a click the size of the current level.)
+        // lastGain is 0 until the voice has rendered, so two note-ons on the same
+        // sample at the start of a phrase arm nothing.
+        if (! wasActive)
+            lastGain = 0.0f;
+        else if (retrigger && lastGain > 0.0f)
+        {
+            strikeFromGain = lastGain;
+            strikeFromOct  = lastModOct;
+            strikeFadeLeft = strikeFadeLength;
+        }
+
         currentNote = midiNote;
         updateBend();
 
@@ -273,8 +296,9 @@ public:
         {
             // Mono re-strike: juce::ADSR::noteOn() ramps from the CURRENT level (it
             // does not zero), so an in-sustain retrigger would be inaudible. Reset
-            // to 0 first so the attack genuinely re-plucks. (First note of a phrase
-            // is already idle at 0 — reset is harmless.)
+            // to 0 first so the attack genuinely re-plucks; the strike fade armed
+            // above keeps the output continuous across the reset. (First note of a
+            // phrase is already idle at 0 — reset is harmless.)
             releasing = false;
             applyDeferredEnvParams();
             filterEnv.reset();
@@ -304,18 +328,21 @@ public:
         {
             clearCurrentNote();
             releasing = false;
+            strikeFadeLeft = 0;
             filterEnv.reset();
             ampEnv.reset();
             active = false;
         }
     }
 
-    bool isSounding() const noexcept { return ampEnv.isActive(); }
+    // The strike fade counts as sounding: with release 0 the new envelope can end
+    // before the old level has faded out.
+    bool isSounding() const noexcept { return ampEnv.isActive() || strikeFadeLeft > 0; }
 
     //==========================================================================
     void renderNextBlock (juce::AudioBuffer<float>& out, int startSample, int numSamples) override
     {
-        if (! ampEnv.isActive())
+        if (! isSounding())
             return;
 
         const int numCh = out.getNumChannels();
@@ -347,9 +374,23 @@ public:
 
             const float src = osc.next (wave, fOsc, pw, osc2Wave, osc2Ratio, osc2Level, subLevel, noiseLevel);
 
+            // --- Strike fade: raised-cosine blend from the held old level / cutoff
+            //     offset to the new envelopes. A blend (not a sum) never overshoots,
+            //     so an instant attack is safe, and it adds no latency. ---
+            double modOct = keyTrackOct + envDepth * (double) eF * kEnvOctaves;
+            float  gain   = eA * velLevel;
+            const bool fading = (strikeFadeLeft > 0);
+            if (fading)
+            {
+                const float old = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi
+                                                          * (float) strikeFadeLeft / (float) strikeFadeLength);
+                gain   += old * (strikeFromGain - gain);
+                modOct += (double) old * (strikeFromOct - modOct);
+                --strikeFadeLeft;
+            }
+
             // --- Effective cutoff: base · 2^(key-track + bipolar filter env + LFO), in octaves ---
-            const double octaves = keyTrackOct
-                                 + envDepth * (double) eF * kEnvOctaves
+            const double octaves = modOct
                                  + (double) l * (double) lfoToCutoff * kLfoCutoffOctaves;
             double fcEff = (double) cutoffHz * std::exp2 (octaves);
             fcEff = juce::jlimit (20.0, juce::jmin (20000.0, 0.45 * sampleRate), fcEff);
@@ -375,7 +416,8 @@ public:
 
             if (! std::isfinite (out1)) out1 = 0.0;
 
-            const float sample = (float) out1 * eA * velLevel;
+            const float sample = fading ? (float) out1 * gain
+                                        : (float) out1 * eA * velLevel;
             for (int ch = 0; ch < numCh; ++ch)
                 out.addSample (ch, startSample + i, sample);
 
@@ -383,11 +425,13 @@ public:
             lastK     = k;
             lastEf    = eF;
             lastEa    = eA;
+            lastGain  = gain;
+            lastModOct = modOct;
         }
 
         // Voice lifetime keyed on the AMP envelope only (a long filter-env release
         // must never keep a silent voice alive).
-        if (! ampEnv.isActive())
+        if (! isSounding())
         {
             clearCurrentNote();
             active = false;
@@ -508,6 +552,12 @@ private:
     juce::ADSR::Parameters appliedFilterParams = filterParams;   // last values pushed to the live envelopes
     juce::ADSR::Parameters appliedAmpParams    = ampParams;
     bool releasing = false;
+
+    // Mono / Legato re-strike fade (see noteOnDirect). Never armed on the Poly path.
+    static constexpr double kStrikeFadeSeconds = 0.002;
+    int    strikeFadeLength = 1, strikeFadeLeft = 0;
+    float  strikeFromGain = 0.0f, lastGain = 0.0f;
+    double strikeFromOct  = 0.0,  lastModOct = 0.0;
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> freqSmoothed { 440.0f };
     double glideTimeSeconds = 0.0;

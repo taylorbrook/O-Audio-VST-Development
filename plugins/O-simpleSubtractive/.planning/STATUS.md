@@ -1,11 +1,11 @@
 ---
-version: 1.7.6
+version: 1.7.7
 plugin: O-simpleSubtractive
 stage: 4
 status: complete
 phase: verify
 workflow_mode: express
-last_updated: 2026-12-11
+last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -22,6 +22,13 @@ contract_checksums:
 # O-simpleSubtractive Status
 
 ## Current Position
+
+### Improve — v1.7.7 (2026-12-22): glide re-prepare, mono re-strike click, triangle
+
+Fixes O-simpleSubtractive-1..3 of the 2026-12-22 DSP review (quick 261222-bhk).
+Still open from it: -4 (cutoff, resonance and mixer levels step once per block)
+and -5 (hard-cut voice steal in Poly). Harness checks 23–25 cover the fixes.
+Backup: `backups/O-simpleSubtractive/v1.7.6/`. Details: CHANGELOG [1.7.7].
 
 ### Improve — v1.7.0 (2026-10-10): osc 2, pulse width, velocity → filter, LFO
 
@@ -99,7 +106,7 @@ Progress: [####################] 100%
 
 **Key Stage-2 decisions (see SUMMARY.md):**
 - Self-osc needs a soft-knee limiter (NOT plain per-sample tanh, which damps) + slightly-negative k at the knob top; nonlinearity gated by `k < 0.6` so the magnitude curve stays exact in the normal range.
-- Mono retrigger resets envelopes to 0 (JUCE `ADSR::noteOn()` doesn't zero); Legato suppresses retrigger; Mono/Legato drive voice 0 directly (sample-accurate slices), bypassing Synthesiser note-allocation.
+- Mono retrigger resets envelopes to 0 (JUCE `ADSR::noteOn()` doesn't zero) behind a 2 ms blend from the old level and cutoff offset (v1.7.7); Legato suppresses retrigger; Mono/Legato drive voice 0 directly (sample-accurate slices), bypassing Synthesiser note-allocation.
 - ENV_OCT=7 for the bipolar filter env; resonanceToK = `2·(1−res)^0.6 − 0.18·res^8`.
 
 **Sibling references:** O-simpleFM (primary template — Synthesiser/Voice/VizRing/render-harness), O-Prism (SVF), O-Bassoon, O-simpleAdditive.

@@ -3,6 +3,25 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.7] - 2026-12-22
+
+**Three sound fixes. No parameter, preset, state or interface change.**
+
+### Fixed
+
+- **Glide keeps working after the host re-prepares the plugin.** Changing the buffer size or sample rate (and in many hosts an offline bounce) made every Mono/Legato glide instant until the Glide knob was moved. Root cause: `SubVoice::prepareToPlay` reset the pitch smoother with a zero-length ramp, and `setGlideTime` re-arms the ramp only when the time changes. Prepare now re-arms it with the glide time already in force. Acid Bass and Vibrato Lead were affected.
+- **No more click when a Mono note is struck over a sounding one.** The envelope reset that makes the note re-pluck also dropped the output from its current level to 0 in one sample. The old level and the old cutoff offset now blend into the new note's envelopes over 2 ms (raised cosine). The attack still starts on the note, with no added latency, and the re-pluck is kept. This also covers the first Legato note played over a release tail.
+- **Triangle aliasing is 8 to 13 dB lower.** The polyBLAMP corner correction was twice too strong: its residual is normalised to a slope change of 2, so the weight is `4 * dt`, not `8 * dt`. The fundamental gains 0.01 to 0.2 dB.
+
+### Testing
+
+- Render harness checks 23–25 are new. All checks pass on 1.7.7; 10 of the new checks fail on the 1.7.6 source.
+  - Pitch about 60 ms into a 0.5 s glide from 440 to 880 Hz, after a second prepare: 880.8 Hz before, 478.6 Hz now (expected 478), at 44.1 and 96 kHz.
+  - Largest sample step at a re-strike of a low sine: 94 to 99 % of the old level before, 1 % now.
+  - Triangle alias relative to the fundamental at 48 kHz: 1070 Hz -51.9 to -60.0 dB, 2630 Hz -40.2 to -53.0 dB, 4190 Hz -33.7 to -45.9 dB.
+- All 12 lesson presets rendered against 1.7.6: in Poly they match within 2.4e-7 (float rounding). On overlapped lines the three Mono presets change only at the re-strikes (level within 0.01 dB). Largest step at a strike: Acid Bass 0.143 to 0.022, Square Bass 0.477 to 0.025, Wobble Bass 0.379 to 0.005.
+- rt-gate passes: 0 allocations.
+
 ## [1.7.6] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

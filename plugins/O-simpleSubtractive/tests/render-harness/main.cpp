@@ -768,6 +768,144 @@ int main()
                juce::String ("rms=") + juce::String (rms (yDef, aOff, aLen), 4));
     }
 
+    // ═══ v1.7.7 — glide re-prepare, mono re-strike, triangle band-limiting ═════
+
+    // --- 23: glide survives a second prepareToPlay with the knob untouched -------
+    for (const double fs2 : { fs, 96000.0 })
+    {
+        resetDefaults (apvts);
+        setParam (apvts, cutoff, 6000.0f);
+        setParam (apvts, filterEnvAmount, 0.0f);
+        setParam (apvts, ampSustain, 1.0f);
+        setParam (apvts, voiceMode, 1.0f);
+        setParam (apvts, glide, 0.5f);
+        renderHold (proc, 69, 0.1, fs);            // the glide time reaches the voices
+        proc.prepareToPlay (fs2, 512);             // host re-prepares
+
+        auto y = renderEvents (proc, { {0.0,true,69,0.8f}, {0.1,true,81,0.8f}, {1.4,false,81,0} }, 1.5, fs2);
+        // 45..75 ms into a 0.5 s octave glide: 2^(0.09..0.15) x 440 = 468..488 Hz.
+        const double pf = peakFreq (y, (int) (0.145 * fs2), (int) (0.03 * fs2), 400.0, 950.0, fs2);
+        check ("glide-reprepare", allFinite (y) && pf > 455.0 && pf < 510.0,
+               juce::String ("fs=") + juce::String (fs2, 0) + " midGlideHz=" + juce::String (pf, 1) + " (expect ~478)");
+    }
+    proc.prepareToPlay (fs, 512);
+
+    // --- 24: a mono re-strike is continuous, and still re-plucks ----------------
+    // Low sine, so the largest legitimate sample-to-sample step is tiny. The
+    // strike time is swept over a cycle so one strike lands near a crest.
+    {
+        const double fLow = juce::MidiMessage::getMidiNoteInHertz (36);
+        struct Case { const char* name; int mode; double off1; float attack, release, env; int type; };
+        const Case cases[] {
+            { "overlap",        1, 9.0,  0.004f, 0.12f, 0.0f, 0 },
+            { "overlap,atk0",   1, 9.0,  0.0f,   0.12f, 0.0f, 0 },
+            { "overlap,env",    1, 9.0,  0.004f, 0.12f, 0.8f, 0 },
+            { "overlap,env,BP", 1, 9.0,  0.004f, 0.12f, 0.8f, 2 },
+            { "over tail",      1, 0.49, 0.004f, 1.0f,  0.0f, 0 },
+            { "legato tail",    2, 0.49, 0.004f, 1.0f,  0.0f, 0 } };
+        for (const auto& c : cases)
+        {
+            double worst = 0.0;
+            for (int k = 0; k < 8; ++k)
+            {
+                resetDefaults (apvts);
+                setParam (apvts, oscWave, 3.0f);
+                setParam (apvts, filterType, (float) c.type);
+                setParam (apvts, cutoff, c.env > 0.0f ? 300.0f : 6000.0f);
+                setParam (apvts, filterEnvAmount, c.env);
+                setParam (apvts, ampAttack, c.attack);
+                setParam (apvts, ampSustain, 1.0f);
+                setParam (apvts, ampRelease, c.release);
+                setParam (apvts, voiceMode, (float) c.mode);
+                proc.prepareToPlay (fs, 512);
+
+                const double t2 = 0.5 + (double) k / (8.0 * fLow);
+                std::vector<Event> ev { { 0.0, true, 36, 0.8f } };
+                if (c.off1 < 1.0) ev.push_back ({ c.off1, false, 36, 0.0f });
+                ev.push_back ({ t2, true, 36, 0.8f });
+                auto y = renderEvents (proc, ev, 0.7, fs);
+
+                double step = 0.0, pk = 0.0;
+                const int at = (int) (t2 * fs);
+                for (int n = at - 2; n < at + 8; ++n)
+                    step = juce::jmax (step, (double) std::abs (y[(size_t) n] - y[(size_t) n - 1]));
+                for (int n = at - 1000; n < at; ++n) pk = juce::jmax (pk, (double) std::abs (y[(size_t) n]));
+                worst = juce::jmax (worst, step / pk);
+            }
+            check ("mono-strike-step", worst < 0.04,
+                   juce::String (c.name) + ": worst step=" + juce::String (100.0 * worst, 2) + "% of the old level");
+        }
+
+        // Still a re-pluck: with a 100 ms attack the level is near zero once the fade ends.
+        resetDefaults (apvts);
+        setParam (apvts, oscWave, 3.0f);
+        setParam (apvts, cutoff, 6000.0f);
+        setParam (apvts, filterEnvAmount, 0.0f);
+        setParam (apvts, ampAttack, 0.1f);
+        setParam (apvts, ampSustain, 1.0f);
+        setParam (apvts, voiceMode, 1.0f);
+        proc.prepareToPlay (fs, 512);
+        auto y = renderEvents (proc, { {0.0,true,81,0.8f}, {0.5,true,81,0.8f} }, 0.8, fs);
+        const double before = rms (y, (int) (0.48 * fs), (int) (0.01 * fs));
+        const double after  = rms (y, (int) (0.5025 * fs), (int) (0.005 * fs));
+        const double later  = rms (y, (int) (0.65 * fs), (int) (0.05 * fs));
+        check ("mono-strike-repluck", after < 0.12 * before && after > 0.0 && std::abs (later / before - 1.0) < 0.02,
+               juce::String ("level after fade=") + juce::String (after / before, 3) + " of old, after attack=" + juce::String (later / before, 3));
+
+        // Release 0 and an immediate note-off: the fade finishes and the voice then ends.
+        setParam (apvts, ampAttack, 0.0f);
+        setParam (apvts, ampRelease, 0.0f);
+        proc.prepareToPlay (fs, 512);
+        auto z = renderEvents (proc, { {0.0,true,36,0.8f}, {0.5,true,36,0.8f}, {0.5005,false,36,0.0f}, {0.5005,false,36,0.0f} }, 0.7, fs);
+        const int endAt = (int) (0.51 * fs);
+        check ("mono-strike-ends", allFinite (z) && rms (z, endAt, (int) (0.1 * fs)) == 0.0,
+               juce::String ("rms after end=") + juce::String (rms (z, endAt, (int) (0.1 * fs)), 6));
+    }
+
+    // Two note-ons on one sample at a phrase start, after an earlier loud phrase:
+    // nothing is sounding, so no stale level may be blended in.
+    {
+        resetDefaults (apvts);
+        setParam (apvts, oscWave, 3.0f);
+        setParam (apvts, cutoff, 6000.0f);
+        setParam (apvts, filterEnvAmount, 0.0f);
+        setParam (apvts, ampAttack, 0.1f);
+        setParam (apvts, ampSustain, 1.0f);
+        setParam (apvts, voiceMode, 1.0f);
+        proc.prepareToPlay (fs, 512);
+        renderEvents (proc, { {0.0,true,81,0.8f}, {0.3,false,81,0.0f} }, 0.6, fs);
+        auto y = renderEvents (proc, { {0.0,true,81,0.8f}, {0.0,true,84,0.8f} }, 0.3, fs);
+        const double early = rms (y, 0, 88), late = rms (y, (int) (0.2 * fs), (int) (0.05 * fs));
+        check ("mono-chord-start", late > 0.01 && early < 0.03 * late,
+               juce::String ("first 2 ms=") + juce::String (100.0 * early / late, 2) + "% of sustain");
+    }
+
+    // --- 25: triangle aliasing, straight from the oscillator at 48 kHz ----------
+    // f0 = k · 10 Hz with k prime over exactly 4800 samples, so every harmonic
+    // sits on its own bin and all the remaining energy is alias.
+    {
+        struct Tone { int k; double maxDb; };
+        for (const auto tone : { Tone { 107, -57.0 }, Tone { 263, -48.0 }, Tone { 419, -42.0 } })
+        {
+            constexpr int N = 4800;
+            const double f = 10.0 * tone.k;
+            OscillatorBank bank;
+            bank.setSampleRate (48000.0);
+            std::vector<float> x ((size_t) N);
+            for (auto& s : x) s = bank.next (OscillatorBank::Triangle, (float) f, 0.5f, OscillatorBank::Sine, 1.0f, 0.0f, 0.0f, 0.0f);
+
+            double total = 0.0, dc = 0.0, harm = 0.0;
+            for (float s : x) { total += (double) s * s; dc += s; }
+            total = total / N - (dc / N) * (dc / N);
+            for (int m = 1; m * f < 24000.0; ++m) { const double a = binAmplitude (x, 0, N, m * f, 48000.0); harm += 0.5 * a * a; }
+            const double fund = binAmplitude (x, 0, N, f, 48000.0);
+            const double db   = 10.0 * std::log10 (juce::jmax (1.0e-14, total - harm) / (0.5 * fund * fund));
+            check ("triangle-alias", db < tone.maxDb,
+                   juce::String (f, 0) + " Hz: " + juce::String (db, 1) + " dB re fundamental (limit " + juce::String (tone.maxDb, 0)
+                     + "), fundamental " + juce::String (fund, 4));
+        }
+    }
+
     proc.releaseResources();
 
     std::printf ("\n%s — %d failure(s)\n", failures == 0 ? "ALL PASS" : "FAILURES", failures);
