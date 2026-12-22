@@ -78,6 +78,7 @@ void BowedStringVoice::noteStarted()
     bowModel.startBow (velocity);
     oversampling.reset();
     bowNoiseGen.reset();
+    subHarmonicsGen.reset();
 
     // Clear the bristle displacement state so a new note can't inherit a stale (or
     // non-finite) z from the previous note now that the bristle path is live. IN-03,
@@ -172,6 +173,9 @@ void BowedStringVoice::prepareToPlay (double sampleRate, int maxBlockSize)
 
     // Prepare bow noise at native rate (not oversampled)
     bowNoiseGen.prepare (sampleRate, voiceIndex);
+
+    // Sub-harmonics run in the oversampled loop
+    subHarmonicsGen.prepare (sampleRate * 2.0);
 
     // Reversed-friction smoother coefficient: ~25 ms one-pole at oversampled rate
     reversedRampCoeff = 1.0f - std::exp (-1.0f / (0.025f * static_cast<float> (sampleRate * 2.0)));
@@ -345,9 +349,12 @@ void BowedStringVoice::renderMono (int numSamples)
             sample = 0.0f;
         }
 
-        // Sub-harmonics waveshaper (post-waveguide, pre-body)
+        // Sub-harmonics (post-waveguide, pre-body)
         if (subHarmonicsAmount >= 0.001f)
+        {
+            subHarmonicsGen.setFrequency (frequencySmoothed.getCurrentValue());
             sample = subHarmonicsGen.process (sample, subHarmonicsAmount);
+        }
 
         oversampledData[i] = sample;
     }

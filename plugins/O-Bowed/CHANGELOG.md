@@ -2,6 +2,21 @@
 
 All notable changes to O-Bowed will be documented in this file.
 
+## [1.11.0] - 2026-12-22
+
+**Sympathetic strings ring, Width works without them, and Sub-Harmonics adds a real octave below the note. Existing sounds change:** all presets and the default become slightly stereo (their mono sum is unchanged), and Sarangi, Nyckelharpa and Impossible Strings also change in tone. No parameter, range or preset value changes.
+
+### Changed
+
+- **Sympathetic strings now ring at their own pitch.** The filter in each string's loop used to remove everything above about 38 Hz, which left a low rumble. Decay now sets the ring time: 0.5 s to 8 s (2 s in the middle) for strings up to a few hundred Hz; from about 800 Hz up they ring for up to about 1 s. While a note is held, Sarangi is 1.9 to 3.1 dB louder and Nyckelharpa 2.3 to 4.0 dB. Strings keep ringing until another note needs them, fade for 5 ms when taken over, and glide with pitch bends.
+- **Width is audible with the sympathetic strings off.** The body's resonances now differ between left and right: 8 to 35 dB below the centre at the factory settings, depending on preset and note. At Width 0 the plugin is mono, as before. The mono sum is the same at every Width. With Body Amount at 0 there is no side signal.
+- **Sub-Harmonics adds the octave below** (f0/2, with weaker content at 3/2 f0). It used to add nothing below the note and raise the level by up to 10 dB; at 100 % the level now rises by at most 4.5 dB. In Impossible Strings (35 %) the lower octave sits about 6 dB below the fundamental and the level moves by -0.5 to +0.2 dB.
+
+### Testing
+
+- `tests/voice-gate` extended: tuning, ring time and gain of the strings, stability under full-scale square, noise and DC input with settings jumping every 64 samples, take-over clicks, Width, f0/2, and every tone control at its extreme with a five-note chord, at 44.1 to 192 kHz. The 1.10.7 source fails 21 checks, 1.11.0 passes all.
+- 10 factory presets and the default, 7 notes each: the mono sum of the eight presets (default included) without sympathetic strings or sub-harmonics is unchanged (differences below -140 dBFS).
+
 ## [1.10.7] - 2026-12-22
 
 **Notes no longer drop out after eight, and a held note comes back after Expression reaches 0.** Held notes of every factory preset render bit-identical to 1.10.6. No parameter, preset or state change.

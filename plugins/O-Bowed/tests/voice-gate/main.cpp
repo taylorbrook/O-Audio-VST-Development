@@ -20,7 +20,7 @@
 /*
   ==============================================================================
 
-    O-Bowed voice gate (v1.10.7)
+    O-Bowed voice gate (v1.10.7, extended v1.11.0)
 
     Drives the shipping processor through processBlock.
 
@@ -38,9 +38,20 @@
              juce::MPESynthesiser's on random MIDI, and its steal choice equals
              the stock one.
 
+    [ring]   Sympathetic strings alone, 44.1 to 192 kHz: in tune, T60 as Decay asks
+             up to 220 Hz (higher ones are shorter by design), unity gain at resonance.
+    [stable] The same strings under the worst input: bounded and decaying.
+    [take]   A ringing string that is taken over by a new note does not click.
+    [halo]   Through the plugin: the strings outlast the note.
+    [width]  Width 1 is stereo with sympathetics off, Width 0 is mono, and the
+             mono sum is the same at every Width.
+    [sub]    Sub-Harmonics puts energy at f0/2 and is not a level boost.
+    [limit]  Every tone control at its extreme with a chord: finite, not stuck
+             at the clip level, and decaying after release.
+
       O-Bowed-voice-gate                 run the checks; exit = failures
       O-Bowed-voice-gate --dump <dir>    raw float renders, all factory presets
-                                         (tests/voice-gate/compare_dumps.py)
+                                         (tests/voice-gate/compare_dumps.py), stereo
 
   ==============================================================================
 */
@@ -48,6 +59,7 @@
 #include "PluginProcessor.h"
 #include "BowedMPESynthesiser.h"
 #include "BowModel.h"
+#include "DSP/SympatheticStringEngine.h"
 
 #include <pthread.h>
 #include <unistd.h>
@@ -119,7 +131,7 @@ namespace
             juce::MidiBuffer midi;
             midi.ensureSize (4096);
             allocs = 0;
-            sideEnergy = 0.0;
+            right.clear();
 
             for (int pos = 0, b = 0; pos < total; pos += n, ++b)
             {
@@ -143,8 +155,7 @@ namespace
                 for (int i = 0; i < len; ++i)
                 {
                     out.push_back (buf.getSample (0, i));
-                    const double s = 0.5 * (buf.getSample (0, i) - buf.getSample (1, i));
-                    sideEnergy += s * s;
+                    right.push_back (buf.getSample (1, i));
                 }
             }
             return out;
@@ -153,7 +164,7 @@ namespace
         double sr;
         int n;
         int allocs = 0;
-        double sideEnergy = 0.0;
+        std::vector<float> right;
         OBowedAudioProcessor proc;
     };
 
@@ -339,8 +350,9 @@ namespace
             for (int i = 0; i < 60; ++i) ev.push_back ({ 2.0, off (30 + i) });
             for (int i = 0; i < 60; ++i) ev.push_back ({ 2.1 + 0.01 * i, on (40 + i % 5, 1 + i % 16) });
             Rig rig;
+            rig.set ("sympatheticAmount", 1.0f); rig.set ("sympatheticCount", 12.0f); rig.set ("subHarmonics", 1.0f);
             rig.render (3.0, ev);
-            check (rig.allocs == 0, "[alloc] 60 overlapping notes, release all, 60 more: %d", rig.allocs);
+            check (rig.allocs == 0, "[alloc] 60 overlapping notes, release all, 60 more (12 strings, subs on): %d", rig.allocs);
         }
         {
             Rig rig;
@@ -353,6 +365,210 @@ namespace
                     rig.proc.getAPVTS().getParameter (id)->setValueNotifyingHost (0.3f + 0.3f * (float) std::sin (0.2 * b));
             });
             check (rig.allocs == 0, "[alloc] all other continuous parameters moving: %d", rig.allocs);
+        }
+    }
+
+    //==========================================================================
+    // The engine alone, set up as the processor does it.
+    struct Strings
+    {
+        Strings (double rate, int count, float decay) : sr (rate)
+        {
+            engine.prepare (sr, 512);
+            engine.setCount (count); engine.setAmount (1.0f); engine.setDecay (decay);
+        }
+        std::vector<float> run (double seconds, const std::function<float (int)>& in)
+        {
+            std::vector<float> out;
+            for (int i = 0, n = (int) (seconds * sr); i < n; ++i) { const auto s = engine.processSample (in (i)); out.push_back (s.left + s.right); }
+            return out;
+        }
+        SympatheticStringEngine engine;
+        double sr;
+    };
+
+    void gateRing()
+    {
+        const auto zero = [] (int) { return 0.0f; };
+        double worstCents = 0.0, worstT60 = 1.0, worstGain = 0.0, shortest = 99.0, longest = 0.0;
+        for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+            for (float f : { 61.7f, 220.0f, 880.0f, 1567.98f })
+                for (float decay : { 0.0f, 0.5f, 1.0f })
+                {
+                    Strings s (sr, 1, decay);
+                    s.engine.updateTunings (&f, 1);
+                    const double t60 = 0.5 * std::pow (16.0, decay);
+                    const auto w = juce::MathConstants<double>::twoPi * f / sr;
+                    const auto held = s.run (1.5 * t60 + 0.2, [&] (int i) { return (float) (0.1 * std::sin (w * i)); });
+                    const auto ring = s.run (0.5 * t60 + 0.05, zero);
+                    const double len = held.size() / sr;
+                    // centre pan: L + R = sqrt 2
+                    const double gain = db (tone (held, sr, len - 0.15, len, f) / (0.1 * std::sqrt (2.0)));
+
+                    double best = 0.0, bestAt = 0.0;
+                    const double span = std::min (0.4 * t60, 0.5);
+                    for (double c = -100.0; c <= 100.0; c += 1.0)
+                        if (const double a = tone (ring, sr, 0.0, span, f * std::pow (2.0, c / 1200.0)); a > best) { best = a; bestAt = c; }
+
+                    const double a0 = tone (ring, sr, 0.0, 0.1 * t60, f), a1 = tone (ring, sr, 0.4 * t60, 0.5 * t60, f);
+                    const double measured = 60.0 * 0.4 * t60 / std::max (1.0e-3, db (a0) - db (a1));
+                    if (std::abs (bestAt) > std::abs (worstCents)) worstCents = bestAt;
+                    if (f > 300.0f) { shortest = std::min (shortest, measured); longest = std::max (longest, measured / t60); }
+                    else if (std::abs (std::log (measured / t60)) > std::abs (std::log (worstT60))) worstT60 = measured / t60;
+                    if (std::abs (gain) > std::abs (worstGain)) worstGain = gain;
+                }
+        check (std::abs (worstCents) <= 3.0, "[ring] strings in tune, 62 Hz to 1.6 kHz, 44.1 to 192 kHz: worst %+.0f c", worstCents);
+        check (worstT60 > 0.9 && worstT60 < 1.1, "[ring] T60 0.5 / 2 / 8 s at Decay 0 / 0.5 / 1, up to 220 Hz: worst %.2f x", worstT60);
+        check (shortest > 0.3 && longest < 1.1, "[ring] 880 and 1568 Hz: at least %.2f s, never longer than asked (%.2f x)", shortest, longest);
+        check (std::abs (worstGain) < 2.0, "[ring] gain at resonance: worst %+.2f dB (62 Hz: the 40 Hz input highpass)", worstGain);
+    }
+
+    void gateStable()
+    {
+        double worstPeak = 0.0, worstLeft = -400.0; bool finite = true;
+        for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+            for (int mode = 0; mode < 3; ++mode)
+            {
+                // 0: full-scale square at a string's pitch, 1: noise with the notes
+                // and Decay jumping every 64 samples, 2: full-scale DC
+                Strings s (sr, 12, 1.0f);
+                juce::Random r (7);
+                float notes[8] = { 27.5f, 55.0f, 110.0f, 164.8f, 220.0f, 440.0f, 1760.0f, 4186.0f };
+                s.engine.updateTunings (notes, 8);
+                const auto x = s.run (12.0, [&] (int i) -> float
+                {
+                    if (mode == 0) return std::sin (juce::MathConstants<double>::twoPi * 110.0 * i / sr) >= 0.0 ? 1.0f : -1.0f;
+                    if (mode == 2) return 1.0f;
+                    if (i % 64 == 0)
+                    {
+                        for (auto& n : notes) n *= std::pow (2.0f, 0.15f * (r.nextFloat() - 0.5f));
+                        for (auto& n : notes) n = juce::jlimit (16.0f, 5000.0f, n);
+                        s.engine.setDecay (r.nextFloat());
+                        s.engine.setCount (r.nextInt (13));
+                        s.engine.updateTunings (notes, 1 + r.nextInt (8));
+                    }
+                    return 2.0f * r.nextFloat() - 1.0f;
+                });
+                s.engine.setDecay (1.0f);
+                const auto tail = s.run (30.0, [] (int) { return 0.0f; });
+                double peak = 0.0;
+                for (float v : x) { finite = finite && std::isfinite (v); peak = std::max (peak, (double) std::abs (v)); }
+                worstPeak = std::max (worstPeak, peak);
+                worstLeft = std::max (worstLeft, db (rms (tail, sr, 29.0, 30.0)));
+            }
+        check (finite && worstPeak < 20.0, "[stable] full-scale square, noise with jumping settings, DC: peak %.1f x full scale", worstPeak);
+        check (worstLeft < -60.0, "[stable] 30 s after the input stops at Decay 1: %.0f dBFS", worstLeft);
+    }
+
+    void gateTake()
+    {
+        double worst = 0.0, before = 0.0;
+        for (double sr : { 44100.0, 192000.0 })
+            for (int k = 0; k < 8; ++k)
+            {
+                Strings s (sr, 1, 0.5f);
+                float f = 220.0f;
+                s.engine.updateTunings (&f, 1);
+                const auto held = s.run (2.0 + k / (8.0 * 220.0), [&] (int i) { return (float) (0.1 * std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr)); });
+                f = 311.0f;
+                s.engine.updateTunings (&f, 1);
+                const auto after = s.run (0.05, [] (int) { return 0.0f; });
+                double a = 0.0, b = std::abs (after[0] - held.back());
+                for (size_t i = held.size() - (size_t) (0.02 * sr); i < held.size(); ++i) a = std::max (a, (double) std::abs (held[i] - held[i - 1]));
+                for (size_t i = 1; i < after.size(); ++i) b = std::max (b, (double) std::abs (after[i] - after[i - 1]));
+                before = std::max (before, a);
+                worst = std::max (worst, a > 0.0 ? b / a : 99.0);
+            }
+        check (before > 1.0e-4 && worst < 1.1, "[take] largest step when a ringing string is taken over: %.2f x the ring's own", worst);
+    }
+
+    void gateHalo()
+    {
+        for (double sr : { 44100.0, 192000.0 })
+        {
+            auto level = [&] (float amount)
+            {
+                Rig rig (sr, 512);
+                rig.set ("sympatheticAmount", amount); rig.set ("sympatheticCount", 8.0f); rig.set ("sympatheticDecay", 1.0f);
+                const auto x = rig.render (4.0, { { 0.0, on (57) }, { 2.0, off (57) } });
+                return db (tone (x, sr, 3.0, 3.8, 440.0)) - db (tone (x, sr, 1.2, 1.9, 440.0));
+            };
+            const double off0 = level (0.0f), full = level (1.0f);
+            check (full > -30.0 && full > off0 + 20.0, "[halo] %.0f Hz: 1.4 s after release, 440 Hz is %.1f dB re the held note (strings off %.1f)", sr, full, off0);
+        }
+    }
+
+    void gateWidth()
+    {
+        auto play = [] (double sr, float width, float amount)
+        {
+            Rig rig (sr, 512);
+            rig.set ("width", width); rig.set ("sympatheticAmount", amount); rig.set ("sympatheticCount", amount > 0.0f ? 8.0f : 0.0f);
+            rig.proc.prepareToPlay (sr, 512);
+            auto l = rig.render (1.5, { { 0.0, on (57) } });
+            return std::make_pair (l, rig.right);
+        };
+        for (double sr : { 44100.0, 192000.0 })
+            for (float amount : { 0.0f, 1.0f })
+            {
+                const auto w0 = play (sr, 0.0f, amount), w1 = play (sr, 1.0f, amount), w2 = play (sr, 2.0f, amount);
+                auto ms = [&] (const auto& p, bool side) { std::vector<float> v (p.first.size()); for (size_t i = 0; i < v.size(); ++i) v[i] = 0.5f * (p.first[i] + (side ? -1.0f : 1.0f) * p.second[i]); return v; };
+                const auto m0 = ms (w0, false), m1 = ms (w1, false), m2 = ms (w2, false);
+                double diff = 0.0;
+                for (size_t i = 0; i < m0.size(); ++i) diff = std::max ({ diff, (double) std::abs (m1[i] - m0[i]), (double) std::abs (m2[i] - m0[i]) });
+                const double mid = rms (m1, sr, 0.5, 1.5), s0 = rms (ms (w0, true), sr, 0.0, 1.5);
+                const double s1 = db (rms (ms (w1, true), sr, 0.5, 1.5) / mid), s2 = db (rms (ms (w2, true), sr, 0.5, 1.5) / mid);
+                check (s0 < 1.0e-9 && s1 > -30.0 && std::abs (s2 - s1 - 6.02) < 0.1 && db (diff) < -120.0,
+                       "[width] %.0f Hz, sympathetics %s: side/mid %.1f dB at Width 1, %.1f at 2, side %.0f dBFS at 0, mono sum moves %.0f dBFS",
+                       sr, amount > 0.0f ? "on" : "off", s1, s2, db (s0), db (diff));
+            }
+    }
+
+    void gateSub()
+    {
+        for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            double low = 99.0, high = -999.0, boost = 0.0, peak = 0.0; bool finite = true;
+            for (int note : { 33, 43, 57, 69, 84 })
+            {
+                Rig a (sr, 512), b (sr, 512);
+                b.set ("subHarmonics", 1.0f); a.set ("bodyAmount", 0.0f); b.set ("bodyAmount", 0.0f);
+                const auto x = a.render (2.0, { { 0.0, on (note) } }), y = b.render (2.0, { { 0.0, on (note) } });
+                const double d = db (tone (y, sr, 0.8, 1.95, 0.5 * hz (note)) / tone (y, sr, 0.8, 1.95, hz (note)));
+                const double g = db (rms (y, sr, 0.8, 1.95) / rms (x, sr, 0.8, 1.95));
+                low = std::min (low, d); high = std::max (high, d);
+                if (std::abs (g) > std::abs (boost)) boost = g;
+                for (float v : y) { finite = finite && std::isfinite (v); peak = std::max (peak, (double) std::abs (v)); }
+            }
+            check (finite && peak < 1.0 && low > -6.0 && high < 6.0 && std::abs (boost) < 5.0,   // an equally loud octave on a near-sine (C6) is +4 dB
+                   "[sub] %.0f Hz, A1 to C6 at 100 %%: f0/2 is %+.1f to %+.1f dB re f0, level changes by %+.1f dB at most, peak %.2f", sr, low, high, boost, peak);
+        }
+    }
+
+    void gateLimit()
+    {
+        for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            double peak = 0.0, tailEnd = -400.0; bool finite = true; int clipped = 0;
+            for (int c = 0; c < 4; ++c)
+            {
+                Rig rig (sr, 512);
+                for (auto* id : { "sympatheticAmount", "subHarmonics", "infiniteSustain", "sympatheticDecay" }) rig.set (id, 1.0f);
+                rig.set ("sympatheticCount", 12.0f); rig.set ("width", 2.0f); rig.set ("bowSpeed", 2.0f); rig.set ("bowPressure", c & 1 ? 5.0f : 0.5f);
+                rig.set ("brightness", c & 2 ? 20000.0f : 3000.0f); rig.set ("bodyAmount", 1.0f); rig.set ("bodyMaterial", c & 2 ? 1.0f : 0.0f);
+                rig.set ("outputLevel", 0.0f);
+                std::vector<Event> ev;
+                for (int n : { 28, 40, 47, 59, 76 }) { ev.push_back ({ 0.0, on (n, 1, 127) }); ev.push_back ({ 4.0, off (n) }); }
+                // decaying: Infinite Sustain off at the release, 14 s of T60 8 s
+                const auto x = rig.render (18.0, ev, [&] (int, double t) { if (t >= 4.0) rig.set ("infiniteSustain", 0.0f); });
+                for (const auto* ch : { &x, (const std::vector<float>*) &rig.right })
+                {
+                    for (float v : *ch) { finite = finite && std::isfinite (v); peak = std::max (peak, (double) std::abs (v)); clipped += std::abs (v) >= 2.0f; }
+                    tailEnd = std::max (tailEnd, db (rms (*ch, sr, 17.0, 18.0) / rms (*ch, sr, 3.0, 4.0)));
+                }
+            }
+            check (finite && clipped == 0 && tailEnd < -40.0, "[limit] %.0f Hz, five notes, all extremes: peak %.2f, %d samples at the clip level, 13 s after release %.0f dB",
+                   sr, peak, clipped, tailEnd);
         }
     }
 
@@ -474,8 +690,10 @@ namespace
                 if (name != "Default" && ! rig.proc.getPresetManager().loadPreset (name)) { std::printf ("load failed: %s\n", name.toRawUTF8()); return 1; }
                 rig.proc.prepareToPlay (rig.sr, rig.n);
                 const auto x = rig.render (6.0, { { 0.0, on (note) }, { 2.5, off (note) } });
+                std::vector<float> stereo;
+                for (size_t i = 0; i < x.size(); ++i) { stereo.push_back (x[i]); stereo.push_back (rig.right[i]); }
                 dir.getChildFile (name.replaceCharacter (' ', '_') + "_" + juce::String (note) + ".f32")
-                   .replaceWithData (x.data(), x.size() * sizeof (float));
+                   .replaceWithData (stereo.data(), stereo.size() * sizeof (float));
             }
         std::printf ("%d presets dumped\n", names.size());
         return 0;
@@ -528,6 +746,13 @@ int main (int argc, char** argv)
     gateBowModel();
     gateAlloc();
     gateMidi();
+    gateRing();
+    gateStable();
+    gateTake();
+    gateHalo();
+    gateWidth();
+    gateSub();
+    gateLimit();
 
     std::printf ("%s (%d failed)\n", failures == 0 ? "ALL PASS" : "FAILED", failures);
     return failures;

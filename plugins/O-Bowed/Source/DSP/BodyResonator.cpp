@@ -205,10 +205,13 @@ void BodyResonator::processStereo (float& left, float& right)
 {
     float resonantL = 0.0f;
     float resonantR = 0.0f;
+    float side = 0.0f;
 
     for (int i = 0; i < NUM_MODES; ++i)
     {
-        resonantL += bodyModesL[i].processSample (left);
+        const float mode = bodyModesL[i].processSample (left);
+        resonantL += mode;
+        side      += (i % 2 == 0) ? mode : -mode;
         resonantR += bodyModesR[i].processSample (right);
     }
 
@@ -221,6 +224,7 @@ void BodyResonator::processStereo (float& left, float& right)
         reset();
         resonantL = 0.0f;
         resonantR = 0.0f;
+        side = 0.0f;
     }
 
     // Average parallel filter outputs instead of summing them.
@@ -230,6 +234,8 @@ void BodyResonator::processStereo (float& left, float& right)
     resonantL *= normGain * invModes;
     resonantR *= normGain * invModes;
 
-    left  = left  * dryMix + resonantL * wetMix;
-    right = right * dryMix + resonantR * wetMix;
+    side      *= normGain * invModes * SIDE_GAIN * wetMix;
+
+    left  = left  * dryMix + resonantL * wetMix + side;
+    right = right * dryMix + resonantR * wetMix - side;
 }

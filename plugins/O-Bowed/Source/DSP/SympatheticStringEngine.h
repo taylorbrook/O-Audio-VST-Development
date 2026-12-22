@@ -25,9 +25,21 @@
     Ouaricon Audio
     Developer: Taylor Brook
 
-    Passive KS waveguide strings excited by bridge output. Tuned to harmonic
-    partials of active voices. Energy-gated for CPU efficiency. Per-string
-    stereo panning.
+    Passive strings excited by the bridge output and tuned to the harmonics of
+    the sounding notes.
+
+    v1.11.0 — rewritten loop (review WR-02 / WR-03). The old in-loop lowpass sat
+    near 38 Hz, so nothing above the sub-bass could ring.
+      - Loop filter: a light one-pole (6 kHz or 8x the string's pitch, whichever
+        is higher), its phase delay at the string's pitch taken off the delay.
+      - Decay sets a T60 in seconds, 0.5 s to 8 s (2 s at the default 0.5), at
+        any sample rate. Strings above about 500 Hz ring shorter than that at
+        long settings (about 1 s at most from 800 Hz up): the loop filter's
+        loss is only partly made up for, so that DC in the loop still decays.
+      - The input is scaled so that a string's gain at resonance is 1: Decay
+        changes how long it rings, not how loud it gets.
+      - Strings keep their pitch and ring on until another note needs them. A
+        string that is taken over fades for 5 ms first. Pitch bends glide.
 
   ==============================================================================
 */
@@ -45,9 +57,9 @@ public:
     // Configuration
     void setCount (int count);
     void setAmount (float amount);
-    void setDecay (float decay);  // 0.0-1.0 mapped to loss coefficient range
+    void setDecay (float decay);  // 0.0-1.0 -> T60 0.5 s .. 8 s
 
-    // Recompute sympathetic tunings when active notes change
+    // Assign strings to the harmonics of the sounding notes (once per block)
     void updateTunings (const float* fundamentals, int numFundamentals);
 
     // Per-sample processing: excitation in, stereo out
@@ -55,32 +67,41 @@ public:
     StereoSample processSample (float excitation);
 
 private:
-    static constexpr int MAX_SYMPATHETICS = 12;
-    static constexpr float HALF_PI = 1.5707963f;
-
-    // Fixed damping-lowpass pole (frequency-dependent decay / string tone). Decay is
-    // NOT controlled here — the Decay knob drives a separate sub-unity feedback gain
-    // so the fundamental actually decays and any DC in the loop drains. WR-05.
-    static constexpr float DAMP_POLE = 0.995f;
+    static constexpr int   MAX_SYMPATHETICS = 12;
+    static constexpr int   MAX_HARMONIC     = 16;
+    static constexpr float MIN_HZ           = 20.0f;
+    static constexpr float MAX_HZ           = 11000.0f;   // same strings at every sample rate
+    static constexpr int   GLIDE_INTERVAL   = 16;         // samples between pitch-glide steps
 
     struct SympatheticString {
         juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Thiran> delay { 4410 };
-        float decayGain = 0.9995f;   // per-loop feedback gain (< 1) — sets ring time
+        float frequency = 0.0f;      // pitch the loop is tuned to now
+        float target = 0.0f;         // pitch it is gliding to
+        float pole = 0.0f;           // loop lowpass
+        float loopGain = 0.0f;       // < 1
+        float inputGain = 0.0f;      // 1 / gain at resonance
         float filterState = 0.0f;
-        float frequency = 0.0f;
-        float energyEstimate = 0.0f;
-        float panL = 0.707f;
-        float panR = 0.707f;
-        bool active = false;
+        float level = 0.0f;          // mean |output|, for choosing a string to take over
+        float fade = 1.0f;           // 1 -> 0 over 5 ms before a retune or switch-off
+        float panL = 0.707f, panR = 0.707f, weight = 1.0f;
+        float nextFrequency = 0.0f;  // > 0: retune to this when the fade is done
+        float nextPanL = 0.707f, nextPanR = 0.707f, nextWeight = 1.0f;
+        bool  fading = false;
+        bool  active = false;
     };
 
     std::array<SympatheticString, MAX_SYMPATHETICS> strings;
-    int activeCount = 0;
-    float amountParam = 0.0f;
-    float decayParam = 0.5f;  // 0.0-1.0 -> per-string decayGain 0.990-0.9995 (WR-05)
+    int   activeCount = 0;
+    int   numActive = 0;             // strings with active == true
+    float decayParam = 0.5f;
     double currentSampleRate = 44100.0;
+    float fadeStep = 0.0f;
+    float glideCoeff = 1.0f;
+    int   glideCounter = 0;
+    float inX = 0.0f, inY = 0.0f, inPole = 0.0f;   // 40 Hz highpass on the excitation
+    juce::SmoothedValue<float> amountSmoothed { 0.0f };
 
-    void tuneString (int index, float frequency);
-    void computeHarmonics (const float* fundamentals, int numFundamentals,
-                           float* outFreqs, int maxOut, int& numOut);
+    void tuneString (SympatheticString&, float frequency) noexcept;
+    void startString (SympatheticString&, float frequency, float panL, float panR, float weight) noexcept;
+    static void silence (SympatheticString&) noexcept;
 };

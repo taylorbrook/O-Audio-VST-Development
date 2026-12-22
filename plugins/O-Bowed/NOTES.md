@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.10.7
+- **Version:** 1.11.0
 - **Type:** Synth (Physical Model Bowed String)
 
 ## Lifecycle Timeline
@@ -78,10 +78,16 @@
   lifts, so the string's own energy estimate stays high for seconds. bow-friction 1.0.1 fixes CC11
   through 0. Audio-thread allocations removed (review IN-02 and the Brightness path of CR-01). New
   `tests/voice-gate`.
+- **2026-12-22 (v1.11.0):** Review **WR-02 / WR-03** resolved: `SympatheticStringEngine` rewritten
+  (light loop filter, phase-delay compensation, T60 in seconds, strings keep their pitch). Side signal
+  from the body modes in `BodyResonator` (L + R unchanged), so Width works on the mono voices.
+  `SubHarmonicsGenerator` is an octave divider on the band-passed fundamental; one band-pass was not
+  enough on low notes, where the harmonics added zero crossings and cancelled the sub. `voice-gate`
+  extended.
 
 ## Known Issues
 
-Open from the v1.9.0 review (`CODE_REVIEW.md`, 2026-09-23): **WR-02 / WR-03** (sympathetic loop),
+Open from the v1.9.0 review (`CODE_REVIEW.md`, 2026-09-23):
 **WR-04, WR-06, WR-08, WR-09 (tail length only), WR-11, WR-12**, and IN-01, IN-03..IN-10.
 
 - **Shared preset-manager bug: stale `<CustomState>` in the restored tree (found in v1.9.3).**

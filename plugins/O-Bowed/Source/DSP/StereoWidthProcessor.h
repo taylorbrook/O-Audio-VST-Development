@@ -34,9 +34,11 @@
 class StereoWidthProcessor
 {
 public:
-    void prepare (double sampleRate, int /*maxBlockSize*/)
+    // initialWidth: start there, so the first 20 ms are not a ramp from 1
+    void prepare (double sampleRate, int /*maxBlockSize*/, float initialWidth)
     {
         widthSmoothed.reset (sampleRate, 0.02);  // 20ms smoothing
+        widthSmoothed.setCurrentAndTargetValue (initialWidth);
     }
 
     void reset()

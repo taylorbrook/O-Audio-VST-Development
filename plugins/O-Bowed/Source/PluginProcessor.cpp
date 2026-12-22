@@ -341,7 +341,7 @@ void OBowedAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
         setLatencySamples (static_cast<int> (std::ceil (voice->getOversamplingLatency())));
 
     bodyResonator.prepare (sampleRate, samplesPerBlock);
-    stereoWidthProcessor.prepare (sampleRate, samplesPerBlock);
+    stereoWidthProcessor.prepare (sampleRate, samplesPerBlock, parameters.getRawParameterValue ("width")->load());
     sympatheticEngine.prepare (sampleRate, samplesPerBlock);
     humanizeEngine.prepare (sampleRate, samplesPerBlock);
 

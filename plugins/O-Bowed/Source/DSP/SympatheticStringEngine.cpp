@@ -32,10 +32,16 @@
 #include <algorithm>
 #include <cmath>
 
+namespace
+{
+    float centsBetween (float a, float b) noexcept { return std::abs (1200.0f * std::log2 (a / b)); }
+}
+
 //==============================================================================
 void SympatheticStringEngine::prepare (double sampleRate, int maxBlockSize)
 {
     currentSampleRate = sampleRate;
+    const float sr = static_cast<float> (sampleRate);
 
     juce::dsp::ProcessSpec spec {
         sampleRate,
@@ -43,32 +49,46 @@ void SympatheticStringEngine::prepare (double sampleRate, int maxBlockSize)
         1
     };
 
-    int maxDelaySamples = static_cast<int> (sampleRate / 20.0) + 100;
+    const int maxDelaySamples = static_cast<int> (sampleRate / MIN_HZ) + 100;
 
     for (auto& s : strings)
     {
         s.delay.prepare (spec);
         s.delay.setMaximumDelayInSamples (maxDelaySamples);
-        s.delay.reset();
-        s.filterState = 0.0f;
-        s.energyEstimate = 0.0f;
-        s.active = false;
     }
 
-    activeCount = 0;
+    fadeStep   = 1.0f / (0.005f * sr);
+    glideCoeff = 1.0f - std::exp (-static_cast<float> (GLIDE_INTERVAL) / (0.005f * sr));
+    inPole     = std::exp (-juce::MathConstants<float>::twoPi * 40.0f / sr);
+
+    const float amount = amountSmoothed.getTargetValue();
+    amountSmoothed.reset (sampleRate, 0.02);
+    amountSmoothed.setCurrentAndTargetValue (amount);
+
+    reset();
 }
 
 //==============================================================================
 void SympatheticStringEngine::reset()
 {
     for (auto& s : strings)
-    {
-        s.delay.reset();
-        s.filterState = 0.0f;
-        s.energyEstimate = 0.0f;
-        s.active = false;
-    }
+        silence (s);
+
+    numActive = 0;
     activeCount = 0;
+    glideCounter = 0;
+    inX = inY = 0.0f;
+}
+
+void SympatheticStringEngine::silence (SympatheticString& s) noexcept
+{
+    s.delay.reset();
+    s.filterState = 0.0f;
+    s.level = 0.0f;
+    s.frequency = s.target = s.nextFrequency = 0.0f;
+    s.fade = 1.0f;
+    s.fading = false;
+    s.active = false;
 }
 
 //==============================================================================
@@ -76,13 +96,12 @@ void SympatheticStringEngine::setCount (int count)
 {
     count = juce::jlimit (0, MAX_SYMPATHETICS, count);
 
-    // Deactivate excess strings
+    // Strings that are no longer wanted fade out, then switch off
     for (int i = count; i < activeCount; ++i)
     {
-        strings[i].delay.reset();
-        strings[i].filterState = 0.0f;
-        strings[i].energyEstimate = 0.0f;
-        strings[i].active = false;
+        auto& s = strings[static_cast<size_t> (i)];
+        s.nextFrequency = 0.0f;
+        s.fading = s.active;
     }
 
     activeCount = count;
@@ -91,109 +110,150 @@ void SympatheticStringEngine::setCount (int count)
 //==============================================================================
 void SympatheticStringEngine::setAmount (float amount)
 {
-    amountParam = amount;
+    amountSmoothed.setTargetValue (amount);
 }
 
 //==============================================================================
 void SympatheticStringEngine::setDecay (float decay)
 {
-    // 0.0 = short ring, 1.0 = long ring. Applied per string in tuneString() as a
-    // sub-unity feedback decay gain (see WR-05).
+    if (juce::exactlyEqual (decay, decayParam))
+        return;
+
     decayParam = decay;
+    for (auto& s : strings)
+        if (s.active)
+            tuneString (s, s.frequency);
 }
 
 //==============================================================================
 void SympatheticStringEngine::updateTunings (const float* fundamentals, int numFundamentals)
 {
-    if (activeCount <= 0 || numFundamentals <= 0)
+    if (activeCount <= 0 || numFundamentals <= 0 || amountSmoothed.getTargetValue() <= 0.0f)
         return;
 
-    float candidateFreqs[128];
-    int numCandidates = 0;
-    computeHarmonics (fundamentals, numFundamentals,
-                      candidateFreqs, 128, numCandidates);
+    // Wanted strings: harmonic 1 of every note, then harmonic 2, ... (the lower
+    // the harmonic, the stronger the coupling), without duplicates.
+    struct Wanted { float frequency, panL, panR, weight; bool assigned; };
+    std::array<Wanted, MAX_SYMPATHETICS> wanted {};
+    int numWanted = 0;
+    const float maxHz = juce::jmin (MAX_HZ, static_cast<float> (currentSampleRate) * 0.25f);
 
-    int toAssign = juce::jmin (activeCount, numCandidates);
-    for (int i = 0; i < toAssign; ++i)
-        tuneString (i, candidateFreqs[i]);
+    for (int h = 1; h <= MAX_HARMONIC && numWanted < activeCount; ++h)
+        for (int n = 0; n < numFundamentals && numWanted < activeCount; ++n)
+        {
+            const float f = fundamentals[n] * static_cast<float> (h);
+            if (! (f >= MIN_HZ && f <= maxHz))
+                continue;
 
-    // Deactivate any unassigned strings
-    for (int i = toAssign; i < activeCount; ++i)
-        strings[i].active = false;
-}
+            bool duplicate = false;
+            for (int j = 0; j < numWanted; ++j)
+                duplicate = duplicate || centsBetween (f, wanted[static_cast<size_t> (j)].frequency) < 5.0f;
+            if (duplicate)
+                continue;
 
-//==============================================================================
-void SympatheticStringEngine::computeHarmonics (const float* fundamentals, int numFundamentals,
-                                                 float* outFreqs, int maxOut, int& numOut)
-{
-    numOut = 0;
-    float nyquist = static_cast<float> (currentSampleRate * 0.5);
+            // The first string sits in the centre, the rest alternate outward
+            const int   step   = (numWanted + 1) / 2;
+            const float spread = juce::jmin (1.0f, static_cast<float> (step) / static_cast<float> (juce::jmax (1, activeCount / 2)));
+            const float pan    = 0.5f + (numWanted % 2 != 0 ? -0.45f : 0.45f) * spread;
 
-    // Generate harmonic candidates from all fundamentals
-    struct Candidate { float freq; int harmonicOrder; };
-    Candidate candidates[256];
-    int numCandidates = 0;
+            wanted[static_cast<size_t> (numWanted++)] = { f,
+                                                          std::cos (pan * juce::MathConstants<float>::halfPi),
+                                                          std::sin (pan * juce::MathConstants<float>::halfPi),
+                                                          1.0f / std::sqrt (static_cast<float> (h)),
+                                                          false };
+        }
 
-    for (int f = 0; f < numFundamentals && numCandidates < 250; ++f)
+    // A string already at (or near: pitch bend) a wanted pitch keeps ringing
+    std::array<bool, MAX_SYMPATHETICS> taken {};
+    for (int j = 0; j < numWanted; ++j)
     {
-        float fund = fundamentals[f];
-        if (fund < 20.0f)
+        auto& w = wanted[static_cast<size_t> (j)];
+        int best = -1;
+        float bestCents = 60.0f;
+        for (int i = 0; i < activeCount; ++i)
+        {
+            const auto& s = strings[static_cast<size_t> (i)];
+            const float current = s.fading ? s.nextFrequency : s.target;
+            if (taken[static_cast<size_t> (i)] || ! s.active || current <= 0.0f)
+                continue;
+            const float cents = centsBetween (w.frequency, current);
+            if (cents < bestCents) { bestCents = cents; best = i; }
+        }
+        if (best < 0)
             continue;
 
-        for (int h = 1; h <= 16 && numCandidates < 250; ++h)
-        {
-            float harmFreq = fund * static_cast<float> (h);
-            if (harmFreq >= nyquist || harmFreq < 20.0f)
-                break;
-
-            candidates[numCandidates++] = { harmFreq, h };
-        }
+        auto& s = strings[static_cast<size_t> (best)];
+        (s.fading ? s.nextFrequency : s.target) = w.frequency;
+        taken[static_cast<size_t> (best)] = w.assigned = true;
     }
 
-    // Sort by harmonic order (lower = stronger physical coupling)
-    std::sort (candidates, candidates + numCandidates,
-               [] (const Candidate& a, const Candidate& b) {
-                   return a.harmonicOrder < b.harmonicOrder;
-               });
-
-    // Deduplicate within 5 cents
-    for (int i = 0; i < numCandidates && numOut < maxOut; ++i)
+    // The others take over the quietest string that nothing else needs
+    for (int j = 0; j < numWanted; ++j)
     {
-        bool duplicate = false;
-        for (int j = 0; j < numOut; ++j)
+        const auto& w = wanted[static_cast<size_t> (j)];
+        if (w.assigned)
+            continue;
+
+        int best = -1;
+        for (int i = 0; i < activeCount; ++i)
+            if (! taken[static_cast<size_t> (i)]
+                 && (best < 0 || strings[static_cast<size_t> (i)].level < strings[static_cast<size_t> (best)].level))
+                best = i;
+        if (best < 0)
+            break;
+
+        taken[static_cast<size_t> (best)] = true;
+        auto& s = strings[static_cast<size_t> (best)];
+        if (s.active)
         {
-            float ratio = candidates[i].freq / outFreqs[j];
-            float centsDiff = std::abs (std::log2 (ratio) * 1200.0f);
-            if (centsDiff < 5.0f)
-            {
-                duplicate = true;
-                break;
-            }
+            s.nextFrequency = w.frequency;
+            s.nextPanL = w.panL;
+            s.nextPanR = w.panR;
+            s.nextWeight = w.weight;
+            s.fading = true;
         }
-        if (! duplicate)
-            outFreqs[numOut++] = candidates[i].freq;
+        else
+        {
+            startString (s, w.frequency, w.panL, w.panR, w.weight);
+            ++numActive;
+        }
     }
 }
 
 //==============================================================================
-void SympatheticStringEngine::tuneString (int index, float frequency)
+void SympatheticStringEngine::startString (SympatheticString& s, float frequency,
+                                           float panL, float panR, float weight) noexcept
 {
-    auto& s = strings[index];
-    float delaySamples = static_cast<float> (currentSampleRate) / frequency;
-    s.delay.setDelay (delaySamples);
-    s.frequency = frequency;
-    // Map decayParam 0.0-1.0 to a sub-unity feedback decay gain 0.990-0.9995. This is
-    // the loop loss (< 1) that produces real exponential decay — longer knob = longer
-    // ring. Damping/tone is handled separately by the fixed DAMP_POLE lowpass. WR-05.
-    s.decayGain = 0.990f + decayParam * 0.0095f;
-
-    // Pan position across stereo field
-    float pan = (activeCount > 1)
-        ? static_cast<float> (index) / static_cast<float> (activeCount - 1)
-        : 0.5f;
-    s.panL = std::cos (pan * HALF_PI);
-    s.panR = std::sin (pan * HALF_PI);
+    silence (s);
+    s.panL = panL;
+    s.panR = panR;
+    s.weight = weight;
+    s.target = frequency;
     s.active = true;
+    tuneString (s, frequency);
+}
+
+void SympatheticStringEngine::tuneString (SympatheticString& s, float frequency) noexcept
+{
+    const float sr = static_cast<float> (currentSampleRate);
+    const float w  = juce::MathConstants<float>::twoPi * frequency / sr;
+
+    // One-pole H = (1 - p) / (1 - p z^-1): phase delay and magnitude at the pitch
+    const float cutoff = juce::jmin (0.45f * sr, juce::jmax (6000.0f, 8.0f * frequency));
+    const float p  = std::exp (-juce::MathConstants<float>::twoPi * cutoff / sr);
+    const float phaseDelay = std::atan2 (p * std::sin (w), 1.0f - p * std::cos (w)) / w;
+    const float magnitude  = (1.0f - p) / std::sqrt (1.0f - 2.0f * p * std::cos (w) + p * p);
+
+    // Loop gain at the pitch for the wanted T60. The filter's loss is made up
+    // for, but only so far that the loop at DC still decays in twice the T60.
+    const float t60      = 0.5f * std::pow (16.0f, decayParam);
+    const float perCycle = std::pow (10.0f, -3.0f / (t60 * frequency));
+
+    s.frequency = frequency;
+    s.pole      = p;
+    s.loopGain  = juce::jmin (std::sqrt (perCycle), perCycle / magnitude);
+    s.inputGain = 1.0f - s.loopGain * magnitude;
+    s.delay.setDelay (juce::jmax (2.0f, sr / frequency - phaseDelay));
 }
 
 //==============================================================================
@@ -201,30 +261,67 @@ SympatheticStringEngine::StereoSample
 SympatheticStringEngine::processSample (float excitation)
 {
     StereoSample out { 0.0f, 0.0f };
-    float scaledExcitation = excitation * amountParam * 0.01f;
 
-    for (int i = 0; i < activeCount; ++i)
+    const float amount = amountSmoothed.getNextValue();
+    if (numActive == 0)
+        return out;
+
+    // Amount at 0: switch everything off once the 20 ms ramp has got there
+    if (amount <= 0.0f && ! amountSmoothed.isSmoothing())
     {
-        auto& s = strings[i];
+        for (auto& s : strings)
+            silence (s);
+        numActive = 0;
+        inX = inY = 0.0f;
+        return out;
+    }
+
+    // Keep the bow's slow offset out of the loops, whose gain is highest at DC
+    inY = excitation - inX + inPole * inY;
+    inX = excitation;
+
+    const bool glideStep = ++glideCounter >= GLIDE_INTERVAL;
+    if (glideStep)
+        glideCounter = 0;
+
+    for (auto& s : strings)
+    {
         if (! s.active)
             continue;
 
-        // Energy gating: skip if silent and no excitation
-        if (s.energyEstimate < 1e-5f && std::abs (scaledExcitation) < 1e-5f)
-            continue;
+        if (s.fading)
+        {
+            s.fade -= fadeStep;
+            if (s.fade <= 0.0f)
+            {
+                if (s.nextFrequency > 0.0f)
+                {
+                    startString (s, s.nextFrequency, s.nextPanL, s.nextPanR, s.nextWeight);
+                }
+                else
+                {
+                    silence (s);
+                    --numActive;
+                    continue;
+                }
+            }
+        }
+        else if (glideStep && ! juce::exactlyEqual (s.frequency, s.target))
+        {
+            const float next = s.frequency + glideCoeff * (s.target - s.frequency);
+            tuneString (s, std::abs (s.target - next) < 1.0e-5f * s.target ? s.target : next);
+        }
 
-        float delayed = s.delay.popSample (0);
-        // Fixed-pole damping lowpass — frequency-dependent decay (highs die faster),
-        // DC gain 1. Tone only; does NOT set ring length.
-        s.filterState = DAMP_POLE * s.filterState + (1.0f - DAMP_POLE) * delayed;
-        // Feed excitation + sub-unity feedback into the delay. decayGain (< 1) is what
-        // makes the fundamental decay and drains DC from the loop — previously the
-        // one-pole "loss" had DC gain 1, so the fundamental rang ~forever. WR-05.
-        s.delay.pushSample (0, s.filterState * s.decayGain + scaledExcitation);
+        s.filterState = s.pole * s.filterState + (1.0f - s.pole) * s.delay.popSample (0);
+        if (! std::isfinite (s.filterState))
+        {
+            s.delay.reset();
+            s.filterState = 0.0f;
+        }
+        s.delay.pushSample (0, s.loopGain * s.filterState + s.inputGain * inY);
+        s.level += 0.0005f * (std::abs (s.filterState) - s.level);
 
-        float sample = s.filterState;
-        s.energyEstimate = 0.999f * s.energyEstimate + 0.001f * std::abs (sample);
-
+        const float sample = s.filterState * s.fade * s.weight * amount;
         out.left  += sample * s.panL;
         out.right += sample * s.panR;
     }

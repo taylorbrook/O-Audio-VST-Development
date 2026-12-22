@@ -43,12 +43,16 @@ public:
     void setSize (float size);           // 0.0 - 1.0
     void setBodyAmount (float amount);   // 0.0 - 1.0 (dry/wet blend)
 
-    // Per-sample stereo processing (parallel biquad bank, separate state per channel)
+    // Per-sample stereo processing (parallel biquad bank, separate state per channel).
+    // v1.11.0: also adds a side signal, the modes of the left bank with alternating
+    // sign. The voices are mono, so without it Width had nothing to work on. It is
+    // added to L and taken from R, so L + R is unchanged.
     void processStereo (float& left, float& right);
 
 private:
     static constexpr int NUM_MODES = 8;
     static constexpr int NUM_PRESETS = 4;
+    static constexpr float SIDE_GAIN = 2.5f;
 
     struct ModePreset {
         float freq[NUM_MODES];
