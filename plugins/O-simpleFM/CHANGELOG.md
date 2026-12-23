@@ -3,6 +3,35 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.6.5] - 2026-12-23
+
+### Fixed
+
+- **Every note's mod envelope now starts from 0.** When the amp envelope ended before the
+  mod envelope, the voice kept the mod envelope's leftover value, however long the pause,
+  and its next note attacked from there. With Mod Release longer than Amp Release, later
+  notes started brighter than the first one. A stolen voice, and a note still ringing when
+  its pitch repeats, behave as before.
+
+### Sound change
+
+- **Clang Bell:** after a note held until it is silent (over about 2.2 s), the next note on
+  that voice differs in about the first 5 ms. Level and brightness are the same.
+- **Around a preset switch only,** the first note on an affected voice differs: Brass and
+  Clarinet after a Clang Bell note held until silent (Brass slightly less bright for about
+  80 ms, Clarinet 47 dB below the note); Clang Bell, Tubular Bell and E-Piano when loaded
+  under a held note (20 dB or more below the note).
+- Otherwise the presets are bit-identical to 1.6.4 in the phrases tested, and no stored
+  preset value changes.
+- **Your own sounds with Mod Release longer than Amp Release change most:** repeated notes
+  lose the extra brightness at the start and sound like the first one.
+
+### Testing
+
+- `tests/note-start-gate` has 5 new checks: 3 failures on 1.6.4, 0 on 1.6.5. First notes on
+  a new instance and all voice-steal renders are bit-identical to 1.6.4. rt-gate: 0
+  allocations. Not yet listened to.
+
 ## [1.6.4] - 2026-12-22
 
 ### Fixed

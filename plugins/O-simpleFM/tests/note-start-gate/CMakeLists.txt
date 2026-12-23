@@ -1,5 +1,6 @@
 # O-simpleFM note-start-gate (v1.6.4) — a note starts at the current
-# ratio, index and feedback, not in a glide from what its voice last played.
+# ratio, index and feedback, not in a glide from what its voice last played,
+# and with its mod envelope at 0 (v1.6.5).
 # Off by default; enable with -DOUARICON_BUILD_TESTS=ON.
 
 juce_add_console_app(O-simpleFM-note-start-gate
@@ -46,7 +47,7 @@ target_compile_definitions(O-simpleFM-note-start-gate PRIVATE
     # initializeFactoryPresets(), whose .factory-version sentinel compares
     # against JucePlugin_VersionString (see tests/render-harness).
     JucePlugin_VersionString="${OSIMPLEFM_VERSION}"
-    JucePlugin_VersionCode=0x10604
+    JucePlugin_VersionCode=0x10605
     JucePlugin_IsSynth=1
     JucePlugin_WantsMidiInput=1
     JucePlugin_ProducesMidiOutput=0

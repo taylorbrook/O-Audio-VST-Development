@@ -249,11 +249,14 @@ public:
         }
 
         // Voice lifetime keyed on AMP envelope only (a long mod release must
-        // not keep a silent voice alive).
+        // not keep a silent voice alive). The mod envelope ends with it: nothing
+        // advances it on an idle voice, and juce::ADSR::noteOn() attacks from the
+        // value it holds, so the next note would start from this note's leftover.
         if (! ampEnv.isActive())
         {
             clearCurrentNote();
             releasing = false;
+            modEnv.reset();
             fbPrev1 = fbPrev2 = 0.0f;
         }
     }

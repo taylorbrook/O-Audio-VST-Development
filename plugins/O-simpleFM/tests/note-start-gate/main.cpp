@@ -7,19 +7,24 @@
 
 // Note-start gate (v1.6.4, finding O-simpleFM-1): a note must start AT the current
 // ratio, index and feedback, not glide to them from whatever its voice played last.
+// Its mod envelope must start from 0, not from what an earlier note left (v1.6.5).
 //   note-start-gate               run the checks, exit code = number of FAILs
 //   note-start-gate spread        level range of one note across 16 voices, per preset
 //   note-start-gate dump <dir>    raw float32 renders for old/new comparison
+//   note-start-gate phrases <dir> the same for played phrases, one file per preset and phrase
+//   note-start-gate leftover      mod envelope value a finished note leaves, per hold time
 //
 // [voices]  16 voices with different histories render one note bit-identically.
 // [block]   Preset load and note-on in the same block (also a late note in a block
 //           larger than prepared): identical to a note on an already settled voice.
 // [steal]   A stolen voice restarts from silence and sounds like a free one.
 // [held]    A parameter moved under a held note still glides for 20 ms.
+// [modenv]  A voice whose amp envelope ended before its mod envelope starts its next
+//           note with the mod envelope at 0. A voice still ringing keeps its own.
 //
 // Carrier and modulator phase run on from note to note by design (ARCHITECTURE.md:
-// "reset feedback history, not phase"), and so does a mod envelope the amp envelope
-// outlived. Neither is under test here, so the checks zero both before comparing.
+// "reset feedback history, not phase"). That is not under test here, so the checks
+// zero the phases, or give both renders the same history, before comparing.
 //
 // The processor writes factory presets to ~/Library on construction, so the program
 // re-executes itself in a temporary home and refuses to run if that did not take
@@ -31,6 +36,7 @@
 #include "Operator.h"
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <unistd.h>
@@ -250,6 +256,79 @@ static void checkHeld()
            "held ratio " + f (mid) + " -> " + f (v.ratioSmoothed.getCurrentValue()));
 }
 
+static float modLevel (const FMVoice& v) { auto env = v.modEnv; return env.getNextSample(); }
+
+static void endNote (Rig& r, int note)      // release, then run until every voice is free
+{
+    r.render (at (off (note)), 1);
+    while (r.proc.carrierSounding.load()) r.render ({}, 1);
+}
+
+// Play and finish one note, then a second one on the same voice. The reference has the
+// same history (so the same phases) but its mod envelope is cleared by hand in between.
+static void checkReuse (const juce::String& label, const std::function<void (Rig&)>& setup,
+                        int holdBlocks, const std::function<void (Rig&)>& between = {})
+{
+    float left = 0;
+    auto run = [&] (bool cleared)
+    {
+        Rig r;
+        setup (r);
+        r.render (at (on (60)), holdBlocks);
+        endNote (r, 60);
+        if (between) { between (r); r.render ({}, 8); }
+        if (cleared) r.voice (0).modEnv.reset(); else left = modLevel (r.voice (0));
+        return r.render (at (on (60)), 100);
+    };
+    const auto got = run (false);
+    const auto ref = run (true);
+    check (left == 0.0f && same (got, ref) && peak (ref) > 0.05, "[modenv] " + label,
+           "mod envelope starts at " + f (left, 6) + "; " + diffText (got, ref));
+}
+
+static void slowMod (Rig& r)                // mod envelope outlasts the amp envelope
+{
+    r.set (ID::modIndex, 8.0f);
+    r.set (ID::modAttack, 0.3f); r.set (ID::modSustain, 0.8f); r.set (ID::modRelease, 2.0f);
+    r.set (ID::ampRelease, 0.1f);
+}
+
+static void checkModEnv()
+{
+    checkReuse ("mod release 2 s, amp release 0.1 s", slowMod, 190);
+    checkReuse ("Clang Bell held 3 s", [] (Rig& r) { r.load ("Clang Bell"); }, 563);
+    checkReuse ("Clang Bell held 3 s, then Brass", [] (Rig& r) { r.load ("Clang Bell"); }, 563,
+                [] (Rig& r) { r.load ("Brass"); });
+    {
+        Rig r;                              // restart of a finished voice is silent
+        slowMod (r);
+        r.render (at (on (60)), 190);
+        endNote (r, 60);
+        juce::AudioBuffer<float> b (1, 64);
+        b.clear();
+        r.voice (0).startNote (60, 1.0f, &r.sound, 8192);
+        r.voice (0).renderNextBlock (b, 0, 64);
+        const double step = 1.0 / (0.01 * 2.0 * kFs);
+        double worst = 0;
+        for (int i = 0; i < 64; ++i) worst = std::max (worst, std::abs (b.getSample (0, i)) / (step * (i + 1)));
+        check (worst <= 1.001, "[modenv] a reused voice starts from silence",
+               "largest sample / amp envelope " + f (worst));
+    }
+    {
+        Rig r;                              // same pitch again while the first still rings
+        slowMod (r);
+        r.set (ID::ampRelease, 2.0f);
+        r.render (at (on (60)), 190);
+        r.render (at (off (60)), 20);
+        const float before = modLevel (r.voice (0));
+        r.render (at (on (60)), 1);
+        const float after = modLevel (r.voice (0)), second = modLevel (r.voice (1));
+        check (before > 0.5f && after < before && after > before - 0.02f && second < 0.05f,
+               "[modenv] a ringing note keeps its mod envelope when its pitch repeats",
+               f (before) + " -> " + f (after) + ", new voice at " + f (second));
+    }
+}
+
 //==============================================================================
 static void write (const juce::File& dir, const juce::String& name, const Signal& s)
 {
@@ -320,6 +399,98 @@ static void dump (const juce::File& dir)
     write (dir, "held_automation", s);
 }
 
+// Played phrases on one instance, from a preset load. "after_X" plays a 3 s note in X first;
+// "under_X" loads the preset under a held X note and lets go of the key 0.1 s later.
+static void phrases (const juce::File& dir)
+{
+    dir.createDirectory();
+    auto secs = [] (double s) { return juce::roundToInt (s * kFs / kBlock); };
+    auto line = [&] (Rig& r, Signal& s, std::initializer_list<int> notes, double hold, double gap)
+    {
+        for (int n : notes) { append (s, r.render (at (on (n)), secs (hold))); append (s, r.render (at (off (n)), secs (gap))); }
+    };
+    auto chord = [&] (Rig& r, Signal& s, std::initializer_list<int> notes, double hold, double gap)
+    {
+        juce::MidiBuffer down, up;
+        for (int n : notes) { down.addEvent (on (n), 0); up.addEvent (off (n), 0); }
+        append (s, r.render (down, secs (hold))); append (s, r.render (up, secs (gap)));
+    };
+    for (auto* p : kPresets)
+    {
+        const auto name = juce::String (p).replaceCharacter (' ', '_');
+        auto phrase = [&] (const char* what, const std::function<void (Rig&, Signal&)>& play)
+        {
+            Rig r; Signal s;
+            r.load (p); r.render ({}, 4);
+            play (r, s);
+            write (dir, name + "__" + what, s);
+        };
+        phrase ("fast_line",    [&] (Rig& r, Signal& s) { for (int i = 0; i < 4; ++i) line (r, s, { 60, 64, 67, 72 }, 0.12, 0.03); });
+        phrase ("staccato",     [&] (Rig& r, Signal& s) { line (r, s, { 60, 60, 62, 64, 60, 60 }, 0.08, 4.0); });
+        phrase ("half_second",  [&] (Rig& r, Signal& s) { line (r, s, { 60, 62, 64, 65, 67, 65 }, 0.5, 0.5); });
+        phrase ("two_second",   [&] (Rig& r, Signal& s) { line (r, s, { 60, 62, 64, 65 }, 2.0, 3.5); });
+        phrase ("three_second", [&] (Rig& r, Signal& s) { line (r, s, { 60, 62, 64, 65 }, 3.0, 0.5); });
+        phrase ("long_chords",  [&] (Rig& r, Signal& s) { for (int i = 0; i < 4; ++i) chord (r, s, { 48, 60, 64, 67 }, 4.0, 1.0); });
+        phrase ("steals",       [&] (Rig& r, Signal& s) { for (int i = 0; i < 48; ++i) append (s, r.render (at (on (36 + (i * 7) % 48)), 12)); });
+        for (auto* q : kPresets)
+            if (q != p)
+                phrase (("under_" + juce::String (q).replaceCharacter (' ', '_')).toRawUTF8(), [&] (Rig& r, Signal& s)
+                {
+                    r.load (q);
+                    append (s, r.render (at (on (60)), secs (0.5)));
+                    r.load (p);
+                    append (s, r.render ({}, secs (0.1)));
+                    append (s, r.render (at (off (60)), secs (4.0)));
+                    line (r, s, { 60, 60 }, 1.0, 4.0);
+                });
+        for (float release : { 1.0f, 5.0f })
+            phrase (release < 2.0f ? "edited_mod_release_1s" : "edited_mod_release_5s", [&] (Rig& r, Signal& s)
+            {
+                r.set (ID::modRelease, release);
+                line (r, s, { 60, 60, 60 }, 0.5, 4.0);
+            });
+        for (auto* q : kPresets)
+            if (q != p)
+                phrase (("after_" + juce::String (q).replaceCharacter (' ', '_')).toRawUTF8(), [&] (Rig& r, Signal& s)
+                {
+                    r.load (q);
+                    line (r, s, { 60 }, 3.0, 4.0);
+                    r.load (p);
+                    append (s, r.render ({}, 20));
+                    line (r, s, { 60, 60 }, 1.0, 4.0);
+                });
+    }
+    Rig r; Signal s;
+    slowMod (r); r.render ({}, 4);
+    line (r, s, { 60, 60, 60 }, 1.0, 1.0);
+    write (dir, "slow_mod_patch", s);
+}
+
+static void leftover()
+{
+    auto row = [] (const juce::String& label, const std::function<void (Rig&)>& setup, const char* under = nullptr)
+    {
+        std::cout << label.paddedRight (' ', 44);
+        for (double hold : { 0.02, 0.1, 0.3, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 5.0 })
+        {
+            Rig r;
+            if (under != nullptr) { r.load (under); r.render (at (on (60)), 94); setup (r); }
+            else                  { setup (r); r.render ({}, 1); }
+            r.render (under != nullptr ? juce::MidiBuffer() : at (on (60)), juce::roundToInt (hold * kFs / kBlock));
+            endNote (r, 60);
+            std::cout << "  " << f (modLevel (r.voice (0)), 6);
+        }
+        std::cout << '\n';
+    };
+    std::cout << "note held (s)                                 0.02      0.1       0.3       0.5       1.0       1.5       2.0       2.5       3.0       5.0\n";
+    for (auto* p : kPresets) row (p, [p] (Rig& r) { r.load (p); });
+    for (auto* p : kPresets)
+        row (juce::String (p) + ", loaded under held Brass", [p] (Rig& r) { r.load (p); }, "Brass");
+    for (auto* p : kPresets)
+        for (float m : { 1.0f, 5.0f })
+            row (juce::String (p) + ", Mod Release " + f (m, 0) + " s", [p, m] (Rig& r) { r.load (p); r.set (ID::modRelease, m); });
+}
+
 // Not a check: what still differs between voices because of the by-design carry-over.
 static void spread()
 {
@@ -385,6 +556,10 @@ int main (int argc, char** argv)
         juce::ScopedJuceInitialiser_GUI init;
         if (argc > 2 && juce::String (argv[1]) == "dump")
             dump (juce::File (juce::String (argv[2])));
+        else if (argc > 2 && juce::String (argv[1]) == "phrases")
+            phrases (juce::File (juce::String (argv[2])));
+        else if (argc > 1 && juce::String (argv[1]) == "leftover")
+            leftover();
         else if (argc > 1 && juce::String (argv[1]) == "spread")
             spread();
         else
@@ -399,6 +574,7 @@ int main (int argc, char** argv)
             checkSteal ("Default", "Clang Bell");
             checkSteal ("Clarinet", "Brass");
             checkHeld();
+            checkModEnv();
             std::cout << fails << " failure(s)\n";
         }
     }

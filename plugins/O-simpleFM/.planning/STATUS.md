@@ -1,11 +1,11 @@
 ---
-version: 1.6.4
+version: 1.6.5
 plugin: O-simpleFM
 stage: 4
 phase: verify
 status: stage_4_complete
 workflow_mode: express
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -20,6 +20,8 @@ contract_checksums:
 ---
 
 # O-simpleFM Status
+
+> **v1.6.5 (2026-12-23):** Every note's mod envelope starts from 0 instead of the voice's leftover value. Small attack changes on Clang Bell and around preset switches, approved. Listening check pending.
 
 > **v1.6.4 (2026-12-22):** Notes start at the current ratio, index and feedback (O-simpleFM-1). Clarinet sustains up to 3.6 dB louder on a new instance, accepted. Listening check pending.
 
