@@ -75,6 +75,8 @@ namespace ogi
         float svfIc2[2] {};
         float driveD = 1.0f;
         float driveNorm = 1.0f;                // D6 latched normaliser r / tanh (d·r) (2.3)
+        float driveX1[2] {};                   // the drive stage's previous input per channel (antiderivative anti-aliasing)
+        bool  drivePrimed = false;             // false until the stage has seen the grain's first sample
         // crushHoldPhase defaults to 1 (P24): value-initialisation gives the
         // "fresh hold" — the first sample is captured.
         float crushHoldInc = 0.0f, crushHoldPhase = 1.0f, crushScale = 0.0f;

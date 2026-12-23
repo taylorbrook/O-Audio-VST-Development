@@ -30,15 +30,18 @@
 namespace ogi
 {
     // ── Voices (ARCHITECTURE §3) ────────────────────────────────────────────
-    inline constexpr int kVoiceSlots       = 20;   // <= 16 counted + 4 steal spares
+    // 1.3.5: 32 slots (20 until 1.3.4). A chord change at the largest polyphony
+    // steals up to 16 voices at one sample, and each needs its own slot for its
+    // 5 ms fade. The spares cost memory only: a free slot is skipped by the
+    // mixer, a stolen voice spawns nothing and has no grain quota.
+    inline constexpr int kVoiceSlots       = 32;   // <= 16 counted + at least 16 fading (stolen)
     inline constexpr int kMaxCountedVoices = 16;   // polyphony max
-    inline constexpr int kStealSpares      = 4;
-    static_assert (kMaxCountedVoices + kStealSpares == kVoiceSlots, "20 voice slots = 16 counted + 4 spares");
+    static_assert (kVoiceSlots >= 2 * kMaxCountedVoices, "a full chord change needs a fade slot per stolen voice");
 
     // ── Slots / streams ─────────────────────────────────────────────────────
     inline constexpr int kTapeSlots = 4;           // file / record slots (stream N reads slot N)
     inline constexpr int kGiStreams = 4;           // 2.2: s1...s4 (2.1: s1 only)
-    inline constexpr int kPairs     = kVoiceSlots * kGiStreams;   // (voice, stream) demands: 80
+    inline constexpr int kPairs     = kVoiceSlots * kGiStreams;   // (voice, stream) demands: 128
 
     // ── Tape (ARCHITECTURE §7, S6) ──────────────────────────────────────────
     inline constexpr int kTapeLevels = kMaxLevel;  // MipTape<4>; latchLevel (rate, 4) ALWAYS (P6)
@@ -48,6 +51,7 @@ namespace ogi
     inline constexpr double kStealMs     = 5.0;    // voice steal / polyphony shrink forced release
     inline constexpr double kEnvFloorMs  = 2.0;    // amp attack / decay / release de-click floor
     inline constexpr double kXfadeMs     = 20.0;   // SR-rebuild dual-read crossfade
+    inline constexpr double kSeamMs      = 4.0;    // loop-seam crossfade of a wrapping grain (1.3.5, LoopSeam.h)
     inline constexpr double kMinLoopMs   = 10.0;   // loop region minimum width (tape time)
     inline constexpr double kMinSourceMs = 10.0;   // a shorter source is refused by the loader
 

@@ -48,7 +48,7 @@ namespace ogi
     inline constexpr int kMaxStreams = 4;     // 2.2: all four streams live
     // O-GranulatorInstrument (FORK-MANIFEST: ADAPTED): grain_limit max 256, 32 spares.
     inline constexpr int kPoolLive   = 256;   // GrainPool live slots (grain_limit max)
-    inline constexpr int kPoolFade   = 32;    // fade-on-steal spares (bursts can steal > 8 in 5 ms)
+    inline constexpr int kPoolFade   = 64;    // fade-on-steal spares: 16 new voices x 4 streams can steal 64 grains on one sample
 
     // ── Pitch / size limits ─────────────────────────────────────────────────
     // O-GranulatorInstrument (ADAPTED): final grain pitch clamp ±48 st (S6).

@@ -318,6 +318,7 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     for (auto& row : envBuf)
         std::fill (std::begin (row), std::end (row), 0.0f);
     bus = VoiceBus {};
+    std::fill (std::begin (mixLive), std::end (mixLive), false);
 
    #if OGI_TEST_HOOKS
     for (int k = 0; k < kVoiceSlots; ++k)
@@ -1399,7 +1400,7 @@ void Engine::retireScan() noexcept
         return;
 
     const VoiceGrain* const base = pool.getGrains().data();
-    int scanSlots = GiPool::kNumSlots;   // P12: live AND fade slots (288)
+    int scanSlots = GiPool::kNumSlots;   // P12: live AND fade slots (320)
    #if OGI_TEST_HOOKS
     if (hooks.retireScan256)
         scanSlots = kPoolLive;
@@ -2607,11 +2608,6 @@ int Engine::allocateVoice (int channel, int note, float velocity01, std::int64_t
             stealVoice (victim);
     }
 
-    // When every spare is still fading, the quietest one is ended.
-    while (VoiceAllocator::countStolen (voices) > kStealSpares)
-        if (! endQuietestStolen())
-            break;
-
     const int* order = nullptr;
    #if OGI_TEST_HOOKS
     if (hooks.slotPermOn)
@@ -2620,6 +2616,19 @@ int Engine::allocateVoice (int channel, int note, float velocity01, std::int64_t
     int k = VoiceAllocator::findFree (voices, order);
     if (k < 0 && order != nullptr)
         k = VoiceAllocator::findFree (voices, nullptr);
+   #if OGI_TEST_HOOKS
+    if (hooks.stealCap4)
+        for (;;)
+        {
+            int fading = 0;
+            for (const auto& x : voices)
+                fading += x.isStolen() ? 1 : 0;
+            if (fading <= 4 || ! endQuietestStolen())
+                break;
+            k = VoiceAllocator::findFree (voices, order);
+        }
+   #endif
+    // Every slot no counted voice holds is still fading: the quietest is ended.
     while (k < 0 && endQuietestStolen())
         k = VoiceAllocator::findFree (voices, nullptr);
     if (k < 0)
@@ -2633,6 +2642,7 @@ void Engine::startVoice (int k, int channel, int note, float velocity01, std::in
 {
     Voice& v = voices[k];
     v = Voice {};
+    mixLive[k]  = true;
     v.state     = Voice::State::active;
     v.note      = note;
     v.channel   = channel;
@@ -3234,6 +3244,10 @@ bool Engine::endQuietestStolen() noexcept
     const int k = VoiceAllocator::quietestStolen (voices);
     if (k < 0)
         return false;
+   #if OGI_TEST_HOOKS
+    ++hooks.voicesCut;
+    hooks.voicesCutMax = std::max (hooks.voicesCutMax, static_cast<float> (voices[k].env.getLevel()));
+   #endif
     endVoice (k);
     return true;
 }
@@ -3603,7 +3617,8 @@ void Engine::spawn (const PendingOnset& o, std::int64_t tAbs) noexcept
     }
     else
     {
-        // reach >= W: the read wraps inside the region (documented sampler behaviour).
+        // reach >= W: the read wraps inside the region, with a short crossfade
+        // at the seam (LoopSeam.h).
         p0  = std::clamp (x, rg.lo, rg.hi);
         if (p0 >= rg.hi) p0 = rg.lo;
         wLo = rg.lo;
@@ -3731,6 +3746,17 @@ void Engine::spawn (const PendingOnset& o, std::int64_t tAbs) noexcept
     vg.slot   = s;
     vg.wrapLo = wLo;
     vg.wrapW  = wW;
+    if (wW > 0.0)
+        vg.seam.latch (wLo, wW, static_cast<double> (tp->frames), kSeamMs * 0.001 * fs * rate, level);
+   #if OGI_TEST_HOOKS
+    if (wW > 0.0)
+    {
+        ++hooks.wrapSpawns;
+        hooks.wholeFileWraps += vg.seam.halo > 0.0 ? 1 : 0;
+        if (hooks.loopSeamOff)
+            vg.seam = LoopSeam {};
+    }
+   #endif
    #if OGI_TEST_HOOKS
     if (a.slot >= 0 && a.slot < kPoolLive)
     {
@@ -4268,6 +4294,8 @@ void Engine::mixPiece (int c0, int c1, float* outL, float* outR, std::int64_t tA
         {
             for (int k = 0; k < kVoiceSlots; ++k)
             {
+                if (! mixLive[k])
+                    continue;
                 std::fill (bus.s[k][s][0] + c0, bus.s[k][s][0] + c1, 0.0f);
                 std::fill (bus.s[k][s][1] + c0, bus.s[k][s][1] + c1, 0.0f);
             }
@@ -4284,6 +4312,8 @@ void Engine::mixPiece (int c0, int c1, float* outL, float* outR, std::int64_t tA
         }
         for (int k = 0; k < kVoiceSlots; ++k)
         {
+            if (! mixLive[k])
+                continue;   // free for the whole piece: env 0 and an empty bus add nothing
             float* bl = bus.s[k][s][0];
             float* br = bus.s[k][s][1];
             const CellLerp& lg = lawGain[k][s];
@@ -4341,6 +4371,10 @@ void Engine::mixPiece (int c0, int c1, float* outL, float* outR, std::int64_t tA
             }
         }
     }
+
+    // A slot whose voice ended in this piece is skipped from the next one on.
+    for (int k = 0; k < kVoiceSlots; ++k)
+        mixLive[k] = ! voices[k].isFree();
 
     // PLAN-2.4 PD7 / PD8: tap → 4 chains → fbRet (every piece, frozen or not).
     runChains (c0, c1, tAbs);

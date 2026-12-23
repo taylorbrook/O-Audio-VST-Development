@@ -75,7 +75,7 @@ Ouaricon Plugins:
 | O-Tapestop | 📦 Installed | 1.8.0 | Audio Effect (Tapestop/Start + Scratch/Continuous Varispeed) | 2026-12-22 |
 | O-Emulator | 📦 Installed | 1.12.2 | Audio Effect (Retro Console Emulation) | 2026-12-22 |
 | O-Granulator | ✅ Working | 1.2.2 | Audio Effect (Live-Input Granular Engine) | 2026-12-22 |
-| O-GranulatorInstrument | 📦 Installed | 1.3.4 | Synth (Sample-Based Polyphonic Granular) | 2026-12-11 |
+| O-GranulatorInstrument | 📦 Installed | 1.3.5 | Synth (Sample-Based Polyphonic Granular) | 2026-12-23 |
 | O-ParametricEQ | ✅ Working | 0.12.2 | Audio Effect (Parametric EQ) | 2026-12-11 |
 
 **For detailed plugin information (lifecycle timeline, known issues, parameters, etc.), see:**

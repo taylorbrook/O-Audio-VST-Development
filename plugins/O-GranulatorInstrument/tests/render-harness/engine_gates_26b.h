@@ -40,7 +40,7 @@
             designed level dip inflates kappa's RMS denominator)
       BS26   capture start / stop / PCM bitwise at 32 / 441 / 512 / 4096 / var
                                                             ctrl BS26n SC seed + 1
-      TL1   recState / progress / peaks track a take; TL2 frame <= 288, seqHead ==
+      TL1   recState / progress / peaks track a take; TL2 frame <= the pool's slots, seqHead ==
             seqTail; TL3 overview bins epoch-tagged       ctrl TL1n torn frame caught
       TB7   true bypass with the SC bus + idle recorder: renders-2.4 + legacy identical
       GD1   the real ~/Music/Ouaricon/O-GranulatorInstrument/Recordings unchanged
@@ -1265,10 +1265,10 @@ namespace { namespace eg26b
             s.run (512, 512);
             const auto& f = s.eng().getTelemetry().frames.read();
             worst = std::max (worst, (int) f.count);
-            complete = complete && f.seqHead == f.seqTail && f.seqHead > 0 && f.count <= 288;
+            complete = complete && f.seqHead == f.seqTail && f.seqHead > 0 && f.count <= ogi::GiUiFrame::kMaxGrains;
         }
-        row (complete && worst > 0, "TL2 PD15 grain frame: count <= 288, seqHead == seqTail every read",
-             "meas max count " + juce::String (worst) + ", 40 reads complete " + (complete ? "yes" : "no") + " | thr <= 288 | ctrl TL1n");
+        row (complete && worst > 0, "TL2 PD15 grain frame: count <= every pool slot, seqHead == seqTail every read",
+             "meas max count " + juce::String (worst) + ", 40 reads complete " + (complete ? "yes" : "no") + " | thr <= " + juce::String (ogi::GiUiFrame::kMaxGrains) + " | ctrl TL1n");
 
         // TL3: feedback on → the head rewrites bins (epoch-tagged); a Reset makes them stale.
         Session f (kFs, cat ({ stBase(), all4 ("feedback", 80.0f) }), kSeed, 512);   // PLAN-R1 PD16

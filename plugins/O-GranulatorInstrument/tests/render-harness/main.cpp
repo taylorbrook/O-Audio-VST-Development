@@ -1223,6 +1223,12 @@ namespace factorygen
 // PLAN-R2 (Stage 4 R2): the level-hold makeup rows LH1-LH14 / LHB / LHF (PD11) + --egr2.
 #include "engine_gates_r2.h"
 
+// 1.3.5: voice-steal fades SX1-SX6, loop-seam crossfade LS1-LS7 + --eg135.
+#include "engine_gates_135.h"
+
+// 1.3.5: Drive anti-aliasing AA1-AA10 + --egaa.
+#include "engine_gates_aa.h"
+
 //==============================================================================
 // PLAN-2.6 T10 / PD16: the factory stub generator (--gen-factory <dir> [--force]).
 // The same JUCE FLAC encoder, int path and quantiser as the plugin
@@ -1856,6 +1862,36 @@ static int runHarness (int argc, char** argv)
             std::printf ("\n%d PASS, %d FAIL\n", passes, failures);
             return juce::jmin (failures, 255);
         }
+        else if (std::strcmp (argv[a], "--eg135") == 0)   // dev: the 1.3.5 rows only (OGI_ROWS filters)
+        {
+            eg135::runAll();
+            std::printf ("\n%d PASS, %d FAIL\n", passes, failures);
+            return juce::jmin (failures, 255);
+        }
+        else if (std::strcmp (argv[a], "--seam-report") == 0)   // 1.3.5: per factory preset and note, seam vs splice; no gate runs
+        {
+            juce::StringArray notes;
+            for (int b = a + 1; b < argc; ++b) notes.add (argv[b]);
+            return eg135::seamReport (notes);
+        }
+        else if (std::strcmp (argv[a], "--steal-report") == 0)   // 1.3.5: per factory preset, a full chord change; no gate runs
+            return eg135::stealReport (a + 1 < argc ? std::atoi (argv[a + 1]) : 16);
+        else if (std::strcmp (argv[a], "--egaa") == 0)   // dev: the Drive anti-aliasing rows only
+        {
+            egaa::runAll();
+            std::printf ("\n%d PASS, %d FAIL\n", passes, failures);
+            return juce::jmin (failures, 255);
+        }
+        else if (std::strcmp (argv[a], "--band-report") == 0)   // level and band energy per factory preset and note; no gate runs
+        {
+            juce::StringArray notes;
+            for (int b = a + 1; b < argc; ++b) notes.add (argv[b]);
+            return egaa::bandReport (notes);
+        }
+        else if (std::strcmp (argv[a], "--cpuaa") == 0)   // run alone; INFO only
+            return egaa::cpuaa();
+        else if (std::strcmp (argv[a], "--cpu135") == 0)   // run alone; INFO only
+            return eg135::cpu135();
         else if (std::strcmp (argv[a], "--cpu4") == 0)    // PLAN-4 PD16: run alone, in the background; rc = FAIL count
             return juce::jmin (pg4::cpu4(), 255);
         else if (std::strcmp (argv[a], "--dump-factory-presets") == 0 && a + 1 < argc)   // PLAN-4 PD16: early exit, no gate runs
@@ -1904,7 +1940,7 @@ static int runHarness (int argc, char** argv)
             return rh::dump (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String::fromUTF8 (argv[++a])), true);
         else
         {
-            std::printf ("unknown argument: %s\nusage: %s [--golden-dir <dir>] [--dump-render-hashes <file>] [--dump-render-hashes-legacy <file>] [--parity <dir> [--rows <prefix>]] [--cpu22] [--cpu23] [--cpu25] [--cpu25a] [--cpu25b] [--cpu26] [--eg24] [--eg25] [--eg25b] [--eg26] [--ug31] [--ug32] [--ug33] [--dump-ui-overrides <file>] [--gen-factory <dir> [--force]] [--pin-factory <dir>] [--gen-factory-stubs <dir> [--force]] [--pg4] [--egr1] [--cpu4] [--dump-factory-presets <dir>] [--dump-preset-renders <dir>] [--cmp-preset-renders <dir> [--all-bitwise] [--exclude-showcase] [--exclude-revoiced13]] [--hm1] [--no-home-redirect] [--calib] [--makeup-off (first)] [--egr2] [--egr2-long] [--preset-level-table <dir>]\n", argv[a], argv[0]);
+            std::printf ("unknown argument: %s\nusage: %s [--golden-dir <dir>] [--dump-render-hashes <file>] [--dump-render-hashes-legacy <file>] [--parity <dir> [--rows <prefix>]] [--cpu22] [--cpu23] [--cpu25] [--cpu25a] [--cpu25b] [--cpu26] [--eg24] [--eg25] [--eg25b] [--eg26] [--ug31] [--ug32] [--ug33] [--dump-ui-overrides <file>] [--gen-factory <dir> [--force]] [--pin-factory <dir>] [--gen-factory-stubs <dir> [--force]] [--pg4] [--egr1] [--cpu4] [--dump-factory-presets <dir>] [--dump-preset-renders <dir>] [--cmp-preset-renders <dir> [--all-bitwise] [--exclude-showcase] [--exclude-revoiced13]] [--hm1] [--no-home-redirect] [--calib] [--makeup-off (first)] [--egr2] [--egr2-long] [--eg135] [--cpu135] [--seam-report [notes...]] [--steal-report [n]] [--egaa] [--band-report [notes...]] [--cpuaa] [--preset-level-table <dir>]\n", argv[a], argv[0]);
             return 255;
         }
     }
@@ -1935,6 +1971,8 @@ static int runHarness (int argc, char** argv)
     pg4::runAll();    // PLAN-4 (after ug33: the carried rows keep their order)
     egr1::runAll();   // PLAN-R1 PD30 (after pg4, before HM1: the carried order is unchanged)
     egr2::runAll();   // PLAN-R2 PD11 (after egr1, before HM1)
+    eg135::runAll();  // 1.3.5 (after egr2, before HM1)
+    egaa::runAll();
     rowHM1();         // PLAN-4 PD15 (last: it judges the whole run)
     rowHM1n();
 

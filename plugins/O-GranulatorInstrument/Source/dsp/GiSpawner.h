@@ -51,7 +51,7 @@
 // keep the parent invariant "progress' prefers a killing grain whenever one
 // is live".
 //
-// Kill flags cover all 288 pool slots (swap kills may mark any slot).
+// Kill flags cover all 320 pool slots (swap kills may mark any slot).
 // Audio thread only; no allocation.
 // ============================================================================
 namespace ogi

@@ -40,7 +40,8 @@
 //   (l, r) = tape.readStereo (level, readAbs, set)   positional, double pos
 //   bus[voice][stream] += (l, r) · w · killGain · fade · (gainL, gainR)
 //   readAbs += step (step = dir · rate; wrapped inside the loop region when
-//   wrapW > 0: forward past the top, reverse below the bottom — P20)
+//   wrapW > 0: forward past the top, reverse below the bottom — P20; the read
+//   crossfades around that jump, LoopSeam.h)
 // Window (PD8, the parent P14 rule): windowStep 0 && tiltT == 0.5 → the
 // closed-form hannWindow (phase), the 2.1 statements verbatim (bitwise);
 // every other latched window reads the forked WindowMorphBank (table + lerp +
@@ -135,15 +136,35 @@ namespace ogi
             vg.xWrapW   = vg.wrapW;
             vg.xLevel   = g.level;
             vg.xSet     = g.set;
+            vg.xSeam    = vg.seam;
 
             g.readAbs *= xf.ratio;
             g.step    *= xf.ratio;
             g.rate    *= xf.ratio;
             vg.wrapLo *= xf.ratio;
             vg.wrapW  *= xf.ratio;
+            vg.seam.rescale (xf.ratio);
             g.level = ouaricon::grain::latchLevel (g.rate, kTapeLevels);
             g.set   = ouaricon::grain::SincBank::setFor (std::ldexp (g.rate, -g.level));
             vg.tape = xf.newTape;
+        }
+
+        /** Keeps a wrapping read inside [lo, lo + W): forward past the top,
+            reverse below the bottom (P20). */
+        static void wrapRead (double& pos, double lo, double W, LoopSeam& seam) noexcept
+        {
+            if (! (W > 0.0))
+                return;
+            if (pos >= lo + W)
+            {
+                pos -= W;
+                seam.wrapped = true;
+            }
+            else if (pos < lo)
+            {
+                pos += W;
+                seam.wrapped = true;
+            }
         }
 
         /** Renders one grain over cell offsets [c0, c1); t0 = absolute sample of
@@ -196,20 +217,23 @@ namespace ogi
                 const float w = hann ? hannWindow (phase) : WindowMorphBank::read (tab, tilt, phase);
 
                 float l = 0.0f, r = 0.0f;
-                tp->tape.readStereo (g.level, g.readAbs, g.set, l, r);
+                if (vg.wrapW > 0.0)
+                    vg.seam.read (*tp, g.level, g.set, g.readAbs, g.step, vg.wrapLo, vg.wrapW, l, r);
+                else
+                    tp->tape.readStereo (g.level, g.readAbs, g.set, l, r);
 
                 if (vg.xTape != nullptr)
                 {
                     float xl = 0.0f, xr = 0.0f;
-                    vg.xTape->tape.readStereo (vg.xLevel, vg.xReadAbs, vg.xSet, xl, xr);
+                    if (vg.xWrapW > 0.0)
+                        vg.xSeam.read (*vg.xTape, vg.xLevel, vg.xSet, vg.xReadAbs, vg.xStep, vg.xWrapLo, vg.xWrapW, xl, xr);
+                    else
+                        vg.xTape->tape.readStereo (vg.xLevel, vg.xReadAbs, vg.xSet, xl, xr);
                     const float wt = x.weightAt (t0 + (c - c0));
                     l = xl + wt * (l - xl);
                     r = xr + wt * (r - xr);
                     vg.xReadAbs += vg.xStep;
-                    if (vg.xWrapW > 0.0 && vg.xReadAbs >= vg.xWrapLo + vg.xWrapW)
-                        vg.xReadAbs -= vg.xWrapW;
-                    else if (vg.xWrapW > 0.0 && vg.xReadAbs < vg.xWrapLo)
-                        vg.xReadAbs += vg.xWrapW;   // reverse (P20)
+                    wrapRead (vg.xReadAbs, vg.xWrapLo, vg.xWrapW, vg.xSeam);
                 }
 
                 GK[n] = w * g.killGain * fader.next();
@@ -228,10 +252,7 @@ namespace ogi
                 }
 
                 g.readAbs += g.step;
-                if (vg.wrapW > 0.0 && g.readAbs >= vg.wrapLo + vg.wrapW)
-                    g.readAbs -= vg.wrapW;
-                else if (vg.wrapW > 0.0 && g.readAbs < vg.wrapLo)
-                    g.readAbs += vg.wrapW;   // reverse (P20)
+                wrapRead (g.readAbs, vg.wrapLo, vg.wrapW, vg.seam);
 
                 ++g.age;
                 if ((static_cast<double> (g.age) + g.frac) * g.invLen >= 1.0)

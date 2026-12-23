@@ -141,8 +141,8 @@ private:
 
 // ============================================================================
 // PLAN-3.3 PD1 / PD2 / PD4: the 16 display rows of the voice strip, keyed by
-// the engine's note SERIAL (the engine has 20 slots: 16 counted + 4 steal
-// spares, first-free identity allocation, so a voice can sit in slot 16–19).
+// the engine's note SERIAL (the engine has 32 slots: 16 counted + 16 steal
+// spares, first-free identity allocation, so a voice can sit in slot 16–31).
 // Pure: no engine, no time source — the frame, this poll's new steals and the
 // clock are passed in. Owned by the processor, used only inside
 // buildUiTelemetry under telemetryLock.
@@ -571,7 +571,7 @@ public:
     struct UiTelemetry
     {
         static constexpr int kVoices    = GiVoiceRowMap::kRows;          // 16 display rows (PLAN-3.3 PD1)
-        static constexpr int kMaxGrains = ogi::GiUiFrame::kMaxGrains;    // 288
+        static constexpr int kMaxGrains = ogi::GiUiFrame::kMaxGrains;    // 320
         static constexpr int kSources   = ogi::kGiModSources - 1;        // 17 (1…17 on the engine side)
         static constexpr int kDests     = ogi::kGiModDests;              // 150 (index 0 = None, unused)
         static constexpr int kLfos      = ogi::kGiLfos;                  // 4

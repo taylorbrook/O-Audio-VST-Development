@@ -28,9 +28,12 @@
 // ============================================================================
 // Voice allocator (ARCHITECTURE §3, RESEARCH-2.1 §5, PLAN-2.1 T8).
 //
-// 20 fixed slots = <= 16 COUNTED voices (gated or releasing; they spawn) +
-// 4 steal spares. A stolen voice is not counted: a 5 ms forced release with
-// its grains rendering under the ramp; it spawns nothing (demand 0). Poly
+// 32 fixed slots = <= 16 COUNTED voices (gated or releasing; they spawn) +
+// the fading ones. A stolen voice is not counted: a 5 ms forced release with
+// its grains rendering under the ramp; it spawns nothing (demand 0). It may
+// fade in any slot no counted voice needs, and is ended early (quietest
+// first) only when a new note finds no free slot, i.e. after more than
+// 32 - polyphony steals within 5 ms (until 1.3.4: after more than 4). Poly
 // only in 2.1 / 2.2 (Mono / Legato / glide / CC64 are 2.5).
 //
 // Victim policy = O-simpleWavetable WtSynthesiser.h:33-115, ported as a
@@ -104,14 +107,6 @@ namespace ogi
             int n = 0;
             for (const auto& x : v)
                 n += x.isCounted() ? 1 : 0;
-            return n;
-        }
-
-        static int countStolen (const Voice (&v)[kVoiceSlots]) noexcept
-        {
-            int n = 0;
-            for (const auto& x : v)
-                n += x.isStolen() ? 1 : 0;
             return n;
         }
 
@@ -201,7 +196,7 @@ namespace ogi
             return best;
         }
 
-        /** First free slot in `order` (a permutation of 0..19; nullptr = identity). */
+        /** First free slot in `order` (a permutation of the slots; nullptr = identity). */
         static int findFree (const Voice (&v)[kVoiceSlots], const int* order) noexcept
         {
             for (int i = 0; i < kVoiceSlots; ++i)

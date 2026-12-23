@@ -76,9 +76,9 @@
 //   1. grid tick (at a multiple of 32): latch GiGridParams, enable edges
 //      (epoch += onset count, P14), ramps, take the pending tapes (kill fade /
 //      SR-rebuild crossfade), finish crossfades, retire tapes no grain holds
-//      (288-slot scan), loop regions (one per stream), polyphony shrink
+//      (320-slot scan), loop regions (one per stream), polyphony shrink
 //      (engine events BEFORE the sample's host events), scale state (custom
-//      table try-lock copy, ActiveSets, PD3), quotas (water-fill over the 80
+//      table try-lock copy, ActiveSets, PD3), quotas (water-fill over the 128
 //      (voice, stream) demands + jitter-aware P1 thinning, rescheduleNext on a
 //      quota decrease), per-(k,s) law gains with coherence (PD2), scan
 //      re-anchor;
@@ -163,6 +163,8 @@ namespace ogi
         {
             dst.svfIc1[0] = src.svfIc1[0]; dst.svfIc1[1] = src.svfIc1[1];
             dst.svfIc2[0] = src.svfIc2[0]; dst.svfIc2[1] = src.svfIc2[1];
+            dst.driveX1[0] = src.driveX1[0]; dst.driveX1[1] = src.driveX1[1];
+            dst.drivePrimed = src.drivePrimed;
             dst.crushHoldPhase = src.crushHoldPhase;
             dst.crushHeld[0] = src.crushHeld[0]; dst.crushHeld[1] = src.crushHeld[1];
             dst.ringRe = src.ringRe; dst.ringIm = src.ringIm;
@@ -181,6 +183,8 @@ namespace ogi
         {
             return sameBits (a.svfIc1[0], b.svfIc1[0]) && sameBits (a.svfIc1[1], b.svfIc1[1])
                 && sameBits (a.svfIc2[0], b.svfIc2[0]) && sameBits (a.svfIc2[1], b.svfIc2[1])
+                && sameBits (a.driveX1[0], b.driveX1[0]) && sameBits (a.driveX1[1], b.driveX1[1])
+                && a.drivePrimed == b.drivePrimed
                 && sameBits (a.crushHoldPhase, b.crushHoldPhase)
                 && sameBits (a.crushHeld[0], b.crushHeld[0]) && sameBits (a.crushHeld[1], b.crushHeld[1])
                 && sameBits (a.ringRe, b.ringRe) && sameBits (a.ringIm, b.ringIm);
@@ -203,6 +207,8 @@ namespace ogi
         {
             g.svfIc1[0] = g.svfIc1[1] = 0.7f;
             g.svfIc2[0] = g.svfIc2[1] = 0.7f;
+            g.driveX1[0] = g.driveX1[1] = 0.6f;
+            g.drivePrimed = true;
             g.crushHeld[0] = g.crushHeld[1] = 0.4f;
             g.crushHoldPhase = 0.3f;
             g.ringRe = 0.0f;
@@ -212,7 +218,7 @@ namespace ogi
         /** FZ1: subnormal FX state fields of one grain. */
         inline int subnormals (const Grain& g) noexcept
         {
-            const float f[9] { g.svfIc1[0], g.svfIc1[1], g.svfIc2[0], g.svfIc2[1], g.crushHoldPhase,
+            const float f[11] { g.svfIc1[0], g.svfIc1[1], g.svfIc2[0], g.svfIc2[1], g.driveX1[0], g.driveX1[1], g.crushHoldPhase,
                                g.crushHeld[0], g.crushHeld[1], g.ringRe, g.ringIm };
             int n = 0;
             for (float x : f)
@@ -240,7 +246,7 @@ namespace ogi
                                       //    the tape is kept, so the control cannot UAF)
         bool seedOverrideOn = false;  // N1 / V3: replace the processor seed
         std::uint64_t seedOverride = 0;
-        bool slotPermOn = false;      // V3: free-slot search order = slotPerm[0..19]
+        bool slotPermOn = false;      // V3: free-slot search order = slotPerm
         int  slotPerm[kVoiceSlots] {};
         // 2.2 (PLAN-2.2 T8 / T9)
         bool   coherenceOff      = false;   // PD2 / RB1: c := 0 (2.1 law equivalence)
@@ -322,6 +328,12 @@ namespace ogi
         // 2.6 (PLAN-2.6 PD23)
         bool baseBypass       = false;   // LK2n: processBlockBypassed calls the JUCE base (the pre-2.6 leak)
         bool scNoClear        = false;   // LK1n: no per-piece output zero AND the mixer accumulates (out +=)
+        // 1.3.5
+        bool stealCap4        = false;   // SX control: at most 4 fading voices, the rest cut in one sample (1.3.4)
+        bool loopSeamOff      = false;   // LS control: a wrapping grain splices hi -> lo with no crossfade (1.3.4)
+        std::uint64_t voicesCut = 0;     // fading voices ended early because no slot was free
+        float  voicesCutMax = 0.0f;      // the highest envelope level one of them still had
+        std::uint64_t wrapSpawns = 0, wholeFileWraps = 0;   // grains that will wrap / of these over the whole file
         bool swapKillHard     = false;   // CK6n: a new-source swap cuts the old tape's grains in 1 sample
         // R1 (PLAN-R1 PD11): the per-stream audible tanks (tank A)
         int  dropTankTerm     = -1;      // PT2n: that stream's (tank-processed) term is dropped from the sum (−1 = off)
@@ -410,7 +422,7 @@ namespace ogi
         // ── per-tick pool / quota state (written at every grid tick) ──────────
         int    liveNow = 0;                 // non-killing grains in the 256 live slots
         int    liveMin = INT_MAX, liveMax = 0;
-        int    activeNow = 0;               // every sounding slot (live + killing + fade), 288
+        int    activeNow = 0;               // every sounding slot (live + killing + fade), 320
         int    liveVoice[kVoiceSlots] {};   // non-killing live grains per voice slot (all streams)
         int    quotaM[kVoiceSlots]    {};   // stream-0 view of quotaMVS
         double quotaQ[kVoiceSlots]    {};   // stream-0 view of quotaQVS
@@ -465,6 +477,8 @@ namespace ogi
             serialsMinted = retriggers = legatoMoves = fallbacks = modeSwitches = 0;
             sustainDeferred = restrikeReleases = rpnMessages = memberWrites = 0;
             neApplied = neDropped = stackDropped = lawRecomputes = 0;
+            voicesCut = wrapSpawns = wholeFileWraps = 0;
+            voicesCutMax = 0.0f;
             liveMin = INT_MAX;
             liveMax = 0;
         }
@@ -873,6 +887,7 @@ namespace ogi
         XfadeState xfade[kTapeSlots];
 
         float    envBuf[kVoiceSlots][kCell] {};
+        bool     mixLive[kVoiceSlots] {};   // the slot held a voice in this piece; else its env and bus are all 0
         VoiceBus bus;
         CellLerp lawGain[kVoiceSlots][kGiStreams];
         float    lawTarget[kVoiceSlots][kGiStreams] {};

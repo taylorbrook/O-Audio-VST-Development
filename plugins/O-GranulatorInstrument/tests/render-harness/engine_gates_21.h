@@ -38,7 +38,7 @@
       E1  ADSR stage times, velocity law, click                 ctrl —
       H1  load while sounding                                   ctrl —
       H2  host idle: pending <= 1, superseded freed             ctrl testNoEntryCounter
-      H3  retire vs fade spare (288-slot scan)                  ctrl retireScan256
+      H3  retire vs fade spare (every pool slot scanned)                  ctrl retireScan256
       H4  SR change 48 -> 96 k mid-note                         ctrl —
       H5  prepare / setState / load stress                      ctrl —
       N1  block-size null 32/441/512/4096/8192/var              ctrl different seed
@@ -1917,7 +1917,7 @@ namespace { namespace eg21
     {
         constexpr double fs = 48000.0;
         Session s (fs, with (base(), { { "grain_limit", 3.0f }, { s1 ("density"), 200.0f }, { s1 ("size"), 2000.0f } }));
-        s.hk().thinningOff = true;   // saturate the pool → native steals into the 32 fade spares
+        s.hk().thinningOff = true;   // saturate the pool → native steals into the fade spares
         s.hk().retireScan256 = scan256;
         s.eng().testSetPoolFadeMs (20.0);   // fade spares outlive the 5 ms swap kills
         s.record = false;
@@ -1966,7 +1966,7 @@ namespace { namespace eg21
         const auto k = runH3 (true);
         const bool fired = k.early > 0;
         row (r.retired && ! r.violation && r.steals > 0 && r.sawFadeOnly && fired,
-             "H3 retire vs fade spare: tape retired only once all 288 slots clear",
+             "H3 retire vs fade spare: tape retired only once every slot clears",
              "meas retired " + juce::String (r.retired ? "yes" : "NO") + " after " + juce::String (r.lat) + " smp, held at retire "
                  + (r.violation ? "YES" : "no") + ", native steals " + i64 (r.steals) + ", fade-only hold seen "
                  + (r.sawFadeOnly ? "yes" : "NO (stimulus vacuous)") + " | thr 0 references at retire"

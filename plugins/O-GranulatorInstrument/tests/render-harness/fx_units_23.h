@@ -268,9 +268,9 @@ namespace { namespace fu23
             {
                 const auto dl = ogi::fx::driveLatch ((float) k / 100.0f);
                 Grain g = driveGrain (dl);
-                float l[2] { r, -r }, rr[2] { -r, r };
+                float l[2] { r, r }, rr[2] { -r, -r };   // held: a step is averaged by the anti-aliasing (AA rows)
                 ogi::fx::drive (g, l, rr, 2);
-                for (float y : { l[0], -l[1], -rr[0], rr[1] })
+                for (float y : { l[0], l[1], -rr[0], -rr[1] })
                 {
                     const double ulp = std::abs ((double) y - (double) r) / (double) (std::nextafter (r, 1.0f) - r);
                     worstUlp = juce::jmax (worstUlp, ulp);
@@ -278,31 +278,47 @@ namespace { namespace fu23
                 }
                 bad += dl.active ? 0 : 1;
             }
-            row (bad == 0, "FU2a y(+-r) == +-r within 1 ulp, drive 1 ... 100 %",
+            row (bad == 0, "FU2a y(+-r) == +-r within 1 ulp for a held +-r, drive 1 ... 100 %",
                  "meas " + juce::String::formatted ("worst %.2f ulp", worstUlp)
                      + " | thr <= 1 ulp, all active | margin " + eg21::f2 (1.0 - worstUlp, 2) + " ulp | ctrl --");
         }
-        // FU2b — −12 dBFS sine at fs/100, steady-state sample peak.
+        // FU2b — −12 dBFS sine, steady state. The normalisation (peak at fs/1000, RMS at
+        // fs/100 against the plain law) and the peak at fs/100. The anti-aliasing's linear
+        // share rides on the flat top of a hard-driven wave: at kAdaaLinearRef 0.30 it adds
+        // +0.113 dB of sample peak at fs/100 and Drive 100 % (0.059 dB at the parent's 0.5)
+        // and nothing to the level, so that one limit is 0.12 dB; before 1.3.5 it was 0.1.
         {
-            double worst = 0.0; juce::String at;
+            double worst[3] {}; juce::String at[3];
             std::vector<float> drives { 0.0f, 0.0025f, 0.005f };
             for (int k = 1; k <= 100; ++k) drives.push_back ((float) k / 100.0f);
             for (float dr : drives)
-            {
-                Grain g = driveGrain (ogi::fx::driveLatch (dr));
-                const int n = 48000;
-                std::vector<float> l ((size_t) n), rr ((size_t) n);
-                for (int i = 0; i < n; ++i) l[(size_t) i] = rr[(size_t) i] = (float) (0.25 * std::sin (2.0 * kPi * (double) i / 100.0));
-                if (g.fxActive != 0)
-                    for (int i = 0; i < n; i += ogi::kCell) ogi::fx::drive (g, l.data() + i, rr.data() + i, juce::jmin (ogi::kCell, n - i));
-                double pk = 0.0;
-                for (int i = 4800; i < n; ++i) pk = juce::jmax (pk, (double) std::abs (l[(size_t) i]));
-                const double d = dB20 (pk / 0.25);
-                if (std::abs (d) >= std::abs (worst)) { worst = d; at = juce::String::formatted ("drive %.4f", (double) dr); }
-            }
-            row (std::abs (worst) <= 0.1, "FU2b -12 dBFS sine at fs/100: sample peak 0.25 +-0.1 dB, drive 0 ... 100 %",
-                 "meas " + juce::String::formatted ("%d drives, worst %+.6f dB (", (int) drives.size(), worst) + at + ")"
-                     + " | thr |d| <= 0.1 dB | margin " + eg21::f2 (0.1 - std::abs (worst), 6) + " dB | ctrl --");
+                for (int period : { 1000, 100 })
+                {
+                    const auto dl = ogi::fx::driveLatch (dr);
+                    Grain g = driveGrain (dl);
+                    const int n = 48000;
+                    std::vector<float> l ((size_t) n), rr ((size_t) n);
+                    for (int i = 0; i < n; ++i) l[(size_t) i] = rr[(size_t) i] = (float) (0.25 * std::sin (2.0 * kPi * (double) i / (double) period));
+                    const std::vector<float> x = l;
+                    if (g.fxActive != 0)
+                        for (int i = 0; i < n; i += ogi::kCell) ogi::fx::drive (g, l.data() + i, rr.data() + i, juce::jmin (ogi::kCell, n - i));
+                    double pk = 0.0, e = 0.0, eLaw = 0.0;
+                    for (int i = 5000; i < n; ++i)
+                    {
+                        const double y = (double) l[(size_t) i], xi = (double) x[(size_t) i];
+                        const double law = g.fxActive != 0 ? 0.25 * std::tanh ((double) g.driveD * xi) / std::tanh ((double) g.driveD * 0.25) : xi;
+                        pk = juce::jmax (pk, std::abs (y)); e += y * y; eLaw += law * law;
+                    }
+                    const double d[2] { dB20 (pk / 0.25), 0.5 * dB20 (e / eLaw) };
+                    for (int q = 0; q < (period == 100 ? 2 : 1); ++q)
+                    {
+                        const int w = period == 1000 ? 0 : 1 + q;
+                        if (std::abs (d[q]) >= std::abs (worst[w])) { worst[w] = d[q]; at[w] = juce::String::formatted ("%+.4f dB (drive %.4f)", d[q], (double) dr); }
+                    }
+                }
+            row (std::abs (worst[0]) <= 0.1 && std::abs (worst[1]) <= 0.12 && std::abs (worst[2]) <= 0.01,
+                 "FU2b -12 dBFS sine, drive 0 ... 100 %: sample peak 0.25 +-0.1 dB at fs/1000, +-0.12 dB at fs/100; RMS +-0.01 dB re the plain law at fs/100",
+                 "meas " + juce::String ((int) drives.size()) + " drives, worst peak fs/1000 " + at[0] + ", peak fs/100 " + at[1] + ", RMS fs/100 " + at[2] + " | ctrl --");
         }
         // FU2c — guard continuity.
         {

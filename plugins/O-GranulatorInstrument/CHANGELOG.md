@@ -1,5 +1,39 @@
 # O-GranulatorInstrument Changelog
 
+## [1.3.5] - 2026-12-23
+
+**Chord changes, long loops and Drive are cleaner. A few factory presets sound different; every stored value is unchanged.**
+
+### Fixed
+
+- **Changing a full chord no longer cuts voices off.** When five or more sounding voices were stolen at the same moment, only four faded out and the rest stopped dead, with a click. Now every stolen voice fades. Four or fewer stolen voices sound exactly as before.
+- **Grains that run past a loop end no longer jump.** A long or high-pitched grain can cross the loop end several times, and each crossing was a hard splice. The two sides are now crossfaded over 4 ms. A loop that already matches at its ends stays as it was (difference below -66 dB).
+- **Drive no longer adds false low tones to bright sounds.** The per-grain Drive is now anti-aliased. For a 5 kHz tone, the strongest false tone below 12 kHz drops from -53 to -82 dB at Drive 50 %, from -28 to -50 dB at 80 % and from -23 to -44 dB at 100 %. Drive 0 is bit-identical, and the treble does not change as the knob leaves 0.
+
+### Changed: factory presets that sound different
+
+- **Through the loop fix, at all pitches:** Motion · Loop Weaver, Motion · Sus Carousel, Motion · Garden Loops (fewer clicks, level within 0.1 dB).
+- **Through the loop fix, only from about C6 (note 84) up:** Keys · Marimba (0.6 dB quieter at note 84, 1.3 dB at 96), Drones · Plate Gong, Motion · Plate Spin, Drones · Bassoon Pedal; and only around note 96: Keys · Glass Mallet (0.6 dB quieter), Drones · Endless Bow, Drones · Organ Loft, Expressive · Velo Glass.
+- **Through Drive, clearly:** Textures · Paper Cuts (up to 1.8 dB quieter, 3.2 dB less at 10–16 kHz) and Textures · Iron Swarm (up to 1.1 dB quieter, 1.5 dB less at 10–16 kHz).
+- **Through Drive, a little at the top end** (level within 0.2 dB; 10–16 kHz): Rhythmic · Bubble Seq (-1.7 dB), Rhythmic · Iron Shaker (-1.6 dB), Rhythmic · Click Hats (+1.2 dB), Textures · Cicada Night (-0.7 dB), Motion · Bubble Orbit (-0.6 dB), Textures · Rust Cloud (-0.5 dB), Textures · Breath Static (-0.4 dB), Rhythmic · Snip Claps (-0.4 dB, and -5.9 dB above 16 kHz), Expressive · Glide Bass (-0.3 dB), Textures · Broken Radio (-0.2 dB), Rhythmic · Stick Groove and Textures · Twig Storm (-0.1 dB; Stick Groove -1.5 dB above 16 kHz).
+- Eleven more presets with Drive change by 0.2 dB or less in every audible band: Saw Monolith, Mono Lead, Reed Press, Bow Press, Saw Glide, Sub Legato, Wheel Organ, Soft Rhodes, FM Tines, Saw Sweeper, Sub Pump.
+- Presets with 6 or 8 voices also lose the click when a whole chord is replaced at once.
+
+### Notes
+
+- No parameter, range, preset value or session-format change. Your own sounds change in the same ways: with Drive above 0, with grains that wrap a loop, and when five or more voices are stolen together.
+- Remaining limit: at polyphony 16, three full chords within 2 ms can still cut a voice short when Attack is 0.
+- CPU: the heaviest test patch (243 grains at 48 kHz, Drive and the other grain effects on every grain, reverb and feedback on all four streams) goes from 31 to 35 % of one core, and to 38 % with very short loops on every stream; the limit is 40 %.
+- Shared engine: the Drive code comes from O-Granulator 1.2.2 (`be85880d`), with `kAdaaLinearRef` 0.30 instead of 0.5 to keep more treble. Both forked files are pinned to that commit.
+
+### Testing
+
+- Full render harness 593 PASS / 0 FAIL (568 in 1.3.4). New rows: SX1–SX7 (chord changes), LS1–LS8 (loop seam), AA1–AA10 (Drive). On the 1.3.4 source the seam and steal rows fail (9 FAIL); on the source just before the Drive change AA1, AA5 and AA6 fail.
+- Largest click when 8 voices are replaced at once: 228 times the surrounding signal's step before, 2 times now. At the loop seam: up to 101 times before, 1.03 or less now.
+- All 160 factory presets compared at five notes, before and after Drive: 135 of 160 are bit-identical, the other 25 are listed above.
+- One old limit changed: FU2b allows 0.12 dB (was 0.1) of extra sample peak for a 480 Hz sine at -12 dBFS and Drive 100 %; it measures 0.113 dB. The level there is unchanged (0.0014 dB), and FU2b now also checks that.
+- fork-drift-check: 13 files, 0 drift. auval PASS; pluginval strictness 10 VST3 + AU SUCCESS. Not yet listened to.
+
 ## [1.3.4] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

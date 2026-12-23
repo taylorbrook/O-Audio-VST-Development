@@ -44,10 +44,10 @@
 // Σ live <= Σ ⌊q_k⌋ <= Q exactly (R3 kills become a transitions-only path).
 // The output law uses what thinning produces: N_eff = len̄ / T_k.
 //
-// 2.2 (PLAN-2.2 T5): the engine calls waterFillN<kPairs> (80 (voice, stream)
-// demands, index k·4 + s) with this code unchanged. Zero demands sort first
-// and subtract 0.0 exactly, so with one stream the nonzero shares are bitwise
-// those of waterFillN<20> (R§10.1).
+// 2.2 (PLAN-2.2 T5): the engine calls waterFillN<kPairs> (one demand per
+// (voice, stream), index k·4 + s) with this code unchanged. Zero demands sort
+// first and subtract 0.0 exactly, so N and the number of free slots never
+// change a nonzero share (R§10.1).
 //
 // Header-only, allocation-free, no JUCE. Grid thread (= audio thread).
 // ============================================================================
@@ -99,6 +99,17 @@ namespace ogi
 
             if (test != WaterFillTest::noSort)
             {
+                // Zero demands (free and fading voice slots) go first in index
+                // order, which is where the stable sort below puts them anyway;
+                // it then never has to carry them there one swap at a time.
+                int z = 0;
+                for (int k = 0; k < N; ++k)
+                    if (! (demand[k] > 0.0))
+                        idx[z++] = k;
+                for (int k = 0; k < N; ++k)
+                    if (demand[k] > 0.0)
+                        idx[z++] = k;
+
                 for (int i = 1; i < N; ++i)
                 {
                     for (int j = i; j > 0; --j)

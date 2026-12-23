@@ -37,7 +37,7 @@
 //   take (audio, grid):   p = pending[s].exchange (nullptr)
 //   retire (audio):       a tape the audio thread used goes into the SPSC ring
 //                         (capacity 16) only once no live or fade grain holds
-//                         it (the engine scans all 288 pool slots, P12).
+//                         it (the engine scans all 320 pool slots, P12).
 //   sweep (off-audio):    the reaper Timer and every publish (producer-side
 //                         sweep) delete what the ring holds, and free the
 //                         superseded tapes.

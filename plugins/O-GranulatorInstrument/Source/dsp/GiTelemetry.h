@@ -52,7 +52,7 @@
 //                           the reader folds it into ovRev so a lane redraws
 //                           while the head rewrites its tape. Never read by
 //                           the engine.
-//   frames                  GiUiFrame: ≤ 288 grains + 20 voices (+ newestSerial, 3.3).
+//   frames                  GiUiFrame: ≤ 320 grains + kVoiceSlots voices (+ newestSerial, 3.3).
 // ============================================================================
 namespace ogi
 {
@@ -93,7 +93,7 @@ namespace ogi
 
     struct GiUiFrame
     {
-        static constexpr int kMaxGrains = GiPool::kNumSlots;   // 288
+        static constexpr int kMaxGrains = GiPool::kNumSlots;   // 320
         std::uint64_t seqHead = 0;      // written FIRST
         std::int32_t  count = 0;        // grains[0, count)
         GiUiGrain     grains[kMaxGrains] {};
