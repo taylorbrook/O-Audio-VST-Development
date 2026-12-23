@@ -2,6 +2,20 @@
 
 All notable changes to O-Bells will be documented in this file.
 
+## [4.10.1] - 2026-12-23
+
+**Help text for Pitch Envelope and Pitch Envelope Time. No sound, parameter, preset or state change.**
+
+### Changed - help
+
+- **Pitch Envelope Time (English, French, Chinese) now says what the time means.** It is not the length of the whole rise: after the set time about two thirds of the rise is done, and the pitch settles after about four times as long (at 200 ms: 18 cents left after 0.2 s, 1 cent after 0.8 s). The help also said that short values sound like a click. They do not: at 5 ms the attack has the same high-frequency energy as with the envelope off.
+- **Pitch Envelope (French, Chinese) reworded.** The meaning was right, the wording was not idiomatic. The English is unchanged.
+- The French and Chinese texts have not been reviewed yet.
+
+### Testing
+
+- `probes.py`: the five identity hashes, out of date since 4.9.1, now belong to 4.9.1 and say so. Rebuilding ten versions from 4.5.2 to 4.10.0 shows one change, at 4.9.1: Output Gain's default went from 0 to -6 dB (see 4.9.1). At Output Gain 0 dB, 4.10.0 still gives the five 4.5.2 hashes. All probe gates pass.
+
 ## [4.10.0] - 2026-12-22
 
 **The pitch wheel works, Pitch Envelope does what its dial says, and Shimmer adds a true octave. 20 of the 40 factory presets change sound; their stored values are unchanged.**

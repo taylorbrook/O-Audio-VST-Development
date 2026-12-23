@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 4.10.0
+- **Version:** 4.10.1
 - **Type:** Synth (Physical Modeling Bells)
 
 ## Lifecycle Timeline
@@ -44,6 +44,7 @@
 - **2026-09-25 (v4.9.0):** UI pass (260924-nho Phase C: R4/R5; R7 not applicable — no knob code touched). AA text tokens from ouaricon-naturalist-001 (`--text-walnut-mid` #715D45, `--text-sage-mid` #4E6839; tuning muted → walnut-mid, tuning accent #B8860B → #8A6508). 9px floor: version label 7→9px at full opacity (2.04 → 5.11:1), keyboard note names 6→9px full ink, keyboard help 7→9, footer credit and meter L/R 8→9, tuning matrix/rotation tables 8→9. Bundled EB Garamond (modules/ui/eb-garamond, direct embed). Rotation-table corner pin re-measured 30.56 → 32.19px. Contrast below-AA 68/598 → 4/598 (the 4 are the disabled Bloom sliders), <9px 356 → 0; check-ui-labels, tip render, check-i18n pass. No DSP/param/state change.
 - **2026-11-25 (v4.9.5):** RT: alloc-free voice steal. `BellsSynthesiser.h` (WtSynthesiser / MarimbaSynthesiser port) replaces the stock `juce::Synthesiser`, whose `findVoiceToSteal` malloc'd on every steal past 16 voices. Harness `--steal=N` + `--alloc-check`: 4.9.4 allocates at the first steal, 4.9.5 0 over 27 renders; 27/27 bit-identical to 4.9.4.
 - **2026-12-22 (v4.10.0):** December review findings 1-6. Pitch wheel lives in the voice (`bendRatio` on every phase increment, 5 ms ramp); the TuningEngine per-note bend slot now only feeds the tuning display. Pitch Envelope x50 cents (was x0.5). Effects chunked to `preparedBlockSize`. A stolen note keeps its voice and fades for 5 ms while the new one starts in one of 16 spare voices (`BellsSynthesiser::findFreeVoice`; 32 voices exist, 16 sound), so `findVoiceToSteal` must skip idle and fading voices. Nyquist mute covers Classic and follows the wheel (`updateNyquistGates`). Shimmer read step 1.0. Stored preset values unchanged, 20 of 40 presets sound different (CHANGELOG). Gate: `O-Bells-voice-gate`, 52 checks. Not yet listened to.
+- **2026-12-23 (v4.10.1):** Help text and test references only, renders bit-identical to 4.10.0. Pitch Envelope Time help (en / fr / zh-Hans) now describes a time constant; Pitch Envelope reworded in fr / zh-Hans. The five `probes.py` identity hashes are recorded from v4.9.1: the only change since v4.5.2 is the -6 dB Output Gain default, and `outputGain=0` still gives the v4.5.2 hashes on v4.10.0.
 
 ## Known Issues / Limitations
 
@@ -92,7 +93,7 @@ O-Bells is a physical modeling bell synthesizer that creates realistic tubular b
 ### Advanced (5)
 - Partial Tuning (-100 to +100 cents) - Minor-third partial adjustment
 - Pitch Envelope (0-100%) - How far below pitch the note starts (100% = 50 cents)
-- Pitch Env Time (5-200ms) - Pitch envelope return time
+- Pitch Env Time (5-200ms) - Time constant of the rise to pitch (63% done after it, 98% after four times as long)
 - Nonlinear Effects (0-100%) - Bell warping/distortion
 - Humanize (0-100%) - Per-note organic variation [v2.4.0]
 

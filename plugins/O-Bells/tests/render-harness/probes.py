@@ -12,7 +12,7 @@ Everything runs from parameter DEFAULTS plus overrides, humanize 0. Gated:
     by >= SUB_FALL_MIN dB at damping 1.
   - Step 2 (v4.6.0), unison: the prime of every unison voice sits on its designed
     detune (+-UNISON_TOL cents) — v4.5.2 had no negative side.
-  - identity: configs Step 2 must not touch render BIT-IDENTICAL to v4.5.2.
+  - identity: five configs render BIT-IDENTICAL to the version named beside each hash.
   - Step 3 (v4.7.0), RC-4: the same 60 points with the four new parameters ALSO drawn
     reach a pair median >= baseline + RANGE_GAIN (tap 16.0, held 14.8; both seeds), while with them left at default
     the median stays on RANDOM_BASELINE — the gain is the new axes, not a moved box.
@@ -40,17 +40,25 @@ SUB_TRACK = 0.5
 # v4.5.2 reads 0.0 on every bloom > 0 row.
 SUB_FALL_MIN = 12.0
 UNISON_TOL = 3.0
-# sha256[:16] of the float32 render (hold 2 s, total 4 s, seed 7), recorded from a
-# harness built on the v4.5.2 tree — NOT from the build under test. Unison 1, no
-# octave layer under bloom: nothing Step 2 fixed is reachable. A later step that
-# changes one of these on purpose narrows the config and re-records from the OLD
-# tree; it never re-records from its own build. Same machine / toolchain only.
+# sha256[:16] of the float32 render (hold 2 s, total 4 s, seed 7) and the version whose
+# source tree it was recorded from - NOT the build under test. Unison 1, no octave layer
+# under bloom: nothing Step 2 fixed is reachable. A later step that changes one of these
+# on purpose narrows the config or records again from the version that changed it, once
+# that change has an entry in the CHANGELOG. Same machine / toolchain only.
+#
+# History (4.5.2, 4.6.0, 4.7.0, 4.8.0, 4.9.0, 4.9.1, 4.9.4, 4.9.5, 4.9.7 and 4.10.0 each built
+# from their own source tree and rendered on 2026-12-23; the versions between them changed
+# no processor source):
+#   v4.5.2 .. v4.9.0  b03f120bb0bf07b3 8623ba1720d678bd 20ca3e39fbfa7fa7 2025c4965dbfac2b 47c8d37b466bae43
+#   v4.9.1 .. v4.10.0 the values below. The only cause is Output Gain's new -6 dB default
+#                     (CHANGELOG 4.9.1): with 'outputGain=0' added to each config, v4.9.1
+#                     and v4.10.0 still give the five v4.5.2 values.
 IDENTITY = [
-    ('defaults', ['humanize=0'], 'b03f120bb0bf07b3'),
-    ('bronze, bloom .5', ['humanize=0', 'material=0', 'bloomAmount=0.5', 'unisonCount=1', 'octaveBlendSub=0', 'octaveBlendOct=0'], '8623ba1720d678bd'),
-    ('cast iron', ['humanize=0', 'material=4', 'unisonCount=1', 'octaveBlendSub=0', 'octaveBlendOct=0'], '20ca3e39fbfa7fa7'),
-    ('humanize .7, damping .8', ['humanize=0.7', 'damping=0.8', 'unisonCount=1', 'octaveBlendSub=0', 'octaveBlendOct=0'], '2025c4965dbfac2b'),
-    ('sub .6, bloom 0', ['humanize=0', 'octaveBlendSub=0.6', 'bloomAmount=0', 'unisonCount=1'], '47c8d37b466bae43'),
+    ('defaults', ['humanize=0'], 'a8833feec27e1a9b', 'v4.9.1'),
+    ('bronze, bloom .5', ['humanize=0', 'material=0', 'bloomAmount=0.5', 'unisonCount=1', 'octaveBlendSub=0', 'octaveBlendOct=0'], '9776f43a852724fa', 'v4.9.1'),
+    ('cast iron', ['humanize=0', 'material=4', 'unisonCount=1', 'octaveBlendSub=0', 'octaveBlendOct=0'], 'd0b83858b146fd68', 'v4.9.1'),
+    ('humanize .7, damping .8', ['humanize=0.7', 'damping=0.8', 'unisonCount=1', 'octaveBlendSub=0', 'octaveBlendOct=0'], '609ef422a88296bc', 'v4.9.1'),
+    ('sub .6, bloom 0', ['humanize=0', 'octaveBlendSub=0.6', 'bloomAmount=0', 'unisonCount=1'], '74ed270d91d6a6bf', 'v4.9.1'),
 ]
 MODELS = ['Classic', 'Tubular', 'Plate', 'Bowl', 'Glass']
 MODEL_MIN = 5.0
@@ -81,12 +89,12 @@ def band(x, a, b, lo, hi):
 def main():
     failures = []
     with tempfile.TemporaryDirectory() as out:
-        print('IDENTITY vs v4.5.2 (bit-exact)')
-        for (n, _, ref), x in zip(IDENTITY, render([(n, f) for n, f, _ in IDENTITY], out, 'id', 2, 4, 7)):
+        print('IDENTITY (bit-exact)')
+        for (n, _, ref, version), x in zip(IDENTITY, render([job[:2] for job in IDENTITY], out, 'id', 2, 4, 7)):
             got = hashlib.sha256(x.astype(np.float32).tobytes()).hexdigest()[:16]
-            print(f'  {n:24s} {got}' + ('' if got == ref else f'   <-- FAIL, v4.5.2 {ref}'))
+            print(f'  {n:24s} {got}' + ('' if got == ref else f'   <-- FAIL, {version} {ref}'))
             if got != ref:
-                failures.append(f'identity "{n}": {got}, v4.5.2 {ref}')
+                failures.append(f'identity "{n}": {got}, {version} {ref}')
         print()
 
         # RC-1 — material, as the processor passes it (choice index).
