@@ -387,7 +387,8 @@ private:
     // Decode one embedded BinaryData .wav (by built-in index), resample to the
     // engine rate, cap at kMaxSourceSeconds, and atomic-publish. Returns true on
     // success. OFF the audio thread (prepareToPlay / sourceSample change).
-    bool loadBuiltInSource (int builtInIndex, double engineRate);
+    // `reloadOf`: see decodeAndPublish.
+    bool loadBuiltInSource (int builtInIndex, double engineRate, const juce::String* reloadOf = nullptr);
 
     // Map an "embedded:<name>" identity to its built-in index (0..kNumBuiltIns-1).
     // Falls back to the live sourceSample choice, then 0 (fire), if unknown.
@@ -396,13 +397,22 @@ private:
     // Decode a raw byte block (already in a memory buffer) through the format
     // manager, resample, cap, atomic-publish. Shared by the built-in path, the
     // drag-drop base64 path, and the file-picker path. OFF the audio thread.
+    // `reloadOf` (v2.1.2): this is a re-decode of the source with that identity;
+    // publish it only if that is still the current source.
     bool decodeAndPublish (const void* data, size_t numBytes, double engineRate,
-                           const juce::String& identity);
+                           const juce::String& identity, const juce::String* reloadOf = nullptr);
 
-    // Resample a decoded buffer (at srcRate) to engineRate, capped at the source
-    // length cap, and builds its band-limited mipmap (v1.7.0). Returns a fully-built
-    // source ready to atomic-publish. Sets
-    // `truncated` when the source exceeded the cap.
+    // Resample channel 0 of a decoded buffer (at srcRate) to engineRate, capped at
+    // the source length cap, and builds its band-limited mipmap (v1.7.0). Returns a
+    // fully-built source ready to atomic-publish, or nullptr when currentSampleRate
+    // moved away from engineRate while it ran (v2.1.2: abandoned, convert again).
+    // Sets `truncated` when the source exceeded the cap.
+    //
+    // kSourceLagSamples: the published source starts this many file samples late.
+    // JUCE's Lagrange interpolator, used until 2.1.2, had this lag at every rate,
+    // equal rates included. It is 45 us and inaudible, and it is kept so that every
+    // grain still reads the same audio at the same Position as before.
+    static constexpr int kSourceLagSamples = 2;
     std::shared_ptr<const GrainSource>
         resampleToEngineRate (const juce::AudioBuffer<float>& src, double srcRate,
                               double engineRate, bool& truncated) const;

@@ -6,8 +6,8 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # juce_add_plugin below AND by tests/render-harness/CMakeLists.txt (whose
 # hand-rolled JucePlugin_VersionString/Code previously drifted).
 # VERSION_CODE = 0x00MMmmpp (major/minor/patch bytes) — keep in sync.
-set(OSIMPLEGRAIN_VERSION "2.1.1")
-set(OSIMPLEGRAIN_VERSION_CODE 0x020101)
+set(OSIMPLEGRAIN_VERSION "2.1.2")
+set(OSIMPLEGRAIN_VERSION_CODE 0x020102)
 
 # O-simpleGrain - Pedagogical Granular Synthesizer
 # Stage 1 (Foundation): silent 8-voice synth shell with the full 18-param APVTS
@@ -46,6 +46,7 @@ target_sources(O-simpleGrain
         Source/dsp/WindowLuts.h
         Source/dsp/LagrangeInterpolation.h
         Source/dsp/GrainSource.h            # v1.7.0 — buffer + band-limited mipmap
+        Source/dsp/KaiserResampler.h        # v2.1.2 — load-time rate conversion
         # Stage 2.3 — viz taps (lock-free SPSC + ring/FFT + cloud frame POD)
         Source/dsp/TripleBuffer.h
         Source/dsp/GrainCloudFrame.h
@@ -168,5 +169,6 @@ if(OUARICON_BUILD_TESTS)
     # macOS only: malloc_logger hook.
     if(APPLE)
         add_subdirectory(tests/rt-gate)
+        add_subdirectory(tests/steal-resample-gate)   # v2.1.2 — steal fade + source conversion
     endif()
 endif()

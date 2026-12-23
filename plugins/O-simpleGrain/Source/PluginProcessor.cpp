@@ -34,7 +34,10 @@
 #include "GrainVoice.h"
 #include "GrainSound.h"
 #include "BinaryData.h"      // embedded fire/voice/water/piano .wav (Stage 2.3)
+#include "dsp/KaiserResampler.h"   // v2.1.2 — source rate conversion (off the audio thread)
 #include <algorithm>         // std::remove_if (retired-source reap)
+#include <cmath>
+#include <optional>
 
 namespace
 {
@@ -423,7 +426,7 @@ void OSimpleGrainAudioProcessor::prepareToPlay (double sampleRate, int samplesPe
         // Built-in: pick the index matching the identity (falls back to the
         // sourceSample choice, then fire, if the name is unknown).
         if (! alreadyCurrent)
-            loadBuiltInSource (builtInIndexForIdentity (identity), sampleRate);
+            loadBuiltInSource (builtInIndexForIdentity (identity), sampleRate, &identity);
     }
     else
     {
@@ -568,14 +571,28 @@ int OSimpleGrainAudioProcessor::builtInIndexForIdentity (const juce::String& ide
 // runs on the decoding thread, never the audio thread). Returns a fully-built
 // source ready to publish. `truncated` is set when the source exceeded the cap
 // (the UI surfaces a notice in Stage 3).
+//
+// v2.1.2: a band-limited Kaiser sinc (dsp/KaiserResampler.h) replaces JUCE's
+// 5-point Lagrange interpolator, which had no filter: a 44.1 kHz source in a
+// 48 kHz session carried image tones (-28 dB for a 12 kHz partial) and lost
+// treble, and a 96 kHz file folded everything above 24 kHz back at full level.
+// The result is baked into the source, so the band-limited grain reader could
+// not remove it. The source keeps its length and its 2-sample lag
+// (kSourceLagSamples), and one already at the engine rate is not filtered: it is
+// bit-identical to 2.1.1.
+//
+// Only channel 0 is converted: it is the only one the engine and the thumbnail
+// read, and the sinc costs up to ~0.3 s of CPU for 10 s at 192 kHz.
+//
+// Returns nullptr if the engine rate changed meanwhile (see decodeAndPublish).
 std::shared_ptr<const GrainSource>
 OSimpleGrainAudioProcessor::resampleToEngineRate (const juce::AudioBuffer<float>& src,
                                                   double srcRate, double engineRate,
                                                   bool& truncated) const
 {
-    const int    nCh   = juce::jmax (1, src.getNumChannels());
     const int    nSmp  = src.getNumSamples();
-    const double ratio = (srcRate > 0.0 ? srcRate : engineRate) / engineRate; // speedRatio
+    const double inRate = srcRate > 0.0 ? srcRate : engineRate;
+    const double ratio  = inRate / engineRate;   // input samples per output sample
     const int    maxOut = (int) (kMaxSourceSeconds * engineRate);
 
     int numOut = (int) std::floor ((double) nSmp / ratio);
@@ -583,13 +600,29 @@ OSimpleGrainAudioProcessor::resampleToEngineRate (const juce::AudioBuffer<float>
     numOut     = juce::jlimit (1, maxOut, numOut);
 
     auto out = std::make_shared<GrainSource>();
-    out->buffer.setSize (nCh, numOut);
-    out->buffer.clear();
-    for (int ch = 0; ch < nCh; ++ch)
+    out->buffer.setSize (1, numOut);
+
+    if (osimplegrain::kaiser::ratesEqual (inRate, engineRate))
     {
-        juce::LagrangeInterpolator interp;       // streaming one-shot — correct for a whole-buffer resample
-        interp.reset();
-        interp.process (ratio, src.getReadPointer (ch), out->buffer.getWritePointer (ch), numOut);
+        out->buffer.clear();
+        if (numOut > kSourceLagSamples)
+            out->buffer.copyFrom (0, kSourceLagSamples, src, 0, 0, numOut - kSourceLagSamples);
+    }
+    else
+    {
+        // A NaN / Inf in a float file would spread over the whole kernel.
+        std::vector<float> in (src.getReadPointer (0), src.getReadPointer (0) + nSmp);
+        for (auto& s : in)
+            if (! std::isfinite (s)) s = 0.0f;
+
+        const auto rateChanged = [this, engineRate]
+        {
+            return ! osimplegrain::kaiser::ratesEqual (currentSampleRate.load (std::memory_order_relaxed), engineRate);
+        };
+        if (! osimplegrain::kaiser::resample (in.data(), nSmp, inRate, engineRate,
+                                              out->buffer.getWritePointer (0), numOut,
+                                              (double) kSourceLagSamples, rateChanged))
+            return nullptr;
     }
     out->build();
     return out;
@@ -704,7 +737,8 @@ void OSimpleGrainAudioProcessor::fallBackToDefaultSource (const juce::String& lo
 // the format manager, resample to the engine rate, cap, and atomic-publish.
 // Shared by the built-in path, the drag-drop base64 path, and the picker path.
 bool OSimpleGrainAudioProcessor::decodeAndPublish (const void* data, size_t numBytes,
-                                                   double engineRate, const juce::String& identity)
+                                                   double engineRate, const juce::String& identity,
+                                                   const juce::String* reloadOf)
 {
     if (data == nullptr || numBytes == 0)
         return false;
@@ -721,8 +755,10 @@ bool OSimpleGrainAudioProcessor::decodeAndPublish (const void* data, size_t numB
     // Previously the whole file was decoded (a 45-min WAV = a multi-hundred-MB
     // allocation and stall, 99% then thrown away by the resampler's cap), and
     // lengthInSamples (int64) was truncated straight to int — a hostile header
-    // near INT32_MAX drove a multi-GB allocation. +4 keeps the interpolator's
-    // guard taps past the cap boundary.
+    // near INT32_MAX drove a multi-GB allocation. +4 was the Lagrange
+    // interpolator's guard; it stays (v2.1.2) because the session and library
+    // copies are encoded from this buffer and de-duplicated by content. The
+    // resampler holds the last sample past the end.
     const juce::int64 len64   = reader->lengthInSamples;
     const double      srcRate = reader->sampleRate > 0.0 ? reader->sampleRate : engineRate;
     if (len64 <= 0)
@@ -776,7 +812,28 @@ bool OSimpleGrainAudioProcessor::decodeAndPublish (const void* data, size_t numB
                                                : juce::String();
 
     {
-        const juce::ScopedLock sl (sourceStateLock);
+        // v2.1.2: the conversion now takes up to a few hundred ms, so the host may
+        // re-prepare at another rate while it runs. It is then abandoned and done
+        // again at the new rate, rather than published transposed. The last look is
+        // under the lock: prepareToPlay stores the new rate before it reads the
+        // source state, so one of the two always sees the other.
+        std::optional<juce::ScopedLock> sl;
+        for (;;)
+        {
+            sl.emplace (sourceStateLock);
+            const double now = currentSampleRate.load (std::memory_order_relaxed);
+            if (resampled != nullptr && osimplegrain::kaiser::ratesEqual (now, engineRate))
+                break;
+            sl.reset();
+            engineRate = now;
+            resampled  = resampleToEngineRate (tmp, srcRate, engineRate, truncated);
+        }
+
+        // A reload of the current source (prepareToPlay) must not replace a sound
+        // the user loaded while it was converting.
+        if (reloadOf != nullptr && currentSourceIdentity != *reloadOf)
+            return true;
+
         publishSource (std::move (resampled));
         currentSourceIdentity = identity;
         publishedSourceRate   = engineRate;
@@ -825,12 +882,13 @@ bool OSimpleGrainAudioProcessor::decodeAndPublish (const void* data, size_t numB
 }
 
 // Decode one embedded built-in by index and publish. OFF the audio thread.
-bool OSimpleGrainAudioProcessor::loadBuiltInSource (int builtInIndex, double engineRate)
+bool OSimpleGrainAudioProcessor::loadBuiltInSource (int builtInIndex, double engineRate,
+                                                    const juce::String* reloadOf)
 {
     builtInIndex = juce::jlimit (0, kNumBuiltIns - 1, builtInIndex);
     const auto blob = builtInBlob (builtInIndex);
     const juce::String identity = juce::String ("embedded:") + kBuiltInNames[builtInIndex];
-    return decodeAndPublish (blob.data, (size_t) blob.size, engineRate, identity);
+    return decodeAndPublish (blob.data, (size_t) blob.size, engineRate, identity, reloadOf);
 }
 
 // Min/max envelope of the currently-published source (UI-02 waveform background).
@@ -1029,6 +1087,8 @@ void OSimpleGrainAudioProcessor::loadSourceFromFileChooser()
 void OSimpleGrainAudioProcessor::releaseResources()
 {
     synth.allNotesOff (0, false);
+    for (auto* gv : grainVoices)
+        gv->dropStolenClouds();                  // v2.1.2 — a hard stop, not a steal: nothing fades on
 }
 
 bool OSimpleGrainAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const

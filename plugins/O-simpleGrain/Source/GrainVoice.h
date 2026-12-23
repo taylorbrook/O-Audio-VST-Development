@@ -128,6 +128,8 @@ public:
         for (auto& g : grains) g.active = false;
         nextGrain = 0;
         samplesUntilNextGrain = 0;
+        dropStolenClouds();
+        stolenFadeSamples = juce::jmax (1, (int) std::lround (sr * kStealFadeMs / 1000.0));
 
         // v2.0.0 Pulsar: smoothers + clock restart on the next Pulsar block.
         formantSmoothed.reset (sr, kPulsarSmoothSeconds);
@@ -273,6 +275,7 @@ public:
         }
         else
         {
+            keepStolenCloud();              // v2.1.2 — a steal: the old cloud fades out under the new note
             clearCurrentNote();
             releasing = false;
             ampEnv.reset();
@@ -281,12 +284,25 @@ public:
         }
     }
 
+    // v2.1.2 — forget any cloud still fading from a steal (the processor calls
+    // this after the hard allNotesOff in releaseResources).
+    void dropStolenClouds() noexcept
+    {
+        for (auto& c : stolenClouds) c.samplesLeft = 0;
+    }
+
     void pitchWheelMoved (int) override {}
     void controllerMoved (int, int) override {}
 
     //==========================================================================
     void renderNextBlock (juce::AudioBuffer<float>& out, int startSample, int numSamples) override
     {
+        // v2.1.2: clouds of stolen notes sound whatever this voice does now (the
+        // new note may already have ended). Nothing runs when there are none.
+        for (auto& c : stolenClouds)
+            if (c.samplesLeft > 0)
+                renderStolenCloud (c, out, startSample, numSamples);
+
         // Voice liveness (v1.1.0): with the ADSR enabled the envelope is the
         // lifetime key (unchanged from 2.1). Bypassed, the voice lives while the
         // note is held OR grains are still draining after release (each finishes
@@ -379,30 +395,7 @@ public:
                     continue;
                 }
 
-                const float env = (windowLuts == nullptr) ? 0.0f
-                                : g.tilted ? windowLuts->readTilted (g.shape, g.phase, g.tiltPeak, g.tiltTeA, g.tiltTeR)
-                                           : windowLuts->read (g.shape, g.phase, g.taperEnd);
-                // rate > 1: band-limited mipmap read (v1.7.0, DSP-08); else Lagrange.
-                const float src = g.bandlimited ? readSourceBandlimited (g)
-                                                : readSourceLagrange (sourcePtr, sourceLen, g.readPos);
-
-                const float s = src * env * g.fadeGain;
-                // Equal-power pan gains were precomputed on spawn (constant per grain).
-                outL += s * g.panL;
-                outR += s * g.panR;
-
-                g.readPos += g.rate;
-                g.phase   += g.phaseInc;
-                ++g.age;
-                if (g.phase >= 1.0f)
-                    g.active = false;             // grain done
-
-                if (g.fadeStep > 0.0f)            // v1.5.4: stolen grain fading out
-                {
-                    g.fadeGain -= g.fadeStep;
-                    if (g.fadeGain <= 0.0f)
-                        g.active = false;
-                }
+                renderCloudGrain (g, outL, outR);
             }
 
             // --- Voice amplitude (amp ADSR * velocity) -----------------------
@@ -411,35 +404,7 @@ public:
             // enabled; bypassed, the note plays at its flat velocity level.
             const float envVal = ampEnv.getNextSample();
             const float ampVal = (adsrOn ? envVal : 1.0f) * velLevel;
-            outL *= ampVal;
-            outR *= ampVal;
-
-            if (anyPulsaret)
-            {
-                const int idx = startSample + i;
-                if (pulsarBusL != nullptr && idx < pulsarBusLen)
-                {
-                    pulsarBusL[idx] += pulL * ampVal;
-                    pulsarBusR[idx] += pulR * ampVal;
-                    *pulsarBusUsed = true;
-                }
-                else                              // oversized host block: main bus
-                {
-                    outL += pulL * ampVal;
-                    outR += pulR * ampVal;
-                }
-            }
-
-            // Add into the output buffer (mono: sum L+R for a centred image).
-            if (numCh >= 2)
-            {
-                out.addSample (0, startSample + i, outL);
-                out.addSample (1, startSample + i, outR);
-            }
-            else if (numCh == 1)
-            {
-                out.addSample (0, startSample + i, 0.5f * (outL + outR));
-            }
+            addToBuses (out, numCh, startSample + i, outL, outR, pulL, pulR, anyPulsaret, ampVal);
         }
 
         // Publish this voice's live grain count to the shared atomic (UI-05).
@@ -467,6 +432,154 @@ private:
     {
         return a.attack  == b.attack  && a.decay   == b.decay
             && a.sustain == b.sustain && a.release == b.release;
+    }
+
+    // One sample of one Cloud grain: window x source read x steal fade, equal-power
+    // pan, advance, done / fade checks.
+    void renderCloudGrain (Grain& g, float& outL, float& outR) noexcept
+    {
+        const float env = (windowLuts == nullptr) ? 0.0f
+                        : g.tilted ? windowLuts->readTilted (g.shape, g.phase, g.tiltPeak, g.tiltTeA, g.tiltTeR)
+                                   : windowLuts->read (g.shape, g.phase, g.taperEnd);
+        // rate > 1: band-limited mipmap read (v1.7.0, DSP-08); else Lagrange.
+        const float src = g.bandlimited ? readSourceBandlimited (g)
+                                        : readSourceLagrange (sourcePtr, sourceLen, g.readPos);
+
+        const float s = src * env * g.fadeGain;
+        // Equal-power pan gains were precomputed on spawn (constant per grain).
+        outL += s * g.panL;
+        outR += s * g.panR;
+
+        g.readPos += g.rate;
+        g.phase   += g.phaseInc;
+        ++g.age;
+        if (g.phase >= 1.0f)
+            g.active = false;             // grain done
+
+        if (g.fadeStep > 0.0f)            // v1.5.4: stolen grain fading out
+        {
+            g.fadeGain -= g.fadeStep;
+            if (g.fadeGain <= 0.0f)
+                g.active = false;
+        }
+    }
+
+    // One sample of a cloud, scaled by its amplitude: Cloud grains into the main
+    // buffer, pulsarets into the pulsaret bus.
+    void addToBuses (juce::AudioBuffer<float>& out, int numCh, int idx,
+                     float outL, float outR, float pulL, float pulR, bool anyPulsaret, float ampVal) noexcept
+    {
+        outL *= ampVal;
+        outR *= ampVal;
+
+        if (anyPulsaret)
+        {
+            if (pulsarBusL != nullptr && idx < pulsarBusLen)
+            {
+                pulsarBusL[idx] += pulL * ampVal;
+                pulsarBusR[idx] += pulR * ampVal;
+                *pulsarBusUsed = true;
+            }
+            else                              // oversized host block: main bus
+            {
+                outL += pulL * ampVal;
+                outR += pulR * ampVal;
+            }
+        }
+
+        // Add into the output buffer (mono: sum L+R for a centred image).
+        if (numCh >= 2)
+        {
+            out.addSample (0, idx, outL);
+            out.addSample (1, idx, outR);
+        }
+        else if (numCh == 1)
+        {
+            out.addSample (0, idx, 0.5f * (outL + outR));
+        }
+    }
+
+    //==========================================================================
+    // v2.1.2 — VOICE STEAL. The synth hard-stops a stolen voice and starts the new
+    // note on the same sample, which used to cut the old cloud mid-air. The cloud
+    // now moves out of the voice whole: its grains, its envelope (a copy, so it
+    // carries on exactly where it was) and its velocity, and fades out over
+    // kStealFadeMs under the new note. The new note still starts with an empty
+    // pool, so its own grains, count and level are what they always were, and the
+    // fading grains are not in the count the UI and the ADSR-bypass lifetime read.
+    // A voice stolen again during a fade parks a second cloud next to the first.
+
+    // The last kFadeSlots entries of a voice's pool only ever hold stolen grains
+    // fading out (v1.5.4).
+    static constexpr int    kFadeSlots   = 4;
+    static constexpr int    kPoolSize    = OSimpleGrainAudioProcessor::kMaxGrainsPerVoice + kFadeSlots;
+    static constexpr double kStealFadeMs = 5.0;    // grain steals and voice steals
+
+    struct StolenCloud
+    {
+        std::array<Grain, kPoolSize> grains {};
+        int        numGrains   = 0;
+        int        samplesLeft = 0;        // > 0 while fading
+        juce::ADSR env;
+        bool       adsrOn      = true;
+        float      velLevel    = 1.0f;
+    };
+
+    // Audio thread: copies into preallocated storage, never allocates.
+    void keepStolenCloud() noexcept
+    {
+        // A free slot, else the one nearest silence (needs kStolenClouds steals of
+        // this one voice inside kStealFadeMs).
+        auto* c = &stolenClouds[0];
+        for (auto& s : stolenClouds)
+            if (s.samplesLeft < c->samplesLeft)
+                c = &s;
+
+        int n = 0;
+        for (const auto& g : grains)
+            if (g.active)
+                c->grains[(size_t) n++] = g;
+        if (n == 0)
+            return;                         // stolen before it made a sound
+
+        c->numGrains   = n;
+        c->samplesLeft = stolenFadeSamples;
+        c->env         = ampEnv;
+        c->adsrOn      = params.adsrEnabled;
+        c->velLevel    = velLevel;
+    }
+
+    void renderStolenCloud (StolenCloud& c, juce::AudioBuffer<float>& out, int startSample, int numSamples) noexcept
+    {
+        const int numCh = out.getNumChannels();
+        for (int i = 0; i < numSamples && c.samplesLeft > 0; ++i, --c.samplesLeft)
+        {
+            float outL = 0.0f, outR = 0.0f, pulL = 0.0f, pulR = 0.0f;
+            bool  anyPulsaret = false;
+            for (int k = 0; k < c.numGrains; ++k)
+            {
+                auto& g = c.grains[(size_t) k];
+                if (! g.active)
+                    continue;
+                if (g.pulsaret)
+                {
+                    renderPulsaret (g, pulL, pulR);
+                    anyPulsaret = true;
+                }
+                else
+                {
+                    renderCloudGrain (g, outL, outR);
+                }
+            }
+
+            // Smoothstep from 1 (the sample after the last full one) to 0: no
+            // corner at either end.
+            const float x      = (float) c.samplesLeft / (float) stolenFadeSamples;
+            const float fade   = x * x * (3.0f - 2.0f * x);
+            const float envVal = c.env.getNextSample();
+            const float ampVal = (c.adsrOn ? envVal : 1.0f) * c.velLevel * fade;
+            addToBuses (out, numCh, startSample + i, outL, outR, pulL, pulR, anyPulsaret, ampVal);
+        }
     }
 
     //==========================================================================
@@ -1045,13 +1158,15 @@ private:
     int               pulsarBusLen     = 0;
     bool*             pulsarBusUsed    = nullptr;
 
-    // Preallocated bounded grain pool + scheduler state. The last kFadeSlots entries
-    // only ever hold stolen grains fading out (v1.5.4).
-    static constexpr int    kFadeSlots     = 4;
-    static constexpr double kStealFadeMs   = 5.0;
-    std::array<Grain, OSimpleGrainAudioProcessor::kMaxGrainsPerVoice + kFadeSlots> grains {};
+    // Preallocated bounded grain pool + scheduler state (see kPoolSize).
+    std::array<Grain, kPoolSize> grains {};
     int nextGrain = 0;
     int samplesUntilNextGrain = 0;
+
+    // v2.1.2 — clouds of notes this voice was stolen from, fading out (see StolenCloud).
+    static constexpr int kStolenClouds = 4;
+    std::array<StolenCloud, kStolenClouds> stolenClouds {};
+    int stolenFadeSamples = 1;                 // kStealFadeMs at the prepared rate
 
     // Counter-based RNG (v1.6.0; was a clock-seeded juce::Random per voice, so no
     // two renders matched). noteSeed is drawn at note-on, spawnTick counts the

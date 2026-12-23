@@ -3,6 +3,32 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.1.2] - 2026-12-22
+
+### Fixed
+
+- **Stealing a voice no longer clicks.** With all eight notes sounding or releasing, the next note cut the stolen note's whole cloud in one sample. The old cloud now fades out over 5 ms under the new note, with its own envelope and velocity. This covers Cloud and Pulsar mode, the envelope switched off, and a voice stolen again while the last cloud is still fading. The new note itself, its level and the grain count are the same as in 2.1.1. Nothing is allocated on the audio thread.
+- **Sounds keep their quality when the session rate differs from the file's.** A file was converted to the session rate without a filter. A 44.1 kHz sound in a 48 kHz session gained false tones (a 15 kHz partial came with one at 18.9 kHz, 19 dB down) and lost treble (−2.8 dB at 18 kHz), and a 96 kHz file in a 48 kHz session folded everything above 24 kHz back at full level. Files now go through the band-limited converter from O-GranulatorInstrument (own copy, `Source/dsp/KaiserResampler.h`): false tones and folded content are below −97 dB, and the treble is flat to 0.9 of the lower Nyquist.
+- A file that is still converting when the host changes the sample rate is converted again at the new rate, and the host's reload can no longer put the previous built-in back over it.
+- One invalid (NaN) sample in a float file no longer reaches the converted source.
+
+### What you may hear
+
+- In sessions at 44.1 kHz, nothing changes in the built-in sounds and factory lessons: they are bit-identical to 2.1.1 as long as no voice is stolen.
+- At 48 and 96 kHz the lessons keep their level (within 0.01 dB) and everything below 8 kHz (within 0.1 dB). The only differences are more treble in the source (+0.1 dB at 8–12 kHz, +0.7 dB at 12–16 kHz, +1.5 to +2.1 dB at 16–20 kHz) and the missing false tones.
+- Loading takes a little longer: about 25–40 ms for a built-in at 48 or 96 kHz (was 3–5 ms), about 0.07 s for 10 s at 44.1 kHz and 0.3 s for 10 s at 192 kHz (CPU time, Apple silicon). A sound already at the session rate is not converted and loads as fast as before.
+
+### Unchanged
+
+- Parameters, presets, saved sessions, source length, and the position each grain reads from (including the 2-sample lag the old converter had).
+
+### Testing
+
+- New `tests/steal-resample-gate`: 82 checks, 0 failures; the same gate against 2.1.1 fails 41. Its render dump and `compare.py` compare every lesson with every built-in sound at 44.1, 48 and 96 kHz, and eight steal cases, between two versions.
+- Clicks at a steal, measured above 4 kHz against the level before it: −18.4 dB before, −97.1 dB now (held notes); −25.6 before, −86.8 now (releasing notes); −59.6 before, −74.0 now (Pulsar).
+- rt-gate: 0 allocations in processBlock over all steal runs. preset-library-gate: 0 FAIL. render-harness: the same 2 failures as 2.1.1 (`window-rect-clicks`, `tukey-between-rect-hann`); `noteoff-click` depends on that harness's random seed (5 of 25 runs fail on 2.1.1, 2 of 25 on 2.1.2).
+- Not yet listened to.
+
 ## [2.1.1] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**
