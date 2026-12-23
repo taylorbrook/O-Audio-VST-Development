@@ -20,15 +20,28 @@
 /*
   ==============================================================================
 
-    O-simpleGrain render-harness — window and note-off checks (2026-12-23).
+    O-simpleGrain render-harness — window, note-off and density checks (2026-12-23).
 
-    These replace three checks in main.cpp that did not measure what they claimed
+    These replace four checks in main.cpp that did not measure what they claimed
     (they compared band energy without matching level, or judged a random cloud
     against fixed RMS limits). Every render here runs on its own processor, on a
     fresh prepareToPlay, so no note or playhead position leaks in from another
     check. The source and the RNG seed go in through setStateInformation, the
     route a host uses; nothing is written to the sample library.
 
+      D1 density->continuity
+          Whether the grains overlap into a continuous cloud. The source is a
+          CONSTANT, so a grain sounds the same wherever Position Spray makes it
+          read and the output IS the sum of the grain windows, for any seed. (On
+          the piano sample, used before, grains cancel by phase and land on quiet
+          stretches, so a cloud with no gap in it could still look full of holes.)
+          Three densities at 30 ms: 6.1 / 40 / 160 grains/s, overlap 0.18 / 1.2 /
+          4.8. Expected: a Hann window every (int) (fs / density) samples from the
+          note-on, summed in closed form; one gain is fitted per render, so the
+          level law is not judged here.
+          PASS: largest error <= -60 dB re peak in every render, and in the
+          rendered sum itself 6.1/s is silent for >= 75 % of the time, 160/s never
+          drops under 90 % of its mean.
       W1 window-rect-clicks
           What a window's EDGES add: a cloud of separate 18 ms grains reads a pure
           997 Hz sine, so nothing above 3 kHz comes from the source. The measure is
@@ -63,7 +76,7 @@
           rate taken from the sustain level instead of the current one.
 
     Wired from main.cpp. --windows [first seed] runs only these; the first seed
-    (default 1) is there to sweep N1 over other clouds.
+    (default 1) is there to sweep D1 and N1 over other clouds.
 
   ==============================================================================
 */
@@ -148,11 +161,12 @@ constexpr double kSineHz  = 997.0;
 constexpr double kGrainMs = 18.0;
 constexpr int    kPeriod  = 882;          // 50 grains/s: grains never overlap
 
-juce::MemoryBlock sineWav()
+// 10 s of a sine at `hz`, or of the constant 0.5 (hz = 0).
+juce::MemoryBlock toneWav (double hz)
 {
     juce::AudioBuffer<float> b (1, (int) (10.0 * kFs));
     for (int i = 0; i < b.getNumSamples(); ++i)
-        b.setSample (0, i, (float) (0.5 * std::sin (2.0 * kPi * kSineHz * i / kFs)));
+        b.setSample (0, i, (float) (0.5 * (hz > 0.0 ? std::sin (2.0 * kPi * hz * i / kFs) : 1.0)));
     juce::MemoryBlock mb;
     std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::MemoryOutputStream> (mb, false);
     juce::WavAudioFormat fmt;
@@ -224,12 +238,76 @@ int runWindowNoteoffChecks (juce::int64 firstSeed)
     };
     auto f1 = [] (double v) { return juce::String (v, 1); };
 
+    // --- D1 -------------------------------------------------------------------
+    {
+        Proc p;
+        p.setPlayConfigDetails (0, 2, kFs, kBlock);
+        p.prepareToPlay (kFs, kBlock);
+        const auto wav = toneWav (0.0);
+
+        constexpr double sizeMs = 30.0;
+        const int a = (int) (0.4 * kFs), total = (int) (1.0 * kFs);
+        double worst = -300.0, silentLo = 1.0, floorMid = 1.0, floorHi = 1.0;
+        int runs = 0;
+        for (juce::int64 seed = firstSeed; seed < firstSeed + 8; ++seed)
+        {
+            harnessRestore (p, seed, runs == 0 ? &wav : nullptr);
+            setP (p, PID::grainSize,     (float) sizeMs);
+            setP (p, PID::positionSpray, 20.0f);
+            setP (p, PID::ampAttack,     0.01f);
+            setP (p, PID::ampSustain,    1.0f);
+            setP (p, PID::outputLevel,   0.0f);
+
+            for (float density : { 6.1f, 40.0f, 160.0f })
+            {
+                setP (p, PID::density, density);
+                const auto y = renderNote (p, total, -1);
+                ++runs;
+
+                const double len = sizeMs * 0.001 * kFs;
+                const int period = (int) (kFs / (double) density);
+                std::vector<double> x ((size_t) total, 0.0);
+                for (int on = 0; on < total; on += period)
+                    for (int i = on; i < total && i - on < len; ++i)
+                        x[(size_t) i] += 0.5 * (1.0 - std::cos (2.0 * kPi * (i - on) / len));
+
+                double xy = 0.0, xx = 0.0, peak = 0.0, mean = 0.0, low = 1.0e9;
+                for (int i = a; i < total; ++i)
+                {
+                    const double v = y[(size_t) i];
+                    xy += x[(size_t) i] * v;
+                    xx += x[(size_t) i] * x[(size_t) i];
+                    peak = juce::jmax (peak, std::abs (v));
+                    low  = juce::jmin (low, v);
+                    mean += v / (total - a);
+                }
+                const double g = xy / xx;
+                double err = 0.0;
+                int silent = 0;
+                for (int i = a; i < total; ++i)
+                {
+                    err = juce::jmax (err, std::abs (y[(size_t) i] - g * x[(size_t) i]));
+                    silent += std::abs (y[(size_t) i]) < 1.0e-3 * peak ? 1 : 0;
+                }
+                worst = juce::jmax (worst, peak > 0.01 ? dB (err / peak) : 0.0);
+                if      (density < 10.0f)  silentLo = juce::jmin (silentLo, (double) silent / (total - a));
+                else if (density < 100.0f) floorMid = juce::jmin (floorMid, low / mean);
+                else                       floorHi  = juce::jmin (floorHi, low / mean);
+            }
+        }
+        check ("density->continuity",
+               worst <= -60.0 && silentLo >= 0.75 && floorHi >= 0.9,
+               "sum of the grain windows vs closed form, worst of " + juce::String (runs) + " runs: " + f1 (worst)
+                 + " dB re peak; 6.1/s silent " + f1 (100.0 * silentLo) + " % of the time; lowest point / mean at 40/s "
+                 + juce::String (floorMid, 3) + ", at 160/s " + juce::String (floorHi, 3));
+    }
+
     // --- W1, W2 ---------------------------------------------------------------
     {
         Proc p;
         p.setPlayConfigDetails (0, 2, kFs, kBlock);
         p.prepareToPlay (kFs, kBlock);
-        const auto wav = sineWav();
+        const auto wav = toneWav (kSineHz);
         harnessRestore (p, 1, &wav);
 
         setP (p, PID::grainSize,   (float) kGrainMs);

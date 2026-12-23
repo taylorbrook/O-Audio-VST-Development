@@ -31,6 +31,7 @@
       2. density->continuity— low density (overlap<1) leaves audible gaps; high
                               density (overlap>1) fuses into a continuous cloud
                               (gap fraction collapses). (FUNC-01 / DSP-02)
+                              (window_noteoff_checks.cpp)
       3. pitch-tracks-MIDI  — an octave up (note 60 -> 72) scales the spectral
                               centroid ~2x (key-tracked resample). (FUNC-02)
       4. window-rect-clicks, tukey-between-rect-hann — how much a window's edges
@@ -120,35 +121,6 @@ static bool allFinite (const std::vector<float>& x)
 {
     for (float s : x) if (! std::isfinite (s)) return false;
     return true;
-}
-
-// Short-window RMS-envelope continuity: fraction of `frameMs` frames whose RMS
-// exceeds `ratio` x the mean frame RMS. A continuous overlap-add cloud -> most
-// frames near the mean (-> ~1.0); sparse separated grains -> many near-silent
-// frames between bursts (-> low). Amplitude-independent (normalized to the
-// signal's own mean), unlike an absolute-threshold gap count.
-static double continuityFraction (const std::vector<float>& x, int off, int len,
-                                  double fs, double frameMs, double ratio)
-{
-    const int fn = juce::jmax (1, (int) (frameMs * 0.001 * fs));
-    const int nFrames = len / fn;
-    if (nFrames <= 0) return 0.0;
-
-    std::vector<double> env ((size_t) nFrames, 0.0);
-    double mean = 0.0;
-    for (int f = 0; f < nFrames; ++f)
-    {
-        double acc = 0.0;
-        for (int n = 0; n < fn; ++n) { const double s = x[(size_t) (off + f * fn + n)]; acc += s * s; }
-        env[(size_t) f] = std::sqrt (acc / (double) fn);
-        mean += env[(size_t) f];
-    }
-    mean /= (double) nFrames;
-    if (mean <= 0.0) return 0.0;
-
-    int above = 0;
-    for (double e : env) if (e > ratio * mean) ++above;
-    return (double) above / (double) nFrames;
 }
 
 // Fundamental frequency via normalized autocorrelation over [off,off+len),
@@ -420,7 +392,7 @@ static void resetDefaults (juce::AudioProcessorValueTreeState& a)
 }
 
 int runPulsarChecks (const juce::String& only);   // v2.0.0 — pulsar_checks.cpp (P1..P6)
-int runWindowNoteoffChecks (juce::int64 firstSeed);   // window_noteoff_checks.cpp (W1, W2, N1)
+int runWindowNoteoffChecks (juce::int64 firstSeed);   // window_noteoff_checks.cpp (D1, W1, W2, N1)
 
 //==============================================================================
 int main (int argc, char** argv)
@@ -491,37 +463,6 @@ int main (int argc, char** argv)
                  + " peakGrains=" + juce::String (peakGrains));
     }
 
-    // --- 2: density -> overlap continuity (envelope continuity rises) --------
-    // Tonal "piano" source has a smooth sustain, so envelope continuity is not
-    // confounded by source-amplitude bursts: a continuous cloud -> smooth high
-    // envelope (~1.0); sparse separated grains -> bursty (low). Only density
-    // differs between the two renders.
-    {
-        resetDefaults (apvts);
-        setParam (apvts, PID::sourceSample,  3.0f);    // piano (tonal, smooth sustain)
-        pumpMessages();
-        setParam (apvts, PID::grainSize,     30.0f);
-        setParam (apvts, PID::positionSpray, 20.0f);
-        setParam (apvts, PID::density,        6.0f);   // overlap 0.18 -> gaps
-        auto yLow = render (proc, { root }, 1.0, fs);
-
-        setParam (apvts, PID::density,      160.0f);   // overlap 4.8 -> continuous
-        auto yHigh = render (proc, { root }, 1.0, fs);
-
-        // ratio 0.25 -> detect near-silent gaps (not half-mean dips): a
-        // continuous cloud rarely drops near silence (-> high), sparse grains
-        // leave many near-silent inter-grain frames (-> low).
-        const double contLo = continuityFraction (yLow,  aOff, aLen, fs, 5.0, 0.25);
-        const double contHi = continuityFraction (yHigh, aOff, aLen, fs, 5.0, 0.25);
-        check ("density->continuity",
-               contHi > 0.85 && contHi > contLo + 0.30 && allFinite (yHigh),
-               juce::String ("contLowDensity=") + juce::String (contLo, 3)
-                 + " contHighDensity=" + juce::String (contHi, 3));
-
-        setParam (apvts, PID::sourceSample, 0.0f);     // restore fire
-        pumpMessages();
-    }
-
     // --- 3: pitch tracks MIDI (key-tracked resample doubles per octave) ------
     // SINGLE-GRAIN probe — the only fully comb-free measurement: at density 2 a
     // single 150 ms grain plays alone (next grain is 500 ms away), so there is
@@ -551,6 +492,10 @@ int main (int argc, char** argv)
         auto noteF0 = [&] (int note)
         {
             const double exp = srcF0 * std::pow (2.0, (note - root) / 12.0);
+            // Drop the note the previous check left held: its grains sound under
+            // this one's and pull the pitch reading (C2 most).
+            proc.releaseResources();
+            proc.prepareToPlay (fs, 512);
             auto y = render (proc, { note }, 0.40, fs);
             const double meas = autocorrPitchHz (y, gOff, gLen, fs, exp * 0.8, exp * 1.25);
             return std::pair<double,double> { meas, exp };
@@ -570,7 +515,7 @@ int main (int argc, char** argv)
         pumpMessages();
     }
 
-    // --- 4: window splatter (W1, W2) and note-off (N1) -> window_noteoff_checks.cpp
+    // --- 2, 4, 12: density (D1), window splatter (W1, W2), note-off (N1) -> window_noteoff_checks.cpp
     failures += runWindowNoteoffChecks (1);
 
     {
