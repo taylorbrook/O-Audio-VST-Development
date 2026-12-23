@@ -365,7 +365,9 @@ void OCompAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
 
-    // Initialize envelope state
+    // Initialize detector state
+    peakHold.prepare(sampleRate);
+    gainReductionState = 0.0f;
     envelopeDB = -60.0f;
 
     // Sidechain detector filters. Coefficients are computed per block in
@@ -418,15 +420,26 @@ void OCompAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     // Calculate initial coefficients
     updateCoefficients(attackParam->load(), releaseParam->load(), sampleRate);
 
-    // Smooth makeup/output gain over 20 ms; snap to the initial value so the first
-    // block doesn't ramp up from silence.
-    smoothedMakeup.reset(sampleRate, 0.02);
-    smoothedMakeup.setCurrentAndTargetValue(computeMakeupGainLinear());
+    // Ramp the gain computer's parameters and the output gain over 20 ms; snap to
+    // the initial values so the first block doesn't ramp from stale ones.
+    for (auto* ramp : { &thresholdRamp, &slopeRamp, &kneeRamp, &autoGainRamp })
+        ramp->prepare(sampleRate, rampMs);
+
+    thresholdRamp.snap(thresholdParam->load());
+    slopeRamp.snap(1.0f - 1.0f / ratioParam->load());
+    kneeRamp.snap(kneeParam->load());
+    autoGainRamp.snap(autoGainParam->load() > 0.5f ? 1.0f : 0.0f);
+    autoMakeupLinear = computeAutoMakeupLinear();
+
+    smoothedOutputGain.reset(sampleRate, 0.02);
+    smoothedOutputGain.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(outputGainParam->load()));
 }
 
 void OCompAudioProcessor::releaseResources()
 {
-    // Reset envelope state
+    // Reset detector state
+    peakHold.reset();
+    gainReductionState = 0.0f;
     envelopeDB = -60.0f;
 
     for (int i = 0; i < 2; ++i)
@@ -445,19 +458,16 @@ void OCompAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     for (int i = getTotalNumInputChannels(); i < getTotalNumOutputChannels(); ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
-    // Read parameters (atomic, real-time safe — pointers cached in constructor)
-    float thresholdDB = thresholdParam->load();
-    float ratio = ratioParam->load();
-    float attackTimeMs = attackParam->load();
-    float releaseTimeMs = releaseParam->load();
-    float kneeDB = kneeParam->load();
+    // Read parameters (atomic, real-time safe — pointers cached in constructor).
+    // Attack/release coefficients once per block; they only set rates, so no step.
+    updateCoefficients(attackParam->load(), releaseParam->load(), currentSampleRate);
 
-    // Update attack/release coefficients (lightweight calculation, real-time safe)
-    updateCoefficients(attackTimeMs, releaseTimeMs, currentSampleRate);
-
-    // Makeup gain (auto-gain + output_gain): smoothed per sample to avoid zipper on
-    // automation / auto-gain toggles. See computeMakeupGainLinear().
-    smoothedMakeup.setTargetValue(computeMakeupGainLinear());
+    // Everything that sets a gain is ramped per sample; see the header.
+    thresholdRamp.setTarget(thresholdParam->load());
+    slopeRamp.setTarget(1.0f - 1.0f / ratioParam->load());
+    kneeRamp.setTarget(kneeParam->load());
+    autoGainRamp.setTarget(autoGainParam->load() > 0.5f ? 1.0f : 0.0f);
+    smoothedOutputGain.setTargetValue(juce::Decibels::decibelsToGain(outputGainParam->load()));
 
     // Process audio (per-sample loop for accurate envelope following)
     const int numSamples = buffer.getNumSamples();
@@ -584,22 +594,48 @@ void OCompAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
 
         peakInputLevel = std::max(peakInputLevel, maxMainLevel);
 
-        // Convert to dB
-        float inputLevelDBLocal = juce::Decibels::gainToDecibels(maxInputLevel, -60.0f);
+        // Peak level over the last 10 ms, in dB: the level the gain computer reads.
+        const float heldLevelDB = juce::Decibels::gainToDecibels(peakHold.process(maxInputLevel), -60.0f);
 
-        // Envelope follower (attack/release ballistics)
-        if (inputLevelDBLocal > envelopeDB)
-            envelopeDB += (inputLevelDBLocal - envelopeDB) * attackCoeff;
-        else
-            envelopeDB += (inputLevelDBLocal - envelopeDB) * releaseCoeff;
+        // A moving threshold, slope or knee shifts the gain reduction directly, at
+        // the pace of its own 20 ms ramp, instead of going through Attack/Release.
+        // The auto-gain makeup moves on the same ramps; if the reduction lagged it
+        // by a slow attack, lowering the threshold would first turn the signal UP.
+        if (thresholdRamp.isRamping() || slopeRamp.isRamping()
+            || kneeRamp.isRamping() || autoGainRamp.isRamping())
+        {
+            const float before = calculateGainReduction(heldLevelDB, thresholdRamp.getCurrent(),
+                                                        slopeRamp.getCurrent(), kneeRamp.getCurrent());
+            const float after  = calculateGainReduction(heldLevelDB, thresholdRamp.next(),
+                                                        slopeRamp.next(), kneeRamp.next());
+            autoGainRamp.next();
 
-        // Calculate gain reduction
-        float gainReductionDBLocal = calculateGainReduction(envelopeDB, thresholdDB, ratio, kneeDB);
-        peakGainReduction = std::max(peakGainReduction, gainReductionDBLocal);
+            gainReductionState = std::max(0.0f, gainReductionState + (after - before));
+            autoMakeupLinear = computeAutoMakeupLinear();
+        }
 
-        // Convert to linear gain (makeup smoothed per sample to de-zipper automation)
-        float makeupGainLinear = smoothedMakeup.getNextValue();
-        float gainLinear = juce::Decibels::decibelsToGain(-gainReductionDBLocal) * makeupGainLinear;
+        // Ballistics on the GAIN REDUCTION, not on the level. The curve is applied to
+        // the held peak first, so a steady tone settles on the transfer curve whatever
+        // Attack and Release are, and the release heads for the new reduction rather
+        // than for the new input level.
+        const float targetReduction = calculateGainReduction(heldLevelDB, thresholdRamp.getCurrent(),
+                                                             slopeRamp.getCurrent(), kneeRamp.getCurrent());
+        gainReductionState += (targetReduction - gainReductionState)
+                                * (targetReduction > gainReductionState ? attackCoeff : releaseCoeff);
+
+        // End of the release tail: land on exactly 0 dB (the step is 1e-5 of the signal).
+        if (targetReduction <= 0.0f && gainReductionState < 1.0e-4f)
+            gainReductionState = 0.0f;
+
+        peakGainReduction = std::max(peakGainReduction, gainReductionState);
+
+        // Display follower: same input and ballistics, so at rest the Envelope reading
+        // and the GR reading are one point on the transfer curve.
+        envelopeDB += (heldLevelDB - envelopeDB) * (heldLevelDB > envelopeDB ? attackCoeff : releaseCoeff);
+
+        // Convert to linear gain
+        const float gainLinear = juce::Decibels::decibelsToGain(-gainReductionState)
+                                   * autoMakeupLinear * smoothedOutputGain.getNextValue();
 
         // Apply same gain to all channels (stereo-linked).
         //
@@ -685,7 +721,7 @@ void OCompAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 
 // DSP Helper Methods
 float OCompAudioProcessor::calculateGainReduction(float inputLevel, float thresholdDB,
-                                                          float ratio, float kneeDB)
+                                                          float slope, float kneeDB)
 {
     float x = inputLevel - thresholdDB;
 
@@ -694,7 +730,7 @@ float OCompAudioProcessor::calculateGainReduction(float inputLevel, float thresh
     // would evaluate 0/0 -> NaN when the envelope lands exactly on the threshold.
     // Treat it as a hard knee to keep the audio buffer finite.
     if (kneeDB <= 1.0e-6f)
-        return x > 0.0f ? x - (x / ratio) : 0.0f;
+        return x > 0.0f ? slope * x : 0.0f;
 
     if (x < -kneeDB / 2.0f)
     {
@@ -704,13 +740,13 @@ float OCompAudioProcessor::calculateGainReduction(float inputLevel, float thresh
     else if (x > kneeDB / 2.0f)
     {
         // Above knee - full compression
-        return x - (x / ratio);
+        return slope * x;
     }
     else
     {
         // Inside knee - standard quadratic soft-knee formula
         float kneeInput = x + kneeDB / 2.0f;
-        return (1.0f - 1.0f / ratio) * (kneeInput * kneeInput) / (2.0f * kneeDB);
+        return slope * (kneeInput * kneeInput) / (2.0f * kneeDB);
     }
 }
 
@@ -719,21 +755,18 @@ void OCompAudioProcessor::updateCoefficients(float attackTimeMs, float releaseTi
     // Calculate attack/release coefficients using exponential formula
     // coeff = 1 - exp(-1 / (timeMs * sampleRate / 1000))
     attackCoeff = 1.0f - std::exp(-1.0f / (attackTimeMs * static_cast<float>(sampleRate) / 1000.0f));
-    releaseCoeff = 1.0f - std::exp(-1.0f / (releaseTimeMs * static_cast<float>(sampleRate) / 1000.0f));
+
+    // The peak hold delays every release by holdMs. Taking that off the time constant
+    // keeps the time to 63 % recovery at the setting, from 20 ms up. Below that the
+    // constant stops at half the setting, so Release 10 ms recovers in 15 ms.
+    const float releaseTauMs = std::max(releaseTimeMs - OComp::PeakHold::holdMs, 0.5f * releaseTimeMs);
+    releaseCoeff = 1.0f - std::exp(-1.0f / (releaseTauMs * static_cast<float>(sampleRate) / 1000.0f));
 }
 
-float OCompAudioProcessor::computeMakeupGainLinear() const
+float OCompAudioProcessor::computeAutoMakeupLinear() const
 {
-    float thresholdDB = thresholdParam->load();
-    float ratio = ratioParam->load();
-    float outputGainDB = outputGainParam->load();
-    bool autoGainEnabled = autoGainParam->load() > 0.5f;
-
-    float autoGainDB = 0.0f;
-    if (autoGainEnabled)
-        autoGainDB = -thresholdDB * (1.0f - 1.0f / ratio) * 0.5f;
-
-    return juce::Decibels::decibelsToGain(autoGainDB + outputGainDB);
+    return juce::Decibels::decibelsToGain(-thresholdRamp.getCurrent() * slopeRamp.getCurrent()
+                                            * 0.5f * autoGainRamp.getCurrent());
 }
 
 bool OCompAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const

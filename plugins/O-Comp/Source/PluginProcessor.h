@@ -31,6 +31,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "OuariconPresetManager.h"
+#include "CompressorDetector.h"
 
 class OCompAudioProcessor : public juce::AudioProcessor
 {
@@ -121,12 +122,23 @@ private:
     std::atomic<float>* scListenParam = nullptr;
 
     // Compressor state
-    float envelopeDB = -60.0f;  // Current envelope level in dB
-    float attackCoeff = 0.0f;   // Attack time coefficient
-    float releaseCoeff = 0.0f;  // Release time coefficient
+    OComp::PeakHold peakHold;          // Highest linked key level of the last 10 ms
+    float gainReductionState = 0.0f;   // Applied gain reduction in dB: the ballistics run on THIS
+    float envelopeDB = -60.0f;         // Level the detector reads, same ballistics. Display only.
+    float attackCoeff = 0.0f;          // Attack time coefficient
+    float releaseCoeff = 0.0f;         // Release time coefficient
 
-    // Makeup/output gain smoothing (de-zippers automation and auto-gain toggles)
-    juce::SmoothedValue<float> smoothedMakeup { 1.0f };
+    // 20 ms ramps on everything the gain computer reads (O-Comp-2). The slope
+    // 1 - 1/ratio is ramped rather than the ratio, so gain reduction moves
+    // evenly in dB. autoGainRamp runs 0..1 with the Auto Gain switch: the makeup
+    // is derived from the RAMPED threshold and slope, so it cannot run ahead of
+    // the gain reduction it compensates.
+    OComp::ParamRamp thresholdRamp, slopeRamp, kneeRamp, autoGainRamp;
+    static constexpr double rampMs = 20.0;
+    float autoMakeupLinear = 1.0f;
+
+    // Output gain smoothing (de-zippers automation)
+    juce::SmoothedValue<float> smoothedOutputGain { 1.0f };
 
     // ── v1.10.0: sidechain detector filters ─────────────────────────────────
     // One pair per detector channel; both pairs share coefficients, only the
@@ -182,13 +194,12 @@ public:
 private:
 
     // DSP Helper Methods
-    float calculateGainReduction(float inputLevel, float thresholdDB,
-                                  float ratio, float kneeDB);
+    static float calculateGainReduction(float inputLevel, float thresholdDB,
+                                        float slope, float kneeDB);
     void updateCoefficients(float attackTimeMs, float releaseTimeMs, double sampleRate);
 
-    // Linear makeup gain (auto-gain + output_gain) from current param values.
-    // Shared by prepareToPlay (initial snap) and processBlock (per-block target).
-    float computeMakeupGainLinear() const;
+    // Linear auto-gain at the ramps' current position.
+    float computeAutoMakeupLinear() const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OCompAudioProcessor)
 };

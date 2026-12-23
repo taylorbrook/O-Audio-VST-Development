@@ -2,6 +2,43 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [1.12.0] - 2026-12-22
+
+**This changes the sound of existing sessions.** Any session or preset with signal over the knee now compresses more, and usually comes out quieter, because the compressor now gives the gain reduction its curve shows. There is no switch back to the old behaviour. To get closer to an old sound, raise the threshold. Signal that stays below the knee, and anything at ratio 1:1, passes exactly as before.
+
+No parameter, range, preset value or auto-gain formula changed.
+
+Average gain reduction on test signals peaking at -6 dBFS, 1.11.5 -> 1.12.0:
+
+| Preset | Drums | Bass | Sustained | Output level (RMS) |
+|---|---|---|---|---|
+| Mastering Touch | 0.0 -> 0.3 dB | 0.1 -> 0.8 | 0.0 -> 0.6 | 0.5 to 0.7 dB lower |
+| Gentle Glue | 0.0 -> 0.6 dB | 0.4 -> 1.7 | 0.2 -> 1.5 | 0.9 to 1.5 dB lower |
+| Drum Punch | 0.2 -> 0.9 dB | 1.9 -> 3.4 | 1.5 -> 3.7 | 1.5 to 2.3 dB lower |
+| Natural Dynamics | 0.0 -> 1.6 dB | 1.9 -> 4.1 | 1.1 -> 3.8 | 2.3 to 2.8 dB lower |
+| Vocal Smooth | 0.1 -> 2.3 dB | 3.1 -> 5.9 | 1.9 -> 5.5 | 2.8 to 3.5 dB lower |
+| Bass Control | 0.8 -> 3.3 dB | 5.4 -> 8.3 | 4.6 -> 7.7 | 2.8 to 4.1 dB lower |
+| Aggressive Smash | 4.7 -> 8.3 dB | 16.0 -> 18.2 | 16.2 -> 18.1 | 1.8 to 4.4 dB lower |
+| Parallel Crush | 11.3 -> 15.2 dB | 26.4 -> 28.3 | 27.0 -> 28.5 | 1.2 to 4.0 dB lower |
+
+### Fixed
+
+- **Gain reduction matches the transfer curve at every Attack and Release setting.** A 0 dBFS tone at threshold -20 and ratio 4:1 should be reduced by 15 dB. It got 13.7 dB at 10 / 100 ms, 10.5 dB at 100 / 100 ms and between 0 and 3.8 dB at 100 / 10 ms. It now gets 15.0 dB at all of them, from 50 Hz to 5 kHz.
+- **Attack and Release take the time they show.** Attack 10 ms took 27 ms to reach 63 %; it now takes 10. Release 100 ms took 22 to 57 ms, depending on how far the signal dropped; it now takes 100 whatever the drop. Release settings below 20 ms run a little long: 10 ms recovers in 15 ms.
+- **Fast settings no longer distort low notes.** Attack 0.1 / Release 10 ms on a 50 Hz tone: 9.6 % distortion before, none measurable now.
+- **Threshold, Ratio and Knee no longer click or zipper.** They were applied once per host block, so a threshold jump could change the gain by 17.5 dB between two samples. They now glide over 20 ms, and the auto-gain makeup glides with them.
+- The gain-reduction readout no longer shows "-0.0" while a release fades out.
+
+### Changed
+
+- The detector holds the peak level for 10 ms and applies the curve to that; Attack and Release then act on the gain reduction instead of on the level. Still zero latency, still peak-reading and stereo-linked.
+- The Envelope display shows that held level, so a steady signal's Envelope and gain-reduction readings are one point on the drawn curve.
+
+### Testing
+
+- New `tests/detector-gate`: 34 of 34 checks pass; 1.11.5 fails 25 of them. It also covers the external key, both sidechain filters, stereo link, mono, meters and block sizes.
+- Not yet listened to.
+
 ## [1.11.5] - 2026-12-10
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

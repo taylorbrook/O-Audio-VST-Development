@@ -1916,7 +1916,7 @@
         // between two whole sentences with a ternary; the abbreviation, the
         // colon spacing and the unit are now one entry with a {v} token, so no
         // language can be reached only through one arm of a condition.
-        const grValue = meterState.gainReduction > 0
+        const grValue = meterState.gainReduction >= 0.05   // never "-0.0" on a release tail
           ? `-${meterState.gainReduction.toFixed(1)}`
           : '0.0';
         envCtx.fillStyle = CANVAS_INK.ink;
@@ -2077,7 +2077,7 @@
       initializeSettingsPopover();
       try { initI18n(); setupTooltips(); initializeTipsToggle(); } catch (e) { console.error('i18n init failed:', e); }
 
-      console.log('O-Comp v1.11.5 UI loaded - fluted dials, hover-help');
+      console.log('O-Comp v1.12.0 UI loaded - fluted dials, hover-help');
     });
 
     // ═══════════════════════════════════════════════════════════════════════

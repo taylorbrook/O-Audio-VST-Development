@@ -2,11 +2,16 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.11.4
+- **Version:** 1.12.0
 - **Type:** Audio Effect (Compressor)
 
 ## Lifecycle Timeline
 
+- **2026-12-22 (v1.12.0):** Detector rebuilt (review 261222-bhk, O-Comp-1 and O-Comp-2). `Source/CompressorDetector.h`: 10 ms peak hold -> curve -> attack/release on the gain reduction. The user chose a plain change over a versioned mode, so **every session with signal over the knee compresses more and usually comes out quieter**; there is no legacy mode. Design notes:
+  - The review suggested a decoupled detector (release-held peak, then an attack one-pole). Measured and rejected: 16.7 % THD at 50 Hz on 0.1 / 10 ms (old 9.6 %), release 158 ms at 100 / 50 ms because the attack adds to it, and 11.6 dB of reduction from a 1 ms burst at 30 / 300 ms (chosen design 4.6 dB).
+  - The hold delays each release by 10 ms, so the release constant is `max(R - 10, R / 2)`: exact from 20 ms up, 15 ms at the 10 ms minimum.
+  - Threshold, slope, knee and the auto-gain switch run on 20 ms `ParamRamp`s (copied from O-AmbiComp). Their moves shift the gain reduction directly, bypassing Attack; with them inside the ballistics, dropping the threshold from -10 to -60 dB with Auto Gain on and a 100 ms attack overshot by 19.5 dB.
+  - Still open from the same review: O-Comp-3 (mono track, stereo key: only key-left is read) and O-Comp-4 (a non-finite sample disables the plugin until the next prepare).
 - **2026-11-03 (v1.11.4):** Moved to the preset-manager module 1.1.0 (`ouaricon_add_module`); local header and JS removed. `tests/preset-gate/gate.py` compares preset and state outcomes with the 1.11.3 header. The module's reset-to-defaults means factory presets (7 keys) now reset the four `sc_*` params; that is the only value difference (72 lines in the full run, all at default; the `scdefault` run matches 1.11.3 line for line). The factory bank now has a version sentinel. The v1.5.0 Prev fix (out-of-list Prev goes to the last preset) is replaced by the module's IN-03 anchor; with no anchor, Prev now goes to the first preset.
 - **2026-09-27 (v1.11.0):** UI pass R4/R5 (review 260924-nho Phase C): 62 hex literals -> `:root` tokens, 0.40 paper wash over paper-bg.jpg, opaque AA fills (`--leaf-fill`, `--btn-idle`), readouts to `--ink`, gear un-dimmed, bundled EB Garamond (page + canvas; bare `Garamond` had resolved to Times / PingFang). Real-ground probe 69/108 below AA -> 0 unoccluded. Knob JS untouched; R7 keyboard/ARIA knobs still open.
 - **2026-09-24 (v1.10.2):** zh-Hans sidechain Source caption and tooltip title changed from 来源 to the glossary root 源, which clears the i18n-zh-lint Z5 gate failure.
@@ -50,9 +55,9 @@ Transparent, clean, utilitarian compressor with variable soft-knee. Feed-forward
 
 **DSP Features:**
 - Custom compressor engine with variable soft-knee (0-20 dB)
-- Peak envelope follower with attack/release ballistics
+- Peak detector with a 10 ms hold; attack/release ballistics act on the gain reduction
 - Stereo-linked detection (max of L/R channels)
-- Auto-gain calculation: `makeupGain_dB = -threshold * (1 - 1/ratio)`
+- Auto-gain calculation: `makeupGain_dB = -threshold * (1 - 1/ratio) * 0.5`
 - Real-time safe parameter reads via atomic loads
 - Per-sample processing for accurate envelope tracking
 

@@ -8,7 +8,7 @@ juce_add_plugin(O-Comp
     PLUGIN_CODE OuCp
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Comp${OUARICON_DEV_SUFFIX}"
-    VERSION 1.11.5
+    VERSION 1.12.0
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -112,4 +112,9 @@ if(OUARICON_BUILD_TESTS)
     # Preset + state gate (v1.11.4), run by tests/preset-gate/gate.py
     ouaricon_add_processor_console(O-Comp ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/preset-gate/main.cpp preset-gate)
+
+    # Detector gate: gain reduction, times, parameter moves and meters against
+    # what the dials and the drawn curve say. Runs in a temporary home.
+    ouaricon_add_processor_console(O-Comp ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/detector-gate/main.cpp detector-gate)
 endif()
