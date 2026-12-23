@@ -10,7 +10,7 @@ juce_add_plugin(OuariconTremolo
     PLUGIN_CODE OuTr
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Tremolo${OUARICON_DEV_SUFFIX}"
-    VERSION 1.11.3
+    VERSION 1.12.0
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -101,4 +101,9 @@ if(OUARICON_BUILD_TESTS)
     # AudioProcessor::getParameters() on a constructed processor sees the real set.
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(OuariconTremolo ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+
+    # Sync and smoothing gate: beat position of the synced LFO across transport
+    # moves, and the Smoothing time at every sample rate. Runs in a temporary home.
+    ouaricon_add_processor_console(OuariconTremolo ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/sync-smooth-gate/main.cpp sync-smooth-gate)
 endif()

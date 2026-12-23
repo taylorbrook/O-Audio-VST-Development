@@ -20,6 +20,11 @@
 // ============================================================================
 // i18n.js — O-Tremolo page labels and hover-help, English + French (v1.8.2)
 //
+// ── v1.12.0: HELP TEXT FOR THE BEAT LOCK AND THE NEW SMOOTHING ───────────────
+// tip.tempoSync and tip.smoothing are rewritten in all three languages: fr
+// reviewed: false, zh-Hans 'mt', until somebody has read them. Smoothing is now
+// a time on a squared curve, so a sine loses a little depth at high settings.
+//
 // ── v1.8.2: ENGLISH DEFECT FOUND BY THE FRENCH READING (Stage O, 2026-08-31) ──
 // Item 35. tip.panSync said "It needs a stereo signal to be heard at all".
 // The code gates on the BUS: PluginProcessor.cpp:345 duplicates channel 0
@@ -268,14 +273,15 @@ export const I18N = Object.freeze({
     // there is no formatter to disagree with it.
     'tip.smoothing': {
         en: { t: 'Smoothing',
-              b: 'Rounds the corners of the modulating wave and softens the clicks a square or '
-               + 'pulse shape can make. A sine is already smooth, so it changes little there. '
-               + 'Range 0 to 100 %.' },
+              b: 'Rounds the corners of the modulating wave, which softens a square or a pulse: '
+               + 'gently in the lower half of the range, strongly towards the top. A sine keeps '
+               + 'its shape and only gets a little shallower. Range 0 to 100 %.' },
         fr: { t: 'Lissage',
-              b: 'Arrondit les angles de l’onde de modulation et adoucit les clics que peuvent '
-               + 'produire une onde carrée ou une impulsion. Une sinusoïde est déjà lisse : '
-               + 'le réglage y change donc peu. Plage de 0 à 100 %.',
-              reviewed: true },
+              b: 'Arrondit les angles de l’onde de modulation, ce qui adoucit une onde carrée ou '
+               + 'une impulsion : légèrement dans la première moitié de la plage, fortement vers le '
+               + 'haut. Une sinusoïde garde sa forme et perd seulement un peu de profondeur. '
+               + 'Plage de 0 à 100 %.',
+              reviewed: false },
         // 方波 is the glossary root for `square`, and 脉冲 / 正弦波 are the wave
         // SHAPES described in prose — not the <select> option strings — so they
         // translate where Sine and Square in tip.waveform do not. The
@@ -283,8 +289,8 @@ export const I18N = Object.freeze({
         // against a control on the page stays English; a word that only
         // describes stays in the page language.
         'zh-Hans': { t: '平滑',
-              b: '把调制波的棱角磨圆，减轻方波或脉冲形状可能产生的咔哒声。正弦波本就平滑，因此在那里改变不大。范围 0 到 100%。',
-              reviewed: 'bt' },
+              b: '把调制波的棱角磨圆，使方波或脉冲变得柔和：范围的前半段作用轻微，越接近顶端越强。正弦波保持原有形状，只是深度略微变浅。范围 0 到 100%。',
+              reviewed: 'mt' },
     },
 
     // ── The two sync toggles ────────────────────────────────────────────────
@@ -325,15 +331,15 @@ export const I18N = Object.freeze({
     // (PluginProcessor.cpp:313).
     'tip.tempoSync': {
         en: { t: 'Tempo Sync',
-              b: 'Locks the tremolo rate to the host tempo. The Speed knob then steps through '
-               + 'musical divisions from 1/1 to 1/32Q rather than free Hz, and 120 BPM is '
-               + 'assumed when the host reports none. Off or On.' },
+              b: 'Locks the tremolo to the host tempo and, while the host plays, to its beat. '
+               + 'The Speed knob then steps through musical divisions from 1/1 to 1/32Q rather '
+               + 'than free Hz, and 120 BPM is assumed when the host reports none. Off or On.' },
         fr: { t: 'Sync Tempo',
-              b: 'Verrouille la vitesse du trémolo sur le tempo de l’hôte. Le bouton Vitesse '
-               + 'parcourt alors les divisions musicales de 1/1 à 1/32Q plutôt que des Hz '
+              b: 'Verrouille le trémolo sur le tempo de l’hôte et, pendant la lecture, sur ses temps. '
+               + 'Le bouton Vitesse parcourt alors les divisions musicales de 1/1 à 1/32Q plutôt que des Hz '
                + 'libres, et le plugin suppose 120 BPM si l’hôte n’en indique aucun. '
                + 'Désactivé ou activé.',
-              reviewed: true,
+              reviewed: false,
               termNote: 'Synchro Tempo (glossary root) wraps to a widest line of 51.30 px inside #tempoButton’s 42.00 px content box, which is overflow: hidden — measured at the shipping 600 x 400 frame. The tip title mirrors the button caption on purpose, so it carries the same abbreviation.' },
         // R3 PAGE COLLISION, RESOLVED. The glossary renders `speed` as 速度 and
         // `tempo` as 速度 or 节奏速度 — the SAME first root for two different
@@ -343,8 +349,8 @@ export const I18N = Object.freeze({
         // alternate 节奏速度 here. Both renderings are glossary-sanctioned; the
         // qualification is on the side that is only ever prose.
         'zh-Hans': { t: '节拍同步',
-              b: '把颤音速率锁定到宿主的节奏速度。此时速度旋钮会在 1/1 到 1/32Q 的音乐分割之间逐档切换，而不是自由的 Hz；宿主未报告节奏速度时按 120 BPM 计算。关或开。',
-              reviewed: 'bt' },
+              b: '把颤音锁定到宿主的节奏速度，宿主播放时还会对齐它的拍点。此时速度旋钮会在 1/1 到 1/32Q 的音乐分割之间逐档切换，而不是自由的 Hz；宿主未报告节奏速度时按 120 BPM 计算。关或开。',
+              reviewed: 'mt' },
     },
 
     // ── The two chrome tips ─────────────────────────────────────────────────

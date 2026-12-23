@@ -5,6 +5,30 @@ All notable changes to O-Tremolo will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0] - 2026-12-22
+
+Tempo Sync follows the beat, and Smoothing smooths. No parameter ID, range or factory preset value changed. Not yet listened to.
+
+### Changed
+
+- **Smoothing is now a time, the same at every sample rate.** The knob sets a time constant on a squared curve, up to 30 ms at 100 %, and at most a tenth of a cycle so that fast rates keep their depth. Before, it was a per-sample filter coefficient: a square edge at 2 Hz did not change up to 70 %, and 100 % did less at higher sample rates.
+- **Existing patches that use Square or Pulse with Smoothing above 0 get softer edges.** Square at 4.5 Hz (10-90 % edge): 2.7 to 5.2 ms at the default 30 %, 2.7 to 12.5 ms at 50 %, 5.4 to 47 ms at 100 %. Set Smoothing to 0 for the hardest edge, which is unchanged.
+- Patches with Sine, Triangle or Phasor get slightly shallower as Smoothing goes up. At 100 % and 4.5 Hz or faster, a sine keeps 85 % of its depth, a triangle 73 % and a phasor 68 %. Factory presets keep their stored values; the largest changes are Vintage Amp (6.94 to 6.60 dB of swing) and Wide Stereo (7.96 to 7.65 dB).
+- Hover help for Tempo Sync and Smoothing rewritten in English, French and Chinese (French and Chinese not yet reviewed).
+
+### Fixed
+
+- **Tempo Sync locks to the beat, not only to the rate.** While the host plays and reports its position and tempo, the wave follows the beat through start, locate, loop, tempo change and division change. Before, it sat at a different place in the beat after each start. A jump crossfades over 5 ms. When stopped, with sync off, or in a host that reports no position or tempo, the tremolo runs free as before.
+- **Cycles count from PPQ 0, the start of the host's timeline.** 1/1 is always 4 beats, so in 3/4 or another metre it does not line up with every bar.
+- Triplet divisions use exact values, so they no longer drift off the beat late in a song.
+- Switching Pan Sync on starts the right side from the current level rather than from an old one.
+
+### Testing
+
+- New `tests/sync-smooth-gate`: 16 of 45 checks fail on 1.11.3, none on 1.12.0.
+- With Smoothing at 0 and no beat lock, the output is bit-identical to 1.11.3 (40 renders; Noise is random and was not compared).
+- `ui_tip_render_check`: 262 passed, with the same single [6] failure as 1.11.3.
+
 ## [1.11.3] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

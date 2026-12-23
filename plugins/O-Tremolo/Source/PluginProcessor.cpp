@@ -38,31 +38,44 @@
 //==============================================================================
 static constexpr float kTransitionWidth = 0.02f;  // 2% of cycle for smooth waveform transitions
 
+// Tempo Sync follows the host's beat position. A gap larger than kSyncJumpSeconds
+// is a jump (start, locate, loop, new division): the phase moves at once and the
+// wave crossfades to it over kSyncFadeSeconds. A smaller gap is the host rounding
+// its position or ramping its tempo: it is worked off slowly, so it cannot be heard.
+static constexpr double kSyncJumpSeconds  = 0.003;
+static constexpr double kSyncFadeSeconds  = 0.005;
+static constexpr double kSyncDriftSeconds = 0.1;   // time constant of the slow correction
+
+// Smoothing: time constant at 100 %. Capped to a share of the cycle, so that the
+// knob keeps its whole travel at fast rates without flattening the tremolo.
+static constexpr double kMaxSmoothingSeconds = 0.030;
+static constexpr double kMaxSmoothingCycles  = 0.1;
+
 struct MusicalDivision {
     const char* name;
-    float beatMultiplier;
+    double beatMultiplier;   // exact: a rounded triplet drifts off the beat late in a song
 };
 
 static constexpr MusicalDivision kMusicalDivisions[] = {
     // Straight divisions
-    { "1/1",   4.0f },      // Whole note
-    { "1/2",   2.0f },      // Half note
-    { "1/4",   1.0f },      // Quarter note
-    { "1/8",   0.5f },      // Eighth note
-    { "1/16",  0.25f },     // Sixteenth note
-    { "1/32",  0.125f },    // Thirty-second note
+    { "1/1",   4.0 },      // Whole note
+    { "1/2",   2.0 },      // Half note
+    { "1/4",   1.0 },      // Quarter note
+    { "1/8",   0.5 },      // Eighth note
+    { "1/16",  0.25 },     // Sixteenth note
+    { "1/32",  0.125 },    // Thirty-second note
     // Triplet divisions (3 notes in space of 2)
-    { "1/2T",  1.333333f }, // Half note triplet
-    { "1/4T",  0.666667f }, // Quarter triplet
-    { "1/8T",  0.333333f }, // Eighth triplet
-    { "1/16T", 0.166667f }, // Sixteenth triplet
-    { "1/32T", 0.083333f }, // Thirty-second triplet
+    { "1/2T",  4.0 / 3.0 }, // Half note triplet
+    { "1/4T",  2.0 / 3.0 }, // Quarter triplet
+    { "1/8T",  1.0 / 3.0 }, // Eighth triplet
+    { "1/16T", 1.0 / 6.0 }, // Sixteenth triplet
+    { "1/32T", 1.0 / 12.0 }, // Thirty-second triplet
     // Quintuplet divisions (5 notes in space of 4)
-    { "1/2Q",  1.6f },      // Half note quintuplet
-    { "1/4Q",  0.8f },      // Quarter quintuplet
-    { "1/8Q",  0.4f },      // Eighth quintuplet
-    { "1/16Q", 0.2f },      // Sixteenth quintuplet
-    { "1/32Q", 0.1f }       // Thirty-second quintuplet
+    { "1/2Q",  1.6 },      // Half note quintuplet
+    { "1/4Q",  0.8 },      // Quarter quintuplet
+    { "1/8Q",  0.4 },      // Eighth quintuplet
+    { "1/16Q", 0.2 },      // Sixteenth quintuplet
+    { "1/32Q", 0.1 }       // Thirty-second quintuplet
 };
 
 static constexpr int kNumMusicalDivisions = static_cast<int>(std::size(kMusicalDivisions));
@@ -265,6 +278,12 @@ void OuariconTremoloAudioProcessor::prepareToPlay(double sampleRate, int samples
     // Reset smoothing filter state
     smoothedLFO_L = 0.0f;
     smoothedLFO_R = 0.0f;
+    lfoPrimed = false;   // the first sample sets the filter and the beat position directly
+
+    syncLocked = false;
+    syncPhase = syncPhaseError = 0.0;
+    syncFadeLength = juce::jmax(1, juce::roundToInt(kSyncFadeSeconds * sampleRate));
+    syncFadeRemaining = 0;
 
     // Prime depth smoothing to the current value (no fade-in on the first block)
     depthSmoothed.reset(sampleRate, 0.02);  // 20 ms ramp
@@ -297,10 +316,16 @@ void OuariconTremoloAudioProcessor::processBlock(juce::AudioBuffer<float>& buffe
     // whether tempo sync is engaged — so the WebView readout is already correct the moment
     // the user toggles sync on.
     double bpm = 0.0;
+    juce::Optional<double> hostPpq;   // set only while the transport is playing
     if (auto* playHead = getPlayHead())
         if (auto positionInfo = playHead->getPosition())
-            if (positionInfo->getBpm().hasValue())
+        {
+            if (positionInfo->getBpm().hasValue() && std::isfinite(*positionInfo->getBpm()))
                 bpm = *positionInfo->getBpm();
+            if (positionInfo->getIsPlaying() && positionInfo->getPpqPosition().hasValue()
+                && std::isfinite(*positionInfo->getPpqPosition()))
+                hostPpq = positionInfo->getPpqPosition();
+        }
 
     if (bpm > 0.0)
         hostBpm.store(bpm);
@@ -309,6 +334,7 @@ void OuariconTremoloAudioProcessor::processBlock(juce::AudioBuffer<float>& buffe
     // SYNC_DIVISION_PARAM — no 20 Hz cap and no nearest-Hz search against SPEED_PARAM — so
     // every division is reachable at any tempo and triplet/quintuplet divisions never collide.
     // When the host reports no BPM (e.g. Standalone), fall back to 120 BPM so the rate is defined.
+    double beatsPerCycle = 1.0;
     if (tempoSyncEnabled)
     {
         double effectiveBpm = (bpm > 0.0) ? bpm : 120.0;
@@ -318,8 +344,19 @@ void OuariconTremoloAudioProcessor::processBlock(juce::AudioBuffer<float>& buffe
         divIdx = juce::jlimit(0, kNumMusicalDivisions - 1, divIdx);
 
         // Rate = beats/sec ÷ the selected division's beat multiplier (e.g. 1/8 = 0.5 beats).
-        speedHz = static_cast<float>(beatsPerSecond / kMusicalDivisions[divIdx].beatMultiplier);
+        beatsPerCycle = kMusicalDivisions[divIdx].beatMultiplier;
+        speedHz = static_cast<float>(beatsPerSecond / beatsPerCycle);
     }
+
+    // Beat lock: needs a playing transport that reports both position and tempo.
+    // In every other case the LFO runs free from wherever it is.
+    const bool locked = tempoSyncEnabled && bpm > 0.0 && hostPpq.hasValue();
+    if (locked)
+        lockPhaseToHost(*hostPpq, beatsPerCycle, bpm);
+    syncLocked = locked;
+
+    const double syncIncrement = bpm / (60.0 * beatsPerCycle * currentSampleRate);
+    const double driftCoeff = 1.0 - std::exp(-1.0 / (kSyncDriftSeconds * currentSampleRate));
 
     // Update phase increment
     lfoPhaseIncrement = speedHz / static_cast<float>(currentSampleRate);
@@ -327,10 +364,30 @@ void OuariconTremoloAudioProcessor::processBlock(juce::AudioBuffer<float>& buffe
     // Ramp depth toward its new target; consumed per-sample below (WR-01)
     depthSmoothed.setTargetValue(depth);
 
-    // Calculate smoothing filter coefficient
-    // 0% smoothing: coefficient ≈ 1.0 (no filtering)
-    // 100% smoothing: coefficient ≈ 0.01 (heavy filtering)
-    float smoothingCoeff = 1.0f - (smoothing / 100.0f) * 0.99f;
+    // Smoothing filter coefficient: the knob sets a time on a squared curve, so it acts
+    // the same at every sample rate. At 0 % the coefficient is exactly 1 (no filtering).
+    const double amount = smoothing / 100.0;
+    const double maxSmoothingSeconds = juce::jmin(kMaxSmoothingSeconds, kMaxSmoothingCycles / juce::jmax(0.01f, speedHz));
+    const double smoothingSamples = amount * amount * maxSmoothingSeconds * currentSampleRate;
+    const float smoothingCoeff = smoothingSamples > 0.0 ? static_cast<float>(1.0 - std::exp(-1.0 / smoothingSamples)) : 1.0f;
+
+    const auto advancePhase = [&]
+    {
+        if (locked)
+        {
+            const double correction = syncPhaseError * driftCoeff;
+            syncPhaseError -= correction;
+            syncPhase += syncIncrement + correction;
+            syncPhase -= std::floor(syncPhase);
+            lfoPhase = static_cast<float>(syncPhase);
+            if (lfoPhase >= 1.0f) lfoPhase = 0.0f;   // rounded up in the conversion
+        }
+        else
+        {
+            lfoPhase += lfoPhaseIncrement;
+            if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
+        }
+    };
 
     // Get number of channels and samples
     const int numChannels = buffer.getNumChannels();
@@ -369,6 +426,7 @@ void OuariconTremoloAudioProcessor::processBlock(juce::AudioBuffer<float>& buffe
             // Pass lfoPhase for noise waveform to track sampling consistently
             float rawLFO_L = generateWaveform(leftPhase, waveformType, lfoPhase);
             float rawLFO_R = generateWaveform(rightPhase, waveformType, lfoPhase);
+            fadeAfterJump(rawLFO_L, rawLFO_R);
 
             // Apply smoothing filter
             float smoothedLFO_L_val = applySmoothingFilter(rawLFO_L, smoothedLFO_L, smoothingCoeff);
@@ -386,9 +444,7 @@ void OuariconTremoloAudioProcessor::processBlock(juce::AudioBuffer<float>& buffe
             leftData[sample] *= gainMultiplier_L;
             rightData[sample] *= gainMultiplier_R;
 
-            // Update LFO phase
-            lfoPhase += lfoPhaseIncrement;
-            if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
+            advancePhase();
         }
     }
     else
@@ -406,9 +462,12 @@ void OuariconTremoloAudioProcessor::processBlock(juce::AudioBuffer<float>& buffe
 
             // Generate raw waveform value
             float rawLFO = generateWaveform(lfoPhase, waveformType, lfoPhase);
+            float unusedR = rawLFO;
+            fadeAfterJump(rawLFO, unusedR);
 
             // Apply smoothing filter
             float smoothedLFO_val = applySmoothingFilter(rawLFO, smoothedLFO_L, smoothingCoeff);
+            smoothedLFO_R = smoothedLFO_L;   // so Pan Sync starts from here, not from a stale value
 
             // Convert LFO output (-1 to +1) to 0 to 1
             float lfoValue = (smoothedLFO_val + 1.0f) / 2.0f;
@@ -420,9 +479,7 @@ void OuariconTremoloAudioProcessor::processBlock(juce::AudioBuffer<float>& buffe
             for (int channel = 0; channel < numChannels && channel < 2; ++channel)
                 channelPtrs[channel][sample] *= gainMultiplier;
 
-            // Update LFO phase
-            lfoPhase += lfoPhaseIncrement;
-            if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
+            advancePhase();
         }
     }
 }
@@ -498,6 +555,62 @@ void OuariconTremoloAudioProcessor::setStateInformation(const void* data, int si
 //==============================================================================
 // DSP Helper Methods
 //==============================================================================
+void OuariconTremoloAudioProcessor::lockPhaseToHost(double ppq, double beatsPerCycle, double bpm)
+{
+    const double cycles = ppq / beatsPerCycle;
+    const double target = cycles - std::floor(cycles);
+
+    // A host that repeats a position while playing has not updated it: keep running.
+    const bool stale = syncLocked && juce::exactlyEqual(ppq, lastHostPpq);
+    lastHostPpq = ppq;
+    if (stale)
+        return;
+
+    if (! syncLocked)
+        syncPhase = lfoPhase;
+
+    double error = target - syncPhase;
+    error -= std::round(error);   // the short way round the cycle
+
+    if (lfoPrimed && std::abs(error) * beatsPerCycle * 60.0 / bpm <= kSyncJumpSeconds)
+    {
+        syncPhaseError = error;
+        return;
+    }
+
+    if (lfoPrimed)   // nothing has been heard yet before the first sample
+    {
+        syncFadeFrom_L = lastRawLFO_L;
+        syncFadeFrom_R = lastRawLFO_R;
+        syncFadeRemaining = syncFadeLength;
+    }
+    syncPhase = target;
+    syncPhaseError = 0.0;
+    lfoPhase = static_cast<float>(syncPhase);
+    if (lfoPhase >= 1.0f) lfoPhase = 0.0f;
+}
+
+void OuariconTremoloAudioProcessor::fadeAfterJump(float& rawL, float& rawR)
+{
+    if (syncFadeRemaining > 0)
+    {
+        // A blend of two LFO values, so the gain stays within its normal range.
+        const float t = smoothTransition(1.0f - static_cast<float>(syncFadeRemaining) / static_cast<float>(syncFadeLength));
+        rawL = syncFadeFrom_L + t * (rawL - syncFadeFrom_L);
+        rawR = syncFadeFrom_R + t * (rawR - syncFadeFrom_R);
+        --syncFadeRemaining;
+    }
+    lastRawLFO_L = rawL;
+    lastRawLFO_R = rawR;
+
+    if (! lfoPrimed)
+    {
+        smoothedLFO_L = rawL;
+        smoothedLFO_R = rawR;
+        lfoPrimed = true;
+    }
+}
+
 float OuariconTremoloAudioProcessor::smoothTransition(float t)
 {
     // Cubic polynomial smoothstep: 3t^2 - 2t^3

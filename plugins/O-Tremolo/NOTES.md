@@ -2,10 +2,16 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.11.0
+- **Version:** 1.12.0
 - **Type:** Audio Effect (Tremolo)
 
 ## Lifecycle Timeline
+
+- **2026-12-22 (v1.12.0):** Tempo Sync locks to the host's beat; Smoothing is a real time. **Worth remembering:**
+  - The phase comes from PPQ only while the host plays and reports both PPQ and tempo. A gap over 3 ms is a jump (move at once, 5 ms crossfade of the LFO value); a smaller one is PPQ rounding or a tempo ramp and is worked off over 100 ms.
+  - A host that wraps a loop inside a block is corrected at the next block. Cycles count from PPQ 0, so 1/1 is not bar-aligned in 3/4.
+  - The built-in edge of Square, Pulse and Phasor is 2 % of the cycle, not a fixed time. Smoothing adds `knob^2 x min(30 ms, a tenth of the cycle)`.
+  - The waveform picture still draws its own per-pixel smoothing and only approximates this.
 
 - **2026-09-26 (v1.11.0):** UI pass (review R4/R5). 138 hex literals became `:root` tokens; AA inks; opaque state fills; 9px floor; bundled EB Garamond. Real-ground probe below-AA 16-17/24 → 0/24 (min 4.85). **Worth remembering:** the ground here is an `<img>`, so `measure-ui --contrast` scored against body `#2A2A2A` and is useless on its own. Measure with the image-aware probe (text hidden, transitions off, p5 of the glyph band). `--paper-opacity` is a contrast parameter: 1.0 held black-brown ink to 4.11 over the stain under DEPTH, and 0.85 gives 5.02. The knob JS was not touched, so keyboard/ARIA knobs (R7) remain open.
 - **2026-07-08 (v1.6.0):** Dedicated discrete sync-division parameter (see CHANGELOG)

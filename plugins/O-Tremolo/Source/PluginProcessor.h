@@ -110,6 +110,18 @@ private:
     float smoothedLFO_L = 0.0f;
     float smoothedLFO_R = 0.0f;
 
+    // Beat lock (Tempo Sync while the host plays): the phase in double, the small
+    // remaining gap to the host's position, and the crossfade after a jump.
+    bool syncLocked = false;
+    double syncPhase = 0.0;
+    double syncPhaseError = 0.0;   // cycles
+    double lastHostPpq = 0.0;
+    int syncFadeLength = 1;
+    int syncFadeRemaining = 0;
+    float syncFadeFrom_L = 0.0f, syncFadeFrom_R = 0.0f;
+    float lastRawLFO_L = 0.0f, lastRawLFO_R = 0.0f;
+    bool lfoPrimed = false;        // false until the first sample after prepareToPlay
+
     // Depth parameter smoothing (WR-01): depth scales the per-sample output gain,
     // so an un-smoothed step (automation / preset recall / UI drag) causes an audible
     // zipper/click. Ramped per-sample to eliminate it.
@@ -139,6 +151,8 @@ private:
     // Helper methods
     float generateWaveform(float phase, int waveformType, float mainLfoPhase);
     float applySmoothingFilter(float rawLFO, float& prevSmoothed, float coefficient);
+    void lockPhaseToHost(double ppq, double beatsPerCycle, double bpm);
+    void fadeAfterJump(float& rawL, float& rawR);
     float smoothTransition(float t);  // Polynomial smoothing for sharp transitions
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OuariconTremoloAudioProcessor)
