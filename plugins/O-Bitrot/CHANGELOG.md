@@ -2,6 +2,23 @@
 
 All notable changes to O-Bitrot are documented here.
 
+## [1.17.5] - 2026-12-23
+
+**AU only: switching host bypass on no longer drops 20 ms.** No parameter, preset, state-format or latency change. The VST3 renders as before.
+
+### Fixed
+
+- **Bypass on in the AU cut the sound for 20 ms.** The track went fully silent for the first 20 ms of every bypass, then carried on correctly.
+  - JUCE's AU wrapper calls `Reset()` itself when the host sets the bypass property to 1, before the first bypassed block. `reset()` cleared the capture ring, which is what the bypass delay is seeded from, so the 1.17.1 seed read zeros.
+  - In the AU, `reset()` now notes the request and the next audio block carries it out. One pending reset on the first bypassed block is the wrapper's own, and the input history is kept. A second one, or any while already bypassed, comes from the host and still clears it.
+  - Stop, locate, bounce start and a sample-rate change still start from silence, bypassed or not.
+  - The un-bypass hand-back is unchanged.
+
+### Testing
+
+- **New `tests/au_bypass_check.mm`** loads the installed AU by component description and sets the bypass property mid-stream. On 1.17.4 the gap is 882 / 960 / 1920 samples of digital silence at 44.1 / 48 / 96 kHz, at blocks of 64, 512 and 2048 alike. On 1.17.5 it is 0.
+- **New H3 rows in the render harness** make the wrapper's own calls on an AU-type instance: the switch-on, four kinds of host reset, and the FUNC-04 re-bounce identity. 1.17.4 fails the switch-on row only.
+
 ## [1.17.4] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

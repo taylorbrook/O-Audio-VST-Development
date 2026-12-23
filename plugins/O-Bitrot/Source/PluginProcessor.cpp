@@ -1317,6 +1317,7 @@ void OBitrotAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     bypassPrimeScratch.clear();
     bypassWrite       = 0;
     bypassedLastBlock = false;
+    auResetsPending.store(0);
 }
 
 // v1.17.1 (CODE_REVIEW WR-02). Everything prepareToPlay does to the ENGINE
@@ -1376,6 +1377,19 @@ void OBitrotAudioProcessor::resetEngine()
 
 void OBitrotAudioProcessor::reset()
 {
+    // AU: only note the request, the next audio block carries it out. See
+    // auResetsPending in the header.
+    if (wrapperType == wrapperType_AudioUnit)
+    {
+        auResetsPending.fetch_add(1);
+        return;
+    }
+
+    resetNow();
+}
+
+void OBitrotAudioProcessor::resetNow()
+{
     resetEngine();
 
     bypassRing.clear();
@@ -1422,7 +1436,20 @@ void OBitrotAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffe
     // scrubbed input every processed sample, dual-mono on a mono bus). An
     // empty ring would make the first 20 ms of bypass silent. Integer reads
     // take CaptureRing's exact fast path; pre-history reads as zeros.
-    if (! bypassedLastBlock)
+    //
+    // v1.17.5 (AU): one pending reset on entry is the wrapper's own, made by
+    // the switch itself, and must not cost the history. A second one, or any
+    // while already bypassed, is a transport restart: start from silence.
+    // The engine needs no reset here; the un-bypass hand-back does it.
+    const int  resets          = auResetsPending.exchange(0);
+    const bool restartedByHost = resets > (bypassedLastBlock ? 0 : 1);
+
+    if (restartedByHost)
+    {
+        bypassRing.clear();
+        bypassWrite = 0;
+    }
+    else if (! bypassedLastBlock)
     {
         const juce::int64 written = captureRing.getTotalWritten();
         for (int k = 0; k < len; ++k)
@@ -1552,6 +1579,11 @@ void OBitrotAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
     if (numSamples == 0 || numChannels < 1 || captureRing.getSize() == 0)
         return;
+
+    // A reset the AU host asked for since the last block (v1.17.5). It also
+    // drops bypassedLastBlock, so nothing is handed back across a restart.
+    if (auResetsPending.exchange(0) > 0)
+        resetNow();
 
     // WR-01: first block after a host bypass. Reset the engine (nothing that
     // was running before the bypass may resume mid-event) and hand the two

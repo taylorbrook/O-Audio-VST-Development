@@ -1,10 +1,10 @@
 ---
-version: 1.17.4
+version: 1.17.5
 plugin: O-Bitrot
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-12-11
+last_updated: 2026-12-23
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

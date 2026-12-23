@@ -29,6 +29,7 @@
 
 #pragma once
 #include <JuceHeader.h>
+#include <atomic>
 
 #include <OuariconPresetManager.h>
 
@@ -71,7 +72,8 @@ public:
     // v1.17.1 (CODE_REVIEW WR-02): AU Reset() / VST3 setProcessing(false) call
     // this, not prepareToPlay — Logic resets on stop, locate and bounce start.
     // Allocation-free; returns the engine to its post-prepareToPlay state so
-    // two bounces with the same SEED are identical (FUNC-04).
+    // two bounces with the same SEED are identical (FUNC-04). In the AU the
+    // request is carried out by the next audio block (see auResetsPending).
     void reset() override;
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -290,7 +292,18 @@ private:
     int  bypassWrite       = 0;
     bool bypassedLastBlock = false;
 
-    // Alloc-free engine reset shared by reset() and the un-bypass hand-back.
+    // AU only (v1.17.5): resets requested since the last audio block. JUCE's AU
+    // wrapper calls Reset() itself whenever the host switches bypass ON, before
+    // the first bypassed block. Clearing the capture ring there left nothing to
+    // seed bypassRing from, so every switch-on dropped 20 ms. reset() cannot
+    // tell that call from a transport restart; the next block can. If it is the
+    // first bypassed one, ONE pending reset is the wrapper's own and the input
+    // history is kept; any more came from the host and clear it.
+    std::atomic<int> auResetsPending { 0 };
+
+    void resetNow();
+
+    // Alloc-free engine reset shared by resetNow() and the un-bypass hand-back.
     void resetEngine();
     void primeDelaysFromBypassRing();
 

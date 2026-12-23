@@ -6897,6 +6897,105 @@ int main()
     }
 
     //==========================================================================
+    // H3 — v1.17.5: the same switch-on through the AU. JUCE's AU wrapper calls
+    // reset() itself when the host sets BypassEffect to 1, before the first
+    // bypassed block, and that clear cost every switch-on 20 ms of silence.
+    // Instances are created with the AU wrapper type, and the calls are the
+    // wrapper's: reset(), then processBlockBypassed. The installed AU is
+    // measured by tests/au_bypass_check.mm.
+    //
+    // The other rows are the restarts that must still come up silent for the
+    // 20 ms: a host reset before the switch, after it, while bypassed, and
+    // while processing. A fix that just ignores reset() fails those.
+    {
+        struct Row { const char* name; int hostResetsBefore, switchResets, resetWhileBypassed; bool continuous; };
+        const Row rows[] = {
+            { "H3 au-switch-on",                    0, 1, 0, true  },
+            { "H3 au-host-reset-before-switch-on",  1, 1, 0, false },
+            { "H3 au-host-reset-after-switch-on",   0, 2, 0, false },
+            { "H3 au-host-reset-while-bypassed",    0, 1, 1, false },
+        };
+
+        for (const auto& row : rows)
+        {
+            juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_AudioUnit);
+            auto p = makeProc();
+            juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
+            setParam (*p, "TAPE_ENABLE",  0.0f);
+            setParam (*p, "CD_ENABLE",    0.0f);
+            setParam (*p, "VINYL_ENABLE", 0.0f);
+            setParam (*p, "MIX",          100.0f);
+
+            juce::AudioBuffer<float> scratch (2, 512);
+            juce::MidiBuffer midi;
+            std::vector<float> out;
+            int n = 0;
+            auto run = [&] (int blocks, bool bypassed)
+            {
+                for (int b = 0; b < blocks; ++b, n += 512)
+                {
+                    for (int ch = 0; ch < 2; ++ch)
+                        for (int k = 0; k < 512; ++k)
+                            scratch.setSample (ch, k, noiseStereo (ch, n + k));
+                    if (bypassed) p->processBlockBypassed (scratch, midi);
+                    else          p->processBlock (scratch, midi);
+                    out.insert (out.end(), scratch.getReadPointer (0), scratch.getReadPointer (0) + 512);
+                }
+            };
+
+            run (30, false);
+            for (int k = 0; k < row.hostResetsBefore + row.switchResets; ++k) p->reset();
+            int at = n;
+            run (10, true);
+            if (row.resetWhileBypassed > 0) { p->reset(); at = n; run (10, true); }
+            const int bypassEnd = n;
+            run (10, false);
+
+            int silent = 0, wrong = 0, wrongLater = 0;
+            for (int k = at; k < n; ++k)
+            {
+                const bool ok = bitExact (out[(size_t) k], noiseStereo (0, k - kComp));
+                if (k < at + kComp) { silent += out[(size_t) k] == 0.0f ? 1 : 0; wrong += ok ? 0 : 1; }
+                else                  wrongLater += ok ? 0 : 1;
+            }
+
+            check (row.name, wrongLater == 0 && (row.continuous ? wrong == 0 : silent == kComp),
+                   juce::String ("first ") + juce::String (kComp) + " samples: " + juce::String (silent)
+                       + " silent, " + juce::String (wrong) + " not in[n - kComp] (expected "
+                       + (row.continuous ? "0 wrong" : "all silent") + "); later, through the hand-back at "
+                       + juce::String (bypassEnd) + ": " + juce::String (wrongLater) + " wrong");
+        }
+
+        // H1 for the AU type: the reset is carried out by the next block, and
+        // the render after it is still the fresh instance's.
+        auto render = [&] (int resets)
+        {
+            juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_AudioUnit);
+            auto p = makeProc();
+            juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
+            setParam (*p, "CLOCK_MODE",      1.0f);
+            setParam (*p, "CLOCK_FREE_RATE", 4.0f);
+            setParam (*p, "CODEC_ENABLE",    1.0f);
+            setParam (*p, "CODEC_MODE",      1.0f);
+            setParam (*p, "ROT_ENABLE",      1.0f);
+            setParam (*p, "SEED",            4242.0f);
+            const int total = (int) (3.0 * kFs);
+            juce::AudioBuffer<float> first, second;
+            renderInto (*p, first, total, { 512 }, noiseStereo);
+            for (int k = 0; k < resets; ++k) p->reset();
+            renderInto (*p, second, total, { 512 }, noiseStereo);
+            return std::pair<juce::uint64, juce::uint64> { renderChecksum (first), renderChecksum (second) };
+        };
+        const auto once = render (1), twice = render (2), none = render (0);
+        check ("H3 au-reset-rebounce-identity",
+               once.second == once.first && twice.second == once.first && none.second != none.first,
+               juce::String ("fresh 0x") + juce::String::toHexString ((juce::int64) once.first)
+                   + ", after reset() 0x" + juce::String::toHexString ((juce::int64) once.second)
+                   + ", after two 0x" + juce::String::toHexString ((juce::int64) twice.second)
+                   + (none.second != none.first ? "" : " — no-reset re-render ALSO identical, probe vacuous"));
+    }
+
+    //==========================================================================
     std::printf ("\n%d/%d probes passed.\n", probes - failures, probes);
     return failures == 0 ? 0 : 1;
 }
