@@ -10,7 +10,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # JucePlugin_VersionString from this. A mismatched harness version rewrites the
 # user's real factory-preset directory (the .factory-version sentinel compares
 # against JucePlugin_VersionString).
-set(OSIMPLEFM_VERSION "1.6.3")
+set(OSIMPLEFM_VERSION "1.6.4")
 
 juce_add_plugin(O-simpleFM
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
@@ -117,6 +117,8 @@ target_compile_definitions(O-simpleFM
 option(OUARICON_BUILD_TESTS "Build O-simpleFM render-test harness" OFF)
 if(OUARICON_BUILD_TESTS)
     add_subdirectory(tests/render-harness)
+    # v1.6.4: a note starts at the current ratio, index and feedback
+    add_subdirectory(tests/note-start-gate)
     # v1.6.2: RT gate (voice-steal allocations, ported-vs-stock pick + audio).
     # macOS only: malloc_logger hook.
     if(APPLE)

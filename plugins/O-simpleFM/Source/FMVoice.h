@@ -147,6 +147,14 @@ public:
         pitchWheelPos = pitchWheel;
         updateCarrierFrequency();
 
+        // Start AT the current ratio, index and feedback. These smoothers advance
+        // only while the voice renders, so on an idle or stolen voice they still
+        // hold the values it last played. setParams() has already set this block's
+        // targets, and the amp envelope starts from 0, so the jump is silent.
+        ratioSmoothed   .setCurrentAndTargetValue (ratioSmoothed.getTargetValue());
+        indexSmoothed   .setCurrentAndTargetValue (indexSmoothed.getTargetValue());
+        feedbackSmoothed.setCurrentAndTargetValue (feedbackSmoothed.getTargetValue());
+
         // Snap the index ceiling to its target so it is enforced from sample 0
         // (it persists across notes and otherwise ramps down from a stale value).
         ceilSmoothed.setCurrentAndTargetValue (computeIndexCeiling());

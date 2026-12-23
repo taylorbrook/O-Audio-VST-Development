@@ -3,6 +3,37 @@
 All notable changes to this plugin are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.6.4] - 2026-12-22
+
+### Fixed
+
+- **A note now starts at the current ratio, modulation index and feedback.** After a
+  preset change, or a knob moved while silent, the next note on each of the 16 voices
+  glided for 20 ms from whatever that voice had last played, so its attack was wrong
+  and differed from voice to voice. Moving a knob under a held note still glides as before.
+
+### Sound change
+
+- **Clarinet can sustain louder.** The old ratio glide also shifted the modulator's
+  phase against the carrier, and at Clarinet's 2:1 ratio that shift set the level of the
+  whole note. On a new instance the notes measured (C2 to C6) are 0.2 to 3.6 dB louder
+  than in 1.6.3, at the loud end of the range its voices already covered.
+- The other presets change only in the attack: Default is bit-identical, E-Piano and Brass
+  are bit-identical after the first 22 ms, and Tubular Bell and Clang Bell keep the same
+  level and partials.
+
+### Known
+
+- Oscillator phase still runs on from note to note by design, so after playing a preset
+  with another ratio, the same note can differ in level between voices (up to about 3 dB
+  on E-Piano, Brass and Clarinet).
+
+### Testing
+
+- New `tests/note-start-gate`: 14 failures on 1.6.3, 0 on 1.6.4. With no parameter change
+  since a voice last played, and for knobs moved under a held note, renders are
+  bit-identical to 1.6.3. Not yet listened to.
+
 ## [1.6.3] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

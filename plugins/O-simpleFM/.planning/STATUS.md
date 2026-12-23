@@ -1,11 +1,11 @@
 ---
-version: 1.6.3
+version: 1.6.4
 plugin: O-simpleFM
 stage: 4
 phase: verify
 status: stage_4_complete
 workflow_mode: express
-last_updated: 2026-12-11
+last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -20,6 +20,8 @@ contract_checksums:
 ---
 
 # O-simpleFM Status
+
+> **v1.6.4 (2026-12-22):** Notes start at the current ratio, index and feedback (O-simpleFM-1). Clarinet sustains up to 3.6 dB louder on a new instance, accepted. Listening check pending.
 
 > **v1.6.0 (2026-09-25):** UI pass (AA tokens, 9px floor, bundled EB Garamond, resizable 0.6x–1.5x with CSS scale). Built + installed; DAW hands-on check pending.
 
