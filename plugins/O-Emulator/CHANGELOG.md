@@ -2,6 +2,22 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.12.2] - 2026-12-22
+
+**Bypassing the plug-in in the host no longer moves the track early.** PATCH: no parameter, state, preset or latency change, and the sound while active is bit-identical to 1.12.1.
+
+### Fixed
+
+- **Host bypass now holds the reported latency.** The plug-in reports 362 samples at 48 kHz (334 at 44.1 kHz, 1343 at 192 kHz) and the host shifts the track to match, but JUCE's default bypass passes the input straight through. A bypassed track therefore played 7.5 ms early, and every toggle jumped in time. `processBlockBypassed` now returns the input delayed by exactly the reported latency, bit for bit, from the first bypassed sample (`Source/dsp/HostBypass.h`). The delay line is also fed while the plug-in is active, so there is no gap going in.
+- **Switching bypass off no longer replays old audio.** The engine used to resume with the reverb tail and codec state from before the bypass: with silence playing, up to 0.79 of full scale came back (PS1 Demo Disc). It now starts empty. The output stays on the bypass path for one latency while the engine fills, then crossfades over 10 ms, so the effect is fully back about 17.5 ms after the switch.
+
+### Testing
+
+- New `tests/bypass-gate`: ALL PASS here, 22 of 27 checks fail on 1.12.1. Bypass exact at 10 rates (22.05 to 384 kHz), with blocks from 1 sample to 16 times the prepared size, mid-signal for all 16 presets at 44.1 / 48 / 96 kHz, and under random toggling. After the crossfade the output is bit-identical to an instance that heard nothing before the switch. No allocation in either callback.
+- Step at the switch, against the largest step of the steady signal (48 kHz, 20 switches each way per preset): out of bypass 0.95 to 0.99 median, 1.06 worst (1.12.1: 4.1 to 8.0 median, 16.9 worst). Into bypass 1.0 to 5.0 median, 8.2 worst (1.12.1: 2.4 to 6.5, 10.9 worst). Going into bypass is a direct cut from the processed to the dry signal.
+- All 16 factory presets at 44.1 / 48 / 88.2 / 96 / 192 kHz render bit-identically to 1.12.1. Render harness: ALL PASS with unchanged anchors.
+- **Not yet listened to.**
+
 ## [1.12.1] - 2026-12-15
 
 **The title sits on one line.** PATCH, UI only: no DSP, parameter, state or latency change.

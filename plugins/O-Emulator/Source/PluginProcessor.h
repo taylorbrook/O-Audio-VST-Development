@@ -33,6 +33,7 @@
 #include <OuariconPresetManager.h>
 
 #include "dsp/ConsoleEngine.h"
+#include "dsp/HostBypass.h"
 
 class OEmulatorAudioProcessor : public juce::AudioProcessor
 {
@@ -44,6 +45,8 @@ public:
     void releaseResources() override;
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    // v1.12.2: host bypass holds the reported latency (dsp/HostBypass.h).
+    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -134,6 +137,10 @@ private:
         updateHostDisplay — never call it from the audio callback). Mirrored
         exactly into setWetLatency. */
     int totalLatencySamples = 0;
+
+    // Host bypass delay and the way back out of it (audio thread only).
+    oemu::HostBypass hostBypass;
+    bool bypassedLastBlock = false;
 
     // Cached parameter atomics (audio-thread reads). All five macros are
     // live as of Phase 2.4.

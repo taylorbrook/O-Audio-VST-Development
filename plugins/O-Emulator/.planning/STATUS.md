@@ -1,10 +1,10 @@
 ---
-version: 1.12.0
+version: 1.12.2
 plugin: O-Emulator
 stage: 4
 phase: verify
 status: stage_4_polish_verify_partial_human_gates_pending
-last_updated: 2026-12-15
+last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -162,6 +162,13 @@ Progress: [###################.] 98%
 - Independently re-run: harness ALL PASS, digest anchors identical (preset-manager confirmed UI/state-layer only); pluginval strictness 10 SUCCESS VST3+AU; auval `* * PASS`
 - Audits: bridge 10↔10 with exact name-set match, index.html 0 direct calls, `__JUCE__` 0 authored, one binary-data target, 16 factory JSON + sentinel 1.0.0, install clean (no alternate-variant orphans), PLUGINS.md single row
 - 6 human gates + factory-preset audition pending in Logic Pro; UI-01 flips to complete when they pass
+
+## Improvement — v1.12.2 (2026-12-22)
+
+- Host bypass holds the reported latency (`processBlockBypassed`, `Source/dsp/HostBypass.h`); it was undelayed, 7.5 ms early at 48 kHz (review finding O-Emulator-1). On return the engine and mixer are reset and the output stays on the bypass path for one latency, then crossfades over 10 ms.
+- Gate: `tests/bypass-gate` (`-DOUARICON_BUILD_TESTS=ON`, target `O-Emulator-bypass-gate`; `--dump <file>` for old/new preset comparison). Active renders bit-identical to 1.12.1.
+- Open: O-Emulator-2 (stop / locate does not clear the engine). With MIX below 100 %, a host block larger than prepared loses part of the dry signal in `DryWetMixer`.
+- Listening check pending: toggle bypass in Logic on a playing track.
 
 ## Improvement — v1.6.0 (2026-12-14)
 

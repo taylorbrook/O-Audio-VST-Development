@@ -196,6 +196,9 @@ void OEmulatorAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlo
     dryWetMixer.setMixingRule(juce::dsp::DryWetMixingRule::linear);
     dryWetMixer.setWetLatency((float) totalLatencySamples);
     dryWetMixer.setWetMixProportion(juce::jlimit(0.0f, 1.0f, mixParam->load() * 0.01f));
+
+    hostBypass.prepare(sampleRate, totalLatencySamples);
+    bypassedLastBlock = false;
 }
 
 void OEmulatorAudioProcessor::releaseResources()
@@ -208,6 +211,18 @@ bool OEmulatorAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts)
     // SPU stereo-cross reverb) is stereo-native.
     return layouts.getMainInputChannelSet()  == juce::AudioChannelSet::stereo()
         && layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+}
+
+// Channels 0/1 only. Finite samples are never written.
+static void scrubNonFinite(juce::AudioBuffer<float>& buffer) noexcept
+{
+    for (int ch = 0; ch < juce::jmin(2, buffer.getNumChannels()); ++ch)
+    {
+        auto* d = buffer.getWritePointer(ch);
+        for (int n = 0; n < buffer.getNumSamples(); ++n)
+            if (! std::isfinite(d[n]))
+                d[n] = 0.0f;
+    }
 }
 
 void OEmulatorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -231,13 +246,7 @@ void OEmulatorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
     // state behind it fares no better. Finite samples are never touched, so
     // the mix-0% null stays bit-exact (FUNC-02). O-Bitrot pattern,
     // PluginProcessor.cpp:1364-1379.
-    for (int ch = 0; ch < 2; ++ch)
-    {
-        auto* d = buffer.getWritePointer(ch);
-        for (int n = 0; n < numSamples; ++n)
-            if (! std::isfinite(d[n]))
-                d[n] = 0.0f;
-    }
+    scrubNonFinite(buffer);
 
     // Block-header parameter latch (atomics; consumed at chunk boundaries
     // inside the engine). Console read once per block (ARCHITECTURE thread
@@ -248,12 +257,48 @@ void OEmulatorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
     engine.setReverbSendPercent(reverbParam->load());
     dryWetMixer.setWetMixProportion(juce::jlimit(0.0f, 1.0f, mixParam->load() * 0.01f));
 
+    // First block after a host bypass: everything in the engine and the mixer
+    // predates it. Start both empty and settled on the current parameters; the
+    // output stays on the bypass path until they have filled (HostBypass.h).
+    if (bypassedLastBlock)
+    {
+        bypassedLastBlock = false;
+        engine.reset();
+        dryWetMixer.reset();
+        hostBypass.beginResume();
+    }
+
+    hostBypass.pushActive(buffer.getReadPointer(0), buffer.getReadPointer(1), numSamples);
+
     juce::dsp::AudioBlock<float> block(buffer);
     auto stereo = block.getSubsetChannelBlock(0, 2);
 
     dryWetMixer.pushDrySamples(stereo);   // clean dry BEFORE the pipeline
     engine.process(buffer);               // wet, in place on ch 0/1
     dryWetMixer.mixWetSamples(stereo);    // dry delayed by setWetLatency
+
+    hostBypass.mixResume(buffer.getWritePointer(0), buffer.getWritePointer(1), numSamples);
+}
+
+// Host bypass = the input delayed by exactly the reported latency. JUCE's
+// default passes it through undelayed while the host keeps compensating, which
+// put a bypassed track 362 samples (7.5 ms) early at 48 kHz.
+void OEmulatorAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    const int numSamples = buffer.getNumSamples();
+
+    for (int ch = getTotalNumInputChannels();
+         ch < getTotalNumOutputChannels() && ch < buffer.getNumChannels(); ++ch)
+        buffer.clear(ch, 0, numSamples);
+
+    if (numSamples == 0 || buffer.getNumChannels() < 1 || totalLatencySamples <= 0)
+        return;
+
+    scrubNonFinite(buffer);
+    hostBypass.processBypassed(buffer.getWritePointer(0),
+                               buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr,
+                               numSamples);
+    bypassedLastBlock = true;
 }
 
 #if JUCE_WEB_BROWSER
