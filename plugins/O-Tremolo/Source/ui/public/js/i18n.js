@@ -25,7 +25,7 @@
 // wave: by its time constant at most, so 30 ms at 100 % (kMaxSmoothingSeconds).
 // en, fr and zh now say so. tip.tempoSync is reworded in fr and zh only; en was
 // right. Both had a word that read as "while the host plays" (alors, 此时), but
-// the knob steps whenever Tempo Sync is on. fr stays reviewed: false, zh 'mt'.
+// the knob steps whenever Tempo Sync is on. fr approved 2026-12-23, zh 'mt'.
 //
 // ── v1.12.0: HELP TEXT FOR THE BEAT LOCK AND THE NEW SMOOTHING ───────────────
 // tip.tempoSync and tip.smoothing are rewritten in all three languages: fr
@@ -290,7 +290,7 @@ export const I18N = Object.freeze({
                + 'l’approche du maximum. Une sinusoïde garde sa forme mais perd un peu de '
                + 'profondeur, et les réglages élevés retardent l’onde de 30 ms au plus. '
                + 'Plage de 0 à 100 %.',
-              reviewed: false },
+              reviewed: true },
         // 方波 is the glossary root for `square`, and 脉冲 / 正弦波 are the wave
         // SHAPES described in prose — not the <select> option strings — so they
         // translate where Sine and Square in tip.waveform do not. The
@@ -349,7 +349,7 @@ export const I18N = Object.freeze({
                + '1/1 à 1/32Q au lieu de régler une fréquence libre en Hz ; si l’hôte n’indique aucun '
                + 'tempo, le plugin suppose 120 BPM. '
                + 'Désactivé ou activé.',
-              reviewed: false,
+              reviewed: true,
               termNote: 'Synchro Tempo (glossary root) wraps to a widest line of 51.30 px inside #tempoButton’s 42.00 px content box, which is overflow: hidden — measured at the shipping 600 x 400 frame. The tip title mirrors the button caption on purpose, so it carries the same abbreviation.' },
         // R3 PAGE COLLISION, RESOLVED. The glossary renders `speed` as 速度 and
         // `tempo` as 速度 or 节奏速度 — the SAME first root for two different

@@ -28,7 +28,7 @@
 // above 3 kHz as with the envelope off, so nothing clicks. Rewritten in all
 // three languages. tip.pitchEnvelope: English unchanged, French and Chinese
 // reworded ("juste dans" read as "only in"; "trop bas" sounded like a fault).
-// Titles unchanged. Still fr reviewed: false, zh-Hans 'mt'.
+// Titles unchanged. fr read and approved 2026-12-23; zh-Hans 'mt'.
 //
 // ── v4.10.0: PITCH ENVELOPE HELP (2026-12-22) ─────────────────────────────
 // tip.pitchEnvelope and tip.pitchEnvTime said the pitch falls after the
@@ -625,7 +625,7 @@ export const I18N = Object.freeze({
               b: 'Sets how far below its pitch the note starts. It rises to the true pitch in the first instants. 100 % starts 50 cents low. 0 to 100 %.' },
         fr: { t: 'Enveloppe de hauteur',
               b: 'Abaisse la hauteur de départ de la note, qui monte ensuite à sa hauteur exacte dans les premiers instants. À 100 %, la note commence 50 cents plus bas. 0 à 100 %.',
-              reviewed: false },
+              reviewed: true },
     
         'zh-Hans': { t: '音高包络',
               b: '设定音符起始时音高偏低多少，随后在片刻之间升到准确的音高。100% 时，起始音高偏低 50 音分。0 到 100%。',
@@ -636,7 +636,7 @@ export const I18N = Object.freeze({
               b: 'Sets how fast the pitch rises to the note. After this time about two thirds of the rise is done; the pitch settles after about four times as long. Short values are over almost at once; long values are heard as a bend up to the note. 5 to 200 ms.' },
         fr: { t: 'Durée d’enveloppe de hauteur',
               b: 'Règle la vitesse à laquelle la hauteur monte jusqu’à la note. Au bout de la durée réglée, la montée est faite aux deux tiers environ ; il faut à peu près quatre fois cette durée pour que la hauteur se stabilise. Une valeur courte rend la montée presque immédiate ; une valeur longue la fait entendre comme un glissando ascendant. 5 à 200 ms.',
-              reviewed: false },
+              reviewed: true },
     
         'zh-Hans': { t: '音高包络时间',
               b: '设定音高升到音符本身音高的快慢。经过所设时间，上升约完成三分之二；约四倍时间后音高稳定下来。短值几乎立刻完成，长值听起来是向上的滑音。5 到 200 ms。',
