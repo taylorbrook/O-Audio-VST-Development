@@ -1,10 +1,10 @@
 ---
-version: 1.8.0
+version: 1.8.1
 plugin: O-Tapestop
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true

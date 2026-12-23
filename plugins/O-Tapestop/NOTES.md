@@ -2,10 +2,31 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.8.0
+- **Version:** 1.8.1
 - **Type:** Audio Effect (Tapestop/Start + Scratch/Continuous Varispeed)
 
 ## Lifecycle Timeline
+
+- **2026-12-23 (v1.8.1):** The two items 1.8.0 left open.
+
+  **Glitch splices.** `spliceCorrelation()` feeds the resync fade's
+  `matchedGain()` for stutter, shuffle and snap. It follows both voices over the
+  coming fade; `ContinuousMotion::RatePath` forecasts the new voice's rate.
+  Without that forecast a stutter ending inside the fade was over-lifted by up
+  to 7.5 dB on a 1 kHz tone. rho may go down to -0.8 (lift at most 10 dB): a
+  floor of 0, as in the resync fade, left held notes at -1.4 dB on average and
+  -6 dB for the worst 5 %. Plain equal power bumps held notes by 2.5 dB.
+  `resyncCorrelation()` is untouched, so Stop and Scratch are bit-identical.
+  Cost: about 6 us per splice at 48 kHz, 23 us at 192 kHz (95th percentile).
+
+  **Wobble lag.** Both an offset (the headroom target, 0.34 s at 100 / 100) and
+  a wander (0.21 s RMS), from the same source: the 5 s CHAOS drift. Lag is pitch
+  deviation over drift corner, so drift and servo now speed up together once the
+  drift would cost more than `kDriftLagSeconds` (30 ms RMS). Pitch deviation is
+  kept; long wanders are not (pitch averaged over 5 s: 54 to 16 cents). Raising
+  that constant trades lag for slow drift: 0.1 gives 178 ms and 38 cents.
+  Below the threshold the speed factor is exactly 1 and the output is 1.8.0's.
+  Random is unchanged.
 
 - **2026-12-22 (v1.8.0):** Review findings O-Tapestop-1, -2 and -3 (261222-bhk).
 

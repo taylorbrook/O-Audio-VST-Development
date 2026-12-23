@@ -81,8 +81,19 @@
     bit; rho = 0 gives equal power. rho is floored at 0, so the lift never
     exceeds 3 dB: two voices in opposite phase still cancel in part.
 
-    Continuous mode's own splices (stutter, shuffle, snap) and the catchup
-    hand-over (same position, by definition correlated) keep the raised cosine.
+    Glitch's own splices (stutter, shuffle, snap) use the same law with their
+    own estimate, spliceCorrelation(). Two differences, both because here the
+    forecast is good: the material of both voices is in the ring already or
+    about to repeat, and the generator says how the new voice's rate will move.
+      - rho may go down to kMinSpliceRho = -0.8, a lift of at most 10 dB. A held
+        note cut at an arbitrary phase is as often out of phase as in phase, and
+        stopping at 0 would leave all of those splices dipping. At rho = -1 the
+        voices cancel outright in mid-fade, and no gain can fill that.
+      - the reference is the mean of the two powers, not their product, so a
+        loud and a silent voice count as unrelated whatever their shapes.
+
+    The catchup hand-over (same position, by definition correlated) keeps the
+    plain raised cosine.
 
     Engaged-trim blend (`trimAmount`): OUTPUT_GAIN must never touch the
     Bypassed path (bitwise contract), so a non-default trim would STEP by
@@ -145,7 +156,8 @@ public:
     static constexpr double kCatchupRatio  = 1.25;
     static constexpr double kMaxCatchupMs  = 250.0;
     static constexpr double kSkipXfadeMs   = 50.0;
-    static constexpr int    kRhoPoints     = 1024;   // resync correlation estimate
+    static constexpr int    kRhoPoints     = 1024;   // correlation estimates: points at most
+    static constexpr double kMinSpliceRho  = -0.8;   // Glitch splices: lift <= 10 dB
 
     void prepare (double sampleRate) noexcept
     {
@@ -500,7 +512,7 @@ public:
                         : (double) live - mo.jumpAmount;           // snap toward the live head
 
                     spliceCarrierTo (v, ring, target, lastContinuousR,
-                                     juce::jmax (2, mo.xfLen));
+                                     juce::jmax (2, mo.xfLen), mo.path);
                 }
 
                 r = mo.r;
@@ -633,7 +645,8 @@ private:
     static float matchedGain (float a, float b, float rho) noexcept
     {
         // a^2 + b^2 + 2 rho a b with a + b = 1, in the form that is exactly 1
-        // at rho = 1. Never below 0.5, so the root is safe.
+        // at rho = 1. At least (1 + rho) / 2, so the root is safe down to
+        // kMinSpliceRho.
         return 1.0f / std::sqrt (1.0f - 2.0f * a * b * (1.0f - rho));
     }
 
@@ -681,17 +694,69 @@ private:
         return rho >= 0.999999 ? 1.0f : (float) juce::jmax (0.0, rho);
     }
 
+    /** Correlation a Glitch splice is about to see, in [kMinSpliceRho, 1].
+
+        Follows both voices over the coming fade: the old one from `from` at its
+        latched rate, the new one from `to` along `path`. Where the old voice
+        would run past the live head, both are moved back by the same amount, so
+        the lag between them is kept and only material in the ring is read.
+        Weighted and gated like resyncCorrelation(); at most 2 * kRhoPoints reads
+        per channel, once per splice, no allocation. */
+    float spliceCorrelation (const CaptureBuffer& ring, double from, double fromRate, double to,
+                             ContinuousMotion::RatePath path, int len) const noexcept
+    {
+        const double live   = (double) (ring.getTotalWritten() - 1);
+        const double back   = juce::jmax (0.0, from + juce::jmax (0.0, fromRate) * (double) len - live);
+        const int    stride = juce::jmax (1, (len + kRhoPoints - 1) / kRhoPoints);
+
+        double xy = 0.0, xx = 0.0, yy = 0.0;
+        double posX = from - back, posY = to - back + path.r;
+
+        for (int n = 0; n < len; ++n)
+        {
+            posX += fromRate;
+            if (n > 0)
+                posY += path.next();
+
+            if (n % stride != 0)
+                continue;
+
+            const auto   tX = (juce::int64) std::llround (VarispeedVoice::clampToRing (posX, ring));
+            const auto   tY = (juce::int64) std::llround (VarispeedVoice::clampToRing (posY, ring));
+            const double b  = (double) hann.readAt (0.5f * (float) n / (float) (len - 1));
+            const double w  = b * (1.0 - b);
+
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const double x = (double) ring.readAbs (ch, tX);
+                const double y = (double) ring.readAbs (ch, tY);
+                xy += w * x * y;
+                xx += w * x * x;
+                yy += w * y * y;
+            }
+        }
+
+        const double norm = 0.5 * (xx + yy);
+        if (! (norm > 1.0e-12))
+            return 1.0f;
+
+        const double rho = xy / norm;
+        return rho >= 0.999999 ? 1.0f : (float) juce::jmax (kMinSpliceRho, rho);
+    }
+
     /** Continuous-mode position jump (stutter loop-back / resync-snap): the
         same voice-swap-through-a-splice as enterResync, but the STATE does not
         change — the fade completing while ContinuousMotionState never touches
         Bypassed (the ResyncXfade guard in tick() sees to that). Target is
         clamped to the ring's serviceable span before it lands in a voice. */
     void spliceCarrierTo (VarispeedVoice* v, const CaptureBuffer& ring,
-                          double targetAbs, double rLatchForFading, int xfLen) noexcept
+                          double targetAbs, double rLatchForFading, int xfLen,
+                          const ContinuousMotion::RatePath& path) noexcept
     {
         targetAbs = VarispeedVoice::clampToRing (targetAbs, ring);
 
         startXfade (carrier, rLatchForFading, wetFade, xfLen);
+        xfRho = spliceCorrelation (ring, v[carrier].readAbsFrac, rLatchForFading, targetAbs, path, xfLen);
 
         const int rider = 1 - carrier;
         v[rider].readAbsFrac = targetAbs;

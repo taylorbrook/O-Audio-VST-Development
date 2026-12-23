@@ -2,6 +2,25 @@
 
 All notable changes to O-Tapestop are documented here.
 
+## [1.8.1] - 2026-12-23
+
+**Glitch splices keep their level, and deep, chaotic Wobble stays near the mix. Four factory presets sound slightly different: see below. No parameter, range or preset value changed.**
+
+### Fixed
+- **Level dip at Glitch splices.** Every stutter, shuffle and snap splice lost about 3 dB in the middle, and up to 9 dB on held notes. Each splice now measures how alike the two sides are and sets its gain to match. Averaged over many splices, noise and mid-range notes stay within 0.4 dB without the bump an equal-power fade would add. Low notes still dip a little (1.5 dB at 80 Hz, was 5 dB), because two sides in exactly opposite phase cancel whatever the gain.
+- **Wobble ran far behind the mix at high DEPTH and CHAOS.** At 100 / 100 it averaged 0.36 s late and peaked near 1 s. It now averages 0.07 s and stays under 0.12 s for 95 % of the time (RATE 1.2 Hz). Pitch swings are as wide as before (145.0 cents standard deviation, was 146.5).
+
+### What you will hear
+- Glitch, Total Meltdown, Data Rot, Sputter: the splices are typically 1.6 to 2.4 dB louder, 6.3 dB at most. Splices take up 0.3 % (Sputter) to 10 % (Data Rot) of the time; timing and pitch are unchanged, and overall level rises by less than 0.1 dB.
+- The other 24 factory presets are bit-identical to 1.8.0.
+- Your own Wobble settings above about DEPTH 59 at CHAOS 100, 74 at CHAOS 50 or 88 at CHAOS 25: the slow pitch drift comes and goes faster, in about a second instead of five at the deepest settings.
+- Slow RATE settings gain less (0.3 Hz: 0.41 to 0.25 s), and below about 0.16 Hz nothing changes: there the wobble itself needs the room.
+
+### Testing
+- Render harness 138 / 138; the same harness on the 1.8.0 source fails 7 of the 11 new checks. The new checks also hold the pitch range, no splices in Wobble, and no click when DEPTH jumps.
+- All 28 presets rendered on 1.8.0 and 1.8.1 with three inputs.
+- Not yet listened to.
+
 ## [1.8.0] - 2026-12-22
 
 **Continuous mode stays near the mix, fast playback no longer aliases, and the return to live holds its level. Existing presets sound different: see below. No parameter, range or preset value changed.**

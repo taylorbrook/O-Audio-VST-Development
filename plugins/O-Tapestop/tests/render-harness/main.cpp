@@ -1000,6 +1000,263 @@ void runResyncLevelProbes()
 }
 
 //==============================================================================
+// Deep, chaotic Wobble stays near the mix without losing pitch
+//
+// Lag and pitch over the same four ten-minute walks as runMotionLagProbes().
+// The two have to be judged together: any lag can be bought by flattening the
+// wobble. Pitch is what the playhead really did (its step per millisecond, so
+// anything cut off at the live head counts as lost), and the reference figures
+// are 1.8.0's, where these settings averaged 356, 186 and 109 ms behind.
+void runDeepWobbleProbes()
+{
+    struct Case { const char* name; double depth, chaos, meanMax, p95Max, refSd, refLow, refHigh; };
+
+    const Case cases[] = {
+        { "100-100", 1.00, 1.00, 0.080, 0.14, 146.5, -353.9, 295.5 },
+        { "100-50",  1.00, 0.50, 0.080, 0.14, 126.1, -257.4, 221.8 },
+        { "75-100",  0.75, 1.00, 0.070, 0.12,  44.0,  -99.5,  94.7 },
+    };
+
+    for (const auto& c : cases)
+    {
+        std::vector<float> lag, cents;
+        int splices = 0;
+
+        for (double fs : { 44100.0, 48000.0, 88200.0, 96000.0 })
+        {
+            CaptureBuffer     ring;
+            VarispeedVoice    voices[2];
+            TapestopTransport transport;
+            ring.prepare (fs, TapestopProcessor::kCaptureSeconds);
+            transport.prepare (fs);
+            ring.pushSample (0.0f, 0.0f);
+
+            ContinuousMotion::Params mp;
+            mp.character     = ContinuousMotion::Character::Wobble;
+            mp.depth01       = c.depth;
+            mp.mPeak         = 0.001 * std::pow (10.0, 2.08 * c.depth);
+            mp.chaos         = c.chaos;
+            mp.periodSamples = fs / 1.2;
+            transport.engageContinuous (mp, voices, ring);
+
+            const int step = (int) std::lround (fs * 0.001);
+            double last = voices[transport.getCarrierIndex()].readAbsFrac;
+
+            for (int ms = 0; ms < 600000; ++ms)
+            {
+                const int before = transport.getCarrierIndex();
+                for (int i = 0; i < step; ++i)
+                {
+                    ring.pushSample (0.0f, 0.0f);
+                    transport.tick (voices, ring);
+                }
+                if (transport.getCarrierIndex() != before)
+                    ++splices;
+
+                const double now = voices[transport.getCarrierIndex()].readAbsFrac;
+                cents.push_back ((float) (1200.0 * std::log2 (juce::jmax (0.05, (now - last) / step))));
+                lag.push_back ((float) (((double) (ring.getTotalWritten() - 1) - now) / fs));
+                last = now;
+            }
+        }
+
+        auto quantile = [] (std::vector<float>& v, double q)
+        {
+            const auto k = (std::ptrdiff_t) (q * (double) (v.size() - 1));
+            std::nth_element (v.begin(), v.begin() + k, v.end());
+            return (double) v[(size_t) k];
+        };
+
+        double lagMean = 0.0, mean = 0.0, sq = 0.0;
+        for (float x : lag)   lagMean += x;
+        for (float x : cents) { mean += x; sq += (double) x * x; }
+        lagMean /= (double) lag.size();
+        mean    /= (double) cents.size();
+
+        const double sd = std::sqrt (sq / (double) cents.size() - mean * mean);
+        const double lo = quantile (cents, 0.01), hi = quantile (cents, 0.99), p95 = quantile (lag, 0.95);
+
+        check ((juce::String ("WOBBLE-near-mix-") + c.name).toRawUTF8(),
+               lagMean <= c.meanMax && p95 <= c.p95Max,
+               "lag mean " + juce::String (lagMean * 1000.0, 1) + " ms (max " + juce::String (c.meanMax * 1000.0, 0)
+                 + "), 95 % " + juce::String (p95 * 1000.0, 1) + " ms (max " + juce::String (c.p95Max * 1000.0, 0) + ")");
+
+        check ((juce::String ("WOBBLE-keeps-pitch-") + c.name).toRawUTF8(),
+               sd >= 0.97 * c.refSd && sd <= 1.03 * c.refSd && lo <= 0.95 * c.refLow && hi >= 0.95 * c.refHigh
+                 && splices == 0,
+               "sd " + juce::String (sd, 1) + " cents (1.8.0: " + juce::String (c.refSd, 1) + "), 1 % / 99 % "
+                 + juce::String (lo, 1) + " / " + juce::String (hi, 1) + " (" + juce::String (c.refLow, 1) + " / "
+                 + juce::String (c.refHigh, 1) + "), " + juce::String (splices) + " splices");
+    }
+
+    // DEPTH moved while the drift is at its fastest: servo, drift and headroom
+    // all retarget, and none of it may click.
+    {
+        TapestopProcessor p;
+        prepareAndSettle (p, 512);
+        setParam (p, "SYNC_MODE",    1.0f);
+        setParam (p, "MODE",         2.0f);
+        setParam (p, "CONT_DEPTH", 100.0f);
+        setParam (p, "CONT_CHAOS", 100.0f);
+
+        std::vector<Event> events { { 4096, "ENGAGE", 1.0f } };
+        for (int k = 1; k < 24; ++k)
+            events.push_back ({ 4096 + k * 16384, "CONT_DEPTH", (k & 1) != 0 ? 40.0f : 100.0f });
+
+        const int  total = 4096 + 24 * 16384;
+        const auto y     = renderTimeline (p, total, { 512 }, events, sine440);
+        const double d   = juce::jmax (maxFirstDiff (y.L, 4096, total), maxFirstDiff (y.R, 4096, total));
+
+        check ("WOBBLE-depth-jumps-no-click", d <= kP6Bound && allFinite (y.L) && allFinite (y.R),
+               "maxDiff=" + juce::String (d, 5) + " (bound " + juce::String (kP6Bound, 5) + ")");
+    }
+}
+
+//==============================================================================
+// Glitch's own splices hold their level
+//
+// Transport level, over the settings of the four Glitch presets. For every
+// splice: the power that comes out against the power the two voices hand over
+// (their own powers in the proportion of the fade). The tones are fed in
+// quadrature (left sine, right cosine), so a voice's power is constant and a
+// 3 ms fade can be judged on an 80 Hz note.
+//
+// Judged from BOTH sides. Unrelated material dips under an amplitude-sum law
+// and is right under equal power; a held note splices in phase, where equal
+// power bumps, as often as out of phase, where both dip.
+void runGlitchSpliceProbes()
+{
+    using Fill = std::function<double (int, juce::int64, double)>;
+    constexpr double twoPi = juce::MathConstants<double>::twoPi;
+
+    auto tone = [] (double hz) -> Fill
+    {
+        return [hz] (int ch, juce::int64 n, double fs) { return 0.5 * std::sin (twoPi * (hz * (double) n / fs + 0.25 * ch)); };
+    };
+
+    struct Case { const char* name; Fill fill; double meanLo, meanHi, p5Lo, p95Hi; };
+
+    const Case cases[] = {
+        { "noise", [] (int ch, juce::int64 n, double)
+                   {
+                       double v = 0.0;
+                       for (int k = 0; k < 6; ++k)
+                           v += noiseAt ((int) n - k + ch * 100003);
+                       return 0.4 * v;
+                   },                                     -0.3, 0.3, -1.2, 0.8 },
+        { "tone-220", tone (220.0),                       -0.7, 0.2, -3.4, 0.3 },
+        { "tone-997", tone (997.0),                       -0.7, 0.2, -3.4, 0.5 },
+        { "chord", [] (int ch, juce::int64 n, double fs)
+                   {
+                       double v = 0.0;
+                       for (double hz : { 110.0, 164.8, 220.0, 277.2, 329.6, 440.0, 554.4 })
+                           v += 0.12 * std::sin (twoPi * (hz * (double) n / fs + 0.25 * ch) + hz);
+                       return v;
+                   },                                     -0.6, 0.3, -4.0, 1.4 },
+    };
+
+    struct Setting { double depth, chaos, hz; };   // Glitch, Total Meltdown, Sputter, Data Rot
+    const Setting settings[] = { { 0.60, 0.55, 4.0 }, { 0.90, 0.95, 8.0 }, { 0.40, 0.30, 4.0 }, { 0.75, 0.85, 13.0 } };
+
+    for (const auto& c : cases)
+    {
+        double out[10] = {}, want[10] = {};
+        std::vector<double> mid;
+
+        for (const auto& s : settings)
+            for (double fs : { 44100.0, 48000.0, 96000.0 })
+            {
+                CaptureBuffer     ring;
+                VarispeedVoice    voices[2];
+                TapestopTransport transport;
+                WindowLut         hann;
+                ring.prepare (fs, TapestopProcessor::kCaptureSeconds);
+                transport.prepare (fs);
+
+                juce::int64 n = 0;
+                auto feed = [&]
+                {
+                    ring.pushSample ((float) c.fill (0, n, fs), (float) c.fill (1, n, fs));
+                    ++n;
+                };
+                while (n < (juce::int64) fs)
+                    feed();
+
+                ContinuousMotion::Params mp;
+                mp.character     = ContinuousMotion::Character::Glitch;
+                mp.depth01       = s.depth;
+                mp.mPeak         = 0.001 * std::pow (10.0, 2.08 * s.depth);
+                mp.chaos         = s.chaos;
+                mp.periodSamples = fs / s.hz;
+                transport.engageContinuous (mp, voices, ring);
+
+                struct Frame { double mix, before, after; };
+                std::vector<Frame> fade;
+                int carrier = transport.getCarrierIndex();
+
+                auto finish = [&]
+                {
+                    const int len = (int) fade.size();
+                    double got = 0.0, expected = 0.0;
+                    for (int i = 0; i < len; ++i)
+                    {
+                        const float  phi = (float) i / (float) juce::jmax (1, len - 1);
+                        const auto&  f   = fade[(size_t) i];
+                        const double ref = hann.readAt (0.5f + 0.5f * phi) * f.before + hann.readAt (0.5f * phi) * f.after;
+                        out [i * 10 / len] += f.mix / len;
+                        want[i * 10 / len] += ref   / len;
+                        if (phi > 0.3f && phi < 0.7f) { got += f.mix; expected += ref; }
+                    }
+                    if (len > 100 && expected > 1.0e-6 * len)
+                        mid.push_back (10.0 * std::log10 (juce::jmax (1.0e-9, got / expected)));
+                    fade.clear();
+                };
+
+                for (const auto end = n + (juce::int64) (40.0 * fs); n < end;)
+                {
+                    feed();
+                    const auto t = transport.tick (voices, ring);
+
+                    if (t.carrierIdx != carrier) { finish(); carrier = t.carrierIdx; }
+
+                    if (! t.xfActive)
+                    {
+                        if (! fade.empty())
+                            finish();
+                        continue;
+                    }
+
+                    float nl = 0, nr = 0, ol = 0, orr = 0;
+                    voices[t.carrierIdx].readStereo (ring, t.carrierR, nl, nr);
+                    voices[t.fadingIdx].readStereo (ring, t.fadingR, ol, orr);
+                    const double l = ol  * t.fadeOutGain + nl * t.fadeInGain;
+                    const double r = orr * t.fadeOutGain + nr * t.fadeInGain;
+                    fade.push_back ({ l * l + r * r, (double) ol * ol + (double) orr * orr, (double) nl * nl + (double) nr * nr });
+                }
+            }
+
+        double lo = 200.0, hi = -200.0;
+        for (int i = 0; i < 10; ++i)
+        {
+            const double db = 10.0 * std::log10 (juce::jmax (1.0e-12, out[i]) / juce::jmax (1.0e-12, want[i]));
+            lo = juce::jmin (lo, db);
+            hi = juce::jmax (hi, db);
+        }
+        std::sort (mid.begin(), mid.end());
+        const bool   enough = mid.size() > 1000;
+        const double p5  = enough ? mid[mid.size() / 20] : -200.0;
+        const double p95 = enough ? mid[mid.size() - 1 - mid.size() / 20] : 200.0;
+
+        check ((juce::String ("GLITCH-splice-level-") + c.name).toRawUTF8(),
+               enough && lo >= c.meanLo && hi <= c.meanHi && p5 >= c.p5Lo && p95 <= c.p95Hi,
+               juce::String ((int) mid.size()) + " splices: average across the fade " + juce::String (lo, 2) + " .. "
+                 + juce::String (hi, 2) + " dB (allowed " + juce::String (c.meanLo, 1) + " .. " + juce::String (c.meanHi, 1)
+                 + "), mid-fade 5 % / 95 % " + juce::String (p5, 2) + " / " + juce::String (p95, 2) + " dB (allowed "
+                 + juce::String (c.p5Lo, 1) + " / " + juce::String (c.p95Hi, 1) + ")");
+    }
+}
+
+//==============================================================================
 // v1.8 — the audio path away from 48 kHz stereo
 //
 // Every probe above renders at kFs. These repeat the ones that depend on the
@@ -2700,6 +2957,8 @@ int main (int argc, char** argv)
     runMotionLagProbes();
     runFastPlaybackProbes();
     runResyncLevelProbes();
+    runDeepWobbleProbes();
+    runGlitchSpliceProbes();
     runRateAndMonoProbes();
 
     //==========================================================================

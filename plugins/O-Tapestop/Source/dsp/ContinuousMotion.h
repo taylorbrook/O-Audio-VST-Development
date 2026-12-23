@@ -73,6 +73,18 @@
     one sits further back. Engaging with more debt than that (a re-engage
     before the resync) keeps the engage-edge debt as the target: no long pull.
 
+    DRIFT SPEED (Wobble, v1.8.1): the lag a drift costs is its pitch
+    deviation divided by its corner, s' / a (with a = k). At DEPTH 100 / CHAOS
+    100 a 5 s drift of 4.2 % puts 0.21 s RMS on the position, and the headroom
+    for it another 0.34 s on the average. No servo gain alone removes that
+    without removing the drift. So past kDriftLagSeconds the drift and the servo
+    speed up TOGETHER: both corners scale by the same factor, which keeps their
+    ratio and therefore the pitch deviation, and divides the lag by the factor.
+    What changes is how long a wander lasts, not how far it goes. The servo
+    stays below kServoRateShare of the wow frequency, so a slow RATE keeps its
+    swing (and most of its lag, which there is the wow itself). Every setting
+    under the threshold, all factory presets included, is untouched.
+
     DEBT SAFETY (Glitch, 26 s ring): events accumulate
     one-sided debt: selection weights carry exp(−λ·debt·sign) bias, debt-
     positive events are suppressed above kSoftDebtSeconds, and above
@@ -116,19 +128,41 @@ public:
         double    debtNowSamples  = 0.0;    // carrier debt at the engage edge
     };
 
+    /** Forecast of r over a splice, for the transport's correlation estimate:
+        slew to `target`, hold it for `hold` samples (what is left of the event),
+        then return to `rest`. An event that starts inside the fade is not known
+        yet and not in it. */
+    struct RatePath
+    {
+        double r = 1.0, target = 1.0, rest = 1.0, slew = 1.0;
+        int    hold = 0;
+
+        double next() noexcept
+        {
+            const double goal = hold > 0 ? target : rest;
+            hold = juce::jmax (0, hold - 1);
+            r += juce::jlimit (-slew, slew, goal - r);
+            return r;
+        }
+    };
+
     struct Out
     {
         double r          = 1.0;
         int    jumpKind   = 0;    // 0 none, 1 loop-back by jumpAmount, 2 snap to (live − jumpAmount)
         double jumpAmount = 0.0;  // samples
         int    xfLen      = 0;    // splice length in samples (jumpKind != 0 only)
+        RatePath path;            // where r goes during that splice (jumpKind != 0 only)
     };
 
     // Servo / debt policy (research doc "Debt management").
     static constexpr double kServoPerSecond   = 0.2;
     static constexpr double kServoClamp       = 0.002;  // floor of the clamp: ±0.2 % ≈ ±3.5 cents
     static constexpr double kServoDepthFraction = 0.4;  // clamp as a share of the DEPTH peak
-    static constexpr double kDriftSeconds     = 5.0;    // Wobble CHAOS drift time constant
+    static constexpr double kServoMaxDepthFraction = 0.8;  // ... and of a sped-up drift's servo
+    static constexpr double kDriftSeconds     = 5.0;    // Wobble CHAOS drift time constant, at its slowest
+    static constexpr double kDriftLagSeconds  = 0.03;   // RMS lag the drift may cost before it speeds up
+    static constexpr double kServoRateShare   = 0.2;    // sped-up servo gain / wow angular frequency, at most
     static constexpr double kMinHeadroomSeconds = 0.002;
     static constexpr double kMaxHeadroomSeconds = 0.5;
     static constexpr double kSoftDebtSeconds  = 3.0;
@@ -142,7 +176,6 @@ public:
         depthSlewCoeff = std::exp (-1.0 / (kDepthSlewSeconds * fs));
         noiseLpCoeff   = std::exp (-2.0 * juce::MathConstants<double>::pi * 20.0 / fs);
         bandLpCoeff    = std::exp (-2.0 * juce::MathConstants<double>::pi * 30.0 / fs);
-        driftCoeff     = std::exp (-1.0 / (kDriftSeconds * fs)); // τ = 5 s wow drift
         slewStep       = 2.0 / (kSlewSeconds * fs);             // full ±1→∓1 swing in 2 ms
         reset();
     }
@@ -155,6 +188,7 @@ public:
         periodCur = periodTarget = 48000.0;
         debtTarget = 0.0;
         engageDebt = 0.0;
+        updateDriftSpeed();
         phaseW = phaseF = 0.0;
         wowJitter = 0.0;
         wowAmpJitter = 1.0;
@@ -258,6 +292,7 @@ public:
         // Hard rail: the engine's historical rate bound (scratch precedent).
         out.r = juce::jlimit (-2.0, 2.0, out.r);
         rCur  = out.r;
+        out.path.r = out.r;
         return out;
     }
 
@@ -304,6 +339,29 @@ private:
         e3 = std::sqrt (juce::jmax (0.0, 1.0 - a3 * a3));
     }
 
+    /** Wobble only: how much faster than its slowest the CHAOS drift runs, and
+        the servo gain and clamp that go with it. See DRIFT SPEED in the header.
+        A factor of exactly 1 reproduces the plain 5 s drift bit for bit. */
+    void updateDriftSpeed() noexcept
+    {
+        double speed = 1.0;
+
+        if (character == Character::Wobble)
+        {
+            const double lagSeconds = 0.5 * chaos * mPeakTarget
+                                    / std::sqrt (kServoPerSecond * (kServoPerSecond + 1.0 / kDriftSeconds));
+            const double wowOmega   = juce::MathConstants<double>::twoPi * fs / periodTarget;
+            const double fastest    = juce::jmax (1.0, kServoRateShare * wowOmega / kServoPerSecond);
+            speed = juce::jlimit (1.0, fastest, lagSeconds / kDriftLagSeconds);
+        }
+
+        servoGain          = kServoPerSecond * speed;
+        servoDepthFraction = juce::jmin (kServoMaxDepthFraction, kServoDepthFraction * speed);
+        driftCorner        = speed / kDriftSeconds;
+        driftCoeff         = std::exp (-speed / (kDriftSeconds * fs));
+        driftExcite        = std::sqrt (juce::jmax (0.0, 1.0 - driftCoeff * driftCoeff));
+    }
+
     /** Rate contribution that recenters the debt. Positive (faster) when the
         playhead is FURTHER behind than the target — see the header. */
     double servo (double debtSamples) const noexcept
@@ -312,14 +370,15 @@ private:
         // deviation there, so it keeps the ±3.5 cent floor.
         const double limit = character == Character::Glitch
                                ? kServoClamp
-                               : juce::jmax (kServoClamp, kServoDepthFraction * mPeakCur);
+                               : juce::jmax (kServoClamp, servoDepthFraction * mPeakCur);
 
         return juce::jlimit (-limit, limit,
-                             kServoPerSecond * (debtSamples - debtTarget) / fs);
+                             servoGain * (debtSamples - debtTarget) / fs);
     }
 
     void updateDebtTarget() noexcept
     {
+        updateDriftSpeed();   // the headroom below depends on it
         const double floorSamples = character == Character::Glitch ? 0.05 * fs
                                                                    : headroomSamples();
         debtTarget = juce::jmax (engageDebt, floorSamples);
@@ -331,13 +390,13 @@ private:
         of gain k, moves the position by s / sqrt (k (k + a)) seconds RMS. */
     double headroomSamples() const noexcept
     {
-        constexpr double k = kServoPerSecond;
+        const double k = servoGain;
         const double wowSeconds = periodTarget / (fs * juce::MathConstants<double>::twoPi);
         double headroom = 0.0;
 
         if (character == Character::Wobble)
         {
-            const double drift = 0.5 * chaos * mPeakTarget / std::sqrt (k * (k + 1.0 / kDriftSeconds));
+            const double drift = 0.5 * chaos * mPeakTarget / std::sqrt (k * (k + driftCorner));
             headroom = 0.8 * (1.0 + 0.6 * chaos) * mPeakTarget * wowSeconds + 1.5 * drift;
         }
         else
@@ -382,9 +441,9 @@ private:
                                         + 0.20 * std::sin (2.0 * pf)
                                         + 0.24 * std::sin (3.0 * pf)));
 
-        // Chaos: slow OU drift (τ = 5 s) + filtered-noise flutter band above 0.6.
-        ouDrift = driftCoeff * ouDrift
-                + std::sqrt (juce::jmax (0.0, 1.0 - driftCoeff * driftCoeff)) * nextUnitVar (noiseRng);
+        // Chaos: slow OU drift (τ = 5 s, less where it would cost too much
+        // lag) + filtered-noise flutter band above 0.6.
+        ouDrift = driftCoeff * ouDrift + driftExcite * nextUnitVar (noiseRng);
         m += (0.5 * chaos * mPeakCur) * ouDrift;
 
         if (chaos > 0.6)
@@ -551,6 +610,16 @@ private:
 
             if (++eventPos >= eventLen)
                 eventActive = false;
+
+            if (out.jumpKind != 0)
+            {
+                const double debtAfter = out.jumpKind == 1 ? debtSamples + out.jumpAmount
+                                                           : out.jumpAmount;
+                out.path.target = eventType == evStutter ? stutterRate : 1.0;
+                out.path.rest   = 1.0 + servo (debtAfter);
+                out.path.slew   = slewStep;
+                out.path.hold   = eventLen - eventPos;
+            }
         }
 
         if (++cellPos >= cellLen)
@@ -720,7 +789,11 @@ private:
     double debtTarget = 0.0;       // samples behind the live head the servo holds
     double engageDebt = 0.0;       // debt at the engage edge
 
-    double depthSlewCoeff = 0.0, noiseLpCoeff = 0.0, bandLpCoeff = 0.0, driftCoeff = 0.0;
+    double servoGain = kServoPerSecond;               // per second
+    double servoDepthFraction = kServoDepthFraction;
+
+    double depthSlewCoeff = 0.0, noiseLpCoeff = 0.0, bandLpCoeff = 0.0;
+    double driftCorner = 1.0 / kDriftSeconds, driftCoeff = 0.0, driftExcite = 0.0;
     double slewStep = 1.0;
 
     // Wobble

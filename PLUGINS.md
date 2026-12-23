@@ -72,7 +72,7 @@ Ouaricon Plugins:
 | O-ReverseDelay | 📦 Installed | 1.23.1 | Audio Effect (Granular Reverse Delay) | 2026-12-11 |
 | O-Octagon | 📦 Installed | 1.18.0 | Audio Effect (8-Channel DBAP Spatializer) | 2026-12-16 |
 | O-Bitrot | 📦 Installed | 1.17.5 | Audio Effect (Broken-Media Degradation) | 2026-12-23 |
-| O-Tapestop | 📦 Installed | 1.8.0 | Audio Effect (Tapestop/Start + Scratch/Continuous Varispeed) | 2026-12-22 |
+| O-Tapestop | 📦 Installed | 1.8.1 | Audio Effect (Tapestop/Start + Scratch/Continuous Varispeed) | 2026-12-23 |
 | O-Emulator | 📦 Installed | 1.12.3 | Audio Effect (Retro Console Emulation) | 2026-12-23 |
 | O-Granulator | ✅ Working | 1.2.2 | Audio Effect (Live-Input Granular Engine) | 2026-12-22 |
 | O-GranulatorInstrument | 📦 Installed | 1.3.5 | Synth (Sample-Based Polyphonic Granular) | 2026-12-23 |
