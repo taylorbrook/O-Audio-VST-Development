@@ -234,12 +234,36 @@ juce::AudioProcessorValueTreeState::ParameterLayout OFormantAudioProcessor::crea
         juce::NormalisableRange<float> (0.5f, 2.0f, 0.0f),
         1.0f));
 
+    // v1.36.0: Glide Range multiplies the Glide time and is added to the layout
+    // last (below). It is created here so that Pitch Glide's text can show the
+    // time in effect. The range stays 0-1000 ms: automation and presets hold
+    // its 0..1 position, so widening it would move every stored glide time.
+    auto glideRange = std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "glideRange", 2 },
+        "Glide Range",
+        juce::StringArray { "1 s", "7 s" },
+        0);
+    const auto glideFactor = [range = glideRange.get()]
+    {
+        return FormantVoice::glideRangeFactor (static_cast<float> (range->getIndex()));
+    };
+
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "pitchGlide", 1 },
         "Pitch Glide",
         juce::NormalisableRange<float> (0.0f, 1000.0f, 0.0f, 0.3f),
         0.0f,
-        "ms"));
+        juce::AudioParameterFloatAttributes()
+            .withLabel ("ms")
+            .withStringFromValueFunction ([glideFactor] (float ms, int maxLength)
+            {
+                const juce::String text (ms * glideFactor(), 7);   // JUCE's own default format
+                return maxLength > 0 ? text.substring (0, maxLength) : text;
+            })
+            .withValueFromStringFunction ([glideFactor] (const juce::String& text)
+            {
+                return text.getFloatValue() / glideFactor();
+            })));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "transitionTime", 1 },
@@ -468,6 +492,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout OFormantAudioProcessor::crea
         juce::ParameterID { "lyricsEnabled", 1 },
         "Lyrics Enabled",
         false));
+
+    // --- Glide Range (1), v1.36.0 --- last, with version hint 2, so that the
+    // order of the existing parameters does not change in Audio Unit hosts
+    layout.add (std::move (glideRange));
 
     return layout;
 }

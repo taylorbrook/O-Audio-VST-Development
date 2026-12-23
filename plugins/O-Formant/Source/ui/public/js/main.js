@@ -148,6 +148,7 @@ let consonantLevelState, consonantToneState, sibilanceState, consonantVoicingSta
 let consonantAttackState, consonantHoldState, consonantDecayState, consonantTransitionState;
 let attackState, decayState, sustainState, releaseState;
 let formantTopologyState;
+let glideRangeState;
 let formantShiftState, formantSpreadState, pitchGlideState, transitionTimeState, singersFormantState;
 let nasalCouplingState, nasalPlaceState;
 let outputGainState, stereoWidthState;
@@ -282,6 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindKnobs();
   bindToggle();
   bindTopologySelector();
+  bindGlideRange();
   bindEffectsControls();
   drawADSR();
   watchCanvasGeometry();
@@ -345,6 +347,7 @@ function initRelays() {
   formantShiftState = getSliderState('formantShiftSlider');
   formantSpreadState = getSliderState('formantSpreadSlider');
   pitchGlideState = getSliderState('pitchGlideSlider');
+  glideRangeState = getComboBoxState('glideRangeComboBox');
   transitionTimeState = getSliderState('transitionTimeSlider');
   singersFormantState = getSliderState('singersFormantSlider');
   nasalCouplingState = getSliderState('nasalCouplingSlider');
@@ -455,6 +458,10 @@ function initRelays() {
 
   // Topology automation
   formantTopologyState.valueChangedEvent.addListener(() => updateTopologyVisual());
+
+  // Glide Range automation: the switch, and the Glide readout it scales
+  glideRangeState.valueChangedEvent.addListener(() => updateGlideRangeVisual());
+  glideRangeState.propertiesChangedEvent.addListener(() => updateGlideRangeVisual());
 
   // Store map globally
   window._paramMap = paramMap;
@@ -1053,7 +1060,8 @@ function bindKnobs() {
     };
     knobFormat.parse = (t, currentText) => {
       const state = window._paramMap[paramId];
-      return state ? parseParamValue(paramId, state, t, currentText) : null;
+      const shown = state ? parseParamValue(paramId, state, t, currentText) : null;
+      return shown === null ? null : shown / paramDisplayFactor(paramId);
     };
     knob.addEventListener('dblclick', (e) => {
       if (e.altKey) return;
@@ -1283,7 +1291,15 @@ function formatMs(ms) {
   return ms >= 1000 ? (ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms';
 }
 
+// v1.36.0: at 7 s, Glide Range makes every Glide time seven times as long
+// (FormantVoice::glideRangeFactor). The knob's own value stays 0-1000 ms; its
+// readout and typed values are the time in effect.
+function paramDisplayFactor(paramId) {
+  return paramId === 'pitchGlide' && glideRangeState && glideRangeState.getChoiceIndex() === 1 ? 7 : 1;
+}
+
 function formatParamValue(paramId, v, label) {
+  v *= paramDisplayFactor(paramId);
   if (PERCENT_PARAMS.has(paramId)) return Math.round(v * 100) + '%';
   switch (label) {
     case 's':     return formatMs(v * 1000);
@@ -1644,6 +1660,31 @@ function updateTopologyVisual() {
       btn.classList.remove('active');
     }
   });
+}
+
+// ============================================================================
+// Glide Range Switch
+// ============================================================================
+function bindGlideRange() {
+  const control = document.getElementById('glide-range-control');
+  if (!control) return;
+
+  control.addEventListener('click', (e) => {
+    const btn = e.target.closest('.segmented-btn');
+    if (!btn) return;
+    glideRangeState.setChoiceIndex(parseInt(btn.dataset.index, 10));
+    updateGlideRangeVisual();
+  });
+
+  updateGlideRangeVisual();
+}
+
+function updateGlideRangeVisual() {
+  const idx = glideRangeState.getChoiceIndex();
+  document.querySelectorAll('#glide-range-control .segmented-btn').forEach((btn) => {
+    btn.classList.toggle('active', parseInt(btn.dataset.index, 10) === idx);
+  });
+  updateKnobVisual('pitchGlide', pitchGlideState);
 }
 
 // ============================================================================

@@ -2,6 +2,31 @@
 
 All notable changes to O-Formant will be documented in this file.
 
+## [1.36.0] - 2026-12-23
+
+Glide reaches 7 seconds again: a new Glide Range switch, 1 s or 7 s, stands beside Topology on the Synth tab. At 1 s, the default, nothing changes.
+
+### Added
+
+- **Glide Range (1 s / 7 s).** At 7 s, every Glide time is seven times as long, so the knob covers 0 to 7 s. A Glide value from 1.35.0 or earlier gives its old slide back. A change applies from the next note; a slide already under way keeps its time. The Glide readout and typed values are the time in effect: with the knob at 500, the readout is 500 ms at 1 s and 3.50 s at 7 s.
+- The host's own text for Pitch Glide follows the switch as well, in VST3 and AU.
+
+### Compatibility
+
+- The Pitch Glide parameter keeps its 0 to 1000 ms range, so sessions, presets and host automation from 1.35.1 keep their glide times. All of them open at 1 s, also when the switch was at 7 s before, and so do the 16 factory presets.
+- Glide Range is a new parameter (`glideRange`) at the end of the list, with version hint 2. No other parameter changes. A session saved at 7 s and opened in 1.35.1 or earlier slides at the 1 s range.
+
+### Changed
+
+- The Pitch Glide help says that a chord slides from the previous note closest in pitch, and names the new range. French reviewed; Chinese awaits review.
+
+### Testing
+
+- `tests/voice-gate` extended with [range]: slides at 7 s at five Glide times, a switch during a slide, sessions and presets without the parameter opened at 7 s, factory presets, round trips and host text. All 107 checks pass; 1.35.1 fails at the missing parameter.
+- Sessions, presets and host-set values written by 1.35.1 at seven Glide settings: all 21 renders are byte-identical.
+- New `tests/ui_glide_range_check.js`: the switch, the readout, typed values, automation of both parameters, and alignment in three languages. No other element on the page moves.
+- Not yet listened to.
+
 ## [1.35.1] - 2026-12-22
 
 Glide is now the full length of the slide: at 500 ms the note reaches its pitch 500 ms after it starts. No parameter, range or state-format change.

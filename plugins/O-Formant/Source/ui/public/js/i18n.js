@@ -586,20 +586,34 @@ export const I18N = Object.freeze({
               b: '缩放五个共振峰各自与其平均频率之间的距离。小于 1 时它们靠拢，元音变厚；大于 1 时它们散开。范围 0.50 到 2.00。',
               reviewed: 'bt' },
     },
-    // v1.35.0: rewritten for the working Glide; French and Chinese await review
+    // v1.36.0: French reviewed; Chinese awaits review
     'tip.pitchGlide': {
         en: { t: 'Pitch Glide',
               b: 'Time taken to slide from the previous note to the new one when the two touch or '
-               + 'overlap, the portamento of the voice. In a chord, each voice slides from the nearest '
-               + 'note before it. A detached note starts on pitch, and at zero every note does. '
-               + 'Range 0 to 1000 ms.' },
+               + 'overlap, the portamento of the voice. In a chord, each voice slides from the previous '
+               + 'note closest in pitch. A detached note starts on pitch, and at zero every note does. '
+               + 'Range 0 to 1000 ms, or 0 to 7 s with Glide Range at 7 s.' },
         fr: { t: 'Portamento de hauteur',
-              b: 'Temps mis pour glisser de la note précédente à la nouvelle quand les deux se touchent '
-               + 'ou se chevauchent, le portamento de la voix. Dans un accord, chaque voix glisse depuis '
-               + 'la note précédente la plus proche. Une note détachée démarre directement sur sa '
-               + 'hauteur ; à zéro, c’est le cas de toutes. Plage 0 à 1000 ms.', reviewed: false },
+              b: 'Temps mis pour glisser de la note précédente à la nouvelle quand les deux '
+               + 's’enchaînent ou se chevauchent, le portamento de la voix. Dans un accord, chaque voix '
+               + 'glisse depuis la note précédente la plus proche en hauteur. Une note détachée démarre '
+               + 'directement sur sa hauteur ; à zéro, toutes les notes font de même. '
+               + 'Plage 0 à 1000 ms, ou 0 à 7 s si Plage de portamento est sur 7 s.', reviewed: true },
         'zh-Hans': { t: '音高滑音',
-              b: '当前后两个音符相接或重叠时，从上一个音符滑向新音符所用的时间，也就是嗓音的滑音。在和弦中，每个声部从之前最接近的音符滑入。断开的音符直接从自身的音高开始；为零时所有音符都是如此。范围 0 到 1000 ms。',
+              b: '前后两个音符相接或重叠时，从上一个音符滑向新音符所用的时间，也就是嗓音的滑音。在和弦中，每个声部从之前音高最接近的音符滑入。断开的音符直接从自身的音高开始；为零时所有音符都是如此。范围 0 到 1000 ms；滑音范围设为 7 s 时为 0 到 7 s。',
+              reviewed: 'mt' },
+    },
+    'tip.glideRange': {
+        en: { t: 'Glide Range',
+              b: 'How far the Glide knob reaches. At 1 s it covers 0 to 1000 ms. At 7 s every Glide '
+               + 'time is seven times as long, up to 7 seconds, for very slow slides. A change applies '
+               + 'from the next note.' },
+        fr: { t: 'Plage de portamento',
+              b: 'Étendue du bouton Portamento. Sur 1 s, il couvre 0 à 1000 ms. Sur 7 s, chaque temps '
+               + 'de portamento est sept fois plus long, jusqu’à 7 secondes, pour des glissements très '
+               + 'lents. Un changement s’applique à partir de la note suivante.', reviewed: true },
+        'zh-Hans': { t: '滑音范围',
+              b: '滑音旋钮的可调范围。设为 1 s 时为 0 到 1000 ms。设为 7 s 时，每个滑音时间都变为七倍，最长 7 秒，适合非常缓慢的滑音。更改从下一个音符起生效。',
               reviewed: 'mt' },
     },
     'tip.transitionTime': {
@@ -1239,6 +1253,7 @@ export const LABELS = Object.freeze({
     'label.topology':      { en: { t: 'Topology' },   fr: { t: 'Topologie', reviewed: true } , 'zh-Hans': { t: '拓扑', reviewed: 'bt' },},
     'label.shift':         { en: { t: 'Shift' },      fr: { t: 'Décalage',  reviewed: true } , 'zh-Hans': { t: '移位', reviewed: 'bt' },},
     'label.spread':        { en: { t: 'Spread' },     fr: { t: 'Étalement', reviewed: true } , 'zh-Hans': { t: '展宽', reviewed: 'bt' },},
+    'label.glideRange':    { en: { t: 'Glide Range' }, fr: { t: 'Plage de portamento', reviewed: true }, 'zh-Hans': { t: '滑音范围', reviewed: 'mt' } },
     'label.glide':         { en: { t: 'Glide' },      fr: { t: 'Portamento', reviewed: true } , 'zh-Hans': { t: '滑音', reviewed: 'bt' },},
     'label.transition':    { en: { t: 'Transition' }, fr: { t: 'Transition', reviewed: true, sameAsEn: true } , 'zh-Hans': { t: '过渡时间', termNote: 'the Transition Time knob in the Character section; the consonant envelope on the same tab carries its own Transition, so both are qualified', reviewed: 'bt' },},
     'label.focus':         { en: { t: 'Focus' },      fr: { t: 'Focalisation', reviewed: true } , 'zh-Hans': { t: '聚焦', reviewed: 'bt' },},
@@ -1623,10 +1638,11 @@ export const TIP_BINDINGS = [
     ['#consonant-xy-pad',     'tip.consonantPad',  '.consonant-xy-wrap'],
 
     // ── Non-knob parameter controls ──
-    // #topology-control binds BARE. Its wrapper .segmented-wrap is 382 px wide
-    // against the control's own 157 px and the extra width is empty row, so a
-    // walk would arm a hover area the control does not occupy.
+    // The two segmented controls bind BARE. Their .segmented-wrap is wider than
+    // the control (185 px against 153 for the topology) and the extra width is
+    // empty row, so a walk would arm a hover area the control does not occupy.
     ['#topology-control',     'tip.formantTopology'],
+    ['#glide-range-control',  'tip.glideRange'],
     ['#delayModeSelect',      'tip.delayMode'],
     ['#autoConsonant-toggle', 'tip.autoConsonant', '.toggle-wrap'],
     ['#lyricsEnabled-toggle', 'tip.lyricsEnabled', '.toggle-wrap'],

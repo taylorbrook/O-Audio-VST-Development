@@ -61,6 +61,9 @@ public:
     void setLegatoTracker (LegatoTracker* tracker) noexcept { legatoTracker = tracker; }
     void prepare (double sampleRate);
 
+    /** What the Glide Range choice (0 = 1 s, 1 = 7 s) multiplies the Glide time by. */
+    static float glideRangeFactor (float choice) noexcept { return choice > 0.5f ? 7.0f : 1.0f; }
+
     // --- MPESynthesiserVoice pure virtual overrides ---
     void noteStarted() override;
     void noteStopped (bool allowTailOff) override;
@@ -209,6 +212,7 @@ private:
     std::atomic<float>* pFormantShift  = nullptr;
     std::atomic<float>* pFormantSpread = nullptr;
     std::atomic<float>* pPitchGlide    = nullptr;
+    std::atomic<float>* pGlideRange    = nullptr;
     std::atomic<float>* pTransitionTime = nullptr;
     std::atomic<float>* pSourceFilterCoupling = nullptr;
     std::atomic<float>* pSingersFormant = nullptr;

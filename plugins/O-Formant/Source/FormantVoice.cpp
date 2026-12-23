@@ -76,6 +76,7 @@ void FormantVoice::setAPVTS (juce::AudioProcessorValueTreeState* apvts)
     pFormantShift  = apvts->getRawParameterValue ("formantShift");
     pFormantSpread = apvts->getRawParameterValue ("formantSpread");
     pPitchGlide    = apvts->getRawParameterValue ("pitchGlide");
+    pGlideRange    = apvts->getRawParameterValue ("glideRange");
     pTransitionTime = apvts->getRawParameterValue ("transitionTime");
     pSourceFilterCoupling = apvts->getRawParameterValue ("sourceFilterCoupling");
     pSingersFormant = apvts->getRawParameterValue ("singersFormant");
@@ -299,6 +300,8 @@ void FormantVoice::noteStarted()
     }
 
     float glideMs = pPitchGlide != nullptr ? pPitchGlide->load() : 0.0f;
+    if (pGlideRange != nullptr)
+        glideMs *= glideRangeFactor (pGlideRange->load());
     pitchGlide.setTime (glideMs);
 
     // v1.35.0: slide from the note played before this one. This used to be the

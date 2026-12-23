@@ -857,7 +857,12 @@ canvas#xy-pad {
   text-align: center;
 }
 
-/* Segmented control (topology selector) */
+/* Segmented controls (topology selector, glide range) */
+.segmented-row {      /* second control starts at the fourth knob column */
+  display: grid;
+  grid-template-columns: calc(3 * 55px + 2 * 10px) auto;
+  column-gap: 10px;
+}
 .segmented-wrap {
   display: flex;
   flex-direction: column;
@@ -1434,12 +1439,21 @@ canvas#consonant-xy-pad {
 
     <div class="param-group">
       <h3 data-i18n="label.character">Character</h3>
-      <div class="segmented-wrap">
-        <span class="segmented-label" data-i18n="label.topology">Topology</span>
-        <div class="segmented-control" id="topology-control">
-          <button class="segmented-btn active" data-index="0">Cascade</button>
-          <button class="segmented-btn" data-index="1">Parallel</button>
-          <button class="segmented-btn" data-index="2">Hybrid</button>
+      <div class="segmented-row">
+        <div class="segmented-wrap">
+          <span class="segmented-label" data-i18n="label.topology">Topology</span>
+          <div class="segmented-control" id="topology-control">
+            <button class="segmented-btn active" data-index="0">Cascade</button>
+            <button class="segmented-btn" data-index="1">Parallel</button>
+            <button class="segmented-btn" data-index="2">Hybrid</button>
+          </div>
+        </div>
+        <div class="segmented-wrap">
+          <span class="segmented-label" data-i18n="label.glideRange">Glide Range</span>
+          <div class="segmented-control" id="glide-range-control">
+            <button class="segmented-btn active" data-index="0">1 s</button>
+            <button class="segmented-btn" data-index="1">7 s</button>
+          </div>
         </div>
       </div>
       <div class="param-row">

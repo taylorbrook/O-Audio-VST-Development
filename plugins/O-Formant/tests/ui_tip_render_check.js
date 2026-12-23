@@ -932,9 +932,9 @@ const PAGE_UNREACHABLE = [
             `[8] the page carries 47 [data-param] control cells — got ${dataParams}`);
         // v1.28.0: ELEVEN non-[data-param] anchors, not ten — #tips-toggle joined
         // #gear-btn and #lang-select when the settings popover grew a hover-help
-        // switch.
-        check(TIP_BINDINGS.length === dataParams + 11,
-            `[8] one tip per control: ${dataParams} [data-param] cells + 11 non-data-param anchors `
+        // switch. v1.36.0: TWELVE, with #glide-range-control.
+        check(TIP_BINDINGS.length === dataParams + 12,
+            `[8] one tip per control: ${dataParams} [data-param] cells + 12 non-data-param anchors `
             + `vs ${TIP_BINDINGS.length} bindings`);
         check(resolution.filter(r => r.found).length === TIP_BINDINGS.length,
             `[8] every TIP_BINDINGS row resolved — ${resolution.filter(r => r.found).length} of `

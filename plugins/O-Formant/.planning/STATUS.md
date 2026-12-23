@@ -3,8 +3,8 @@ plugin: O-Formant
 stage: 4
 status: complete
 phase: verified
-version: 1.35.1
-last_updated: 2026-12-22
+version: 1.36.0
+last_updated: 2026-12-23
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -24,6 +24,10 @@ contract_checksums:
 Stage: 4 of 4 (Polish) -- VERIFIED COMPLETE
 Status: All stages verified, pluginval level 10 PASSED (VST3 + AU)
 Progress: [####################] 100%
+
+## v1.36.0 -- Glide Range switch (2026-12-23)
+
+- New choice parameter `glideRange` (1 s / 7 s, default 1 s, last, version hint 2): multiplies the Glide time by seven at note-on. `pitchGlide` keeps 0-1000 ms because presets and VST3/AU automation store its 0..1 position; never widen it. `FormantVoice::glideRangeFactor` is the one place with the factor in C++, `paramDisplayFactor` in main.js its twin for the readout. `tests/voice-gate` [range], new `tests/ui_glide_range_check.js`. Listening pass owed; Chinese Glide texts await review.
 
 ## v1.35.1 -- Glide time is the full slide (2026-12-22)
 

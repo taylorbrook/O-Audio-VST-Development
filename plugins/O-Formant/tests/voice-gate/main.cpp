@@ -7,7 +7,7 @@
 /*
   ==============================================================================
 
-    O-Formant voice gate (v1.35.0, extended v1.35.1) — review findings
+    O-Formant voice gate (v1.35.0, extended v1.35.1, v1.36.0) — review findings
     O-Formant-1 (Pitch Glide) and O-Formant-2 (host blocks longer than
     prepared). Uses only interfaces that exist in v1.34.6, so the same file
     builds against the old source as its negative control.
@@ -22,6 +22,11 @@
               ten intervals, five times and four sample rates, with the slide
               still one exponential approach. Then the whole plugin at 500 ms:
               pitch read 500-540 ms after the note-on.
+      [range] (v1.36.0) Glide Range: seven times the Glide time at 7 s, for the
+              next note only; sessions and presets without the parameter open at
+              1 s, whatever the switch was; the text hosts show for Pitch Glide.
+              A source without the parameter fails the first check and skips
+              the rest.
       [block] prepare (256) + one 1024 block against prepare (1024) + the same
               block, one effect at a time, with Guard Malloc loaded into the
               oversized child: a write past any heap buffer ends the child.
@@ -110,6 +115,8 @@ struct Setup
     juce::String kbm;
     const char* preset = nullptr;          // loaded before the last note-on
     double retuneMs = -1.0;                // when set, `scale` is loaded then
+    float glideRange = 0.0f;               // 1 = the 7 s range
+    double rangeOffMs = -1.0;              // when set, back to the 1 s range then
 };
 
 /** Bare voice: no noise, no modulation, no effects, both channels equal. */
@@ -130,6 +137,7 @@ Buffer render (const std::vector<Ev>& evs, double lengthMs, const Setup& s)
         set (proc, "sustain", 1.0f);
         set (proc, "release", s.releaseSec);
         set (proc, "pitchGlide", s.glideMs);
+        if (s.glideRange > 0.0f) set (proc, "glideRange", s.glideRange);
     };
     bare();
     if (! s.scale.empty() && s.retuneMs < 0.0) proc.tuningEngine.setCustomIntervals (s.scale, "gate");
@@ -160,6 +168,8 @@ Buffer render (const std::vector<Ev>& evs, double lengthMs, const Setup& s)
         }
         if (s.retuneMs >= 0.0 && at (s.retuneMs) >= pos && at (s.retuneMs) < pos + s.block)
             proc.tuningEngine.setCustomIntervals (s.scale, "gate");
+        if (s.rangeOffMs >= 0.0 && at (s.rangeOffMs) >= pos && at (s.rangeOffMs) < pos + s.block)
+            set (proc, "glideRange", 0.0f);
         juce::MidiBuffer midi;
         for (const auto& e : evs)
         {
@@ -569,6 +579,147 @@ void blockChecks (const char* self)
 }
 
 //==============================================================================
+// [range]
+//==============================================================================
+
+/** An octave slide with everything at its default but Glide. */
+Buffer playSlide (OFormantAudioProcessor& proc)
+{
+    proc.setPlayConfigDetails (0, 2, kRate, 256);
+    proc.prepareToPlay (kRate, 256);
+    Buffer all;
+    juce::AudioBuffer<float> buf (2, 256);
+    for (int b = 0; b < 280; ++b)      // 1.5 s
+    {
+        juce::MidiBuffer midi;
+        if (b == 0)  midi.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
+        if (b == 60) { midi.addEvent (juce::MidiMessage::noteOn (1, 72, 0.8f), 0); midi.addEvent (juce::MidiMessage::noteOff (1, 60), 48); }
+        proc.processBlock (buf, midi);
+        for (int ch = 0; ch < 2; ++ch)
+            all.insert (all.end(), buf.getReadPointer (ch), buf.getReadPointer (ch) + 256);
+    }
+    return all;
+}
+
+void rangeChecks()
+{
+    juce::RangedAudioParameter* range = nullptr;
+    OFormantAudioProcessor probe;
+    range = probe.getAPVTS().getParameter ("glideRange");
+    check (range != nullptr, "[range] the Glide Range parameter exists");
+    if (range == nullptr) return;
+
+    auto* glide = probe.getAPVTS().getParameter ("pitchGlide");
+    check (probe.getParameters().getLast() == range && range->getVersionHint() == 2 && range->getDefaultValue() == 0.0f,
+           "[range] it is last in the list, version hint 2, default 1 s");
+    check (std::abs (glide->convertFrom0to1 (0.5f) - 99.2126f) < 0.001f && glide->convertFrom0to1 (1.0f) == 1000.0f,
+           "[range] Pitch Glide keeps its range: 0.5 is %.4f ms, 1.0 is %.1f ms", glide->convertFrom0to1 (0.5f), glide->convertFrom0to1 (1.0f));
+
+    // The slide itself
+    const std::vector<Ev> octave { { Ev::on, 100, 60 }, { Ev::on, 500, 72 }, { Ev::off, 510, 60 } };
+    const double C4 = hz (60), C5 = hz (72);
+    for (float ms : { 20.0f, 50.0f, 100.0f })
+    {
+        // Short enough to exist in both ranges: the same slide, sample for sample
+        Setup lng, sht; lng.glideMs = ms; lng.glideRange = 1.0f; sht.glideMs = 7.0f * ms;
+        const auto a = render (octave, 1500.0, lng), b = render (octave, 1500.0, sht);
+        float worst = 0.0f, peak = 0.0f;
+        for (size_t i = 0; i < a.size(); ++i) { worst = juce::jmax (worst, std::abs (a[i] - b[i])); peak = juce::jmax (peak, std::abs (b[i])); }
+        check (peak > 0.001f && worst < 0.005f * peak, "[range] 7 s, Glide %.0f ms is the 1 s range at %.0f ms (difference %.1e, peak %.1e; pitch 90 ms in %.1f and %.1f Hz)",
+               ms, 7.0f * ms, worst, peak, pitchOfNote (octave, 1, lng, 70.0), pitchOfNote (octave, 1, sht, 70.0));
+    }
+    for (float ms : { 500.0f, 1000.0f })
+        for (double frac : { 0.1, 0.4, 1.0 })
+        {
+            Setup s; s.glideMs = ms; s.glideRange = 1.0f;
+            const double after = frac * 7.0 * ms;
+            const double got = pitchOfNote (octave, 1, s, after), want = course (C4, C5, after + 20.0, 7.0 * ms);
+            check (std::abs (cents (got, want)) < 20.0, "[range] 7 s, Glide %.0f ms, %.2f s in: %.1f Hz, expected %.1f",
+                   ms, after * 0.001, got, want);
+        }
+    {
+        Setup s; s.glideMs = 300.0f; s.glideRange = 1.0f; s.rangeOffMs = 600.0;
+        const double got = pitchOfNote (octave, 1, s, 500.0), want = course (C4, C5, 520.0, 2100.0);
+        check (std::abs (cents (got, want)) < 20.0, "[range] switching to 1 s during a slide leaves it alone: %.1f Hz, expected %.1f", got, want);
+        Setup z; z.glideMs = 0.0f; z.glideRange = 1.0f;
+        const double onPitch = pitchOfNote (octave, 1, z);
+        check (std::abs (cents (onPitch, C5)) < 20.0, "[range] 7 s, Glide 0: starts on pitch, %.1f Hz", onPitch);
+    }
+
+    // Sessions and presets from before the parameter, opened while at 7 s
+    for (float norm : { 0.25f, 0.75f, 1.0f })
+    {
+        OFormantAudioProcessor source;
+        source.getAPVTS().getParameter ("pitchGlide")->setValueNotifyingHost (norm);
+
+        juce::MemoryBlock state;
+        source.getStateInformation (state);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+        auto* child = xml->getChildByAttribute ("id", "glideRange");
+        check (child != nullptr, "[range] a saved session carries the parameter");
+        xml->removeChildElement (child, true);
+        juce::AudioProcessor::copyXmlToBinary (*xml, state);
+
+        auto& presets = source.getPresetManager();
+        const auto file = presets.getUserPresetsDirectory().getChildFile ("before.json");
+        check (presets.savePreset ("before"), "[range] gate preset saves");
+        auto json = juce::JSON::parse (file);
+        json["parameters"].getDynamicObject()->removeProperty ("glideRange");
+        file.replaceWithText (juce::JSON::toString (json));
+
+        const auto want = playSlide (source);
+        for (bool session : { true, false })
+        {
+            OFormantAudioProcessor p;
+            set (p, "glideRange", 1.0f);
+            if (session) p.setStateInformation (state.getData(), (int) state.getSize());
+            else         check (p.getPresetManager().loadPreset ("before"), "[range] gate preset loads");
+            const float r = p.getAPVTS().getRawParameterValue ("glideRange")->load();
+            check (r == 0.0f && playSlide (p) == want, "[range] old %s at Glide %.2f opened at 7 s: back at 1 s (%.0f), same audio",
+                   session ? "session" : "preset", norm, r);
+        }
+    }
+    {
+        // Factory presets do not name the parameter; every one loads at 1 s
+        int at1s = 0, count = 0;
+        OFormantAudioProcessor p;
+        for (const auto& category : p.getPresetManager().getPresetListWithCategories())
+            for (const auto& name : category.second)
+            {
+                if (name == "before") continue;
+                set (p, "glideRange", 1.0f);
+                ++count;
+                at1s += p.getPresetManager().loadPreset (name) && p.getAPVTS().getRawParameterValue ("glideRange")->load() == 0.0f;
+            }
+        check (count == 16 && at1s == 16, "[range] %d of %d factory presets load at 1 s", at1s, count);
+    }
+    {
+        // 7 s survives a session and a preset
+        OFormantAudioProcessor a, b, c;
+        set (a, "glideRange", 1.0f); set (a, "pitchGlide", 500.0f);
+        juce::MemoryBlock state;
+        a.getStateInformation (state);
+        b.setStateInformation (state.getData(), (int) state.getSize());
+        a.getPresetManager().savePreset ("long");
+        const bool loaded = c.getPresetManager().loadPreset ("long");
+        const auto at = [] (OFormantAudioProcessor& p, const char* id) { return p.getAPVTS().getRawParameterValue (id)->load(); };
+        check (at (b, "glideRange") == 1.0f && std::abs (at (b, "pitchGlide") - 500.0f) < 0.01f, "[range] 7 s and 500 ms return from a session");
+        check (loaded && at (c, "glideRange") == 1.0f && std::abs (at (c, "pitchGlide") - 500.0f) < 0.01f, "[range] 7 s and 500 ms return from a preset");
+    }
+    {
+        // The text both wrappers ask the parameter for
+        const auto shown = [&] (float norm) { return glide->getText (norm, 128); };
+        juce::AudioParameterFloat stock ({ "x", 1 }, "x", juce::NormalisableRange<float> (0.0f, 1000.0f, 0.0f, 0.3f), 0.0f);
+        const auto plain = static_cast<juce::AudioProcessorParameter&> (stock).getText (0.5f, 128);
+        check (shown (0.5f) == plain, "[range] host text at 1 s is what it was: %s", shown (0.5f).toRawUTF8());
+        range->setValueNotifyingHost (1.0f);
+        check (std::abs (shown (0.5f).getFloatValue() - 694.488f) < 0.01f && shown (1.0f).getFloatValue() == 7000.0f,
+               "[range] host text at 7 s: 0.5 reads %s, 1.0 reads %s", shown (0.5f).toRawUTF8(), shown (1.0f).toRawUTF8());
+        check (std::abs (glide->convertFrom0to1 (glide->getValueForText ("3500")) - 500.0f) < 0.01f, "[range] 3500 typed in the host at 7 s sets the knob to 500");
+    }
+}
+
+//==============================================================================
 // --dump: normal use, for an old / new byte comparison
 //==============================================================================
 
@@ -671,6 +822,7 @@ int main (int argc, char** argv)
     {
         glideChecks();
         arriveChecks();
+        rangeChecks();
         blockChecks (argv[0]);
     }
 

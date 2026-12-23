@@ -54,6 +54,7 @@ OFormantEditor::OFormantEditor (OFormantAudioProcessor& p)
     formantShiftRelay  = std::make_unique<juce::WebSliderRelay> ("formantShiftSlider");
     formantSpreadRelay = std::make_unique<juce::WebSliderRelay> ("formantSpreadSlider");
     pitchGlideRelay    = std::make_unique<juce::WebSliderRelay> ("pitchGlideSlider");
+    glideRangeRelay    = std::make_unique<juce::WebComboBoxRelay> ("glideRangeComboBox");
     transitionTimeRelay = std::make_unique<juce::WebSliderRelay> ("transitionTimeSlider");
     singersFormantRelay = std::make_unique<juce::WebSliderRelay> ("singersFormantSlider");
     nasalCouplingRelay = std::make_unique<juce::WebSliderRelay> ("nasalCouplingSlider");
@@ -132,6 +133,7 @@ OFormantEditor::OFormantEditor (OFormantAudioProcessor& p)
             .withOptionsFrom (*formantShiftRelay)
             .withOptionsFrom (*formantSpreadRelay)
             .withOptionsFrom (*pitchGlideRelay)
+            .withOptionsFrom (*glideRangeRelay)
             .withOptionsFrom (*transitionTimeRelay)
             .withOptionsFrom (*singersFormantRelay)
             .withOptionsFrom (*nasalCouplingRelay)
@@ -748,6 +750,7 @@ OFormantEditor::OFormantEditor (OFormantAudioProcessor& p)
     formantShiftAttachment  = std::make_unique<juce::WebSliderParameterAttachment> (*apvts.getParameter ("formantShift"), *formantShiftRelay);
     formantSpreadAttachment = std::make_unique<juce::WebSliderParameterAttachment> (*apvts.getParameter ("formantSpread"), *formantSpreadRelay);
     pitchGlideAttachment    = std::make_unique<juce::WebSliderParameterAttachment> (*apvts.getParameter ("pitchGlide"), *pitchGlideRelay);
+    glideRangeAttachment    = std::make_unique<juce::WebComboBoxParameterAttachment> (*apvts.getParameter ("glideRange"), *glideRangeRelay);
     transitionTimeAttachment = std::make_unique<juce::WebSliderParameterAttachment> (*apvts.getParameter ("transitionTime"), *transitionTimeRelay);
     singersFormantAttachment = std::make_unique<juce::WebSliderParameterAttachment> (*apvts.getParameter ("singersFormant"), *singersFormantRelay);
     nasalCouplingAttachment = std::make_unique<juce::WebSliderParameterAttachment> (*apvts.getParameter ("nasalCoupling"), *nasalCouplingRelay);
@@ -838,6 +841,7 @@ OFormantEditor::~OFormantEditor()
     outputGainAttachment.reset();
     singersFormantAttachment.reset();
     transitionTimeAttachment.reset();
+    glideRangeAttachment.reset();
     pitchGlideAttachment.reset();
     formantSpreadAttachment.reset();
     formantTopologyAttachment.reset();
@@ -895,6 +899,7 @@ OFormantEditor::~OFormantEditor()
     outputGainRelay.reset();
     singersFormantRelay.reset();
     transitionTimeRelay.reset();
+    glideRangeRelay.reset();
     pitchGlideRelay.reset();
     formantSpreadRelay.reset();
     formantTopologyRelay.reset();
