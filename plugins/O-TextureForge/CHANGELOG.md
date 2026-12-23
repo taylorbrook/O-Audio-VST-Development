@@ -1,5 +1,54 @@
 # O-TextureForge Changelog
 
+## [1.10.0] - 2026-12-22
+
+**Notes below C4 sound cleaner, in old sessions too, and corpora are converted to the session rate without false tones.** No parameter, range or UI change.
+
+### What you will hear
+
+- **Pitch-Mapped notes below C4 lose their false high tones and get their treble back.** This applies to sessions saved by earlier versions as well. With 44.1 kHz files, 10-20 kHz drops 15-45 dB at C2, where nothing real belongs; on most material real treble comes back by about 2-4 dB at 5-10 kHz around G2, and by 1-3 dB at 10-20 kHz at B3. Overall level moves 0.5 dB or less.
+- **A file whose rate differs from the session's is converted cleanly.** 44.1 kHz files gain up to 1.4 dB above 10 kHz. High-rate files no longer fold content above the session's range back down, so a very bright 96 kHz file can play about 1 dB quieter.
+- C4 and above, Trigger + Modulate and Generative Drone are bit-identical to 1.9.1 when the file and the session have the same rate.
+
+### Old sessions keep their map and their grains
+
+The converted corpus is also what the grain analysis reads, so the cleaner one moves the map and changes which grains are picked whenever the file and session rates differ. A session saved by 1.9.1 or earlier therefore keeps its original analysis: same map, same grains, cleaner sound. Newly loaded files get the new analysis.
+
+**To move an old session to the new analysis, load the same file again** (drop it on the map), then save. Expect different grains, and possibly a different level, if the file and session rates differ.
+
+### Fixed
+
+- **Grains below C4 read the corpus with two-point linear interpolation** (`dsp/GrainScheduler.cpp`). It left image tones, which a slower rate moves down into the audible band, and dulled the top. Every rate other than exactly 1 now takes the band-limited read that notes above C4 have used since 1.7.0.
+- **The corpus was resampled at load with a 5-point Lagrange interpolator** (`dsp/CorpusLoader.cpp`), which has no anti-alias filter and put the corpus 2 source samples late. It is now a Kaiser-windowed sinc, `dsp/KaiserResampler.h`, copied from O-GranulatorInstrument. It runs on the loader thread and can be cancelled. Corpus length, grain count and grain starts are unchanged.
+
+### State format
+
+`<CORPUS>` gains `analysis="1"` (as 1.9.1 and earlier) or `analysis="2"`. Absent means 1. It is kept through re-saves, rate changes and Locate, unless Locate loads different audio. 1.9.1 ignores it and opens 1.10.0 sessions.
+
+### Notes
+
+- Load time: a 10-minute 44.1 kHz file takes about 3 s more CPU in a 48 kHz session and 6 s more at 96 kHz. Peak memory is unchanged. Files at the session rate load as before.
+- 64 grains below C4 cost what 64 grains above C4 already did, about 3.7 % of one core at 48 kHz (was 1.4 %).
+- Trade-off at the very top: a 20 kHz partial played an octave down in a 44.1 kHz session is 10.4 dB down (was 4.8 dB). Up to 16 kHz every partial is closer to flat than before.
+
+### Testing
+
+- New `tests/interp-gate`, run on this source and on the 1.9.1 backup. 1.10.0 passes every row; 1.9.1 fails the five defect rows.
+
+  | Worst case | 1.9.1 | 1.10.0 |
+  |---|---|---|
+  | Resampler, false tones, 1-18 kHz, 7 rate pairs | -12 dB | -107 dB |
+  | Resampler, fold-back from above the session's range | 0 dB | -103 dB |
+  | Resampler, level error to 18 kHz | 2.8 dB | 0.00 dB |
+  | Grains C2-B3, false tones, 4-12 kHz | -15 dB | -66 dB |
+  | Grains C2-B3, loss at 12 kHz | -1.8 dB | 0.0 dB |
+
+- The same gate restores a session saved by the 1.9.1 source at 44.1, 48 and 96 kHz: every descriptor, grain start and PCA map point is identical, and at 44.1 kHz (the file's rate) so is the audio.
+- state_gate, reaper_stress, prepare_stress, index_stress, gate_v180 and alias-gate pass. gate_v170 required notes below C4 to match 1.6.2; those three rows now cover C4 only.
+- Sessions saved by the installed 1.9.1 AU, reopened in the installed 1.10.0 AU at 44.1, 48 and 96 kHz: parameters, seed and corpus hash are unchanged and the original analysis is kept. With a 44.1 kHz file the Drone render is bit-identical at 44.1 kHz; every other Drone and C3 render plays the same grains, within 0.25 dB.
+- auval passes. pluginval strictness 10 passes on VST3 and AU.
+- Not yet listened to.
+
 ## [1.9.1] — 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

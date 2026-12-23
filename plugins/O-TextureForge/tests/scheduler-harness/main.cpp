@@ -5,7 +5,8 @@
 // usage: tfh <mode 0|1|2> <density> <variation> <seed> <block 32|512|441|var> <align free|512>
 //            <path kd|proj|rand> <out.f32> [processorTail 0|1]
 // env (v1.7.0): TF_BLR=1 builds the corpus mipmap (new engine only), as the loader
-// does; TF_NOTE_MAX=<n> clamps every note to n (both engines), e.g. 60 = rate <= 1.
+// does; TF_NOTE_MAX=<n> clamps every note to n (both engines), e.g. 60 = rate <= 1;
+// TF_NOTE_MIN=<n> clamps from below (both at 60 = rate 1 only).
 // env (v1.8.0, new engine only): TF_W="t,b,x,e" weight multipliers (timbre,
 // brightness, texture, energy; 1 = shipped) -> a SearchIndex built as the
 // processor's worker does (TF_W_FORCE=1 builds one even at all-1); TF_SPREAD,
@@ -114,6 +115,13 @@ static std::vector<Ev> makeEvents(int mode, int align)
         for (auto& x : ev)
             if (x.msg.isNoteOnOrOff() && x.msg.getNoteNumber() > cap)
                 x.msg.setNoteNumber(cap);
+    }
+    if (const char* e = std::getenv("TF_NOTE_MIN"))
+    {
+        const int low = std::atoi(e);
+        for (auto& x : ev)
+            if (x.msg.isNoteOnOrOff() && x.msg.getNoteNumber() < low)
+                x.msg.setNoteNumber(low);
     }
     std::stable_sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.pos < b.pos; });
     return ev;

@@ -27,7 +27,7 @@ juce_add_plugin(OuariconTextureForge
     PLUGIN_CODE OuTF
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-TextureForge${OUARICON_DEV_SUFFIX}"
-    VERSION 1.9.1
+    VERSION 1.10.0
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_WEB_BROWSER TRUE
@@ -53,7 +53,7 @@ target_include_directories(OuariconTextureForge
 )
 
 # grain-engine: BandlimitedReader.h (MipRing / SincBank) for the band-limited read
-# of up-transposed grains (v1.7.0), and CounterRng.h (ouaricon::grain::CounterRng)
+# of transposed grains (up since v1.7.0, down since v1.10.0), and CounterRng.h (ouaricon::grain::CounterRng)
 # since v1.8.1. The plugin keeps its own GrainPool and GrainScheduler (global
 # namespace; the module's same-name classes are ouaricon::grain).
 ouaricon_add_module(OuariconTextureForge grain-engine)

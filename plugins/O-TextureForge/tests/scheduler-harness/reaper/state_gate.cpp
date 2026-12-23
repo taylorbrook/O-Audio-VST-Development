@@ -6,9 +6,14 @@
 // v1.9.0 corpus-reference gate (processor level, no editor).
 //
 //   state_gate <scratchDir>                 — the gate rows below (new build only)
-//   state_gate render <stateFile> <out.f32> — restore a state, render 120 x 512
-//                                             at 44.1 kHz with seed 12345, write
-//                                             raw float32 L/R; builds against the
+//   state_gate save <wav> <stateFile> <rate> — load a corpus in a session at <rate>,
+//                                             move the search controls off their
+//                                             defaults, save the state (v1.10.0)
+//   state_gate resave <stateFile> <stateFile> — restore, then save again
+//   state_gate render <stateFile> <out.f32> [rate] — restore a state, render 120 x 512
+//                                             at 44.1 kHz (or rate) with seed 12345, write
+//                                             raw float32 L/R, and <out>.grains: start
+//                                             + 19 descriptors + PCA x y per grain; builds against the
 //                                             v1.8.1 backup too (-DOLD_API), so an
 //                                             old session can be nulled across
 //                                             versions (row O).
@@ -23,6 +28,8 @@
 #include <memory>
 #include <thread>
 #include <vector>
+#include <string>
+#include <unistd.h>
 #include "KDTreeSearch.h"
 #define private public
 #include "PluginProcessor.h"
@@ -32,6 +39,7 @@
 #endif
 
 static int fails = 0;
+static double gRate = 44100.0;   // render / save modes only
 static void check(const char* name, bool ok, const juce::String& detail)
 {
     std::printf("%s %s  %s\n", ok ? "PASS" : "FAIL", name, detail.toRawUTF8());
@@ -56,7 +64,7 @@ static void pumpUntil(std::function<bool()> pred, int timeoutMs, int settleMs = 
 
 static std::vector<float> render(TextureForgeProcessor& p)
 {
-    onHostThread([&] { p.prepareToPlay(44100.0, 512); });
+    onHostThread([&] { p.prepareToPlay(gRate, 512); });
     juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
     p.rngSeed.store(12345);
     std::vector<float> out;
@@ -78,7 +86,7 @@ static std::vector<float> render(TextureForgeProcessor& p)
 static std::unique_ptr<TextureForgeProcessor> restore(const juce::MemoryBlock& state, int waitMs = 30000)
 {
     auto proc = std::make_unique<TextureForgeProcessor>();
-    onHostThread([&] { proc->prepareToPlay(44100.0, 512); });
+    onHostThread([&] { proc->prepareToPlay(gRate, 512); });
     onHostThread([&] { proc->setStateInformation(state.getData(), (int) state.getSize()); });
 #ifdef OLD_API
     pumpUntil([&] { return proc->getCurrentCorpus() != nullptr; }, waitMs);
@@ -100,6 +108,18 @@ static int renderMode(const char* stateFile, const char* outFile)
     std::printf("corpus %s, %d grains\n", c ? c->filePath.toRawUTF8() : "(none)", c ? (int) c->grains.size() : 0);
     const auto out = render(*proc);
     juce::File(outFile).replaceWithData(out.data(), out.size() * sizeof(float));
+    if (c != nullptr)
+    {
+        std::vector<float> g;
+        for (size_t i = 0; i < c->grains.size(); ++i)
+        {
+            g.push_back((float) c->grains[i].startSample);
+            g.insert(g.end(), c->grains[i].descriptors.begin(), c->grains[i].descriptors.end());
+            g.push_back(c->pcaX[i]);
+            g.push_back(c->pcaY[i]);
+        }
+        juce::File(juce::String(outFile) + ".grains").replaceWithData(g.data(), g.size() * sizeof(float));
+    }
     return c != nullptr ? 0 : 1;
 }
 
@@ -427,11 +447,67 @@ static int gateMode(const juce::File& scratch)
 }
 #endif
 
+static int saveMode(const char* wav, const char* stateFile)
+{
+    TextureForgeProcessor p;
+    onHostThread([&] { p.prepareToPlay(gRate, 512); });
+    p.loadCorpusFile(juce::File(wav));
+    pumpUntil([&] { return p.getCurrentCorpus() != nullptr; }, 30000);
+    const std::pair<const char*, float> values[] = { { "SCATTER_X", 0.31f }, { "SCATTER_Y", 0.72f }, { "POSITION", 0.4f },
+                                                     { "BRIGHTNESS", 0.65f }, { "VARIATION", 0.35f }, { "GRAIN_DENSITY", 24.0f } };
+    for (const auto& [id, v] : values)
+        if (auto* q = p.parameters.getParameter(id))
+            q->setValueNotifyingHost(q->convertTo0to1(v));
+    p.rngSeed.store(12345);
+    juce::MemoryBlock mb;
+    onHostThread([&] { p.getStateInformation(mb); });
+    juce::File(stateFile).replaceWithData(mb.getData(), mb.getSize());
+    return p.getCurrentCorpus() != nullptr ? 0 : 1;
+}
+
+// No processor may see the user's real ~/Library: re-exec with CFFIXED_USER_HOME in
+// a temporary folder (JUCE ignores HOME on macOS) and refuse to run if it did not take.
+static void isolateHome(char** argv)
+{
+    const char* set = std::getenv("TF_GATE_HOME");
+    if (set == nullptr)
+    {
+        std::string dir = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp") + "/tf_gate_home.XXXXXX";
+        if (mkdtemp(dir.data()) == nullptr) std::exit(3);
+        setenv("TF_GATE_HOME", dir.c_str(), 1);
+        setenv("CFFIXED_USER_HOME", dir.c_str(), 1);
+        execv(argv[0], argv);
+        std::exit(3);
+    }
+    if (juce::File::getSpecialLocation(juce::File::userHomeDirectory).getFileName() != juce::File(set).getFileName())
+    {
+        std::fprintf(stderr, "home redirect did not take effect\n");
+        std::exit(3);
+    }
+}
+
 int main(int argc, char** argv)
 {
+    isolateHome(argv);
     juce::ScopedJuceInitialiser_GUI juceInit;
+    if (argc >= 5 && juce::String(argv[1]) == "render")
+        gRate = std::atof(argv[4]);
     if (argc >= 4 && juce::String(argv[1]) == "render")
         return renderMode(argv[2], argv[3]);
+    if (argc >= 4 && juce::String(argv[1]) == "resave")
+    {
+        juce::MemoryBlock in, out;
+        juce::File(argv[2]).loadFileAsData(in);
+        auto p = restore(in);
+        onHostThread([&] { p->getStateInformation(out); });
+        juce::File(argv[3]).replaceWithData(out.getData(), out.getSize());
+        return 0;
+    }
+    if (argc >= 5 && juce::String(argv[1]) == "save")
+    {
+        gRate = std::atof(argv[4]);
+        return saveMode(argv[2], argv[3]);
+    }
 #ifndef OLD_API
     // mkold <dir>: a corpus wav + a 1.8.1-format state (filePath only) for the
     // cross-version null (row X, gate_state.sh).

@@ -312,12 +312,14 @@ void GrainScheduler::triggerGrainByIndex(const SharedCorpus* corpus, const Sched
         voice->playbackRate = 1.0f;
     }
 
-    // v1.7.0: band-limited read for up-transposed grains (grain-engine
+    // v1.7.0: band-limited read for transposed grains (grain-engine
     // BandlimitedReader). Octave level = floor(log2 rate), sinc set from the
-    // residual rate on that level; rate <= 1 keeps the linear read (bit-identical
-    // to v1.6.2), since it cannot alias.
+    // residual rate on that level. Rates below 1 read level 0 with set S0: they
+    // cannot alias, but the linear read they used to take left images, which a
+    // slower rate moves down into the audible band, and dulled the top octave.
+    // Rate exactly 1 reads the corpus samples themselves (whole positions).
     const double rate = static_cast<double>(voice->playbackRate);
-    voice->bandlimited = rate > 1.0 && corpus->mip != nullptr;
+    voice->bandlimited = rate != 1.0 && corpus->mip != nullptr;
     voice->mipLevel = voice->bandlimited ? ouaricon::grain::latchLevel(rate, SharedCorpus::kMipLevels) : 0;
     voice->sincSet = voice->bandlimited
                    ? ouaricon::grain::SincBank::setFor(rate / static_cast<double>(1 << voice->mipLevel)) : 0;
@@ -610,7 +612,7 @@ void GrainScheduler::renderVoices(juce::AudioBuffer<float>& buffer, const Shared
                 break;
             }
 
-            // Rate > 1: band-limited mipmap read (v1.7.0); else linear interpolation.
+            // Rate != 1: band-limited mipmap read; rate 1 lands on whole samples.
             // The mip check covers a grain spawned on a corpus that had one and
             // carried onto a swapped-in corpus that does not.
             const double readPos = static_cast<double>(voice.grainStartSample) + voice.readPosition;

@@ -5,8 +5,10 @@ import numpy as np
 # Run after `build.sh <v1.6.2 backup dsp>` (tfh_old = v1.6.2).
 #   A. block-size null with the mipmap built (32 / 512 / variable, fresh instances),
 #      Pitch-Mapped notes 40..99 (rate up to 6.7, mip levels 0..2): <= -120 dBFS
-#   B. bit-identical to v1.6.2 wherever no grain plays above rate 1: Trigger+Modulate
-#      and Drone (rate 1), and Pitch-Mapped with every note clamped to 60
+#   B. bit-identical to v1.6.2 wherever every grain plays at rate 1: Trigger+Modulate
+#      and Drone, and Pitch-Mapped with every note clamped to 60. (Until 1.9.1 the
+#      rows held for notes below 60 too; those now take the band-limited read,
+#      gated by ../interp-gate.)
 #   C. controls: the band-limited path is live (mipmap on vs off differ; full
 #      Pitch-Mapped differs from v1.6.2)
 H = os.environ.get("OUT", os.path.join(os.environ.get("TMPDIR", "/tmp"), "tfh"))
@@ -17,7 +19,7 @@ SEED = 0   # main.cpp sets rngSeed only in the new build; 0 = the old build's de
 def render(eng, mode, dens, var, block, path, blr=1, notemax=None, tail=0):
     f = os.path.join(OUT, f"{eng}_{mode}_{dens}_{var}_{block}_{path}_{blr}_{notemax}_{tail}.f32")
     env = dict(os.environ, TF_BLR=str(blr))
-    if notemax is not None: env["TF_NOTE_MAX"] = str(notemax)
+    if notemax is not None: env["TF_NOTE_MAX"] = env["TF_NOTE_MIN"] = str(notemax)
     subprocess.run([os.path.join(H, f"tfh_{eng}"), str(mode), str(dens), str(var), str(SEED), block,
                     "0", path, f, str(tail)], check=True, env=env)
     return np.fromfile(f, dtype=np.float32)
@@ -35,7 +37,7 @@ for mode, dens, var, path in ((0, 8, 0.4, "kd"), (0, 8, 0.6, "rand"), (0, 8, 0.4
         check(f"null mode{mode} d{dens} v{var} {path} tail{tail}", worst <= -120 and peak > -40,
               f"worst residual {worst:.1f} dBFS, signal peak {peak:.1f} dBFS")
 
-print("== B. bit-identical to v1.6.2 where no grain is above rate 1")
+print("== B. bit-identical to v1.6.2 where every grain plays at rate 1")
 for mode, dens, var, block, path, nm in ((2, 8, 0.4, "512", "kd", None), (2, 64, 0.4, "var", "kd", None),
                                          (2, 37, 0.7, "32", "rand", None), (1, 8, 0.4, "512", "kd", None),
                                          (1, 8, 0.6, "var", "rand", None), (0, 8, 0.4, "512", "kd", 60),

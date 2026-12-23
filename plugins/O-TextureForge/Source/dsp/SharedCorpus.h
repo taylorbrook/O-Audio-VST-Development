@@ -56,8 +56,8 @@ struct SharedCorpus
     std::vector<float> umapY;
     std::atomic<bool> umapReady { false };
 
-    // v1.7.0: band-limited octave mipmap of audioData, read by pitched-up grains
-    // (rate > 1). A grain-engine MipRing<6> fed kPreRoll zeros, the corpus, then
+    // v1.7.0: band-limited octave mipmap of audioData, read by transposed grains
+    // (rate != 1; below 1 only level 0). A grain-engine MipRing<6> fed kPreRoll zeros, the corpus, then
     // kTail zeros, and never wrapped: it is the store, read by delay from its head
     // (no MipSnapshot, so the build does not hold a second full copy). The zero
     // padding gives the same silence outside the corpus that sampleFromCorpus()

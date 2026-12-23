@@ -50,7 +50,7 @@ struct GrainVoice
     int midiChannel = -1;             // Triggering MIDI channel
     float stealGain = 1.0f;           // v1.5.3: fade-out gain (1 = not fading)
     float stealStep = 0.0f;           // v1.5.3: per-sample decrement, > 0 while fading
-    // v1.7.0: rate > 1 grains read the corpus mipmap. Level and sinc set depend
+    // v1.7.0: grains at any rate but 1 read the corpus mipmap. Level and sinc set depend
     // only on the rate, which is fixed for the grain, so both are latched on spawn.
     bool bandlimited = false;
     int mipLevel = 0;

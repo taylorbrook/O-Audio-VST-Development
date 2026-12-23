@@ -1,10 +1,10 @@
 ---
-version: 1.9.1
+version: 1.10.0
 plugin: O-TextureForge
 stage: 4
 gsd_phase: verified
 status: complete
-last_updated: 2026-12-05
+last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -25,6 +25,8 @@ Status: ALL STAGES COMPLETE
 Progress: [####################] 100%
 
 ## Completed So Far
+
+**v1.10.0 (2026-12-22):** grains below C4 take the band-limited read; the corpus is resampled at load with a Kaiser sinc (`Source/dsp/KaiserResampler.h`). Sessions from 1.9.1 and earlier keep their original analysis (`<CORPUS analysis>`, absent = 1), so their map and grain picks do not move. Gate: `tests/interp-gate`. Not yet listened to.
 
 **Stage 4:** Complete (verified 2026-02-14)
 - processBlock hardened: zero-buffer guard, NaN/Inf clip, prepareToPlay reset

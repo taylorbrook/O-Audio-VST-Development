@@ -28,6 +28,7 @@
 
 #include "CorpusLoader.h"
 #include "CorpusHash.h"
+#include "KaiserResampler.h"
 #include "KDTreeSearch.h"
 #include <cmath>
 
@@ -161,7 +162,18 @@ void CorpusLoader::run()
     // Step 3: Resample to target sample rate
     if (threadShouldExit())
         return;
-    resampleToTargetRate(buffer, sourceSR, targetSampleRate);
+
+    // A session saved before kAnalysisVersion 2 is analysed through the resampler it
+    // was made with, so its grain picks and map do not move. The two resamplers give
+    // the same length, so the grain starts are valid in the corpus that is played.
+    const bool legacyAnalysis = source.legacyAnalysis && std::abs(sourceSR - targetSampleRate) >= 0.1;
+    if (legacyAnalysis)
+        segmentAndAnalyze(resampleLegacy(buffer, sourceSR, targetSampleRate), targetSampleRate,
+                          corpus->grains, corpus->normStats);
+    if (threadShouldExit())
+        return;
+    if (!resampleToTargetRate(buffer, sourceSR, targetSampleRate, [this]() { return threadShouldExit(); }))
+        return;
 
     corpus->sampleRate = targetSampleRate;
     corpus->audioData = std::move(buffer);
@@ -175,7 +187,8 @@ void CorpusLoader::run()
     // Step 4: Segment and analyze grains
     if (threadShouldExit())
         return;
-    segmentAndAnalyze(corpus->audioData, targetSampleRate, corpus->grains, corpus->normStats);
+    if (!legacyAnalysis)
+        segmentAndAnalyze(corpus->audioData, targetSampleRate, corpus->grains, corpus->normStats);
 
     // Step 5: Build KD-tree
     if (threadShouldExit())
@@ -263,6 +276,7 @@ bool CorpusLoader::resolveSource(juce::AudioBuffer<float>& native, double& sourc
     src.path     = want.path;
     src.fileSize = want.fileSize;
     src.embed    = want.embed;
+    src.legacyAnalysis = want.legacyAnalysis;
 
     const auto finish = [&](int resolvedBy, uint64_t hash, bool keepBlob)
     {
@@ -296,6 +310,8 @@ bool CorpusLoader::resolveSource(juce::AudioBuffer<float>& native, double& sourc
                 {
                     src.fileSize = f.getSize();
                     src.hashMismatch = !match;
+                    if (!match)
+                        src.legacyAnalysis = false;   // other audio: no picks to keep
                     // The carry rule: a blob is kept only for the audio it encodes.
                     return finish(1, h, match && want.hasHash && want.blob.isNotEmpty());
                 }
@@ -386,26 +402,42 @@ void CorpusLoader::downmixToMono(juce::AudioBuffer<float>& buffer)
     buffer.setSize(1, numSamples, true);
 }
 
-void CorpusLoader::resampleToTargetRate(juce::AudioBuffer<float>& buffer, double sourceSR, double targetSR)
+int CorpusLoader::resampledLength(int numSamples, double sourceSR, double targetSR)
 {
-    if (std::abs(sourceSR - targetSR) < 0.1)
-        return;
-
     // speedRatio = input samples per output sample
     const double speedRatio = sourceSR / targetSR;
-    const int newLength = static_cast<int>(std::ceil(buffer.getNumSamples() / speedRatio));
+    return static_cast<int>(std::ceil(numSamples / speedRatio));
+}
 
-    juce::AudioBuffer<float> resampled(1, newLength);
+juce::AudioBuffer<float> CorpusLoader::resampleLegacy(const juce::AudioBuffer<float>& in, double sourceSR, double targetSR)
+{
+    const int newLength = resampledLength(in.getNumSamples(), sourceSR, targetSR);
+    juce::AudioBuffer<float> out(1, newLength);
     juce::LagrangeInterpolator interpolator;
+    interpolator.process(sourceSR / targetSR, in.getReadPointer(0), out.getWritePointer(0),
+                         newLength, in.getNumSamples(), 0);
+    return out;
+}
 
-    interpolator.process(speedRatio,
-                         buffer.getReadPointer(0),
-                         resampled.getWritePointer(0),
-                         newLength,
-                         buffer.getNumSamples(),
-                         0);
+bool CorpusLoader::resampleToTargetRate(juce::AudioBuffer<float>& buffer, double sourceSR, double targetSR,
+                                        const std::function<bool()>& cancelled)
+{
+    if (std::abs(sourceSR - targetSR) < 0.1)
+        return true;
+
+    const int newLength = resampledLength(buffer.getNumSamples(), sourceSR, targetSR);
+
+    // A band-limited sinc. It was juce::LagrangeInterpolator (5 points, no
+    // anti-alias filter), which left images above the source's Nyquist, folded
+    // everything above the target's, and put the corpus about two source
+    // samples late. The length is the same, so grain count and offsets are too.
+    juce::AudioBuffer<float> resampled(1, newLength);
+    if (!tfkaiser::resample(buffer.getReadPointer(0), buffer.getNumSamples(), sourceSR, targetSR,
+                            resampled.getWritePointer(0), newLength, cancelled))
+        return false;
 
     buffer = std::move(resampled);
+    return true;
 }
 
 void CorpusLoader::segmentAndAnalyze(
