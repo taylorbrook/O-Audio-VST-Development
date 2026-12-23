@@ -5,6 +5,21 @@ All notable changes to O-Tremolo will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.1] - 2026-12-23
+
+Help text for Tempo Sync and Smoothing corrected. No sound, parameter, preset or state change.
+
+### Fixed
+
+- **Smoothing help (English, French, Chinese)** said a sine "only" gets shallower. High settings also delay the wave, by up to 30 ms, and the text now says so. In French, "vers le haut" (which reads as "upwards") is now "à l'approche du maximum".
+- **Tempo Sync help (French, Chinese)** could be read as if the Speed knob steps through divisions only while the host plays. It does so whenever Tempo Sync is on. The French is also more idiomatic ("cale sur les temps", "fréquence libre en Hz"). The English was right and is unchanged.
+- The new French and Chinese are not yet reviewed.
+
+### Testing
+
+- `ui_tip_render_check`: 264 passed, 0 failed. Its [6] self-test had failed since 1.11.0: the planted text had a fixed length, and in the narrower EB Garamond it fits the window (356 px tall, 420 px in the old font, 400 px window). The planted text now grows until it is taller than the window. The overflow check itself was working.
+- No C++ source differs from 1.12.0.
+
 ## [1.12.0] - 2026-12-22
 
 Tempo Sync follows the beat, and Smoothing smooths. No parameter ID, range or factory preset value changed. Not yet listened to.

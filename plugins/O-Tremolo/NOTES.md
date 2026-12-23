@@ -2,11 +2,12 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.12.0
+- **Version:** 1.12.1
 - **Type:** Audio Effect (Tremolo)
 
 ## Lifecycle Timeline
 
+- **2026-12-23 (v1.12.1):** Help text for Tempo Sync and Smoothing corrected; tip gate [6] repaired. **Worth remembering:** Smoothing is a one-pole, so it also delays the LFO by up to its time constant (4.5 Hz at 100 %: 20 ms; 1 Hz: 30 ms), which moves a synced wave behind the beat. A planted overflow in a UI gate must be sized from the rendered height, not from a character count: a font change disarmed this one.
 - **2026-12-22 (v1.12.0):** Tempo Sync locks to the host's beat; Smoothing is a real time. **Worth remembering:**
   - The phase comes from PPQ only while the host plays and reports both PPQ and tempo. A gap over 3 ms is a jump (move at once, 5 ms crossfade of the LFO value); a smaller one is PPQ rounding or a tempo ramp and is worked off over 100 ms.
   - A host that wraps a loop inside a block is corrected at the next block. Cycles count from PPQ 0, so 1/1 is not bar-aligned in 3/4.

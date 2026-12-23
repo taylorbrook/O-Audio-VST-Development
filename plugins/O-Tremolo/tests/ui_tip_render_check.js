@@ -521,17 +521,28 @@ function outsideViewport(rect, W, H) {
         //
         // The plant is TALL, not wide: max-width 240px means a long body wraps
         // rather than running off the right edge, so the reachable overflow on
-        // this renderer is vertical. A body that cannot fit in 400 - 16 px of
-        // frame is one the clamp is unable to place, and assertion 4 must say
-        // so.
+        // this renderer is vertical.
+        //
+        // ITS LENGTH IS SEARCHED FOR, NOT FIXED. A fixed 60 repeats was 420 px
+        // tall in the old fallback serif and overflowed; EB Garamond (v1.11.0)
+        // is narrower and set the same text 356 px tall, which fits. This
+        // control then failed from v1.11.0 to v1.12.0 with assertion 4 working.
+        // The body now doubles until the tip is taller than the frame, so a
+        // font or size change cannot disarm it.
         console.log('\n-- negative control (assertion 4 harness-blindness)');
-        const PLANT = ('overflow probe. ').repeat(60);
-        await page.evaluate((body) => {
-            const el = document.querySelector('#depthKnob').closest('.knob-container');
-            el.setAttribute('data-tip', body);
-        }, PLANT);
-
-        const planted = await hoverAnchor('#depthKnob', '.knob-container');
+        let PLANT = '', planted = null;
+        for (let reps = 60; reps <= 960; reps *= 2) {
+            PLANT = 'overflow probe. '.repeat(reps);
+            await page.evaluate((body) => {
+                const el = document.querySelector('#depthKnob').closest('.knob-container');
+                el.setAttribute('data-tip', body);
+            }, PLANT);
+            planted = await hoverAnchor('#depthKnob', '.knob-container');
+            if (planted && planted.tip.rect.h > H) break;
+        }
+        check(planted && planted.tip.rect.h > H,
+            `[6] the plant is TALLER THAN THE FRAME (${PLANT.length} chars, `
+            + `${planted ? planted.tip.rect.h.toFixed(1) : '?'} px against ${H}) — one that fits proves nothing`);
         const plantedOut = planted ? outsideViewport(planted.tip.rect, W, H) : ['tip did not render'];
         check(plantedOut.length > 0,
             '[6] a planted over-long body OVERFLOWS and assertion 4 reports it — '
