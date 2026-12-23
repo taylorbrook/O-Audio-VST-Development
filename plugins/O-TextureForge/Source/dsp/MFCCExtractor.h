@@ -37,6 +37,10 @@ class MFCCExtractor
 public:
     MFCCExtractor();
 
+    // The sample rate the mel filterbank is built for. Rebuilds it only when the rate
+    // changes; not for the audio thread (the loader thread calls it per analysis).
+    void setMelRate(double sampleRate);
+
     // Extract 13 MFCCs from a single frame
     // Returns MFCCs and exposes magnitude spectrum for reuse
     std::array<float, 13> extractMFCCs(const float* frame, int frameSize);
@@ -58,6 +62,7 @@ private:
     std::array<std::array<float, FFT_SIZE / 2 + 1>, NUM_MEL_FILTERS> melFilterbank;
     std::array<std::array<float, NUM_MEL_FILTERS>, NUM_MFCCS> dctMatrix;
 
+    double melRate = 0.0;
     void buildMelFilterbank(double sampleRate);
     void buildDCTMatrix();
     float hzToMel(float hz) const;

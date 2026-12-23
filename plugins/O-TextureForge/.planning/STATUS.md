@@ -1,10 +1,10 @@
 ---
-version: 1.10.0
+version: 1.11.0
 plugin: O-TextureForge
 stage: 4
 gsd_phase: verified
 status: complete
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -24,7 +24,13 @@ Stage: 4 of 4 (Polish) — VERIFIED
 Status: ALL STAGES COMPLETE
 Progress: [####################] 100%
 
+## Open Items
+
+- **A session saved by 1.9.1 or 1.10.0 can open with a slightly different map and a few different grains depending on host order**, as it already did in 1.10.0. It happens when the instance has analysed something before: the host restores and then sets another sample rate, restores twice, or another corpus was loaded first. The spectral-flux history then carries over from that analysis. Left in on purpose for analysis versions 1 and 2, because clearing it would move the map those sessions open with today. Cure for one session: drop the same file on the map again and save; it then uses analysis 3, which always starts clean (its map and grains change once).
+
 ## Completed So Far
+
+**v1.11.0 (2026-12-23):** mel bands built for the session rate (top edge at most 22.05 kHz), and a load no longer inherits spectral-flux history from the one before. Both belong to `<CORPUS analysis="3">`, new corpora only; sessions with 1 or 2 keep their map and grain picks. Sessions at different rates are closer, not equal: 96 kHz stays well off. Gate: `tests/mel-gate`. Not yet listened to.
 
 **v1.10.0 (2026-12-22):** grains below C4 take the band-limited read; the corpus is resampled at load with a Kaiser sinc (`Source/dsp/KaiserResampler.h`). Sessions from 1.9.1 and earlier keep their original analysis (`<CORPUS analysis>`, absent = 1), so their map and grain picks do not move. Gate: `tests/interp-gate`. Not yet listened to.
 

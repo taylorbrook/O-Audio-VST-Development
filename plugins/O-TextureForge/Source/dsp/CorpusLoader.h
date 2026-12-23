@@ -42,6 +42,18 @@
 // v1.9.0: the corpus reference (session portability).
 // ============================================================================
 
+/** How the descriptors, search tree and map of a corpus are computed.
+      1 = 1.9.1 and earlier: a file whose rate is not the session's is read through the
+          5-point Lagrange resampler; mel bands built for 44.1 kHz at every session rate.
+      2 = 1.10.0: the band-limited resampler; mel bands as version 1.
+      3 = 1.11.0: the band-limited resampler; mel bands built for the session's rate;
+          every analysis starts without spectral-flux history. Versions 1 and 2 start
+          from the last grain this instance analysed, whichever corpus that was.
+    2 and 3 are the same thing for a first load in a 44.1 kHz session. The corpus that is PLAYED never
+    depends on this. Saved per corpus reference, and a restored session keeps its own,
+    so it keeps picking the same grains and draws the same map. */
+inline constexpr int kAnalysisVersion = 3;
+
 /** What a load is asked to find. */
 struct CorpusRequest
 {
@@ -53,15 +65,8 @@ struct CorpusRequest
     bool          embed    = false; // keep / make an embedded copy
     bool          acceptAnyHash = false;   // Locate: the user picked this file — load it, flag a mismatch
     bool          isRestore = false;       // unresolved = MISSING (latched), not a failure toast
-    bool          legacyAnalysis = false;  // analyse as 1.9.1 did (kAnalysisVersion below)
+    int           analysis = kAnalysisVersion;   // which analysis computes the descriptors
 };
-
-/** Which resampler the descriptors, search tree and map are computed through when the
-    file's rate is not the session's. 1 = the 5-point Lagrange of 1.9.1 and earlier,
-    2 = the band-limited one. The corpus that is PLAYED is always the band-limited one.
-    Saved per corpus reference: a session made before version 2 keeps version 1, so it
-    keeps picking the same grains and draws the same map. */
-inline constexpr int kAnalysisVersion = 2;
 
 /** The reference a load resolved to (message thread, via SourceCallback). */
 struct CorpusSource
@@ -74,7 +79,7 @@ struct CorpusSource
     int           resolvedBy = 0;   // 1 = file, 2 = embedded copy
     bool          hashMismatch = false;   // Locate loaded a file whose hash differs from the stored one
     bool          embedPending = false;   // embed on and no blob: an encode follows (EmbedCallback)
-    bool          legacyAnalysis = false; // analysed as 1.9.1 did
+    int           analysis = kAnalysisVersion;   // the version it was analysed with
 };
 
 enum class CorpusMissingReason { notFound = 0, differentFile = 1, unreadable = 2 };
@@ -150,12 +155,13 @@ private:
     // Band-limited (KaiserResampler.h). False = cancelled; buffer is then untouched.
     static bool resampleToTargetRate(juce::AudioBuffer<float>& buffer, double sourceSR, double targetSR,
                                      const std::function<bool()>& cancelled);
-    // The 1.9.1 resampler, for a legacy analysis only (never heard).
+    // The 1.9.1 resampler, for analysis version 1 only (never heard).
     static juce::AudioBuffer<float> resampleLegacy(const juce::AudioBuffer<float>& in, double sourceSR, double targetSR);
     static int resampledLength(int numSamples, double sourceSR, double targetSR);
     void segmentAndAnalyze(
         const juce::AudioBuffer<float>& audioData,
         double sampleRate,
+        int analysis,
         std::vector<GrainMetadata>& outGrains,
         NormalizationStats& outNormStats);
 

@@ -124,7 +124,7 @@ public:
         int           resolvedBy = 0;     // 1 = file, 2 = embedded copy
         CorpusMissingReason missingReason = CorpusMissingReason::notFound;
         bool          hashMismatch = false;  // Locate loaded a file with different audio
-        bool          legacyAnalysis = false; // descriptors and map as 1.9.1 computed them (CorpusLoader.h kAnalysisVersion)
+        int           analysis = kAnalysisVersion;   // how its descriptors and map are computed (CorpusLoader.h)
         uint64_t      generation = 0;     // bumped whenever the reference itself changes
     };
 

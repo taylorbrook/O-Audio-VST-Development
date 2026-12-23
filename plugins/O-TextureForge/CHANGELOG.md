@@ -1,5 +1,34 @@
 # O-TextureForge Changelog
 
+## [1.11.0] - 2026-12-23
+
+**A new corpus is analysed with the same frequency bands at every session rate, and loading a second corpus gives the same map as loading it first.** No parameter, range or UI change.
+
+### What you will hear
+
+- **Saved sessions open as they did in 1.10.0**: same map, same grains, same sound.
+- **A corpus loaded from now on in a session that is not at 44.1 kHz gets a different map and different grains**, whatever the file's own rate. In three test corpora the nearest grain changed for 20-39 % of knob settings at 48 kHz and 48-70 % at 96 kHz; level at the default patch moved between -3.2 and +3.4 dB.
+- A corpus loaded first in a new instance at 44.1 kHz is bit-identical to 1.10.0.
+
+**To move an old session to the new analysis, load the same file again** (drop it on the map), then save.
+
+### Fixed
+
+- **The timbre bands (MFCC) were laid out for 44.1 kHz at every session rate** (`dsp/MFCCExtractor.cpp`), so they sat 9 % too high at 48 kHz and 2.2 times too high at 96 kHz. They now sit at the same frequencies, up to 22.05 kHz.
+  This brings sessions at different rates closer; it does not make them equal. Of the 8 candidate grains, 75-85 % match a 44.1 kHz session at 48 kHz (was 65-82 %) and 24-32 % at 96 kHz (was 20-29 %). 96 kHz stays well off: the analysis window covers less of each grain there, and that is not changed.
+- **A second corpus load was analysed slightly differently from the first** (`dsp/CorpusLoader.cpp`): the spectral change of its first grain was measured against the last grain of the previous load, so the map and a few grains could move when the session was reopened. New corpora now start clean.
+
+### State format
+
+`<CORPUS analysis="3">` for new corpora. 1 (1.9.1 and earlier) and 2 (1.10.0) are kept through re-saves, rate changes and Locate, unless Locate loads different audio. Both fixes apply to version 3 only.
+
+### Testing
+
+- New `tests/mel-gate`: 1.11.0 passes every row; 1.10.0 fails the seven rows for the two defects.
+- 1.9.1 and 1.10.0 sessions with files and sessions at 44.1, 48 and 96 kHz: descriptors, map and grain picks identical, on four host orders of restoring state and setting the rate.
+- interp-gate, state_gate, prepare_stress, index_stress and reaper_stress pass. auval passes; pluginval strictness 10 passes on VST3 and AU.
+- Not yet listened to.
+
 ## [1.10.0] - 2026-12-22
 
 **Notes below C4 sound cleaner, in old sessions too, and corpora are converted to the session rate without false tones.** No parameter, range or UI change.

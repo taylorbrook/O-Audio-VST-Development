@@ -38,6 +38,12 @@ class DescriptorExtractor
 public:
     DescriptorExtractor();
 
+    // Rate the mel bands are built for (see MFCCExtractor::setMelRate); 44.1 kHz until set.
+    void setMelRate(double rate) { mfccExtractor.setMelRate(rate); }
+
+    // Forget the previous frame's spectrum, so the next frame's flux is 0.
+    void resetHistory() { previousMagnitudes.clear(); }
+
     // Extract 19D descriptor from audio frame
     // 13 MFCCs + spectral centroid + flatness + flux + rolloff + RMS + ZCR
     std::array<float, 19> extract(const float* frame, int frameSize, double sampleRate);

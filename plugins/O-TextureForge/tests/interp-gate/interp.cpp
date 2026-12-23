@@ -19,7 +19,11 @@
 //       the default patch with MIDI_MODE = mode, seed 12345. Modes 0 / 1: the note is
 //       struck every 100 ms, velocity stepping through 30..126. Writes channel 0 and
 //       <out>.picks: "onset grain rate gain length" per grain.
-//   TFI_LEGACY=1 (new build): corpus / play analyse as a pre-1.10.0 session does.
+//   TFI_ANALYSIS=1|2|3 (new build; 1|2 with a 1.10.0 source): corpus / play analyse as
+//       that kAnalysisVersion does. Default: the newest.
+//   TFI_FIRST=<wav>: the same loader analyses this file (tree, PCA, UMAP too) first.
+//   tfi mel <analysis> <fs>                       (any build)
+//       the filterbank the analysis uses at this session rate: "centre Hz, sum" per band.
 //   tfi cpu <mode-0 note> <blocks>
 //       64 sounding grains (500 ms) held at that note: CPU ns per output sample.
 #include <JuceHeader.h>
@@ -63,9 +67,38 @@ static void resample(CorpusLoader& l, juce::AudioBuffer<float>& b, double a, dou
 #endif
 }
 
+template <class L> static void analyse(L& l, const juce::AudioBuffer<float>& b, double fs, int analysis, SharedCorpus& c)
+{
+    if constexpr (requires { l.segmentAndAnalyze(b, fs, analysis, c.grains, c.normStats); })
+        l.segmentAndAnalyze(b, fs, analysis, c.grains, c.normStats);
+    else
+        l.segmentAndAnalyze(b, fs, c.grains, c.normStats);
+}
+
+// The bank the loader's extractor holds after an analysis at this rate.
+template <class L> static void printMel(L& l, int analysis, double fs)
+{
+    SharedCorpus c; juce::AudioBuffer<float> b(1, (int) fs); b.clear();
+    analyse(l, b, fs, analysis, c);
+    for (const auto& band : l.descriptorExtractor.mfccExtractor.melFilterbank)
+    {
+        double s = 0.0, f = 0.0;
+        for (size_t k = 0; k < band.size(); ++k) { s += band[k]; f += band[k] * (double) k * fs / (2.0 * (double) (band.size() - 1)); }
+        std::printf("%.4f %.4f\n", s > 0.0 ? f / s : 0.0, s);
+    }
+}
+
+static std::unique_ptr<SharedCorpus> loadWith(CorpusLoader& l, const char* wav, double fs, bool umap, const std::string& dump);
 static std::unique_ptr<SharedCorpus> load(const char* wav, double fs, bool umap, const std::string& dump)
 {
     CorpusLoader l;
+    if (const char* first = std::getenv("TFI_FIRST"))
+        loadWith(l, first, fs, umap, {});
+    return loadWith(l, wav, fs, umap, dump);
+}
+
+static std::unique_ptr<SharedCorpus> loadWith(CorpusLoader& l, const char* wav, double fs, bool umap, const std::string& dump)
+{
     auto c = std::make_unique<SharedCorpus>();
     juce::AudioBuffer<float> b; double sr = 0.0;
     if (!CorpusLoader::loadAudioFile(juce::File(wav), b, sr)) { std::fprintf(stderr, "cannot read %s\n", wav); std::exit(2); }
@@ -73,13 +106,17 @@ static std::unique_ptr<SharedCorpus> load(const char* wav, double fs, bool umap,
     double t[7]; t[0] = cpu();
     bool legacy = false;
 #ifdef NEW_LOADER
-    legacy = std::getenv("TFI_LEGACY") != nullptr && std::abs(sr - fs) >= 0.1;
-    if (legacy) l.segmentAndAnalyze(CorpusLoader::resampleLegacy(b, sr, fs), fs, c->grains, c->normStats);
+    const char* env = std::getenv("TFI_ANALYSIS");
+    const int analysis = env != nullptr ? std::atoi(env) : kAnalysisVersion;
+    legacy = analysis < 2 && std::abs(sr - fs) >= 0.1;
+    if (legacy) analyse(l, CorpusLoader::resampleLegacy(b, sr, fs), fs, analysis, *c);
+#else
+    const int analysis = 1;
 #endif
     resample(l, b, sr, fs); t[1] = cpu();
     c->sampleRate = fs; c->audioData = std::move(b);
     c->buildBandlimited(); t[2] = cpu();
-    if (!legacy) l.segmentAndAnalyze(c->audioData, fs, c->grains, c->normStats);
+    if (!legacy) analyse(l, c->audioData, fs, analysis, *c);
     t[3] = cpu();
     c->kdTree = std::make_unique<KDTreeSearch>(c->grains);
     l.pcaProjection.compute(c->grains, c->pcaX, c->pcaY); t[4] = cpu();
@@ -135,6 +172,11 @@ int main(int argc, char** argv)
         return 0;
     }
 #endif
+    if (cmd == "mel" && argc >= 4)
+    {
+        CorpusLoader l; printMel(l, std::atoi(argv[2]), std::atof(argv[3]));
+        return 0;
+    }
     if (cmd == "corpus" && argc >= 5)
     {
         load(argv[2], std::atof(argv[3]), argc > 5 && std::atoi(argv[5]) != 0, argv[4]);

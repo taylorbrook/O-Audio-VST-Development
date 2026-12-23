@@ -9,11 +9,20 @@
 //   state_gate save <wav> <stateFile> <rate> — load a corpus in a session at <rate>,
 //                                             move the search controls off their
 //                                             defaults, save the state (v1.10.0)
-//   state_gate resave <stateFile> <stateFile> — restore, then save again
-//   state_gate render <stateFile> <out.f32> [rate] — restore a state, render 120 x 512
-//                                             at 44.1 kHz (or rate) with seed 12345, write
+//   state_gate resave <stateFile> <stateFile> [rate] — restore, then save again
+//   state_gate reimport|locate <stateFile> <wav> <stateFile> <rate> — restore, then load
+//                                             <wav> as a drop on the map (or through
+//                                             Locate), and save again
+//   state_gate seq <out.f32> <stateFile> <step>... — one instance, steps in order:
+//                                             rate:<Hz> (prepareToPlay, and the reload it
+//                                             causes), load:<wav>, state:<stateFile>. Then
+//                                             saves the state and writes what render does
+//   state_gate render <stateFile> <out.f32> [rate] — restore a state, render 3 s in
+//                                             512s at 44.1 kHz (or rate) with seed 12345, write
 //                                             raw float32 L/R, and <out>.grains: start
-//                                             + 19 descriptors + PCA x y per grain; builds against the
+//                                             + 19 descriptors + PCA x y per grain, and
+//                                             <out>.picks: the grain index of every grain
+//                                             played, in order; builds against the
 //                                             v1.8.1 backup too (-DOLD_API), so an
 //                                             old session can be nulled across
 //                                             versions (row O).
@@ -62,7 +71,7 @@ static void pumpUntil(std::function<bool()> pred, int timeoutMs, int settleMs = 
         juce::MessageManager::getInstance()->runDispatchLoopUntil(5);
 }
 
-static std::vector<float> render(TextureForgeProcessor& p)
+static std::vector<float> render(TextureForgeProcessor& p, int blocks = 120, std::vector<uint32_t>* picks = nullptr)
 {
     onHostThread([&] { p.prepareToPlay(gRate, 512); });
     juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
@@ -70,10 +79,16 @@ static std::vector<float> render(TextureForgeProcessor& p)
     std::vector<float> out;
     juce::AudioBuffer<float> buf(2, 512);
     juce::MidiBuffer midi;
-    for (int b = 0; b < 120; ++b)
+    auto& pool = p.grainScheduler.grainPool;
+    auto seen = pool.globalAgeCounter;
+    for (int b = 0; b < blocks; ++b)
     {
         buf.clear();
         p.processBlock(buf, midi);
+        for (; picks != nullptr && seen < pool.globalAgeCounter; ++seen)
+            for (const auto& v : pool.voices)
+                if (v.active && v.ageCounter == seen)
+                    picks->push_back(v.grainIndex);
         for (int i = 0; i < 512; ++i)
         {
             out.push_back(buf.getSample(0, i));
@@ -99,15 +114,14 @@ static std::unique_ptr<TextureForgeProcessor> restore(const juce::MemoryBlock& s
     return proc;
 }
 
-static int renderMode(const char* stateFile, const char* outFile)
+static int renderTo(std::unique_ptr<TextureForgeProcessor> proc, const char* outFile)
 {
-    juce::MemoryBlock mb;
-    juce::File(stateFile).loadFileAsData(mb);
-    auto proc = restore(mb);
     const auto c = proc->getCurrentCorpus();
     std::printf("corpus %s, %d grains\n", c ? c->filePath.toRawUTF8() : "(none)", c ? (int) c->grains.size() : 0);
-    const auto out = render(*proc);
+    std::vector<uint32_t> picks;
+    const auto out = render(*proc, (int) (3.0 * gRate / 512.0), &picks);
     juce::File(outFile).replaceWithData(out.data(), out.size() * sizeof(float));
+    juce::File(juce::String(outFile) + ".picks").replaceWithData(picks.data(), picks.size() * sizeof(uint32_t));
     if (c != nullptr)
     {
         std::vector<float> g;
@@ -121,6 +135,58 @@ static int renderMode(const char* stateFile, const char* outFile)
         juce::File(juce::String(outFile) + ".grains").replaceWithData(g.data(), g.size() * sizeof(float));
     }
     return c != nullptr ? 0 : 1;
+}
+
+static int renderMode(const char* stateFile, const char* outFile)
+{
+    juce::MemoryBlock mb;
+    juce::File(stateFile).loadFileAsData(mb);
+    return renderTo(restore(mb), outFile);
+}
+
+static void moveControls(TextureForgeProcessor& p)
+{
+    const std::pair<const char*, float> values[] = { { "SCATTER_X", 0.31f }, { "SCATTER_Y", 0.72f }, { "POSITION", 0.4f },
+                                                     { "BRIGHTNESS", 0.65f }, { "VARIATION", 0.35f }, { "GRAIN_DENSITY", 24.0f } };
+    for (const auto& [id, v] : values)
+        if (auto* q = p.parameters.getParameter(id))
+            q->setValueNotifyingHost(q->convertTo0to1(v));
+}
+
+static int seqMode(int argc, char** argv)
+{
+    auto p = std::make_unique<TextureForgeProcessor>();
+    moveControls(*p);   // a state: step replaces these
+    for (int i = 4; i < argc; ++i)
+    {
+        const juce::String step(argv[i]), arg = step.fromFirstOccurrenceOf(":", false, false);
+        const auto before = p->getCurrentCorpus();
+        bool reached = true;
+        const auto wait = [&](std::function<bool()> done) { pumpUntil(done, 30000); reached = done(); };
+        if (step.startsWith("rate:"))
+        {
+            gRate = arg.getDoubleValue();
+            onHostThread([&] { p->prepareToPlay(gRate, 512); });
+            wait([&] { auto c = p->getCurrentCorpus(); return c == nullptr || c->sampleRate == gRate; });
+        }
+        else if (step.startsWith("load:"))
+        {
+            p->loadCorpusFile(juce::File(arg));
+            wait([&] { return p->getCurrentCorpus() != before; });
+        }
+        else
+        {
+            juce::MemoryBlock mb;
+            juce::File(arg).loadFileAsData(mb);
+            onHostThread([&] { p->setStateInformation(mb.getData(), (int) mb.getSize()); });
+            wait([&] { return p->getCurrentCorpus() != before; });
+        }
+        if (!reached) { std::fprintf(stderr, "step not reached: %s\n", argv[i]); return 1; }
+    }
+    juce::MemoryBlock out;
+    onHostThread([&] { p->getStateInformation(out); });
+    juce::File(argv[3]).replaceWithData(out.getData(), out.getSize());
+    return renderTo(std::move(p), argv[2]);
 }
 
 #ifndef OLD_API
@@ -453,11 +519,7 @@ static int saveMode(const char* wav, const char* stateFile)
     onHostThread([&] { p.prepareToPlay(gRate, 512); });
     p.loadCorpusFile(juce::File(wav));
     pumpUntil([&] { return p.getCurrentCorpus() != nullptr; }, 30000);
-    const std::pair<const char*, float> values[] = { { "SCATTER_X", 0.31f }, { "SCATTER_Y", 0.72f }, { "POSITION", 0.4f },
-                                                     { "BRIGHTNESS", 0.65f }, { "VARIATION", 0.35f }, { "GRAIN_DENSITY", 24.0f } };
-    for (const auto& [id, v] : values)
-        if (auto* q = p.parameters.getParameter(id))
-            q->setValueNotifyingHost(q->convertTo0to1(v));
+    moveControls(p);
     p.rngSeed.store(12345);
     juce::MemoryBlock mb;
     onHostThread([&] { p.getStateInformation(mb); });
@@ -490,12 +552,31 @@ int main(int argc, char** argv)
 {
     isolateHome(argv);
     juce::ScopedJuceInitialiser_GUI juceInit;
+    if (argc >= 5 && juce::String(argv[1]) == "seq")
+        return seqMode(argc, argv);
     if (argc >= 5 && juce::String(argv[1]) == "render")
         gRate = std::atof(argv[4]);
     if (argc >= 4 && juce::String(argv[1]) == "render")
         return renderMode(argv[2], argv[3]);
+#ifndef OLD_API
+    if (argc >= 6 && (juce::String(argv[1]) == "reimport" || juce::String(argv[1]) == "locate"))
+    {
+        gRate = std::atof(argv[5]);
+        juce::MemoryBlock in, out;
+        juce::File(argv[2]).loadFileAsData(in);
+        auto p = restore(in);
+        const auto before = p->getCurrentCorpus();
+        if (juce::String(argv[1]) == "locate") p->locateCorpus(juce::File(argv[3]));
+        else                                   p->loadCorpusFile(juce::File(argv[3]));
+        pumpUntil([&] { return p->getCurrentCorpus() != before; }, 30000);
+        onHostThread([&] { p->getStateInformation(out); });
+        juce::File(argv[4]).replaceWithData(out.getData(), out.getSize());
+        return p->getCurrentCorpus() != before ? 0 : 1;
+    }
+#endif
     if (argc >= 4 && juce::String(argv[1]) == "resave")
     {
+        if (argc >= 5) gRate = std::atof(argv[4]);
         juce::MemoryBlock in, out;
         juce::File(argv[2]).loadFileAsData(in);
         auto p = restore(in);

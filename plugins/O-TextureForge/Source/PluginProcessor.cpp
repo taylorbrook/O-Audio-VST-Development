@@ -251,7 +251,7 @@ void TextureForgeProcessor::reloadCorpusIfRateChanged()
     request.hash = ref.hash;
     request.blob = ref.blob;
     request.embed = ref.embed;
-    request.legacyAnalysis = ref.legacyAnalysis;
+    request.analysis = ref.analysis;
     request.isRestore = true;
     startLoad(request, LoadKind::rateReload);
 }
@@ -390,7 +390,7 @@ void TextureForgeProcessor::getStateInformation(juce::MemoryBlock& destData)
             if (ref.hasHash)
                 corpusXml->setAttribute("hash", tfhash::toHex(ref.hash));
             corpusXml->setAttribute("embed", ref.embed ? 1 : 0);
-            corpusXml->setAttribute("analysis", ref.legacyAnalysis ? 1 : kAnalysisVersion);
+            corpusXml->setAttribute("analysis", ref.analysis);
             if (ref.embed && ref.blob.isNotEmpty())
                 corpusXml->createNewChildElement("EMBED")->addTextElement(ref.blob);
         }
@@ -487,8 +487,9 @@ void TextureForgeProcessor::setStateInformation(const void* data, int sizeInByte
                 request.fileSize = 0;
             request.hasHash = tfhash::fromHex(corpusXml->getStringAttribute("hash"), request.hash);
             request.embed = corpusXml->getIntAttribute("embed", 0) != 0;
-            // Absent = saved before the band-limited resampler: keep that session's grain picks.
-            request.legacyAnalysis = corpusXml->getIntAttribute("analysis", 1) < 2;
+            // The analysis the session was made with, so it keeps its map and grain picks.
+            // Absent = saved before 1.10.0.
+            request.analysis = juce::jlimit(1, kAnalysisVersion, corpusXml->getIntAttribute("analysis", 1));
             if (auto* embedXml = corpusXml->getChildByName("EMBED"))
                 request.blob = embedXml->getAllSubText().removeCharacters(" \t\r\n");
             request.isRestore = true;
@@ -505,7 +506,7 @@ void TextureForgeProcessor::setStateInformation(const void* data, int sizeInByte
                     ref.hasHash = request.hasHash;
                     ref.hash = request.hash;
                     ref.embed = request.embed;
-                    ref.legacyAnalysis = request.legacyAnalysis;
+                    ref.analysis = request.analysis;
                     ref.blob = request.blob;
                     ref.generation = generation = corpusRef.generation + 1;
                     corpusRef = std::move(ref);
@@ -545,7 +546,7 @@ void TextureForgeProcessor::locateCorpus(const juce::File& file)
     request.hash = ref.hash;
     request.blob = ref.blob;
     request.embed = ref.embed;
-    request.legacyAnalysis = ref.legacyAnalysis;   // dropped by the loader if the audio differs
+    request.analysis = ref.analysis;   // the loader takes the current one if the audio differs
     request.acceptAnyHash = true;
     startLoad(request, LoadKind::locate);
 }
@@ -591,7 +592,7 @@ void TextureForgeProcessor::startLoad(const CorpusRequest& request, LoadKind kin
                         ref.hasHash = true;
                         ref.hash = src.hash;
                         ref.embed = src.embed;
-                        ref.legacyAnalysis = src.legacyAnalysis;
+                        ref.analysis = src.analysis;
                         ref.blob = src.blob;
                         ref.embedding = src.embedPending;
                         ref.resolvedBy = src.resolvedBy;

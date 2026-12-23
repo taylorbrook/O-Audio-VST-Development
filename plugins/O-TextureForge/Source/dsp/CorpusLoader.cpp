@@ -163,13 +163,13 @@ void CorpusLoader::run()
     if (threadShouldExit())
         return;
 
-    // A session saved before kAnalysisVersion 2 is analysed through the resampler it
-    // was made with, so its grain picks and map do not move. The two resamplers give
-    // the same length, so the grain starts are valid in the corpus that is played.
-    const bool legacyAnalysis = source.legacyAnalysis && std::abs(sourceSR - targetSampleRate) >= 0.1;
-    if (legacyAnalysis)
+    // Analysis version 1 is read through the resampler that session was made with, so
+    // its grain picks and map do not move. The two resamplers give the same length, so
+    // the grain starts are valid in the corpus that is played.
+    const bool analyseLagrange = source.analysis < 2 && std::abs(sourceSR - targetSampleRate) >= 0.1;
+    if (analyseLagrange)
         segmentAndAnalyze(resampleLegacy(buffer, sourceSR, targetSampleRate), targetSampleRate,
-                          corpus->grains, corpus->normStats);
+                          source.analysis, corpus->grains, corpus->normStats);
     if (threadShouldExit())
         return;
     if (!resampleToTargetRate(buffer, sourceSR, targetSampleRate, [this]() { return threadShouldExit(); }))
@@ -187,8 +187,8 @@ void CorpusLoader::run()
     // Step 4: Segment and analyze grains
     if (threadShouldExit())
         return;
-    if (!legacyAnalysis)
-        segmentAndAnalyze(corpus->audioData, targetSampleRate, corpus->grains, corpus->normStats);
+    if (!analyseLagrange)
+        segmentAndAnalyze(corpus->audioData, targetSampleRate, source.analysis, corpus->grains, corpus->normStats);
 
     // Step 5: Build KD-tree
     if (threadShouldExit())
@@ -276,7 +276,7 @@ bool CorpusLoader::resolveSource(juce::AudioBuffer<float>& native, double& sourc
     src.path     = want.path;
     src.fileSize = want.fileSize;
     src.embed    = want.embed;
-    src.legacyAnalysis = want.legacyAnalysis;
+    src.analysis = want.analysis;
 
     const auto finish = [&](int resolvedBy, uint64_t hash, bool keepBlob)
     {
@@ -311,7 +311,7 @@ bool CorpusLoader::resolveSource(juce::AudioBuffer<float>& native, double& sourc
                     src.fileSize = f.getSize();
                     src.hashMismatch = !match;
                     if (!match)
-                        src.legacyAnalysis = false;   // other audio: no picks to keep
+                        src.analysis = kAnalysisVersion;   // other audio: no picks to keep
                     // The carry rule: a blob is kept only for the audio it encodes.
                     return finish(1, h, match && want.hasHash && want.blob.isNotEmpty());
                 }
@@ -443,6 +443,7 @@ bool CorpusLoader::resampleToTargetRate(juce::AudioBuffer<float>& buffer, double
 void CorpusLoader::segmentAndAnalyze(
     const juce::AudioBuffer<float>& audioData,
     double sampleRate,
+    int analysis,
     std::vector<GrainMetadata>& outGrains,
     NormalizationStats& outNormStats)
 {
@@ -451,6 +452,16 @@ void CorpusLoader::segmentAndAnalyze(
     const int totalSamples = audioData.getNumSamples();
 
     outGrains.clear();
+
+    // Versions 1 and 2 read every rate through a 44.1 kHz filterbank.
+    descriptorExtractor.setMelRate(analysis < 3 ? 44100.0 : sampleRate);
+
+    // The extractor outlives the load, so a second one would be analysed differently
+    // from the same corpus in a reopened session. Older versions keep that: hosts that
+    // restore before they set the rate analyse twice, and clearing it would move the
+    // map those sessions open with.
+    if (analysis >= 3)
+        descriptorExtractor.resetHistory();
 
     const float* audioPtr = audioData.getReadPointer(0);
 

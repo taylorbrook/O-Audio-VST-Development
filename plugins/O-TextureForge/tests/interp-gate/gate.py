@@ -82,9 +82,10 @@ check("P1 images, 4-12 kHz partials, C2..B3", img <= -55, f"worst {img:.1f} dB (
 check("P2 treble kept to 12 kHz", droop >= -0.3, f"worst {droop:.2f} dB (limit -0.3)")
 r = np.random.default_rng(3); wav("noise.wav", np.r_[np.full(500, .4), r.uniform(-.5, .5, 4*FS), np.full(500, .4)], FS)
 if E == "new":
-    ok = True
+    ok = True; os.environ["TFI_ANALYSIS"] = "1"     # v1.9.1's analysis: this row is about the grain read
     for mode, note in ((0, 60), (0, 61), (0, 72), (1, 48), (2, 0)):
         ok &= np.array_equal(play("new", "noise.wav", FS, mode, note)[0], play("old", "noise.wav", FS, mode, note)[0])
+    del os.environ["TFI_ANALYSIS"]
     check("P3 rate 1 (C4, Trigger, Drone) and above bit-identical to v1.9.1", ok, "")
     ok = all(np.array_equal(play("new", "noise.wav", FS, 0, 48, block=64)[0][:80000], play("new", "noise.wav", FS, 0, 48, block=b)[0][:80000]) for b in (32, 480))
     check("P4 block size 32 / 64 / 480 identical below C4", ok, "")
@@ -107,7 +108,7 @@ if E == "new" and os.path.exists(os.path.join(O, "state_gate_191")):
         check(f"S1 v1.9.1 session at {fs}: every descriptor, grain start and map point identical", ok, f"{len(gr('s_old'))} grains; level {d:+.2f} dB, audio {'identical' if np.array_equal(a, b) else 'refiltered'}")
     sg("state_gate", "save", P("sess.wav"), P("new.state"), 48000); sg("state_gate", "render", P("new.state"), P("s_n2"), 48000)
     sg("state_gate_191", "render", P("new.state"), P("s_o2"), 48000)
-    m = attr(P("new.state")); check("S2 new session saves analysis=2, reopens on the new analysis, and still opens in v1.9.1", m is not None and m[1] == b"2" and not np.array_equal(gr("s_n2"), gr("s_o2")), "")
+    m = attr(P("new.state")); check("S2 new session saves the current analysis (3), reopens on the new analysis, and still opens in v1.9.1", m is not None and m[1] == b"3" and not np.array_equal(gr("s_n2"), gr("s_o2")), "")
     sg("state_gate", "resave", P("old.state"), P("re.state")); m = attr(P("re.state"))
     check("S3 a v1.9.1 session re-saved keeps analysis=1", m is not None and m[1] == b"1", "")
 elif E == "new":

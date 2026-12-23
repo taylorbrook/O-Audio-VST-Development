@@ -27,6 +27,7 @@
 */
 
 #include "MFCCExtractor.h"
+#include <algorithm>
 #include <cmath>
 
 MFCCExtractor::MFCCExtractor()
@@ -36,8 +37,16 @@ MFCCExtractor::MFCCExtractor()
     fftData.fill(0.0f);
     magnitudes.resize(FFT_SIZE / 2 + 1, 0.0f);
 
-    buildMelFilterbank(44100.0);  // Default, will be rebuilt if needed
+    setMelRate(44100.0);
     buildDCTMatrix();
+}
+
+void MFCCExtractor::setMelRate(double sampleRate)
+{
+    if (sampleRate == melRate)
+        return;
+    melRate = sampleRate;
+    buildMelFilterbank(sampleRate);
 }
 
 std::array<float, 13> MFCCExtractor::extractMFCCs(const float* frame, int frameSize)
@@ -103,7 +112,10 @@ void MFCCExtractor::buildMelFilterbank(double sampleRate)
 {
     const float nyquist = static_cast<float>(sampleRate) / 2.0f;
     const float minHz = 20.0f;
-    const float maxHz = nyquist;
+    // The top edge stays at 22.05 kHz above 44.1 kHz, so the bands sit at the same
+    // frequencies at every session rate. Following Nyquist would move all 40 of them
+    // with the rate, and the same sound would again get other MFCCs.
+    const float maxHz = std::min(nyquist, 22050.0f);
 
     const float minMel = hzToMel(minHz);
     const float maxMel = hzToMel(maxHz);
