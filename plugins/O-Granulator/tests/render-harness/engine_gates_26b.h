@@ -836,7 +836,11 @@ namespace { namespace eg26b
             j.fs = 48000.0; j.len = (edges.size() == 2 || spray > 0.0f ? 8 : 3) * 48000; j.block = 512; j.prepBlock = 512;
             j.params = eg26::qSet() + perStream ("spray", spray) + perStream ("pitch", pitch) + perStream ("reverse_prob", 0.0f)
                      + perStream ("density", 20.0f) + perStream ("size", 200.0f) + perStream ("size_rand", 0.0f) + perStream ("jitter", 20.0f)
-                     + P { { "mod2_dest", (float) D::stream (1, D::Spray) } };
+                     + P { { "mod2_dest", (float) D::stream (1, D::Spray) } }
+                     // Release only: Drive off. The Q set's Drive 100 % sits between the splice and the
+                     // probe, and its anti-aliasing averages the splice's corner over two samples: the
+                     // releaseSpliceOld control then read 1.86x (2.18x before), under its own 2x line.
+                     + (spray > 0.0f ? perStream ("drive", 0.0f) : P {});
             j.stim = sine440();
             j.seed = 0xF29ull;
             for (auto& e : edges) { const float v = e.second; j.events.push_back ({ e.first, [v] (Proc& p) { eg::setP (p, "freeze", v); } }); }

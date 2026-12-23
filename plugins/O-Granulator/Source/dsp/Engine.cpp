@@ -1293,6 +1293,7 @@ void Engine::spawn (const StreamOnset& o, std::int64_t pieceStart, std::int64_t 
         const Grain d {};
         if (! juce::exactlyEqual (g.svfIc1[0], d.svfIc1[0]) || ! juce::exactlyEqual (g.svfIc1[1], d.svfIc1[1])
             || ! juce::exactlyEqual (g.svfIc2[0], d.svfIc2[0]) || ! juce::exactlyEqual (g.svfIc2[1], d.svfIc2[1])
+            || ! juce::exactlyEqual (g.driveX1[0], d.driveX1[0]) || ! juce::exactlyEqual (g.driveX1[1], d.driveX1[1]) || g.drivePrimed
             || ! juce::exactlyEqual (g.crushHeld[0], d.crushHeld[0]) || ! juce::exactlyEqual (g.crushHeld[1], d.crushHeld[1])
             || ! juce::exactlyEqual (g.crushHoldPhase, d.crushHoldPhase)
             || ! juce::exactlyEqual (g.ringRe, d.ringRe) || ! juce::exactlyEqual (g.ringIm, d.ringIm))
@@ -1316,8 +1317,10 @@ void Engine::spawn (const StreamOnset& o, std::int64_t pieceStart, std::int64_t 
             {
                 g.svfIc1[c] = sh.svfIc1[c];
                 g.svfIc2[c] = sh.svfIc2[c];
+                g.driveX1[c] = sh.driveX1[c];
                 g.crushHeld[c] = sh.crushHeld[c];
             }
+            g.drivePrimed = sh.drivePrimed;
             g.crushHoldPhase = sh.crushHoldPhase;
             g.ringRe = sh.ringRe;
             g.ringIm = sh.ringIm;
@@ -1396,6 +1399,7 @@ void Engine::checkStealState (const Spawner::Acquired& acq) noexcept
                      && same (&f.svfMake, &v.svfMake, sizeof (float))
                      && same (f.svfIc1, v.svfIc1, sizeof (f.svfIc1)) && same (f.svfIc2, v.svfIc2, sizeof (f.svfIc2))
                      && same (&f.driveD, &v.driveD, sizeof (float)) && same (&f.driveNorm, &v.driveNorm, sizeof (float))
+                     && same (f.driveX1, v.driveX1, sizeof (f.driveX1)) && f.drivePrimed == v.drivePrimed
                      && same (&f.crushHoldInc, &v.crushHoldInc, sizeof (float)) && same (&f.crushHoldPhase, &v.crushHoldPhase, sizeof (float))
                      && same (&f.crushScale, &v.crushScale, sizeof (float)) && same (f.crushHeld, v.crushHeld, sizeof (f.crushHeld))
                      && same (&f.ringRe, &v.ringRe, sizeof (float)) && same (&f.ringIm, &v.ringIm, sizeof (float))

@@ -20,7 +20,9 @@
 #pragma once
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include "EngineConstants.h"
 #include "Grain.h"
 
@@ -225,15 +227,76 @@ namespace ogran::fx
         return std::isfinite (g.svfIc1[0] + g.svfIc2[0] + g.svfIc1[1] + g.svfIc2[1]);
     }
 
-    /** D6: y = norm · tanh (d·x). */
-    inline void drive (const Grain& g, float* l, float* r, int n) noexcept
+    /** log (cosh (u)) + ln 2 = |u| + log1p (e^(-2|u|)), the antiderivative of tanh
+        (the constant cancels in the difference quotient below). Written out as
+        polynomials so the drive loop vectorises: with std::exp / std::log1p the
+        stage costs two to three times as much. Error <= 1e-11; what reaches the
+        output is the error of the quotient, <= 2e-9 for any step >= kAdaaMinStep. */
+    inline double logCosh (double u) noexcept
     {
-        const float d = g.driveD, nm = g.driveNorm;
-        for (int i = 0; i < n; ++i)
+        const double a = std::abs (u);
+        const double y = std::max (-60.0, -2.0 * a);                    // e^-60 is 0 here; a NaN takes the -60 (no UB in the cast)
+        const int    k = static_cast<int> (y * 1.4426950408889634 - 0.5);   // nearest integer (y <= 0); no std::floor, which SSE2 lacks
+        const double r = y - static_cast<double> (k) * 0.6931471805599453;  // e^y = 2^k e^r, |r| <= ln 2 / 2
+        const double p = 1.0 + r * (1.0 + r * (1.0 / 2.0 + r * (1.0 / 6.0 + r * (1.0 / 24.0 + r * (1.0 / 120.0
+                       + r * (1.0 / 720.0 + r * (1.0 / 5040.0 + r * (1.0 / 40320.0 + r * (1.0 / 362880.0)))))))));
+        const double e = p * std::bit_cast<double> ((static_cast<std::int64_t> (k + 1023)) << 52);
+        const double z = e / (2.0 + e), w = z * z;                      // log1p (e) = 2 atanh (z), z <= 1/3
+        const double q = 1.0 + w * (1.0 / 3.0 + w * (1.0 / 5.0 + w * (1.0 / 7.0 + w * (1.0 / 9.0 + w * (1.0 / 11.0
+                       + w * (1.0 / 13.0 + w * (1.0 / 15.0 + w * (1.0 / 17.0 + w * (1.0 / 19.0)))))))));
+        return a + 2.0 * z * q;
+    }
+
+    /** Below this step of u = d·x the difference quotient is replaced by tanh at the
+        midpoint. The two differ by <= step^2 / 31 there (3e-8), and the quotient's
+        rounding error is still < 1e-7 at the +80 dBFS ring limit. */
+    inline constexpr double kAdaaMinStep = 1.0e-3;
+
+    /** Input level (−6 dBFS) whose shaper gain is kept free of delay and top-end loss.
+        Lower would keep more treble on quiet grains but brighten hot ones; at this
+        level the linear share stays below the shaper's own gain for programme up to
+        about −8 dBFS RMS. */
+    inline constexpr float kAdaaLinearRef = 0.5f;
+
+    /** D6 with first-order antiderivative anti-aliasing: the average of tanh over
+        the straight line from the previous input to this one,
+            y = norm · (F (u) − F (u1)) / (u − u1) + s · (x − x1) / 2 ,   u = d·x, F = log cosh.
+        The average alone would delay the grain by half a sample and cut the top end
+        of the CLEAN signal too (−3 dB at fs/4 at any setting, so a jump as Drive
+        leaves 0). The second term carries the linear share s of the shaper around
+        the average: s = norm · tanh (d·h) / h, its gain at h = kAdaaLinearRef. A
+        linear path cannot alias, so the alias level is that of the plain method,
+        and as d → 0 (s → 1) the stage converges to y = x. s <= 1, so the term
+        never raises anything above the input's own level.
+        The grain's first sample has no predecessor and takes the plain law. */
+    inline void drive (Grain& g, float* l, float* r, int n) noexcept
+    {
+        if (n <= 0)
+            return;
+        const float  d = g.driveD, nm = g.driveNorm;
+        const double dd = static_cast<double> (d), norm = static_cast<double> (nm);
+        const double linear = 0.5 * static_cast<double> (nm * driveShape (d, kAdaaLinearRef) / kAdaaLinearRef) / dd;   // s / 2, per unit of u
+        float* const io[2] { l, r };
+        for (int c = 0; c < 2; ++c)
         {
-            l[i] = nm * driveShape (d, l[i]);
-            r[i] = nm * driveShape (d, r[i]);
+            float* const x = io[c];
+            double u[kCell + 1], F[kCell + 1];
+            u[0] = dd * static_cast<double> (g.drivePrimed ? g.driveX1[c] : x[0]);
+            for (int i = 0; i < n; ++i)
+                u[i + 1] = dd * static_cast<double> (x[i]);
+            g.driveX1[c] = x[n - 1];
+            for (int i = 0; i <= n; ++i)
+                F[i] = logCosh (u[i]);
+            for (int i = 0; i < n; ++i)
+            {
+                const double du = u[i + 1] - u[i];
+                const double t  = std::abs (du) >= kAdaaMinStep
+                                      ? (F[i + 1] - F[i]) / du
+                                      : static_cast<double> (driveShape (1.0f, static_cast<float> (0.5 * (u[i + 1] + u[i]))));
+                x[i] = static_cast<float> (norm * t + linear * du);
+            }
         }
+        g.drivePrimed = true;
     }
 
     /** D7 + fractional-phase hold. One phase per grain, shared by L/R; the

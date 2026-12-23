@@ -42,6 +42,7 @@
       MF, PH, ZQ, TL, N8, M5, Z5, C5  Stage 2 / 2.5a matrix / QUAL / PERF rows — engine_gates_25ab.h
       OD, OB, PS, MP, OG  Stage 2 / 2.5b onset / burst / source / MPM / D20 rows — engine_gates_25b.h
       FR, AQ, MX, QB, N9, M6, Z6, C6  Stage 2 / 2.5b f0 ring / follow / PERF rows — engine_gates_25bb.h
+      AA  per-grain Drive anti-aliasing — engine_gates_5.h
 
   ==============================================================================
 */
@@ -620,6 +621,7 @@ static int countChildren (const juce::XmlElement& x, const juce::String& tag)
 #include "engine_gates_33.h"  // Stage 3 / 3.3 sections UX1 (PLAN-3.3 P128, P133)
 #include "engine_gates_4.h"   // Stage 4 sections AG, US (PLAN-4 P145, P148)
 #include "engine_gates_4b.h"  // Stage 4 sections PR, ST, LY (PLAN-4 P155–P157)
+#include "engine_gates_5.h"   // drive anti-aliasing (AA rows, review finding Granulator-1)
 
 static void stateRows()
 {
@@ -932,6 +934,13 @@ int main (int argc, char** argv)
         std::printf ("\n%d PASS, %d FAIL -- %s (PR rows only)\n", passes, failures, failures == 0 ? "ALL PASS" : "FAILURES");
         return failures == 0 ? 0 : 1;
     }
+    // Iteration aid (drive anti-aliasing): `--only5` runs the AA rows alone.
+    if (argc > 1 && std::strcmp (argv[1], "--only5") == 0)
+    {
+        engineRows5();
+        std::printf ("\n%d PASS, %d FAIL -- %s (AA rows only)\n", passes, failures, failures == 0 ? "ALL PASS" : "FAILURES");
+        return failures == 0 ? 0 : 1;
+    }
     // Iteration aid (4): `--only4` runs the Stage 4 sections alone.
     if (argc > 1 && std::strcmp (argv[1], "--only4") == 0)
     {
@@ -1014,6 +1023,7 @@ int main (int argc, char** argv)
     engineRows33();
     engineRows4();
     engineRows4b();
+    engineRows5();
     std::printf ("\n%d PASS, %d FAIL -- %s\n", passes, failures,
                  failures == 0 ? (gNoVerdict ? "NO VERDICT (C7 contended)" : "ALL PASS") : "FAILURES");
     return rc();

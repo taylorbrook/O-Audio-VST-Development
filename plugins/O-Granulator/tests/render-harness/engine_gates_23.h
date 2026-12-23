@@ -17,7 +17,7 @@
           every sample finite, |y| <= 100, end state finite
       U1d svfStateFinite: NaN / +Inf / −Inf in each integrator → false (12);
           finite |ic| <= 1e6 → true
-      U2a y (±r) == ±r within 1 ulp, drive 1 … 100 % (D6)
+      U2a y (±r) == ±r within 1 ulp for a held ±r, drive 1 … 100 % (D6)
       U2b −12 dBFS sine at fs/100: output sample peak 0.25 ±0.1 dB, drive
           {0, .25, .5, 1 … 100 %} (R15: a peak gate)
       U2c guard: at d = 1e-4 max |y − x|/|x| <= 2e-7 over |x| ∈ [1e-6, 4];
@@ -282,9 +282,9 @@ namespace { namespace eg23
             {
                 const auto dl = ogran::fx::driveLatch ((float) k / 100.0f);
                 Grain g = driveGrain (dl);
-                float l[2] { r, -r }, rr[2] { -r, r };
+                float l[2] { r, r }, rr[2] { -r, -r };   // held: a step is averaged by the anti-aliasing (AA rows)
                 ogran::fx::drive (g, l, rr, 2);
-                for (float y : { l[0], -l[1], -rr[0], rr[1] })
+                for (float y : { l[0], l[1], -rr[0], -rr[1] })
                 {
                     const double ulp = std::abs ((double) y - (double) r) / (double) (std::nextafter (r, 1.0f) - r);
                     worstUlp = juce::jmax (worstUlp, ulp);

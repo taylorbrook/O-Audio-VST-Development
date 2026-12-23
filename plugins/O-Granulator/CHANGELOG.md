@@ -1,5 +1,25 @@
 # O-Granulator Changelog
 
+## [1.2.2] - 2026-12-22
+
+**Per-grain Drive no longer adds inharmonic grit to bright sources.** At high settings the Drive stage folded its harmonics back into the audible range (aliasing).
+
+### Fixed
+
+- **Drive is anti-aliased.** A 5 kHz tone at -6 dBFS and 48 kHz, worst alias below 12 kHz against the tone: -23 to -43 dB at Drive 100 %, -28 to -50 dB at 80 %, -53 to -81 dB at 50 %. Aliases close to 24 kHz drop by about 5 dB. Drive 0 is bit-identical to 1.2.1.
+
+### Changed
+
+- **Four factory presets lose a little top end:** Cascade · Rust Spiral, Glitch · Drive Grit, Glitch · Broken Radio and Texture · Fur. Overall level moves by less than 0.2 dB. Above 10 kHz, on a decaying tone and on pink noise, Rust Spiral loses about 1.3 to 2.6 dB, Drive Grit up to 1.5 dB, Fur 0.8 to 1.7 dB and Broken Radio about 0.3 dB; part of that is the removed aliases. (On a bright saw Fur loses more, 4 to 10 dB, in bands already 40 to 60 dB below the rest of its sound.) Harmoniser · Fifths, the fifth preset with Drive, changes by 0.1 dB or less. The other 59 presets render bit-identically.
+- Your own patches with Drive up change in the same way. The top end of quiet grains falls gradually with the setting: at 12 kHz by 0.01 dB at Drive 10 %, 0.1 dB at 20 %, 2.1 dB at 50 % and 2.9 dB at 100 %.
+- Grains with Drive take slightly more CPU. The worst case for the whole plugin stays at 17 to 20 % of a core, inside the 30 % budget.
+
+### Testing
+
+- Six new gate rows (AA1 to AA6); 1.2.1 fails three of them. Full render harness: 553 PASS, 0 FAIL.
+- Two existing rows changed: U2a tests a held value, and the freeze-release rows FZ9b / FZ9bn run with Drive off, because Drive hid the deliberate fault their control row injects.
+- Not yet listened to.
+
 ## [1.2.1] - 2026-12-11
 
 **New dials. Looks only: no parameter, DSP, state or interaction change.**

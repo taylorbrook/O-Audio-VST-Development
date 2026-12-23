@@ -483,6 +483,8 @@ namespace ogran
         struct FxShadow
         {
             float svfIc1[2] {}, svfIc2[2] {};
+            float driveX1[2] {};
+            bool  drivePrimed = false;
             float crushHeld[2] {};
             float crushHoldPhase = 1.0f;
             float ringRe = 1.0f, ringIm = 0.0f;
@@ -529,8 +531,10 @@ namespace ogran
             {
                 sh.svfIc1[c] = g.svfIc1[c];
                 sh.svfIc2[c] = g.svfIc2[c];
+                sh.driveX1[c] = g.driveX1[c];
                 sh.crushHeld[c] = g.crushHeld[c];
             }
+            sh.drivePrimed = g.drivePrimed;
             sh.crushHoldPhase = g.crushHoldPhase;
             sh.ringRe = g.ringRe;
             sh.ringIm = g.ringIm;

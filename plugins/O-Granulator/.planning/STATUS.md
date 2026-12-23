@@ -1,13 +1,13 @@
 ---
 plugin: O-Granulator
 stage: 4
-status: v1_2_0_label_value_entry_built_installed_daw_check_pending   # /improve 1.2.0: click knob label -> type value (Enter/Esc/click-away); 1.1.0 preset DAW check still pending
-version: 1.2.1
+status: v1_2_2_drive_antialias_built_installed_listening_pending   # /improve 1.2.2: per-grain Drive anti-aliased, not yet listened to; 1.2.0 label-entry and 1.1.0 preset DAW checks still pending
+version: 1.2.2
 current_phase: verify
 current_gui_phase: 3.3
 current_dsp_phase: 2.6
 stage_0_status: ui_design_complete
-last_updated: 2026-11-07
+last_updated: 2026-12-22
 latest_mockup_version: 2
 mockup_finalized: true
 finalized_version: 2
@@ -16,7 +16,7 @@ complexity_score: 5.0
 complexity_tier: 6
 staged_implementation: true
 orchestration_mode: true
-next_action: daw_check_v1_2_0_label_entry_and_v1_1_0_presets
+next_action: listen_v1_2_2_driven_presets_and_daw_check_v1_2_0_label_entry_v1_1_0_presets
 next_stage: 4
 ready_for_implementation: true
 blocked_on: null
