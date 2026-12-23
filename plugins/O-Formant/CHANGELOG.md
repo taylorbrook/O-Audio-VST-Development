@@ -2,6 +2,27 @@
 
 All notable changes to O-Formant will be documented in this file.
 
+## [1.35.1] - 2026-12-22
+
+Glide is now the full length of the slide: at 500 ms the note reaches its pitch 500 ms after it starts. No parameter, range or state-format change.
+
+**At the same setting, slides are seven times as fast as in 1.35.0.** For the 1.35.0 feel, multiply the Glide value by seven; a 1.35.0 slide with Glide above about 140 ms is longer than the 1000 ms range now reaches. At Glide 0, which is every factory preset and the default patch, nothing changes.
+
+### Changed
+
+- **The Glide time covers the whole slide.** It was the time to cover the first 63 %, and an octave took about seven times as long to arrive. When the time is up, an octave is now within 1.6 cents of its pitch and two octaves within 4.8 cents. A four-octave fall is 24 cents away, and within 1 cent half as long again later. The curve keeps its shape, fast at first and easing in, and is only quicker. As before, a note that starts during a slide begins at the last note's own pitch and takes its own full Glide time.
+
+### Fixed
+
+- **A slow slide now reaches its pitch exactly.** With long Glide times the last steps were lost to rounding, and the note stayed off pitch for as long as it was held: up to 4.9 cents at 48 kHz and 19.6 cents at 192 kHz, with Glide at 1000 ms.
+
+### Testing
+
+- `tests/voice-gate` extended: distance from the target when the time is up, for ten intervals up and down, five Glide times and four sample rates; then in the whole plugin at 500 ms, including a new note during a slide, 19-EDO, a tuning change before and during the slide, Note Expression and the pitch wheel. All 72 checks pass; 1.35.0 fails 46.
+- 69 renders are byte-identical to 1.35.0: 52 at Glide 0 (the 16 factory presets, the default patch and each effect) and 17 of detached notes with Glide at 500 ms.
+- `tests/rt-gate` passes: no allocation on the audio thread.
+- Not yet listened to.
+
 ## [1.35.0] - 2026-12-22
 
 Pitch Glide now works in ordinary playing, and host blocks longer than the prepared size no longer break the effects. No parameter, range or state-format change.

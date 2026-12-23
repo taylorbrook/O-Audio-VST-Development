@@ -7,16 +7,21 @@
 /*
   ==============================================================================
 
-    O-Formant voice gate (v1.35.0) — review findings O-Formant-1 (Pitch Glide)
-    and O-Formant-2 (host blocks longer than prepared). Uses only interfaces
-    that exist in v1.34.6, so the same file builds against the old source as
-    its negative control.
+    O-Formant voice gate (v1.35.0, extended v1.35.1) — review findings
+    O-Formant-1 (Pitch Glide) and O-Formant-2 (host blocks longer than
+    prepared). Uses only interfaces that exist in v1.34.6, so the same file
+    builds against the old source as its negative control.
 
       [glide] Pitch at which each note starts, and the course of the slide.
               Every other key is released 1 ms after the note under test, so
               it sounds alone; its pitch is read by autocorrelation 10-50 ms
               after the note-on. Glide is 1000 ms unless stated, so a sliding
               note is still near the pitch it came from.
+      [arrive] (v1.35.1) Glide is the full length of the slide. PitchGlide on
+              its own: distance from the target when the set time is up, for
+              ten intervals, five times and four sample rates, with the slide
+              still one exponential approach. Then the whole plugin at 500 ms:
+              pitch read 500-540 ms after the note-on.
       [block] prepare (256) + one 1024 block against prepare (1024) + the same
               block, one effect at a time, with Guard Malloc loaded into the
               oversized child: a write past any heap buffer ends the child.
@@ -33,6 +38,7 @@
 
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
+#include "dsp/PitchGlide.h"
 #include "../harness_home.h"
 
 #include <cmath>
@@ -103,6 +109,7 @@ struct Setup
     std::vector<double> scale;             // custom .scl degrees, cents
     juce::String kbm;
     const char* preset = nullptr;          // loaded before the last note-on
+    double retuneMs = -1.0;                // when set, `scale` is loaded then
 };
 
 /** Bare voice: no noise, no modulation, no effects, both channels equal. */
@@ -125,7 +132,7 @@ Buffer render (const std::vector<Ev>& evs, double lengthMs, const Setup& s)
         set (proc, "pitchGlide", s.glideMs);
     };
     bare();
-    if (! s.scale.empty()) proc.tuningEngine.setCustomIntervals (s.scale, "gate");
+    if (! s.scale.empty() && s.retuneMs < 0.0) proc.tuningEngine.setCustomIntervals (s.scale, "gate");
     if (s.kbm.isNotEmpty() && ! proc.tuningEngine.loadKBMFromString (s.kbm))
         check (false, "gate keyboard map loads");
 
@@ -151,6 +158,8 @@ Buffer render (const std::vector<Ev>& evs, double lengthMs, const Setup& s)
             check (proc.getPresetManager().loadPreset (s.preset), "gate preset %s loads", s.preset);
             bare();
         }
+        if (s.retuneMs >= 0.0 && at (s.retuneMs) >= pos && at (s.retuneMs) < pos + s.block)
+            proc.tuningEngine.setCustomIntervals (s.scale, "gate");
         juce::MidiBuffer midi;
         for (const auto& e : evs)
         {
@@ -228,8 +237,9 @@ double pitchOfNote (const std::vector<Ev>& evs, size_t k, const Setup& s, double
 double hz (double note)                { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }
 double cents (double a, double b)      { return a > 0.0 && b > 0.0 ? 1200.0 * std::log2 (a / b) : 99999.0; }
 
-/** One-pole course between two pitches, the documented Glide law. */
-double course (double from, double to, double ms, double tauMs) { return to + (from - to) * std::exp (-ms / tauMs); }
+/** The Glide law: an exponential approach, e^-7 (0.1 %) of the way left when
+    the set time is up. */
+double course (double from, double to, double ms, double glideMs) { return to + (from - to) * std::exp (-7.0 * ms / glideMs); }
 
 /** The k-th event starts at `from` and heads for `to` (from == to: on pitch). */
 void expectStart (const char* what, const std::vector<Ev>& evs, size_t k, double from, double to, const Setup& s = {})
@@ -273,8 +283,8 @@ void glideChecks()
         Setup fast; fast.glideMs = 200.0f;
         const std::vector<Ev> octave { { on, 100, 60 }, { on, 500, 72 }, { off, 510, 60 } };
         const double mid = pitchOfNote (octave, 1, fast, 180.0), end = pitchOfNote (octave, 1, fast, 2000.0);
-        check (std::abs (cents (mid, course (C4, hz (72), 200.0, 200.0))) < 25.0,
-               "[glide] 200 ms octave slide is 63 %% there after 200 ms: %.1f Hz, expected %.1f", mid, course (C4, hz (72), 200.0, 200.0));
+        check (std::abs (cents (mid, hz (72))) < 25.0,
+               "[glide] 200 ms octave slide is there after 200 ms: %.1f Hz, expected %.1f", mid, hz (72));
         check (std::abs (cents (end, hz (72))) < 15.0, "[glide] and arrives: %.1f Hz, expected %.1f", end, hz (72));
     }
 
@@ -342,6 +352,89 @@ void glideChecks()
     }
     expectStart ("transport start does not connect to the note before it",
                  { { on, 100, 60 }, { off, 495, 60 }, { Ev::play, 499.5, 1 }, { on, 502, 67 } }, 3, G4, G4);
+}
+
+//==============================================================================
+// [arrive]
+//==============================================================================
+
+void arriveChecks()
+{
+    // The slide on its own, without the voice's 9-cent jitter
+    for (double semis : { 1.0, -1.0, 7.0, -7.0, 12.0, -12.0, 24.0, -24.0, 48.0, -48.0 })
+    {
+        const double limit = std::abs (semis) <= 12.0 ? 3.0 : std::abs (semis) <= 24.0 ? 6.0 : 30.0;
+        double worst = 0.0, worstLate = 0.0, worstShape = 0.0, overshoot = 0.0;
+        for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+            for (double ms : { 5.0, 20.0, 100.0, 500.0, 1000.0 })
+                for (double low : { 36.0, 60.0 })
+                {
+                    const double from = hz (semis > 0 ? low : low - semis), to = hz (semis > 0 ? low + semis : low);
+                    PitchGlide g;
+                    g.prepare (rate);
+                    g.setTime ((float) ms);
+                    g.snapTo ((float) from);
+                    const int n = (int) std::lround (ms * 0.001 * rate), tau = (int) std::lround (n / 7.0);
+                    for (int i = 1; i <= n * 3 / 2; ++i)
+                    {
+                        if (i % 64 == 1) g.setTarget ((float) to);      // as the voice does, per block
+                        const double f = g.getNextFrequency();
+                        overshoot = juce::jmax (overshoot, semis > 0 ? cents (f, to) : cents (to, f));
+                        if (i == tau) worstShape = juce::jmax (worstShape, std::abs ((f - from) / (to - from) - 0.632));
+                        if (i == n) worst = juce::jmax (worst, std::abs (cents (f, to)));
+                        if (i == n * 3 / 2) worstLate = juce::jmax (worstLate, std::abs (cents (f, to)));
+                    }
+                }
+        check (worst < limit && worstLate < 1.0 && overshoot < 0.01,
+               "[arrive] %+.0f semitones: at most %.2f cents away when the time is up (limit %.0f), %.2f after 1.5x, no overshoot (%.3f)",
+               semis, worst, limit, worstLate, overshoot);
+        check (worstShape < 0.02, "[arrive] %+.0f semitones: 63 %% covered in the first seventh (off by at most %.3f)", semis, worstShape);
+    }
+
+    // The whole plugin
+    const auto on = Ev::on, off = Ev::off;
+    Setup half; half.glideMs = 500.0f;
+    auto expectArrival = [&] (const char* what, const std::vector<Ev>& evs, size_t k, double to, const Setup& s)
+    {
+        const double got = pitchOfNote (evs, k, s, s.glideMs);
+        check (std::abs (cents (got, to)) < 20.0, "[arrive] 500 ms, %s: %.1f Hz, target %.1f (%+.1f cents)",
+               what, got, to, cents (got, to));
+    };
+    auto line = [&] (int a, int b) { return std::vector<Ev> { { on, 100, a }, { on, 500, b }, { off, 510, a } }; };
+
+    expectArrival ("semitone up",    line (60, 61), 1, hz (61), half);
+    expectArrival ("fifth down",     line (67, 60), 1, hz (60), half);
+    expectArrival ("octave up",      line (60, 72), 1, hz (72), half);
+    expectArrival ("octave down",    line (72, 60), 1, hz (60), half);
+    expectArrival ("two octaves down", line (76, 52), 1, hz (52), half);
+    {
+        Setup big = half; big.block = 60000;
+        expectArrival ("octave up inside one long block", line (60, 72), 1, hz (72), big);
+    }
+
+    // A note that comes in while the one before it is still sliding
+    const std::vector<Ev> during { { on, 100, 60 }, { on, 500, 72 }, { off, 510, 60 }, { on, 560, 67 }, { off, 570, 72 } };
+    {
+        Setup s = half;
+        const double got = pitchOfNote (during, 3, s, 2.0), late = course (hz (72), hz (67), 22.0, 500.0);
+        check (std::abs (cents (got, late)) < 35.0, "[arrive] 500 ms, new note during a slide starts from the last note: %.1f Hz, expected %.1f", got, late);
+    }
+    expectArrival ("new note during a slide", during, 3, hz (67), half);
+
+    // Tuning, Note Expression, wheel
+    Setup edo = half; for (int i = 0; i < 19; ++i) edo.scale.push_back (i * 1200.0 / 19.0);
+    OFormantAudioProcessor probe;
+    probe.tuningEngine.setCustomIntervals (edo.scale, "gate");
+    expectArrival ("19-EDO", line (60, 67), 1, probe.tuningEngine.getFrequency (67), edo);
+    Setup retune = edo; retune.retuneMs = 600.0;
+    expectArrival ("tuning changed mid-slide, the note keeps its own pitch", line (60, 72), 1, hz (72), retune);
+    retune.retuneMs = 300.0;
+    expectArrival ("tuning changed between the notes, the new tuning is reached", line (60, 72), 1,
+                   probe.tuningEngine.getFrequency (72), retune);
+    expectArrival ("Note Expression, +50 to -30 cents",
+                   { { on, 100, 60, 0.5 }, { on, 500, 72, -0.3 }, { off, 510, 60 } }, 1, hz (71.7), half);
+    expectArrival ("wheel moved a tone up mid-slide",
+                   { { on, 100, 60 }, { on, 500, 72 }, { off, 510, 60 }, { Ev::wheel, 700, 16383 } }, 1, hz (74), half);
 }
 
 //==============================================================================
@@ -577,6 +670,7 @@ int main (int argc, char** argv)
     else
     {
         glideChecks();
+        arriveChecks();
         blockChecks (argv[0]);
     }
 

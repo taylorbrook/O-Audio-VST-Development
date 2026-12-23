@@ -3,7 +3,7 @@ plugin: O-Formant
 stage: 4
 status: complete
 phase: verified
-version: 1.35.0
+version: 1.35.1
 last_updated: 2026-12-22
 complexity_score: 5.0
 staged_implementation: true
@@ -24,6 +24,10 @@ contract_checksums:
 Stage: 4 of 4 (Polish) -- VERIFIED COMPLETE
 Status: All stages verified, pluginval level 10 PASSED (VST3 + AU)
 Progress: [####################] 100%
+
+## v1.35.1 -- Glide time is the full slide (2026-12-22)
+
+- `dsp/PitchGlide.h`: seven time constants per Glide time (was one), smoother state in double so slow slides land on pitch. `tests/voice-gate` extended with [arrive]. Listening pass owed.
 
 ## v1.35.0 -- Pitch Glide and oversized host blocks (2026-12-22)
 

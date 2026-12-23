@@ -28,6 +28,11 @@
     Per-voice exponential one-pole smoother for portamento.
     Adapted from O-Prism GlideProcessor pattern.
 
+    v1.35.1: the Glide time is the whole slide, not the smoother's time
+    constant. The curve is the same exponential approach in Hz, run seven time
+    constants per Glide time: 0.1 % of the interval is left when the time is
+    up, under 2 cents for an octave.
+
   ==============================================================================
 */
 
@@ -40,9 +45,9 @@ public:
     void prepare (double sr) noexcept
     {
         sampleRate = sr;
-        currentFreq = 440.0f;
+        currentFreq = 440.0;
         targetFreq = 440.0f;
-        coeff = 0.0f;
+        coeff = 0.0;
     }
 
     void setTarget (float freqHz) noexcept
@@ -59,33 +64,37 @@ public:
     void setTime (float timeMs) noexcept
     {
         if (timeMs > 0.0f && sampleRate > 0.0)
-            coeff = static_cast<float> (std::exp (-1.0 / (static_cast<double> (timeMs) * 0.001 * sampleRate)));
+            coeff = std::exp (-timeConstants / (static_cast<double> (timeMs) * 0.001 * sampleRate));
         else
-            coeff = 0.0f;
+            coeff = 0.0;
     }
 
     inline float getNextFrequency() noexcept
     {
-        if (coeff <= 0.0f || std::abs (currentFreq - targetFreq) < targetFreq * 0.00001f)
+        if (coeff <= 0.0 || std::abs (currentFreq - targetFreq) < targetFreq * 0.00001)
         {
             currentFreq = targetFreq;
-            return currentFreq;
+            return targetFreq;
         }
 
-        currentFreq = currentFreq * coeff + targetFreq * (1.0f - coeff);
-        return currentFreq;
+        currentFreq = currentFreq * coeff + targetFreq * (1.0 - coeff);
+        return static_cast<float> (currentFreq);
     }
 
     void reset() noexcept
     {
-        currentFreq = 440.0f;
+        currentFreq = 440.0;
         targetFreq = 440.0f;
-        coeff = 0.0f;
+        coeff = 0.0;
     }
 
 private:
+    static constexpr double timeConstants = 7.0;   // per Glide time
+
     double sampleRate = 44100.0;
-    float currentFreq = 440.0f;
+    // double: in float the last steps of a slow slide round to nothing, and the
+    // note stayed a few cents short of its pitch
+    double currentFreq = 440.0;
     float targetFreq = 440.0f;
-    float coeff = 0.0f;
+    double coeff = 0.0;
 };
