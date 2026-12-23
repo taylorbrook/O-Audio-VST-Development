@@ -10,7 +10,7 @@ juce_add_plugin(OuariconTapestop
     PRODUCT_NAME "O-Tapestop${OUARICON_DEV_SUFFIX}"
     # JUCE reads VERSION (never PLUGIN_VERSION — that keyword is silently
     # ignored and the bundle ships as 1.0.0).
-    VERSION 1.7.5
+    VERSION 1.8.0
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
 )
@@ -59,6 +59,11 @@ juce_generate_juce_header(OuariconTapestop)
 # the processor TU, so the render harness (which borrows this target's include
 # dirs) sees it too.
 ouaricon_add_module(OuariconTapestop preset-manager)
+
+# grain-engine: BandlimitedReader.h only (MipRing / SincBank), for the
+# band-limited read of fast playback. Header-only; the plugin keeps its own
+# Source/dsp/WindowLut.h (found first, being beside the file that includes it).
+ouaricon_add_module(OuariconTapestop grain-engine)
 
 # WebView UI resources (Stage 3). Distinct NAMESPACE/HEADER_NAME so a Stage-4
 # asset target defaulting to `BinaryData` can never duplicate-symbol

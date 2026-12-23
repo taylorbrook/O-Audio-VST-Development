@@ -151,7 +151,24 @@ enum name alone until step 4 decides whether the DSP changes.
 
 ---
 
-## 4. B2b — measure and (maybe) fix the mid-resync power dip  *(MINOR — changes the sound)*
+## 4. B2b — measure and (maybe) fix the mid-resync power dip  *(MINOR — changes the sound)* — ✅ DONE 2026-12-22
+
+**Resolved in v1.8.0, not by the sqrt law prescribed below.** A plain square
+root lifts the level by 2.83 dB when the two voices carry the same material,
+which happens after a short tap and on held tones (both measured). The fade
+instead takes the correlation of the two voices once per resync and normalises
+the raised-cosine gains by it.
+
+| level across the fade, 192 inputs | v1.7.5 | v1.8.0 | plain sqrt |
+|---|---|---|---|
+| unrelated material | −2.98 dB | −0.20 dB | −0.16 dB |
+| identical material | −0.27 dB | −0.27 dB | +2.83 dB |
+| held tone, lag = whole periods | −0.06 dB | −0.06 dB | +2.83 dB |
+
+`AB-splice-equal-power` (now `AB-splice-matched`): −6.21 dB before, −3.93 dB
+after. As predicted below, the rest is not the gain law: the probe's 220 Hz bed
+beats with its own 1.25x copy. Step 3 is done too: that probe now gates on the
+dip, and `RESYNC-level-*` gates the law itself.
 
 Consequence of B2a: every resync crossfade splices the live-head rider against a
 fading voice seconds behind it — decorrelated material. An amplitude-sum-of-1

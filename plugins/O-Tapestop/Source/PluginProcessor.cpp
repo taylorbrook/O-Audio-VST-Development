@@ -804,8 +804,12 @@ void TapestopProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 engagedAny = true;
                 uiLastR    = t.carrierR;   // UI readback only (Stage 3)
 
-                float wetL = voices[t.carrierIdx].read(capture, 0)   * t.carrierWetGain;
-                float wetR = voices[t.carrierIdx].read(capture, chR) * t.carrierWetGain;
+                // Mono buses record channel 0 on both ring channels, so the
+                // stereo read serves them too.
+                float wetL = 0.0f, wetR = 0.0f;
+                voices[t.carrierIdx].readStereo(capture, t.carrierR, wetL, wetR);
+                wetL *= t.carrierWetGain;
+                wetR *= t.carrierWetGain;
 
                 if (t.xfActive)
                 {
@@ -813,8 +817,10 @@ void TapestopProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     // latched rate while the carrier fades in. During resync
                     // the carrier is the integer live-rider, so the fade
                     // lands on bitwise-dry content (DSP-03).
-                    wetL = voices[t.fadingIdx].read(capture, 0)   * t.fadeOutGain + wetL * t.fadeInGain;
-                    wetR = voices[t.fadingIdx].read(capture, chR) * t.fadeOutGain + wetR * t.fadeInGain;
+                    float oldL = 0.0f, oldR = 0.0f;
+                    voices[t.fadingIdx].readStereo(capture, t.fadingR, oldL, oldR);
+                    wetL = oldL * t.fadeOutGain + wetL * t.fadeInGain;
+                    wetR = oldR * t.fadeOutGain + wetR * t.fadeInGain;
                 }
 
                 // toneTrack (DSP-05): fc = 20000·(150/20000)^(a·(1−min(|r|,1))).

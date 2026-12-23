@@ -2,6 +2,31 @@
 
 All notable changes to O-Tapestop are documented here.
 
+## [1.8.0] - 2026-12-22
+
+**Continuous mode stays near the mix, fast playback no longer aliases, and the return to live holds its level. Existing presets sound different: see below. No parameter, range or preset value changed.**
+
+### Fixed
+- **Continuous mode drifted seconds behind the mix.** The servo that holds the playhead near the live signal had its sign reversed and pushed it away instead. Deep, chaotic settings wandered off (Seasick averaged 0.6 s late and reached 1.5 s); shallow ones were pinned to the live signal with every upward pitch swing cut off (Tape Flutter played dry 97 % of the time). The servo now pulls the right way, is limited to 40 % of the DEPTH peak, and aims for the lag the current depth, rate and chaos need instead of a fixed 50 ms.
+- **Fast playback aliased.** Above normal speed the ring is now read through the grain-engine module's band-limited reader. At 2x, a 15 kHz tone used to come out at 18 kHz at almost full level; the loudest stray tone below 20 kHz is now -72 dB or lower.
+- **Level dip on the return to live.** The 50 ms resync fade now measures how alike the old and the live signal are and sets its gain to match: flat for unrelated material (was a 3 dB dip) and still flat for identical material, where a plain equal-power fade would be 3 dB too loud.
+
+### What you will hear
+- Subtle Wobble, Tape Flutter, Loose Capstan, Drunk Tape, Warped Record, Pitch Tide: the full wobble, up as well as down (Tape Flutter 0.1 to 2.0 cents, Subtle Wobble 3.0 to 5.3 cents, standard deviation). They sit 4 to 29 ms behind the mix on average.
+- Seasick: the same depth, 0.09 s behind on average instead of 0.6 s.
+- Glitch, Total Meltdown, Data Rot, Sputter: random events can fall differently, clean stretches shift by up to about 7 cents, and fast events lose up to 1.3 dB at 14 to 20 kHz. Their lag comes from the events and is unchanged.
+- Tape Rewind loses about 1 dB at 14 to 20 kHz; other scratch presets 0.2 dB or less. Stop presets lose 0.2 to 0.3 dB there during the catch-up only.
+- Stop and Scratch presets, and Continuous on release: up to 3 dB more level in the middle of the 50 ms return.
+
+### Changed
+- The capture ring also keeps a half-rate copy: about 15 MB instead of 10 MB at 48 kHz.
+- CPU while playing fast: at most 0.27 % of one core at 48 kHz and 1.1 % at 192 kHz (was 0.11 % and 0.46 %).
+
+### Testing
+- Render harness 127 / 127; the same gate on the 1.7.5 source fails 34. New probes: lag over 4 random walks of 10 minutes for ten settings, aliasing and pass band, a 1x to 2x ramp across every filter join, the resync level averaged over 192 inputs, and mono plus 44.1 and 96 kHz passes.
+- Bypass and the return to dry stay bit-exact: all 28 presets at 48 kHz stereo, and Stop, Scratch, Wobble, Random and Glitch at 44.1 kHz, 96 kHz and in mono.
+- Not yet listened to.
+
 ## [1.7.5] — 2026-12-10
 
 **The hover lift moves the dial only. Looks only: no parameter, DSP, state or interaction change.**

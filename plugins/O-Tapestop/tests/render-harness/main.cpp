@@ -99,6 +99,7 @@
 #include <vector>
 
 #include "PluginProcessor.h"
+#include "PrivateHome.h"
 
 //==============================================================================
 namespace
@@ -594,11 +595,602 @@ const double kP6BoundGlitch    = kDrySineDiffBound * 3.0 + 0.004;
 constexpr int kCatchupLen = 12001;   // cap ticks (elapsed > cap → enter resync)
 constexpr int kFadeLen    = 2400;
 
+//==============================================================================
+// v1.8 — Continuous mode stays near the mix, and its upswings survive
+//
+// Transport level, because ten minutes of audio per case is the point. The
+// generator re-seeds identically at every engage, so one render is ONE random
+// walk; running it at four sample rates maps the same noise onto four different
+// time axes, which gives four different walks without a test hook. Bounds hold
+// for every one of them.
+//
+//   lag      distance behind the live head, seconds
+//   pinned   share of the time spent ON the live head, where any speed above
+//            1 is cut off. Up to 1.7.5 the servo had its sign reversed and
+//            pushed small debts there: Tape Flutter spent 97 % of its time
+//            playing dry.
+void runMotionLagProbes()
+{
+    struct Case { const char* name; int character; double depth, chaos, hz, meanMax, peakMax, pinnedMax; };
+
+    // Depth / chaos / rate of the factory presets, then the corners.
+    const Case cases[] = {
+        { "SubtleWobble",   0, 0.35, 0.15, 1.2,  0.02, 0.03, 0.02 },
+        { "WarpedRecord",   0, 0.60, 0.35, 0.5,  0.05, 0.15, 0.03 },
+        { "TapeFlutter",    0, 0.15, 0.25, 7.0,  0.02, 0.03, 0.02 },
+        { "PitchTide",      0, 0.55, 0.10, 0.08, 0.05, 0.10, 0.03 },
+        { "DrunkTape",      1, 0.55, 0.50, 0.5,  0.05, 0.15, 0.04 },
+        { "LooseCapstan",   1, 0.45, 0.60, 0.9,  0.03, 0.06, 0.03 },
+        { "Seasick",        1, 0.75, 0.70, 0.15, 0.15, 0.40, 0.05 },
+        { "Random-max",     1, 1.00, 0.50, 1.2,  0.15, 0.45, 0.04 },
+        { "Wobble-chaos0",  0, 1.00, 0.00, 1.2,  0.03, 0.05, 0.03 },
+        { "Wobble-max",     0, 1.00, 1.00, 1.2,  0.70, 2.50, 0.05 },
+    };
+
+    const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
+
+    for (const auto& c : cases)
+    {
+        double worstMean = 0.0, worstPeak = 0.0, worstPinned = 0.0;
+
+        for (double fs : rates)
+        {
+            CaptureBuffer     ring;
+            VarispeedVoice    voices[2];
+            TapestopTransport transport;
+            ring.prepare (fs, TapestopProcessor::kCaptureSeconds);
+            transport.prepare (fs);
+            ring.pushSample (0.0f, 0.0f);
+
+            ContinuousMotion::Params mp;
+            mp.character     = (ContinuousMotion::Character) c.character;
+            mp.depth01       = c.depth;
+            mp.mPeak         = 0.001 * std::pow (10.0, 2.08 * c.depth);   // continuousPeakDeviation()
+            mp.chaos         = c.chaos;
+            mp.periodSamples = fs / c.hz;
+            transport.engageContinuous (mp, voices, ring);
+
+            const int seconds = 600;
+            const int perSecond = (int) fs;
+            double sum = 0.0, peak = 0.0;
+            juce::int64 pinned = 0;
+
+            for (int s = 0; s < seconds; ++s)
+                for (int i = 0; i < perSecond; ++i)
+                {
+                    ring.pushSample (0.0f, 0.0f);
+                    transport.tick (voices, ring);
+
+                    const double debt = (double) (ring.getTotalWritten() - 1)
+                                      - voices[transport.getCarrierIndex()].readAbsFrac;
+                    sum += debt;
+                    peak = juce::jmax (peak, debt);
+                    if (debt <= 0.0)
+                        ++pinned;
+                }
+
+            const double total = (double) seconds * perSecond;
+            worstMean   = juce::jmax (worstMean,   sum / total / fs);
+            worstPeak   = juce::jmax (worstPeak,   peak / fs);
+            worstPinned = juce::jmax (worstPinned, (double) pinned / total);
+        }
+
+        check ((juce::String ("LAG-") + c.name).toRawUTF8(),
+               worstMean <= c.meanMax && worstPeak <= c.peakMax && worstPinned <= c.pinnedMax,
+               "4 walks x 10 min: mean " + juce::String (worstMean * 1000.0, 1) + " ms (max "
+                 + juce::String (c.meanMax * 1000.0, 0) + "), peak " + juce::String (worstPeak * 1000.0, 1)
+                 + " ms (max " + juce::String (c.peakMax * 1000.0, 0) + "), on the live head "
+                 + juce::String (worstPinned * 100.0, 1) + " % (max "
+                 + juce::String (c.pinnedMax * 100.0, 0) + ")");
+    }
+}
+
+//==============================================================================
+/** Blackman-Harris spectrum of x[off, off + 2^order), dB re a sine of amplitude ref. */
+std::vector<double> spectrumDb (const std::vector<float>& x, int off, int order, double ref)
+{
+    const int n = 1 << order;
+    juce::dsp::FFT fft (order);
+    std::vector<float> d ((size_t) n * 2, 0.0f);
+    double sum = 0.0;
+
+    for (int i = 0; i < n; ++i)
+    {
+        const double t = juce::MathConstants<double>::twoPi * i / n;
+        const double w = 0.35875 - 0.48829 * std::cos (t) + 0.14128 * std::cos (2 * t) - 0.01168 * std::cos (3 * t);
+        sum += w;
+        d[(size_t) i] = (float) (w * x[(size_t) (off + i)]);
+    }
+
+    fft.performFrequencyOnlyForwardTransform (d.data());
+    std::vector<double> out ((size_t) n / 2);
+    for (int i = 0; i < n / 2; ++i)
+        out[(size_t) i] = 20.0 * std::log10 (juce::jmax (1.0e-12, 2.0 * d[(size_t) i] / (sum * ref)));
+    return out;
+}
+
+// v1.8 — fast playback is band-limited (scratch envelopes, Jump up, Slam)
+//
+// A scratch pass runs backwards at -r for the first half, which builds the debt
+// a forward pass at +r then uses up, so one render measures both directions.
+void runFastPlaybackProbes()
+{
+    auto render = [] (double speed, double hz, const char* json, const std::vector<int>& sizes,
+                      std::vector<double>* debt)
+    {
+        TapestopProcessor p;
+        prepareAndSettle (p, 512);
+        setParam (p, "SYNC_MODE", 1.0f);
+        setParam (p, "MODE", 1.0f);
+        setParam (p, "ENV_FREE_MS", 4000.0f);
+        const double y = speed * 0.5;
+        p.commitScratchEnvelopeJson (json != nullptr ? juce::String (json)
+            : "{\"v\":1,\"points\":[{\"x\":0,\"y\":" + juce::String (-y, 6) + "},{\"x\":0.5,\"y\":" + juce::String (-y, 6)
+              + "},{\"x\":0.501,\"y\":" + juce::String (y, 6) + "},{\"x\":1,\"y\":" + juce::String (y, 6) + "}]}");
+
+        const int engageAt = 480000;   // 10 s of history: -2x for 2 s reads back 6 s
+        auto fill = [hz] (int, int n) { return sineAt (n, hz); };
+
+        if (debt == nullptr)
+            return renderTimeline (p, engageAt + 192000, sizes, { { engageAt, "ENGAGE", 1.0f } }, fill);
+
+        // One-sample blocks from the engage on, logging the playhead.
+        auto y0 = renderTimeline (p, engageAt, { 512 }, {}, fill);
+        setParam (p, "ENGAGE", 1.0f);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> one (2, 1);
+        for (int n = engageAt; n < engageAt + 192000; ++n)
+        {
+            one.setSample (0, 0, sineAt (n, hz));
+            one.setSample (1, 0, sineAt (n, hz));
+            p.processBlock (one, midi);
+            y0.L.push_back (one.getSample (0, 0));
+            y0.R.push_back (one.getSample (1, 0));
+            debt->push_back (p.getDebtSamplesForTest());
+        }
+        return y0;
+    };
+
+    // Everything below 20 kHz that is not the tone itself, both directions.
+    struct Tone { double speed, hz; };
+    const Tone tones[] = { { 2.0, 15000.0 }, { 2.0, 17500.0 }, { 1.9, 14000.0 },
+                           { 1.75, 16500.0 }, { 1.6, 11000.0 }, { 1.6, 18000.0 }, { 1.5, 11500.0 },
+                           { 1.5, 19000.0 }, { 1.42, 20000.0 } };
+
+    for (const auto& t : tones)
+    {
+        auto y = render (t.speed, t.hz, nullptr, { 512 }, nullptr);
+        double worst = -200.0, worstHz = 0.0;
+
+        for (int off : { 480000 + 30000, 480000 + 120000 })
+        {
+            const auto db = spectrumDb (y.L, off, 14, 0.5);
+            for (size_t k = 8; k < db.size(); ++k)
+            {
+                const double f = (double) k * kFs / 16384.0;
+                if (f > 20000.0 || std::abs (f - t.hz * t.speed) < 60.0)
+                    continue;
+                if (db[k] > worst) { worst = db[k]; worstHz = f; }
+            }
+        }
+
+        check ((juce::String ("FAST-alias-") + juce::String (t.speed, 2) + "x-"
+                  + juce::String (t.hz / 1000.0, 1) + "k").toRawUTF8(),
+               worst <= -55.0,
+               "loudest stray below 20 kHz: " + juce::String (worst, 1) + " dB at "
+                 + juce::String (worstHz, 0) + " Hz (max -55)");
+    }
+
+    // ...and the top end is still there.
+    struct Pass { double speed, hz, minDb; };
+    const Pass passes[] = { { 2.0, 8000.0, -3.0 }, { 2.0, 5000.0, -1.5 }, { 1.6, 7000.0, -2.5 },
+                            { 1.25, 11000.0, -3.0 }, { 1.05, 14000.0, -3.0 } };
+
+    for (const auto& t : passes)
+    {
+        auto y = render (t.speed, t.hz, nullptr, { 512 }, nullptr);
+        const auto db = spectrumDb (y.L, 480000 + 120000, 14, 0.5);
+        double peak = -200.0;
+        for (size_t k = 8; k < db.size(); ++k)
+            if (std::abs ((double) k * kFs / 16384.0 - t.hz * t.speed) < 30.0)
+                peak = juce::jmax (peak, db[k]);
+
+        check ((juce::String ("FAST-passband-") + juce::String (t.speed, 2) + "x-"
+                  + juce::String (t.hz / 1000.0, 1) + "k").toRawUTF8(),
+               peak >= t.minDb && peak <= 0.3,
+               juce::String (t.hz * t.speed / 1000.0, 1) + " kHz out at " + juce::String (peak, 2)
+                 + " dB (min " + juce::String (t.minDb, 1) + ")");
+    }
+
+    // The join: a slow ramp 1x -> 2x crosses every blend. Where the playhead is
+    // comes from the plugin itself, so the ideal output is known up to a gain
+    // and a phase (tone filter); what is left over is misalignment, combing or
+    // a step. 3 kHz covers the whole ramp; at 6 kHz the cubic read's own images
+    // are around -42 dB near 1x (as they always were), so that one starts where
+    // the band-limited read has taken over, at 1.09x.
+    struct Join { double hz; int from; };
+    for (const auto& [hz, from] : { Join { 3000.0, 60000 }, Join { 6000.0, 76000 } })
+    {
+        std::vector<double> debt;
+        const char* ramp = R"({"v":1,"points":[{"x":0,"y":-1},{"x":0.3,"y":-1},{"x":0.302,"y":0.48},{"x":1,"y":1}]})";
+        auto y = render (0.0, hz, ramp, {}, &debt);
+
+        double worst = -200.0;
+        int    worstAt = 0;
+        const double w = juce::MathConstants<double>::twoPi * hz / kFs;
+
+        for (int start = from; start + 64 < 190000; start += 32)
+        {
+            double cc = 0, ss = 0, cs = 0, yc = 0, ys = 0;
+            for (int i = 0; i < 64; ++i)
+            {
+                const double pos = (double) (480000 + start + i) - debt[(size_t) (start + i)];
+                const double c = std::cos (w * pos), s = std::sin (w * pos), v = y.L[(size_t) (480000 + start + i)];
+                cc += c * c; ss += s * s; cs += c * s; yc += v * c; ys += v * s;
+            }
+            const double det = cc * ss - cs * cs;
+            const double a = (yc * ss - ys * cs) / det, b = (ys * cc - yc * cs) / det;
+            double e = 0;
+            for (int i = 0; i < 64; ++i)
+            {
+                const double pos = (double) (480000 + start + i) - debt[(size_t) (start + i)];
+                const double r = y.L[(size_t) (480000 + start + i)] - a * std::cos (w * pos) - b * std::sin (w * pos);
+                e += r * r;
+            }
+            const double db = 10.0 * std::log10 (juce::jmax (1.0e-20, e / 64.0 / 0.125));
+            if (db > worst) { worst = db; worstAt = start; }
+        }
+
+        check ((juce::String ("FAST-join-ramp-") + juce::String (hz / 1000.0, 0) + "k").toRawUTF8(),
+               worst <= -50.0,
+               "worst residual on the way to 2x: " + juce::String (worst, 1) + " dB at pass sample "
+                 + juce::String (worstAt) + " (max -50)");
+    }
+}
+
+//==============================================================================
+// v1.8 — the resync fade holds its level
+//
+// Power averaged over many inputs, in 5 ms bins across the 50 ms fade, against
+// the level after it. An average is needed because one fade of two unrelated
+// signals has a level of its own (beats, chance cancellation) that says nothing
+// about the gain law.
+void runResyncLevelProbes()
+{
+    struct Range { double lo, hi; };
+
+    auto fadeRange = [] (const std::vector<double>& power, double ref)
+    {
+        Range r { 200.0, -200.0 };
+        for (double p : power)
+        {
+            const double db = 10.0 * std::log10 (juce::jmax (1.0e-20, p / ref));
+            r.lo = juce::jmin (r.lo, db);
+            r.hi = juce::jmax (r.hi, db);
+        }
+        return r;
+    };
+
+    auto verdict = [] (const char* name, Range r, double limit)
+    {
+        check (name, r.lo >= -limit && r.hi <= limit,
+               "level across the fade " + juce::String (r.lo, 2) + " .. " + juce::String (r.hi, 2)
+                 + " dB (allowed +/-" + juce::String (limit, 1) + ")");
+    };
+
+    // Runs a gesture and accumulates bin powers over the resync fade, which is
+    // found from the published state rather than from a timeline sum.
+    auto run = [] (const std::vector<Event>& events, const std::function<void (TapestopProcessor&)>& setup,
+                   int total, const std::function<float (int, int)>& fill,
+                   std::vector<double>& bins, double& ref, double* debtAtFade)
+    {
+        TapestopProcessor p;
+        prepareAndSettle (p, 512);
+        setup (p);
+
+        constexpr int blk = 16;
+        juce::AudioBuffer<float> b (2, blk);
+        juce::MidiBuffer midi;
+        std::vector<float> out;
+        size_t next = 0;
+        int fadeAt = -1;
+        double lastDebt = 0.0;
+
+        for (int n = 0; n < total; n += blk)
+        {
+            while (next < events.size() && events[next].atSample <= n)
+            {
+                setParam (p, events[next].id, events[next].value);
+                ++next;
+            }
+            for (int i = 0; i < blk; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    b.setSample (ch, i, fill (ch, n + i));
+            p.processBlock (b, midi);
+            for (int i = 0; i < blk; ++i)
+                out.push_back (b.getSample (0, i));
+
+            if (fadeAt < 0 && p.uiState.load() == (int) TapestopTransport::State::ResyncXfade)
+            {
+                fadeAt = n;
+                if (debtAtFade != nullptr)
+                    *debtAtFade = lastDebt;
+            }
+            lastDebt = p.getDebtSamplesForTest();
+        }
+
+        if (fadeAt < 0 || fadeAt + kFadeLen + 4800 > total)
+            return false;
+
+        bins.resize ((size_t) kFadeLen / 240, 0.0);
+        for (int i = 0; i < kFadeLen; ++i)
+            bins[(size_t) i / 240] += (double) out[(size_t) (fadeAt + i)] * out[(size_t) (fadeAt + i)] / 240.0;
+        for (int i = 0; i < 2400; ++i)
+            ref += (double) out[(size_t) (fadeAt + kFadeLen + 1200 + i)] * out[(size_t) (fadeAt + kFadeLen + 1200 + i)] / 2400.0;
+        return true;
+    };
+
+    auto stop100 = [] (TapestopProcessor& p)
+    {
+        setParam (p, "SYNC_MODE", 1.0f);
+        setParam (p, "STOP_FREE_MS", 100.0f);
+        setParam (p, "TONE_TRACK", 0.0f);
+    };
+
+    // Noise with a natural top end. On white noise the engaged path's 20 kHz
+    // tone filter alone reads as a 1 dB loss, which is not the fade's doing.
+    auto softNoise = [] (int ch, int n, int seed)
+    {
+        float v = 0.0f;
+        for (int k = 0; k < 12; ++k)
+            v += noiseAt (n - k + ch * 7919 + seed * 1000003);
+        return 0.3f * v;
+    };
+
+    constexpr int runs = 192;
+
+    // 1. Unrelated material: the old voice is ~0.3 s behind and 1.25x fast.
+    {
+        std::vector<double> bins; double ref = 0.0; bool ok = true;
+        for (int s = 0; s < runs; ++s)
+            ok = run ({ { 4096, "ENGAGE", 1.0f }, { 12288, "ENGAGE", 0.0f } }, stop100, 46080,
+                      [s, &softNoise] (int ch, int n) { return softNoise (ch, n, s); }, bins, ref, nullptr) && ok;
+        verdict ("RESYNC-level-unrelated", ok ? fadeRange (bins, ref) : Range { -200.0, 200.0 }, 0.6);
+    }
+
+    // 2. The same material: a 1 ms tap leaves the old voice on the live head,
+    //    so both voices read the same samples. Equal power would lift this 3 dB.
+    {
+        std::vector<double> bins; double ref = 0.0; bool ok = true;
+        auto setup = [&stop100] (TapestopProcessor& p)
+        {
+            stop100 (p);
+            setParam (p, "STOP_FREE_MS", 8000.0f);
+            setParam (p, "START_FREE_MS", 50.0f);
+        };
+        for (int s = 0; s < runs; ++s)
+            ok = run ({ { 4096, "ENGAGE", 1.0f }, { 4144, "ENGAGE", 0.0f } }, setup, 28672,
+                      [s, &softNoise] (int ch, int n) { return softNoise (ch, n, s); }, bins, ref, nullptr) && ok;
+        verdict ("RESYNC-level-identical", ok ? fadeRange (bins, ref) : Range { -200.0, 200.0 }, 0.6);
+    }
+
+    // 3. Correlated by the music: a held tone whose period divides the lag. The
+    //    pass ends at 1x, so the phase holds through the fade. The lag does not
+    //    depend on the input: one pass measures it, the next plays the tone.
+    {
+        auto setup = [] (TapestopProcessor& p)
+        {
+            setParam (p, "SYNC_MODE", 1.0f);
+            setParam (p, "MODE", 1.0f);
+            setParam (p, "ENV_FREE_MS", 500.0f);
+            setParam (p, "TONE_TRACK", 0.0f);
+            p.commitScratchEnvelopeJson (R"({"v":1,"points":[{"x":0,"y":0},{"x":0.5,"y":0},{"x":0.51,"y":0.5},{"x":1,"y":0.5}]})");
+        };
+        std::vector<double> bins; double ref = 0.0, debt = 0.0;
+        bool ok = run ({ { 24000, "ENGAGE", 1.0f } }, setup, 60000,
+                       [] (int, int) { return 0.0f; }, bins, ref, &debt);
+        ok = ok && debt > 4800.0;
+
+        const double hz = std::round (debt * 200.0 / kFs) * kFs / juce::jmax (1.0, debt);   // near 200 Hz
+        bins.clear(); ref = 0.0;
+        ok = ok && run ({ { 24000, "ENGAGE", 1.0f } }, setup, 60000,
+                        [hz] (int, int n) { return sineAt (n, hz); }, bins, ref, nullptr);
+        verdict ("RESYNC-level-held-tone", ok ? fadeRange (bins, ref) : Range { -200.0, 200.0 }, 0.6);
+    }
+}
+
+//==============================================================================
+// v1.8 — the audio path away from 48 kHz stereo
+//
+// Every probe above renders at kFs. These repeat the ones that depend on the
+// sample rate (aliasing, the resync level, the bitwise contracts) at 44.1 and
+// 96 kHz, and check that a mono bus is the stereo result for equal channels.
+void runRateAndMonoProbes()
+{
+    using Setup = std::function<void (TapestopProcessor&)>;
+    using Fill  = std::function<float (int, int)>;
+
+    struct Render { std::vector<float> L; int fadeAt = -1; bool layoutOk = false; };
+
+    auto render = [] (double fs, int channels, int blk, const Setup& setup, const Fill& fill,
+                      int engageAt, int releaseAt, int total)
+    {
+        TapestopProcessor p;
+        setBaseline (p);
+        setup (p);
+        p.setPlayConfigDetails (channels, channels, fs, blk);
+        p.prepareToPlay (fs, blk);
+
+        Render r;
+        r.layoutOk = p.getTotalNumInputChannels() == channels && p.getTotalNumOutputChannels() == channels;
+        juce::AudioBuffer<float> b (channels, blk);
+        juce::MidiBuffer midi;
+
+        for (int n = 0; n < total; n += blk)
+        {
+            if (n == engageAt)  setParam (p, "ENGAGE", 1.0f);
+            if (n == releaseAt) setParam (p, "ENGAGE", 0.0f);
+            for (int ch = 0; ch < channels; ++ch)
+                for (int i = 0; i < blk; ++i)
+                    b.setSample (ch, i, fill (ch, n + i));
+            p.processBlock (b, midi);
+            for (int i = 0; i < blk; ++i)
+                r.L.push_back (b.getSample (0, i));
+            if (r.fadeAt < 0 && p.uiState.load() == (int) TapestopTransport::State::ResyncXfade)
+                r.fadeAt = n;
+        }
+        return r;
+    };
+
+    auto freeStop = [] (TapestopProcessor& p) { setParam (p, "SYNC_MODE", 1.0f); setParam (p, "STOP_FREE_MS", 100.0f); };
+    auto scratch  = [] (TapestopProcessor& p)
+    {
+        setParam (p, "SYNC_MODE", 1.0f);
+        setParam (p, "MODE", 1.0f);
+        setParam (p, "ENV_FREE_MS", 2000.0f);
+        p.commitScratchEnvelopeJson (R"({"v":1,"points":[{"x":0,"y":-1},{"x":0.5,"y":-0.9},{"x":0.51,"y":0.5},{"x":1,"y":1}]})");
+    };
+    auto continuous = [] (float character)
+    {
+        return [character] (TapestopProcessor& p)
+        {
+            setParam (p, "SYNC_MODE", 1.0f);
+            setParam (p, "MODE", 2.0f);
+            setParam (p, "CHARACTER", character);
+            setParam (p, "CONT_RATE_HZ", 4.0f);
+            setParam (p, "CONT_DEPTH", 100.0f);
+            setParam (p, "CONT_CHAOS", 90.0f);
+        };
+    };
+
+    const Fill noise = [] (int ch, int n) { return noiseAt (n + ch * 7919); };
+    const Fill equal = [] (int, int n)    { return noiseAt (n); };
+
+    struct Gesture { const char* name; Setup setup; };
+    const Gesture gestures[] = { { "stop", freeStop }, { "scratch", scratch }, { "wobble", continuous (0.0f) },
+                                 { "random", continuous (1.0f) }, { "glitch", continuous (2.0f) } };
+
+    // Mono: bit for bit the left channel of a stereo render fed L = R.
+    for (const auto& g : gestures)
+    {
+        const auto mono   = render (kFs, 1, 512, g.setup, equal, 96256, 192512, 262144);
+        const auto stereo = render (kFs, 2, 512, g.setup, equal, 96256, 192512, 262144);
+        juce::String diag;
+        const bool same = identicalVec (mono.L, stereo.L, diag);
+        double dev = 0.0;
+        for (int n = 100000; n < 180000; ++n)
+            dev = juce::jmax (dev, (double) std::abs (mono.L[(size_t) n] - equal (0, n)));
+        bool dry = true;
+        for (int n = 240000; n < 262144; ++n)
+            dry = dry && bitExact (mono.L[(size_t) n], equal (0, n));
+        check ((juce::String ("MONO-") + g.name).toRawUTF8(),
+               mono.layoutOk && same && dry && dev > 0.01 && allFinite (mono.L),
+               "vs stereo: " + diag + (dry ? "; tail bitwise dry" : "; TAIL NOT DRY")
+                 + "; engagedDev=" + juce::String (dev, 3));
+    }
+
+    for (double fs : { 44100.0, 96000.0 })
+    {
+        const juce::String tag = "R" + juce::String (fs / 1000.0, 1) + "k-";
+        const int second = (int) fs / 4096 * 4096;
+
+        for (const auto& g : gestures)
+        {
+            const auto a = render (fs, 2, 512,  g.setup, noise, second * 2, second * 4, second * 6);
+            const auto b = render (fs, 2, 4096, g.setup, noise, second * 2, second * 4, second * 6);
+            juce::String diag;
+            const bool same = identicalVec (a.L, b.L, diag);
+            bool dry = true;
+            for (int n = 0; n < second * 2; ++n)
+                dry = dry && bitExact (a.L[(size_t) n], noise (0, n));
+            for (int n = second * 5; n < second * 6; ++n)
+                dry = dry && bitExact (a.L[(size_t) n], noise (0, n));
+            check ((tag + "blocks-and-bypass-" + g.name).toRawUTF8(), same && dry && allFinite (a.L),
+                   "512 vs 4096: " + diag + (dry ? "; bypass and tail bitwise dry" : "; NOT DRY"));
+        }
+
+        // Aliasing, backwards then forwards, as in runFastPlaybackProbes().
+        struct Tone { double speed, hz; };
+        for (const auto& t : { Tone { 2.0, 15000.0 }, Tone { 1.75, 16500.0 }, Tone { 1.6, 18000.0 },
+                               Tone { 1.5, 11000.0 }, Tone { 1.42, 20000.0 }, Tone { 1.25, 20000.0 } })
+        {
+            const Setup s = [&t] (TapestopProcessor& p)
+            {
+                setParam (p, "SYNC_MODE", 1.0f);
+                setParam (p, "MODE", 1.0f);
+                setParam (p, "ENV_FREE_MS", 4000.0f);
+                const juce::String y (t.speed * 0.5, 6);
+                p.commitScratchEnvelopeJson ("{\"v\":1,\"points\":[{\"x\":0,\"y\":-" + y + "},{\"x\":0.5,\"y\":-" + y
+                                             + "},{\"x\":0.501,\"y\":" + y + "},{\"x\":1,\"y\":" + y + "}]}");
+            };
+            const double w = juce::MathConstants<double>::twoPi * t.hz / fs;
+            const auto r = render (fs, 2, 512, s, [w] (int, int n) { return (float) (0.5 * std::sin (w * n)); },
+                                   second * 10 / 512 * 512, -1, second * 14 / 512 * 512);
+            double worst = -200.0, worstHz = 0.0;
+            for (double at : { 10.6, 12.6 })
+            {
+                const auto db = spectrumDb (r.L, (int) (at * second), 14, 0.5);
+                for (size_t k = 8; k < db.size(); ++k)
+                {
+                    const double f = (double) k * fs / 16384.0;
+                    if (f <= 20000.0 && std::abs (f - t.hz * t.speed) > 0.002 * fs && db[k] > worst)
+                    {
+                        worst = db[k];
+                        worstHz = f;
+                    }
+                }
+            }
+            check ((tag + "alias-" + juce::String (t.speed, 2) + "x-" + juce::String (t.hz / 1000.0, 1) + "k").toRawUTF8(),
+                   worst <= -55.0, "loudest stray below 20 kHz: " + juce::String (worst, 1) + " dB at "
+                                     + juce::String (worstHz, 0) + " Hz (max -55)");
+        }
+
+        // The resync fade on unrelated material.
+        {
+            const int fade = (int) std::lround (0.05 * fs), bin = fade / 10;
+            std::vector<double> power (10, 0.0);
+            double ref = 0.0;
+            bool ok = true;
+            for (int s = 0; s < 192; ++s)
+            {
+                const Fill soft = [s] (int ch, int n)
+                {
+                    float v = 0.0f;
+                    for (int k = 0; k < 12; ++k)
+                        v += noiseAt (n - k + ch * 7919 + s * 1000003);
+                    return 0.3f * v;
+                };
+                const auto r = render (fs, 2, 16, freeStop, soft, second / 8 / 16 * 16, second / 3 / 16 * 16, second * 5 / 4);
+                if (r.fadeAt < 0 || r.fadeAt + fade + 3 * bin * 4 > (int) r.L.size()) { ok = false; break; }
+                for (int i = 0; i < 10 * bin; ++i)
+                    power[(size_t) (i / bin)] += juce::square ((double) r.L[(size_t) (r.fadeAt + i)]) / bin;
+                for (int i = 0; i < 10 * bin; ++i)
+                    ref += juce::square ((double) r.L[(size_t) (r.fadeAt + fade + bin + i)]) / (10.0 * bin);
+            }
+            double lo = 200.0, hi = -200.0;
+            for (double p : power)
+            {
+                const double db = 10.0 * std::log10 (juce::jmax (1.0e-20, p / juce::jmax (1.0e-20, ref)));
+                lo = juce::jmin (lo, db);
+                hi = juce::jmax (hi, db);
+            }
+            check ((tag + "resync-level-unrelated").toRawUTF8(), ok && lo >= -0.6 && hi <= 0.6,
+                   "level across the fade " + juce::String (lo, 2) + " .. " + juce::String (hi, 2) + " dB (allowed +/-0.6)");
+        }
+    }
+}
+
 } // namespace
 
 //==============================================================================
-int main()
+int main (int argc, char** argv)
 {
+    juce::ignoreUnused (argc);
+
+    // Before ANY processor: its constructor writes the factory presets.
+    if (! enterPrivateHome (argv))
+        return 3;
+
     juce::ScopedJuceInitialiser_GUI juceInit;
 
     std::printf ("O-Tapestop render harness — Stage 2 complete (2.1 core + 2.2 resync/sync + 2.3 scratch/toneTrack)\n");
@@ -1141,11 +1733,11 @@ int main()
 
     // ── AB: skip-splice gain-law A/B (CONTEXT open question) ─────────────────
     // Sustained pad (220 Hz sine bed + low-passed noise, precomputed and
-    // identical for both renders). The fade blends material ~0.3 s apart —
-    // highly correlated for the sine bed — so equal-power can over-sum (bump)
-    // or the phase relation can dip either law. The bump/dip numbers ARE the
-    // evidence for the NOTES.md decision; the check itself gates only on
-    // sanity (finite, |bump| < 4 dB).
+    // identical for both renders). ONE fade of one input: at 1.25x the 220 Hz
+    // bed reads as 275 Hz, so the two voices beat at 55 Hz and the 10 ms level
+    // window sees the beat as well as the gain law. The law itself is gated in
+    // runResyncLevelProbes(), averaged over many inputs; here the dip only has
+    // to stay clear of the -6.21 dB the plain raised cosine gave (up to 1.7.5).
     {
         const int total = 45056;
 
@@ -1203,15 +1795,16 @@ int main()
         const auto eqStats = spliceStats (eq.L);
         const auto lnStats = spliceStats (ln.L);
 
-        check ("AB-splice-equal-power",
-               allFinite (eq.L) && allFinite (eq.R) && std::abs (eqStats.first) < 4.0,
+        check ("AB-splice-matched",
+               allFinite (eq.L) && allFinite (eq.R)
+                 && std::abs (eqStats.first) < 4.0 && eqStats.second > -5.0,
                "bump=" + juce::String (eqStats.first, 2) + " dB, dip="
-                 + juce::String (eqStats.second, 2) + " dB (evidence → NOTES.md)");
+                 + juce::String (eqStats.second, 2) + " dB");
 
         check ("AB-splice-linear",
                allFinite (ln.L) && allFinite (ln.R) && std::abs (lnStats.first) < 4.0,
                "bump=" + juce::String (lnStats.first, 2) + " dB, dip="
-                 + juce::String (lnStats.second, 2) + " dB (evidence → NOTES.md)");
+                 + juce::String (lnStats.second, 2) + " dB");
     }
 
     // ── P4: worst-case full-reverse debt bound (DSP-04) ──────────────────────
@@ -2104,6 +2697,13 @@ int main()
     }
 
     //==========================================================================
+    runMotionLagProbes();
+    runFastPlaybackProbes();
+    runResyncLevelProbes();
+    runRateAndMonoProbes();
+
+    //==========================================================================
     std::printf ("\n%d probe checks, %d failure(s)\n", probes, failures);
+    leavePrivateHome();
     return failures == 0 ? 0 : 1;
 }

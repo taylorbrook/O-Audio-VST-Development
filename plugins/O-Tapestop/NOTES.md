@@ -2,10 +2,39 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.3.6
+- **Version:** 1.8.0
 - **Type:** Audio Effect (Tapestop/Start + Scratch/Continuous Varispeed)
 
 ## Lifecycle Timeline
+
+- **2026-12-22 (v1.8.0):** Review findings O-Tapestop-1, -2 and -3 (261222-bhk).
+
+  **1, Continuous drift.** The review blamed the servo's ±0.2 % clamp. The cause
+  was its SIGN: `debt' = 1 - r`, so more debt than the target must play faster,
+  and the code did the opposite. Raising the clamp with the old sign makes it
+  worse (Seasick 3.9 s late on average, measured as a control). Now
+  `k (debt - target)`, k = 0.2 /s, clamped to max (0.2 %, 0.4 x DEPTH peak).
+  The target is `headroomSamples()`, not 50 ms. The servo acts on pitch as a
+  one-pole high-pass at 0.03 Hz: no period of its own, long-run pitch bias at
+  most 0.4 cents. Glitch gets the sign fix only (clamp ±0.2 %, 50 ms target);
+  its lag comes from its events. At DEPTH 100 / CHAOS 100 Wobble still averages
+  about 0.4 s late and can peak near 2 s: that is the drift the setting asks for.
+
+  **2, aliasing.** `VarispeedVoice::readStereo()` blends from the cubic read into
+  grain-engine's sinc sets between 1.04x and 1.09x and into the half-rate level
+  from 1.36x. Level 0 alone at 2x would roll off from 8 kHz. `CaptureBuffer` IS
+  the module's `MipRing<1>`, so level 0 is not stored twice. Two engine facts
+  this relies on: |r| never exceeds 2, and reads at or below 1.04x are the old
+  code path bit for bit.
+
+  **3, resync dip.** Queue item 4. `resyncCorrelation()` runs once per resync
+  (about 5 us) over the last 50 ms, and `matchedGain()` scales the raised-cosine
+  gains by it. `SpliceLaw::EqualPower` is now `Matched`. Continuous mode's own
+  splices (stutter, shuffle, snap) still use the plain raised cosine and still
+  dip about 3 dB on unrelated material: deliberate, not part of the finding.
+
+  The harness now runs in a private home folder (`PrivateHome.h`); before, every
+  run could rewrite the real factory presets.
 
 - **2026-08-17 (v1.3.6):** Audit queue item 7 — factory-preset table collapsed
   from 28 full 19-ID transcriptions (532 entries, 288 lines) to a 19-entry

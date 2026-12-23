@@ -59,38 +59,30 @@
     timing reachable outside pathological < 20 ms gesture chains); a third
     voice is never needed.
 
-    Skip-splice gain laws (Task 8 / CONTEXT open question) — BOTH compiled,
-    selected by a harness/dev flag for the Phase-2.2 A/B. NOTE both are
-    amplitude-sum-of-1 (equal-GAIN) laws; neither is equal-power:
-      - EqualPower: fadeOut = hann(0.5 + phi/2), fadeIn = hann(phi/2)
-        Raised-cosine, = cos^2/sin^2(pi*phi/2). The enum name is a misnomer:
-        sin^2 + cos^2 = 1 constrains the AMPLITUDE sum, so the law is exact
-        (0 dB, flat) on CORRELATED material and DIPS on decorrelated material,
-        where the power sum (1 + cos^2(pi*phi))/2 bottoms out at 0.5 — an
-        analytic 3.01 dB floor for two equal-power decorrelated sources. True
-        equal-power would be the SQUARE ROOTS of these gains, which inverts the
-        trade — flat when decorrelated, +3 dB over-sum when correlated. Resync
-        splices the live-head rider against a voice seconds behind it, so the
-        decorrelated (dipping) case is the one in play.
-      - Linear:     fadeOut = 1 - phi,           fadeIn = phi
-        Also amplitude-sum-1, sharing the SAME 0.5 power floor exactly at
-        phi = 0.5, but falling off faster either side of it (0.625 vs the
-        raised cosine's 0.750 at phi = 0.25).
+    Skip-splice gain laws. Both start from gains that sum to 1 in AMPLITUDE:
+      - Matched (default): raised cosine, cos^2 / sin^2 (pi*phi/2)
+      - Linear (harness A/B only): 1 - phi / phi
 
-    Measured, not assumed — the real dip is deeper than the analytic floor,
-    because the fading voice is a varispeed read of different material at a
-    different level rather than an equal-power twin. Harness (v1.3.3):
+    An amplitude sum of 1 is exact when the two voices carry the SAME signal
+    and loses 3 dB mid-fade when they carry unrelated ones. The square roots
+    (true equal power) invert that: flat when unrelated, +3 dB when the same.
+    Resync sees both. Usually the fading voice is seconds behind, or a quarter
+    faster, and the two are unrelated; but a short gesture can end with the
+    old voice on the live head, reading the very samples the rider reads.
 
-        AB-splice-equal-power   bump = -0.48 dB,  dip = -6.21 dB
-        AB-splice-linear        bump = -0.58 dB,  dip = -6.99 dB
+    So the resync fade (v1.8) measures which case it has: enterResync() takes
+    the correlation rho of the two voices once, from the ring, and tick()
+    scales both gains by
 
-    The near-zero bump on both is the direct confirmation that neither law
-    over-sums correlated material — the +3 dB claim this comment used to carry
-    was describing the sqrt law, which is not implemented. Whether to ADD that
-    sqrt variant is improvements/2026-08-16-audit-queue.md item 4 (B2b); it
-    changes the sound, so the enum name stays until that decision lands. Note
-    the probe currently asserts only |bump| < 4.0, so the dip is reported but
-    ungated — item 4 step 3 tightens that.
+        1 / sqrt (a^2 + b^2 + 2 rho a b)      a, b = the raised-cosine gains
+
+    (signal-matched power-complementary crossfade, Fink / Holters / Zoelzer,
+    DAFx-16). rho = 1 gives exactly 1.0f, i.e. the plain raised cosine bit for
+    bit; rho = 0 gives equal power. rho is floored at 0, so the lift never
+    exceeds 3 dB: two voices in opposite phase still cancel in part.
+
+    Continuous mode's own splices (stutter, shuffle, snap) and the catchup
+    hand-over (same position, by definition correlated) keep the raised cosine.
 
     Engaged-trim blend (`trimAmount`): OUTPUT_GAIN must never touch the
     Bypassed path (bitwise contract), so a non-default trim would STEP by
@@ -143,7 +135,7 @@ public:
         ContinuousMotionState   // v1.1: r driven per sample by `motion`
     };
 
-    enum class SpliceLaw { EqualPower, Linear };
+    enum class SpliceLaw { Matched, Linear };
 
     // Must match ScratchEnvelope::kLutSize (static_assert in PluginProcessor.h).
     static constexpr int ScratchLutSize = 2048;
@@ -153,6 +145,7 @@ public:
     static constexpr double kCatchupRatio  = 1.25;
     static constexpr double kMaxCatchupMs  = 250.0;
     static constexpr double kSkipXfadeMs   = 50.0;
+    static constexpr int    kRhoPoints     = 1024;   // resync correlation estimate
 
     void prepare (double sampleRate) noexcept
     {
@@ -179,6 +172,7 @@ public:
         fadingIdx = 1;
         rFading  = 1.0;
         gFading  = 1.0f;
+        xfRho    = 1.0f;
         catchupElapsed = 0;
         scratchLut = nullptr;
         scratchPos = 0;
@@ -400,6 +394,7 @@ public:
         float  trimAmount;      // 0..1 — processor applies 1 + (g-1)*trimAmount
         bool   xfActive;
         int    fadingIdx;
+        double fadingR;         // the fading voice's latched ratio
         float  fadeOutGain;     // includes the fading voice's latched wet gain
         float  fadeInGain;
     };
@@ -451,7 +446,7 @@ public:
 
                 if (debt <= kCatchupRatio || catchupElapsed > catchupCapSamples)
                 {
-                    enterResync (v, live, kCatchupRatio);
+                    enterResync (v, ring, kCatchupRatio);
                     r = 1.0;   // the rider (new carrier) advances at 1
                 }
                 break;
@@ -469,7 +464,7 @@ public:
                     // disengage — straight to ResyncXfade (no Catchup); the
                     // fading scratch voice keeps its last speed (sign and
                     // all) through the fade.
-                    enterResync (v, live, lastScratchR);
+                    enterResync (v, ring, lastScratchR);
                     r = 1.0;
                     break;
                 }
@@ -546,6 +541,7 @@ public:
         out.carrierR    = r;
         out.xfActive    = xfActive;
         out.fadingIdx   = fadingIdx;
+        out.fadingR     = rFading;
         out.fadeOutGain = 0.0f;
         out.fadeInGain  = 1.0f;
 
@@ -553,10 +549,14 @@ public:
         {
             const float phi = (float) xfPos / (float) (xfLenCur - 1);
 
-            if (spliceLaw == SpliceLaw::EqualPower)
+            if (spliceLaw == SpliceLaw::Matched)
             {
-                out.fadeOutGain = hann.readAt (0.5f + 0.5f * phi) * gFading;
-                out.fadeInGain  = hann.readAt (0.5f * phi);
+                const float a = hann.readAt (0.5f + 0.5f * phi);
+                const float b = hann.readAt (0.5f * phi);
+                const float g = matchedGain (a, b, xfRho);
+
+                out.fadeOutGain = a * g * gFading;
+                out.fadeInGain  = b * g;
             }
             else
             {
@@ -617,14 +617,68 @@ private:
     /** Spawn the rider at the live head and start the skip crossfade. The old
         carrier fades out continuing at `rLatchForFading` (catchup rate from
         Stop mode; last scratch speed — sign included — from a scratch pass). */
-    void enterResync (VarispeedVoice* v, juce::int64 live, double rLatchForFading) noexcept
+    void enterResync (VarispeedVoice* v, const CaptureBuffer& ring, double rLatchForFading) noexcept
     {
+        const juce::int64 live = ring.getTotalWritten() - 1;
+
         startXfade (carrier, rLatchForFading, wetFade, xfLenSamples);
+        xfRho = resyncCorrelation (ring, (double) live - v[carrier].readAbsFrac, rLatchForFading);
 
         const int rider = 1 - carrier;
         v[rider].readAbsFrac = (double) (live - 1);   // +1.0 this tick → live
         carrier = rider;
         state   = State::ResyncXfade;
+    }
+
+    static float matchedGain (float a, float b, float rho) noexcept
+    {
+        // a^2 + b^2 + 2 rho a b with a + b = 1, in the form that is exactly 1
+        // at rho = 1. Never below 0.5, so the root is safe.
+        return 1.0f / std::sqrt (1.0f - 2.0f * a * b * (1.0f - rho));
+    }
+
+    /** Correlation the resync fade is about to see, in [0, 1].
+
+        The fade mixes x(t) (the rider, live) with x(t - lag(t)), where the lag
+        starts at the fading voice's debt and moves by 1 - r per sample until
+        it reaches the live head. The coming 50 ms of input do not exist yet,
+        so the same lag path is laid over the LAST 50 ms, both channels, each
+        point weighted by the product of the two gains there (the overlap is
+        what the correlation acts on). Fixed kRhoPoints reads, once per resync,
+        no allocation. Silence reads as 1: the plain raised cosine. */
+    float resyncCorrelation (const CaptureBuffer& ring, double debt, double rate) const noexcept
+    {
+        const juce::int64 start = ring.getTotalWritten() - (juce::int64) xfLenSamples;
+        const double maxLag = (double) (ring.getBufferSize() - xfLenSamples - VarispeedVoice::kInterpGuard);
+
+        double xy = 0.0, xx = 0.0, yy = 0.0;
+
+        for (int i = 0; i < kRhoPoints; ++i)
+        {
+            const double phi = ((double) i + 0.5) / (double) kRhoPoints;
+            const int    n   = (int) (phi * (double) xfLenSamples);
+            const double lag = juce::jmax (0.0, juce::jmin (debt + (1.0 - rate) * (double) n, maxLag));
+            const auto   t   = start + (juce::int64) n;
+            const auto   tY  = t - (juce::int64) std::llround (lag);
+            const double b   = (double) hann.readAt ((float) (0.5 * phi));
+            const double w   = b * (1.0 - b);
+
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const double x = (double) ring.readAbs (ch, t);
+                const double y = (double) ring.readAbs (ch, tY);
+                xy += w * x * y;
+                xx += w * x * x;
+                yy += w * y * y;
+            }
+        }
+
+        const double norm = std::sqrt (xx * yy);
+        if (! (norm > 1.0e-12))
+            return 1.0f;
+
+        const double rho = xy / norm;
+        return rho >= 0.999999 ? 1.0f : (float) juce::jmax (0.0, rho);
     }
 
     /** Continuous-mode position jump (stutter loop-back / resync-snap): the
@@ -657,6 +711,7 @@ private:
         gFading   = gLatch;
         xfPos     = 0;
         xfLenCur  = juce::jmax (2, xfLen);
+        xfRho     = 1.0f;          // plain raised cosine unless the caller measured
         xfActive  = true;
     }
 
@@ -680,6 +735,7 @@ private:
     int    xfLenCur = 2;      // THIS fade's length (stutter splices are shorter)
     double rFading  = 1.0;    // fading voice's latched rate
     float  gFading  = 1.0f;   // fading voice's latched wet gain
+    float  xfRho    = 1.0f;   // correlation the Matched law compensates for
 
     int    catchupElapsed    = 0;
     int    catchupCapSamples = 1;
@@ -701,6 +757,6 @@ private:
     ContinuousMotion motion;
     double           lastContinuousR = 1.0;
 
-    SpliceLaw spliceLaw = SpliceLaw::EqualPower;
+    SpliceLaw spliceLaw = SpliceLaw::Matched;
     WindowLut hann;
 };

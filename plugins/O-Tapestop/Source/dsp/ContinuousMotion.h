@@ -50,10 +50,30 @@
     are ONLY ever requested via Out::jumpKind so the transport splices them
     with the 2-voice crossfade.
 
-    DEBT SAFETY (26 s ring): zero-mean wobble is bounded by construction;
-    Random's position debt random-walks even though its rate mean-reverts, so
-    a weak servo (kServo = 0.2 /s, contribution clamped to ±0.2 % ≈ 3.5 cents)
-    recenters debt on the engage-latched target. Glitch events accumulate
+    DEBT SERVO (Wobble / Random): a rate that averages 1 does not keep the
+    playhead near the mix. The position is the INTEGRAL of the rate, so the
+    random parts (Random's OU stack, Wobble's CHAOS drift) random-walk it. A
+    first-order servo pulls the debt back to a target:
+
+        debt' = 1 - r,   r = 1 + m + k (debt - target)
+        => debt' = -k (debt - target) - m          (stable: decays to target)
+
+    The sign matters: MORE debt than the target must play FASTER. Up to 1.7.5
+    it was (target - debt), which pushes the playhead AWAY from the target at
+    the clamp rate, pinning small debts on the live head (where every upswing
+    is cut off) and walking large ones seconds out.
+
+    To the modulation the servo is a one-pole high-pass on pitch at k / 2 pi =
+    0.032 Hz, below the slowest RATE (0.05 Hz). It is first order, so it cannot
+    ring or add a period of its own. Its share of the rate is clamped to
+    kServoDepthFraction of the DEPTH peak, so it stays well inside the wobble
+    it corrects. The target is the headroom the current DEPTH / RATE / CHAOS
+    needs to swing without hitting the live head (see headroomSamples()), so a
+    shallow wobble sits a few ms behind the mix and only a deep, slow, chaotic
+    one sits further back. Engaging with more debt than that (a re-engage
+    before the resync) keeps the engage-edge debt as the target: no long pull.
+
+    DEBT SAFETY (Glitch, 26 s ring): events accumulate
     one-sided debt: selection weights carry exp(−λ·debt·sign) bias, debt-
     positive events are suppressed above kSoftDebtSeconds, and above
     kHardDebtSeconds a resync-snap splice is forced at the next boundary —
@@ -106,7 +126,11 @@ public:
 
     // Servo / debt policy (research doc "Debt management").
     static constexpr double kServoPerSecond   = 0.2;
-    static constexpr double kServoClamp       = 0.002;  // ±0.2 % ≈ ±3.5 cents
+    static constexpr double kServoClamp       = 0.002;  // floor of the clamp: ±0.2 % ≈ ±3.5 cents
+    static constexpr double kServoDepthFraction = 0.4;  // clamp as a share of the DEPTH peak
+    static constexpr double kDriftSeconds     = 5.0;    // Wobble CHAOS drift time constant
+    static constexpr double kMinHeadroomSeconds = 0.002;
+    static constexpr double kMaxHeadroomSeconds = 0.5;
     static constexpr double kSoftDebtSeconds  = 3.0;
     static constexpr double kHardDebtSeconds  = 6.0;    // ≪ 26 s ring
     static constexpr double kSlewSeconds      = 0.002;  // glitch r-step softening
@@ -118,7 +142,7 @@ public:
         depthSlewCoeff = std::exp (-1.0 / (kDepthSlewSeconds * fs));
         noiseLpCoeff   = std::exp (-2.0 * juce::MathConstants<double>::pi * 20.0 / fs);
         bandLpCoeff    = std::exp (-2.0 * juce::MathConstants<double>::pi * 30.0 / fs);
-        driftCoeff     = std::exp (-1.0 / (5.0 * fs));          // τ = 5 s wow drift
+        driftCoeff     = std::exp (-1.0 / (kDriftSeconds * fs)); // τ = 5 s wow drift
         slewStep       = 2.0 / (kSlewSeconds * fs);             // full ±1→∓1 swing in 2 ms
         reset();
     }
@@ -130,6 +154,7 @@ public:
         depth01 = chaos = 0.0;
         periodCur = periodTarget = 48000.0;
         debtTarget = 0.0;
+        engageDebt = 0.0;
         phaseW = phaseF = 0.0;
         wowJitter = 0.0;
         wowAmpJitter = 1.0;
@@ -175,11 +200,11 @@ public:
         periodCur    = periodTarget;
         recomputeOuCoeffs();
 
-        // Debt target: engage-edge debt, floored at 50 ms so wobble/random
-        // r > 1 half-cycles have headroom instead of clipping at the live head
-        // forever (the FIRST upswing from a Bypassed engage still clips —
-        // accepted; the servo builds headroom within seconds).
-        debtTarget = juce::jmax (p.debtNowSamples, 0.05 * fs);
+        // Debt target: engage-edge debt, floored at the headroom the motion
+        // needs (the FIRST upswing from a Bypassed engage still clips at the
+        // live head — accepted; the servo builds headroom within seconds).
+        engageDebt = p.debtNowSamples;
+        updateDebtTarget();
 
         noiseRng = kSeedNoise;
         timeRng  = kSeedTime;
@@ -211,6 +236,7 @@ public:
         periodTarget = juce::jmax (2.0, periodNew);
         if (character == Character::Random)
             recomputeOuCoeffs();
+        updateDebtTarget();
     }
 
     /** One sample of continuous motion. `debtSamples` = live − carrier pos. */
@@ -278,10 +304,52 @@ private:
         e3 = std::sqrt (juce::jmax (0.0, 1.0 - a3 * a3));
     }
 
+    /** Rate contribution that recenters the debt. Positive (faster) when the
+        playhead is FURTHER behind than the target — see the header. */
     double servo (double debtSamples) const noexcept
     {
-        return juce::jlimit (-kServoClamp, kServoClamp,
-                             kServoPerSecond * (debtTarget - debtSamples) / fs);
+        // Glitch plays at exactly 1x between events and DEPTH is not a pitch
+        // deviation there, so it keeps the ±3.5 cent floor.
+        const double limit = character == Character::Glitch
+                               ? kServoClamp
+                               : juce::jmax (kServoClamp, kServoDepthFraction * mPeakCur);
+
+        return juce::jlimit (-limit, limit,
+                             kServoPerSecond * (debtSamples - debtTarget) / fs);
+    }
+
+    void updateDebtTarget() noexcept
+    {
+        const double floorSamples = character == Character::Glitch ? 0.05 * fs
+                                                                   : headroomSamples();
+        debtTarget = juce::jmax (engageDebt, floorSamples);
+    }
+
+    /** How far behind the live head the playhead has to sit for the motion to
+        swing freely: the periodic excursion plus 1.5 standard deviations of
+        the random one. An OU rate of deviation s and corner a, held by a servo
+        of gain k, moves the position by s / sqrt (k (k + a)) seconds RMS. */
+    double headroomSamples() const noexcept
+    {
+        constexpr double k = kServoPerSecond;
+        const double wowSeconds = periodTarget / (fs * juce::MathConstants<double>::twoPi);
+        double headroom = 0.0;
+
+        if (character == Character::Wobble)
+        {
+            const double drift = 0.5 * chaos * mPeakTarget / std::sqrt (k * (k + 1.0 / kDriftSeconds));
+            headroom = 0.8 * (1.0 + 0.6 * chaos) * mPeakTarget * wowSeconds + 1.5 * drift;
+        }
+        else
+        {
+            // RMS of tanh (x n), n unit normal, x the drive of tickRandom().
+            const double x   = (0.5 + chaos) * std::sqrt (1.0 + 0.25 * chaos * chaos
+                                                             + 0.0625 * chaos * chaos * chaos * chaos);
+            const double dev = mPeakTarget * x / std::sqrt (1.0 + 1.5 * x * x);
+            headroom = 1.5 * dev / std::sqrt (k * (k + 1.0 / wowSeconds));
+        }
+
+        return fs * juce::jmin (kMaxHeadroomSeconds, kMinHeadroomSeconds + headroom);
     }
 
     // ── Wobble ──────────────────────────────────────────────────────────────
@@ -649,7 +717,8 @@ private:
     double mPeakCur = 0.0, mPeakTarget = 0.0;
     double depth01 = 0.0, chaos = 0.0;
     double periodCur = 48000.0, periodTarget = 48000.0;
-    double debtTarget = 0.0;
+    double debtTarget = 0.0;       // samples behind the live head the servo holds
+    double engageDebt = 0.0;       // debt at the engage edge
 
     double depthSlewCoeff = 0.0, noiseLpCoeff = 0.0, bandLpCoeff = 0.0, driftCoeff = 0.0;
     double slewStep = 1.0;

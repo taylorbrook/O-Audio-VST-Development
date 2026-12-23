@@ -48,6 +48,29 @@
          it does not content-jump the playhead backwards at the engage edge,
          where debt grows from 0 fractionally.
 
+      4. FAST PLAYBACK, |r| > kFastFrom (v1.8): paths 1-3 have no band limit, so
+         reading at 2x folds a 15 kHz tone to 18 kHz at full level. readStereo()
+         blends from them into the grain-engine band-limited reader as |r| rises:
+
+             |r|      1.04 .. 1.09   1.122    1.26     1.414 .. 1.92   2.0
+             read     1-3 -> S1/L0   S2/L0    S3/L0    S1/L1           S0/L1
+
+         (Sn = the module's sinc set n, Ln = octave level n of the ring.) Every
+         neighbour in a blend is itself clean over that stretch, so everything
+         audible that is not the signal stays <= -60 dB at 44.1 kHz and up,
+         through the engine's |r| = 2 rail. Below 1.09x nothing can fold under
+         20 kHz, which is why the join sits there and not at 1: ordinary wobble
+         keeps the reads it always had, bit for bit up to 1.04x. The half-rate
+         level takes over at 1.4x because 16 taps there resolve twice as much:
+         at 2x the top end reaches 16 kHz instead of 8 kHz (44.1 kHz).
+         All reads are aligned to the same position, so blending them does not
+         comb.
+
+         The sinc needs taps ahead of the playhead, so its weight fades out as
+         the debt falls to the ring's read margin (9 samples for L0, 80 for
+         L1). On the live head paths 1-3 are all that is left and the integer
+         read stays bitwise dry.
+
     Release-build debt clamp: the EFFECTIVE read position is clamped to
     [live - (ringSpan - kInterpGuard), live]. The upper-bound (stale-position)
     clamp is SPECIFIED behavior for Stopped-hold resume paths (CONTEXT
@@ -149,5 +172,92 @@ struct VarispeedVoice
         const float y1 = ring.readAbs (ch, i);
         const float y2 = ring.readAbs (ch, juce::jmin (i + 1, live));
         return y1 + (float) f * (y2 - y1);
+    }
+
+    // ── Fast playback ────────────────────────────────────────────────────────
+    static constexpr double kFastFrom = 1.04;   // at or below: read() alone, untouched
+
+    /** One stereo frame at playback rate `rate` (sign = direction). */
+    void readStereo (const CaptureBuffer& ring, double rate, float& outL, float& outR) const noexcept
+    {
+        const double speed = std::abs (rate);
+
+        if (! (speed > kFastFrom))   // also catches NaN
+        {
+            outL = read (ring, 0);
+            outR = read (ring, 1);
+            return;
+        }
+
+        const auto   mix   = fastMix (speed);
+        const double delay = (double) ring.getTotalWritten() - clampToRing (readAbsFrac, ring);
+        const float  wA    = mix.a.set < 0 ? 0.0f : (1.0f - mix.toB) * reach (mix.a.level, delay);
+        const float  wB    = mix.toB * reach (mix.b.level, delay);
+        const float  wRaw  = 1.0f - wA - wB;
+
+        outL = outR = 0.0f;
+
+        if (wRaw > 0.0f)
+        {
+            outL += wRaw * read (ring, 0);
+            outR += wRaw * read (ring, 1);
+        }
+
+        addFast (ring, mix.a, delay, wA, outL, outR);
+        addFast (ring, mix.b, delay, wB, outL, outR);
+    }
+
+private:
+    using Ring = CaptureBuffer::Ring;
+
+    struct Reader  { int level; int set; };          // set < 0: read()
+    struct FastMix { Reader a, b; float toB; };
+
+    /** The two readers either side of `speed` and the weight of the second.
+        Set edges are the module's (2^(k/6)): a set is only used at or below
+        its own edge, so each blend finishes before the outgoing set starts to
+        alias. */
+    static FastMix fastMix (double speed) noexcept
+    {
+        struct Step { double from, to; Reader next; };
+        static constexpr Step steps[] = {
+            { kFastFrom, 1.09,               { 0, 1 } },
+            { 1.10,      1.122462048309373,  { 0, 2 } },
+            { 1.22,      1.2599210498948732, { 0, 3 } },
+            { 1.36,      1.4142135623730951, { 1, 1 } },
+            { 1.92,      2.0,                { 1, 0 } },
+        };
+
+        Reader current { 0, -1 };
+
+        for (const auto& step : steps)
+        {
+            if (speed < step.to)
+                return { current, step.next,
+                         (float) juce::jlimit (0.0, 1.0, (speed - step.from) / (step.to - step.from)) };
+            current = step.next;
+        }
+
+        return { current, current, 1.0f };
+    }
+
+    /** 0 at the level's read margin, 1 once the debt is a margin and a bit
+        clear of it: the live head is approached at up to |r| - 1 samples per
+        sample, so 64 samples is a fade of a millisecond or more. */
+    static float reach (int level, double delay) noexcept
+    {
+        return (float) juce::jlimit (0.0, 1.0, (delay - (double) Ring::margin (level)) / 64.0);
+    }
+
+    static void addFast (const CaptureBuffer& ring, Reader reader, double delay,
+                         float weight, float& outL, float& outR) noexcept
+    {
+        if (! (weight > 0.0f))
+            return;
+
+        float l = 0.0f, r = 0.0f;
+        ring.getRing().readStereo (reader.level, delay, reader.set, l, r);
+        outL += weight * l;
+        outR += weight * r;
     }
 };

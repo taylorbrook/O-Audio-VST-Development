@@ -172,7 +172,8 @@ public:
     // ≤ 8 s debt; a full stop+start cycle ≤ ~16 s). Pre-history reads return
     // the cleared ring's zeros, so the debt clamp's worst case (playing the
     // oldest valid material) is safe even in the first 26 s after load.
-    // Memory cost: 26 s stereo float = 9.2 MB @ 44.1 kHz, 40 MB @ 192 kHz.
+    // Memory cost with CaptureBuffer's half-rate level: 14 MB @ 44.1 kHz,
+    // 60 MB @ 192 kHz.
     static constexpr double kMaxGestureSeconds = 8.0;   // freeMsRange() max derives from this
     static constexpr double kCaptureSeconds    = (1.0 - (-2.0)) * kMaxGestureSeconds + 2.0;
 
@@ -189,12 +190,11 @@ public:
              - voices[transport.getCarrierIndex()].readAbsFrac;
     }
 
-    // Harness-only skip-splice law selector (Task 8/11 A/B — both laws
-    // compiled; the DAW build ships the default set in TapestopTransport).
+    // Harness-only skip-splice law selector (false = the shipped law).
     void setSpliceLawForTest (bool linear) noexcept
     {
         transport.setSpliceLaw (linear ? TapestopTransport::SpliceLaw::Linear
-                                       : TapestopTransport::SpliceLaw::EqualPower);
+                                       : TapestopTransport::SpliceLaw::Matched);
     }
 
     // Harness-only ring-span read (probe P4 bounds the debt against the

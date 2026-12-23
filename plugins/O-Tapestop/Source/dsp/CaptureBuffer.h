@@ -26,12 +26,18 @@
     of O-ReverseDelay's CaptureBuffer.h (Stage-2 PLAN Task 2 / RESEARCH §2.1):
 
       KEPT:    prepare() (the only allocation), alloc-free clear(), pushSample,
-               readAbs() with the double-mod negative-tolerant wrap,
-               getTotalWritten / getBufferSize.
+               negative-tolerant readAbs(), getTotalWritten / getBufferSize.
       DROPPED: pushLooped / pushCrossfaded (O-ReverseDelay freeze machinery —
                O-Tapestop v1.0 has no freeze-loop write path) and monoSum
                (this is FULL-STEREO varispeed; ARCHITECTURE forbids
                mono-summing — the stereo image must survive).
+
+    Storage (v1.8): the ring IS level 0 of the grain-engine module's MipRing,
+    which also keeps a half-rate octave level built as samples are pushed. The
+    band-limited read of fast playback (VarispeedVoice) needs that level, and
+    sharing level 0 keeps the cost at +50 % memory instead of a second full
+    ring: 26 s is 15 MB at 48 kHz and 60 MB at 192 kHz. readAbs() returns the
+    pushed floats untouched, so every bitwise contract is unaffected.
 
     The ring is written every sample, every block, in EVERY state (including
     Bypassed) so an engage gesture always has history behind it. Pre-history
@@ -48,49 +54,40 @@
 
 #include <JuceHeader.h>
 
+#include "BandlimitedReader.h"   // grain-engine (modules/synthesis/grain-engine/cpp)
+
 class CaptureBuffer
 {
 public:
+    // One octave level is enough: the engine's rate rail is |r| <= 2.
+    using Ring = ouaricon::grain::MipRing<1>;
+
     void prepare (double sampleRate, double maxSeconds)
     {
         bufferSize = static_cast<int> (sampleRate * maxSeconds) + 1;
-        buffer.setSize (2, bufferSize);
-        buffer.clear();
-        writePosition = 0;
-        totalWritten = 0;
+        // MipRing allocates a little more than asked for on every level, which
+        // is what lets a 16-tap read at the oldest servable position stay
+        // inside the ring. bufferSize remains the span the debt clamps use.
+        ring.prepare (bufferSize);
     }
 
-    // Alloc-free zeroing for reset paths — must NOT call setSize (that would
-    // reallocate on the audio thread).
-    void clear() noexcept
-    {
-        buffer.clear();
-        writePosition = 0;
-        totalWritten = 0;
-    }
+    // Alloc-free zeroing for reset paths.
+    void clear() noexcept { ring.clear(); }
 
-    void pushSample (float L, float R) noexcept
-    {
-        buffer.setSample (0, writePosition, L);
-        buffer.setSample (1, writePosition, R);
-        writePosition = (writePosition + 1) % bufferSize;
-        ++totalWritten;
-    }
+    void pushSample (float L, float R) noexcept { ring.push (L, R); }
 
-    // Integer read at an absolute (monotonic) sample index. Double-mod handles
-    // negative indices (pre-history reads return the cleared buffer's zeros).
+    // Integer read at an absolute (monotonic) sample index. Negative indices
+    // (pre-history) return the cleared ring's zeros.
     float readAbs (int ch, juce::int64 absIndex) const noexcept
     {
-        const int idx = static_cast<int> (((absIndex % bufferSize) + bufferSize) % bufferSize);
-        return buffer.getSample (ch, idx);
+        return ring.levelSample (0, ch, absIndex);
     }
 
-    juce::int64 getTotalWritten() const noexcept { return totalWritten; }
+    const Ring& getRing() const noexcept         { return ring; }
+    juce::int64 getTotalWritten() const noexcept { return ring.getWriteCount(); }
     int getBufferSize() const noexcept           { return bufferSize; }
 
 private:
-    juce::AudioBuffer<float> buffer;
-    int bufferSize = 0;
-    int writePosition = 0;
-    juce::int64 totalWritten = 0;
+    Ring ring;
+    int  bufferSize = 0;
 };
