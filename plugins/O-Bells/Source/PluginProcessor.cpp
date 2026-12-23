@@ -603,8 +603,8 @@ OBellsAudioProcessor::OBellsAudioProcessor()
     , parameters(*this, nullptr, "Parameters", createParameterLayout())
     , presetManager(parameters, "O-Bells")
 {
-    // Add 16 bell voices
-    for (int i = 0; i < 16; ++i)
+    // 16-note polyphony, plus the voices that stolen notes fade out in
+    for (int i = 0; i < BellsSynthesiser::kPolyphony + BellsSynthesiser::kStealFadeVoices; ++i)
     {
         auto* voice = new BellVoice();
         voice->setTuningEngine(&tuningEngine);
@@ -673,6 +673,7 @@ OBellsAudioProcessor::~OBellsAudioProcessor()
 void OBellsAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
+    preparedBlockSize = juce::jmax(1, samplesPerBlock);
 
     // Reset lowpass filter state
     lpFilterStateL = 0.0f;
@@ -865,12 +866,15 @@ void OBellsAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
     // v3.1.2: Read high fidelity toggle
     bool highFidelity = highFidelityParam->load() > 0.5f;
 
+    float pitchBendRange = tuningPitchBendRangeParam->load();
+
     // Update all voice parameters
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
     {
         if (auto* voice = dynamic_cast<BellVoice*>(synthesiser.getVoice(i)))
         {
             voice->setHighFidelity(highFidelity);
+            voice->setPitchBendRange(pitchBendRange);
             voice->updateParameters(
                 inharmonicity, damping, overtoneBrightness, acousticBrightness,
                 airAbsorption, airAbsorptionTime,
@@ -977,6 +981,43 @@ void OBellsAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
         }
     }
 
+    // Effects, in chunks no longer than the prepared block: some hosts send more
+    // than they announced (offline bounce, first block).
+    for (int start = 0; start < buffer.getNumSamples(); start += preparedBlockSize)
+    {
+        juce::AudioBuffer<float> chunk(buffer.getArrayOfWritePointers(), buffer.getNumChannels(), start,
+                                       juce::jmin(preparedBlockSize, buffer.getNumSamples() - start));
+        processEffects(chunk);
+    }
+
+    // Output gain: the last level stage, after the whole FX chain, so it also
+    // scales notes that are already ringing (and their reverb/delay tails).
+    // Only the WR-09 limiter / NaN net below follows it.
+    outputGainSmoothed.setTargetValue(juce::Decibels::decibelsToGain(outputGainParam->load()));
+    outputGainSmoothed.applyGain(buffer, buffer.getNumSamples());
+
+    // WR-09: final safety limiter after the FX chain (esp. the EQ's +12 dB
+    // shelves) so post-EQ boost can't clip the output.
+    applySoftLimiter(buffer);
+
+    // Calculate output levels for metering (peak detection)
+    const int numSamples = buffer.getNumSamples();
+    float peakLeft = 0.0f;
+    float peakRight = 0.0f;
+
+    if (buffer.getNumChannels() >= 1)
+        peakLeft = buffer.getMagnitude(0, 0, numSamples);
+    if (buffer.getNumChannels() >= 2)
+        peakRight = buffer.getMagnitude(1, 0, numSamples);
+
+    // Store with ballistics (slight hold for visual smoothness)
+    const float decay = 0.85f;  // Meter decay rate
+    outputLevelLeft.store(std::max(peakLeft, outputLevelLeft.load() * decay));
+    outputLevelRight.store(std::max(peakRight, outputLevelRight.load() * decay));
+}
+
+void OBellsAudioProcessor::processEffects(juce::AudioBuffer<float>& buffer)
+{
     // v4.0.0: Effects chain (Chorus -> Delay -> Reverb -> EQ)
     juce::dsp::AudioBlock<float> block(buffer);
 
@@ -1043,31 +1084,6 @@ void OBellsAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
         eqProcessor.setHighGain(fxCache.eqHighGain->load(std::memory_order_relaxed));
         eqProcessor.process(block);
     }
-
-    // Output gain: the last level stage, after the whole FX chain, so it also
-    // scales notes that are already ringing (and their reverb/delay tails).
-    // Only the WR-09 limiter / NaN net below follows it.
-    outputGainSmoothed.setTargetValue(juce::Decibels::decibelsToGain(outputGainParam->load()));
-    outputGainSmoothed.applyGain(buffer, buffer.getNumSamples());
-
-    // WR-09: final safety limiter after the FX chain (esp. the EQ's +12 dB
-    // shelves) so post-EQ boost can't clip the output.
-    applySoftLimiter(buffer);
-
-    // Calculate output levels for metering (peak detection)
-    const int numSamples = buffer.getNumSamples();
-    float peakLeft = 0.0f;
-    float peakRight = 0.0f;
-
-    if (buffer.getNumChannels() >= 1)
-        peakLeft = buffer.getMagnitude(0, 0, numSamples);
-    if (buffer.getNumChannels() >= 2)
-        peakRight = buffer.getMagnitude(1, 0, numSamples);
-
-    // Store with ballistics (slight hold for visual smoothness)
-    const float decay = 0.85f;  // Meter decay rate
-    outputLevelLeft.store(std::max(peakLeft, outputLevelLeft.load() * decay));
-    outputLevelRight.store(std::max(peakRight, outputLevelRight.load() * decay));
 }
 
 //==============================================================================

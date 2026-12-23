@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 4.9.5
+- **Version:** 4.10.0
 - **Type:** Synth (Physical Modeling Bells)
 
 ## Lifecycle Timeline
@@ -43,14 +43,17 @@
 - **2026-09-21 (v4.8.0):** Preset-differentiation Step 5 (last) — factory bank re-voiced and grown 25 → 40 (the 25 old names kept; 3 new per category: bowls, tubes, plates, glass); no parameter / state change. RC-3: Damping was authored inverted (Large Bells 0.88–1.0 → 0–0.15; bars / plates / anvils → 0.75–1.0). Partial Model across the 40: Classic 13 / Tubular 8 / Plate 7 / Bowl 6 / Glass 6; RC-5: each preset has its own delay / EQ / reverb-shape signature. **Two review corrections before release:** (1) Output Gain is the user's: no factory preset names it (bank balanced by voicing — 10.9 dB RMS spread, peak −7.0 dBFS) and a preset load no longer resets / applies / saves it (old user presets' key is ignored; DAW sessions unaffected). (2) Presets titled after real instruments wobbled in pitch — causes measured: wide Unison detune (14–31 c RMS), chorus (12–30 c), Reverb Mod ≥ 0.3 (~10 c), and a Sub layer stacked on a lifted hum (slow beat + 8 dB note-to-note swing on one voice). 28 realism presets are now Unison 1 / no chorus / Reverb Mod ≤ 0.2 and read ≤ 1.7 c; 12 declared stylised, roughly halved. Factory sentinel 4.1.1 → 4.8.0. Harness, voice-isolated: pair median 13.3 → 26.4 tap / 14.7 → 27.1 held; worst nearest neighbour 3.5 → 9.5 over both seeds (gate ≥ 8); tap T40 medians Large 9.08 > Warm 5.17 > Bright 3.94 ≥ short Metallic 1.44–2.69. `report.py` gates: nearest neighbour, T40 order, wobble (metric + causes), no Output Gain, stale-bank guard. auval + pluginval 5 pass. **Hands-on listen in the Standalone: pending (human gate).**
 - **2026-09-25 (v4.9.0):** UI pass (260924-nho Phase C: R4/R5; R7 not applicable — no knob code touched). AA text tokens from ouaricon-naturalist-001 (`--text-walnut-mid` #715D45, `--text-sage-mid` #4E6839; tuning muted → walnut-mid, tuning accent #B8860B → #8A6508). 9px floor: version label 7→9px at full opacity (2.04 → 5.11:1), keyboard note names 6→9px full ink, keyboard help 7→9, footer credit and meter L/R 8→9, tuning matrix/rotation tables 8→9. Bundled EB Garamond (modules/ui/eb-garamond, direct embed). Rotation-table corner pin re-measured 30.56 → 32.19px. Contrast below-AA 68/598 → 4/598 (the 4 are the disabled Bloom sliders), <9px 356 → 0; check-ui-labels, tip render, check-i18n pass. No DSP/param/state change.
 - **2026-11-25 (v4.9.5):** RT: alloc-free voice steal. `BellsSynthesiser.h` (WtSynthesiser / MarimbaSynthesiser port) replaces the stock `juce::Synthesiser`, whose `findVoiceToSteal` malloc'd on every steal past 16 voices. Harness `--steal=N` + `--alloc-check`: 4.9.4 allocates at the first steal, 4.9.5 0 over 27 renders; 27/27 bit-identical to 4.9.4.
+- **2026-12-22 (v4.10.0):** December review findings 1-6. Pitch wheel lives in the voice (`bendRatio` on every phase increment, 5 ms ramp); the TuningEngine per-note bend slot now only feeds the tuning display. Pitch Envelope x50 cents (was x0.5). Effects chunked to `preparedBlockSize`. A stolen note keeps its voice and fades for 5 ms while the new one starts in one of 16 spare voices (`BellsSynthesiser::findFreeVoice`; 32 voices exist, 16 sound), so `findVoiceToSteal` must skip idle and fading voices. Nyquist mute covers Classic and follows the wheel (`updateNyquistGates`). Shimmer read step 1.0. Stored preset values unchanged, 20 of 40 presets sound different (CHANGELOG). Gate: `O-Bells-voice-gate`, 52 checks. Not yet listened to.
 
 ## Known Issues / Limitations
 
 - **Tuning UI vs DAW automation (WR-08):** Live automation of `tuning_*` params updates the
   engine but does not move the tuning-tab UI knob (no APVTS→UI push). Persistence/recall work.
-- **MPE bends (IN-06):** Pitch bends are per-note, not per-channel — two simultaneous
-  same-numbered notes on different MPE channels share one bend slot. Fine for the Dorico
-  per-note-expression use case; a limit only if true MPE is expected.
+- **Bends (IN-06):** The wheel bends the notes on its own MIDI channel. Two same-numbered notes on
+  different channels still share one bend slot in the tuning DISPLAY; the sound is not affected.
+- **Sub layer on very high notes:** partial models 1-4 drop a Sub partial whenever the partial it is
+  copied from is above the Nyquist guard, although the Sub copy itself is in range. Left alone so
+  their sound does not change; Classic keeps those Sub partials.
 - **Upgrade note:** on first launch of v4.1.1 the factory presets are regenerated (a
   `.factory_version` sentinel in the Factory dir); user presets are untouched.
 
@@ -88,7 +91,7 @@ O-Bells is a physical modeling bell synthesizer that creates realistic tubular b
 
 ### Advanced (5)
 - Partial Tuning (-100 to +100 cents) - Minor-third partial adjustment
-- Pitch Envelope (0-100%) - Initial pitch drop
+- Pitch Envelope (0-100%) - How far below pitch the note starts (100% = 50 cents)
 - Pitch Env Time (5-200ms) - Pitch envelope return time
 - Nonlinear Effects (0-100%) - Bell warping/distortion
 - Humanize (0-100%) - Per-note organic variation [v2.4.0]

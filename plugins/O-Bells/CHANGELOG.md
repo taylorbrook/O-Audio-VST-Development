@@ -2,6 +2,39 @@
 
 All notable changes to O-Bells will be documented in this file.
 
+## [4.10.0] - 2026-12-22
+
+**The pitch wheel works, Pitch Envelope does what its dial says, and Shimmer adds a true octave. 20 of the 40 factory presets change sound; their stored values are unchanged.**
+
+### Fixed
+
+- **The pitch wheel did nothing.** It now bends every note by the Pitch Bend Range (1-48 semitones, default 2): notes started before or during the bend, and notes still ringing after note-off. The bend adds to the tuning system, the A4 reference and Note Expression (Dorico microtones). Partials pushed past the top of the audio range are muted instead of folding back, and return with the wheel.
+- **Pitch Envelope was 100 times too weak**: 0.5 cents at 100 %. A note now starts up to 50 cents low and rises to its pitch.
+- **Host blocks larger than announced damaged the sound and could crash the plugin.** The chorus wrote past its buffer, and the dry signal was wrong by almost as much as the signal itself. The effects now run in pieces no longer than the announced block.
+- **Taking over a voice clicked.** The 17th note cut an old one off mid-wave. The old note now fades out over 5 ms while the new one starts on time. Polyphony stays at 16 notes and nothing allocates on the audio thread.
+- **The Classic model aliased on high notes.** Partials above 45 % of the sample rate are now muted, as in the other models. They used to fold back 25-44 dB below the strongest partial; now they are gone.
+- **Reverb Shimmer added an octave and a fifth instead of an octave.** At Shimmer 100 %, Size 50 %, Damp 0 % it also fed back until the reverb ran away; it now dies away.
+
+### Changed - factory presets
+
+Measured with effects on at 7 notes from C2 to C8, at 44.1 and 48 kHz. The 20 presets not named here are bit-identical.
+
+- **Lower start at the strike** (was at most 0.3 cents): Underwater Bell 30 cents, Thunder Sheet 10, Beating Bronze Gong 7.5, Massive Iron Bell 2.5, Deep Bronze Tower 1.5. Single notes of Underwater Bell change level by up to 2.3 dB and of Thunder Sheet by up to 1.4 dB, the others by about 0.5 dB at most.
+- **Shimmer an octave up instead of an octave and a fifth:** Ethereal Chime Pad, Frozen Steel Shimmer, Glass Halo, Crystalline Steel Chime and Shimmering Bell Tree. Overall level stays within 1 dB. The late tail is 6.7 dB quieter on C2 of Crystalline Steel Chime and 3.1 dB quieter on C5 of Shimmering Bell Tree; elsewhere it stays within 1.6 dB.
+- **False tones gone from the highest notes** (above C6 only): Bright Clear Crotale (up to 2 dB quieter at C8) and Clangorous Brass Zvon (up to 1.2 dB), and by 0.2 dB or less Slow Tolling Bell, Gentle Hand Bell, Velvet Bronze Tone, Distant Cathedral, Grand Cathedral Bell, Dense Bronze Gamelan, Felt Celesta and Soft Mallet Bronze.
+- Your own presets and saved sessions change the same way if they use Pitch Envelope, Shimmer, or the Classic model on very high notes.
+
+### Changed - help
+
+- The Pitch Envelope and Pitch Envelope Time help now says that the note starts low and rises. The French and Chinese texts have not been reviewed yet.
+
+### Testing
+
+- New `O-Bells-voice-gate` (`tests/voice-gate`, `-DOUARICON_BUILD_TESTS=ON`): 52 of 52 checks pass; on 4.9.7, 29 of the 52 fail.
+- `report.py` passes. `probes.py` still fails its five "identity vs v4.5.2" hashes, on 4.9.7 as well.
+- The render harness and `report.py` now run in a throwaway home folder and no longer touch the installed preset bank. `O-Bells-render-test` gains `--rate=`.
+- auval passes; pluginval strictness 10 passes on VST3 and AU. check-i18n --strict-v2, the French and Chinese lints, check-ui-labels and the tooltip render check pass. Not yet listened to.
+
 ## [4.9.7] - 2026-12-11
 
 **New A4 REF dial. Looks only: no parameter, DSP, state or interaction change.**

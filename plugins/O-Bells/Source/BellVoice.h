@@ -57,6 +57,16 @@ public:
     }
     void renderNextBlock(juce::AudioBuffer<float>&, int startSample, int numSamples) override;
 
+    // Pitch wheel range in semitones (tuning_pitchBendRange). Pushed every block,
+    // so a range change also reaches a note that is already bent.
+    void setPitchBendRange(float semitones);
+
+    // Voice steal: fade this note out over a few ms while the new note starts in
+    // another voice (see BellsSynthesiser::findFreeVoice).
+    void beginStealFade();
+    bool isStealFading() const { return stealFadeRemaining > 0; }
+    int getStealFadeRemaining() const { return stealFadeRemaining; }
+
     // Prepare DSP components
     void prepare(double sampleRate, int samplesPerBlock);
 
@@ -122,10 +132,12 @@ private:
     // Literals, because an in-class constexpr function is not usable until the
     // class is complete. Re-derive if a row of modelAmplitudes changes.
     static constexpr float MODEL_AMPLITUDE_SCALES[NUM_MODELS - 1] = {0.63950f, 0.55241f, 1.07851f, 1.16646f};
-    // Models reach 19.6x the played pitch (Classic 9.5x): partials above this
-    // fraction of the sample rate are dropped at note-on. Not applied to Classic,
-    // whose render must not change.
+    // Models reach 19.6x the played pitch, Classic 9.5x: partials above this
+    // fraction of the sample rate are muted (see updateNyquistGates).
     static constexpr float MODEL_NYQUIST_GUARD = 0.45f;
+
+    static constexpr float BEND_RAMP_SECONDS = 0.005f;     // wheel smoothing and Nyquist gate fade
+    static constexpr float STEAL_FADE_SECONDS = 0.005f;
 
     // Decay multipliers per partial (higher partials decay faster)
     static constexpr float DECAY_MULTIPLIERS[NUM_PARTIALS] = {1.2f, 1.0f, 0.85f, 0.7f, 0.6f, 0.5f, 0.4f, 0.3f};
@@ -154,6 +166,10 @@ private:
         float targetAmplitude = 0.0f;
         float frequency = 0.0f;
         bool active = false;
+
+        // 0 while the partial (wheel included) sits above MODEL_NYQUIST_GUARD
+        float nyquistGain = 1.0f;
+        float nyquistTarget = 1.0f;
 
         // Bloom state (v1.2.0)
         float bloomPhase = 0.0f;          // 0.0 to 1.0 during bloom
@@ -296,6 +312,17 @@ private:
     float releaseEnvelope = 1.0f;
     float releaseRate = 1.0f;  // Multiplier per sample (close to 1.0 = slow release)
 
+    // Pitch wheel: a ratio on every phase increment, on top of the tuning engine
+    // and the Note Expression offset. Exactly 1.0f with the wheel centred.
+    float bendNormalized = 0.0f;           // -1..+1
+    float pitchBendRange = 2.0f;           // semitones
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> bendRatio { 1.0f };
+    float nyquistGateStep = 1.0f;
+
+    // Voice-steal fade (0 = not being stolen)
+    int stealFadeRemaining = 0;
+    int stealFadeLength = 1;
+
     // Pitch envelope state
     float pitchEnvelopePhase = 0.0f;
     float pitchEnvelopeDecayRate = 0.0f;
@@ -332,7 +359,11 @@ private:
     MaterialProperties getMaterialProperties(float material);
     void calculateUnisonDetunes(int count, float detuneAmount);
     void initializePartials(int unisonIndex, float velocity);
-    void cullAboveNyquist(ModalPartial& partial);
+    void renderPartial(ModalPartial& partial, int partialIndex, float pitchFactor,
+                       float& voiceSample, bool& anyPartialActive);
+    static float wheelToNormalized(int pitchWheelValue);
+    float getBendTargetRatio() const;
+    void updateNyquistGates(bool immediate);
     void initializeBloom(ModalPartial& partial, int partialIndex);
     void applyBloom(ModalPartial& partial);
     void initializeShimmer(ModalPartial& partial, int partialIndex);

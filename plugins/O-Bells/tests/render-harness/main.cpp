@@ -34,7 +34,7 @@
 
         O-Bells-render-test --render <jobs.txt> <outdir>
                             [--note=60] [--vel=0.8] [--hold=0.25] [--total=6]
-                            [--seed=1] [--fx] [--alloc-check] [--steal=24]
+                            [--seed=1] [--rate=48000] [--fx] [--alloc-check] [--steal=24]
             jobs.txt, one job per line, '|'-separated:
                 <label>|preset=<category>/<name>|<paramId>=<value>|...
             `preset=` is optional (omitted = parameter defaults). Overrides
@@ -81,6 +81,7 @@
 #if JUCE_MAC
  #include <execinfo.h>
  #include <pthread.h>
+ #include <unistd.h>
 #endif
 #include <fstream>
 #include <iostream>
@@ -124,7 +125,6 @@ void countAllocation (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t,
 }
 #endif
 
-constexpr double kSampleRate = 48000.0;
 constexpr int kBlockSize = 512;
 
 int fail (const juce::String& message)
@@ -209,6 +209,7 @@ struct RenderOptions
     float velocity = 0.8f;
     double holdSeconds = 0.25;
     double totalSeconds = 6.0;
+    double sampleRate = 48000.0;
     juce::int64 seed = 1;
     bool isolateVoice = true;
     bool allocCheck = false;
@@ -248,16 +249,16 @@ int renderJob (const juce::String& line, int index, const juce::File& outDir, co
                 return fail (juce::String ("isolation parameter '") + id + "' is gone — the voice is no longer isolated");
     }
 
-    processor.setPlayConfigDetails (0, 2, kSampleRate, kBlockSize);
-    processor.prepareToPlay (kSampleRate, kBlockSize);
+    processor.setPlayConfigDetails (0, 2, options.sampleRate, kBlockSize);
+    processor.prepareToPlay (options.sampleRate, kBlockSize);
     // Every job draws from its OWN stream. One seed shared across a run is
     // common random numbers: the per-note randomisation cancels BETWEEN presets
     // and near-neighbour distances read ~1.5 dB low — below the self-noise
     // measured on the same presets.
     processor.setVoiceSeedsForTesting (options.seed * 65536 + index);
 
-    const int totalSamples = (int) (options.totalSeconds * kSampleRate);
-    const int holdSamples = (int) (options.holdSeconds * kSampleRate);
+    const int totalSamples = (int) (options.totalSeconds * options.sampleRate);
+    const int holdSamples = (int) (options.holdSeconds * options.sampleRate);
 
     juce::AudioBuffer<float> block (2, kBlockSize);
     std::vector<float> interleaved;
@@ -335,6 +336,19 @@ int renderJob (const juce::String& line, int index, const juce::File& outDir, co
 
 int main (int argc, char** argv)
 {
+   #if JUCE_MAC
+    // Constructing the processor writes the factory presets: use a throwaway home
+    // unless the caller (report.py) already chose one.
+    if (std::getenv ("CFFIXED_USER_HOME") == nullptr)
+    {
+        char dir[] = "/tmp/obells-render-XXXXXX";
+        if (mkdtemp (dir) == nullptr) return 1;
+        setenv ("CFFIXED_USER_HOME", dir, 1);
+        execv (argv[0], argv);
+        return 1;   // never fall through to the real home
+    }
+   #endif
+
     juce::ScopedJuceInitialiser_GUI juceInit;
     juce::ArgumentList args (argc, argv);
 
@@ -345,7 +359,7 @@ int main (int argc, char** argv)
         return checkUserOwned();
 
     if (! args.containsOption ("--render") || args.size() < 3)
-        return fail ("usage: --list | --render <jobs.txt> <outdir> [--note=n] [--vel=v] [--hold=s] [--total=s] [--seed=n] [--fx] [--alloc-check] [--steal=n]");
+        return fail ("usage: --list | --render <jobs.txt> <outdir> [--note=n] [--vel=v] [--hold=s] [--total=s] [--rate=hz] [--seed=n] [--fx] [--alloc-check] [--steal=n]");
 
     const int renderIndex = args.indexOfOption ("--render");
     const juce::File jobsFile = args[renderIndex + 1].resolveAsFile();
@@ -356,6 +370,7 @@ int main (int argc, char** argv)
     if (args.containsOption ("--vel"))   options.velocity = args.getValueForOption ("--vel").getFloatValue();
     if (args.containsOption ("--hold"))  options.holdSeconds = args.getValueForOption ("--hold").getDoubleValue();
     if (args.containsOption ("--total")) options.totalSeconds = args.getValueForOption ("--total").getDoubleValue();
+    if (args.containsOption ("--rate"))  options.sampleRate = args.getValueForOption ("--rate").getDoubleValue();
     if (args.containsOption ("--seed"))  options.seed = args.getValueForOption ("--seed").getLargeIntValue();
     options.isolateVoice = ! args.containsOption ("--fx");
     options.allocCheck = args.containsOption ("--alloc-check");

@@ -49,6 +49,10 @@ void BellVoice::prepare(double sampleRate, int samplesPerBlock)
     juce::ignoreUnused(samplesPerBlock);
     currentSampleRate = sampleRate;
 
+    bendRatio.reset(sampleRate, BEND_RAMP_SECONDS);
+    nyquistGateStep = 1.0f / std::max(1.0f, BEND_RAMP_SECONDS * static_cast<float>(sampleRate));
+    stealFadeLength = std::max(1, juce::roundToInt(STEAL_FADE_SECONDS * sampleRate));
+
     // Prepare resonator filters
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
@@ -128,7 +132,7 @@ void BellVoice::updateTimbreParameters(int partialModel, float humLevelDb, float
     currentHumFollow = juce::jlimit(0.0f, 1.0f, humFollow);
 }
 
-void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserSound*, int)
+void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserSound*, int currentPitchWheelPosition)
 {
     currentMidiNote = midiNoteNumber;
     currentVelocity = applyVelocityCurve(velocity, currentVelocityCurve);
@@ -145,6 +149,15 @@ void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserS
     samplesSinceNoteOn = 0;  // Reset sample counter for multi-stage envelope
     decayProgress = 0.0f;    // Reset decay progress for shimmer
     silentSampleCount = 0;   // v3.1.2: Reset silence gating counter
+    stealFadeRemaining = 0;
+
+    // The wheel may already be off centre. The engine's per-note slot only feeds the
+    // tuning display, so it is cleared before the read below (the voice applies the
+    // bend itself) and set again after it.
+    bendNormalized = wheelToNormalized(currentPitchWheelPosition);
+    bendRatio.setCurrentAndTargetValue(getBendTargetRatio());
+    if (tuningEngine)
+        tuningEngine->clearPitchBend(midiNoteNumber);
 
     // ========== v2.4.0: Calculate per-note humanization variations ==========
     // Each note gets random variations scaled by the humanize parameter
@@ -192,6 +205,9 @@ void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserS
     float fundamental = tuningEngine
         ? static_cast<float>(tuningEngine->getFrequency(midiNoteNumber))
         : static_cast<float>(juce::MidiMessage::getMidiNoteInHertz(midiNoteNumber));
+
+    if (tuningEngine)
+        tuningEngine->setPitchBend(midiNoteNumber, bendNormalized);
 
     // VST3 Note Expression tuning delta (Dorico microtonal).
     // Compose multiplicatively after TuningEngine, before any DSP coefficient setup.
@@ -247,7 +263,6 @@ void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserS
 
             // Initialize shimmer for this partial
             initializeShimmer(fundamentalVoices[i].partials[p], p);
-            cullAboveNyquist(fundamentalVoices[i].partials[p]);
         }
     }
 
@@ -284,7 +299,12 @@ void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserS
 
                 // Initialize shimmer for sub-octave partial
                 initializeShimmer(subOctaveVoices[i].partials[p], p);
-                cullAboveNyquist(subOctaveVoices[i].partials[p]);
+
+                // Models 1-4 have always dropped a sub partial together with its source
+                // when the source is above the guard. Kept, so their sound does not change.
+                if (currentPartialModel > 0
+                    && fundamentalVoices[i].partials[p].frequency > MODEL_NYQUIST_GUARD * static_cast<float>(currentSampleRate))
+                    subOctaveVoices[i].partials[p].active = false;
             }
         }
     }
@@ -322,10 +342,14 @@ void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserS
 
                 // Initialize shimmer for upper-octave partial
                 initializeShimmer(upperOctaveVoices[i].partials[p], p);
-                cullAboveNyquist(upperOctaveVoices[i].partials[p]);
             }
         }
     }
+
+    updateNyquistGates(true);
+
+    // The strike resonators are fixed for the note: tune them to where it starts.
+    const float strikeFundamental = fundamental * bendRatio.getTargetValue();
 
     // Initialize strike noise transient
     strikeNoise.active = true;
@@ -362,7 +386,7 @@ void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserS
             strikeNoise.decayRate = std::exp(-1.0f / (decayTime * static_cast<float>(currentSampleRate)));
             strikeNoise.filterCoeff = 0.0f;  // Use bandpass instead
             // Resonant bandpass centered on fundamental frequency
-            strikeNoise.centerFreq = fundamental;
+            strikeNoise.centerFreq = strikeFundamental;
             strikeNoise.resonance = 0.95f;  // High Q for metallic ring
             break;
         }
@@ -388,7 +412,7 @@ void BellVoice::startNote(int midiNoteNumber, float velocity, juce::SynthesiserS
     // Configure resonators tuned to first 4 partials
     for (int i = 0; i < StrikeExciter::NUM_RESONATORS; ++i)
     {
-        float partialFreq = calculatePartialFrequency(i, fundamental, currentInharmonicity);
+        float partialFreq = calculatePartialFrequency(i, strikeFundamental, currentInharmonicity);
         // A high note × partial ratio × inharmonicity can push partialFreq past
         // Nyquist. The SVF cutoff maps through g = tan(pi*fc/fs), which blows up to
         // Inf/NaN as fc → fs/2 and then poisons the resonator's state for the whole
@@ -430,21 +454,103 @@ void BellVoice::stopNote(float velocity, bool allowTailOff)
         float quickReleaseTime = 0.05f;
         releaseRate = std::exp(-1.0f / (quickReleaseTime * static_cast<float>(currentSampleRate)));
     }
-
-    // v3.0.0: Clear pitch bend for this note
-    if (tuningEngine)
-        tuningEngine->clearPitchBend(currentMidiNote);
+    // The wheel keeps bending the ring after note-off, so the bend stays.
 }
 
-// v3.0.0: Pitch wheel support for tuning engine
+void BellVoice::beginStealFade()
+{
+    if (noteActive && stealFadeRemaining == 0)
+        stealFadeRemaining = stealFadeLength;
+}
+
+// ============================================================================
+// Pitch wheel
+// ============================================================================
+
+float BellVoice::wheelToNormalized(int pitchWheelValue)
+{
+    // 14-bit MIDI pitch wheel (0-16383, center 8192) to -1.0..+1.0
+    return (static_cast<float>(pitchWheelValue) - 8192.0f) / 8192.0f;
+}
+
+float BellVoice::getBendTargetRatio() const
+{
+    return std::pow(2.0f, bendNormalized * pitchBendRange / 12.0f);
+}
+
 void BellVoice::pitchWheelMoved(int newPitchWheelValue)
 {
-    if (tuningEngine && noteActive)
-    {
-        // Convert 14-bit MIDI pitch wheel (0-16383, center 8192) to -1.0..+1.0
-        float bendNormalized = (static_cast<float>(newPitchWheelValue) - 8192.0f) / 8192.0f;
+    if (!noteActive)
+        return;
+
+    bendNormalized = wheelToNormalized(newPitchWheelValue);
+    bendRatio.setTargetValue(getBendTargetRatio());
+    updateNyquistGates(false);
+
+    // Display only (getHeldNotesData)
+    if (tuningEngine)
         tuningEngine->setPitchBend(currentMidiNote, bendNormalized);
+}
+
+void BellVoice::setPitchBendRange(float semitones)
+{
+    if (juce::approximatelyEqual(semitones, pitchBendRange))
+        return;
+
+    pitchBendRange = semitones;
+
+    if (noteActive)
+    {
+        bendRatio.setTargetValue(getBendTargetRatio());
+        updateNyquistGates(false);
     }
+}
+
+// Mute partials whose pitch, wheel included, would fold back below Nyquist, and
+// bring them back when the wheel returns. Called at note-on and on wheel moves only.
+void BellVoice::updateNyquistGates(bool immediate)
+{
+    const float limit = MODEL_NYQUIST_GUARD * static_cast<float>(currentSampleRate);
+    const float bend = bendRatio.getTargetValue();
+
+    for (auto* layer : { fundamentalVoices, subOctaveVoices, upperOctaveVoices })
+        for (int i = 0; i < MAX_UNISON; ++i)
+            for (auto& partial : layer[i].partials)
+            {
+                partial.nyquistTarget = partial.frequency * bend > limit ? 0.0f : 1.0f;
+                if (immediate)
+                    partial.nyquistGain = partial.nyquistTarget;
+            }
+}
+
+// Add one sample of one partial to voiceSample, then advance its envelopes.
+void BellVoice::renderPartial(ModalPartial& partial, int partialIndex, float pitchFactor,
+                              float& voiceSample, bool& anyPartialActive)
+{
+    if (partial.nyquistGain != partial.nyquistTarget)
+        partial.nyquistGain = partial.nyquistTarget > partial.nyquistGain
+            ? std::min(partial.nyquistTarget, partial.nyquistGain + nyquistGateStep)
+            : std::max(partial.nyquistTarget, partial.nyquistGain - nyquistGateStep);
+
+    // Pitch envelope and wheel, then shimmer (frequency modulation)
+    partial.phase += applyShimmer(partial, partial.phaseIncrement * pitchFactor);
+    if (partial.phase >= 1.0f)
+        partial.phase -= std::floor(partial.phase);
+
+    if (partial.nyquistGain > 0.0f)
+    {
+        const float partialSample = std::sin(partial.phase * juce::MathConstants<float>::twoPi);
+        voiceSample += partialSample * (partial.amplitude * partial.nyquistGain);
+    }
+
+    // Bloom (spectral swelling before decay), then the multi-stage decay
+    applyBloom(partial);
+    applyMultiStageDecay(partial, partialIndex);
+
+    if (partial.amplitude <= 0.001f)
+        partial.active = false;
+    else if (partial.nyquistTarget > 0.0f)
+        anyPartialActive = true;   // a muted partial does not hold the voice
 }
 
 void BellVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples)
@@ -470,8 +576,8 @@ void BellVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int star
                 strikeNoise.active = false;
         }
 
-        // Process pitch envelope
-        float pitchModulation = processPitchEnvelope();
+        // Pitch envelope and pitch wheel
+        const float pitchFactor = (1.0f + processPitchEnvelope()) * bendRatio.getNextValue();
 
         // Check if voice should stop (all partials silent)
         bool anyPartialActive = false;
@@ -485,32 +591,7 @@ void BellVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int star
             {
                 auto& partial = fundamentalVoices[i].partials[p];
                 if (partial.active)
-                {
-                    // Apply pitch envelope modulation
-                    float modulatedPhaseInc = partial.phaseIncrement * (1.0f + pitchModulation);
-
-                    // Apply shimmer (frequency modulation)
-                    modulatedPhaseInc = applyShimmer(partial, modulatedPhaseInc);
-
-                    partial.phase += modulatedPhaseInc;
-                    if (partial.phase >= 1.0f)
-                        partial.phase -= 1.0f;
-
-                    float partialSample = std::sin(partial.phase * juce::MathConstants<float>::twoPi);
-                    voiceSample += partialSample * partial.amplitude;
-
-                    // Apply bloom (spectral swelling before decay)
-                    applyBloom(partial);
-
-                    // Apply multi-stage decay (always active in v1.2.0)
-                    applyMultiStageDecay(partial, p);
-
-                    // Check if partial is still active
-                    if (partial.amplitude > 0.001f)
-                        anyPartialActive = true;
-                    else
-                        partial.active = false;
-                }
+                    renderPartial(partial, p, pitchFactor, voiceSample, anyPartialActive);
             }
 
             // Apply panning
@@ -532,28 +613,7 @@ void BellVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int star
                 {
                     auto& partial = subOctaveVoices[i].partials[p];
                     if (partial.active)
-                    {
-                        float modulatedPhaseInc = partial.phaseIncrement * (1.0f + pitchModulation);
-                        modulatedPhaseInc = applyShimmer(partial, modulatedPhaseInc);
-                        partial.phase += modulatedPhaseInc;
-                        if (partial.phase >= 1.0f)
-                            partial.phase -= 1.0f;
-
-                        float partialSample = std::sin(partial.phase * juce::MathConstants<float>::twoPi);
-                        voiceSample += partialSample * partial.amplitude;
-
-                        // v4.6.0: startNote() blooms this layer too; without this
-                        // bloomPhase never reaches 1 and the decay below never starts.
-                        applyBloom(partial);
-
-                        // Apply multi-stage decay (always active in v1.2.0)
-                        applyMultiStageDecay(partial, p);
-
-                        if (partial.amplitude > 0.001f)
-                            anyPartialActive = true;
-                        else
-                            partial.active = false;
-                    }
+                        renderPartial(partial, p, pitchFactor, voiceSample, anyPartialActive);
                 }
 
                 float panLeft = std::sqrt(0.5f * (1.0f - subOctaveVoices[i].panPosition));
@@ -575,28 +635,7 @@ void BellVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int star
                 {
                     auto& partial = upperOctaveVoices[i].partials[p];
                     if (partial.active)
-                    {
-                        float modulatedPhaseInc = partial.phaseIncrement * (1.0f + pitchModulation);
-                        modulatedPhaseInc = applyShimmer(partial, modulatedPhaseInc);
-                        partial.phase += modulatedPhaseInc;
-                        if (partial.phase >= 1.0f)
-                            partial.phase -= 1.0f;
-
-                        float partialSample = std::sin(partial.phase * juce::MathConstants<float>::twoPi);
-                        voiceSample += partialSample * partial.amplitude;
-
-                        // v4.6.0: startNote() blooms this layer too; without this
-                        // bloomPhase never reaches 1 and the decay below never starts.
-                        applyBloom(partial);
-
-                        // Apply multi-stage decay (always active in v1.2.0)
-                        applyMultiStageDecay(partial, p);
-
-                        if (partial.amplitude > 0.001f)
-                            anyPartialActive = true;
-                        else
-                            partial.active = false;
-                    }
+                        renderPartial(partial, p, pitchFactor, voiceSample, anyPartialActive);
                 }
 
                 float panLeft = std::sqrt(0.5f * (1.0f - upperOctaveVoices[i].panPosition));
@@ -715,6 +754,21 @@ void BellVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int star
             rightOutput = airLPFilterStateR2;
         }
 
+        // Voice steal: raised-cosine fade to silence
+        if (stealFadeRemaining > 0)
+        {
+            const float fade = 0.5f - 0.5f * std::cos(juce::MathConstants<float>::pi
+                * static_cast<float>(stealFadeRemaining) / static_cast<float>(stealFadeLength));
+            leftOutput *= fade;
+            rightOutput *= fade;
+
+            if (--stealFadeRemaining == 0)
+            {
+                clearCurrentNote();
+                noteActive = false;
+            }
+        }
+
         // Write to output buffer
         int outputSample = startSample + sample;
         if (outputSample < outputBuffer.getNumSamples())
@@ -723,6 +777,9 @@ void BellVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int star
             if (outputBuffer.getNumChannels() > 1)
                 outputBuffer.addSample(1, outputSample, rightOutput);
         }
+
+        if (!noteActive)
+            break;   // the steal fade has finished
 
         // Check if voice should stop (all partials decayed naturally)
         if (!anyPartialActive && !strikeNoise.active && !tailOff)
@@ -898,16 +955,6 @@ void BellVoice::calculateUnisonDetunes(int count, float detuneAmount)
     }
 }
 
-void BellVoice::cullAboveNyquist(ModalPartial& partial)
-{
-    if (currentPartialModel > 0
-        && partial.frequency > MODEL_NYQUIST_GUARD * static_cast<float>(currentSampleRate))
-    {
-        partial.amplitude = 0.0f;
-        partial.active = false;
-    }
-}
-
 void BellVoice::initializePartials(int unisonIndex, float velocity)
 {
     // Get material properties
@@ -1011,7 +1058,7 @@ float BellVoice::processPitchEnvelope()
         return 0.0f;
 
     // Pitch drop amount (up to 50 cents initial deviation)
-    float maxPitchDrop = currentPitchEnvelope * 0.5f;  // 50 cents max
+    float maxPitchDrop = currentPitchEnvelope * 50.0f;  // cents
     float currentPitchDrop = maxPitchDrop * pitchEnvelopePhase;
 
     // Apply decay to envelope phase

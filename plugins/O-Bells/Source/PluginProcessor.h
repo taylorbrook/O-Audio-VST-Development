@@ -162,6 +162,10 @@ private:
     Ouaricon::NoteExpression::VST3Extensions vst3Extensions;
 
     // v4.0.0: Effects chain (Chorus -> Delay -> Reverb -> EQ)
+    // The dry/wet mixers and the chorus delay table hold preparedBlockSize samples,
+    // so processBlock feeds the chain in chunks no longer than that.
+    void processEffects(juce::AudioBuffer<float>& buffer);
+    int preparedBlockSize = 512;
     juce::dsp::Chorus<float> chorus;
     DelayProcessor delayProcessor;
     EQProcessor eqProcessor;

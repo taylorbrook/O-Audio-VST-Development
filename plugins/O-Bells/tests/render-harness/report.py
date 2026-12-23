@@ -31,16 +31,18 @@ a Step-5 (v4.8.0) bank gate fails:
     recalling any factory preset leaves Output Gain where the user put it
     (`--check-user-owned`; its control is that Damping DID move).
 
-The factory bank is read from ~/Library/O-Bells/Presets/Factory — the INSTALLED
-plugin's directory — and is only rewritten when the `.factory_version` sentinel
-changes. Re-voicing under an unchanged sentinel would gate the stale bank, so the
-sentinel file is removed before every run and the harness binary rewrites the bank.
+Everything runs in a throwaway home folder (CFFIXED_USER_HOME), so the bank under test is
+always the one compiled into the harness and the installed plugin's presets are never touched.
+OBELLS_RENDER_TEST overrides the binary path (default: the repo's build/ folder).
 """
-import argparse, json, os, subprocess, sys, tempfile
+import argparse, atexit, json, os, shutil, subprocess, sys, tempfile
 import numpy as np
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
-BIN = os.path.join(REPO, 'build/plugins/O-Bells/O-Bells-render-test_artefacts/Release/O-Bells-render-test')
+BIN = os.environ.get('OBELLS_RENDER_TEST') or os.path.join(REPO, 'build/plugins/O-Bells/O-Bells-render-test_artefacts/Release/O-Bells-render-test')
+HOME = tempfile.mkdtemp(prefix='obells-report-')
+atexit.register(shutil.rmtree, HOME, True)
+os.environ['CFFIXED_USER_HOME'] = HOME   # inherited by every harness run
 SR = 48000
 EDGES = [0, .02, .08, .25, .7, 1.5, 3.0, 6.0]
 BANDS = np.geomspace(60, 16000, 25)
@@ -86,7 +88,7 @@ WOBBLE_STYLISED = ['Bowed Bowl Drone', 'Ethereal Chime Pad', 'Evolving Bronze Wa
                    'Underwater Bell', 'Worn Tape Chimes', 'Beating Bronze Gong', 'Dense Bronze Gamelan',
                    'Shimmering Bell Tree', 'Thunder Sheet', 'Velvet Bronze Tone']
 C4 = 261.6256
-FACTORY_SENTINEL = os.path.expanduser('~/Library/O-Bells/Presets/Factory/.factory_version')
+FACTORY_SENTINEL = os.path.join(HOME, 'Library/O-Bells/Presets/Factory/.factory_version')
 
 
 def presets():
@@ -178,9 +180,6 @@ def main():
     tmp = None if args.out else tempfile.TemporaryDirectory()
     out = args.out or tmp.name
     os.makedirs(out, exist_ok=True)
-
-    if os.path.exists(FACTORY_SENTINEL):
-        os.remove(FACTORY_SENTINEL)   # see the module docstring: never gate a stale bank
 
     P = presets()
     names = [n for _, n in P]

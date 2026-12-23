@@ -20,6 +20,12 @@
 // ============================================================================
 // i18n.js — O-Bells UI copy, English + French (v4.3.2, canon v2)
 //
+// ── v4.10.0: PITCH ENVELOPE HELP (2026-12-22) ─────────────────────────────
+// tip.pitchEnvelope and tip.pitchEnvTime said the pitch falls after the
+// strike. The note starts LOW (50 cents at 100 %) and rises: see
+// BellVoice.cpp processPitchEnvelope(). Both rewritten in all three
+// languages: fr reviewed: false, zh-Hans 'mt', until somebody has read them.
+//
 // ── v4.3.2: ENGLISH READ AGAINST THE DSP (Stage O, 2026-08-31) ────────────
 // Two bodies said more than the code does, in both languages (item 66):
 //  - tip.partialTuning claimed "the upper partials". BellVoice.cpp
@@ -606,25 +612,25 @@ export const I18N = Object.freeze({
     },
     'tip.pitchEnvelope': {
         en: { t: 'Pitch Envelope',
-              b: 'Sets how far the pitch falls away from its struck value in the first instants of the note — the drop a heavy bell makes as it settles. 0 to 100 %.' },
+              b: 'Sets how far below its pitch the note starts. It rises to the true pitch in the first instants. 100 % starts 50 cents low. 0 to 100 %.' },
         fr: { t: 'Enveloppe de hauteur',
-              b: 'Règle l’ampleur de la chute de hauteur dans les premiers instants de la note — l’affaissement d’une cloche lourde qui se stabilise. 0 à 100 %.',
-              reviewed: true },
+              b: 'Règle de combien la note démarre sous sa hauteur. Elle remonte à la hauteur juste dans les premiers instants. À 100 %, elle part 50 cents trop bas. 0 à 100 %.',
+              reviewed: false },
     
         'zh-Hans': { t: '音高包络',
-              b: '设定音符最初的瞬间里音高从击奏值下落多远，也就是重钟稳定下来时的那一下沉。0 到 100%。',
-              reviewed: 'bt' },
+              b: '设定音符起始时比其音高低多少。随后音高在最初的瞬间里升到准确的音高。100% 时从低 50 音分处开始。0 到 100%。',
+              reviewed: 'mt' },
     },
     'tip.pitchEnvTime': {
         en: { t: 'Pitch Envelope Time',
-              b: 'Sets how long that pitch drop takes to complete. Short values read as a click on the attack; long values as an audible bend. 5 to 200 ms.' },
+              b: 'Sets how long the pitch takes to rise to the note. Short values read as a click on the attack; long values as an audible bend. 5 to 200 ms.' },
         fr: { t: 'Durée d’enveloppe de hauteur',
-              b: 'Règle la durée de cette chute de hauteur. Les valeurs courtes s’entendent comme un clic sur l’attaque ; les longues comme un glissando audible. 5 à 200 ms.',
-              reviewed: true },
+              b: 'Règle le temps que met la hauteur à remonter jusqu’à la note. Les valeurs courtes s’entendent comme un clic sur l’attaque ; les longues comme un glissando audible. 5 à 200 ms.',
+              reviewed: false },
     
         'zh-Hans': { t: '音高包络时间',
-              b: '设定那次音高下落走完需要多久。短值听起来像起音处的一记咔哒，长值则是听得见的滑音。5 到 200 ms。',
-              reviewed: 'bt' },
+              b: '设定音高升到该音符需要多久。短值听起来像起音处的一记咔哒，长值则是听得见的滑音。5 到 200 ms。',
+              reviewed: 'mt' },
     },
     'tip.nonlinearEffects': {
         en: { t: 'Nonlinear',

@@ -8,7 +8,7 @@ juce_add_plugin(O-Bells
     PLUGIN_CODE OBls
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Bells${OUARICON_DEV_SUFFIX}"
-    VERSION 4.9.7
+    VERSION 4.10.0
     # Synthesizer configuration
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
@@ -144,4 +144,12 @@ if(OUARICON_BUILD_TESTS)
     # Test-only RNG seed hook (BellVoice / PluginProcessor). Defined HERE ONLY:
     # the plugin target never compiles it.
     target_compile_definitions(O-Bells-render-test PRIVATE OBELLS_TEST_HOOKS=1)
+
+    # Pitch wheel, pitch envelope, block size, voice steal, aliasing and shimmer
+    # gates on the same processor build (O-Bells-voice-gate).
+    if(APPLE)
+        ouaricon_add_processor_console(O-Bells ${CMAKE_CURRENT_SOURCE_DIR}/Source
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/voice-gate/main.cpp voice-gate)
+        target_compile_definitions(O-Bells-voice-gate PRIVATE OBELLS_TEST_HOOKS=1)
+    endif()
 endif()

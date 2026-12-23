@@ -34,6 +34,10 @@
     stack array, so steal behaviour is unchanged (G-POLY) and nothing
     allocates.
 
+    Steal fade: a stolen note keeps its voice and fades out over a few ms while
+    the new note starts in an idle one, so nothing stops mid-wave. That needs
+    kStealFadeVoices voices on top of the kPolyphony that can sound at once.
+
   ==============================================================================
 */
 
@@ -42,13 +46,55 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <algorithm>
 #include <array>
+#include "BellVoice.h"
 
 class BellsSynthesiser : public juce::Synthesiser
 {
 public:
     static constexpr int kMaxStealVoices = 64;
+    static constexpr int kPolyphony = 16;
+    static constexpr int kStealFadeVoices = 16;   // a full 16-note chord can steal at once
 
 protected:
+    juce::SynthesiserVoice* findFreeVoice (juce::SynthesiserSound* soundToPlay,
+                                           int midiChannel, int midiNoteNumber,
+                                           bool stealIfNoneAvailable) const override
+    {
+        const juce::ScopedLock sl (lock);
+
+        juce::SynthesiserVoice* idle = nullptr;
+        BellVoice* mostFaded = nullptr;
+        int numSounding = 0;
+
+        for (auto* voice : voices)
+        {
+            auto* bell = static_cast<BellVoice*> (voice);   // no other voice type is ever added
+
+            if (! bell->isVoiceActive())
+            {
+                if (idle == nullptr)
+                    idle = bell;
+            }
+            else if (! bell->isStealFading())
+                ++numSounding;
+            else if (mostFaded == nullptr || bell->getStealFadeRemaining() < mostFaded->getStealFadeRemaining())
+                mostFaded = bell;
+        }
+
+        if (numSounding >= kPolyphony)
+        {
+            if (! stealIfNoneAvailable)
+                return nullptr;
+
+            if (auto* victim = findVoiceToSteal (soundToPlay, midiChannel, midiNoteNumber))
+                static_cast<BellVoice*> (victim)->beginStealFade();
+        }
+
+        // No idle voice: more than kStealFadeVoices steals within one fade. Cut the
+        // one that is closest to silent.
+        return idle != nullptr ? idle : mostFaded;
+    }
+
     juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* soundToPlay,
                                               int /*midiChannel*/,
                                               int midiNoteNumber) const override
@@ -68,7 +114,10 @@ protected:
             if (numUsable >= kMaxStealVoices)
                 break;
 
-            if (voice == nullptr || ! voice->canPlaySound (soundToPlay))
+            // JUCE only gets here with every voice busy; here idle voices and notes
+            // that are already fading out are in the pool too.
+            if (voice == nullptr || ! voice->isVoiceActive() || static_cast<BellVoice*> (voice)->isStealFading()
+                || ! voice->canPlaySound (soundToPlay))
                 continue;
 
             usable[(size_t) numUsable++] = voice;
