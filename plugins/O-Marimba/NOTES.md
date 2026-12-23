@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.16.6
+- **Version:** 1.17.0
 - **Type:** Synth (Physical Model)
 - **Complexity:** 5.0 (VERY HIGH - maximum complexity)
 
@@ -160,6 +160,10 @@
   rotating .knob-indicator, 7-dot .knob-scale SVGs); eight small knobs 48 px (was 55) with a
   3.5 px margin so centres, captions and pins do not move; OUTPUT 60 px. EFFECTS tab (module
   knobs) byte-identical in en/fr/zh-Hans renders.
+- **2026-12-23 (v1.17.0):** EQ high bands (analog-eq-unit 1.6.0). HMF and HF are the matched filters
+  of O-AnalogEQ 1.6.0: right curve at every sample rate, 30 ms glides. Changes sessions that use HMF
+  or HF; factory presets bit-identical. Gate: `tests/eq-gate`. The module's filter files are copies of
+  `plugins/O-AnalogEQ/Source/dsp/`; carry a fix in either place over to the other.
 
 ## Known Issues
 
@@ -247,4 +251,4 @@ Physically modeled marimba synthesizer with native microtonal support using moda
 - AU (Audio Unit)
 - Standalone
 
-**Last Updated:** 2026-09-26
+**Last Updated:** 2026-12-23

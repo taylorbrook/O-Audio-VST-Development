@@ -29,7 +29,7 @@ Ouaricon Plugins:
 | O-Bells | 📦 Installed | 4.10.1 | Synth (Physical Modeling Bells) | 2026-12-23 |
 | O-Tremolo | 📦 Installed | 1.12.1 | Audio Effect (Tremolo) | 2026-12-23 |
 | O-AnalogSaturation | 📦 Installed | 2.0.5 | Audio Effect (Saturation) | 2026-12-22 |
-| O-Marimba | 📦 Installed | 1.16.8 | Synth (Physical Model) | 2026-12-11 |
+| O-Marimba | 📦 Installed | 1.17.0 | Synth (Physical Model) | 2026-12-23 |
 | O-Comp | 📦 Installed | 1.12.0 | Audio Effect (Compressor) | 2026-12-22 |
 | O-AnalogEQ | 📦 Installed | 1.6.0 | Audio Effect (EQ) | 2026-12-22 |
 | O-DigiDelay | 📦 Installed | 1.9.6 | Audio Effect (Delay) | 2026-12-22 |

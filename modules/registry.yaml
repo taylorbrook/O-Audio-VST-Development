@@ -544,7 +544,7 @@ modules:
 
   - name: analog-eq-unit
     path: effects/analog-eq-unit
-    version: 1.5.0
+    version: 1.6.0
     description: |
       4-band analog-style parametric EQ module with low/high shelves and two
       mid bells. Includes optional analog saturation for warmth. Designed as
@@ -590,7 +590,7 @@ modules:
     reuse_score: 9
     used_by:
       - plugin: O-Marimba
-        version: 1.16.8
+        version: 1.17.0
 
   - name: compressor-unit
     path: effects/compressor-unit

@@ -1,10 +1,10 @@
 ---
 plugin: O-Marimba
-version: 1.16.8
+version: 1.17.0
 stage: 4
 phase: verify
 status: complete
-last_updated: 2026-12-10
+last_updated: 2026-12-23
 workflow_mode: manual
 next_action: plugin_complete
 ---
@@ -13,7 +13,7 @@ next_action: plugin_complete
 
 ## Current Position
 
-Stage: 4 of 4 — PLUGIN COMPLETE at v1.16.6 (📦 Installed, last release 2026-12-09)
+Stage: 4 of 4 — PLUGIN COMPLETE at v1.17.0 (📦 Installed, last release 2026-12-23)
 Status: complete and installed. Changes now go through `/improve O-Marimba`.
 
 Backfilled 2026-10-29 (audit 261029-md9 F-13) from `CMakeLists.txt` VERSION and `CHANGELOG.md`.
@@ -21,6 +21,7 @@ This plugin predates the BRIEF.md / staged layout; its planning docs are the leg
 
 ## Latest Changes
 
+- **1.17.0** (2026-12-23): EQ HMF and HF follow the analog curve at every sample rate and glide when moved (analog-eq-unit 1.6.0). Changes sessions that use them; factory presets bit-identical. New eq-gate 82/82.
 - **1.16.6** (2026-12-09): looks only - fan-window VU meter and fluted knobs ported from O-AnalogSaturation 2.0.1-2.0.3.
 - **1.16.5** (2026-11-25): RT safety — compressor-unit 1.4.1 (bound parameter atomics, bit-identical). rt-gate 13/13.
 - **1.16.4** (2026-11-25): RT safety — alloc-free voice steal (MarimbaSynthesiser), analog-eq-unit 1.4.1 (cached params, in-place coefficients, bit-identical), body-resonance mixer sized + prepared-block chunking. New O-Marimba-rt-gate.

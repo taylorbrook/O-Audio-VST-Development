@@ -5,7 +5,7 @@ juce_add_plugin(OMarimba
     COMPANY_NAME "${OUARICON_COMPANY_NAME}"
     PLUGIN_MANUFACTURER_CODE ${OUARICON_MANUFACTURER_CODE}
     PLUGIN_CODE OuMa
-    VERSION 1.16.8
+    VERSION 1.17.0
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Marimba${OUARICON_DEV_SUFFIX}"
     IS_SYNTH TRUE
@@ -113,6 +113,20 @@ if(OUARICON_BUILD_TESTS AND APPLE)
     target_compile_definitions(O-Marimba-rt-gate PRIVATE
         JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
     target_link_libraries(O-Marimba-rt-gate PRIVATE
+        juce::juce_audio_basics juce::juce_audio_processors juce::juce_core
+        juce::juce_data_structures juce::juce_dsp juce::juce_events
+        juce::juce_graphics juce::juce_gui_basics
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
+    # EQ gate: high-band response against the analog curve, flat identity, clicks.
+    juce_add_console_app(O-Marimba-eq-gate PRODUCT_NAME "O-Marimba-eq-gate")
+    juce_generate_juce_header(O-Marimba-eq-gate)
+    target_sources(O-Marimba-eq-gate PRIVATE tests/eq-gate/main.cpp)
+    target_include_directories(O-Marimba-eq-gate PRIVATE
+        ${CMAKE_SOURCE_DIR}/modules/effects/analog-eq-unit/cpp)
+    target_compile_definitions(O-Marimba-eq-gate PRIVATE
+        JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+    target_link_libraries(O-Marimba-eq-gate PRIVATE
         juce::juce_audio_basics juce::juce_audio_processors juce::juce_core
         juce::juce_data_structures juce::juce_dsp juce::juce_events
         juce::juce_graphics juce::juce_gui_basics

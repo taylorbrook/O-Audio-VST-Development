@@ -12,11 +12,13 @@
     [steal]   MarimbaSynthesiser: 24 notes over 16 voices, malloc_logger armed
               around renderNextBlock -> 0 allocations. Control: stock
               juce::Synthesiser with the same voices MUST allocate.
-    [eq-alloc] AnalogEQUnit 1.4.1: every band parameter moved every block,
+    [eq-alloc] AnalogEQUnit: every band parameter moved every block,
               malloc_logger armed around process() -> 0 allocations.
               Control: reference 1.4.0 (tests/rt-gate/reference) MUST allocate.
-    [eq-bits] 1.4.1 vs 1.4.0 on the same noise + the same parameter moves:
-              bit-identical output.
+    [eq-bits] AnalogEQUnit vs 1.4.0 on the same noise + the same parameter
+              moves, HMF and HF switched off: bit-identical output. The two
+              high bands are a different filter since the module got the matched
+              design; tests/eq-gate checks those.
     [comp-alloc] compressor-unit 1.4.1 bound process(buffer): 0 allocations;
               control: 1.4.0 process(buffer, apvts, prefix) MUST allocate.
     [comp-bits] 1.4.1 vs 1.4.0, threshold/ratio/attack/release/autogain/enabled
@@ -228,7 +230,7 @@ namespace
 
     void gateEq()
     {
-        std::printf ("\n== eq (analog-eq-unit 1.4.1 vs 1.4.0 reference; 10 band params moved every block) ==\n");
+        std::printf ("\n== eq (analog-eq-unit vs 1.4.0 reference; 10 band params moved every block) ==\n");
         juce::Random rng (0x5EED);
         juce::AudioBuffer<float> noise (2, 48000);
         for (int ch = 0; ch < 2; ++ch)
@@ -238,7 +240,7 @@ namespace
         { EqHost h; AnalogEQUnit eq (h.apvts, "fx_eq_"); eq.prepare (48000.0, 256, 2);
           mlog::printTrace = true;
           const int n = eqAllocs (eq, h, noise, 200);
-          check (n == 0, "[eq-alloc] 1.4.1: %d allocation(s) over 200 blocks with every band moving (must be 0)", n); }
+          check (n == 0, "[eq-alloc] unit: %d allocation(s) over 200 blocks with every band moving (must be 0)", n); }
 
         { EqHost h; ref::AnalogEQUnit eq (h.apvts, "fx_eq_"); eq.prepare (48000.0, 256, 2);
           mlog::printTrace = false;
@@ -246,8 +248,11 @@ namespace
           check (n > 0, "[eq-alloc] control: 1.4.0 reference %d allocation(s) (must be > 0)", n); }
         mlog::printTrace = true;
 
-        // Bit identity
+        // Bit identity of everything but the two high bands
         EqHost ha, hb;
+        for (auto* h : { &ha, &hb })
+            for (auto* id : { "hmf_on", "hf_on" })
+                h->setReal (id, 0.0f);
         AnalogEQUnit newEq (ha.apvts, "fx_eq_");
         ref::AnalogEQUnit oldEq (hb.apvts, "fx_eq_");
         newEq.prepare (48000.0, 256, 2);
@@ -272,7 +277,7 @@ namespace
                 }
         }
         check (energy > 1.0, "[eq-bits] non-silent output (energy %.1f)", energy);
-        check (mismatches == 0, "[eq-bits] 1.4.1 vs 1.4.0: %d differing samples of %d, max |d| %.3g (must be 0)",
+        check (mismatches == 0, "[eq-bits] LF, LMF, saturation, output vs 1.4.0: %d differing samples of %d, max |d| %.3g (must be 0)",
                mismatches, 180 * 256 * 2, (double) maxDiff);
     }
 

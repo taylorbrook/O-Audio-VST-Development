@@ -2,6 +2,54 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.17.0] - 2026-12-23
+
+**The HMF and HF bands of the EQ now have the right curve at every sample rate.
+This changes the top end of sessions that boost or cut with them, mostly at 44.1
+and 48 kHz.**
+
+### What changes in your sessions
+
+- **Only sessions with the EQ on and HMF or HF away from 0 dB sound different.**
+  The largest possible change, for the most extreme frequency and Q:
+
+  | Band gain | 44.1 kHz, to 10 kHz | 44.1 kHz, to 20 kHz | 48 kHz, to 10 kHz | 48 kHz, to 20 kHz |
+  |---|---|---|---|---|
+  | 3 dB  | 0.4 dB | 1.3 dB | 0.4 dB | 1.2 dB |
+  | 6 dB  | 0.9 dB | 2.6 dB | 0.7 dB | 2.3 dB |
+  | 12 dB | 1.6 dB | 5.2 dB | 1.3 dB | 4.4 dB |
+
+  At 96 kHz it is at most 0.9 dB.
+- **All 10 factory presets are bit-identical to 1.16.8.** They leave the EQ off.
+- With the EQ on and HMF and HF at 0 dB, the output differs from 1.16.8 only by
+  the old filters' rounding noise, about -135 dBFS on the factory presets.
+- There is no switch back to the old curve. To match an old mix by ear, adjust HF
+  or HMF gain slightly.
+
+### Fixed
+
+- **High bands cramped near the top of the spectrum.** The old filters forced the
+  bell to 0 dB and the shelf to its full gain at half the sample rate. Both bands
+  now use the matched filters of O-AnalogEQ 1.6.0 (analog-eq-unit 1.6.0). Worst
+  error against the analog curve up to 20 kHz, HMF / HF: 5.2 / 4.1 dB before and
+  0.05 / 0.12 dB now at 44.1 kHz; 4.4 / 3.2 dB before and 0.013 / 0.021 dB now at
+  48 kHz.
+- **Clicks when HMF or HF moves.** Their frequency and gain now glide over 30 ms
+  instead of jumping. The HMF Q switch clicks much less. Switching a band on or
+  off still acts at once, as before.
+- **Host rates below 40 kHz.** HF set above half the sample rate could make the
+  filter unstable. It now follows the right curve.
+
+### Testing
+
+- New `tests/eq-gate`: 82 of 82 pass, 67 of 82 fail on 1.16.8. It checks the
+  response at 22.05 to 192 kHz, 0 dB transparency, allocations, clicks, stability
+  under random jumps from 8 to 96 kHz, and block-size independence.
+- `tests/rt-gate`: 0 failures. Its comparison with analog-eq-unit 1.4.0 now covers
+  LF, LMF, saturation and output gain, all bit-identical.
+- No parameter, preset value, state or interface change.
+- Not yet listened to.
+
 ## [1.16.8] - 2026-12-11
 
 **New effects-tab dials. Looks only: no parameter, DSP, state or interaction change.**

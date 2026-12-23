@@ -24,13 +24,14 @@
     4-band analog-style parametric EQ with saturation
 
     Developer: Taylor Brook / Ouaricon Audio
-    Module Version: 1.4.1
+    Module Version: 1.6.0
 
   ==============================================================================
 */
 
 #pragma once
 #include <JuceHeader.h>
+#include "MatchedBand.h"
 
 /**
  * AnalogEQUnit - Embeddable 4-band analog EQ processor
@@ -43,6 +44,10 @@
  *   - HF Shelf (2000-20000 Hz)
  *   - Analog saturation circuit
  *   - Output gain trim
+ *
+ * HMF and HF are magnitude-matched sections (MatchedBand.h): they follow the analog
+ * curve up to Nyquist at every sample rate, and glide over 30 ms when a control moves.
+ * LF and LMF are cookbook biquads, far enough below Nyquist to be right as they are.
  *
  * Usage:
  *   1. Call createParameterLayout() and add to your APVTS
@@ -201,8 +206,9 @@ public:
         // Prepare all DSP components
         lfFilter.prepare(spec);
         lmfFilter.prepare(spec);
-        hmfFilter.prepare(spec);
-        hfFilter.prepare(spec);
+        jassert(numChannels <= static_cast<int>(ouaricon_analog_eq::MatchedBand::maxChannels));
+        hmf.prepare(sampleRate, pHmfFreq->load(), pHmfGain->load());
+        hf.prepare(sampleRate, pHfFreq->load(), pHfGain->load());
         saturation.prepare(spec);
         outputGain.prepare(spec);
 
@@ -223,8 +229,8 @@ public:
     {
         lfFilter.reset();
         lmfFilter.reset();
-        hmfFilter.reset();
-        hfFilter.reset();
+        hmf.reset();
+        hf.reset();
         saturation.reset();
         outputGain.reset();
 
@@ -232,9 +238,6 @@ public:
         previousLfFreq = previousLfGain = 0.0f;
         previousLmfFreq = previousLmfGain = 0.0f;
         previousLmfQ = -1;
-        previousHmfFreq = previousHmfGain = 0.0f;
-        previousHmfQ = -1;
-        previousHfFreq = previousHfGain = 0.0f;
     }
 
     /**
@@ -268,7 +271,7 @@ public:
         float outputGainDB = pOutputGain->load();
         bool analogOn = pAnalog->load() > 0.5f;
 
-        // Update filter coefficients if parameters changed. v1.4.1: ArrayCoefficients
+        // Update the low bands' coefficients if parameters changed. v1.4.1: ArrayCoefficients
         // returns a std::array and Coefficients::operator=(std::array) normalises it into
         // the existing (pre-sized) storage - no `new Coefficients` on the audio thread.
         // Same formulas and normalisation as Coefficients::make*, so output is bit-identical.
@@ -287,21 +290,6 @@ public:
             previousLmfQ = lmfQChoice;
         }
 
-        if (hmfFreq != previousHmfFreq || hmfGain != previousHmfGain || hmfQChoice != previousHmfQ)
-        {
-            setPeak(*hmfFilter.state, hmfFreq, hmfGain, hmfQChoice);
-            previousHmfFreq = hmfFreq;
-            previousHmfGain = hmfGain;
-            previousHmfQ = hmfQChoice;
-        }
-
-        if (hfFreq != previousHfFreq || hfGain != previousHfGain)
-        {
-            setHighShelf(hfFreq, hfGain);
-            previousHfFreq = hfFreq;
-            previousHfGain = hfGain;
-        }
-
         // Update output gain
         outputGain.setGainDecibels(outputGainDB);
 
@@ -316,11 +304,8 @@ public:
         if (lmfOn)
             lmfFilter.process(context);
 
-        if (hmfOn)
-            hmfFilter.process(context);
-
-        if (hfOn)
-            hfFilter.process(context);
+        hmf.process(block, hmfFreq, getQValueFromChoice(hmfQChoice), hmfGain, hmfOn);
+        hf.process(block, hfFreq, 0.707f, hfGain, hfOn);
 
         if (analogOn)
             saturation.process(context);
@@ -388,8 +373,83 @@ private:
 
     juce::dsp::ProcessorDuplicator<IIRFilter, IIRCoefficients> lfFilter;
     juce::dsp::ProcessorDuplicator<IIRFilter, IIRCoefficients> lmfFilter;
-    juce::dsp::ProcessorDuplicator<IIRFilter, IIRCoefficients> hmfFilter;
-    juce::dsp::ProcessorDuplicator<IIRFilter, IIRCoefficients> hfFilter;
+
+    /** One high band: the matched filter and the glides of its two controls. */
+    struct HighBand
+    {
+        explicit HighBand(ouaricon_analog_eq::matched::Shape shape) : filter(shape) {}
+
+        void prepare(double sampleRate, float freqHz, float gainDb)
+        {
+            filter.prepare(sampleRate);
+            freq.reset(sampleRate, 0.03);
+            gain.reset(sampleRate, 0.03);
+            snap(freqHz, exactZero(gainDb));
+        }
+
+        /** Clears the state. The next process() takes its settings at once. */
+        void reset()
+        {
+            filter.reset();
+            snap(freq.getTargetValue(), gain.getTargetValue());
+        }
+
+        void process(juce::dsp::AudioBlock<float>& block, float freqHz, float q, float gainDb, bool on)
+        {
+            gainDb = exactZero(gainDb);
+
+            if (! on)
+            {
+                // Nothing is fed while the band is off, so nothing old may be left in it.
+                filter.reset();
+                snap(freqHz, gainDb);
+                return;
+            }
+
+            freq.setTargetValue(freqHz);
+            gain.setTargetValue(gainDb);
+
+            // One new design per 32 samples while a control glides. MatchedBand moves
+            // per sample between two designs and ignores unchanged controls, so a
+            // settled band runs the whole block in one pass.
+            constexpr int chunk = 32;
+            const int numSamples = static_cast<int>(block.getNumSamples());
+
+            for (int pos = 0; pos < numSamples;)
+            {
+                const bool gliding = freq.isSmoothing() || gain.isSmoothing();
+                const int n = gliding ? juce::jmin(chunk, numSamples - pos) : numSamples - pos;
+
+                if (gliding)
+                    filter.setTarget(freq.skip(n), q, gain.skip(n), n);
+                else
+                    filter.setTarget(freqHz, q, gainDb, chunk);   // first design, or a Q change
+
+                auto sub = block.getSubBlock(static_cast<size_t>(pos), static_cast<size_t>(n));
+                filter.process(juce::dsp::ProcessContextReplacing<float>(sub));
+                pos += n;
+            }
+        }
+
+        /** The gain range starts at -12 in steps of 0.1, so its 0 dB reads as about -5e-7.
+            At exactly 0 the matched section returns its input bit for bit. */
+        static float exactZero(float gainDb)
+        {
+            return std::abs(gainDb) < 0.001f ? 0.0f : gainDb;
+        }
+
+        void snap(float freqHz, float gainDb)
+        {
+            freq.setCurrentAndTargetValue(freqHz);
+            gain.setCurrentAndTargetValue(gainDb);
+        }
+
+        ouaricon_analog_eq::MatchedBand filter;
+        juce::SmoothedValue<float> freq, gain;
+    };
+
+    HighBand hmf { ouaricon_analog_eq::matched::Shape::bell };
+    HighBand hf  { ouaricon_analog_eq::matched::Shape::highShelf };
 
     juce::dsp::WaveShaper<float> saturation;
     juce::dsp::Gain<float> outputGain;
@@ -401,9 +461,6 @@ private:
     float previousLfFreq = 0.0f, previousLfGain = 0.0f;
     float previousLmfFreq = 0.0f, previousLmfGain = 0.0f;
     int previousLmfQ = -1;
-    float previousHmfFreq = 0.0f, previousHmfGain = 0.0f;
-    int previousHmfQ = -1;
-    float previousHfFreq = 0.0f, previousHfGain = 0.0f;
 
     float getQValueFromChoice(int choiceIndex) const
     {
@@ -423,19 +480,13 @@ private:
                                                        std::pow(10.0f, gainDB / 20.0f));
     }
 
-    void setHighShelf(float freq, float gainDB)
-    {
-        *hfFilter.state = IIRArrayCoeffs::makeHighShelf(spec.sampleRate, freq, 0.707f,
-                                                        std::pow(10.0f, gainDB / 20.0f));
-    }
-
     void setPeak(IIRCoefficients& c, float freq, float gainDB, int qChoice)
     {
         c = IIRArrayCoeffs::makePeakFilter(spec.sampleRate, freq, getQValueFromChoice(qChoice),
                                            std::pow(10.0f, gainDB / 20.0f));
     }
 
-    // Message thread (prepare): compute every band and seed change detection.
+    // Message thread (prepare): compute the low bands and seed change detection.
     void updateAllCoefficients()
     {
         float lfFreq = pLfFreq->load();
@@ -443,21 +494,12 @@ private:
         float lmfFreq = pLmfFreq->load();
         float lmfGain = pLmfGain->load();
         int lmfQChoice = static_cast<int>(pLmfQ->load());
-        float hmfFreq = pHmfFreq->load();
-        float hmfGain = pHmfGain->load();
-        int hmfQChoice = static_cast<int>(pHmfQ->load());
-        float hfFreq = pHfFreq->load();
-        float hfGain = pHfGain->load();
 
         setLowShelf(lfFreq, lfGain);
         setPeak(*lmfFilter.state, lmfFreq, lmfGain, lmfQChoice);
-        setPeak(*hmfFilter.state, hmfFreq, hmfGain, hmfQChoice);
-        setHighShelf(hfFreq, hfGain);
 
         previousLfFreq = lfFreq; previousLfGain = lfGain;
         previousLmfFreq = lmfFreq; previousLmfGain = lmfGain; previousLmfQ = lmfQChoice;
-        previousHmfFreq = hmfFreq; previousHmfGain = hmfGain; previousHmfQ = hmfQChoice;
-        previousHfFreq = hfFreq; previousHfGain = hfGain;
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AnalogEQUnit)

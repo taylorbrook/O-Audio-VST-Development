@@ -11,6 +11,8 @@ A 4-band analog-style parametric EQ module designed for embedding in VST instrum
 - **HF Shelf** (2000-20000 Hz) - High frequency boost/cut
 - **Analog Saturation** - Subtle `tanh` warmth circuit (toggle inline with bands)
 
+HMF and HF are magnitude-matched filters: they follow the analog curve up to 20 kHz within 0.12 dB at 44.1 kHz and 0.03 dB from 48 kHz up. LF and LMF are standard biquads.
+
 ### v1.1.0 Layout
 
 Compact single-row design at half height:
@@ -239,7 +241,8 @@ Input
 ## Thread Safety
 
 - All parameter reads use atomic operations
-- Filter coefficient updates only occur when parameters change
+- Filter coefficient updates only occur when parameters change, and never allocate
+- HMF and HF frequency and gain glide over 30 ms; band on/off switches act at once
 - Output level meter uses relaxed atomic store/load
 - Safe for real-time audio thread usage
 
@@ -275,6 +278,11 @@ window.__JUCE__.backend.addEventListener('eqOutputLevel', (level) => {
 ```
 
 ## Version History
+
+### 1.6.0 (2026-12-23)
+- **Sound change:** HMF and HF now follow the analog curve at every sample rate (matched filters from O-AnalogEQ 1.6.0, `MatchedBand.h` and `MatchedDesigner.h`). Settings that boost or cut with them sound different in the top octave, mostly at 44.1 and 48 kHz: at most 1.3 / 2.6 / 5.2 dB at 3 / 6 / 12 dB of band gain, up to 20 kHz.
+- HMF and HF frequency and gain glide over 30 ms, so automating them no longer clicks.
+- LF, LMF, saturation and output gain are bit-identical to 1.5.0. No parameter, UI or host code change.
 
 ### 1.5.0 (2026-12-11)
 - The dual knobs are the shared fluted dial: a fluted 46 px frequency ring with its green marker around a smooth gain cap with a brown index; the 11 notches become an 11-dot printed scale in the strip caption colour. Only the marker and the index turn. The host must serve and link `/css/fluted-dial.css`. DSP and C++ unchanged.

@@ -1,5 +1,5 @@
 name: analog-eq-unit
-version: 1.5.0
+version: 1.6.0
 category: effects
 description: |
   4-band analog-style parametric EQ module with low/high shelves and two mid bells.
@@ -62,13 +62,15 @@ requirements:
   juce_modules:
     - juce_core
     - juce_audio_processors
-  host_ui: "1.5.0: the dual knobs are fluted dials. The host page must serve /css/fluted-dial.css (modules/ui/fluted-dial/css/fluted-dial.css, binary-data symbol fluteddial_css) and link it"
     - juce_dsp
+  host_ui: "1.5.0: the dual knobs are fluted dials. The host page must serve /css/fluted-dial.css (modules/ui/fluted-dial/css/fluted-dial.css, binary-data symbol fluteddial_css) and link it"
   cpp_standard: 20
 
 sources:
   cpp:
     - AnalogEQUnit.h
+    - MatchedBand.h
+    - MatchedDesigner.h
   js:
     - analog-eq-unit.js
 
@@ -82,6 +84,15 @@ tags:
 reuse_score: 9
 
 changelog:
+  - version: 1.6.0
+    date: 2026-12-23
+    changes:
+      - "SOUND CHANGE, DSP only: the HMF bell and the HF shelf are the magnitude-matched sections of O-AnalogEQ 1.6.0 (new MatchedBand.h, MatchedDesigner.h). The cookbook biquads forced the bell to 0 dB and the shelf to full gain at half the sample rate. Worst error against the analog curve up to 20 kHz, HMF / HF: 5.20 / 4.08 dB before, 0.05 / 0.12 dB now at 44.1 kHz; 4.39 / 3.16 before, 0.013 / 0.021 now at 48 kHz"
+      - "HMF and HF frequency and gain glide over 30 ms instead of jumping at the block; the HMF Q switch moves over 32 samples. No allocation in process()"
+      - "HF above half the sample rate (20 kHz in a 32 kHz session) no longer makes the filter unstable"
+      - "HMF or HF on at 0 dB returns its input exactly. The old biquads added rounding noise there, so that case is not bit-identical to 1.5.0 (at most 9e-6 on full-level noise)"
+      - "A high band that is switched off clears its memory. Band switches still act at once, as before"
+      - "LF, LMF, saturation and output gain are bit-identical to 1.5.0. No parameter or UI change; hosts need no code change"
   - version: 1.5.0
     date: 2026-12-11
     changes:
