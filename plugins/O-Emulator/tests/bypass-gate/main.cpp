@@ -20,13 +20,17 @@
 /*
   ==============================================================================
 
-    O-Emulator — host bypass gate (v1.12.2, review finding O-Emulator-1)
+    O-Emulator — host callback gate: bypass (v1.12.2, review finding
+    O-Emulator-1) and host blocks larger than prepared (v1.12.3)
 
-    Run with no arguments: B1-B9 below, exit 0 on PASS. SWITCH lines are
-    measurements, not checks.
+    Run with no arguments: B1-B9 and L1-L6 below, exit 0 on PASS. SWITCH and
+    LOSS lines are measurements, not checks.
     --dump <file>: every factory preset at 44.1 / 48 / 88.2 / 96 / 192 kHz,
     never bypassed, as raw floats plus one hash per render. Two builds render
     identically when the files compare equal.
+    --hashes: one hash per render on stdout, blocks never above the prepared
+    size, over every preset x 5 rates x 6 Mix settings x 4 block patterns,
+    without and with bypass toggles and Mix moves. Compare two builds with diff.
 
     B1 bypass from the first sample = input delayed by the reported latency,
        bit for bit, at 10 rates, ragged blocks, some larger than prepared
@@ -45,6 +49,16 @@
     B9 AudioProcessor::reset() at the switch leaves no gap (JUCE's AU wrapper
        calls it each time bypass is turned ON); a non-finite input sample
        leaves the bypass as 0
+
+    L1 Mix 0 with oversized blocks = input delayed by the latency, bit for bit
+       (once the mixer's 50 ms start-up ramp is over)
+    L2 oversized blocks = the same audio in prepared-size blocks, bit for bit,
+       every preset x 5 Mix settings x 5 block patterns
+    L3 the same at other prepared sizes, including 1 and non-powers of two
+    L4 the same with parameter moves and bypass toggles at the host block
+       boundaries: each acts once per host block, at its start
+    L5 an oversized block leaves nothing wrong in the normal blocks after it
+    L6 no allocation in oversized callbacks; channels above stereo untouched
 
   ==============================================================================
 */
@@ -78,7 +92,15 @@ namespace
     using Proc = OEmulatorAudioProcessor;
     using Stereo = juce::AudioBuffer<float>;
 
-    std::unique_ptr<Proc> make (double fs, int blockSize, const juce::String& preset = {})
+    void set (Proc& p, const char* id, float value)
+    {
+        auto* param = p.apvts.getParameter (id);
+        if (param == nullptr) { std::printf ("no parameter '%s'\n", id); std::exit (4); }
+        param->setValueNotifyingHost (param->convertTo0to1 (value));
+    }
+
+    /** `mix` < 0 keeps the preset's own. */
+    std::unique_ptr<Proc> make (double fs, int blockSize, const juce::String& preset = {}, float mix = -1.0f)
     {
         auto p = std::make_unique<Proc>();
         if (preset.isNotEmpty() && ! p->presetManager.loadPreset (preset))
@@ -86,6 +108,8 @@ namespace
             std::printf ("preset '%s' did not load\n", preset.toRawUTF8());
             std::exit (4);
         }
+        if (mix >= 0.0f)
+            set (*p, "mix", mix);
         p->setPlayConfigDetails (2, 2, fs, blockSize);
         p->prepareToPlay (fs, blockSize);
         return p;
@@ -169,6 +193,18 @@ namespace
         return m;
     }
 
+    juce::uint64 hashOf (const Stereo& b)
+    {
+        juce::uint64 h = 14695981039346656037ull;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const auto* bytes = reinterpret_cast<const unsigned char*> (b.getReadPointer (ch));
+            for (size_t i = 0; i < (size_t) b.getNumSamples() * sizeof (float); ++i)
+                h = (h ^ bytes[i]) * 1099511628211ull;
+        }
+        return h;
+    }
+
     int dump (const char* path)
     {
         std::FILE* f = std::fopen (path, "wb");
@@ -183,20 +219,239 @@ namespace
                 auto p = make (fs, 512, name);
                 run (*p, io, 0, n, false, { 512, 64, 137, 1, 480 });
 
-                juce::uint64 h = 14695981039346656037ull;
                 for (int ch = 0; ch < 2; ++ch)
-                {
-                    const auto* bytes = reinterpret_cast<const unsigned char*> (io.getReadPointer (ch));
-                    for (size_t i = 0; i < (size_t) n * sizeof (float); ++i)
-                        h = (h ^ bytes[i]) * 1099511628211ull;
                     std::fwrite (io.getReadPointer (ch), sizeof (float), (size_t) n, f);
-                }
                 std::printf ("%-22s %6.0f  %016llx  rms %.6f\n", name.toRawUTF8(), fs,
-                             (unsigned long long) h, rms (io, 0, n));
+                             (unsigned long long) hashOf (io), rms (io, 0, n));
             }
 
         std::fclose (f);
         return 0;
+    }
+
+    int hashes()
+    {
+        struct Pattern { const char* name; int prepared; std::vector<int> sizes; double seconds; };
+        const Pattern patterns[] {
+            { "512",     512, { 512 }, 0.6 },
+            { "ragged",  512, { 512, 64, 137, 1, 480, 333 }, 0.6 },
+            { "480",     480, { 480, 1, 479 }, 0.6 },
+            { "ones",    512, { 1 }, 0.15 },
+        };
+
+        for (const auto& name : presets())
+            for (double fs : { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 })
+                for (float mix : { -1.0f, 0.0f, 25.0f, 50.0f, 75.0f, 100.0f })
+                    for (const auto& pattern : patterns)
+                        for (bool moves : { false, true })
+                        {
+                            const int n = (int) (pattern.seconds * fs), seg = n / 8;
+                            auto io = programme (n, fs);
+                            auto p = make (fs, pattern.prepared, name, mix);
+
+                            for (int k = 0, from = 0; from < n; ++k, from += seg)
+                            {
+                                if (moves && k == 3) set (*p, "mix", 35.0f);
+                                if (moves && k == 7) set (*p, "mix", 90.0f);
+                                run (*p, io, from, juce::jmin (n, from + seg),
+                                     moves && (k == 2 || k == 5), pattern.sizes);
+                            }
+
+                            std::printf ("%-22s %6.0f mix %4.0f %-6s %s %016llx\n", name.toRawUTF8(), fs, mix,
+                                         pattern.name, moves ? "moves " : "steady", (unsigned long long) hashOf (io));
+                        }
+        return 0;
+    }
+
+    /** First sample where two renders differ, -1 = none; largest difference in `peak`. */
+    int firstDiff (const Stereo& a, const Stereo& b, double& peak)
+    {
+        int first = -1;
+        peak = 0.0;
+        for (int i = 0; i < a.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+                if (! same (a.getSample (ch, i), b.getSample (ch, i)))
+                {
+                    if (first < 0) first = i;
+                    peak = juce::jmax (peak, std::abs ((double) a.getSample (ch, i) - (double) b.getSample (ch, i)));
+                }
+        return first;
+    }
+
+    /** Host blocks larger than the size given to prepareToPlay(). */
+    void largeBlocks (const juce::StringArray& names)
+    {
+        const double fs = 48000.0;
+        constexpr int N = 512;
+        const std::vector<std::vector<int>> patterns {
+            { 2 * N }, { 4 * N }, { 1537 }, { N + 1 }, { 3000, 1, N, 8192, 77 } };
+        const auto label = [] (const std::vector<int>& sizes)
+        {
+            juce::StringArray t;
+            for (int s : sizes) t.add (juce::String (s));
+            return t.joinIntoString ("/");
+        };
+
+        // LOSS / L1 ----------------------------------------------------------
+        // From 0.1 s on: after an instance's first prepareToPlay() the mixer
+        // ramps from fully wet to the Mix setting over 50 ms, at any block size.
+        constexpr int settled = 4800, end = 48000;
+        for (const auto& sizes : patterns)
+        {
+            const auto in = programme (end, fs);
+            auto p = make (fs, N, {}, 0.0f);
+            const int lag = p->getLatencySamples();
+            Stereo out (in);
+            run (*p, out, 0, end, false, sizes);
+
+            int wrong = 0, silent = 0;
+            for (int i = settled; i < end; ++i)
+            {
+                wrong += ! same (out.getSample (0, i), in.getSample (0, i - lag));
+                silent += out.getSample (0, i) == 0.0f && in.getSample (0, i - lag) != 0.0f;
+            }
+            std::printf ("LOSS mix 0, prepared %d, blocks %-18s %5.1f %% of samples wrong, %5.1f %% silent, level %+.2f dB\n",
+                         N, label (sizes).toRawUTF8(), 100.0 * wrong / (end - settled), 100.0 * silent / (end - settled),
+                         20.0 * std::log10 (rms (out, settled, end - settled) / rms (in, settled - lag, end - settled)));
+            const int off = firstOff (out, in, settled, end, lag);
+            check ("L1 mix 0 = input - latency", off < 0,
+                   "blocks " + label (sizes) + (off < 0 ? juce::String (", exact") : ", first wrong sample " + juce::String (off)));
+        }
+
+        // L2 -----------------------------------------------------------------
+        {
+            const int n = 36000;
+            const auto in = programme (n, fs);
+            for (float mix : { 0.0f, 25.0f, 50.0f, 75.0f, 100.0f })
+            {
+                int bad = 0, total = 0;
+                double worst = 0.0;
+                juce::String first;
+                for (const auto& name : names)
+                {
+                    Stereo ref (in);
+                    run (*make (fs, N, name, mix), ref, 0, n, false, { N });
+                    for (const auto& sizes : patterns)
+                    {
+                        Stereo out (in);
+                        run (*make (fs, N, name, mix), out, 0, n, false, sizes);
+                        double peak = 0.0;
+                        const int at = firstDiff (out, ref, peak);
+                        ++total;
+                        if (at >= 0 && bad++ == 0)
+                            first = ", first " + name + " blocks " + label (sizes) + " n=" + juce::String (at);
+                        worst = juce::jmax (worst, peak);
+                    }
+                }
+                check ("L2 oversized = prepared-size blocks", bad == 0,
+                       "mix " + juce::String (mix, 0) + ": " + juce::String (bad) + " of " + juce::String (total)
+                           + " renders differ, worst " + juce::String (worst, 4) + first);
+            }
+        }
+
+        // L3 -----------------------------------------------------------------
+        for (int prepared : { 1, 32, 100, 480, 1024 })
+        {
+            const int n = 24000;
+            const auto in = programme (n, fs);
+            Stereo ref (in), out (in);
+            run (*make (fs, prepared, "PS1 Signature", 50.0f), ref, 0, n, false, { prepared });
+            run (*make (fs, prepared, "PS1 Signature", 50.0f), out, 0, n, false,
+                 { 2 * prepared, 5 * prepared + 1, prepared, 4096 });
+            double peak = 0.0;
+            check ("L3 any prepared size", firstDiff (out, ref, peak) < 0,
+                   "prepared " + juce::String (prepared) + ", worst difference " + juce::String (peak, 4));
+        }
+
+        // L4 -----------------------------------------------------------------
+        {
+            // Events every 4N samples. `out` gets one host block between them,
+            // `ref` four; the parameters stand still inside a stretch, so the
+            // two may differ only if a stretch latches, ramps or resets twice.
+            const int hop = 4 * N, n = 60 * hop;
+            const auto in = programme (n, fs);
+            Stereo ref (in), out (in);
+            int bad = 0;
+            const auto render = [&] (Stereo& io, int block)
+            {
+                auto p = make (fs, N, "Reverb Chamber", 40.0f);
+                juce::Random rng (11);
+                bool bypassed = false;
+                for (int from = 0; from < n; from += hop)
+                {
+                    switch (rng.nextInt (6))
+                    {
+                        case 0: set (*p, "mix", 100.0f * rng.nextFloat()); break;
+                        case 1: set (*p, "crush", 100.0f * rng.nextFloat()); break;
+                        case 2: set (*p, "console", (float) rng.nextInt (5)); break;
+                        case 3: set (*p, "age", 100.0f * rng.nextFloat()); break;
+                        case 4: bypassed = ! bypassed; break;
+                        default: break;
+                    }
+                    run (*p, io, from, from + hop, bypassed, { block });
+                }
+            };
+            render (ref, N);
+            render (out, hop);
+            double peak = 0.0;
+            bad = firstDiff (out, ref, peak);
+            check ("L4 parameter moves and bypass toggles", bad < 0,
+                   "worst difference " + juce::String (peak, 4)
+                       + (bad >= 0 ? ", first n=" + juce::String (bad) : juce::String()));
+        }
+
+        // L5 -----------------------------------------------------------------
+        {
+            const int n = 24000;
+            const auto in = programme (n, fs);
+            Stereo ref (in), out (in);
+            run (*make (fs, N, "PS1 Signature", 30.0f), ref, 0, n, false, { N });
+            auto p = make (fs, N, "PS1 Signature", 30.0f);
+            run (*p, out, 0, 8 * N, false, { N });
+            run (*p, out, 8 * N, 12 * N, false, { 4 * N });
+            run (*p, out, 12 * N, n, false, { N });
+            int bad = 0;
+            for (int i = 12 * N; i < n; ++i)
+                bad += ! same (out.getSample (0, i), ref.getSample (0, i));
+            check ("L5 normal blocks after an oversized one", bad == 0, juce::String (bad) + " samples wrong");
+        }
+
+        // L6 -----------------------------------------------------------------
+        {
+            const auto in = programme (8 * N, fs);
+            juce::AudioBuffer<float> wide (4, 8 * N);
+            for (int ch = 0; ch < 4; ++ch)
+                wide.copyFrom (ch, 0, in, ch & 1, 0, 8 * N);
+            Stereo ref (in);
+            run (*make (fs, N, "PS1 Signature", 50.0f), ref, 0, 8 * N, false, { N });
+            juce::MidiBuffer midi;
+            make (fs, N, "PS1 Signature", 50.0f)->processBlock (wide, midi);
+            bool ok = true;
+            for (int i = 0; i < 8 * N; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    ok = ok && same (wide.getSample (ch, i), ref.getSample (ch, i))
+                            && same (wide.getSample (ch + 2, i), in.getSample (ch, i));
+            check ("L6 only channels 0 and 1 processed", ok, {});
+        }
+       #if JUCE_MAC
+        {
+            auto p = make (fs, N, "Tape Wash", 50.0f);
+            auto io = programme (96000, fs);
+            allocations = 0;
+            malloc_logger = countAlloc;
+            run (*p, io, 0, 60000, false, { 4 * N, 1537, 8192 });
+            run (*p, io, 60000, 70000, true, { 4 * N });
+            run (*p, io, 70000, 96000, false, { 4 * N });
+            const int inCallbacks = allocations;
+            counting = true;
+            void* volatile probe = std::malloc (16);
+            std::free (probe);
+            counting = false;
+            malloc_logger = nullptr;
+            check ("L6 no allocation in oversized callbacks", allocations > inCallbacks && inCallbacks == 0,
+                   juce::String (inCallbacks) + " malloc/free events");
+        }
+       #endif
     }
 
     int gate()
@@ -430,6 +685,8 @@ namespace
                        && io.getSample (0, 30001 + lag) == 0.5f, {});
         }
 
+        largeBlocks (names);
+
         std::printf ("%s (%d failed)\n", failures == 0 ? "ALL PASS" : "FAILED", failures);
         return failures == 0 ? 0 : 1;
     }
@@ -461,6 +718,9 @@ int main (int argc, char** argv)
 
     juce::ScopedJuceInitialiser_GUI juceInit;
     std::setvbuf (stdout, nullptr, _IOLBF, 0);
+
+    if (argc == 2 && std::string (argv[1]) == "--hashes")
+        return hashes();
 
     return argc == 3 && std::string (argv[1]) == "--dump" ? dump (argv[2]) : gate();
 }

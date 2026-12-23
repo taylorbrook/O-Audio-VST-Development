@@ -12,7 +12,7 @@ juce_add_plugin(OEmulator
     PLUGIN_CODE OEmu
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "O-Emulator${OUARICON_DEV_SUFFIX}"
-    VERSION 1.12.2
+    VERSION 1.12.3
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_WEB_BROWSER TRUE
@@ -116,7 +116,7 @@ if(OUARICON_BUILD_TESTS)
     include(${CMAKE_SOURCE_DIR}/scripts/param-dump/ParamDump.cmake)
     ouaricon_add_param_dump(OEmulator ${CMAKE_CURRENT_SOURCE_DIR}/Source)
 
-    # v1.12.2: latency-matched host bypass.
+    # v1.12.2: latency-matched host bypass; v1.12.3: oversized host blocks.
     ouaricon_add_processor_console(OEmulator ${CMAKE_CURRENT_SOURCE_DIR}/Source
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/bypass-gate/main.cpp bypass-gate)
 endif()

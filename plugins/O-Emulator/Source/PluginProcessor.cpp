@@ -189,9 +189,8 @@ void OEmulatorAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlo
 
     engine.prepare(sampleRate, samplesPerBlock, totalLatencySamples);
 
-    const juce::dsp::ProcessSpec spec { sampleRate,
-                                        (juce::uint32) juce::jmax(1, samplesPerBlock),
-                                        2u };
+    preparedBlockSize = juce::jmax(1, samplesPerBlock);
+    const juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) preparedBlockSize, 2u };
     dryWetMixer.prepare(spec);
     dryWetMixer.setMixingRule(juce::dsp::DryWetMixingRule::linear);
     dryWetMixer.setWetLatency((float) totalLatencySamples);
@@ -270,12 +269,20 @@ void OEmulatorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
 
     hostBypass.pushActive(buffer.getReadPointer(0), buffer.getReadPointer(1), numSamples);
 
-    juce::dsp::AudioBlock<float> block(buffer);
-    auto stereo = block.getSubsetChannelBlock(0, 2);
+    // In pieces of at most the prepared size: the mixer's dry FIFO holds only
+    // nextPowerOfTwo(prepared) samples and silently drops the rest of a longer
+    // host block. Everything above and below runs once per host block.
+    for (int start = 0; start < numSamples; start += preparedBlockSize)
+    {
+        // Refers to the host's memory; no allocation at two channels.
+        juce::AudioBuffer<float> piece(buffer.getArrayOfWritePointers(), 2, start,
+                                       juce::jmin(preparedBlockSize, numSamples - start));
+        juce::dsp::AudioBlock<float> stereo(piece);
 
-    dryWetMixer.pushDrySamples(stereo);   // clean dry BEFORE the pipeline
-    engine.process(buffer);               // wet, in place on ch 0/1
-    dryWetMixer.mixWetSamples(stereo);    // dry delayed by setWetLatency
+        dryWetMixer.pushDrySamples(stereo);   // clean dry BEFORE the pipeline
+        engine.process(piece);                // wet, in place on ch 0/1
+        dryWetMixer.mixWetSamples(stereo);    // dry delayed by setWetLatency
+    }
 
     hostBypass.mixResume(buffer.getWritePointer(0), buffer.getWritePointer(1), numSamples);
 }

@@ -2,6 +2,20 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.12.3] - 2026-12-23
+
+**The dry signal no longer drops out when Mix is below 100 % and the host sends larger blocks than it announced.** PATCH: no parameter, state, preset or latency change, and the sound at normal block sizes is bit-identical to 1.12.2.
+
+### Fixed
+
+- **Dry signal lost in oversized host blocks.** The dry/wet mixer holds the dry signal in a buffer sized for the block length given to `prepareToPlay` (rounded up to a power of two), and it silently drops whatever does not fit. The rest of the block then played wet only, and the first 362 samples (48 kHz) after it carried the wrong stretch of dry signal. At Mix 0 with 512 samples prepared, blocks of 1024 were silent for half of the time and blocks of 2048 for three quarters. `processBlock` now runs the mixer and the engine in pieces no longer than the prepared size. Parameter reads, the bypass delay and the return from bypass still run once per host block.
+
+### Testing
+
+- `tests/bypass-gate` gains L1 to L6: ALL PASS here, 17 of the 19 new checks fail on 1.12.2. Oversized blocks (513 to 8192 samples on a 512 prepare, mixed with short ones) give bit for bit the output of prepared-size blocks: all 16 presets at Mix 0 / 25 / 50 / 75 / 100, prepared sizes from 1 to 1024, and with parameter moves and bypass toggles between blocks. No allocation in the callbacks.
+- 3840 renders at normal block sizes hash identically to 1.12.2: 16 presets x 5 sample rates (44.1 to 192 kHz) x 6 Mix settings x 4 block patterns (fixed, ragged, 480, single samples), without and with bypass toggles and Mix moves. Render harness: 124 PASS, 0 FAIL with unchanged anchors.
+- **Not yet listened to.**
+
 ## [1.12.2] - 2026-12-22
 
 **Bypassing the plug-in in the host no longer moves the track early.** PATCH: no parameter, state, preset or latency change, and the sound while active is bit-identical to 1.12.1.

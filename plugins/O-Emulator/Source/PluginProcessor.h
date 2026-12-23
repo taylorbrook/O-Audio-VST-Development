@@ -138,6 +138,9 @@ private:
         exactly into setWetLatency. */
     int totalLatencySamples = 0;
 
+    /** What dryWetMixer was prepared for; a host may still send more. */
+    int preparedBlockSize = 1;
+
     // Host bypass delay and the way back out of it (audio thread only).
     oemu::HostBypass hostBypass;
     bool bypassedLastBlock = false;
