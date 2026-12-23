@@ -399,7 +399,7 @@ inline int defaultLimiterPin = -1;
 // One render.
 struct RenderSpec
 {
-    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold | mblock | mopen | preset | pfile
+    std::string tier    = "processor";      // processor | engine | rt | rt23e | rt23p | cpu | mhold | mblock | mopen | preset | aubyp | pfile
     std::string stim    = "noise";          // see stimuli.h
     std::string setting = "asis";           // neutral | typical | heavy | limit | asis
 
@@ -428,7 +428,8 @@ struct RenderSpec
 
     int limiter = defaultLimiterPin;        // see defaultLimiterPin
     int variant = 0;                        // tier-specific (G-CPU: 0 everything on, 1 limiter off, 2 SC off;
-                                            // P-RESET: 0 pre-roll then reset(), 1 fresh instance)
+                                            // P-RESET: 0 pre-roll then reset(), 1 fresh instance;
+                                            // P-AUBYP: AuBypVariant)
 
     int poisonAt   = -1;                    // >= 0: channel 0 of the stimulus is non-finite at this sample
     int poisonKind = 0;                     // 0 NaN, 1 +Inf
@@ -959,6 +960,7 @@ inline Expect expectFor (int fault, const std::string& gate)
         // harness: the sweep writes on the old modulo condition, i.e. never.
         { 12, "G-NAN.recover",      Expect::MustFail },     // gain reduction stays at 0 dB after the sample
         { 13, "P-RESET",            Expect::MustFail },     // the pre-reset tail comes out
+        { 15, "P-AUBYP.switch",     Expect::MustFail },     // 0.9.1: Lmax samples of silence at the switch
         { 14, "G-CLICK.sweep",      Expect::MustFail },     // the sweep render equals held A
         { 14, "G-CLICK.sweep.flat", Expect::MustFail },
 

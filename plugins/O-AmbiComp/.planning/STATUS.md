@@ -3,7 +3,7 @@ plugin: O-AmbiComp
 stage: 4
 phase: verify
 status: stage_4_verify_partial_c4_c7_and_windows_dispatch_open
-last_updated: 2026-12-12
+last_updated: 2026-12-23
 complexity_score: 5.0
 staged_implementation: true
 orchestration_mode: true
@@ -23,7 +23,7 @@ contract_checksums:
 ## Current Position
 
 Stage: 4 of 4 (Polish) — verify PARTIAL: automated side complete on 0.9.0, 24 of 24 requirements complete; hands-on session passed except the preset-save items C4–C7 (and the user-preset half of B8), which were not run; T20 (Windows validate-only dispatch) waits for the user's push
-Status: 0.9.0 installed (VST3 + AU, dev branding); ping variant and `build-ping/` removed; French reviewed (96 of 96); `/publish O-AmbiComp --version major` is the user's call
+Status: 0.9.1 installed (VST3 + AU, dev branding; 0.9.0 plus the AU bypass fix of 2026-12-23, stage 4 otherwise unchanged); ping variant and `build-ping/` removed; French reviewed (96 of 96); `/publish O-AmbiComp --version major` is the user's call
 Progress: [###################.] 95%
 
 ## Completed So Far
@@ -88,6 +88,8 @@ Progress: [###################.] 95%
 0. **C4–C7 (user, about two minutes in Reaper, `O-AmbiComp-dev`):** save "Test" in the User folder and delete it; save as "Parallel" (refused, silently — decided: ships as it is); save "Export" to the Desktop (WR-05); a "/" in a name shows as "_"; a user preset's name does not change with the language (B8). A failure is a 0.9.1 page or editor fix
 1. **Push `main` (user), then T20:** the validate-only Windows dispatch of the release workflow for O-AmbiComp (first MSVC compile of the plugin and `ambi-core`). An MSVC failure is 0.9.1. Fill the Windows line of `stages/4-polish/RELEASE-NOTES-1.0.0.md`
 2. **`/publish O-AmbiComp --version major`** with `stages/4-polish/RELEASE-NOTES-1.0.0.md` at the changes prompt
+
+**0.9.1 (2026-12-23, /improve lane; stage, open items and next action unchanged):** AU only. Host bypass on cut Lmax samples (221 / 240 / 480 at 44.1 / 48 / 96 kHz; 4, 9 and 16 channels), because JUCE's AU wrapper calls `reset()` itself on the switch. `Source/AuBypassReset.h` recognises that one call (first reset after the Bypass parameter went on, same thread, no block between, within 100 ms) and the engine runs on; every other reset clears as before. New `tests/au_bypass_check.mm` on the installed AU: 0.9.0 59 failures, 0.9.1 none. Harness 759 / 759 (nine new P-AUBYP rows; fault 15 fails the one row it must; F1–F15 re-run on the Stage 1 rows only); the other 750 rows print the 0.9.0 figures. VST3 108 renders identical to 0.9.0. auval `[4,4] [9,9] [16,16]`, pluginval 10 VST3 + AU. **Changed with it:** the detector is no longer restarted by a host bypass in the AU, so bypass off after less than about 3 s differs from 0.9.0 (as the Bypass button and the VST3 always did). **Limit:** a host that sets the Bypass parameter on and resets back to back on one thread is taken for the wrapper. The version number 0.9.1 is taken: a fix from C4–C7 or T20 is 0.9.2. Not listened to
 
 **Stage 4 verify (2026-12-11 / 12):** PARTIAL. Forced recompile of the 0.9.0 sources: AU binary identical to the installed one, VST3 differs by 32 bytes inside the code signature (the installed dev VST3 carries a stale seal on `moduleinfo.json`, as do other installed dev plugins; reported, not fixed). Harness 750 / 750; F1–F14 136 / 204 / 83 / 132 / 7 / 33 / 60 / 1 / 5 / 6 / 4 / 3 / 1 / 14, 0 unexpected; preset rotation error ≤ 2.25e-07, ceiling −0.016 … −0.020 dB; G-RT 0; **G-CPU 2.656 %**; G-CURVE; auval on `OuAc` and `OuAp`; pluginval 10 VST3 + AU; all 14 UI gates. **Hands-on (user):** A host matrix, B interface, C1–C3 and C8, D listening pass; French sheet accepted whole — 96 flags flipped in `js/i18n.js` (no string changed, no version change). **Found:** the first report was "all pass", but `~/Library/O-AmbiComp/Presets/User` had never been created, so no Save dialog had been opened; the user confirmed C4–C6 were not run (C7 and half of B8 depend on a saved preset). **Decisions:** IN-17 (silent refusal) ships as it is; T20 left pending. COMPAT-03 and FUNC-08 complete (24 of 24). Ping variant removed. Details in `stages/4-polish/VERIFICATION.md`
 

@@ -162,7 +162,7 @@ public:
     //      no separate meter pass. The audio is untouched
     //  12  sidechain filter state scrub removed (ScFilterBank.h)
     // 2 and 4 are no-ops when the bus is too narrow. Set BEFORE prepare().
-    // 11 is reserved, 13 acts in the processor and 14 in the render harness:
+    // 11 is reserved, 13 and 15 act in the processor, 14 in the render harness:
     // the engine does nothing for them.
     void setTestFault (int fault) noexcept              { testFault = fault; }
 

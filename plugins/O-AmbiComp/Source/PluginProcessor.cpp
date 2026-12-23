@@ -119,6 +119,9 @@ AmbiCompProcessor::AmbiCompProcessor()
     bypassParameter = parameters.getParameter (AmbiComp::ParamIDs::bypass);
     jassert (bypassParameter != nullptr);
 
+    if (wrapperType == wrapperType_AudioUnit)
+        bypassParameter->addListener (&auBypassReset);
+
     // Factory presets (FactoryPresets.h). The exclusions come FIRST: they
     // must be in place before anything is saved or applied.
     const std::vector<AmbiComp::FactoryPreset>* table = &AmbiComp::factoryPresets();
@@ -173,6 +176,11 @@ AmbiCompProcessor::AmbiCompProcessor()
    #endif
 }
 
+AmbiCompProcessor::~AmbiCompProcessor()
+{
+    bypassParameter->removeListener (&auBypassReset);
+}
+
 bool AmbiCompProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     return ouaricon::ambi::isSupportedLayout (layouts);
@@ -194,6 +202,7 @@ void AmbiCompProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     // happens in this call. Its ramps and envelope are placed from the
     // parameters of the first block.
     engine.prepare (sampleRate, preparedMaxBlock, order);
+    auBypassReset.forget();
     engine.setActiveChannels (preparedChannels);
 
     // JUCE 8: getLatencySamples() is non-virtual, so the latency is reported
@@ -231,6 +240,20 @@ void AmbiCompProcessor::releaseResources()
 
 void AmbiCompProcessor::reset()
 {
+    // The AU wrapper's own call, part of switching bypass on: the stream goes
+    // on, so the engine does too. Clearing the delay ring here cost every
+    // switch-on Lmax samples of silence up to 0.9.0. The engine crossfades to
+    // the delayed input over 10 ms, as it does in the VST3.
+    bool wrappersOwn = auBypassReset.consume();
+
+   #if OAMBICOMP_TEST_FAULTS
+    if (testFault == 15)
+        wrappersOwn = false;        // F15: as in 0.9.0
+   #endif
+
+    if (wrappersOwn)
+        return;
+
     // The wrappers call this between two process calls, but not always from
     // the audio thread: the lock keeps it out of a running block.
     // Engine::reset() is fills, ramp snaps and scalars only.
@@ -317,6 +340,8 @@ void AmbiCompProcessor::runEngine (juce::AudioBuffer<float>& buffer, bool forceB
 {
     const int numSamples  = buffer.getNumSamples();
     const int numChannels = buffer.getNumChannels();
+
+    auBypassReset.blockRendered();
 
     if (preparedMaxBlock <= 0 || numSamples <= 0)
         return;
@@ -493,6 +518,10 @@ void AmbiCompProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
 
     presetManager.setStateFromXml (&paramsOnly);
+
+    // A state that turns bypass on is not the wrapper's bypass switch: a
+    // reset() that follows it is the host's.
+    auBypassReset.forget();
 
     // Read AFTER setStateFromXml(), which rebuilds the tree. isVoid() is the
     // only correct guard and toString() the only correct read: the XML round

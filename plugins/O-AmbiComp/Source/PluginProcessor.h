@@ -53,6 +53,7 @@
 #include "OuariconPresetManager.h"
 
 #include "AmbiCompParamIds.h"
+#include "AuBypassReset.h"
 #include "FactoryPresets.h"
 #include "UiMeterHold.h"
 #include "dsp/AmbiCompEngine.h"
@@ -61,7 +62,7 @@ class AmbiCompProcessor : public juce::AudioProcessor
 {
 public:
     AmbiCompProcessor();
-    ~AmbiCompProcessor() override = default;
+    ~AmbiCompProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -69,6 +70,8 @@ public:
     // The host's flush (VST3 setProcessing (false), AU Reset()): the delay
     // ring, the envelope, the gain history and the limiter start from rest,
     // as after prepareToPlay(). Takes the callback lock; allocates nothing.
+    // One call is not the host's and does nothing (0.9.1): the one JUCE's AU
+    // wrapper makes itself while it switches bypass on (AuBypassReset.h).
     void reset() override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
@@ -196,7 +199,8 @@ public:
    #if OAMBICOMP_TEST_FAULTS
     // Negative controls, compiled into the render harness only. The faults
     // live in the engine (AmbiCompEngine.h lists them) and this forwards,
-    // except 13, which acts here: reset() does nothing.
+    // except two that act here: 13, reset() does nothing, and 15, reset()
+    // carries out the AU wrapper's own call too (the 0.9.0 behaviour).
     // Set before prepareToPlay().
     void setTestFault (int fault) noexcept
     {
@@ -230,6 +234,9 @@ private:
     // Raw parameter values, cached once in the constructor, in table order.
     std::array<std::atomic<float>*, AmbiComp::kNumParams> rawParams {};
     juce::AudioProcessorParameter* bypassParameter = nullptr;
+
+    // Listens to `bypass` in the AU only; idle in every other format.
+    AmbiComp::AuBypassReset auBypassReset;
 
     AmbiComp::Engine engine;
 

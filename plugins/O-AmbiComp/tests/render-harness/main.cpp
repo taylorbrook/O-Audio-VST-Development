@@ -27,7 +27,7 @@
     Rows (each prints the measured value and PASS / FAIL; the exit code is the
     number of failures):
 
-      Stage 1 (86 rows, this file)
+      Stage 1 (95 rows, this file)
         P1      19 parameters, IDs in table order
         P2      type split 12 / 3 / 4, every range, default and choice string
         P3      getBypassParameter() is `bypass`; version hints all 1
@@ -39,6 +39,9 @@
         M1      buffer narrower / wider than the prepared bus
         P-RESET AudioProcessor::reset() after a loud tone: Lmax samples of
                 +0.0, then the output of a freshly prepared instance
+        P-AUBYP the reset() JUCE's AU wrapper makes while it switches bypass
+                on leaves the stream alone; every reset() of the host clears
+                (0.9.1; tests/au_bypass_check.mm measures the installed AU)
 
       Stage 2, Phase 2.1 (gates_21.h)
         G-NULL, G-SKEW, G-BLK (processor tier); G-ROT, G-DIR, G-PROF, G-CAL,
@@ -67,7 +70,7 @@
 
     CLI
         (none)                  every row of every phase except G-CPU
-        --fault N               negative control N (1..14), every phase
+        --fault N               negative control N (1..15), every phase
         --phase s1|21|22|23|30|40
                                 only that phase's rows (with or without --fault)
         --cpu                   G-CPU alone: nothing else may share the machine
@@ -105,7 +108,7 @@
     constructed and prepared processor or engine) and the parent does every
     comparison. A crash in a render is then one failed row.
 
-    Negative controls:  --fault N, N = 1..14 (harness_common.h -> expectFor)
+    Negative controls:  --fault N, N = 1..15 (harness_common.h -> expectFor)
         1  per-channel compressor          2  swap output channels 1 and 3
         3  N3D scaling at the output       4  one extra sample on channel 5
         5  detector without the (2n + 1) weights
@@ -118,6 +121,7 @@
        13  processor reset() does nothing
        14  sweep writes on the old modulo condition (harness side: no value
            is ever written, the sweep render is the held-A render)
+       15  the AU wrapper's own reset() is carried out (the 0.9.0 behaviour)
     A fault is injected only into the renders of the rows listed for it.
     Those rows must FAIL for the stated reason and are then reported
     "control FAILS as required"; rows documented as passing under a fault say
@@ -153,6 +157,7 @@
 #include "gates_40.h"
 
 #include <iterator>
+#include <thread>
 
 #include "dsp/GainComputer.h"      // --dump-curve reads the law from the engine's own header
 
@@ -589,6 +594,134 @@ int renderResetTier (const RenderSpec& s, RenderOutput& ro)
     return 0;
 }
 
+//==============================================================================
+// P-AUBYP (processor tier), CHILD side. P-heavy on the bus of the spec, blocks
+// of 512, full-scale noise; the instance has the AU wrapper type except in the
+// last variant. After kAuBypPreBlocks the wrapper's or a host's calls are made
+// and kAuBypBlocks more are recorded. The wrapper's switch-on is the Bypass
+// parameter to 1, then reset(), on one thread (juce_audio_plugin_client_AU_1.mm).
+// meters: [0] malloc liveness probe, [1] allocations inside the wrapper's
+// reset() (AuBypSwitch only; -1 elsewhere).
+
+enum AuBypVariant
+{
+    kAuBypReference = 0,        // the parameter alone, no reset(): what the VST3 does
+    kAuBypSwitch,               // the wrapper's switch-on
+    kAuBypHostBefore,           // host reset, then the switch-on
+    kAuBypHostAfter,            // the switch-on, then a host reset
+    kAuBypHostWhileOn,          // the switch-on, a block, then a host reset
+    kAuBypParamThenBlock,       // the parameter alone, a block, then a host reset
+    kAuBypOtherThread,          // the parameter alone, then a host reset from another thread
+    kAuBypLate,                 // the parameter alone, nothing for 150 ms, then a host reset
+    kAuBypState,                // a state with bypass on is loaded, then a host reset
+    kAuBypNotAu,                // VST3 type: the switch-on calls are the host's
+    kAuBypVariants
+};
+
+constexpr int kAuBypBlock = 512, kAuBypPreBlocks = 20, kAuBypBlocks = 8;
+constexpr int kAuBypRecord = kAuBypBlock * kAuBypBlocks;
+
+int renderAuBypassTier (const RenderSpec& s, RenderOutput& ro)
+{
+    juce::AudioProcessor::setTypeOfNextNewPlugin (s.variant == kAuBypNotAu ? juce::AudioProcessor::wrapperType_VST3
+                                                                           : juce::AudioProcessor::wrapperType_AudioUnit);
+    auto p = makeProcessor (s);
+    juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
+
+    if (p == nullptr)
+        return 10;
+
+    p->setRateAndBufferSizeDetails (s.rate, kAuBypBlock);
+    p->prepareToPlay (s.rate, kAuBypBlock);
+
+    if (! applyToProcessor (*p, paramsFor (s)))
+        return 14;
+
+    auto spec = s;
+    spec.samples = kAuBypBlock * (kAuBypPreBlocks + 1 + kAuBypBlocks);
+    auto data = makeStimulus (spec);
+    int  pos  = 0;
+
+    const auto run = [&] (int blocks)
+    {
+        const auto  q = data.size();
+        std::vector<float*> ptrs (q);
+        juce::MidiBuffer midi;
+
+        for (int b = 0; b < blocks; ++b, pos += kAuBypBlock)
+        {
+            for (size_t c = 0; c < q; ++c)
+                ptrs[c] = data[c].data() + pos;
+
+            juce::AudioBuffer<float> view (ptrs.data(), static_cast<int> (q), kAuBypBlock);
+            p->processBlock (view, midi);
+        }
+    };
+
+    auto* const bypass = p->getBypassParameter();
+    const auto  parameterOn = [&] { bypass->setValueNotifyingHost (1.0f); };
+    const auto  switchOn    = [&] { parameterOn(); p->reset(); };
+
+    juce::MemoryBlock state;
+
+    if (s.variant == kAuBypState)
+    {
+        parameterOn();
+        p->getStateInformation (state);
+        bypass->setValueNotifyingHost (0.0f);
+    }
+
+    int probe = 0, counted = -1;
+    run (kAuBypPreBlocks);
+
+    // Every variant records from the same stream position.
+    if (s.variant != kAuBypHostWhileOn && s.variant != kAuBypParamThenBlock)
+        run (1);
+
+    switch (s.variant)
+    {
+        case kAuBypReference:       parameterOn(); break;
+        case kAuBypHostBefore:      p->reset(); switchOn(); break;
+        case kAuBypHostAfter:       switchOn(); p->reset(); break;
+        case kAuBypHostWhileOn:     switchOn(); run (1); p->reset(); break;
+        case kAuBypParamThenBlock:  parameterOn(); run (1); p->reset(); break;
+        case kAuBypOtherThread:     parameterOn(); std::thread ([&] { p->reset(); }).join(); break;
+        case kAuBypLate:            parameterOn(); juce::Thread::sleep (150); p->reset(); break;
+        case kAuBypState:           p->setStateInformation (state.getData(), static_cast<int> (state.getSize())); p->reset(); break;
+        case kAuBypNotAu:           switchOn(); break;
+
+        case kAuBypSwitch:
+            parameterOn();
+           #if defined (__APPLE__)
+            mlog::install();
+            probe = mlog::liveness();
+            mlog::armed = true;
+            p->reset();
+            mlog::armed = false;
+            counted = mlog::count;
+            mlog::uninstall();
+           #else
+            p->reset();
+           #endif
+            break;
+
+        default: return 13;
+    }
+
+    const int from = pos;
+    run (kAuBypBlocks);
+
+    ro.latency   = p->getLatencySamples();
+    ro.order     = p->getCurrentOrder();
+    ro.meters[0] = static_cast<float> (probe);
+    ro.meters[1] = static_cast<float> (counted);
+
+    for (const auto& ch : data)
+        ro.data.emplace_back (ch.begin() + from, ch.begin() + from + kAuBypRecord);
+
+    return 0;
+}
+
 bool writeRecord (juce::FileOutputStream& audio, juce::FileOutputStream& taps, const RenderSpec& s, const RenderOutput& ro)
 {
     const bool withAudio = s.audio != 0;
@@ -656,6 +789,7 @@ int childJob (const juce::File& jobFile)
         else if (s.tier == "mblock")    { code = runMeterBlockChild (ro.data); }   // M-BLOCK: readings as one channel
         else if (s.tier == "mopen")     { code = runMeterOpenChild (ro.data); }    // M-OPEN: readings as one channel
         else if (s.tier == "preset")    { code = renderResetTier (s, ro); }        // P-RESET
+        else if (s.tier == "aubyp")     { code = renderAuBypassTier (s, ro); }     // P-AUBYP
         else if (s.tier == "pfile")     { code = runPresetFileChild (s, ro.data); } // G-PRESET-FILE: readings as one channel
 
         if (code != 0)
@@ -1545,6 +1679,98 @@ void rowPReset (int fault)
                   q * kResetRecord, toneOut, count, probe));
 }
 
+// P-AUBYP, PARENT side. See renderAuBypassTier above.
+void rowsPAuBypass (int fault)
+{
+    static constexpr const char* kNames[kAuBypVariants] = {
+        "", "switch-on", "host reset, then switch-on", "switch-on, then host reset", "host reset while bypassed",
+        "parameter, a block, host reset", "parameter, reset from a thread", "parameter, 150 ms, host reset",
+        "state with bypass, host reset", "VST3 type: reset() clears"
+    };
+
+    constexpr int order = 3, q = 16;
+    const int inj = injectedFault (fault, "P-AUBYP.switch");
+
+    std::vector<RenderSpec> specs;
+
+    for (int v = 0; v < kAuBypVariants; ++v)
+    {
+        RenderSpec spec;
+        spec.tier    = "aubyp";
+        spec.stim    = "noise";
+        spec.setting = "heavy";
+        spec.order   = order;
+        spec.seed    = kSeed;
+        spec.variant = v;
+        spec.fault   = v == kAuBypSwitch ? inj : 0;
+        specs.push_back (spec);
+    }
+
+    const auto results = runJob (specs);
+    const auto error   = firstError (results);
+
+    for (int v = 1; v < kAuBypVariants; ++v)
+    {
+        const auto name = std::string ("P-AUBYP o3 ") + kNames[v];
+
+        if (! error.empty())
+        {
+            row (name, false, error);
+            continue;
+        }
+
+        const auto& a   = results[static_cast<size_t> (v)];
+        const auto& ref = results[0];
+
+        if (! shapeOk (a, q, kAuBypRecord) || ! shapeOk (ref, q, kAuBypRecord))
+        {
+            row (name, false, "wrong output shape");
+            continue;
+        }
+
+        // Bypassed, so after the first Lmax samples (and the reference's
+        // 10 ms fade) every variant is the same delayed input.
+        constexpr int fade = 480;
+        int silent = 0;
+        long long leadDiffers = 0, laterDiffers = 0;
+
+        for (int i = 0; i < kAuBypRecord; ++i)
+        {
+            bool zero = true;
+
+            for (int c = 0; c < q; ++c)
+            {
+                const auto got  = bitsOf (a.data[static_cast<size_t> (c)][static_cast<size_t> (i)]);
+                const auto want = bitsOf (ref.data[static_cast<size_t> (c)][static_cast<size_t> (i)]);
+
+                zero = zero && got == 0u;
+                (i < fade ? leadDiffers : laterDiffers) += got != want ? 1 : 0;
+            }
+
+            if (zero && silent == i)
+                ++silent;
+        }
+
+        const int probe = static_cast<int> (a.meters[0]), count = static_cast<int> (a.meters[1]);
+
+        if (v == kAuBypSwitch)
+        {
+            const bool pass   = silent == 0 && leadDiffers == 0 && laterDiffers == 0 && a.latency == kLmax48k && probe == 1 && count == 0;
+            const bool stated = silent == kLmax48k && laterDiffers == 0;
+
+            verdict (name, expectFor (fault, "P-AUBYP.switch"), true, pass, stated,
+                     fmt ("silent samples after the switch=%d (must be 0); samples differing from the parameter path=%lld in the first %d, %lld later (must be 0); allocations inside reset()=%d (must be 0, liveness probe=%d)",
+                          silent, leadDiffers, fade, laterDiffers, count, probe));
+        }
+        else
+        {
+            row (name, silent == kLmax48k && laterDiffers == 0 && a.latency == kLmax48k,
+                 fmt ("silent samples after the reset=%d (must be Lmax=%d); then the delayed input, differing=%lld (must be 0)",
+                      silent, kLmax48k, laterDiffers));
+        }
+    }
+}
+
 const char* faultDescription (int fault)
 {
     switch (fault)
@@ -1580,6 +1806,8 @@ const char* faultDescription (int fault)
         case 13: return "F13 processor reset() does nothing. Must fail: P-RESET (the tail of the tone comes out after reset()).";
         case 14: return "F14 sweep writes on the old modulo condition (harness side). Must fail: all 14 G-CLICK sweep rows, on "
                         "the 'moved' assertion (the sweep render is the held-A render).";
+        case 15: return "F15 the AU wrapper's own reset() is carried out (the 0.9.0 behaviour). Must fail: P-AUBYP switch-on "
+                        "(Lmax samples of silence).";
         default: break;
     }
 
@@ -1771,7 +1999,7 @@ int main (int argc, char** argv)
         if (args[i] == "--fault" && i + 1 < args.size())
         {
             fault = args[++i].getIntValue();
-            usage = usage || fault < 1 || fault > 14;
+            usage = usage || fault < 1 || fault > 15;
         }
         else if (args[i] == "--phase" && i + 1 < args.size())
         {
@@ -1791,7 +2019,7 @@ int main (int argc, char** argv)
 
     if (usage || (cpuOnly && (fault != 0 || phase.isNotEmpty())))
     {
-        std::printf ("usage: O-AmbiComp-render-test [--fault 1..14] [--phase s1|21|22|23|30|40]\n"
+        std::printf ("usage: O-AmbiComp-render-test [--fault 1..15] [--phase s1|21|22|23|30|40]\n"
                      "       O-AmbiComp-render-test --cpu\n"
                      "       O-AmbiComp-render-test --dump-curve <file.json>\n");
         return 100;
@@ -1878,9 +2106,12 @@ int main (int argc, char** argv)
         std::printf ("\nHost flush: AudioProcessor::reset()\n");
         rowPReset (fault);
 
+        std::printf ("\nHost bypass in the AU: the wrapper's own reset() and the host's\n");
+        rowsPAuBypass (fault);
+
         stage1Rows = rowsPrinted;
-        countsOk   = countsOk && stage1Rows == 86;
-        std::printf ("\nStage 1 rows: %d (must be 86)\n", stage1Rows);
+        countsOk   = countsOk && stage1Rows == 95;
+        std::printf ("\nStage 1 rows: %d (must be 95)\n", stage1Rows);
     }
 
     if (run21)

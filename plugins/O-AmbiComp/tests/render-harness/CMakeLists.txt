@@ -82,7 +82,7 @@ target_compile_definitions(O-AmbiComp-render-test PRIVATE
     JucePlugin_Build_Standalone=1
     OUARICON_RENDER_HARNESS=1
 
-    # Negative controls F1-F14 and the gain tap. Defined for THIS target only:
+    # Negative controls F1-F15 and the gain tap. Defined for THIS target only:
     # the build check asserts that the macro appears on no plugin target.
     OAMBICOMP_TEST_FAULTS=1
 
