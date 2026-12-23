@@ -2,7 +2,7 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.5.4
+- **Version:** 1.6.0
 - **Type:** Audio Effect (4-Band Parametric/Shelving EQ)
 - **Complexity Score:** 4.0 (Complex - Phase-based implementation)
 
@@ -37,6 +37,7 @@
 - **2026-09-26 (v1.5.2):** Two residual defects from the v1.5.1 fixes themselves — WR-07 follow-up (that release swapped `savePreset(name)` → `savePresetToFile(file)` to honour the chosen directory and silently dropped the `isFactoryPreset()` early-return the first API carried; the guard is back at the call site as `oaeq::presetSaveRefusal`, **location-aware** rather than name-only so arbitrary-path export still works) and WR-10 follow-up (the served-set scan's regex excluded `${…}`, so `${CMAKE_SOURCE_DIR}/…` entries resolved under the *plugin* root, missed, and were dropped with no report — O-ReverseDelay, O-Contrabass, O-Marimba and O-MicrotonalSampler were embedding modules nothing scanned while their gates printed green)
 - **2026-09-26 (v1.5.3):** Info tier of the v1.5.0 review cleared — IN-06..09, all four. IN-07 (16 per-block `getRawParameterValue` lookups → 16 pointers resolved in the constructor; waste, NOT an RT-safety violation — APVTS keys `adapterTable` on `StringRef` so a literal `find` allocates nothing, and the header records that so it is not re-raised as a blocker) and IN-08 (a second preset dialog destroyed the first `FileChooser` mid-flight; closed with a `presetDialogInFlight` bool, **not** the review's prescribed `fileChooser.reset()` in the completion — that would destroy the chooser and the executing `std::function` from inside its own callback, and the `!= nullptr` guard without a clear latches shut forever). IN-06/IN-09 were stale comments and a stale version literal; both deleted rather than corrected, because the count in IN-06 had **inverted** (claimed 2 of 43 plugins carried the hover-help toggle; measured 25 of 44) and a hand-maintained version string has no gate. New gates: `tests/check-param-cache.js` (11 assertions, gates IN-07's mapping by NAME since G1–G4 all pass with two same-band reads swapped) and `ui_tip_render_check.js` check [10] (no `vX.Y.Z` in any `console.*` call). Both seen to FAIL before acceptance. Review's open list now empty.
 - **2026-09-26 (v1.5.4):** A leftover of v1.5.3's own IN-09 fix, and the reason it was left. The harness banner in `tests/render-harness/main.cpp` printed `(v1.5.2)` against a 1.5.3 build, with two more copies in the `main.cpp` and harness-`CMakeLists.txt` title comments (`v1.5.2` and `v1.5.1` — already disagreeing with each other). IN-09 was worded as *the page's* init log, so the sweep deleted the page copy, gated `index.html`, and never looked at the other announcing surface: **the fix was scoped to the instance, the gate was written to the instance, and the class went on printing green for a version.** Banner now reads `JucePlugin_VersionString` — already in the TU from `OAEQ_VERSION` for the factory-preset sentinel, so the literal was pure duplication — concatenated into the format string, not `%s`, so a missing define breaks the build instead of printing something plausible. Title comments **drop** the version rather than being corrected, per IN-06/IN-09's reasoning. Check [10] widened from `console.*` in `index.html` to the announcing call on both surfaces (`console.*` in the page, `printf` in the harness), negative-controlled in five arms against the *shipped* scan text sliced out of the test file: clean tree, each literal restored separately, both at once (both files named in one verdict — a stop-at-first-hit scan passes that arm), and a `v9.9.9` in a non-call comment left alone, which is what keeps the history comments legal. Harness 19/19, identical verdicts.
+- **2026-12-22 (v1.6.0):** O-AnalogEQ-1 — the HMF bell and HF shelf are magnitude-matched sections (`Source/dsp/MatchedDesigner.h`, `MatchedBand.h`, copied and cut down from O-ParametricEQ v0.12.2; copy designer fixes across by hand). The RBJ sections were up to 5.2 dB off near 20 kHz at 44.1 kHz and changed with the session rate. The sound change was approved by the user: shipped for everyone, preset values unchanged, no legacy switch. LF and LMF stay RBJ and bit-identical. Gate: `tests/high-band-gate`. `modules/effects/analog-eq-unit` (O-Marimba) still has the old curves.
 - **2026-06-30 (v1.1.10):** Code-review info items — IN-01 (documented `output_gain` as intentionally UI-hidden/host-only), IN-02 (double-click reset restores true APVTS freq defaults via skew inverse), IN-03 (removed dead `currentParamName`), IN-04+IN-05 (shared `preset-manager` module → 1.0.1: bounded `_waitForNative` poll + robust `promptDelete` with `onConfirmDelete` hook)
 
 ## Known Issues
@@ -107,15 +108,16 @@ Input → LF Shelf → LMF Bell → HMF Bell → HF Shelf → Saturation → Out
 ```
 
 **JUCE Components:**
-- `juce::dsp::IIR::Filter` - All 4 EQ bands (shelving + parametric)
-  - Coefficients: `makeLowShelf()`, `makeHighShelf()`, `makePeakFilter()`
+- `juce::dsp::IIR::Filter` - LF shelf and LMF bell
+  - Coefficients: `makeLowShelf()`, `makePeakFilter()`
+- `oaeq::MatchedBand` - HMF bell and HF shelf (matched SVF + one-pole, double state, not a JUCE class)
 - `juce::dsp::WaveShaper` - Analog saturation (`tanh(x * 1.5) * 1.1`)
 - `juce::dsp::Gain` - Output trim
 
 **Filter Details:**
 - LF/HF shelving: Fixed Q = 0.707 (Butterworth, musical slope)
 - LMF/HMF parametric: Variable Q = 0.5/1.0/2.0 (user selectable)
-- All filters are IIR biquads (minimum-phase, analog-like)
+- LF and LMF are IIR biquads; HMF and HF are matched third-order sections (all minimum-phase, zero latency)
 - Hard bypass when band disabled (skip processing, not mute)
 
 **Saturation:**
@@ -206,6 +208,6 @@ Input → LF Shelf → LMF Bell → HMF Bell → HF Shelf → Saturation → Out
 
 ---
 
-**Last Updated:** 2026-06-30
-**Version:** 1.1.8
+**Last Updated:** 2026-12-22
+**Version:** 1.6.0
 **Status:** 📦 Installed

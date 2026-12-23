@@ -7,7 +7,7 @@ include(${CMAKE_SOURCE_DIR}/modules/cmake/OuariconModules.cmake)
 # .factory-version sentinel compares against JucePlugin_VersionString, so a
 # harness left on a stale literal would restamp the real factory-preset
 # directory with the wrong version.
-set(OAEQ_VERSION 1.5.9)
+set(OAEQ_VERSION 1.6.0)
 
 # Plugin formats: VST3, AU, Standalone
 juce_add_plugin(OuariconAnalogEQ
@@ -106,4 +106,11 @@ if(OUARICON_BUILD_TESTS)
     # WR-05 (output_gain ramps) and WR-06 (band bypass crossfades, bypassed band
     # still fed) on RENDERED AUDIO rather than on flags.
     add_subdirectory(tests/render-harness)
+
+    # O-AnalogEQ-1 — the HMF bell and HF shelf against their analog prototypes at
+    # every sample rate, measured through the processor. macOS only: it counts
+    # allocations through malloc_logger.
+    if(APPLE)
+        add_subdirectory(tests/high-band-gate)
+    endif()
 endif()

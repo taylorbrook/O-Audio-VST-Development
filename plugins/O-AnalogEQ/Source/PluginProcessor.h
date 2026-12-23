@@ -30,6 +30,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "OuariconPresetManager.h"
+#include "dsp/MatchedBand.h"
 
 class OuariconAnalogEQAudioProcessor : public juce::AudioProcessor
 {
@@ -156,7 +157,14 @@ private:
     std::atomic<float>* pAnalog     = nullptr;
 
     // EQ Band Filters (4 bands: LF shelf, LMF bell, HMF bell, HF shelf)
-    StereoFilter lfFilter, lmfFilter, hmfFilter, hfFilter;
+    //
+    // O-AnalogEQ-1: the two high bands are magnitude-matched sections, not cookbook
+    // biquads. The bilinear transform pins a bell to 0 dB and a shelf to its full gain
+    // at Nyquist, so at 44.1/48 kHz the top octave was wrong and changed with the
+    // session rate. The low bands sit far enough below Nyquist to stay as they were.
+    StereoFilter lfFilter, lmfFilter;
+    oaeq::MatchedBand hmfFilter { oaeq::matched::Shape::bell };
+    oaeq::MatchedBand hfFilter  { oaeq::matched::Shape::highShelf };
 
     juce::dsp::WaveShaper<float> saturation;
     juce::dsp::Gain<float> outputGain;
@@ -169,6 +177,8 @@ private:
     // ArrayCoefficients factory (identical math to Coefficients::make*, which just
     // wraps it in a heap allocation). This keeps CR-01's steady-state path — when no
     // band is moving, coefficients are left untouched and the block runs in one pass.
+    // HMF and HF follow the same 32-sample schedule through MatchedBand::setTarget,
+    // which is also allocation-free and glides per sample between two designs.
     SmoothedFloat lfFreqSm,  lfGainSm;
     SmoothedFloat lmfFreqSm, lmfGainSm;
     SmoothedFloat hmfFreqSm, hmfGainSm;

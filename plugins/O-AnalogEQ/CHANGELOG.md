@@ -1,5 +1,61 @@
 # O-AnalogEQ Changelog
 
+## [1.6.0] - 2026-12-22
+
+**The HMF bell and the HF shelf now have the right curve at every sample rate.
+This changes the top end of existing sessions, mostly at 44.1 and 48 kHz.**
+
+### What changes in your sessions
+
+- **At 44.1 and 48 kHz, sessions that boost or cut with HMF or HF will sound a
+  little different in the top octave.** The two bands were right at their own
+  frequency but drifted away from the intended curve above it. An HF shelf at
+  20 kHz did almost nothing at 44.1 kHz; it now lifts or cuts the air as marked.
+- The largest possible change, for the most extreme frequency and Q:
+
+  | Band gain | 44.1 kHz, to 10 kHz | 44.1 kHz, to 20 kHz | 48 kHz, to 10 kHz | 48 kHz, to 20 kHz |
+  |---|---|---|---|---|
+  | 3 dB  | 0.4 dB | 1.3 dB | 0.4 dB | 1.2 dB |
+  | 6 dB  | 0.9 dB | 2.6 dB | 0.7 dB | 2.3 dB |
+  | 12 dB | 1.6 dB | 5.2 dB | 1.3 dB | 4.4 dB |
+
+  At 96 kHz it is at most 0.9 dB.
+- **Which way it goes.** Wide HMF boosts and cuts near the top of the range reach
+  further up than before. HF at 20 kHz does more than before around 15 kHz; HF
+  set lower, such as 12 kHz, reaches its full gain more gradually.
+- **Factory presets keep their settings.** Their response moves by at most
+  0.53 dB at 44.1 kHz, 0.46 dB at 48 kHz and 0.12 dB at 96 kHz. Bright and Airy,
+  Dark Ambient and Hi-Fi Smile move most. Default is unchanged.
+- There is no switch back to the old curve. To match an old mix by ear, adjust HF
+  or HMF gain slightly.
+- LF, LMF, Analog and output gain are bit-identical to 1.5.9. A band left at 0 dB
+  still does nothing.
+
+### Fixed
+
+- **High bands cramped near the top of the spectrum (O-AnalogEQ-1).** The old
+  filters forced the bell to 0 dB and the shelf to its full gain at half the
+  sample rate, so the same setting sounded different at 44.1 and 96 kHz. Both
+  bands now use the matched filter design from O-ParametricEQ. Worst error
+  against the analogue curve over the whole control range, HMF / HF: 5.2 / 4.1 dB
+  before and 0.05 / 0.12 dB now at 44.1 kHz; 4.4 / 3.2 dB before and
+  0.014 / 0.022 dB now at 48 kHz.
+- **Host rates below 40 kHz.** HF is no longer held below half the sample rate,
+  so a 20 kHz shelf in a 32 kHz session follows the right curve too (within
+  0.8 dB; it was up to 8 dB off).
+- **Zipper noise when HMF or HF moves.** Both bands now glide on every sample
+  instead of stepping every 32. The HMF Q switch clicks much less as a result;
+  the LMF Q and Analog switches still step.
+
+### Testing
+
+- New `tests/high-band-gate`: 54 of 54 pass, 34 of 54 fail on 1.5.9. It checks
+  the response at 22.05 to 192 kHz, allocations, automation sweeps, stability
+  under random jumps from 8 to 96 kHz, and block-size independence.
+- `tests/render-harness` 19 of 19 and `tests/check-param-cache.js` 11 of 11, as
+  before. No parameter, preset value, state or interface change.
+- Not yet listened to.
+
 ## [1.5.9] - 2026-12-10
 
 **Dials now drawn by the shared fluted-dial module 1.1.0. No visible change.**

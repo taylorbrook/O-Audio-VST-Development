@@ -31,7 +31,7 @@ Ouaricon Plugins:
 | O-AnalogSaturation | 📦 Installed | 2.0.5 | Audio Effect (Saturation) | 2026-12-22 |
 | O-Marimba | 📦 Installed | 1.16.8 | Synth (Physical Model) | 2026-12-11 |
 | O-Comp | 📦 Installed | 1.12.0 | Audio Effect (Compressor) | 2026-12-22 |
-| O-AnalogEQ | 📦 Installed | 1.5.9 | Audio Effect (EQ) | 2026-12-10 |
+| O-AnalogEQ | 📦 Installed | 1.6.0 | Audio Effect (EQ) | 2026-12-22 |
 | O-DigiDelay | 📦 Installed | 1.9.6 | Audio Effect (Delay) | 2026-12-22 |
 | O-simpleReverb | 📦 Installed | 3.0.2 | Audio Effect (Reverb) | 2026-12-11 |
 | O-Polystutter | 📦 Installed | 1.19.2 | Audio Effect (Beat Repeater) | 2026-12-11 | **Packaged:** [O-Polystutter-OuariconAudio.pkg](plugins/O-Polystutter/dist/) (4.5 MB, Signed, v1.12.4 — repackage pending) |

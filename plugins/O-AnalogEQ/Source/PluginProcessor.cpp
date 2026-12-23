@@ -265,8 +265,8 @@ void OuariconAnalogEQAudioProcessor::prepareToPlay(double sampleRate, int sample
 
     lfFilter.prepare(spec);
     lmfFilter.prepare(spec);
-    hmfFilter.prepare(spec);
-    hfFilter.prepare(spec);
+    hmfFilter.prepare(sampleRate);   // clears state too
+    hfFilter.prepare(sampleRate);
     saturation.prepare(spec);
 
     // WR-05: juce::dsp::Gain defaults `rampDurationSeconds = 0`, and reset() then calls
@@ -285,8 +285,6 @@ void OuariconAnalogEQAudioProcessor::prepareToPlay(double sampleRate, int sample
 
     lfFilter.reset();
     lmfFilter.reset();
-    hmfFilter.reset();
-    hfFilter.reset();
     saturation.reset();
     outputGain.reset();
 
@@ -395,6 +393,8 @@ void OuariconAnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buff
 
     // WR-03: keep every cutoff below Nyquist so the biquad math never receives an
     // out-of-range frequency (degenerate/NaN coefficients at very low sample rates).
+    // LF and LMF only: the matched HMF/HF designs are defined above Nyquist, and
+    // clamping there would bend the curve below it (HF at 20 kHz in a 32 kHz session).
     const float nyquist = static_cast<float>(currentSampleRate) * 0.5f;
     auto clampFreq = [nyquist](float hz) { return juce::jmin(hz, nyquist * 0.99f); };
     auto dBtoGain  = [](float dB)        { return std::pow(10.0f, dB / 20.0f); };
@@ -449,7 +449,7 @@ void OuariconAnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buff
     //                      strongly correlated (wet IS dry, filtered), so they sum
     //                      coherently and a linear amplitude fade is the equal-GAIN
     //                      choice here — an equal-power (sqrt) pair would bulge.
-    auto runBand = [&](StereoFilter& filter, SmoothedFloat& mixSm,
+    auto runBand = [&](auto& filter, SmoothedFloat& mixSm,
                        juce::dsp::AudioBlock<float>& sub)
     {
         const size_t len = sub.getNumSamples();
@@ -542,11 +542,9 @@ void OuariconAnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buff
                 *lmfFilter.state = ArrayCoeffs::makePeakFilter(
                     currentSampleRate, clampFreq(lmfFreqSm.skip(n)), qValues[lmfQ], dBtoGain(lmfGainSm.skip(n)));
             if (hmfMoving)
-                *hmfFilter.state = ArrayCoeffs::makePeakFilter(
-                    currentSampleRate, clampFreq(hmfFreqSm.skip(n)), qValues[hmfQ], dBtoGain(hmfGainSm.skip(n)));
+                hmfFilter.setTarget(hmfFreqSm.skip(n), qValues[hmfQ], hmfGainSm.skip(n), n);
             if (hfMoving)
-                *hfFilter.state = ArrayCoeffs::makeHighShelf(
-                    currentSampleRate, clampFreq(hfFreqSm.skip(n)), 0.707f, dBtoGain(hfGainSm.skip(n)));
+                hfFilter.setTarget(hfFreqSm.skip(n), 0.707f, hfGainSm.skip(n), n);
         }
 
         processChunk(static_cast<size_t>(pos), static_cast<size_t>(n));
