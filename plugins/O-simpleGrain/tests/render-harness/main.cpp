@@ -33,9 +33,10 @@
                               (gap fraction collapses). (FUNC-01 / DSP-02)
       3. pitch-tracks-MIDI  — an octave up (note 60 -> 72) scales the spectral
                               centroid ~2x (key-tracked resample). (FUNC-02)
-      4. window-rect-clicks — a rectangular window injects more top-octave energy
-                              (edge clicks) than Hann at identical settings.
-                              (DSP-03)
+      4. window-rect-clicks, tukey-between-rect-hann — how much a window's edges
+                              spread a pure tone, against the windows' closed
+                              forms at matched level. (DSP-03)
+                              (window_noteoff_checks.cpp)
       5. freeze-sustains    — Freeze on, held note -> finite, bounded, non-silent
                               frozen pad (playhead pinned). (FUNC-03 / QUAL-01)
       6. scatter-async      — scatter 0% (synchronous) is spectrally peakier than
@@ -59,6 +60,9 @@
                               velocity level immediately) and gates the release:
                               output stops within ~a grain length of note-off,
                               where the enabled envelope still has a long tail.
+     12. noteoff-click       — after note-off the envelope is a straight line to 0
+                              in the release time, against the same cloud held.
+                              (window_noteoff_checks.cpp)
 
      P1..P6 (v2.0.0)        — Pulsar mode: BH table moments, Sine without a
                               source, mid-note content switch, viz decimation,
@@ -81,6 +85,11 @@
 #include <vector>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+
+#if JUCE_MAC
+ #include <unistd.h>
+#endif
 
 namespace PID = OSimpleGrain::ParamIDs;
 
@@ -411,15 +420,41 @@ static void resetDefaults (juce::AudioProcessorValueTreeState& a)
 }
 
 int runPulsarChecks (const juce::String& only);   // v2.0.0 — pulsar_checks.cpp (P1..P6)
+int runWindowNoteoffChecks (juce::int64 firstSeed);   // window_noteoff_checks.cpp (W1, W2, N1)
 
 //==============================================================================
 int main (int argc, char** argv)
 {
+   #if JUCE_MAC
+    // Run in a throwaway home: a processor can write under ~/Library. JUCE's home
+    // on macOS follows CFFIXED_USER_HOME, read at launch, hence the re-exec.
+    if (std::getenv ("OSG_HARNESS_HOME") == nullptr)
+    {
+        juce::String t = juce::String (std::getenv ("TMPDIR") != nullptr ? std::getenv ("TMPDIR") : "/tmp") + "/osg-harness-XXXXXX";
+        std::vector<char> dir (t.toRawUTF8(), t.toRawUTF8() + t.getNumBytesAsUTF8() + 1);
+        if (mkdtemp (dir.data()) == nullptr) { std::printf ("ABORT: no temp home\n"); return 3; }
+        setenv ("OSG_HARNESS_HOME", dir.data(), 1);
+        setenv ("CFFIXED_USER_HOME", dir.data(), 1);
+        execv (argv[0], argv);
+        std::printf ("ABORT: re-exec failed\n");
+        return 3;
+    }
+    const juce::File home { juce::String (std::getenv ("OSG_HARNESS_HOME")) };
+    if (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFileName() != home.getFileName())
+    {
+        std::printf ("ABORT: home is not redirected\n");
+        return 3;
+    }
+    struct RemoveHome { juce::File f; ~RemoveHome() { f.deleteRecursively(); } } removeHome { home };
+   #endif
+
     juce::ScopedJuceInitialiser_GUI juceInit;   // message manager for async decode
 
     // --pulsar [P2,P6]: only the v2.0.0 Pulsar-mode checks (optionally a subset).
     if (argc > 1 && juce::String (argv[1]) == "--pulsar")
         return runPulsarChecks (argc > 2 ? juce::String (argv[2]) : juce::String()) == 0 ? 0 : 1;
+    if (argc > 1 && juce::String (argv[1]) == "--windows")
+        return runWindowNoteoffChecks (argc > 2 ? juce::String (argv[2]).getLargeIntValue() : 1) == 0 ? 0 : 1;
 
     const double fs = 44100.0;
     OSimpleGrainAudioProcessor proc;
@@ -535,30 +570,10 @@ int main (int argc, char** argv)
         pumpMessages();
     }
 
-    // --- 4: rectangular window injects more top-octave energy than Hann ------
-    // Use the band-limited "voice" source so >12 kHz is dominated by edge clicks.
+    // --- 4: window splatter (W1, W2) and note-off (N1) -> window_noteoff_checks.cpp
+    failures += runWindowNoteoffChecks (1);
+
     {
-        resetDefaults (apvts);
-        setParam (apvts, PID::sourceSample, 1.0f);   // voice (formant, rolls off high)
-        pumpMessages();                              // run the async decode/hot-swap
-        setParam (apvts, PID::grainSize, 18.0f);     // frequent grain edges
-        setParam (apvts, PID::density,   70.0f);
-        setParam (apvts, PID::windowShape, 0.0f);    // rectangular
-        auto yRect = render (proc, { root }, 1.0, fs);
-
-        setParam (apvts, PID::windowShape, 4.0f);    // Hann
-        auto yHann = render (proc, { root }, 1.0, fs);
-
-        auto sRect = analyze (yRect, aOff, fs);
-        auto sHann = analyze (yHann, aOff, fs);
-        const double hfRect = sRect.bandEnergy (12000.0, 21000.0);
-        const double hfHann = sHann.bandEnergy (12000.0, 21000.0);
-        const double ratio  = hfHann > 0 ? hfRect / hfHann : 0.0;
-        check ("window-rect-clicks", hfRect > hfHann * 1.5 && allFinite (yRect),
-               juce::String ("hfRect=") + juce::String (hfRect, 6)
-                 + " hfHann=" + juce::String (hfHann, 6)
-                 + " ratio=" + juce::String (ratio, 2));
-
         // --- 4b (v1.4.0): the rect guard fade is a RAMP, not a step. Probe the
         // window directly (deterministic — no source / RNG involved): for an
         // 18 ms grain the 1 ms guard ends at phase 1/18, so the envelope must
@@ -583,24 +598,10 @@ int main (int argc, char** argv)
                      + " w(2*guard)=" + juce::String (wIn, 4) + " w(1-guard/2)=" + juce::String (wE, 4));
         }
 
-        // --- 4c (v1.4.0): Tukey sits between rect and Hann, and alpha=100 % IS Hann.
-        setParam (apvts, PID::windowShape, 5.0f);    // Tukey
-        setParam (apvts, PID::windowTaper, 30.0f);
-        auto yTk30 = render (proc, { root }, 1.0, fs);
-        setParam (apvts, PID::windowTaper, 100.0f);
-        auto yTk100 = render (proc, { root }, 1.0, fs);
-        const double hfTk30  = analyze (yTk30,  aOff, fs).bandEnergy (12000.0, 21000.0);
-        const double hfTk100 = analyze (yTk100, aOff, fs).bandEnergy (12000.0, 21000.0);
-        check ("tukey-between-rect-hann",
-               allFinite (yTk30) && allFinite (yTk100)
-                 && hfTk30 < hfRect && hfTk30 > hfHann
-                 && std::abs (hfTk100 - hfHann) < hfHann * 0.15,
-               juce::String ("hfRect=") + juce::String (hfRect, 4)
-                 + " hfTukey30=" + juce::String (hfTk30, 4)
-                 + " hfTukey100=" + juce::String (hfTk100, 4)
-                 + " hfHann=" + juce::String (hfHann, 4));
-
         // --- 4d (v1.4.0): the new 500 ms ceiling renders finite and bounded.
+        resetDefaults (apvts);
+        setParam (apvts, PID::sourceSample, 1.0f);   // voice
+        pumpMessages();
         setParam (apvts, PID::windowShape, 4.0f);
         setParam (apvts, PID::grainSize, 500.0f);
         setParam (apvts, PID::density,   200.0f);
@@ -835,61 +836,6 @@ int main (int argc, char** argv)
                  + " adsr=" + juce::String (earlyAdsr, 4)
                  + "] tail[bypass=" + juce::String (tailBypass, 5)
                  + " adsr=" + juce::String (tailAdsr, 4) + "]");
-    }
-
-    // --- no click on note-off (v1.2.1 regression probe) -----------------------
-    // Amp sustain 0 + slow decay, note-off while the cloud still rings. The
-    // per-block ADSR param push used to zero the release rate (recalculateRates
-    // derives it from sustain), hard-resetting the envelope one block after
-    // note-off: tail truncated to silence = click (O-simpleFM v1.2.5 pattern).
-    // The adsr-bypass scenario above never caught this: it runs at sustain 1.0,
-    // where the recomputed rate happens to match. Tail-vs-pre RMS ratio is the
-    // discriminator (self-calibrating against source content level).
-    {
-        resetDefaults (apvts);
-        setParam (apvts, PID::freeze,        1.0f);   // pin the playhead (freeze-sustains recipe:
-        setParam (apvts, PID::density,      80.0f);   //   spray averages over the source, so the
-        setParam (apvts, PID::grainSize,    50.0f);   //   cloud level is well above the RMS gate)
-        setParam (apvts, PID::positionSpray, 20.0f);
-        setParam (apvts, PID::ampDecay,   3.0f);   // slow decay
-        setParam (apvts, PID::ampSustain, 0.0f);   // the killer setting
-        setParam (apvts, PID::ampRelease, 0.3f);
-
-        const int block = 512;
-        const int total = (int) (1.0 * fs);
-        const int offAt = (int) (0.85 * fs);
-        juce::AudioBuffer<float> buf (2, block);
-        std::vector<float> y;
-        y.reserve ((size_t) total);
-        int pos = 0;
-        bool sentOn = false, sentOff = false;
-        while (pos < total)
-        {
-            buf.clear();
-            juce::MidiBuffer midi;
-            if (! sentOn)
-            {
-                midi.addEvent (juce::MidiMessage::noteOn (1, root, (juce::uint8) 100), 0);
-                sentOn = true;
-            }
-            if (! sentOff && offAt >= pos && offAt < pos + block)
-            {
-                midi.addEvent (juce::MidiMessage::noteOff (1, root), offAt - pos);
-                sentOff = true;
-            }
-            proc.processBlock (buf, midi);
-            const int n = juce::jmin (block, total - pos);
-            for (int i = 0; i < n; ++i) y.push_back (buf.getSample (0, i));
-            pos += block;
-        }
-
-        const double preRms  = rms (y, (int) (0.70 * fs), (int) (0.14 * fs));
-        const double tailRms = rms (y, (int) (0.90 * fs), (int) (0.08 * fs));
-
-        check ("noteoff-click",
-               preRms > 0.005 && tailRms > 0.2 * preRms && allFinite (y),
-               juce::String ("preRms=") + juce::String (preRms, 4)
-                 + " tailRms=" + juce::String (tailRms, 4));
     }
 
     proc.releaseResources();
