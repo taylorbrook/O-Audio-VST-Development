@@ -355,3 +355,16 @@ scratchpad/
 # Ignore the single path. If GSD later writes more run-scoped siblings there,
 # widening this is a one-line follow-up made on purpose.
 .gsd/dispatch-isolation-sentinel.json
+
+# =============================================================================
+# Local-Only Improvement Evidence
+# =============================================================================
+# Before/after screenshots and probe dumps of the fluted-dial rollout and the
+# fan-VU port: ~6.9 GB of PNG/JSON, kept on disk, never pushed (public repo).
+# Named folders only, so the notes of other improvements stay visible to git.
+plugins/*/.planning/improvements/261210-fluted-dial/
+plugins/*/.planning/improvements/261209-fan-vu-port/
+# Text of a third-party DAFx paper, kept locally for reference.
+plugins/O-GrainScatter/.planning/improvements/adaptive-grain-length/nielsen-dafx26.txt
+# Rewritten by the session hook at every compaction.
+.claude/compaction-snapshot.md
