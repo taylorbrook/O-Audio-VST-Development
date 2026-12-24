@@ -34,7 +34,7 @@
       - each un-commented `ouaricon_add_module(<target> <module> ...)` in
         plugins/<P>/CMakeLists.txt
       - module dir = first of modules/{core persistence metering tuning
-        modulation synthesis effects ui}/<module> holding a module.yaml
+        modulation synthesis effects ui spatial}/<module> holding a module.yaml
         (unknown module → exit 1, as CMake would FATAL_ERROR)
       - every <moduleDir>/js/*.js copied byte-for-byte (configure_file COPYONLY
         overwrites)
@@ -63,7 +63,7 @@ const MODULES_DIR = path.join(ROOT, 'modules');
 
 // Search order of MODULE_CATEGORIES in OuariconModules.cmake.
 const CATEGORIES = ['core', 'persistence', 'metering', 'tuning',
-                    'modulation', 'synthesis', 'effects', 'ui'];
+                    'modulation', 'synthesis', 'effects', 'ui', 'spatial'];
 
 const CHECK = process.argv.includes('--check');
 
