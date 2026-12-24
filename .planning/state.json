@@ -1,0 +1,83 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v1.6 — Research Corpus Refresh",
+  "phases": [
+    {
+      "number": "1",
+      "name": "7",
+      "status": "complete"
+    },
+    {
+      "number": "8",
+      "name": "9",
+      "status": "complete"
+    },
+    {
+      "number": "10",
+      "name": "13",
+      "status": "complete"
+    },
+    {
+      "number": "14",
+      "name": "17",
+      "status": "complete"
+    },
+    {
+      "number": "18",
+      "name": "22",
+      "status": "complete"
+    },
+    {
+      "number": "23",
+      "name": "25",
+      "status": "complete"
+    },
+    {
+      "number": "26",
+      "name": "Index & Discovery Repair",
+      "status": "complete"
+    },
+    {
+      "number": "27",
+      "name": "Corpus Contract & Lint Baseline",
+      "status": "complete"
+    },
+    {
+      "number": "28",
+      "name": "Hub Docs",
+      "status": "complete"
+    },
+    {
+      "number": "29",
+      "name": "Correction Pass by Cluster",
+      "status": "complete"
+    },
+    {
+      "number": "30",
+      "name": "Promoted Plugin Research",
+      "status": "complete"
+    },
+    {
+      "number": "31",
+      "name": "DSP Technique Gap Docs",
+      "status": "complete"
+    },
+    {
+      "number": "32",
+      "name": "Infrastructure Docs",
+      "status": "complete"
+    },
+    {
+      "number": "33",
+      "name": "Close-Out & Drift-Guard Enforcement",
+      "status": "complete"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress",
+    "label": "Show progress",
+    "reason": "Unsure of state — showing progress"
+  },
+  "updated_at": "2026-11-25T21:55:20.565Z"
+}
