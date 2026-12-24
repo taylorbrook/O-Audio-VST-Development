@@ -144,6 +144,7 @@ private:
     // Host bypass delay and the way back out of it (audio thread only).
     oemu::HostBypass hostBypass;
     bool bypassedLastBlock = false;
+    bool firstBlockSincePrepare = true;
 
     // Cached parameter atomics (audio-thread reads). All five macros are
     // live as of Phase 2.4.

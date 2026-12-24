@@ -21,15 +21,16 @@
   ==============================================================================
 
     O-Emulator — host callback gate: bypass (v1.12.2, review finding
-    O-Emulator-1) and host blocks larger than prepared (v1.12.3)
+    O-Emulator-1), host blocks larger than prepared (v1.12.3) and Mix at the
+    start of playback (v1.12.4)
 
-    Run with no arguments: B1-B9 and L1-L6 below, exit 0 on PASS. SWITCH and
+    Run with no arguments: B1-B9, L1-L6 and M1-M5 below, exit 0 on PASS. SWITCH and
     LOSS lines are measurements, not checks.
     --dump <file>: every factory preset at 44.1 / 48 / 88.2 / 96 / 192 kHz,
     never bypassed, as raw floats plus one hash per render. Two builds render
     identically when the files compare equal.
-    --hashes: one hash per render on stdout, blocks never above the prepared
-    size, over every preset x 5 rates x 6 Mix settings x 4 block patterns,
+    --hashes: two hashes per render on stdout (all of it; from 50 ms on, the
+    length of the mixer's gain ramp), blocks never above the prepared size, over every preset x 5 rates x 6 Mix settings x 4 block patterns,
     without and with bypass toggles and Mix moves. Compare two builds with diff.
 
     B1 bypass from the first sample = input delayed by the reported latency,
@@ -51,7 +52,6 @@
        leaves the bypass as 0
 
     L1 Mix 0 with oversized blocks = input delayed by the latency, bit for bit
-       (once the mixer's 50 ms start-up ramp is over)
     L2 oversized blocks = the same audio in prepared-size blocks, bit for bit,
        every preset x 5 Mix settings x 5 block patterns
     L3 the same at other prepared sizes, including 1 and non-powers of two
@@ -59,6 +59,17 @@
        boundaries: each acts once per host block, at its start
     L5 an oversized block leaves nothing wrong in the normal blocks after it
     L6 no allocation in oversized callbacks; channels above stereo untouched
+
+    M1 the first sample after prepareToPlay() is already at the Mix setting:
+       output = mix x (the same render at Mix 100) + (1 - mix) x delayed input,
+       every preset x 4 Mix settings x 4 rates; and no step larger than the
+       wet or the dry signal's own
+    M2 the same however Mix got its value: moved between two prepares, session
+       restored or preset loaded after prepareToPlay(), an empty block first,
+       a bypass first
+    M3 once a block has played, Mix ramps over 50 ms, moved or restored
+    M4 AudioProcessor::reset() while playing changes nothing
+    M5 no allocation in the first blocks
 
   ==============================================================================
 */
@@ -69,6 +80,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
@@ -193,13 +205,13 @@ namespace
         return m;
     }
 
-    juce::uint64 hashOf (const Stereo& b)
+    juce::uint64 hashOf (const Stereo& b, int from = 0)
     {
         juce::uint64 h = 14695981039346656037ull;
         for (int ch = 0; ch < 2; ++ch)
         {
-            const auto* bytes = reinterpret_cast<const unsigned char*> (b.getReadPointer (ch));
-            for (size_t i = 0; i < (size_t) b.getNumSamples() * sizeof (float); ++i)
+            const auto* bytes = reinterpret_cast<const unsigned char*> (b.getReadPointer (ch, from));
+            for (size_t i = 0; i < (size_t) (b.getNumSamples() - from) * sizeof (float); ++i)
                 h = (h ^ bytes[i]) * 1099511628211ull;
         }
         return h;
@@ -257,8 +269,9 @@ namespace
                                      moves && (k == 2 || k == 5), pattern.sizes);
                             }
 
-                            std::printf ("%-22s %6.0f mix %4.0f %-6s %s %016llx\n", name.toRawUTF8(), fs, mix,
-                                         pattern.name, moves ? "moves " : "steady", (unsigned long long) hashOf (io));
+                            std::printf ("%-22s %6.0f mix %4.0f %-6s %s %016llx %016llx\n", name.toRawUTF8(), fs, mix,
+                                         pattern.name, moves ? "moves " : "steady", (unsigned long long) hashOf (io),
+                                         (unsigned long long) hashOf (io, juce::roundToInt (0.05 * fs)));
                         }
         return 0;
     }
@@ -293,9 +306,7 @@ namespace
         };
 
         // LOSS / L1 ----------------------------------------------------------
-        // From 0.1 s on: after an instance's first prepareToPlay() the mixer
-        // ramps from fully wet to the Mix setting over 50 ms, at any block size.
-        constexpr int settled = 4800, end = 48000;
+        constexpr int settled = 4800, end = 48000;   // LOSS lines: from 0.1 s on
         for (const auto& sizes : patterns)
         {
             const auto in = programme (end, fs);
@@ -313,7 +324,7 @@ namespace
             std::printf ("LOSS mix 0, prepared %d, blocks %-18s %5.1f %% of samples wrong, %5.1f %% silent, level %+.2f dB\n",
                          N, label (sizes).toRawUTF8(), 100.0 * wrong / (end - settled), 100.0 * silent / (end - settled),
                          20.0 * std::log10 (rms (out, settled, end - settled) / rms (in, settled - lag, end - settled)));
-            const int off = firstOff (out, in, settled, end, lag);
+            const int off = firstOff (out, in, 0, end, lag);
             check ("L1 mix 0 = input - latency", off < 0,
                    "blocks " + label (sizes) + (off < 0 ? juce::String (", exact") : ", first wrong sample " + juce::String (off)));
         }
@@ -449,6 +460,166 @@ namespace
             counting = false;
             malloc_logger = nullptr;
             check ("L6 no allocation in oversized callbacks", allocations > inCallbacks && inCallbacks == 0,
+                   juce::String (inCallbacks) + " malloc/free events");
+        }
+       #endif
+    }
+
+    /** Mix at the start of playback. The mixer is linear, so a render must be
+        g x (the same render at Mix 100) + (1 - g) x delayed input, with the
+        gain g of every sample known. */
+    void startOfPlayback (const juce::StringArray& names)
+    {
+        /** Largest error against that sum over [from, to). */
+        const auto errorOf = [] (const Stereo& out, const Stereo& wet, const Stereo& in, int lag,
+                                 int from, int to, auto&& gain)
+        {
+            double worst = 0.0;
+            for (int i = from; i < to; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const double g = gain (i), dry = i >= lag ? in.getSample (ch, i - lag) : 0.0f;
+                    worst = juce::jmax (worst, std::abs (out.getSample (ch, i) - (g * wet.getSample (ch, i) + (1.0 - g) * dry)));
+                }
+            return worst;
+        };
+        constexpr double tolerance = 1.0e-6;
+
+        // M1 -----------------------------------------------------------------
+        for (double fs : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            const int n = (int) (0.1 * fs);
+            const auto in = programme (n, fs);
+            double worst = 0.0, worstStep = 0.0;
+            for (const auto& name : names)
+            {
+                Stereo wet (in), dry (2, n);
+                run (*make (fs, 512, name, 100.0f), wet, 0, n, false, { 512 });
+                const int lag = oemu::ConsoleEngine::computeLatencySamples (fs);
+                dry.clear();
+                for (int ch = 0; ch < 2; ++ch)
+                    dry.copyFrom (ch, lag, in, ch, 0, n - lag);
+
+                for (float mix : { 0.0f, 35.0f, 50.0f, 85.0f })
+                {
+                    Stereo out (in);
+                    run (*make (fs, 512, name, mix), out, 0, n, false, { 512, 1, 333 });
+                    worst = juce::jmax (worst, errorOf (out, wet, in, lag, 0, n, [mix] (int) { return mix * 0.01; }));
+                    worstStep = juce::jmax (worstStep, maxStep (out, 1, n) / juce::jmax (maxStep (wet, 1, n), maxStep (dry, 1, n)));
+                }
+            }
+            check ("M1 at the Mix setting from the first sample", worst < tolerance,
+                   juce::String (fs, 0) + " Hz: largest error " + juce::String (worst, 7));
+            check ("M1 no click at the start", worstStep < 1.0 + tolerance,
+                   juce::String (fs, 0) + " Hz: largest step " + juce::String (worstStep, 3) + " x the wet or dry signal's own");
+        }
+
+        // M2 -----------------------------------------------------------------
+        const double fs = 48000.0;
+        const int n = 9600, ramp = 2400;
+        const auto in = programme (n, fs);
+        juce::MidiBuffer midi;
+
+        const auto stateWith = [fs] (float mix)
+        {
+            juce::MemoryBlock state;
+            make (fs, 512, "PS1 Signature", mix)->getStateInformation (state);
+            return state;
+        };
+        const auto restore = [&stateWith] (Proc& p, float mix)
+        {
+            const auto state = stateWith (mix);
+            p.setStateInformation (state.getData(), (int) state.getSize());
+        };
+
+        struct Way { const char* name; std::function<std::unique_ptr<Proc> (float)> start; };
+        const Way ways[] {
+            { "Mix moved between two prepares", [&] (float mix)
+                { auto p = make (fs, 512, "PS1 Signature", 60.0f); set (*p, "mix", mix); p->prepareToPlay (fs, 512); return p; } },
+            { "prepared again after playing", [&] (float mix)
+                { auto p = make (fs, 512, "PS1 Signature", 60.0f);
+                  Stereo before (in);
+                  run (*p, before, 0, n, false, { 512 });
+                  set (*p, "mix", mix); p->prepareToPlay (fs, 512); return p; } },
+            { "session restored after prepare", [&] (float mix)
+                { auto p = make (fs, 512); restore (*p, mix); return p; } },
+            { "preset loaded after prepare", [&] (float mix)
+                { auto p = make (fs, 512); p->presetManager.loadPreset ("PS1 Signature"); set (*p, "mix", mix); return p; } },
+            { "empty block, then session restored", [&] (float mix)
+                { auto p = make (fs, 512); Stereo none (2, 0); p->processBlock (none, midi); restore (*p, mix); return p; } },
+            { "bypassed first, Mix moved meanwhile", [&] (float mix)
+                { auto p = make (fs, 512, "PS1 Signature", 60.0f);
+                  Stereo silence (2, 2048);
+                  silence.clear();
+                  run (*p, silence, 0, 2048, true, { 512 });
+                  set (*p, "mix", mix); return p; } },
+        };
+
+        for (const auto& way : ways)
+        {
+            Stereo wet (in);
+            auto reference = way.start (100.0f);
+            const int lag = reference->getLatencySamples();
+            run (*reference, wet, 0, n, false, { 512 });
+            double worst = 0.0;
+            for (float mix : { 0.0f, 35.0f, 85.0f })
+            {
+                Stereo out (in);
+                run (*way.start (mix), out, 0, n, false, { 512 });
+                worst = juce::jmax (worst, errorOf (out, wet, in, lag, 0, n, [mix] (int) { return mix * 0.01; }));
+            }
+            check ("M2 start at the Mix setting", worst < tolerance,
+                   juce::String (way.name) + ": largest error " + juce::String (worst, 7));
+        }
+
+        // M3 / M4 ------------------------------------------------------------
+        for (int at : { 1, 4800 })
+            for (bool restored : { false, true })
+            {
+                Stereo wet (in), out (in);
+                auto reference = make (fs, 512, "PS1 Signature", 100.0f);
+                const int lag = reference->getLatencySamples();
+                run (*reference, wet, 0, n, false, { 512 });
+
+                auto p = make (fs, 512, "PS1 Signature", 100.0f);
+                run (*p, out, 0, at, false, { 512 });
+                if (restored) restore (*p, 0.0f);
+                else          set (*p, "mix", 0.0f);
+                run (*p, out, at, n, false, { 512 });
+
+                const double worst = errorOf (out, wet, in, lag, 0, n, [at] (int i)
+                    { return juce::jlimit (0.0, 1.0, 1.0 - (double) (i - at + 1) / ramp); });
+                check ("M3 Mix ramps over 50 ms while playing", worst < 1.0e-4,
+                       juce::String (restored ? "session restored" : "moved") + " after " + juce::String (at)
+                           + " samples: largest error " + juce::String (worst, 7));
+            }
+        {
+            Stereo plain (in), withReset (in);
+            run (*make (fs, 512, "Tape Wash"), plain, 0, n, false, { 512 });
+            auto p = make (fs, 512, "Tape Wash");
+            run (*p, withReset, 0, 5120, false, { 512 });
+            p->reset();
+            run (*p, withReset, 5120, n, false, { 512 });
+            double peak = 0.0;
+            check ("M4 reset() while playing changes nothing", firstDiff (withReset, plain, peak) < 0, {});
+        }
+
+        // M5 -----------------------------------------------------------------
+       #if JUCE_MAC
+        {
+            auto p = make (fs, 512);
+            restore (*p, 35.0f);
+            Stereo io (in);
+            allocations = 0;
+            malloc_logger = countAlloc;
+            run (*p, io, 0, n, false, { 512 });
+            const int inCallbacks = allocations;
+            counting = true;
+            void* volatile probe = std::malloc (16);
+            std::free (probe);
+            counting = false;
+            malloc_logger = nullptr;
+            check ("M5 no allocation in the first blocks", allocations > inCallbacks && inCallbacks == 0,
                    juce::String (inCallbacks) + " malloc/free events");
         }
        #endif
@@ -686,6 +857,7 @@ namespace
         }
 
         largeBlocks (names);
+        startOfPlayback (names);
 
         std::printf ("%s (%d failed)\n", failures == 0 ? "ALL PASS" : "FAILED", failures);
         return failures == 0 ? 0 : 1;

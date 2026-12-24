@@ -2,6 +2,24 @@
 
 All notable changes to O-Emulator are documented here.
 
+## [1.12.4] - 2026-12-23
+
+**With Mix below 100 %, playback starts at the Mix setting instead of fully wet.** PATCH: no parameter, state, preset or latency change. Only the first 50 ms change, and only with Mix below 100 %.
+
+### Fixed
+
+- **The first 50 ms were too wet.** The dry/wet mixer starts out fully wet and was prepared before it knew the Mix setting, so the first render of an instance faded from wet to the set mix over 50 ms. The same happened when Mix was moved while playback was stopped and the host prepared the plug-in again. The first block after `prepareToPlay` now starts at the Mix setting. This also covers a session or preset that the host restores after preparing but before the first block. Once a block has played, a Mix move or a preset change still ramps over 50 ms.
+
+### Changed renders
+
+- Three factory presets have Mix below 100 %. Level of the first 50 ms with a tone signal at 48 kHz, 1.12.3 to 1.12.4: Parallel Grit (45 %) -8.4 to -10.5 dB, Subtle Glue (35 %) -14.4 to -15.4 dB, Tape Wash (85 %) -13.3 to -13.5 dB. The other 13 are bit-identical.
+
+### Testing
+
+- `tests/bypass-gate` gains M1 to M5, and L1 now checks from the first sample: ALL PASS here, 14 checks fail on 1.12.3. From the first sample, the output equals the Mix-weighted sum of the wet render and the delayed input within 1e-7, for all 16 presets at 4 Mix settings and 44.1 to 192 kHz. No step at the start is larger than the wet or dry signal's own. No allocation in the first blocks.
+- 3840 renders against 1.12.3, with bypass toggles and Mix moves in half of them: all bit-identical from 50 ms on, and those at Mix 100 bit-identical throughout. Render harness: 124 PASS, 0 FAIL with unchanged anchors.
+- **Not yet listened to.**
+
 ## [1.12.3] - 2026-12-23
 
 **The dry signal no longer drops out when Mix is below 100 % and the host sends larger blocks than it announced.** PATCH: no parameter, state, preset or latency change, and the sound at normal block sizes is bit-identical to 1.12.2.

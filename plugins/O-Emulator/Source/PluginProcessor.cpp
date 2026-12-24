@@ -198,6 +198,7 @@ void OEmulatorAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlo
 
     hostBypass.prepare(sampleRate, totalLatencySamples);
     bypassedLastBlock = false;
+    firstBlockSincePrepare = true;
 }
 
 void OEmulatorAudioProcessor::releaseResources()
@@ -266,6 +267,14 @@ void OEmulatorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
         dryWetMixer.reset();
         hostBypass.beginResume();
     }
+    else if (firstBlockSincePrepare)
+    {
+        // Nothing has played yet, so Mix has nothing to ramp from: reset()
+        // snaps the gains to the value set above. Here rather than in
+        // prepareToPlay() because hosts may restore the session after it.
+        dryWetMixer.reset();
+    }
+    firstBlockSincePrepare = false;
 
     hostBypass.pushActive(buffer.getReadPointer(0), buffer.getReadPointer(1), numSamples);
 

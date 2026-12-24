@@ -1,5 +1,5 @@
 ---
-version: 1.12.3
+version: 1.12.4
 plugin: O-Emulator
 stage: 4
 phase: verify
@@ -163,11 +163,17 @@ Progress: [###################.] 98%
 - Audits: bridge 10↔10 with exact name-set match, index.html 0 direct calls, `__JUCE__` 0 authored, one binary-data target, 16 factory JSON + sentinel 1.0.0, install clean (no alternate-variant orphans), PLUGINS.md single row
 - 6 human gates + factory-preset audition pending in Logic Pro; UI-01 flips to complete when they pass
 
+## Improvement — v1.12.4 (2026-12-23)
+
+- The first block after `prepareToPlay` snaps the dry/wet mixer to the Mix setting (`firstBlockSincePrepare`); it used to fade in from fully wet over 50 ms. Done in `processBlock`, not in `prepareToPlay`, so a session restored between the two is covered. Later Mix moves and preset loads ramp as before.
+- Changed renders: first 50 ms of Parallel Grit, Subtle Glue and Tape Wash (the presets with Mix below 100 %). Everything from 50 ms on, and everything at Mix 100, is bit-identical to 1.12.3.
+- Gate: `tests/bypass-gate` M1-M5; `--hashes` prints a second hash from 50 ms on.
+- Listening check pending: start of playback with those three presets.
+
 ## Improvement — v1.12.3 (2026-12-23)
 
 - `processBlock` runs the dry/wet mixer and the engine in pieces of at most the prepared block size (`preparedBlockSize`). `DryWetMixer` keeps only nextPowerOfTwo(prepared) dry samples and dropped the rest of a longer host block, so with Mix below 100 % the dry signal was lost.
 - Gate: `tests/bypass-gate` L1-L6; `--hashes` compares two builds at normal block sizes (3840 renders identical to 1.12.2).
-- Open: after an instance's first `prepareToPlay` the mixer ramps from fully wet to the Mix setting over 50 ms (it is prepared before Mix is set), so with Mix below 100 % the first 50 ms are too wet. Unchanged from earlier versions.
 - Listening check pending: offline bounce with Mix below 100 %.
 
 ## Improvement — v1.12.2 (2026-12-22)
