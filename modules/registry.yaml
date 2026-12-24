@@ -195,7 +195,7 @@ modules:
       - plugin: O-FreqPulse
         version: 1.20.2
       - plugin: O-Granulator
-        version: 0.1.0
+        version: 1.2.0
       - plugin: O-GranulatorInstrument
         version: 1.0.0
       - plugin: O-Lyrica
@@ -456,7 +456,7 @@ modules:
       - plugin: O-GrainScatter
         version: 3.6.0
       - plugin: O-Granulator
-        version: 0.1.0
+        version: 1.2.0
       - plugin: O-GranulatorInstrument
         version: 1.0.0
 
@@ -524,7 +524,7 @@ modules:
       - plugin: O-GrainScatter
         version: 3.6.0
       - plugin: O-Granulator
-        version: 0.1.0
+        version: 1.2.0
       - plugin: O-GranulatorInstrument
         version: 1.0.0
       - plugin: O-Polystutter
@@ -662,7 +662,7 @@ modules:
     reuse_score: 9
     used_by:
       - plugin: O-Granulator
-        version: 0.1.0
+        version: 1.2.0
       - plugin: O-GranulatorInstrument
         version: 1.0.0
       - plugin: O-Marimba
@@ -731,7 +731,7 @@ modules:
       - plugin: O-GrainScatter
         version: 3.6.0
       - plugin: O-Granulator
-        version: 0.1.0
+        version: 1.2.0
       - plugin: O-GranulatorInstrument
         version: 1.0.0
       - plugin: O-IntonationPad
