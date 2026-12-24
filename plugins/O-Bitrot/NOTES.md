@@ -2,11 +2,14 @@
 
 ## Status
 - **Current Status:** 📦 Installed
-- **Version:** 1.17.5
+- **Version:** 1.17.6
 - **Type:** Audio Effect (Broken-Media Degradation)
 
 ## Lifecycle Timeline
 
+- **2026-12-23 (v1.17.6):** **AU bypass switch-on is safe against a block running at the same moment.**
+  - The wrapper's reset is recognised by count, under the callback lock, not by when it arrives. The reasoning and the two remaining limits are at `auResetsPending`.
+  - Gate: H4 in the render harness.
 - **2026-12-23 (v1.17.5):** **AU host bypass no longer drops 20 ms when switched on.**
   - JUCE's AU wrapper calls `Reset()` on the switch to bypass (its comment says the opposite), which emptied the capture ring before the bypass delay was seeded from it.
   - In the AU, `reset()` is now carried out by the next audio block, which can tell the wrapper's own reset from a host restart. See `auResetsPending`.
@@ -96,7 +99,7 @@ As of v1.17.1, GSM encode/decode runs every frame whether or not it is
 audible, so engaging GSM is a plain crossfade. The old ≤ 20 ms silence after
 engagement is gone; the 10 ms fade had never covered it (WR-07). Host bypass
 runs the same 20 ms integer delay in `processBlockBypassed` (WR-01), seeded
-from the capture ring; in the AU that depends on `auResetsPending` (v1.17.5). At
+from the capture ring; in the AU that depends on `auResetsPending` (v1.17.5, v1.17.6). At
 non-integer `0.020*fs` host rates the GSM
 path misaligns by < 1 sample versus the plain delay — accepted.
 

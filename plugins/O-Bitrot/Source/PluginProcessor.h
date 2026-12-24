@@ -292,14 +292,38 @@ private:
     int  bypassWrite       = 0;
     bool bypassedLastBlock = false;
 
-    // AU only (v1.17.5): resets requested since the last audio block. JUCE's AU
-    // wrapper calls Reset() itself whenever the host switches bypass ON, before
-    // the first bypassed block. Clearing the capture ring there left nothing to
-    // seed bypassRing from, so every switch-on dropped 20 ms. reset() cannot
-    // tell that call from a transport restart; the next block can. If it is the
-    // first bypassed one, ONE pending reset is the wrapper's own and the input
-    // history is kept; any more came from the host and clear it.
+    // AU only (v1.17.5, v1.17.6): resets requested since the last audio block.
+    //
+    // JUCE's AU wrapper, on the host's switch to bypass ON, sets its own flag
+    // and then calls Reset() -> reset(), exactly once. Clearing the capture
+    // ring for that call left nothing to seed bypassRing from: 20 ms of silence
+    // per switch. A host's own reset (stop, locate, bounce start) must clear.
+    //
+    // They are told apart by COUNT, not by time or thread. Every switch brings
+    // one wrapper reset, so of the resets seen around a switch one is the
+    // wrapper's and any more are the host's:
+    //   - pending on the first bypassed block: that one has arrived.
+    //   - none pending there: the block ran between the wrapper's two steps.
+    //     Its reset is still due (auSwitchResetDue) and the next one is it.
+    // reset() counts under the callback lock, which the wrapper holds from
+    // reading its bypass flag to the end of the block. A block that still saw
+    // the flag off therefore never sees the wrapper's reset, and every reset
+    // processBlock finds without a due one is the host's.
+    //
+    // LIMITS, each only while a block runs between the wrapper's two steps
+    // (nanoseconds, unless the host's thread is preempted there):
+    //   - A host reset that is also waiting for that block is taken for the
+    //     wrapper's, and the real one then clears: silence starts when it
+    //     arrives, one block late as a rule.
+    //   - If that block is the first since prepareToPlay, it looks like a
+    //     session that opens bypassed, where no reset is due. The wrapper's
+    //     then clears the block or so of input played so far.
     std::atomic<int> auResetsPending { 0 };
+    bool auSwitchResetDue = false;   // audio thread
+    bool auRanProcessed   = false;   // audio thread: a processBlock since prepareToPlay
+
+    // Audio thread, once per block: true if the host asked for a reset.
+    bool takeHostReset(bool bypassed) noexcept;
 
     void resetNow();
 

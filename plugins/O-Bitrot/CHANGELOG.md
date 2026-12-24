@@ -2,6 +2,30 @@
 
 All notable changes to O-Bitrot are documented here.
 
+## [1.17.6] - 2026-12-23
+
+**AU only: closes the rare case where switching host bypass on could still drop 20 ms.** No parameter, preset, state-format or latency change. The VST3 renders as before.
+
+### Fixed
+
+- **An audio block running at the very moment of the switch could bring the 1.17.5 gap back.** JUCE's AU wrapper sets its bypass flag and then calls `Reset()`, usually while the audio thread is running. The 20 ms went missing if:
+  - a block ran between the two steps, so the wrapper's reset arrived after bypass had begun and was taken for the host's; or
+  - the reset landed inside a block that had started before the switch.
+- Resets are now told apart by count. Every switch brings one wrapper reset; if none is pending on the first bypassed block, the next one is it. The AU counts them under the callback lock, so a running block finishes first.
+- Stop, locate, bounce start and re-initialising still start from silence, bypassed or not.
+
+### Known limits
+
+Both need a block to run between the wrapper's two steps, which are nanoseconds apart unless the host's thread is interrupted there.
+
+- If a host reset is waiting for that same block, the silence it asks for starts late, as a rule by one block.
+- If that block is the very first after initialising, the switch still clears the block or so played so far.
+
+### Testing
+
+- **New H4 rows in the render harness** drive the processor in those orders, with host resets before, after and around them. 1.17.5 fails the race rows.
+- Both orders were also forced in the installed AU, at 44.1 / 48 / 96 kHz and blocks of 64, 512 and 2048: 20 ms lost on 1.17.5, 0 samples on 1.17.6.
+
 ## [1.17.5] - 2026-12-23
 
 **AU only: switching host bypass on no longer drops 20 ms.** No parameter, preset, state-format or latency change. The VST3 renders as before.

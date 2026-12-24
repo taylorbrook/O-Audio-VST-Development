@@ -1,5 +1,5 @@
 ---
-version: 1.17.5
+version: 1.17.6
 plugin: O-Bitrot
 stage: 4
 phase: verify

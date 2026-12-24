@@ -1318,6 +1318,8 @@ void OBitrotAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     bypassWrite       = 0;
     bypassedLastBlock = false;
     auResetsPending.store(0);
+    auSwitchResetDue  = false;
+    auRanProcessed    = false;
 }
 
 // v1.17.1 (CODE_REVIEW WR-02). Everything prepareToPlay does to the ENGINE
@@ -1377,15 +1379,37 @@ void OBitrotAudioProcessor::resetEngine()
 
 void OBitrotAudioProcessor::reset()
 {
-    // AU: only note the request, the next audio block carries it out. See
-    // auResetsPending in the header.
+    // AU: only note the request, the next audio block carries it out. The lock
+    // is what makes the count exact; see auResetsPending in the header.
     if (wrapperType == wrapperType_AudioUnit)
     {
+        const juce::ScopedLock sl(getCallbackLock());
         auResetsPending.fetch_add(1);
         return;
     }
 
     resetNow();
+}
+
+// Every other format never counts a reset, so this is always false there.
+bool OBitrotAudioProcessor::takeHostReset(bool bypassed) noexcept
+{
+    const int  resets   = auResetsPending.exchange(0);
+    const bool entering = bypassed && ! bypassedLastBlock;
+
+    // One of them is the wrapper's: on the first bypassed block, or later if
+    // that block came before it.
+    const bool hostAsked = resets > (entering || auSwitchResetDue ? 1 : 0);
+
+    if (entering)
+        auSwitchResetDue = resets == 0 && auRanProcessed;
+    else if (! bypassed || resets > 0)
+        auSwitchResetDue = false;
+
+    if (! bypassed)
+        auRanProcessed = true;
+
+    return hostAsked;
 }
 
 void OBitrotAudioProcessor::resetNow()
@@ -1437,14 +1461,11 @@ void OBitrotAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffe
     // empty ring would make the first 20 ms of bypass silent. Integer reads
     // take CaptureRing's exact fast path; pre-history reads as zeros.
     //
-    // v1.17.5 (AU): one pending reset on entry is the wrapper's own, made by
-    // the switch itself, and must not cost the history. A second one, or any
-    // while already bypassed, is a transport restart: start from silence.
-    // The engine needs no reset here; the un-bypass hand-back does it.
-    const int  resets          = auResetsPending.exchange(0);
-    const bool restartedByHost = resets > (bypassedLastBlock ? 0 : 1);
-
-    if (restartedByHost)
+    // v1.17.5 (AU): the reset JUCE's wrapper makes as part of the switch must
+    // not cost the history. One the host asks for is a transport restart:
+    // start from silence. The engine needs no reset here; the un-bypass
+    // hand-back does it.
+    if (takeHostReset(true))
     {
         bypassRing.clear();
         bypassWrite = 0;
@@ -1582,7 +1603,7 @@ void OBitrotAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
     // A reset the AU host asked for since the last block (v1.17.5). It also
     // drops bypassedLastBlock, so nothing is handed back across a restart.
-    if (auResetsPending.exchange(0) > 0)
+    if (takeHostReset(false))
         resetNow();
 
     // WR-01: first block after a host bypass. Reset the engine (nothing that

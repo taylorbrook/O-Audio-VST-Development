@@ -200,12 +200,14 @@
 #include <gsm.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <thread>
 #include <vector>
 
 //==============================================================================
@@ -6993,6 +6995,97 @@ int main()
                    + ", after reset() 0x" + juce::String::toHexString ((juce::int64) once.second)
                    + ", after two 0x" + juce::String::toHexString ((juce::int64) twice.second)
                    + (none.second != none.first ? "" : " — no-reset re-render ALSO identical, probe vacuous"));
+    }
+
+    //==========================================================================
+    // H4 — v1.17.6: an audio block runs between the two steps of JUCE's AU
+    // wrapper (bypass flag on, then reset()). Up to 1.17.5 the wrapper's reset
+    // then counted as the host's and cost the 20 ms after all. Script: 'p' a
+    // processed block, 'b' a bypassed one, 'r' a reset(), 'R' a reset() from
+    // another thread that arrives while the next block holds the callback lock,
+    // as the wrapper's blocks do. '|' is where the 20 ms under test begin.
+    {
+        struct Row { const char* name; const char* script; bool continuous; };
+        const Row rows[] = {
+            // The race itself, on either side of the block, and un-bypass right after it.
+            { "H4 au-block-before-wrapper-reset",       "ppppp|brbbbbbbpppp",   true  },
+            { "H4 au-wrapper-reset-inside-last-block",  "ppppp|Rpbbbbbbpppp",   true  },
+            { "H4 au-late-reset-then-switch-off",       "ppppp|brpppppp",       true  },
+            // Host resets around the same race still clear.
+            { "H4 au-host-reset-after-late-reset",      "pppppbrbbb|rbbbbpppp", false },
+            { "H4 au-two-resets-after-late-switch",     "pppppb|rrbbbbbpppp",   false },
+            { "H4 au-open-bypassed-host-reset",         "bbbb|rbbbbpppp",       false },
+            { "H4 au-host-reset-then-late-switch",      "ppppp|rpbrbbbbpppp",   false },
+        };
+
+        for (const auto& row : rows)
+        {
+            juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_AudioUnit);
+            auto p = makeProc();
+            juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
+            setParam (*p, "TAPE_ENABLE",  0.0f);
+            setParam (*p, "CD_ENABLE",    0.0f);
+            setParam (*p, "VINYL_ENABLE", 0.0f);
+            setParam (*p, "MIX",          100.0f);
+
+            constexpr int kBlock = 1024;
+            juce::AudioBuffer<float> block (2, kBlock);
+            juce::MidiBuffer midi;
+            std::vector<float> out;
+            int  n = 0, at = 0;
+            bool resetInside = false;
+
+            // Lets the DryWetMixer ramps settle (as H2), except where the row
+            // opens bypassed.
+            const juce::String script = (row.script[0] == 'p' ? "ppppppppp" : "") + juce::String (row.script);
+
+            for (int s = 0; s < script.length(); ++s)
+            {
+                const auto step = script[s];
+                if (step == '|') { at = n; continue; }
+                if (step == 'r') { p->reset(); continue; }
+                if (step == 'R') { resetInside = true; continue; }
+
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int k = 0; k < kBlock; ++k)
+                        block.setSample (ch, k, noiseStereo (ch, n + k));
+
+                std::thread other;
+                {
+                    const juce::ScopedLock sl (p->getCallbackLock());
+                    if (resetInside)
+                    {
+                        // Runs to its end if reset() does not wait for the block.
+                        std::atomic<bool> done { false };
+                        other = std::thread ([&] { p->reset(); done = true; });
+                        for (int w = 0; w < 100 && ! done; ++w)
+                            juce::Thread::sleep (1);
+                        if (step == 'b') p->processBlockBypassed (block, midi);
+                        else             p->processBlock (block, midi);
+                    }
+                    else if (step == 'b') p->processBlockBypassed (block, midi);
+                    else                  p->processBlock (block, midi);
+                }
+                if (other.joinable()) other.join();
+                resetInside = false;
+
+                out.insert (out.end(), block.getReadPointer (0), block.getReadPointer (0) + kBlock);
+                n += kBlock;
+            }
+
+            int silent = 0, wrong = 0, wrongLater = 0;
+            for (int k = at; k < n; ++k)
+            {
+                const bool ok = bitExact (out[(size_t) k], noiseStereo (0, k - kComp));
+                if (k < at + kComp) { silent += out[(size_t) k] == 0.0f ? 1 : 0; wrong += ok ? 0 : 1; }
+                else                  wrongLater += ok ? 0 : 1;
+            }
+
+            check (row.name, wrongLater == 0 && (row.continuous ? wrong == 0 : silent == kComp),
+                   juce::String (row.script) + ": first " + juce::String (kComp) + " samples " + juce::String (silent)
+                       + " silent, " + juce::String (wrong) + " wrong (expected "
+                       + (row.continuous ? "0 wrong" : "all silent") + "); later " + juce::String (wrongLater) + " wrong");
+        }
     }
 
     //==========================================================================
